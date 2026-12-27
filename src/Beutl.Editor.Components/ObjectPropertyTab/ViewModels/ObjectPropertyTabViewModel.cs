@@ -1,5 +1,6 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
@@ -16,9 +17,8 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     private const string PinnedObjectJsonKey = "pinnedObjectId";
     private readonly CompositeDisposable _disposables = [];
     private readonly IEditorContext _editorContext;
-    private readonly IPropertiesEditorFactory _factory;
     // インデックスが大きい方が新しい
-    private readonly List<IPropertiesEditorViewModel> _cache = new(MaxCachedEditors + 1);
+    private readonly List<ObjectFieldsViewModel> _cache = new(MaxCachedEditors + 1);
     private readonly List<WeakReference<ICoreObject>> _backStack = new(MaxBackStackLength + 1);
     private readonly ConditionalWeakTable<ICoreObject, IServiceProvider> _providers = new();
     private readonly ReactivePropertySlim<bool> _canBack = new();
@@ -29,7 +29,6 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     public ObjectPropertyTabViewModel(IEditorContext editorContext)
     {
         _editorContext = editorContext;
-        _factory = editorContext.GetRequiredService<IPropertiesEditorFactory>();
         _linkSelection = editorContext.GetService<IPropertyLinkSelection>();
         _pin = new ToolTabPin(ChildContext.Select(child => child != null)).DisposeWith(_disposables);
 
@@ -47,6 +46,12 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
             .ToReadOnlyReactivePropertySlim(Strings.Properties)
             .DisposeWith(_disposables)!;
 
+        Title = ChildContext
+            .Select(child => ToolTabHeaderHelper.ObserveObjectName(child?.Target as CoreObject))
+            .Switch()
+            .ToReadOnlyReactivePropertySlim("")
+            .DisposeWith(_disposables);
+
         ChildContext.Subscribe(child => WatchTarget(child?.Target as IHierarchical))
             .DisposeWith(_disposables);
 
@@ -57,7 +62,7 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
             {
                 if (ChildContext.Value is not { } child) return;
                 _providers.Remove(child.Target);
-                AcceptChildren(child, null);
+                child.TakeServicesFrom(new ObjectServices(this, child.Target, null));
             })
             .DisposeWith(_disposables);
     }
@@ -66,7 +71,10 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
 
     IPropertyLinkSelection? IPropertyLinkSelectionHost.LinkSelection => _linkSelection;
 
-    public ReactiveProperty<IPropertiesEditorViewModel?> ChildContext { get; } = new();
+    internal ReactiveProperty<ObjectFieldsViewModel?> ChildContext { get; } = new();
+
+    // What the object in the tab is called.
+    public ReadOnlyReactivePropertySlim<string> Title { get; }
 
     public IReadOnlyReactiveProperty<bool> CanBack { get; }
 
@@ -141,24 +149,23 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
 
     private void ShowEditor(ICoreObject obj, IServiceProvider? provider)
     {
-        IPropertiesEditorViewModel? result = _cache.Find(x => ReferenceEquals(x.Target, obj));
+        ObjectFieldsViewModel? result = _cache.Find(x => ReferenceEquals(x.Target, obj));
 
         if (result != null)
         {
-            ChildContext.Value = result;
             _cache.Remove(result);
-            _cache.Add(result);
         }
         else
         {
-            ChildContext.Value = _factory.Create(obj);
             if (provider != null)
             {
                 _providers.AddOrUpdate(obj, provider);
             }
-            AcceptChildren(ChildContext.Value, provider);
-            _cache.Add(ChildContext.Value);
+            result = new ObjectFieldsViewModel(obj, new ObjectServices(this, obj, provider));
         }
+
+        ChildContext.Value = result;
+        _cache.Add(result);
     }
 
     private void TrimEditorCache()
@@ -227,7 +234,7 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
         _disposables.Dispose();
         WatchTarget(null);
         ChildContext.Value = null;
-        foreach (IPropertiesEditorViewModel editor in _cache)
+        foreach (ObjectFieldsViewModel editor in _cache)
         {
             editor.Dispose();
         }
@@ -264,15 +271,14 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
         return _editorContext.GetService(serviceType);
     }
 
-    private void AcceptChildren(IPropertiesEditorViewModel? obj, IServiceProvider? provider)
+    // What the editors of one object find around it. The editor that opened the object, if one did, comes first: it knows, for
+    // example, what else an edit counts for. The tab has what that one does not, as once it is gone.
+    private sealed class ObjectServices(ObjectPropertyTabViewModel tab, ICoreObject target, IServiceProvider? opener) : IServiceProvider
     {
-        if (obj != null)
-        {
-            var visitor = new ChildVisitor(provider ?? this);
-            foreach (IPropertyEditorContext item in obj.Properties)
-            {
-                item.Accept(visitor);
-            }
-        }
+        public object? GetService(Type serviceType)
+            => opener?.GetService(serviceType)
+               ?? (serviceType == typeof(Element)
+                   ? (target as IHierarchical)?.FindHierarchicalParent<Element>()
+                   : tab._editorContext.GetService(serviceType));
     }
 }
