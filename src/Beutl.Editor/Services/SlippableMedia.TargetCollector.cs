@@ -3,6 +3,8 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
+using Beutl.Graphics.Effects;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
@@ -248,6 +250,9 @@ internal static partial class SlippableMedia
             {
                 foreach (Node child in inputs) CollectNode(child);
             }
+            foreach (var child in PaintInputs.Children(obj, _forResize))
+                if (!child.IsTimeAnchor.Value) CollectFrom(child, referenced: referenced, portalInput: portalInput);
+
             switch (obj)
             {
                 case ITimeMappedSource source:
@@ -295,13 +300,20 @@ internal static partial class SlippableMedia
                     }
                     break;
                 case IPresenter<Drawable> presenter:
-                    if (presenter.Target.HasExpression)
-                    {
-                        CollectNode(new Node(obj, [], Opaque: true));
-                        break;
-                    }
-                    if (presenter.Target.Value is { } presented) CollectFrom(presented, referenced: true);
+                    Follow(presenter.Target);
                     break;
+                case BrushPresenter brush:
+                    Follow(brush.Target);
+                    break;
+                case FilterEffectPresenter effect:
+                    Follow(effect.Target);
+                    break;
+            }
+
+            void Follow<T>(IExpressionProperty<T?> target) where T : EngineObject
+            {
+                if (target.HasExpression) CollectNode(new Node(obj, [], Opaque: true));
+                else if (target.Value is { } presented) CollectFrom(presented, referenced: true);
             }
             _path.Remove(obj);
         }

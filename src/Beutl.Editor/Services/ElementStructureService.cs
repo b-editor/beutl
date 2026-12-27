@@ -118,10 +118,13 @@ internal sealed class ElementStructureService : IElementStructureService
         backward.Start.Value = at;
         backward.Length.Value = backwardDuration;
         backward.EnterTransition.Value = null;
-        // Detached group children, and the sound a visualizer holds, subscribe to inherited timing only when published.
-        // Establish that timing before calculating the new fragment's source positions.
-        foreach (EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator or AudioVisualizerDrawable))
-            RestoreGroupTiming(group);
+        // Detached copies do not subscribe to inherited timing until publication.
+        WalkOwned(backward, static (obj, parent) =>
+        {
+            if (parent == null) return;
+            obj.TimeRange.Value = parent.TimeRange.Value;
+            obj.ZIndex.Value = parent.ZIndex.Value;
+        });
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
         SplitMarkers(target, backward, forwardDuration);
@@ -315,26 +318,6 @@ internal sealed class ElementStructureService : IElementStructureService
         return shifted;
     }
 
-    private static void RestoreGroupTiming(EngineObject group)
-    {
-        IEnumerable<EngineObject> children = group switch
-        {
-            AudioVisualizerDrawable visualizer when OwnedSound(visualizer) is { } owned => [owned],
-            SoundGroup sound => sound.Children,
-            Drawable drawable => DrawableChildren(drawable),
-            _ => [],
-        };
-        foreach (EngineObject child in children)
-        {
-            if (!child.IsTimeAnchor.Value)
-            {
-                child.TimeRange.Value = group.TimeRange.Value;
-                child.ZIndex.Value = group.ZIndex.Value;
-            }
-            if (child is SoundGroup or DrawableGroup or DrawableDecorator or AudioVisualizerDrawable) RestoreGroupTiming(child);
-        }
-    }
-
     // A split continues the sound a visualizer draws, unless Source refers to it or it keeps a time range of its own.
     internal static Sound? OwnedSound(AudioVisualizerDrawable visualizer)
         => !visualizer.Source.HasExpression && visualizer.Source.Value is { IsTimeAnchor.Value: false } sound
@@ -352,36 +335,29 @@ internal sealed class ElementStructureService : IElementStructureService
     internal static List<ISplittable> OwnedSplittables(Element element)
     {
         var result = new List<ISplittable>();
-        var effects = new HashSet<FilterEffect>(ReferenceEqualityComparer.Instance);
-        foreach (EngineObject obj in element.Objects) Add(obj);
-        return result;
-
-        void Add(EngineObject obj)
+        WalkOwned(element, (obj, _) =>
         {
             if (obj is ISplittable splittable) result.Add(splittable);
+        });
+        return result;
+    }
+
+    private static void WalkOwned(Element element, Action<EngineObject, EngineObject?> visit)
+    {
+        var visited = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
+        foreach (var root in element.Objects) Walk(root, null);
+
+        void Walk(EngineObject obj, EngineObject? parent)
+        {
+            if (parent != null && obj.IsTimeAnchor.Value || !visited.Add(obj)) return;
+            visit(obj, parent);
+            foreach (var child in PaintInputs.Children(obj)) Walk(child, obj);
             if (obj is SoundGroup group)
-                foreach (Sound child in group.Children) Add(child);
+                foreach (Sound child in group.Children) Walk(child, obj);
+            if (obj is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
+                Walk(sound, obj);
             if (obj is Drawable drawable)
-                AddDrawable(drawable);
-        }
-
-        // An effect counting from its drawable's start continues across the cut, unless the drawable keeps its own start (#4913).
-        void AddDrawable(Drawable drawable)
-        {
-            AddEffect(drawable.FilterEffect.Value);
-            if (drawable is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
-                Add(sound);
-            foreach (Drawable child in DrawableChildren(drawable))
-            {
-                if (!child.IsTimeAnchor.Value) Add(child);
-            }
-        }
-
-        void AddEffect(FilterEffect? effect)
-        {
-            if (effect is null || !effects.Add(effect)) return;
-            if (effect is ISplittable splittable) result.Add(splittable);
-            foreach (FilterEffect nested in effect.GetNestedEffects()) AddEffect(nested);
+                foreach (Drawable child in DrawableChildren(drawable)) Walk(child, obj);
         }
     }
 
