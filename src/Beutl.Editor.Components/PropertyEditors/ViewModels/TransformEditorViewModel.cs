@@ -135,6 +135,9 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
 
     protected override IListProperty<Transform> ChildrenOf(TransformGroup group) => group.Children;
 
+    protected override string GetObjectName(Transform value)
+        => value is IPresenter<Transform> ? Strings.Brush_Reference : base.GetObjectName(value);
+
     protected override int GetInsertionIndex(IReadOnlyList<Transform> children, Transform instance)
         => CanonicalTransformLayout.GetInsertionIndex(children, instance);
 }

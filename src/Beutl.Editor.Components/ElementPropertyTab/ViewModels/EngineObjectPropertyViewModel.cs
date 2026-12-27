@@ -286,21 +286,26 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                 if (ReferenceEquals(property.GetOwnerObject(), target))
                 {
                     if (property.Name == propertyName)
-                        return context;
+                        return Within(context);
                 }
                 else if (Holds(property.Value, target) || Holds(property.GetPropertyAnimation(), target)
                          || (property is IListProperty list && list.OfType<object>().Any(item => Holds(item, target))))
                 {
-                    return context;
+                    return Within(context);
                 }
             }
         }
 
         return null;
+
+        IPropertyEditorContext? Within(IPropertyEditorContext? context)
+            => (context as ISharedEditorViewModel)?.Find(target, propertyName) ?? context;
     }
 
     internal static IEnumerable<IProperty> GetEngineProperties(IPropertyEditorContext? context)
     {
+        if (context is ISharedEditorViewModel shared) return shared.Properties.SelectMany(GetEngineProperties);
+
         IEnumerable<IPropertyAdapter> adapters = context switch
         {
             PropertyEditorViewModel viewModel => viewModel.EditedProperties,

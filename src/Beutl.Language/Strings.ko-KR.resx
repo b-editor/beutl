@@ -1277,6 +1277,9 @@
   <data name="Brush_ReferToAnother" xml:space="preserve">
     <value>다른 브러시 참조</value>
   </data>
+  <data name="Transform_ReferToAnother" xml:space="preserve">
+    <value>다른 변형 참조</value>
+  </data>
   <data name="Brush_Reference" xml:space="preserve">
     <value>참조 대상</value>
   </data>

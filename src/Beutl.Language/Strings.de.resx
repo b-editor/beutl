@@ -1331,6 +1331,9 @@
   <data name="Brush_ReferToAnother" xml:space="preserve">
     <value>Auf einen anderen Pinsel verweisen</value>
   </data>
+  <data name="Transform_ReferToAnother" xml:space="preserve">
+    <value>Auf eine andere Transformation verweisen</value>
+  </data>
   <data name="Brush_Reference" xml:space="preserve">
     <value>Verweis</value>
   </data>

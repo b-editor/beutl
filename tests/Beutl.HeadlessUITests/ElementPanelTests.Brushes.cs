@@ -18,12 +18,14 @@ using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
+using Beutl.Threading;
 using FluentAvalonia.UI.Controls;
 using Moq;
 using Point = Avalonia.Point;
@@ -218,8 +220,11 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    // A render thread that has other work sees neither the drag nor that it was taken back.
     [AvaloniaTest]
-    public async Task A_drag_of_the_position_of_a_stop_is_taken_back_by_Escape()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_drag_of_the_position_of_a_stop_is_taken_back_by_Escape(bool isRenderThreadBusy)
     {
         using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
         var linear = WithStops(new LinearGradientBrush());
@@ -227,6 +232,8 @@ public sealed partial class ElementPanelTests
         Beutl.Controls.ControlConfiguration.SetConfiguration(panel.Window, TestShell.Configuration);
         var window = new BrushWindow(panel);
         int steps = panel.History.UndoCount;
+        using var otherWork = new ManualResetEventSlim(!isRenderThreadBusy);
+        RenderThread.Dispatcher.Dispatch(() => otherWork.Wait(TimeSpan.FromSeconds(30)), DispatchPriority.High);
         Point start = HeadlessTestHelpers.Center(window.Field(Strings.GradientStop_Position), panel.Window);
         panel.Window.MouseMove(start);
         panel.Window.MouseDown(start, MouseButton.Left);
@@ -236,12 +243,13 @@ public sealed partial class ElementPanelTests
 
         panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.LeftMouseButton);
         panel.Window.MouseUp(start + new Vector(60, 0), MouseButton.Left);
-        HeadlessTestHelpers.Render(3);
+        otherWork.Set();
+        // The render thread evaluates the stop that the number follows.
+        await HeadlessTestHelpers.WaitUntilAsync(() => window.Text(Strings.GradientStop_Position) == "0", message: "The number goes back too.");
         Assert.Multiple(() =>
         {
             Assert.That(window.IsOpen, Is.True);
             Assert.That(StopsOf(linear), Is.EqualTo(new[] { (0f, Colors.Red), (0.25f, Colors.Lime), (1f, Colors.Blue) }));
-            Assert.That(window.Text(Strings.GradientStop_Position), Is.EqualTo("0"));
             Assert.That(panel.History.UndoCount, Is.EqualTo(steps));
             Assert.That(panel.History.HasPendingOperations, Is.False);
         });
