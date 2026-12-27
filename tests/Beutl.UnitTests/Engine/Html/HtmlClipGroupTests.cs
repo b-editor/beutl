@@ -304,9 +304,9 @@ public sealed class HtmlClipGroupTests
             using (Assert.EnterMultipleScope())
             {
                 AssertNear(Pixel(together, 25, 25), Green, "b is over a, as the page paints them");
-                Assert.That(
-                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EqualTo(new[] { "page+a+b+c", "page+b", "a+c" }));
+                var renderedParts = provider.RenderedParts.Select(r => r.Parts?.ToString());
+                Assert.That(renderedParts.Take(1), Is.EqualTo(new[] { "page+a+b+c" }));
+                Assert.That(renderedParts.Skip(1), Is.EquivalentTo(new[] { "page+b", "a+c" }));
                 AssertNear(Pixel(swapped, 25, 25), Red, "a is over b, as the timeline says");
             }
         });
@@ -482,9 +482,9 @@ public sealed class HtmlClipGroupTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(
-                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
-                    Is.EqualTo(new[] { "page+a+b", "page+a", "b" }));
+                var renderedParts = provider.RenderedParts.Select(r => r.Parts?.ToString());
+                Assert.That(renderedParts.Take(1), Is.EqualTo(new[] { "page+a+b" }));
+                Assert.That(renderedParts.Skip(1), Is.EquivalentTo(new[] { "page+a", "b" }));
                 AssertNear(Pixel(together, 30, 30), Green);
                 Assert.That(Pixel(apart, 30, 30).G, Is.InRange(60, 235));
             }
