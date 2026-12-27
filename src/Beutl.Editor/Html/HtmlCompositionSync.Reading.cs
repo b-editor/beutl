@@ -763,7 +763,7 @@ internal sealed partial class HtmlCompositionSync
     // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
     // is not), and then the one that is named for the clip, and then the first one on the timeline, and then the same one each time.
     private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
-        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null)
+        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null, bool writing = false)
     {
         if (tied.Count < 2)
         {
@@ -824,6 +824,14 @@ internal sealed partial class HtmlCompositionSync
 
             if (FollowerOf(t)?.Picture is not { } own)
             {
+                // Before the first read, a sound moved with its picture takes precedence over a copy left at file time.
+                if (writing && placement.LastText is null && pictures.TryGetValue(t.ClipId, out Element? moved)
+                    && !deferred.ContainsKey(moved.Id.Value) && !_scene.IsElementLocked(moved)
+                    && SameTime(t.Element.Start.Value, moved.Start.Value))
+                {
+                    return 0;
+                }
+
                 return 1;
             }
 
@@ -850,7 +858,9 @@ internal sealed partial class HtmlCompositionSync
     //    with the sound and plays the same part of the media. Otherwise it belongs to another.
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
-    //    b. if it has never followed the file and is where the file puts the clip. When reading back a write, use the position before
+    //    b. if it has never followed the file, is at file time and starts with no other picture. This applies only on the first
+    //       read, while the pair matched then awaits its first write, or while a lock holds this picture behind the file.
+    //       When reading back a write, use the position before
     //       the write only if no element of this clip in the scene has followed the file;
     //    c. if a lock kept it from the last reading, unless it stood for the clip itself then; or
     //    d. on opening, if a lock held this picture but no sound of the clip at the last reading. The sound must still play what
@@ -875,6 +885,9 @@ internal sealed partial class HtmlCompositionSync
 
         bool StartsWithAnotherPicture()
             => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element));
+        bool CanUseFileTime()
+            => placement.LastText is null || deferred.ContainsKey(picture.Id.Value)
+               || (placement.Followed.Contains(picture.Id.Value) && placement.Followed.Contains(sound.Element.Id.Value));
         bool IsHeldBehind()
             => placement.LastText is null
                && deferred.ContainsKey(picture.Id.Value)
@@ -885,7 +898,8 @@ internal sealed partial class HtmlCompositionSync
                && (read.Length is not { } length || SameTime(sound.Element.Length.Value, new MediaTime(length)));
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
-               && !(follower is null && atFileTime)
+               && !(follower is null && atFileTime && CanUseFileTime()
+                    && !StartsWithAnotherPicture())
                && !(deferred.ContainsKey(sound.Element.Id.Value) && !stoodForClip)
                && !(IsHeldBehind() && !StartsWithAnotherPicture());
     }
