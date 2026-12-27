@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections.Concurrent;
+using System.Globalization;
 using System.Reactive.Disposables;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -407,8 +408,8 @@ public sealed class AgentTabUsageLimitTests
         var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
         AgentThreadController first = project.GetOrCreate(workspace, Guid.NewGuid());
         AgentThreadController second = inTwoThreads ? project.GetOrCreate(workspace, Guid.NewGuid()) : first;
-        AgentQueuedMessage firstMessage = Waiting(workspace, resetsAt);
-        AgentQueuedMessage secondMessage = Waiting(workspace, resetsAt);
+        AgentQueuedMessage firstMessage = QueuedMessage(workspace, resetsAt);
+        AgentQueuedMessage secondMessage = QueuedMessage(workspace, resetsAt);
         await first.SubmitAsync(firstMessage);
         await second.SubmitAsync(secondMessage);
         Assert.Multiple(() =>
@@ -560,6 +561,136 @@ public sealed class AgentTabUsageLimitTests
         Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
     }
 
+    // A project holds exactly one lease while one of its threads runs or a message waits for its time, and it is the same
+    // lease for as long as either holds.
+    [AvaloniaTest]
+    public async Task OneLeaseExactlyWhileAThreadRunsOrAMessageWaits()
+    {
+        const int steps = 100;
+        int[] seeds = [1, 2, 3, 4];
+        string[] required =
+        [
+            "schedule", "send", "queue", "remove", "due-idle", "due-running", "send-now", "steer",
+            "stop", "complete", "fail", "cancel-schedule", "leave", "delete-thread"
+        ];
+        var seen = new SortedDictionary<string, int>();
+        List<string> lastSteps = [];
+        foreach (int seed in seeds)
+        {
+            await using var workspace = new AgentTabTestWorkspace();
+            LeaseCounter leases = TrackLeases(workspace);
+            var random = new Random(seed);
+            var gates = new ConcurrentDictionary<Guid, TaskCompletionSource>();
+            var failing = new ConcurrentDictionary<Guid, bool>();
+            workspace.Bridge.Script = (request, ct) =>
+                gates.GetOrAdd(request.TurnId, _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task.WaitAsync(ct);
+            workspace.Bridge.Failure = request => failing.ContainsKey(request.TurnId)
+                ? new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "failed") : null;
+            AgentProjectThreadSessions project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+            List<Guid> threads = [];
+
+            bool Work() => threads.Any(id => project.Find(id) is { } c
+                && (c.IsRunning || c.QueuedMessages.Any(m => m.SendAt is not null)));
+
+            bool IsSettled(Guid id) => project.Find(id) is not { IsRunning: true } c
+                || (!c.IsSteering && !c.IsStopping && c.ActiveTurnId is { } turn
+                    && gates.TryGetValue(turn, out var gate) && !gate.Task.IsCompleted);
+
+            async Task<Guid> NewThreadAsync() => (await workspace.Runtime.CreateThreadAsync(
+                workspace.ProjectPath, workspace.ProviderDescriptors[0], "t", AgentPermissionMode.Auto)).Id;
+
+            for (int i = 0; i < 3; i++)
+                threads.Add(await NewThreadAsync());
+            var seedSeen = new SortedDictionary<string, int>();
+            List<string> history = [];
+            for (int step = 1; step <= steps; step++)
+            {
+                int index = random.Next(threads.Count);
+                Guid id = threads[index];
+                AgentThreadController controller = project.GetOrCreate(workspace, id);
+                AgentQueuedMessage[] queue = [.. controller.QueuedMessages];
+                AgentQueuedMessage? any = queue.Length > 0 ? queue[random.Next(queue.Length)] : null;
+                bool workBefore = Work();
+                int endedBefore = leases.Ended;
+                workspace.Bridge.SupportsSteer = random.Next(2) == 0;
+                string op = "none";
+                switch (random.Next(13))
+                {
+                    case 0 or 1:
+                        op = "schedule";
+                        _ = controller.SubmitAsync(QueuedMessage(workspace, DateTimeOffset.UtcNow.AddDays(1)));
+                        break;
+                    case 2 or 3:
+                        op = controller.IsRunning ? "queue" : "send";
+                        _ = controller.SubmitAsync(QueuedMessage(workspace, null));
+                        break;
+                    case 4 when any is not null:
+                        op = "remove";
+                        controller.RemoveQueuedMessage(any);
+                        break;
+                    case 5 or 6 when queue.FirstOrDefault(m => m.SendAt is not null) is { } timed:
+                        op = controller.IsRunning ? "due-running" : "due-idle";
+                        timed.SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+                        controller.SendScheduled();
+                        break;
+                    case 7 when any is not null:
+                        op = controller.IsRunning ? "steer" : "send-now";
+                        _ = controller.SteerAsync(any);
+                        break;
+                    case 8 when controller.IsRunning:
+                        op = "stop";
+                        await controller.StopAsync();
+                        break;
+                    case 9 or 10 when controller.ActiveTurnId is { } turn && gates.TryGetValue(turn, out var gate):
+                        bool fails = random.Next(3) == 0;
+                        op = fails ? "fail" : "complete";
+                        if (fails)
+                            failing[turn] = true;
+                        gate.TrySetResult();
+                        break;
+                    case 11:
+                        op = "leave";
+                        if (random.Next(3) != 0)
+                        {
+                            op = "cancel-schedule";
+                            controller.CancelSchedule();
+                            break;
+                        }
+                        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+                        break;
+                    case 12:
+                        op = "delete-thread";
+                        await project.RemoveAsync(id);
+                        threads[index] = await NewThreadAsync();
+                        break;
+                }
+                seen[op] = seen.GetValueOrDefault(op) + 1;
+                seedSeen[op] = seedSeen.GetValueOrDefault(op) + 1;
+                history.Add($"{step}:{op}@{index}");
+                string last = string.Join(' ', history.TakeLast(12));
+                await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving && threads.All(IsSettled),
+                    message: $"seed {seed}, step {step} did not settle: {last}");
+                HeadlessTestHelpers.Settle(3);
+                bool workAfter = Work();
+                string where = $"seed {seed}, step {step}, last: {last}";
+                Assert.That(leases.Held, Is.EqualTo(workAfter ? 1 : 0), where);
+                if (workBefore && workAfter)
+                    Assert.That(leases.Ended, Is.EqualTo(endedBefore), $"The lease ended and began again: {where}");
+            }
+            string seedLast = string.Join(' ', history.TakeLast(12));
+            lastSteps.Add($"seed {seed}: {seedLast}");
+            await workspace.ThreadSessions.DisposeAsync();
+            Assert.That(leases.Held, Is.Zero,
+                $"seed {seed}, step {steps}, the hub is gone; last: {seedLast}");
+            TestContext.Out.WriteLine($"seed {seed}: {steps} steps, begun {leases.Begun}: "
+                + string.Join(", ", seedSeen.Select(pair => $"{pair.Key}={pair.Value}")));
+        }
+        string[] missing = [.. required.Where(kind => !seen.ContainsKey(kind))];
+        Assert.That(missing, Is.Empty,
+            $"Missing kinds over seeds {string.Join(", ", seeds)} at {steps} steps each: {string.Join(", ", missing)}. "
+            + $"Seen: {string.Join(", ", seen.Select(pair => $"{pair.Key}={pair.Value}"))}. Last: {string.Join("; ", lastSteps)}");
+    }
+
     // The turn of the last message of a run reports these limits.
     private static async Task RunAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model, AgentUsageLimit[] limits)
     {
@@ -581,8 +712,8 @@ public sealed class AgentTabUsageLimitTests
             return new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "You've hit your usage limit.", AgentDiagnosticKind.RateLimited);
         };
 
-    private static AgentQueuedMessage Waiting(AgentTabTestWorkspace workspace, DateTimeOffset sendAt)
-        => new(workspace.Editor, AgentProviderDescriptor.Codex, "Later", includeSceneContext: false, [], [], null)
+    private static AgentQueuedMessage QueuedMessage(AgentTabTestWorkspace workspace, DateTimeOffset? sendAt)
+        => new(workspace.Editor, workspace.ProviderDescriptors[0], "Later", includeSceneContext: false, [], [], null)
         {
             SendAt = sendAt
         };
@@ -598,15 +729,21 @@ public sealed class AgentTabUsageLimitTests
     {
         private int _held;
         private int _begun;
+        private int _ended;
 
         public int Held => Volatile.Read(ref _held);
         public int Begun => Volatile.Read(ref _begun);
+        public int Ended => Volatile.Read(ref _ended);
 
         public IDisposable Begin()
         {
             Interlocked.Increment(ref _begun);
             Interlocked.Increment(ref _held);
-            return Disposable.Create(() => Interlocked.Decrement(ref _held));
+            return Disposable.Create(() =>
+            {
+                Interlocked.Decrement(ref _held);
+                Interlocked.Increment(ref _ended);
+            });
         }
     }
 
