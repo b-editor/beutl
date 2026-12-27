@@ -30,7 +30,7 @@ public sealed class AgentRuntimeManagerTests
             await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 3", Notes:
             [
                 new(Guid.NewGuid(), 2.4, "Too close to the edge", Region: new(12.5, 8, 300, 40), Elements: [new("id", "Title")]),
-                new(Guid.NewGuid(), 4, EndSeconds: 6.5),
+                new(Guid.NewGuid(), 4, EndSeconds: 6.5, Elements: []),
                 range
             ]));
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
