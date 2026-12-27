@@ -145,6 +145,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 - `UiMotion.Fast` (83 ms) is for feedback and small fades, `UiMotion.Normal` (167 ms) for what appears, and `UiMotion.Slow` (250 ms) for what an expander opens. A change of height takes `MotionSpring`, as in `RevealHost`, `SmoothHeight`, and `SwapPanel`.
 - What a change displaces moves in the same frames and on the same curve (`ImplicitMotion`, `RevealHost`). Where that is not possible, the change shows at once: one part that glides while its neighbors jump looks worse than no motion.
+- The mark of what is selected, such as the line under a tab of the dock or the fill in a `SegmentedTabStrip`, slides to what is selected next. What that shows is there at once.
 - With Reduce motion on (`UiMotion.IsReduced`), nothing travels or changes its size over time. What appears still fades in, in place.
 
 ## Before a pull request
