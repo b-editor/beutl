@@ -148,8 +148,8 @@ internal sealed class AgentToolkitInstallationManager
         // Recover the request on the existing rows without inventing another installation.
         if (emptyTargets && outdated && !installations.Any(item => item.McpPending))
         {
-            installations = [.. installations.Select(item => item.McpLocation is null && SupportsMcp(GetTarget(item))
-                ? item with { McpPending = true }
+            installations = [.. installations.Select(item => SupportsMcp(GetTarget(item))
+                ? item with { McpPending = true, McpLocation = null }
                 : item)];
         }
 
@@ -458,7 +458,8 @@ internal sealed class AgentToolkitInstallationManager
                 ? new InstalledAssets(target.SubagentsDirectory!, Hash(AgentToolkitAssetKind.Subagent))
                 : earlier?.Subagents,
         };
-        if (installedMcp is not null || (request.InstallMcp && installation.McpPending && earlier?.McpLocation is null))
+        if (installedMcp is not null || (request.InstallMcp && installation.McpPending
+            && (previous is null || FindMcpTarget(previous, installation) is null)))
         {
             // Only what differs from the agent's own is kept, so that the entry follows the agent otherwise.
             AgentToolkitTarget own = Resolve(target.AgentId, target.Scope, target.Root);
@@ -675,14 +676,19 @@ internal sealed class AgentToolkitInstallationManager
                 .Where(other => other is not { Skills: null, Subagents: null, McpLocation: null })
         ];
 
-        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced) => reduced with
+        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced)
         {
-            Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
-                ? null : reduced.Skills,
-            Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
-                ? null : reduced.Subagents,
-            McpLocation = IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp) ? null : reduced.McpLocation,
-        };
+            bool gaveUpMcp = reduced.McpLocation is not null && IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp);
+            return reduced with
+            {
+                Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
+                    ? null : reduced.Skills,
+                Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
+                    ? null : reduced.Subagents,
+                McpLocation = gaveUpMcp ? null : reduced.McpLocation,
+                McpPending = !gaveUpMcp && reduced.McpPending,
+            };
+        }
 
         bool IsGone(string? place, string? removed) => place is null || (removed is null && selected.Shared.Contains(place));
     }
