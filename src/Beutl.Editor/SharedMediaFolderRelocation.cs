@@ -20,41 +20,24 @@ internal static class SharedMediaFolderRelocation
         ArgumentNullException.ThrowIfNull(current);
 
         var scenes = new List<Scene>();
-        var sceneSet = new HashSet<Scene>(ReferenceEqualityComparer.Instance);
-        var sources = new List<IFileSource>();
-        var sourceSet = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
-        CoreSerializer.Visit(project, visit =>
-        {
-            if (visit.Value is Scene scene && sceneSet.Add(scene))
-                scenes.Add(scene);
-            if (visit.Value is IFileSource source && sourceSet.Add(source))
-                sources.Add(source);
-            return false;
-        });
-
-        string? projectFolder = project.Uri is { IsFile: true } projectUri
-            ? Path.GetDirectoryName(projectUri.LocalPath)
-            : null;
+        List<IFileSource> sources = FileSourceFiles.CollectSources(project, scenes);
+        string? projectFolder = GetFolder(project);
         var moved = new Dictionary<string, string>(StringComparer.Ordinal);
-        IDisposable? suppression = history?.SuppressRecording();
+        using IDisposable? suppression = history?.SuppressRecording();
         try
         {
-            try
-            {
-                MoveSources(sources, projectFolder, previous, current, moved);
-            }
-            finally
-            {
-                MoveFingerprints(scenes, moved);
-            }
+            MoveSources(sources, projectFolder, previous, current, moved);
         }
         finally
         {
-            suppression?.Dispose();
+            MoveFingerprints(scenes, moved);
         }
 
         return moved;
     }
+
+    private static string? GetFolder(Project project)
+        => project.Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null;
 
     // Re-reads the sources under a folder that has just arrived, so open projects load their media from it without
     // rewriting their references, which already point into the folder.
@@ -63,45 +46,28 @@ internal static class SharedMediaFolderRelocation
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
 
-        var sources = new List<IFileSource>();
-        var sourceSet = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
-        CoreSerializer.Visit(project, visit =>
+        List<IFileSource> sources = FileSourceFiles.CollectSources(project);
+        string? projectFolder = GetFolder(project);
+        using IDisposable? suppression = history?.SuppressRecording();
+        foreach (IFileSource source in sources)
         {
-            if (visit.Value is IFileSource source && sourceSet.Add(source))
-                sources.Add(source);
-            return false;
-        });
+            if (!TryGetFilePath(source, out Uri? uri))
+                continue;
 
-        string? projectFolder = project.Uri is { IsFile: true } projectUri
-            ? Path.GetDirectoryName(projectUri.LocalPath)
-            : null;
-        IDisposable? suppression = history?.SuppressRecording();
-        try
-        {
-            foreach (IFileSource source in sources)
+            string path = uri.LocalPath;
+            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
+                continue;
+            if (!SharedMediaFolders.IsBelow(location, path))
+                continue;
+
+            try
             {
-                if (!TryGetFilePath(source, out Uri? uri))
-                    continue;
-
-                string path = uri.LocalPath;
-                if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
-                    continue;
-                if (!SharedMediaFolders.IsBelow(location, path))
-                    continue;
-
-                try
-                {
-                    ResourceRelocationService.RelinkFileSource(source, source.Uri);
-                }
-                catch (Exception)
-                {
-                    // A source this folder still lacks stays as it was; the rest of the folder reloads.
-                }
+                ResourceRelocationService.RelinkFileSource(source, source.Uri);
             }
-        }
-        finally
-        {
-            suppression?.Dispose();
+            catch (Exception)
+            {
+                // A source this folder still lacks stays as it was; the rest of the folder reloads.
+            }
         }
     }
 

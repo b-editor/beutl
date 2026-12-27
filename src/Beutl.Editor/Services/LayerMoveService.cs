@@ -70,9 +70,9 @@ internal sealed class LayerMoveService : ILayerMoveService
         // From the last layer up, so that a group comes after the groups in it.
         foreach ((GroupElement group, int layers, bool fits) in groups.OrderByDescending(item => item.Group.Layer))
         {
-            if (layers != Math.Max(group.Portal.Count.Value, 0)) group.Portal.Count.Value = layers;
+            if (layers != group.Rows) group.Portal.Count.Value = layers;
             if (fits && group.GetMembers(scene) is var members && !group.Fits(members))
-                group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
+                group.FitTo(members);
         }
 
         _historyManager.Commit(CommandNames.MoveLayer);
@@ -99,7 +99,7 @@ internal sealed class LayerMoveService : ILayerMoveService
            || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value)
            // A locked group keeps its layers: one more would come in between them.
            || scene.GroupElements.Any(group =>
-               scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != Math.Max(group.Portal.Count.Value, 0));
+               scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != group.Rows);
 
     // The layers First to Last go to where Target is, and the layers they pass take their place.
     private readonly record struct Move(int First, int Last, int Target)
@@ -117,7 +117,7 @@ internal sealed class LayerMoveService : ILayerMoveService
         // them, not when they are dropped above the first or below the last.
         public int GetHeldLayers(GroupElement group)
         {
-            if (group.Layer >= First && group.Layer <= Last) return Math.Max(group.Portal.Count.Value, 0);
+            if (group.Layer >= First && group.Layer <= Last) return group.Rows;
 
             bool held = First > group.Layer && Last <= group.LastLayer;
             long last = group.LastLayer;

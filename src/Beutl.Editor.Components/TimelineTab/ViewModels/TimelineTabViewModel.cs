@@ -74,6 +74,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         LayerRowHeight.Skip(1).Subscribe(ApplyLayerRowHeight).AddTo(_disposables);
+        FoldButtonMargin = LayerRowHeight.Select(row => new Thickness(2, (row - 4 - FoldButtonHeight) / 2, 0, 0))
+            .ToReadOnlyReactivePropertySlim().AddTo(_disposables);
+        MiniatureTop = LayerRowHeight.Select(row => row - 5)
+            .ToReadOnlyReactivePropertySlim().AddTo(_disposables);
 
         AddElement.WithSubscribe(AddElementCore).AddTo(_disposables);
 
@@ -316,6 +320,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public IObservable<float> Scale { get; }
 
     public ReadOnlyReactivePropertySlim<double> LayerRowHeight { get; }
+
+    // The same for every element, so the elements share these two.
+    internal ReadOnlyReactivePropertySlim<Thickness> FoldButtonMargin { get; }
+
+    internal ReadOnlyReactivePropertySlim<double> MiniatureTop { get; }
 
     public IReactiveProperty<TimelineOptions> Options { get; }
 

@@ -15,6 +15,9 @@ internal readonly record struct GroupBoxLayout(int Layer, int Rows, int ContentR
 {
     /// <summary>Whether the group has a row to drop on, instead of content.</summary>
     public bool ShowsDropRow => IsEmpty && Rows > 0;
+
+    // Whether the box covers the row, below that of the group itself.
+    public bool HasRow(int layer) => layer > Layer && layer <= (long)Layer + Rows;
 }
 
 /// <summary>The groups of a scene as the timeline shows them, now or as a drag would leave them.</summary>
