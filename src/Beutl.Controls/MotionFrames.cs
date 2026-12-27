@@ -1,13 +1,13 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 
-namespace Beutl.Views.Dock;
+namespace Beutl.Controls;
 
 // The frames of the owner's window, from when something in it sets off until all of it has arrived. Each one calls step with
 // the time that its springs go on by, which returns whether everything is there.
 internal sealed class MotionFrames(Visual owner, Func<TimeSpan, bool> step)
 {
-    // How many times as fast as others the springs of the dock go: 2% of the way is left after 130 ms.
+    // How many times as fast as others these springs go: 2% of the way is left after 130 ms.
     public const double Pace = 1.5;
 
     // What the first frame counts as. It comes after what may be a slow layout, and nothing has moved in that time.

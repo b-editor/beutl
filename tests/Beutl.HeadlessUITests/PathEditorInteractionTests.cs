@@ -36,6 +36,7 @@ using Beutl.PropertyAdapters;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using Beutl.Threading;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
@@ -809,6 +810,8 @@ public class PathEditorInteractionTests
         }
         editor.View.Matrix = Matrix.CreateScale(64, 64);
         HeadlessTestHelpers.Render(3);
+        // The render thread evaluates the same points once it gets to these edits, which is no part of the hover.
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60), DispatchPriority.Low);
         evaluations = 0;
         editor.MouseMove(new(100, 100));
         Assert.That(evaluations, Is.LessThanOrEqualTo(count * 4), "far edges must not be adaptively evaluated");
