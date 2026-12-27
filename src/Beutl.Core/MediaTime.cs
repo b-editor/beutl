@@ -89,12 +89,24 @@ public readonly struct MediaTime(long flicks)
         if (double.IsNaN(seconds))
             throw new ArgumentException("The value is not a number.", nameof(seconds));
 
+        return TryFromSeconds(seconds, out MediaTime value)
+            ? value
+            : throw new OverflowException("The value is outside the range of MediaTime.");
+    }
+
+    // False for a value outside the range of MediaTime, and for NaN.
+    internal static bool TryFromSeconds(double seconds, out MediaTime value)
+    {
         double flicks = Math.Round(seconds * FlicksPerSecond, MidpointRounding.AwayFromZero);
         // 2^63, the first double past long.MaxValue.
-        if (flicks < long.MinValue || flicks >= 9_223_372_036_854_775_808d)
-            throw new OverflowException("The value is outside the range of MediaTime.");
+        if (double.IsNaN(flicks) || flicks < long.MinValue || flicks >= 9_223_372_036_854_775_808d)
+        {
+            value = default;
+            return false;
+        }
 
-        return new MediaTime((long)flicks);
+        value = new MediaTime((long)flicks);
+        return true;
     }
 
     public double ToSeconds() => (double)Flicks / FlicksPerSecond;

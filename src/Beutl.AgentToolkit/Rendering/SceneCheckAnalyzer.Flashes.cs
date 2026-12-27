@@ -1,8 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Threading.Channels;
-using Beutl.AgentToolkit.NodeGraphs;
 using Beutl.Composition;
-using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Pixel;
@@ -129,8 +127,7 @@ public sealed partial class SceneCheckAnalyzer
         }, CancellationToken.None);
 
         SceneRenderer? renderer = null;
-        IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
-        var seenFailures = new HashSet<string>(StringComparer.Ordinal);
+        var graphFailures = new GraphFailureCollector(scene, warnings);
         int next = 0;
         try
         {
@@ -148,12 +145,7 @@ public sealed partial class SceneCheckAnalyzer
                             int index = frames[next++];
                             CompositionFrame frame = renderer.Compositor.EvaluateGraphics(scene.FromWindowTime(times[index]));
                             renderer.Render(frame);
-
-                            graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
-                            foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
-                            {
-                                if (seenFailures.Add(failure)) warnings.Add(failure);
-                            }
+                            graphFailures.Collect();
 
                             reads.Enqueue((index, renderer.SnapshotAsync(drainReclaimOnCompletion: true)));
                             // A read the GPU finished meanwhile makes room for the next frame.

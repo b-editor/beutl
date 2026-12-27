@@ -10,6 +10,7 @@ using Beutl.Extensions.AVFoundation.Encoding;
 using Beutl.Extensions.FFmpeg;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
+using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.IO;
 using Beutl.Logging;
@@ -96,8 +97,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             long totalProgress = 0;
             ExportedEncoderSettings? exportedSettings = null;
             var graphWarnings = new RenderWarningSet();
-            // The snapshot is not edited while it exports, so it is walked for its graphs once.
+            // The snapshot is not edited while it exports, so it is walked for its graphs and its HTML clips once.
             IReadOnlyList<(EngineObject Owner, GraphModel Root)>? graphRoots = null;
+            IReadOnlyList<HtmlClip>? htmlClips = null;
             var job = new ExportJob(scene, fonts, decoders)
             {
                 FrameRate = frameRate,
@@ -125,8 +127,9 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 OnFrameRendered = renderedScene =>
                 {
                     graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(renderedScene);
+                    htmlClips ??= HtmlClipDiagnostics.ListClips(renderedScene);
                     IReadOnlyList<string> failures =
-                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderReports(renderedScene)];
+                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderReports(htmlClips)];
                     graphWarnings.AddRange(failures);
                 },
                 ObserveProgress = (providers, controller) =>

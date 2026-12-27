@@ -154,21 +154,18 @@ public sealed partial class SceneCheckAnalyzer
                     Round(sectionEnd),
                     analysis.EstimatedBpm,
                     analysis.Confidence));
-                foreach (double beat in analysis.BeatTimesSeconds)
-                {
-                    double time = beat + offset;
-                    if (time >= keptStart && time <= keptEnd)
-                    {
-                        beats.Add(time);
-                    }
-                }
+                AddKept(analysis.BeatTimesSeconds, beats);
+                AddKept(analysis.StrongOnsetTimesSeconds, onsets);
 
-                foreach (double onset in analysis.StrongOnsetTimesSeconds)
+                void AddKept(IEnumerable<double> source, List<double> target)
                 {
-                    double time = onset + offset;
-                    if (time >= keptStart && time <= keptEnd)
+                    foreach (double sourceTime in source)
                     {
-                        onsets.Add(time);
+                        double time = sourceTime + offset;
+                        if (time >= keptStart && time <= keptEnd)
+                        {
+                            target.Add(time);
+                        }
                     }
                 }
             }
@@ -187,7 +184,7 @@ public sealed partial class SceneCheckAnalyzer
             warnings.Add(
                 "rhythm_alignment found no beats or onsets in the source within the checked window; no cuts were compared.");
             var emptySummary = new SceneCheckRhythmAlignment(sections, 0, 0, 0, 0);
-            return new RhythmCheckResult([], warnings, emptySummary, true);
+            return new RhythmCheckResult([], warnings, emptySummary);
         }
 
         Rational rate = scene.GetFrameRate();
@@ -326,7 +323,7 @@ public sealed partial class SceneCheckAnalyzer
             CountInStretch(onsets),
             momentCount,
             alignedMomentCount);
-        return new RhythmCheckResult(offBeatFindings, warnings, summary, true);
+        return new RhythmCheckResult(offBeatFindings, warnings, summary);
 
         int CountInStretch(List<double> times)
             => times.Count(time => time >= stretchStart - RhythmDuplicateToleranceSeconds
@@ -355,62 +352,31 @@ public sealed partial class SceneCheckAnalyzer
     }
 
     private static (double? Time, double DeltaSeconds) FindNearestRhythm(
-        IReadOnlyList<double> sortedTimes,
+        List<double> sortedTimes,
         double momentSeconds)
     {
-        if (sortedTimes.Count == 0)
+        int index = sortedTimes.BinarySearch(momentSeconds);
+        if (index >= 0)
         {
-            return (null, 0);
+            return (sortedTimes[index], 0);
         }
 
-        int low = 0;
-        int high = sortedTimes.Count - 1;
-        int insertion = sortedTimes.Count;
-        while (low <= high)
-        {
-            int middle = low + ((high - low) / 2);
-            double value = sortedTimes[middle];
-            if (value == momentSeconds)
-            {
-                return (value, 0);
-            }
-
-            if (value < momentSeconds)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                insertion = middle;
-                high = middle - 1;
-            }
-        }
-
+        index = ~index;
         double? bestTime = null;
         double bestDelta = 0;
-        double bestAbs = double.PositiveInfinity;
-
-        if (insertion < sortedTimes.Count)
+        if (index < sortedTimes.Count)
         {
-            double time = sortedTimes[insertion];
-            double delta = momentSeconds - time;
-            double abs = Math.Abs(delta);
-            if (abs < bestAbs)
-            {
-                bestAbs = abs;
-                bestTime = time;
-                bestDelta = delta;
-            }
+            bestTime = sortedTimes[index];
+            bestDelta = momentSeconds - sortedTimes[index];
         }
 
-        if (insertion > 0)
+        if (index > 0)
         {
-            double time = sortedTimes[insertion - 1];
-            double delta = momentSeconds - time;
-            double abs = Math.Abs(delta);
-            if (abs < bestAbs)
+            // The later time wins a tie.
+            double delta = momentSeconds - sortedTimes[index - 1];
+            if (bestTime is null || Math.Abs(delta) < Math.Abs(bestDelta))
             {
-                bestTime = time;
+                bestTime = sortedTimes[index - 1];
                 bestDelta = delta;
             }
         }
@@ -426,13 +392,13 @@ public sealed partial class SceneCheckAnalyzer
     }
 
     private static RhythmCheckResult Skipped(string warning)
-        => new([], [warning], null, false);
+        => new([], [warning], null);
 
+    // Summary is null when the check was skipped.
     private sealed record RhythmCheckResult(
         IReadOnlyList<SceneCheckFinding> Findings,
         IReadOnlyList<string> Warnings,
-        SceneCheckRhythmAlignment? Summary,
-        bool Ran);
+        SceneCheckRhythmAlignment? Summary);
 
     private sealed record RhythmMomentCandidate(
         Element Element,

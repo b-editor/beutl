@@ -65,7 +65,6 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             foreach (MotionSegment segment in CollectMotionSegments(
-                         scene,
                          element,
                          EnumerateMotionAnimations(element, objects),
                          sweepRange,
