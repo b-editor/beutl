@@ -264,18 +264,21 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
                 .SelectMany(editor => editor is ISharedEditorViewModel shared ? shared.Properties : [editor])
                 .OfType<PropertyEditorViewModel>(),
         ];
+        bool[] defers = [.. editors.Select(editor => editor.DefersCommit)];
         foreach (PropertyEditorViewModel editor in editors)
-        {
-            bool defers = editor.DefersCommit;
             editor.DefersCommit = true;
-            try
+        try
+        {
+            foreach (IPropertyEditorContext editor in properties.Properties)
             {
-                editor.Reset();
+                (editor as ISharedEditorViewModel)?.Reset();
+                (editor as PropertyEditorViewModel)?.Reset();
             }
-            finally
-            {
-                editor.DefersCommit = defers;
-            }
+        }
+        finally
+        {
+            foreach ((PropertyEditorViewModel editor, bool deferred) in editors.Zip(defers))
+                editor.DefersCommit = deferred;
         }
 
         Commit();

@@ -1,7 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 
@@ -44,6 +43,15 @@ internal sealed class TransformFieldsViewModel : IPropertyEditorContext, IShared
         }
     }
 
+    public IPropertyEditorContext? Find(CoreObject target, string? propertyName) => Placement.Find(target, propertyName);
+
+    // Without a transform the fields show the defaults of those it could hold.
+    public void Reset()
+    {
+        _transform.SetNull();
+        Placement.Origin?.Reset();
+    }
+
     public object? GetService(Type serviceType) => _services?.GetService(serviceType);
 
     public void Accept(IPropertyEditorContextVisitor visitor)
@@ -55,6 +63,7 @@ internal sealed class TransformFieldsViewModel : IPropertyEditorContext, IShared
         var children = new ChildVisitor(this);
         foreach (IPropertyEditorContext property in Properties)
             property.Accept(children);
+        _placement?.TakeServices();
     }
 
     public void ReadFromJson(JsonObject json) => NestedEditorContextHelper.ReadEditorArray(json, nameof(Properties), Properties);
