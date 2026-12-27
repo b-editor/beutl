@@ -7,6 +7,31 @@ using System.Runtime.InteropServices;
 
 namespace Beutl.Collections;
 
+// Shared across element types because a resource can read several nested lists.
+// Compare writes completed before the read with writes started by the time it fails.
+// A mismatch includes writers already active at the start, even if they finish out of order.
+internal static class CoreListMutation
+{
+    private static long s_started;
+    private static long s_completed;
+
+    internal static long Completed => Volatile.Read(ref s_completed);
+
+    internal static bool Overlapped(long completedBeforeRead) =>
+        Volatile.Read(ref s_started) != completedBeforeRead;
+
+    internal static Scope Begin()
+    {
+        Interlocked.Increment(ref s_started);
+        return default;
+    }
+
+    internal readonly ref struct Scope
+    {
+        internal void Dispose() => Interlocked.Increment(ref s_completed);
+    }
+}
+
 public class CoreList<T> : ICoreList<T>
 {
     private static readonly PropertyChangedEventArgs s_countPropertyChanged = new(nameof(CoreList<object>.Count));
@@ -77,7 +102,10 @@ public class CoreList<T> : ICoreList<T>
                 VerifyInsert(value);
                 Detached?.Invoke(old);
                 Attached?.Invoke(value);
-                Inner[index] = value;
+                using (CoreListMutation.Begin())
+                {
+                    Inner[index] = value;
+                }
 
                 PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
                 CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
@@ -106,7 +134,10 @@ public class CoreList<T> : ICoreList<T>
         VerifyWriter();
         VerifyInsert(item);
         int index = Inner.Count;
-        Inner.Add(item);
+        using (CoreListMutation.Begin())
+        {
+            Inner.Add(item);
+        }
         NotifyAdd(item, index);
     }
 
@@ -146,7 +177,10 @@ public class CoreList<T> : ICoreList<T>
                     : new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, items, 0);
             }
 
-            Inner.Clear();
+            using (CoreListMutation.Begin())
+            {
+                Inner.Clear();
+            }
 
             foreach (T item in CollectionsMarshal.AsSpan(items))
             {
@@ -185,7 +219,10 @@ public class CoreList<T> : ICoreList<T>
         // after it: one that saw the Add without the Remove would keep the old items next to the new ones.
         ExceptionDispatchInfo? failure = null;
 
-        Inner.Clear();
+        using (CoreListMutation.Begin())
+        {
+            Inner.Clear();
+        }
         InvokeEach(attached: false, oldItems, ref failure);
         if (!reset && oldItems.Length > 0)
         {
@@ -196,7 +233,10 @@ public class CoreList<T> : ICoreList<T>
 
         // Inserted at 0 rather than appended so the list matches the Add notification
         // even if a handler has added items in the meantime.
-        Inner.InsertRange(0, newItems);
+        using (CoreListMutation.Begin())
+        {
+            Inner.InsertRange(0, newItems);
+        }
         InvokeEach(attached: true, newItems, ref failure);
         if (reset)
         {
@@ -257,7 +297,10 @@ public class CoreList<T> : ICoreList<T>
     {
         VerifyWriter();
         VerifyInsert(item);
-        Inner.Insert(index, item);
+        using (CoreListMutation.Begin())
+        {
+            Inner.Insert(index, item);
+        }
         NotifyAdd(item, index);
     }
 
@@ -277,7 +320,10 @@ public class CoreList<T> : ICoreList<T>
             if (list.Count > 0)
             {
                 foreach (T item in collection) VerifyInsert(item);
-                Inner.InsertRange(index, collection);
+                using (CoreListMutation.Begin())
+                {
+                    Inner.InsertRange(index, collection);
+                }
                 NotifyAdd(list, index);
             }
         }
@@ -295,7 +341,10 @@ public class CoreList<T> : ICoreList<T>
                 {
                     T item = en.Current;
                     VerifyInsert(item);
-                    Inner.Insert(insertIndex++, item);
+                    using (CoreListMutation.Begin())
+                    {
+                        Inner.Insert(insertIndex++, item);
+                    }
                     notificationItems?.Add(item);
                 }
             }
@@ -326,14 +375,18 @@ public class CoreList<T> : ICoreList<T>
             foreach (T item in items) VerifyInsert(item);
             int oldCount = Inner.Count;
             int tailCount = oldCount - index;
-            CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
-            Span<T> span = CollectionsMarshal.AsSpan(Inner);
-            if (tailCount > 0)
+            using (CoreListMutation.Begin())
             {
-                span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
+                CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
+                Span<T> span = CollectionsMarshal.AsSpan(Inner);
+                if (tailCount > 0)
+                {
+                    span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
+                }
+
+                items.CopyTo(span.Slice(index, items.Length));
             }
 
-            items.CopyTo(span.Slice(index, items.Length));
             NotifyAdd(items, index);
         }
     }
@@ -349,18 +402,21 @@ public class CoreList<T> : ICoreList<T>
             foreach (T item in items) VerifyInsert(item);
             int oldCount = Inner.Count;
             int tailCount = oldCount - index;
-            CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
-            Span<T> span = CollectionsMarshal.AsSpan(Inner);
-            if (tailCount > 0)
+            using (CoreListMutation.Begin())
             {
-                span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
-            }
+                CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
+                Span<T> span = CollectionsMarshal.AsSpan(Inner);
+                if (tailCount > 0)
+                {
+                    span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
+                }
 
-            // Inner.InsertRange や ReadOnlySpan<T> 変換を使わない理由:
-            // CoreList<object[]> のとき、items に string[] が指定されるとArrayTypeMismatchExceptionが発生するから
-            for (int i = 0; i < items.Length; i++)
-            {
-                span[index + i] = items[i];
+                // Inner.InsertRange や ReadOnlySpan<T> 変換を使わない理由:
+                // CoreList<object[]> のとき、items に string[] が指定されるとArrayTypeMismatchExceptionが発生するから
+                for (int i = 0; i < items.Length; i++)
+                {
+                    span[index + i] = items[i];
+                }
             }
 
             NotifyAdd((IList)items, index);
@@ -371,8 +427,11 @@ public class CoreList<T> : ICoreList<T>
     {
         VerifyWriter();
         T item = this[oldIndex];
-        Inner.RemoveAt(oldIndex);
-        Inner.Insert(newIndex, item);
+        using (CoreListMutation.Begin())
+        {
+            Inner.RemoveAt(oldIndex);
+            Inner.Insert(newIndex, item);
+        }
 
         PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
@@ -386,14 +445,17 @@ public class CoreList<T> : ICoreList<T>
     {
         VerifyWriter();
         List<T> items = Inner.GetRange(oldIndex, count);
-        Inner.RemoveRange(oldIndex, count);
-
-        if (newIndex > oldIndex)
+        using (CoreListMutation.Begin())
         {
-            newIndex -= count;
-        }
+            Inner.RemoveRange(oldIndex, count);
 
-        Inner.InsertRange(newIndex, items);
+            if (newIndex > oldIndex)
+            {
+                newIndex -= count;
+            }
+
+            Inner.InsertRange(newIndex, items);
+        }
 
         PropertyChanged?.Invoke(this, s_indexerPropertyChanged);
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(
@@ -427,7 +489,10 @@ public class CoreList<T> : ICoreList<T>
 
         if (index != -1)
         {
-            Inner.RemoveAt(index);
+            using (CoreListMutation.Begin())
+            {
+                Inner.RemoveAt(index);
+            }
             NotifyRemove(item, index);
             return true;
         }
@@ -463,7 +528,10 @@ public class CoreList<T> : ICoreList<T>
     {
         VerifyWriter();
         T item = Inner[index];
-        Inner.RemoveAt(index);
+        using (CoreListMutation.Begin())
+        {
+            Inner.RemoveAt(index);
+        }
         NotifyRemove(item, index);
     }
 
@@ -473,7 +541,10 @@ public class CoreList<T> : ICoreList<T>
         if (count > 0)
         {
             List<T> list = Inner.GetRange(index, count);
-            Inner.RemoveRange(index, count);
+            using (CoreListMutation.Begin())
+            {
+                Inner.RemoveRange(index, count);
+            }
             NotifyRemove(list, index);
         }
     }

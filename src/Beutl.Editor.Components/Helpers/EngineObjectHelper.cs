@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Disposables;
+using Beutl.Collections;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -75,7 +76,7 @@ public static class EngineObjectHelper
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
-        return Observable.Create<(EngineResourceHandle<TResource> Handle, int Edits)>(observer =>
+        return Observable.Create<(EngineResourceHandle<TResource> Handle, int Edits, long Recovery)>(observer =>
             {
                 var renderContext = new CompositionContext(MediaTime.Zero) { Fonts = fonts, Decoders = decoders };
                 var cts = new CancellationTokenSource();
@@ -84,6 +85,11 @@ public static class EngineObjectHelper
                 var resourceGate = new EngineResourceGate();
                 resourceGate.SetRelease(DisposeResource);
                 var gate = new object();
+                // The newest request, and whether an update is already waiting to build it. Guarded by gate.
+                (int Edits, MediaTime Time) newest = default;
+                long newestRequest = 0;
+                bool updateQueued = false;
+                long recovery = 0;
                 int runningUpdates = 0;
                 bool workCancelled = false;
                 bool releaseRequested = false;
@@ -94,7 +100,19 @@ public static class EngineObjectHelper
                         if (token.IsCancellationRequested)
                             return;
 
-                        renderDispatcher.Dispatch(() => UpdateAndPublish(t.Edits, t.Time), DispatchPriority.Low);
+                        lock (gate)
+                        {
+                            newest = t;
+                            newestRequest++;
+                            // The waiting update takes the newest request when it starts, so one is enough. Queuing
+                            // one per request and dropping the overtaken ones can starve a preview behind a slow one.
+                            if (updateQueued)
+                                return;
+
+                            updateQueued = true;
+                        }
+
+                        renderDispatcher.Dispatch(() => UpdateAndPublish(), DispatchPriority.Low);
                     },
                     // Without an explicit handler Rx throws the trigger's failure on the source thread,
                     // leaving this subscription uninformed and still holding its resource.
@@ -111,14 +129,23 @@ public static class EngineObjectHelper
                     RequestRelease();
                 });
 
-                // Runs on the render dispatcher, which owns the resource.
-                void UpdateAndPublish(int edits, MediaTime currentTime)
+                // Runs on the render dispatcher, which owns the resource. A retry names the request it failed to build.
+                void UpdateAndPublish(long failedRequest = 0, int failedAttempts = 0)
                 {
+                    long requestId;
+                    int edits;
+                    MediaTime currentTime;
                     lock (gate)
                     {
                         runningUpdates++;
+                        updateQueued = false;
+                        requestId = newestRequest;
+                        (edits, currentTime) = newest;
                     }
 
+                    // A request that arrived since the failure starts with its own retries.
+                    int attempts = requestId == failedRequest ? failedAttempts : 0;
+                    long? completedBeforeRead = null;
                     try
                     {
                         if (token.IsCancellationRequested)
@@ -131,6 +158,7 @@ public static class EngineObjectHelper
                                 return;
 
                             renderContext.Time = currentTime;
+                            completedBeforeRead = CoreListMutation.Completed;
                             if (resource is null)
                             {
                                 resource = createResource(obj, renderContext);
@@ -141,6 +169,7 @@ public static class EngineObjectHelper
                                 resource.Reconcile(obj, renderContext, ref versionBumped);
                             }
 
+                            completedBeforeRead = null;
                             handle = new EngineResourceHandle<TResource>(
                                 resourceGate, resource, resource.Version);
                         }
@@ -148,10 +177,46 @@ public static class EngineObjectHelper
                         // The subscriber chain runs inline from here, and a reader reached through
                         // it takes the same gate; publishing while still holding it would turn one
                         // reader's read into a hold for the length of the whole chain.
-                        observer.OnNext((handle, edits));
+                        // A finished build is published even when a newer request waits. Builds run one at a time,
+                        // so it is never older than the last, and holding it back freezes the preview during playback.
+                        if (!token.IsCancellationRequested)
+                            observer.OnNext((handle, edits, recovery));
                     }
                     catch (Exception ex)
                     {
+                        if (token.IsCancellationRequested)
+                            return;
+
+                        if (completedBeforeRead.HasValue)
+                        {
+                            // A partial reconciliation can write a value before bumping Version.
+                            // A time-only retry may then see no difference. Publish its completion once.
+                            recovery++;
+
+                            // Edited follows the list write. Unrelated lists also advance this
+                            // counter, so bound retries even when writes never stop.
+                            const int maxRetries = 8;
+                            bool retry;
+                            lock (gate)
+                            {
+                                // A newer request already has its update waiting, which builds from here.
+                                if (updateQueued)
+                                    return;
+
+                                retry = attempts < maxRetries
+                                        && CoreListMutation.Overlapped(completedBeforeRead.Value);
+                                // A request arriving before the retry runs is built by the retry.
+                                updateQueued = retry;
+                            }
+
+                            if (retry)
+                            {
+                                renderDispatcher.Dispatch(
+                                    () => UpdateAndPublish(requestId, attempts + 1), DispatchPriority.Low);
+                                return;
+                            }
+                        }
+
                         ReportUpdateFailure(ex);
                     }
                     finally
@@ -271,8 +336,20 @@ public static class EngineObjectHelper
             })
             // An edit that is taken back before the update leaves the version as it was, though a control that previews the edit
             // already shows it. So each edit is told, while a move of the playhead that changes nothing is not.
-            .DistinctUntilChanged(t => (t.Handle.Version, t.Edits))
+            .DistinctUntilChanged(t => (t.Handle.Version, t.Edits, t.Recovery))
             .Select(t => t.Handle);
+    }
+
+    internal static IObservable<EngineResourceHandle<TResource>?> SwitchToPathPreview<T, TResource>(
+        this IObservable<T?> source,
+        IObservable<MediaTime> time,
+        Func<T, CompositionContext, TResource> createResource,
+        Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        where T : EngineObject
+        where TResource : EngineObject.Resource
+    {
+        return source.SwitchToEngineVersionedResource(time, createResource, RenderThread.Dispatcher, fonts, decoders,
+            onObjectError: static ex => s_logger.LogError(ex, "Updating the path preview failed."));
     }
 
     /// <summary>
@@ -296,7 +373,8 @@ public static class EngineObjectHelper
         this IObservable<T?> source,
         IObservable<MediaTime> time,
         Func<T, CompositionContext, TResource> createResource,
-        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null,
+        Action<Exception>? onObjectError = null)
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
@@ -307,8 +385,18 @@ public static class EngineObjectHelper
             if (obj is null)
                 return Observable.ReturnThenNever<EngineResourceHandle<TResource>?>(null);
 
-            return obj.SubscribeEngineVersionedResource(time, createResource, renderDispatcher, fonts, decoders)
+            var resource = obj.SubscribeEngineVersionedResource(time, createResource, renderDispatcher, fonts, decoders)
                 .Select(handle => (EngineResourceHandle<TResource>?)handle);
+
+            // End only the failed object's preview. Switch must keep listening for the next selection.
+            if (onObjectError is null)
+                return resource;
+
+            return resource.Catch((Exception ex) =>
+            {
+                onObjectError(ex);
+                return Observable.Return<EngineResourceHandle<TResource>?>(null);
+            });
         }
     }
 }
