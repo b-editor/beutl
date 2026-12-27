@@ -48,6 +48,9 @@ public abstract class ToolBase
         }
     }
 
+    private protected static ReconcileException UnreadableVideo(string target)
+        => new(new ToolError(ErrorCode.MediaUnsupported, "The video's frames could not be read.", target));
+
     protected static Scene RequireSceneRoot(IEditingSession session)
     {
         if (session.Root is not Scene scene)

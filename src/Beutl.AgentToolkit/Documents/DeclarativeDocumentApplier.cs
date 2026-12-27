@@ -235,15 +235,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             markersArray = RequireArrayMember(markersNode, nameof(Scene.Markers));
             for (int index = 0; index < markersArray.Count; index++)
             {
-                if (markersArray[index] is not JsonObject)
-                {
-                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Markers), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Markers member must be a JSON object; remove null/primitive entries."));
-                }
+                RequireObjectEntry(markersArray, index, nameof(Scene.Markers));
             }
         }
 
@@ -253,16 +245,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
             for (int index = 0; index < inputsArray.Count; index++)
             {
-                if (inputsArray[index] is not JsonObject inputJson)
-                {
-                    string entryPath = CreateIdentityListItemPath(nameof(Scene.Inputs), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Inputs member must be a JSON object; remove null/primitive entries."));
-                }
-
+                JsonObject inputJson = RequireObjectEntry(inputsArray, index, nameof(Scene.Inputs));
                 // A text would name a file to read the holder from and to save it to.
                 if (inputJson[nameof(SceneInput.Holder)] is not (null or JsonObject))
                 {
@@ -424,15 +407,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             markersArray = RequireArrayMember(markersNode, nameof(Element.Markers));
             for (int index = 0; index < markersArray.Count; index++)
             {
-                if (markersArray[index] is not JsonObject)
-                {
-                    string entryPath = CreateIdentityListItemPath(nameof(Element.Markers), index);
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"List entry at '{entryPath}' is not an object.",
-                        entryPath,
-                        "Each Markers member must be a JSON object; remove null/primitive entries."));
-                }
+                RequireObjectEntry(markersArray, index, nameof(Element.Markers));
             }
         }
 
@@ -777,6 +752,21 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         return values;
     }
 
+    private static JsonObject RequireObjectEntry(JsonArray entries, int index, string fieldName)
+    {
+        if (entries[index] is JsonObject entry)
+        {
+            return entry;
+        }
+
+        string entryPath = CreateIdentityListItemPath(fieldName, index);
+        throw new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            $"List entry at '{entryPath}' is not an object.",
+            entryPath,
+            $"Each {fieldName} member must be a JSON object; remove null/primitive entries."));
+    }
+
     private void ApplyRegisteredProperties(CoreObject target, JsonObject desired, IReadOnlySet<string> excluded)
     {
         // The entries of a list are checked before the first change, as a scene's markers are: a direct Documents.Write has no
@@ -790,15 +780,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 JsonArray entries = RequireArrayMember(listNode, field.Name);
                 for (int index = 0; index < entries.Count; index++)
                 {
-                    if (entries[index] is not JsonObject)
-                    {
-                        string entryPath = CreateIdentityListItemPath(field.Name, index);
-                        throw new ReconcileException(new ToolError(
-                            ErrorCode.ValidationRejected,
-                            $"List entry at '{entryPath}' is not an object.",
-                            entryPath,
-                            $"Each {field.Name} member must be a JSON object; remove null/primitive entries."));
-                    }
+                    RequireObjectEntry(entries, index, field.Name);
                 }
             }
         }

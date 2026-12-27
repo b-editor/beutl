@@ -84,27 +84,7 @@ public sealed partial class RenderTools
                     throw CreateTooManyMediaStoryboardFramesError(explicitTimes.Length, nameof(timeSeconds));
                 }
 
-                for (int i = 0; i < explicitTimes.Length; i++)
-                {
-                    double seconds = explicitTimes[i];
-                    if (!double.IsFinite(seconds) || seconds < 0)
-                    {
-                        throw ReconcileException.Rejected(
-                            $"timeSeconds[{i}] must be finite and zero or more.",
-                            nameof(timeSeconds));
-                    }
-
-                    try
-                    {
-                        _ = MediaTime.FromSeconds(seconds);
-                    }
-                    catch (OverflowException)
-                    {
-                        throw ReconcileException.Rejected(
-                            $"timeSeconds[{i}] is outside the supported range.",
-                            nameof(timeSeconds));
-                    }
-                }
+                ValidateFileTimes(explicitTimes, nameof(timeSeconds));
             }
 
             if (sampleCount is { } count && (count < 1 || count > MaxStoryboardFrameCount))
@@ -116,20 +96,7 @@ public sealed partial class RenderTools
             }
 
             MediaTime minimumInterval = TimelineEditTools.ValidateCutSettings(threshold, minIntervalSeconds);
-            if (startSeconds is { } startValue && (!double.IsFinite(startValue) || startValue < 0))
-            {
-                throw ReconcileException.Rejected(
-                    "startSeconds must be finite and zero or more.",
-                    nameof(startSeconds));
-            }
-
-            if (durationSeconds is { } durationValue && (!double.IsFinite(durationValue) || durationValue <= 0))
-            {
-                throw ReconcileException.Rejected(
-                    "durationSeconds must be positive.",
-                    nameof(durationSeconds));
-            }
-
+            TimelineEditTools.ValidateWindow(startSeconds, durationSeconds);
             if (maxLongEdge < 0)
             {
                 throw ReconcileException.Rejected(
@@ -137,12 +104,8 @@ public sealed partial class RenderTools
                     nameof(maxLongEdge));
             }
 
-            MediaTime? start = startSeconds is { } startRaw
-                ? TimelineEditTools.ReadTime(startRaw, nameof(startSeconds))
-                : null;
-            MediaTime? duration = durationSeconds is { } durationRaw
-                ? TimelineEditTools.ReadTime(durationRaw, nameof(durationSeconds))
-                : null;
+            MediaTime? start = TimelineEditTools.ReadOptionalTime(startSeconds, nameof(startSeconds));
+            MediaTime? duration = TimelineEditTools.ReadOptionalTime(durationSeconds, nameof(durationSeconds));
             string filePath = ToolPaths.RequireAbsolute(path, nameof(path));
             string normalizedDirectory = ToolPaths.RequireAbsolute(outputDirectory, nameof(outputDirectory));
             string safeBasename = NormalizeStoryboardBasename(
@@ -251,20 +214,9 @@ public sealed partial class RenderTools
             }
             else
             {
-                CutDetectionResult analysis;
-                try
-                {
-                    analysis = await new CutAnalyzer(decoders)
-                        .AnalyzeFileAsync(filePath, start ?? MediaTime.Zero, duration, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "start")
-                {
-                    throw ReconcileException.Rejected(
-                        "startSeconds is at or after the end of the file.",
-                        "startSeconds");
-                }
-
+                CutDetectionResult analysis = await TimelineEditTools
+                    .AnalyzeFileAsync(decoders, filePath, start, duration, cancellationToken)
+                    .ConfigureAwait(false);
                 IReadOnlyList<TimeRange> shots = analysis.GetShots(threshold, minimumInterval);
                 if (shots.Count > MaxStoryboardFrameCount)
                 {
@@ -317,10 +269,7 @@ public sealed partial class RenderTools
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!reader.TryReadFrame(selection.FrameIndex, out Ref<Bitmap>? bitmap))
                 {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.MediaUnsupported,
-                        "The video's frames could not be read.",
-                        filePath));
+                    throw UnreadableVideo(filePath);
                 }
 
                 // The reader's frame can point into memory it reuses for the next read, so the writer gets a copy.
@@ -372,10 +321,33 @@ public sealed partial class RenderTools
         }
         catch (InvalidDataException)
         {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.MediaUnsupported,
-                "The video's frames could not be read.",
-                filePath));
+            throw UnreadableVideo(filePath);
+        }
+    }
+
+    // Checks the times of a file that a parameter lists, before the file is opened.
+    private static void ValidateFileTimes(double[] times, string parameter)
+    {
+        for (int i = 0; i < times.Length; i++)
+        {
+            double seconds = times[i];
+            if (!double.IsFinite(seconds) || seconds < 0)
+            {
+                throw ReconcileException.Rejected(
+                    $"{parameter}[{i}] must be finite and zero or more.",
+                    parameter);
+            }
+
+            try
+            {
+                _ = MediaTime.FromSeconds(seconds);
+            }
+            catch (OverflowException)
+            {
+                throw ReconcileException.Rejected(
+                    $"{parameter}[{i}] is outside the supported range.",
+                    parameter);
+            }
         }
     }
 
@@ -434,12 +406,15 @@ public sealed partial class RenderTools
 
     // The still a frame becomes: the frame scaled down to maxLongEdge, or a copy of it. Either way the result is the writer's,
     // and nothing in it points into the reader's memory.
-    private static Bitmap CreateStill(Bitmap frame, int maxLongEdge)
+    private static Bitmap CreateStill(Bitmap frame, int maxLongEdge) => ScaleDown(frame, maxLongEdge) ?? frame.Clone();
+
+    // A copy of the frame scaled down to maxLongEdge, or null when the frame is no larger.
+    private static Bitmap? ScaleDown(Bitmap frame, int maxLongEdge)
     {
         PixelSize targetSize = ScaleDownSize(frame.Width, frame.Height, maxLongEdge);
         return targetSize.Width != frame.Width || targetSize.Height != frame.Height
             ? MediaFrameComparer.ToMeasurable(frame, new PixelRect(0, 0, frame.Width, frame.Height), targetSize)
-            : frame.Clone();
+            : null;
     }
 
     private static PixelSize ScaleDownSize(int width, int height, int maxLongEdge)

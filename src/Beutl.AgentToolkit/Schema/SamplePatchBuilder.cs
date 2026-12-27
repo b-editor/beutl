@@ -42,16 +42,41 @@ internal static class SamplePatchBuilder
     }
 
     public static Element CreateElement(string name, int zIndex, TimeSpan length, EngineObject obj)
+        => CreateTimedElement(name, zIndex, TimeSpan.Zero, length, obj);
+
+    public static Element CreateTimedElement(string name, int zIndex, TimeSpan start, TimeSpan length, EngineObject obj)
     {
         var element = new Element
         {
             Name = { Value = name },
-            Start = { Value = MediaTime.Zero },
+            Start = { Value = MediaTime.FromTimeSpan(start) },
             Length = { Value = MediaTime.FromTimeSpan(length) },
             ZIndex = { Value = zIndex }
         };
         element.AddObject(obj);
         return element;
+    }
+
+    public static TransformGroup CreateTransformGroup(params Transform[] children)
+    {
+        var group = new TransformGroup();
+        foreach (Transform child in children)
+        {
+            group.Children.Add(child);
+        }
+
+        return group;
+    }
+
+    public static FilterEffectGroup CreateEffectGroup(params FilterEffect[] children)
+    {
+        var group = new FilterEffectGroup();
+        foreach (FilterEffect child in children)
+        {
+            group.Children.Add(child);
+        }
+
+        return group;
     }
 
     public static Blur CreateBlur(float sigma)
@@ -143,11 +168,21 @@ internal static class SamplePatchBuilder
 
     public static JsonObject GetTransformChildJson(JsonObject drawable, Type transformType)
     {
-        string discriminator = IdentityHelper.WriteDiscriminator(transformType);
-        JsonArray children = (JsonArray)drawable[nameof(Drawable.Transform)]![nameof(TransformGroup.Children)]!;
-        return children
+        return GetSingleOfType((JsonArray)drawable[nameof(Drawable.Transform)]![nameof(TransformGroup.Children)]!, transformType);
+    }
+
+    public static JsonObject GetObjectJson(JsonObject element, Type objectType)
+    {
+        return GetSingleOfType((JsonArray)element[nameof(Element.Objects)]!, objectType);
+    }
+
+    // The one item of the type; throws when there is none or more than one.
+    public static JsonObject GetSingleOfType(JsonArray items, Type type)
+    {
+        string discriminator = IdentityHelper.WriteDiscriminator(type);
+        return items
             .OfType<JsonObject>()
-            .Single(child => string.Equals(child["$type"]?.GetValue<string>(), discriminator, StringComparison.Ordinal));
+            .Single(item => string.Equals(item["$type"]?.GetValue<string>(), discriminator, StringComparison.Ordinal));
     }
 
     public static void AddFloatAnimation(JsonObject target, string property, params (double Seconds, float Value, Type Easing)[] keyframes)
@@ -166,60 +201,48 @@ internal static class SamplePatchBuilder
 
     public static JsonObject CreateVector3Animation(params (double Seconds, Vector3 Value, Type Easing)[] keyframes)
     {
-        string animationType = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<Vector3>));
-        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<Vector3>));
         return new JsonObject
         {
-            ["$type"] = animationType,
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<Vector3>)),
             [nameof(IKeyFrameAnimation.UseGlobalClock)] = false,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<Vector3>.Value)] = JsonSerializer.SerializeToElement(keyframe.Value, JsonHelper.SerializerOptions).GetString(),
-                    [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
+            [nameof(IKeyFrameAnimation.KeyFrames)] = CreateKeyFrames(
+                keyframes,
+                static value => JsonSerializer.SerializeToElement(value, JsonHelper.SerializerOptions).GetString(),
+                static easing => IdentityHelper.WriteDiscriminator(easing))
         };
     }
 
     public static JsonObject CreateFloatAnimation(params (double Seconds, float Value, Type Easing)[] keyframes)
+        => CreateFloatAnimation(CreateKeyFrames(
+            keyframes, static value => value, static easing => IdentityHelper.WriteDiscriminator(easing)));
+
+    public static JsonObject CreateFloatAnimation(params (double Seconds, float Value, Easing Easing)[] keyframes)
+        => CreateFloatAnimation(CreateKeyFrames(keyframes, static value => value, CreateEasingNode));
+
+    private static JsonObject CreateFloatAnimation(JsonArray keyFrames)
     {
-        string animationType = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>));
-        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>));
         return new JsonObject
         {
-            ["$type"] = animationType,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<float>.Value)] = keyframe.Value,
-                    [nameof(KeyFrame.Easing)] = IdentityHelper.WriteDiscriminator(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>)),
+            [nameof(IKeyFrameAnimation.KeyFrames)] = keyFrames
         };
     }
 
-    public static JsonObject CreateFloatAnimation(params (double Seconds, float Value, Easing Easing)[] keyframes)
+    private static JsonArray CreateKeyFrames<T, TEasing>(
+        (double Seconds, T Value, TEasing Easing)[] keyframes,
+        Func<T, JsonNode?> writeValue,
+        Func<TEasing, JsonNode?> writeEasing)
     {
-        string animationType = IdentityHelper.WriteDiscriminator(typeof(KeyFrameAnimation<float>));
-        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<float>));
-        return new JsonObject
-        {
-            ["$type"] = animationType,
-            [nameof(IKeyFrameAnimation.KeyFrames)] = new JsonArray(keyframes
-                .Select(keyframe => new JsonObject
-                {
-                    ["$type"] = keyFrameType,
-                    [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
-                    [nameof(KeyFrame<float>.Value)] = keyframe.Value,
-                    [nameof(KeyFrame.Easing)] = CreateEasingNode(keyframe.Easing)
-                })
-                .ToArray<JsonNode?>())
-        };
+        string keyFrameType = IdentityHelper.WriteDiscriminator(typeof(KeyFrame<T>));
+        return new JsonArray(keyframes
+            .Select(keyframe => new JsonObject
+            {
+                ["$type"] = keyFrameType,
+                [nameof(KeyFrame.KeyTime)] = TimeSpan.FromSeconds(Math.Max(0, keyframe.Seconds)).ToString("c"),
+                [nameof(KeyFrame<T>.Value)] = writeValue(keyframe.Value),
+                [nameof(KeyFrame.Easing)] = writeEasing(keyframe.Easing)
+            })
+            .ToArray<JsonNode?>());
     }
 
     private static JsonNode CreateEasingNode(Easing easing)

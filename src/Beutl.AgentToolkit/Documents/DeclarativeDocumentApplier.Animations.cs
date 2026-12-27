@@ -466,37 +466,29 @@ internal sealed partial class DeclarativeDocumentApplier
 
     private static SpringEasing ReadSpringEasing(JsonObject obj)
     {
-        float mass = ReadSpringParameter(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
-        float stiffness = ReadSpringParameter(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
-        float damping = ReadSpringParameter(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
-        float initialVelocity = ReadSpringParameter(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
-        if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
+        if (ValidateSpringEasing(obj) is { } error)
         {
-            throw RejectedEasing(
-                "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 and Damping of 0 or more: "
-                + $"Mass {mass}, Stiffness {stiffness}, Damping {damping}, InitialVelocity {initialVelocity}.");
+            throw RejectedEasing(error);
         }
 
-        return new SpringEasing(mass, stiffness, damping, initialVelocity);
-    }
-
-    private static float ReadSpringParameter(JsonObject obj, string name, float fallback)
-    {
-        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
-        if (!TryReadFiniteNumber(node, out float value))
-        {
-            throw RejectedEasing($"Spring easing parameter '{name}' must be a finite number.");
-        }
-
-        return value;
+        return new SpringEasing(
+            ReadNumberOrDefault(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass),
+            ReadNumberOrDefault(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness),
+            ReadNumberOrDefault(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping),
+            ReadNumberOrDefault(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity));
     }
 
     private static SplineEasing ReadSplineEasing(JsonObject obj)
     {
-        float x1 = ReadSplinePoint(obj, "X1", 0);
-        float y1 = ReadSplinePoint(obj, "Y1", 0);
-        float x2 = ReadSplinePoint(obj, "X2", 1);
-        float y2 = ReadSplinePoint(obj, "Y2", 1);
+        if (ValidateSplineEasing(obj) is { } error)
+        {
+            throw RejectedEasing(error);
+        }
+
+        float x1 = ReadNumberOrDefault(obj, "X1", 0);
+        float y1 = ReadNumberOrDefault(obj, "Y1", 0);
+        float x2 = ReadNumberOrDefault(obj, "X2", 1);
+        float y2 = ReadNumberOrDefault(obj, "Y2", 1);
         try
         {
             return new SplineEasing(x1, y1, x2, y2);
@@ -505,17 +497,6 @@ internal sealed partial class DeclarativeDocumentApplier
         {
             throw RejectedEasing($"Spline easing control points are invalid: {ex.Message}");
         }
-    }
-
-    private static float ReadSplinePoint(JsonObject obj, string name, float fallback)
-    {
-        if (!obj.TryGetPropertyValue(name, out JsonNode? node)) return fallback;
-        if (!TryReadFiniteNumber(node, out float value))
-        {
-            throw RejectedEasing($"Spline easing control point '{name}' must be a finite number.");
-        }
-
-        return value;
     }
 
     private static ReconcileException RejectedEasing(string message)
@@ -597,10 +578,10 @@ internal sealed partial class DeclarativeDocumentApplier
             }
         }
 
-        float mass = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
-        float stiffness = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
-        float damping = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
-        float initialVelocity = ReadSpringParameterOrDefault(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
+        float mass = ReadNumberOrDefault(obj, nameof(SpringEasing.Mass), SpringEasing.DefaultMass);
+        float stiffness = ReadNumberOrDefault(obj, nameof(SpringEasing.Stiffness), SpringEasing.DefaultStiffness);
+        float damping = ReadNumberOrDefault(obj, nameof(SpringEasing.Damping), SpringEasing.DefaultDamping);
+        float initialVelocity = ReadNumberOrDefault(obj, nameof(SpringEasing.InitialVelocity), SpringEasing.DefaultInitialVelocity);
         if (!SpringEasing.IsValid(mass, stiffness, damping, initialVelocity))
         {
             return "Spring easing parameters must be finite numbers with Mass and Stiffness greater than 0 "
@@ -610,7 +591,7 @@ internal sealed partial class DeclarativeDocumentApplier
         return null;
     }
 
-    private static float ReadSpringParameterOrDefault(JsonObject obj, string name, float fallback)
+    private static float ReadNumberOrDefault(JsonObject obj, string name, float fallback)
         => obj.TryGetPropertyValue(name, out JsonNode? node) && TryReadFiniteNumber(node, out float value)
             ? value
             : fallback;

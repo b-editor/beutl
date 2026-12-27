@@ -26,29 +26,32 @@ public sealed partial class SchemaGenerator
 
     private static DeclarativeExample CreateNewElementSkeletonExample()
     {
-        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
-        string textType = IdentityHelper.WriteDiscriminator(typeof(TextBlock));
-
         return new DeclarativeExample(
             "insert-new-element-skeleton",
             "Minimal structure-only patch for inserting one new timeline Element with one new TextBlock object. Use this to copy the required Element/Object $type shape without cloning a full-scene starter. Omit Id for genuinely new Elements and Objects; keep Id only when modifying an existing parent.",
-            new JsonObject
+            CreateInsertPatch("new-text-element", lengthSeconds: 2, zIndex: 10, new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = elementType,
-                    [nameof(CoreObject.Name)] = "new-text-element",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                    [nameof(Element.ZIndex)] = 10,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
-                    {
-                        ["$type"] = textType,
-                        [nameof(CoreObject.Name)] = "new-text",
-                        [nameof(TextBlock.Text)] = "Title"
-                    })
-                })
-            });
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                [nameof(CoreObject.Name)] = "new-text",
+                [nameof(TextBlock.Text)] = "Title"
+            }));
+    }
+
+    // The patch that inserts one Element at the start of the timeline with obj as its only object.
+    private static JsonObject CreateInsertPatch(string elementName, double lengthSeconds, int zIndex, JsonObject obj)
+    {
+        return new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                [nameof(CoreObject.Name)] = elementName,
+                [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                [nameof(Element.Length)] = TimeSpan.FromSeconds(lengthSeconds).ToString("c"),
+                [nameof(Element.ZIndex)] = zIndex,
+                [nameof(Element.Objects)] = new JsonArray(obj)
+            })
+        };
     }
 
     private static DeclarativeExample CreateScriptDrawableExample()
@@ -114,29 +117,15 @@ public sealed partial class SchemaGenerator
 
     private static DeclarativeExample CreateHtmlClipExample()
     {
-        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
-        string htmlClipType = IdentityHelper.WriteDiscriminator(typeof(HtmlClip));
-
         return new DeclarativeExample(
             "insert-html-clip",
             "Minimal patch for one Element that draws an HTML page you wrote. Save the file below as card.html and set Source to its absolute path (a folder that holds index.html works too); the page follows the HyperFrames contract, window.__hf = { duration, seek(t) }, where t is in seconds from the Element's start. The page declares variables in data-composition-variables and uses them with data-var-text, data-var-src, var(--id) or getVariables(), and the clip gets one for each. Set the Element's Length to the time the page should show: the page's own duration does not set it. What the page leaves empty is transparent, so Elements below it show through. New Elements and Objects omit Id.\n\n" + PageSketch,
-            new JsonObject
+            CreateInsertPatch("html-clip", lengthSeconds: 4, zIndex: 10, new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = elementType,
-                    [nameof(CoreObject.Name)] = "html-clip",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(4).ToString("c"),
-                    [nameof(Element.ZIndex)] = 10,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
-                    {
-                        ["$type"] = htmlClipType,
-                        [nameof(CoreObject.Name)] = "page",
-                        [nameof(HtmlClip.Source)] = "<absolute path of card.html, such as /path/to/card.html>"
-                    })
-                })
-            });
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlClip)),
+                [nameof(CoreObject.Name)] = "page",
+                [nameof(HtmlClip.Source)] = "<absolute path of card.html, such as /path/to/card.html>"
+            }));
     }
 
     // The composition of the example below, which its description holds and the tests write to a file.
@@ -178,34 +167,19 @@ public sealed partial class SchemaGenerator
 
     private static DeclarativeExample CreateHtmlCompositionExample()
     {
-        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
-        string htmlClipType = IdentityHelper.WriteDiscriminator(typeof(HtmlClip));
-
         return new DeclarativeExample(
             "insert-html-composition",
             "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. The page declares variables in data-composition-variables and uses them with data-var-text, data-var-src, var(--id) or getVariables(), and the page and each clip get one for each. The markup and styles show which clip uses which variable: data-var-text and var(--id). A person can then move, trim and restack each clip on the timeline and change a variable, and Beutl writes that back to data-start, data-duration, data-track-index and the variable's default. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
-            new JsonObject
+            CreateInsertPatch("film", lengthSeconds: 8, zIndex: 10, new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
-                {
-                    ["$type"] = elementType,
-                    [nameof(CoreObject.Name)] = "film",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(8).ToString("c"),
-                    [nameof(Element.ZIndex)] = 10,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
-                    {
-                        ["$type"] = htmlClipType,
-                        [nameof(CoreObject.Name)] = "page",
-                        [nameof(HtmlClip.Source)] = "<absolute path of film.html, such as /path/to/film.html>"
-                    })
-                })
-            });
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlClip)),
+                [nameof(CoreObject.Name)] = "page",
+                [nameof(HtmlClip.Source)] = "<absolute path of film.html, such as /path/to/film.html>"
+            }));
     }
 
     private static DeclarativeExample CreateGeometryShapePathExample()
     {
-        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
         string geometryShapeType = IdentityHelper.WriteDiscriminator(typeof(GeometryShape));
         string pathGeometryType = IdentityHelper.WriteDiscriminator(typeof(PathGeometry));
         string pathFigureType = IdentityHelper.WriteDiscriminator(typeof(PathFigure));
@@ -215,54 +189,41 @@ public sealed partial class SchemaGenerator
         return new DeclarativeExample(
             "insert-new-geometry-shape-path",
             "Minimal patch for a bespoke vector GeometryShape built from a typed PathGeometry. Reach for GeometryShape instead of RectShape/EllipseShape when you need arrows, chevrons, brackets, crop marks, icons, or letter fragments. Paths are authored as typed segment objects, NOT an SVG path string: a PathGeometry holds Figures, each PathFigure has a StartPoint plus Segments of LineSegment/CubicBezierSegment/QuadraticBezierSegment/ConicSegment/ArcSegment; Point values serialize as 'x, y'. GeometryShape sizes to its geometry bounds (no Width/Height), and the drawn center lands at the alignment-resolved center plus the path bounds origin — author coordinates with the artwork's top-left at (0, 0) as this example does, never centered on (0, 0). This example draws a closed right-pointing play/arrow triangle; add more Figures, set IsClosed=false for open strokes with a Pen, or swap LineSegment for CubicBezierSegment (ControlPoint1/ControlPoint2/EndPoint) to get curves. New Elements and Objects omit Id.",
-            new JsonObject
+            CreateInsertPatch("geometry-arrow-element", lengthSeconds: 2, zIndex: 15, new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
+                ["$type"] = geometryShapeType,
+                [nameof(CoreObject.Name)] = "geometry-arrow",
+                [nameof(Shape.Fill)] = new JsonObject
                 {
-                    ["$type"] = elementType,
-                    [nameof(CoreObject.Name)] = "geometry-arrow-element",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                    [nameof(Element.ZIndex)] = 15,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    ["$type"] = solidBrushType,
+                    [nameof(SolidColorBrush.Color)] = "#ff3f34f0"
+                },
+                [nameof(GeometryShape.Data)] = new JsonObject
+                {
+                    ["$type"] = pathGeometryType,
+                    [nameof(PathGeometry.Figures)] = new JsonArray(new JsonObject
                     {
-                        ["$type"] = geometryShapeType,
-                        [nameof(CoreObject.Name)] = "geometry-arrow",
-                        [nameof(Shape.Fill)] = new JsonObject
-                        {
-                            ["$type"] = solidBrushType,
-                            [nameof(SolidColorBrush.Color)] = "#ff3f34f0"
-                        },
-                        [nameof(GeometryShape.Data)] = new JsonObject
-                        {
-                            ["$type"] = pathGeometryType,
-                            [nameof(PathGeometry.Figures)] = new JsonArray(new JsonObject
+                        ["$type"] = pathFigureType,
+                        [nameof(PathFigure.StartPoint)] = "0, 0",
+                        [nameof(PathFigure.IsClosed)] = true,
+                        [nameof(PathFigure.Segments)] = new JsonArray(
+                            new JsonObject
                             {
-                                ["$type"] = pathFigureType,
-                                [nameof(PathFigure.StartPoint)] = "0, 0",
-                                [nameof(PathFigure.IsClosed)] = true,
-                                [nameof(PathFigure.Segments)] = new JsonArray(
-                                    new JsonObject
-                                    {
-                                        ["$type"] = lineSegmentType,
-                                        [nameof(LineSegment.Point)] = "100, 55"
-                                    },
-                                    new JsonObject
-                                    {
-                                        ["$type"] = lineSegmentType,
-                                        [nameof(LineSegment.Point)] = "0, 110"
-                                    })
+                                ["$type"] = lineSegmentType,
+                                [nameof(LineSegment.Point)] = "100, 55"
+                            },
+                            new JsonObject
+                            {
+                                ["$type"] = lineSegmentType,
+                                [nameof(LineSegment.Point)] = "0, 110"
                             })
-                        }
                     })
-                })
-            });
+                }
+            }));
     }
 
     private static DeclarativeExample CreateNewAnimatedTextElementExample()
     {
-        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
-        string textType = IdentityHelper.WriteDiscriminator(typeof(TextBlock));
         JsonObject opacityAnimation = CreateFloatAnimationWithLocalClock(
             (0, 0, typeof(LinearEasing)),
             (0.35, 100, typeof(SineEaseOut)),
@@ -272,27 +233,16 @@ public sealed partial class SchemaGenerator
         return new DeclarativeExample(
             "insert-new-animated-text-keyframes",
             "Minimal patch for inserting one new TextBlock object with a valid KeyFrameAnimation<float> on Opacity. New Elements and Objects omit Id; use schema-returned discriminators and keep UseGlobalClock=false key times inside Element.Length.",
-            new JsonObject
+            CreateInsertPatch("animated-text-element", lengthSeconds: 2, zIndex: 20, new JsonObject
             {
-                ["Elements"] = new JsonArray(new JsonObject
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                [nameof(CoreObject.Name)] = "animated-text",
+                [nameof(TextBlock.Text)] = "Animated",
+                ["Animations"] = new JsonObject
                 {
-                    ["$type"] = elementType,
-                    [nameof(CoreObject.Name)] = "animated-text-element",
-                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
-                    [nameof(Element.Length)] = TimeSpan.FromSeconds(2).ToString("c"),
-                    [nameof(Element.ZIndex)] = 20,
-                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
-                    {
-                        ["$type"] = textType,
-                        [nameof(CoreObject.Name)] = "animated-text",
-                        [nameof(TextBlock.Text)] = "Animated",
-                        ["Animations"] = new JsonObject
-                        {
-                            ["Opacity"] = opacityAnimation
-                        }
-                    })
-                })
-            });
+                    ["Opacity"] = opacityAnimation
+                }
+            }));
     }
 
     private static DrawableGroup CreateCameraRigGroup(string name)
@@ -312,14 +262,6 @@ public sealed partial class SchemaGenerator
                 }
             }
         };
-    }
-
-    private static JsonObject GetFlowGroupJson(JsonObject elementJson)
-    {
-        string groupDiscriminator = IdentityHelper.WriteDiscriminator(typeof(DrawableGroup));
-        return ((JsonArray)elementJson[nameof(Element.Objects)]!)
-            .OfType<JsonObject>()
-            .Single(obj => string.Equals(obj["$type"]?.GetValue<string>(), groupDiscriminator, StringComparison.Ordinal));
     }
 
     private static void AddCameraRigPushInAnimations(JsonObject rigJson)
@@ -344,7 +286,7 @@ public sealed partial class SchemaGenerator
         Element element = CreateElement("[role:camera-rig] Shot 1 rig", zIndex: 10, s_exampleElementLength, title);
         element.AddObject(rig);
         JsonObject elementJson = SerializeWithoutIds(element);
-        AddCameraRigPushInAnimations(GetFlowGroupJson(elementJson));
+        AddCameraRigPushInAnimations(GetObjectJson(elementJson, typeof(DrawableGroup)));
 
         return new DeclarativeExample(
             "insert-camera-rig-push-in",
@@ -386,7 +328,7 @@ public sealed partial class SchemaGenerator
             });
 
         JsonObject rigJson = SerializeWithoutIds(rigElement);
-        AddCameraRigPushInAnimations(GetFlowGroupJson(rigJson));
+        AddCameraRigPushInAnimations(GetObjectJson(rigJson, typeof(DrawableGroup)));
 
         return new DeclarativeExample(
             "insert-camera-rig-portal",
@@ -621,10 +563,7 @@ public sealed partial class SchemaGenerator
         ((PortalObject)rigElement.Objects[0]).Count.Value = 3;
 
         JsonObject rigJson = SerializeWithoutIds(rigElement);
-        string scene3DDiscriminator = IdentityHelper.WriteDiscriminator(typeof(Scene3D));
-        JsonObject scene3DJson = ((JsonArray)rigJson[nameof(Element.Objects)]!)
-            .OfType<JsonObject>()
-            .Single(obj => string.Equals(obj["$type"]?.GetValue<string>(), scene3DDiscriminator, StringComparison.Ordinal));
+        JsonObject scene3DJson = GetObjectJson(rigJson, typeof(Scene3D));
         JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
         AddVector3Animation(
             cameraJson,
@@ -734,12 +673,8 @@ public sealed partial class SchemaGenerator
         JsonObject delayJson = (JsonObject)textJson[nameof(Drawable.FilterEffect)]!;
         JsonObject groupJson = (JsonObject)delayJson[nameof(DelayAnimationEffect.Effect)]!;
         JsonArray childrenJson = (JsonArray)groupJson[nameof(FilterEffectGroup.Children)]!;
-        JsonObject transformJson = childrenJson
-            .OfType<JsonObject>()
-            .Single(obj => DiscriminatorEquals(obj, typeof(TransformEffect)));
-        JsonObject opacityJson = childrenJson
-            .OfType<JsonObject>()
-            .Single(obj => DiscriminatorEquals(obj, typeof(OpacityEffect)));
+        JsonObject transformJson = GetSingleOfType(childrenJson, typeof(TransformEffect));
+        JsonObject opacityJson = GetSingleOfType(childrenJson, typeof(OpacityEffect));
         JsonObject transformGroupJson = (JsonObject)transformJson[nameof(TransformEffect.Transform)]!;
         JsonObject translateJson = (JsonObject)((JsonArray)transformGroupJson[nameof(TransformGroup.Children)]!)[0]!;
 
@@ -794,7 +729,7 @@ public sealed partial class SchemaGenerator
         JsonObject rangeJson = (JsonObject)captionJson[nameof(Drawable.FilterEffect)]!;
         rangeJson["Animations"] = new JsonObject
         {
-            [nameof(RangeAnimatorEffect.RangeOffset)] = CreateLocalFloatAnimation(
+            [nameof(RangeAnimatorEffect.RangeOffset)] = CreateFloatAnimationWithLocalClock(
                 (0, -100, typeof(LinearEasing)),
                 (0.20, 0, typeof(HoldEasing)),
                 (0.55, SlotPercent, typeof(HoldEasing)),
@@ -832,9 +767,7 @@ public sealed partial class SchemaGenerator
         ((PortalObject)rigElement.Objects[0]).Count.Value = 3;
 
         JsonObject rigJson = SerializeWithoutIds(rigElement);
-        JsonObject scene3DJson = ((JsonArray)rigJson[nameof(Element.Objects)]!)
-            .OfType<JsonObject>()
-            .Single(obj => DiscriminatorEquals(obj, typeof(Scene3D)));
+        JsonObject scene3DJson = GetObjectJson(rigJson, typeof(Scene3D));
         JsonObject cameraJson = (JsonObject)scene3DJson[nameof(Scene3D.Camera)]!;
         AddVector3Animation(
             cameraJson,
@@ -919,18 +852,10 @@ public sealed partial class SchemaGenerator
     private static JsonObject SerializeCardElement(Element element)
     {
         JsonObject elementJson = SerializeWithoutIds(element);
-        JsonObject cardJson = ((JsonArray)elementJson[nameof(Element.Objects)]!)
-            .OfType<JsonObject>()
-            .Single(obj => DiscriminatorEquals(obj, typeof(DrawableObject3D)));
+        JsonObject cardJson = GetObjectJson(elementJson, typeof(DrawableObject3D));
         // The card always carries its own unlit material.
         cardJson.Remove(nameof(Object3D.Material));
         return elementJson;
-    }
-
-    private static bool DiscriminatorEquals(JsonObject obj, Type type)
-    {
-        return string.Equals(obj["$type"]?.GetValue<string>(),
-            IdentityHelper.WriteDiscriminator(type), StringComparison.Ordinal);
     }
 
     private static void AddLocalFloatAnimation(
@@ -944,13 +869,6 @@ public sealed partial class SchemaGenerator
     }
 
     private static JsonObject CreateLocalFloatAnimation(params (double Seconds, float Value, Easing Easing)[] keyframes)
-    {
-        JsonObject animation = CreateFloatAnimation(keyframes);
-        animation[nameof(IKeyFrameAnimation.UseGlobalClock)] = false;
-        return animation;
-    }
-
-    private static JsonObject CreateLocalFloatAnimation(params (double Seconds, float Value, Type Easing)[] keyframes)
     {
         JsonObject animation = CreateFloatAnimation(keyframes);
         animation[nameof(IKeyFrameAnimation.UseGlobalClock)] = false;

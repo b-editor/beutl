@@ -6,6 +6,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
 
@@ -58,12 +59,9 @@ public sealed partial class TimelineEditTools
             if (hasPath == hasElement)
                 throw ReconcileException.Rejected("Supply either path or elementId.", nameof(elementId));
             MediaTime minimumInterval = ValidateCutSettings(threshold, minIntervalSeconds);
-            if (startSeconds is { } startValue && (!double.IsFinite(startValue) || startValue < 0))
-                throw ReconcileException.Rejected("startSeconds must be finite and zero or more.", nameof(startSeconds));
-            if (durationSeconds is { } durationValue && (!double.IsFinite(durationValue) || durationValue <= 0))
-                throw ReconcileException.Rejected("durationSeconds must be positive.", nameof(durationSeconds));
-            MediaTime? start = startSeconds is { } startRaw ? ReadTime(startRaw, nameof(startSeconds)) : null;
-            MediaTime? duration = durationSeconds is { } durationRaw ? ReadTime(durationRaw, nameof(durationSeconds)) : null;
+            ValidateWindow(startSeconds, durationSeconds);
+            MediaTime? start = ReadOptionalTime(startSeconds, nameof(startSeconds));
+            MediaTime? duration = ReadOptionalTime(durationSeconds, nameof(durationSeconds));
 
             if (hasPath)
             {
@@ -71,18 +69,11 @@ public sealed partial class TimelineEditTools
                 CutDetectionResult result;
                 try
                 {
-                    result = await new CutAnalyzer(decoders)
-                        .AnalyzeFileAsync(filePath, start ?? MediaTime.Zero, duration, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "start")
-                {
-                    throw ReconcileException.Rejected("startSeconds is at or after the end of the file.", nameof(startSeconds));
+                    result = await AnalyzeFileAsync(decoders, filePath, start, duration, cancellationToken).ConfigureAwait(false);
                 }
                 catch (InvalidDataException)
                 {
-                    throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported,
-                        "The video's frames could not be read.", filePath));
+                    throw UnreadableVideo(filePath);
                 }
 
                 return ToDetectCutsResponse("file", result, threshold, minimumInterval, sceneStart: null);
@@ -124,8 +115,7 @@ public sealed partial class TimelineEditTools
             }
             catch (InvalidDataException)
             {
-                throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported,
-                    "The video's frames could not be read.", id));
+                throw UnreadableVideo(id);
             }
 
             return ToDetectCutsResponse("element", clipResult, threshold, minimumInterval, analysis.SceneStart);
@@ -186,8 +176,7 @@ public sealed partial class TimelineEditTools
                     }
                     catch (InvalidDataException)
                     {
-                        throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported,
-                            "The video's frames could not be read.", id));
+                        throw UnreadableVideo(id);
                     }
                     IReadOnlyList<MediaTime> cuts = result.GetCuts(threshold, minimumInterval);
                     if (cuts.Count > 0) analyzed.Add((element, cuts));
@@ -232,6 +221,32 @@ public sealed partial class TimelineEditTools
             throw ReconcileException.Rejected("Supply a minimum interval of more than 0 and at most 3600 seconds.", nameof(minIntervalSeconds));
         return MediaTime.FromSeconds(minIntervalSeconds);
     }
+
+    internal static void ValidateWindow(double? startSeconds, double? durationSeconds)
+    {
+        if (startSeconds is { } start && (!double.IsFinite(start) || start < 0))
+            throw ReconcileException.Rejected("startSeconds must be finite and zero or more.", nameof(startSeconds));
+        if (durationSeconds is { } duration && (!double.IsFinite(duration) || duration <= 0))
+            throw ReconcileException.Rejected("durationSeconds must be positive.", nameof(durationSeconds));
+    }
+
+    internal static async Task<CutDetectionResult> AnalyzeFileAsync(
+        DecoderRegistry decoders, string filePath, MediaTime? start, MediaTime? duration, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await new CutAnalyzer(decoders)
+                .AnalyzeFileAsync(filePath, start ?? MediaTime.Zero, duration, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "start")
+        {
+            throw ReconcileException.Rejected("startSeconds is at or after the end of the file.", "startSeconds");
+        }
+    }
+
+    internal static MediaTime? ReadOptionalTime(double? seconds, string parameter)
+        => seconds is { } value ? ReadTime(value, parameter) : null;
 
     internal static MediaTime ReadTime(double seconds, string parameter)
     {

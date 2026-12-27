@@ -105,7 +105,7 @@ internal static class AgentToolkitInstallationFinder
         {
             return FilePathComparison.AreSameCanonicalPath(first, second);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (AgentToolkitInstallManifestStore.IsPathError(ex))
         {
             return false;
         }
@@ -249,9 +249,10 @@ internal static class AgentToolkitInstallationFinder
             if (string.IsNullOrEmpty(relative))
                 return null;
 
-            StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             string end = Path.DirectorySeparatorChar + relative;
-            return path.Length > end.Length && path.EndsWith(end, comparison) ? path[..^end.Length] : null;
+            return path.Length > end.Length && path.EndsWith(end, AgentToolkitInstallManifestStore.PathComparison)
+                ? path[..^end.Length]
+                : null;
         }
     }
 }

@@ -303,7 +303,7 @@ internal sealed class AgentToolkitInstallationManager
         {
             return FilePathComparison.ResolveCanonicalPath(path);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (AgentToolkitInstallManifestStore.IsPathError(ex))
         {
             return path;
         }
@@ -312,7 +312,7 @@ internal sealed class AgentToolkitInstallationManager
     // By the canonical paths alone, for a folder that need not be there.
     private static bool IsInside(string path, string folder)
         => path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            AgentToolkitInstallManifestStore.PathComparison);
 
     // Tells what was removed by hand, and is no longer recorded, from what is on a drive that is not connected.
     private static Func<string, bool> CreateRemovedCheck(AgentToolkitInstallManifest manifest)
@@ -596,7 +596,7 @@ internal sealed class AgentToolkitInstallationManager
         {
             return AgentToolkitInstaller.GetSafeTargetPath(root, directory);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (AgentToolkitInstallManifestStore.IsPathError(ex))
         {
             return null;
         }
