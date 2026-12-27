@@ -107,24 +107,6 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // The importer has made the picture and the sound of each video as a pair, which says whose the sound is before the file is first read.
-    internal void RememberImportedPairs(IEnumerable<IReadOnlyCollection<Guid>> groups)
-    {
-        foreach (IReadOnlyCollection<Guid> group in groups)
-        {
-            Element[] members = [.. _scene.Children.Where(element => group.Contains(element.Id.Value))];
-            foreach (Element element in members)
-            {
-                if (HtmlCompositionElements.FindTie(element) is { ClipId.Value: { Length: > 0 } clipId } tie
-                    && HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound
-                    && members.FirstOrDefault(other => other != element) is { } picture)
-                {
-                    _followers[(clipId, element.Id.Value)] = new Follower(_followers.Count, Picture: picture.Id.Value);
-                }
-            }
-        }
-    }
-
     private void Track(Element element)
     {
         if (_watched.ContainsKey(element))

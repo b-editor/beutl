@@ -832,27 +832,27 @@ internal sealed partial class HtmlCompositionSync
         // Prefer the sound that followed the file with this picture, or with the last picture if none is left.
         // Of equals, the order above says which, as it does of pictures.
         Dictionary<string, ClipPlace>? places = _places.GetValueOrDefault(placement.Path);
-        int RankOfSound(HtmlCompositionElements.TiedElement t)
+        (int Priority, (bool OtherStart, bool OtherPart, bool OtherPlayback, bool OtherLength) Differences) RankOfSound(HtmlCompositionElements.TiedElement t)
         {
             if (!IsOfVideo(t))
             {
-                return 0;
+                return default;
             }
 
             Follower? follower = FollowerOf(t);
             if (!pictures.TryGetValue(t.ClipId, out Element? picture))
             {
-                return follower?.Picture is { } last && last == places?.GetValueOrDefault(t.ClipId)?.Picture ? 0 : 1;
+                return follower?.Picture is { } last && last == places?.GetValueOrDefault(t.ClipId)?.Picture ? default : (1, default);
             }
 
             if (follower?.Picture is { } own)
             {
-                return own == picture.Id.Value ? 0 : 4;
+                return own == picture.Id.Value ? default : (4, default);
             }
 
             if (follower is not null || followed.Contains(t.Element.Id.Value))
             {
-                return 1;
+                return (1, default);
             }
 
             // Nothing says whose the sound is beyond where it is and what it plays: with the picture, or where the file
@@ -862,29 +862,35 @@ internal sealed partial class HtmlCompositionSync
             bool isBehind = deferred.ContainsKey(picture.Id.Value) && given?.Start is not null;
             MediaTime start = isBehind ? new MediaTime(given!.Value.Start!.Value) : picture.Start.Value;
             MediaTime length = isBehind && given!.Value.Length is { } flicks ? new MediaTime(flicks) : picture.Length.Value;
-            // An edit that waits to be written belongs to the element that has it, and is no mark of a copy.
-            bool isPending = placement.LastText is null
-                && placement.Dirty.GetValueOrDefault(new DirtyKey(t.ClipId, t.Element)).HasFlag(DirtyKinds.Media);
+            bool PendingMedia(Element element) => placement.LastText is null
+                && placement.Dirty.GetValueOrDefault(new DirtyKey(t.ClipId, element)).HasFlag(DirtyKinds.Media);
             bool samePart = PlaysSamePart(t, picture, given);
             bool playsGiven = given is not { } g || PlaysAs(t.Element, g)
                 || (!isBehind && samePart && t.Element.Objects.OfType<Sound>().FirstOrDefault() is { } sound
                     && Math.Abs(sound.Gain.Value - ((g.Volume ?? 1) * 100)) < 0.001);
 
-            // A lock kept this sound from the last reading, which it played and followed with this picture.
-            if (held is { } heldRaw && samePart && PlaysAs(t.Element, heldRaw))
+            // The held reading identifies a follower even when the file moved the picture or changed its part.
+            if (held is { } heldRaw && PlaysAs(t.Element, heldRaw))
             {
-                return 1;
+                return (1, default);
             }
 
             bool starts = SameTime(t.Element.Start.Value, start);
-            bool fitsLength = starts && SameTime(t.Element.Length.Value, length);
-            int differences = (starts ? 0 : 32)
-                + (isPending || playsGiven ? 0 : 16)
-                + (isPending || samePart ? 0 : 4)
-                + (held is not null ? 0 : 2)
-                + (fitsLength ? 0 : 1);
-            // A sound that fits the picture and the reading stays together; a sound whose picture is gone comes before the other copies.
-            return differences <= 2 ? 1 + differences : 5 + differences;
+            bool fitsLength = SameTime(t.Element.Length.Value, length);
+            // If the picture was edited, the previous reading still identifies its untouched sound.
+            // Prefer that evidence to an edit waiting on the sound, then to a follower whose picture is gone.
+            if (starts && fitsLength && playsGiven && (samePart || PendingMedia(picture)))
+            {
+                return (2, default);
+            }
+
+            if (starts && fitsLength && PendingMedia(t.Element))
+            {
+                return (3, default);
+            }
+
+            // When a new picture takes over, its part matters more than the previous picture's reading.
+            return (5, (!starts, !samePart, !playsGiven, !fitsLength));
         }
 
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)

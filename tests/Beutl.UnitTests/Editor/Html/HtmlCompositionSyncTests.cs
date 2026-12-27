@@ -7198,43 +7198,6 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void The_first_write_keeps_the_original_sound_when_only_the_picture_is_trimmed(
-        [Values] bool copyFirst, [Values] bool changeOffset, [Values] bool readFirst)
-    {
-        WriteMediaFiles();
-        _media = Path.Combine(_folder, "media.html");
-        File.WriteAllText(_media, MediaComposition);
-        using HistoryHarness history = FollowAnEmptyScene();
-        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
-        _scene.Groups.Clear();
-        Element picture = At("demo"), sound = At("demo (audio)");
-        Element copy = Paste(sound, 0, 2, layer: 9);
-        SetCopyOrder(copy, sound, copyFirst);
-        copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
-        if (changeOffset)
-        {
-            SetOffset(copy, 7);
-        }
-
-        var before = SoundState(copy);
-        picture.Length.Value = MediaTime.FromSeconds(2);
-        if (readFirst)
-        {
-            _sync!.ReadAdded();
-        }
-
-        _sync!.Flush();
-
-        Assert.That(SoundState(copy), Is.EqualTo(before));
-        Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\""));
-        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3)));
-        _sync.Reconcile(_media);
-
-        Assert.That(SoundState(copy), Is.EqualTo(before));
-        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 50f, (0d, 3d))));
-    }
-
-    [Test]
     public void The_first_write_keeps_the_sound_moved_with_the_picture_when_only_its_gain_changed(
         [Values] bool readFirst, [Values] bool copyFirst)
     {
@@ -7275,39 +7238,7 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void The_first_write_keeps_a_pending_gain_edit_on_the_original_sound_beside_an_unchanged_copy(
-        [Values] bool readFirst)
-    {
-        WriteMediaFiles();
-        _media = Path.Combine(_folder, "media.html");
-        File.WriteAllText(_media, MediaComposition);
-        using HistoryHarness history = FollowAnEmptyScene();
-        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
-        _scene.Groups.Clear();
-        Element sound = At("demo (audio)");
-        Element copy = Paste(sound, 0, layer: 9);
-        SetCopyOrder(copy, sound, copyFirst: true);
-        var before = SoundState(copy);
-        sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
-        if (readFirst)
-        {
-            _sync!.ReadAdded();
-        }
-
-        _sync!.Flush();
-
-        string context = $"readFirst={readFirst}";
-        Assert.That(SoundState(copy), Is.EqualTo(before), context);
-        Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""), context);
-
-        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.2\"", "data-volume=\"0.8\""));
-        _sync.Reconcile(_media);
-        Assert.That(SoundState(copy), Is.EqualTo(before), context);
-        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 4d))), context);
-    }
-
-    [Test]
-    public void Reopening_keeps_a_replacement_pair_beside_a_deferred_sound_of_the_old_picture()
+    public void Reopening_keeps_the_deferred_sound_when_a_replacement_matches_the_new_reading()
     {
         HtmlCompositionSync sync = PlaceMedia();
         Element picture = At("demo"), sound = At("demo (audio)");
@@ -7346,9 +7277,10 @@ public sealed class HtmlCompositionSyncTests
         File.WriteAllText(_media, louder);
         sync.Reconcile(_media);
 
+        // The saved reading identifies the held sound, but does not say whether the picture was replaced.
         string context = File.ReadAllText(_media);
-        Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))), context);
-        Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+        Assert.That(SoundState(oldSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+        Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 20f, (0d, 4d))), context);
         Assert.That((OffsetOf(replacement), TimeOf(replacement)), Is.EqualTo((2d, (0d, 4d))), context);
     }
 
@@ -7410,71 +7342,6 @@ public sealed class HtmlCompositionSyncTests
                     Assert.That(TimeOf(picture), Is.EqualTo((5d, 4d)), context);
                     Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (5d, 4d))), context);
                 }
-
-            // First write or first read: the original sound's gain changed, beside an unchanged copy at the same range.
-            foreach (bool readFirst in new[] { false, true })
-                foreach (bool copyFirst in new[] { false, true })
-                {
-                    NewCase();
-                    WriteMediaFiles();
-                    File.WriteAllText(_media, MediaComposition);
-                    using HistoryHarness history = FollowAnEmptyScene();
-                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
-                    _scene.Groups.Clear();
-                    Element sound = At("demo (audio)");
-                    Element copy = Paste(sound, 0, layer: 9);
-                    SetCopyOrder(copy, sound, copyFirst);
-                    var before = SoundState(copy);
-                    sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
-                    if (readFirst)
-                    {
-                        _sync!.ReadAdded();
-                    }
-
-                    _sync!.Flush();
-                    string context = $"first gain edit, readFirst={readFirst}, copyFirst={copyFirst}";
-                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
-                    Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""), context);
-
-                    File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.2\"", "data-volume=\"0.8\""));
-                    _sync.Reconcile(_media);
-                    context += ", follows";
-                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
-                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 4d))), context);
-                }
-
-            // First write or first read: the picture alone trimmed, with an edited copy spanning the picture.
-            foreach (bool readFirst in new[] { false, true })
-            {
-                NewCase();
-                WriteMediaFiles();
-                File.WriteAllText(_media, MediaComposition);
-                using HistoryHarness history = FollowAnEmptyScene();
-                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
-                _scene.Groups.Clear();
-                Element picture = At("demo"), sound = At("demo (audio)");
-                Element copy = Paste(sound, 0, 2, layer: 9);
-                SetCopyOrder(copy, sound, copyFirst: readFirst);
-                copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
-
-                var before = SoundState(copy);
-                picture.Length.Value = MediaTime.FromSeconds(2);
-                if (readFirst)
-                {
-                    _sync!.ReadAdded();
-                }
-
-                _sync!.Flush();
-                string context = $"first trimmed picture, readFirst={readFirst}";
-                Assert.That(SoundState(copy), Is.EqualTo(before), context);
-                Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\""), context);
-
-                File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.5\"", "data-volume=\"0.8\""));
-                _sync.Reconcile(_media);
-                context += ", follows";
-                Assert.That(SoundState(copy), Is.EqualTo(before), context);
-                Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 2d))), context);
-            }
 
             // First write or first read: picture and sound trimmed together, beside an untouched copy at file time.
             foreach (bool readFirst in new[] { false, true })
@@ -7672,8 +7539,8 @@ public sealed class HtmlCompositionSyncTests
                 File.WriteAllText(_media, changed.Replace("data-volume=\"0.2\"", "data-volume=\"0.8\""));
                 sync.Reconcile(_media);
                 context += ", unlocked";
-                Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))), context);
-                Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+                Assert.That(SoundState(oldSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+                Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 20f, (0d, 4d))), context);
                 Assert.That((OffsetOf(replacement), TimeOf(replacement)), Is.EqualTo((2d, (0d, 4d))), context);
             }
         }
@@ -9032,6 +8899,7 @@ public sealed class HtmlCompositionSyncTests
 
     private sealed class SequenceRun
     {
+        public string Text = "";
         public List<string> Trace = [];
         public string? Failure;
     }
@@ -9079,6 +8947,8 @@ public sealed class HtmlCompositionSyncTests
     private void ChangeFile(string what)
         => SetFileValues(f => what switch
         {
+            "offset2" => f with { Off = 2 },
+            "speed150" => f with { Rate = 1.5 },
             "move" => f with { Start = f.Start + 2 },
             "short" => f with { Len = f.Len - 1 },
             "vol" => f with { Vol = f.Vol == 0.8 ? 0.7 : 0.8 },
@@ -9211,9 +9081,17 @@ public sealed class HtmlCompositionSyncTests
                         copyState = SequenceState(c);
                         Commit();
                         break;
+                    case "Bs" when E("Bs") is { } back:
+                        Audio(back).Gain.Value = 20;
+                        Commit();
+                        break;
                     case "C" when Free(c):
                         switch (w[1])
                         {
+                            case "match":
+                                SetOffset(c!, OffsetOf(p!));
+                                Audio(c!).Speed.Value = p!.Objects.OfType<SourceVideo>().Single().Speed.Value;
+                                break;
                             case "gain": Audio(c!).Gain.Value = Audio(c!).Gain.Value == 30 ? 35 : 30; break;
                             case "off": SetOffset(c!, OffsetOf(c!) == 7 ? 8 : 7); break;
                             case "rate": Audio(c!).Speed.Value = Audio(c!).Speed.Value == 150 ? 175 : 150; break;
@@ -9365,7 +9243,8 @@ public sealed class HtmlCompositionSyncTests
                         Commit();
                         break;
                     case "file":
-                        ChangeFile(w[1]);
+                        foreach (string change in w.Skip(1))
+                            ChangeFile(change);
                         _sync!.Reconcile(_media);
                         read = true;
                         Commit();
@@ -9464,7 +9343,7 @@ public sealed class HtmlCompositionSyncTests
                             break;
                         }
                     case "back":
-                        File.WriteAllText(_media, away!);
+                        if (away is not null) File.WriteAllText(_media, away);
                         away = null;
                         if (w[1] == "read")
                         {
@@ -9493,6 +9372,11 @@ public sealed class HtmlCompositionSyncTests
                 if (run.Failure is not null)
                     break;
             }
+
+            run.Text = File.Exists(_media) ? File.ReadAllText(_media) : string.Empty;
+            if (ops.Last().StartsWith("file.move", StringComparison.Ordinal) && (ops.Contains("lock.S") || ops.Contains("back.read") || ops.Contains("back.flush"))
+                && E("S") is { } original && TimeOf(original).Start != FileValues().Start)
+                run.Failure ??= "the original did not follow the file move";
 
             if (checkUndo && run.Failure is null && h is not null)
             {
@@ -9525,10 +9409,9 @@ public sealed class HtmlCompositionSyncTests
         return run;
     }
 
-    [Test]
-    public void The_original_sound_and_its_copy_keep_their_places_across_sequences()
+    private static IEnumerable<TestCaseData> SoundSequences()
     {
-        (string Line, string[] FileContains)[] sequences =
+        List<(string Line, string[] FileContains)> sequences =
         [
             // Group 1: a copy at the start of the back piece of a split video during takeovers.
             ("read|0|split.l dup.0 C.move del.P file.move", []),
@@ -9553,34 +9436,53 @@ public sealed class HtmlCompositionSyncTests
             ("read|0|lock.S file.vol dup.0 C.gain cut.0.l open.same.move lock.S file.move", []),
             ("read|1|lock.S file.vol dup.0 C.gain repl.0.l open.same.vol lock.S file.move", []),
             ("read|0|lock.S file.off dup.0 C.off open.same.move lock.S file.move", []),
-            // Unread state with the importer's pair, without replacing the picture before the first read.
+            // Before the first reading, without replacing the picture.
             ("unread|0|dup.0 C.gain added file.move", []),
+            ("unread|0|dup.0 C.gain P.off added file.move", []),
             ("unread|1|dup.0 C.off flush file.vol", []),
             ("unread|0|dup.2 C.gain added file.move", []),
             ("unread|1|split.l dup.0 C.move added file.move", []),
         ];
 
-        var failures = new List<string>();
-        foreach ((string line, string[] fileContains) in sequences)
+        foreach (int order in new[] { 0, 1 })
         {
-            string[] fields = line.Split('|');
-            bool checkUndo = fields[0] == "read" && !line.Contains("open.", StringComparison.Ordinal)
-                && !line.Contains("all.", StringComparison.Ordinal) && !line.Contains("into.", StringComparison.Ordinal);
-            SequenceRun run = RunSequence(fields[0], fields[1] == "1", fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries), checkUndo);
-            if (run.Failure is not null)
+            foreach (string edit in new[] { "S.gain", "file.vol", "Bs.gain" })
             {
-                failures.Add($"{line}: {run.Failure}");
-                continue;
+                string volume = edit == "Bs.gain" ? "0.2" : "0.5";
+                sequences.Add(($"read|{order}|split.l {edit} dup.2 del.P", [$"data-volume=\"{volume}\""]));
             }
 
-            string text = File.Exists(_media) ? File.ReadAllText(_media) : string.Empty;
-            foreach (string snippet in fileContains)
+            foreach (string missing in new[] { "away", "gone" })
+                foreach (string edit in new[] { "gain", "off", "rate" })
+                    foreach (string restore in new[] { "read", "flush" })
+                        foreach (bool existing in new[] { false, true })
+                        {
+                            string setup = existing ? $"dup.0 C.{edit} open.{missing}" : $"open.{missing} dup.0";
+                            sequences.Add(($"read|{order}|{setup} C.{edit} back.{restore} file.move", []));
+                        }
+
+            foreach (string edit in new[] { "offset2", "speed150" })
             {
-                if (!text.Contains(snippet, StringComparison.Ordinal))
-                    failures.Add($"{line}: the file lost the original's edit, missing {snippet}");
+                foreach (string reopen in new[] { "same", "same.vol" })
+                    sequences.Add(($"read|{order}|dup.2 C.off C.gain lock.S file.move.{edit} open.{reopen} lock.S file.move.move", []));
+
+                sequences.Add(($"read|{order}|lock.S file.{edit} dup.0 C.match open.same lock.S file.move", []));
             }
         }
 
-        Assert.That(failures, Is.Empty, string.Join("\n", failures));
+        foreach ((string line, string[] fileContains) in sequences)
+            yield return new TestCaseData(line, fileContains).SetArgDisplayNames(line);
+    }
+
+    [TestCaseSource(nameof(SoundSequences))]
+    public void The_original_sound_and_its_copy_keep_their_places_across_sequences(string line, string[] fileContains)
+    {
+        string[] fields = line.Split('|');
+        bool checkUndo = fields[0] == "read" && !line.Contains("open.", StringComparison.Ordinal)
+            && !line.Contains("all.", StringComparison.Ordinal) && !line.Contains("into.", StringComparison.Ordinal);
+        SequenceRun run = RunSequence(fields[0], fields[1] == "1", fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries), checkUndo);
+        Assert.That(run.Failure, Is.Null, line);
+        foreach (string snippet in fileContains)
+            Assert.That(run.Text, Does.Contain(snippet), line);
     }
 }

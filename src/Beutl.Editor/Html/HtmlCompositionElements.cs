@@ -314,7 +314,5 @@ internal static class HtmlCompositionImporter
         {
             scene.Groups.Add(group);
         }
-
-        HtmlCompositionSync.For(scene)?.RememberImportedPairs(import.Groups);
     }
 }
