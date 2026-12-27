@@ -61,7 +61,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 {
     private readonly CompositeDisposable _templateDisposables = [];
     private ComboBox? _comboBox;
-    private SpringParametersPanel? _springPanel;
+    private Panel? _springPanel;
+    private NumberEditor<float>? _springMassEditor;
+    private NumberEditor<float>? _springStiffnessEditor;
+    private NumberEditor<float>? _springDampingEditor;
+    private NumberEditor<float>? _springInitialVelocityEditor;
     private SpringEasing? _observedSpring;
     // The spring as it was before the current panel edit began, so a confirmed edit can name it as the old value.
     private SpringEasing? _springEditOrigin;
@@ -101,9 +105,15 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
                 .DisposeWith(_templateDisposables);
         }
 
-        _springPanel = e.NameScope.Find<SpringParametersPanel>("PART_SpringPanel");
-        foreach (NumberEditor<float> editor in _springPanel?.Editors ?? [])
+        _springPanel = e.NameScope.Find<Panel>("PART_SpringPanel");
+        _springMassEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringMassEditor");
+        _springStiffnessEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringStiffnessEditor");
+        _springDampingEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringDampingEditor");
+        _springInitialVelocityEditor = e.NameScope.Find<NumberEditor<float>>("PART_SpringInitialVelocityEditor");
+        foreach ((NumberEditor<float>? editor, _) in SpringEditors())
         {
+            if (editor == null) continue;
+            editor.ConfirmPreviewedValue = true;
             editor.AddDisposableHandler(ValueChangedEvent, OnSpringEditorPreview)
                 .DisposeWith(_templateDisposables);
             editor.AddDisposableHandler(ValueConfirmedEvent, OnSpringEditorConfirmed)
@@ -115,6 +125,14 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         UpdateSpringPanel();
     }
 
+    private IEnumerable<(NumberEditor<float>? Editor, string Parameter)> SpringEditors()
+    {
+        yield return (_springMassEditor, nameof(SpringEasing.Mass));
+        yield return (_springStiffnessEditor, nameof(SpringEasing.Stiffness));
+        yield return (_springDampingEditor, nameof(SpringEasing.Damping));
+        yield return (_springInitialVelocityEditor, nameof(SpringEasing.InitialVelocity));
+    }
+
     // A panel edit replaces the spring with a copy carrying the new parameter, as a curve drag
     // replaces a spline, so the confirming pipeline records it whatever property holds the easing.
     // In-place parameter changes (from the operation observer's side) still arrive through Changed.
@@ -123,7 +141,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (e.Expect<float>(sender) is not { } args) return;
         e.Handled = true;
         if (Value is not SpringEasing spring || IsReadOnly) return;
-        if (_springPanel?.ParameterOf(sender) is not { } parameter) return;
+        if (SpringParameterOf(sender) is not { } parameter) return;
 
         if (!TryReplaceSpring(spring, parameter, args.NewValue, out SpringEasing? copy))
         {
@@ -151,7 +169,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (e.Expect<float>(sender) is not { } args) return;
         e.Handled = true;
         if (Value is not SpringEasing spring || IsReadOnly) return;
-        if (_springPanel?.ParameterOf(sender) is not { } parameter) return;
+        if (SpringParameterOf(sender) is not { } parameter) return;
 
         SpringEasing origin = _springEditOrigin ?? spring;
         _springEditOrigin = null;
@@ -198,6 +216,13 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         }
     }
 
+    private string? SpringParameterOf(object? sender)
+        => ReferenceEquals(sender, _springMassEditor) ? nameof(SpringEasing.Mass)
+            : ReferenceEquals(sender, _springStiffnessEditor) ? nameof(SpringEasing.Stiffness)
+            : ReferenceEquals(sender, _springDampingEditor) ? nameof(SpringEasing.Damping)
+            : ReferenceEquals(sender, _springInitialVelocityEditor) ? nameof(SpringEasing.InitialVelocity)
+            : null;
+
     private void ObserveSpring(SpringEasing? spring)
     {
         if (ReferenceEquals(_observedSpring, spring)) return;
@@ -224,7 +249,10 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             return;
         }
 
-        _springPanel?.Show(spring);
+        if (_springMassEditor != null) _springMassEditor.Value = spring.Mass;
+        if (_springStiffnessEditor != null) _springStiffnessEditor.Value = spring.Stiffness;
+        if (_springDampingEditor != null) _springDampingEditor.Value = spring.Damping;
+        if (_springInitialVelocityEditor != null) _springInitialVelocityEditor.Value = spring.InitialVelocity;
     }
 
     private void UpdateSpringPanel()
