@@ -1,5 +1,4 @@
-﻿using System.Reactive;
-using System.Reactive.Disposables;
+﻿using System.Reactive.Disposables;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -38,17 +37,17 @@ public static class EngineObjectHelper
         this IProperty<T> property, EngineObject obj, IObservable<MediaTime> time)
     {
         return ObserveEdits(obj, time)
-            .Select(t => new CompositionContext(t.Second).Get(property));
+            .Select(t => new CompositionContext(t.Time).Get(property));
     }
 
-    // Publishes on subscription and on every edit, each time with the latest time.
-    private static IObservable<(Unit First, MediaTime Second)> ObserveEdits(EngineObject obj, IObservable<MediaTime> time)
+    // Publishes on subscription and on every edit, each time with the number of edits so far and the latest time.
+    private static IObservable<(int Edits, MediaTime Time)> ObserveEdits(EngineObject obj, IObservable<MediaTime> time)
     {
         return Observable.FromEventPattern(
                 h => obj.Edited += h,
                 h => obj.Edited -= h)
-            .Select(_ => Unit.Default)
-            .Publish(Unit.Default).RefCount()
+            .Scan(0, (edits, _) => edits + 1)
+            .Publish(0).RefCount()
             .CombineLatest(time);
     }
 
@@ -76,7 +75,7 @@ public static class EngineObjectHelper
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
-        return Observable.Create<EngineResourceHandle<TResource>>(observer =>
+        return Observable.Create<(EngineResourceHandle<TResource> Handle, int Edits)>(observer =>
             {
                 var renderContext = new CompositionContext(MediaTime.Zero) { Fonts = fonts, Decoders = decoders };
                 var cts = new CancellationTokenSource();
@@ -95,7 +94,7 @@ public static class EngineObjectHelper
                         if (token.IsCancellationRequested)
                             return;
 
-                        renderDispatcher.Dispatch(() => UpdateAndPublish(t.Second), DispatchPriority.Low);
+                        renderDispatcher.Dispatch(() => UpdateAndPublish(t.Edits, t.Time), DispatchPriority.Low);
                     },
                     // Without an explicit handler Rx throws the trigger's failure on the source thread,
                     // leaving this subscription uninformed and still holding its resource.
@@ -113,7 +112,7 @@ public static class EngineObjectHelper
                 });
 
                 // Runs on the render dispatcher, which owns the resource.
-                void UpdateAndPublish(MediaTime currentTime)
+                void UpdateAndPublish(int edits, MediaTime currentTime)
                 {
                     lock (gate)
                     {
@@ -149,7 +148,7 @@ public static class EngineObjectHelper
                         // The subscriber chain runs inline from here, and a reader reached through
                         // it takes the same gate; publishing while still holding it would turn one
                         // reader's read into a hold for the length of the whole chain.
-                        observer.OnNext(handle);
+                        observer.OnNext((handle, edits));
                     }
                     catch (Exception ex)
                     {
@@ -270,7 +269,10 @@ public static class EngineObjectHelper
                     }
                 }
             })
-            .DistinctUntilChanged(t => t.Version);
+            // An edit that is taken back before the update leaves the version as it was, though a control that previews the edit
+            // already shows it. So each edit is told, while a move of the playhead that changes nothing is not.
+            .DistinctUntilChanged(t => (t.Handle.Version, t.Edits))
+            .Select(t => t.Handle);
     }
 
     /// <summary>

@@ -1,9 +1,17 @@
 ﻿using System.Globalization;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Beutl.Animation;
+using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -14,6 +22,7 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
@@ -27,6 +36,289 @@ public sealed class ExportPreviewFrameParityTests
     private static readonly Color[] s_colors = [Colors.Red, Colors.Lime, Colors.Blue];
 
     [AvaloniaTest]
+    public async Task Selected_drawable_matches_the_preview_at_a_cut(
+        [ValueSource(nameof(s_rates))] string rateText, [Values(2.3, 2.5, 2.7, 3.0)] double position)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("selected-cut", 48, 32);
+        Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        var brush = new SolidColorBrush(Colors.Red);
+        var shape = new RectShape { Fill = { Value = brush } };
+        shape.Width.SetKeyFrameAnimation(ChangeAtCut(16f, 48f));
+        shape.Height.SetKeyFrameAnimation(ChangeAtCut(16f, 32f));
+        brush.Color.SetKeyFrameAnimation(ChangeAtCut(Colors.Red, Colors.Lime));
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, cut + cut);
+        MediaTime playhead = AtFrame(rate, position);
+
+        int preview = await PreviewAsync(editor, playhead);
+        Media.PixelSize measured = await editor.Player.MeasureSelectedDrawable(shape);
+        using Bitmap drawn = await editor.Player.DrawSelectedDrawable(shape);
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview, Is.EqualTo(position < 2.5 ? 0 : 1));
+            Assert.That(measured, Is.EqualTo(preview == 0 ? new Media.PixelSize(16, 16) : new Media.PixelSize(48, 32)));
+            Assert.That(new Media.PixelSize(drawn.Width, drawn.Height), Is.EqualTo(measured));
+            Assert.That(Center(drawn), Is.EqualTo(preview));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        });
+
+        KeyFrameAnimation<T> ChangeAtCut<T>(T before, T after)
+        {
+            var animation = new KeyFrameAnimation<T>();
+            animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = new MediaTime(cut.Flicks - 1) }, Value = { Value = before } });
+            animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = cut }, Value = { Value = after } });
+            return animation;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Eyedropper_matches_the_preview_at_a_cut(
+        [ValueSource(nameof(s_rates))] string rateText, [Values(2.3, 2.5, 2.7, 3.0)] double position)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("eyedropper-cut", 16, 16);
+        Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        var curves = new Curves();
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+        await AddRectAsync(editor, Colors.Lime, cut, cut, curves);
+        MediaTime playhead = AtFrame(rate, position);
+
+        int preview = await PreviewAsync(editor, playhead);
+        IPreviewEyedropper eyedropper = editor.Player;
+        var sample = await eyedropper.DrawFrameReceivedBy(curves, CancellationToken.None);
+        Assert.That(sample, Is.Not.Null);
+        using Bitmap frame = sample!.Value.Frame;
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview, Is.EqualTo(position < 2.5 ? 0 : 1));
+            Assert.That(Center(frame), Is.EqualTo(preview));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Preview_click_selects_the_displayed_element_at_a_cut([Values(2.3, 2.7)] double position)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("click-cut", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+        await AddRectAsync(editor, Colors.Lime, cut, cut);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        selection.Select(null);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.Player.IsMoveMode.Value = true;
+            MediaTime playhead = AtFrame(rate, position);
+            int preview = await PreviewAsync(editor, playhead);
+            HeadlessTestHelpers.Render();
+            ClickCenter(view, window);
+            Assert.That(preview, Is.EqualTo(position < 2.5 ? 0 : 1));
+            Element expected = editor.Scene.Children.Single(e => e.Start.Value == (preview == 0 ? MediaTime.Zero : cut));
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(expected));
+            HeadlessTestHelpers.Render();
+            Assert.That(view.transformHandlesOverlay.Drawable, Is.SameAs(expected.Objects.OfType<RectShape>().Single()));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static void ClickCenter(PlayerView view, Window window)
+    {
+        var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+        var center = view.image.TranslatePoint(imageCenter, window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_an_incoming_pin_writes_the_first_local_frame()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("incoming-pin", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        MediaTime playhead = AtFrame(rate, 2.7);
+        var center = new Graphics.Point(0.5f, 0.5f);
+        var pin = new PuppetPin { Position = { Value = center }, RestPosition = { Value = center } };
+        // Leave the first frame empty so the drag has to insert a key at the displayed time.
+        MediaTime later = MediaTime.FromFrames(1, rate);
+        var animation = new KeyFrameAnimation<Graphics.Point>();
+        animation.KeyFrames.Add(new KeyFrame<Graphics.Point> { KeyTime = { Value = later }, Value = { Value = center } });
+        pin.Position.SetKeyFrameAnimation(animation);
+        var puppet = new Puppet { Pins = { pin } };
+        await AddRectAsync(editor, Colors.Lime, cut, cut, puppet);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.Player.IsMoveMode.Value = true;
+            editor.GetRequiredService<IEditorSelection>().Select(puppet);
+            await PreviewAsync(editor, playhead);
+            HeadlessTestHelpers.Render();
+            var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            Assert.That(view.transformHandlesOverlay.HitTestEditingHandle(imageCenter)?.Provider, Is.SameAs(puppet));
+            var from = view.image.TranslatePoint(imageCenter, window)!.Value;
+            var to = from + new Avalonia.Vector(48, 0);
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left);
+
+            Assert.That(animation.KeyFrames.Select(k => k.KeyTime.Value), Is.EqualTo(new[] { MediaTime.Zero, later }));
+            Assert.That(((KeyFrame<Graphics.Point>)animation.KeyFrames[0]).Value.Value.X, Is.GreaterThan(center.X));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Editing_the_incoming_element_refreshes_the_displayed_preview()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("incoming-edit", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        MediaTime playhead = AtFrame(rate, 2.7);
+        EditorConfig config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        bool onion = config.IsOnionSkinEnabled.Value;
+        try
+        {
+            config.IsOnionSkinEnabled.Value = false;
+            await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+            await AddRectAsync(editor, Colors.Lime, cut, cut);
+            Element incoming = editor.Scene.Children.Single(e => e.Start.Value == cut);
+            Assert.That(await PreviewAsync(editor, playhead), Is.EqualTo(1));
+
+            // Removal reports only the incoming range [3, 6). Let the edit alone request the next render.
+            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+            editor.Scene.Children.Remove(incoming);
+            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+            Assert.That(Center(editor.Player.PreviewImage.Value!.Value), Is.EqualTo(-1));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            config.IsOnionSkinEnabled.Value = onion;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Outgoing_pin_does_not_intercept_a_click_on_the_displayed_element()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("outgoing-pin", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        var center = new Graphics.Point(0.5f, 0.5f);
+        var puppet = new Puppet();
+        puppet.Pins.Add(new PuppetPin { Position = { Value = center }, RestPosition = { Value = center } });
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut, puppet);
+        await AddRectAsync(editor, Colors.Lime, cut, cut);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.Player.IsMoveMode.Value = true;
+            selection.Select(puppet);
+            await PreviewAsync(editor, AtFrame(rate, 2.3));
+            HeadlessTestHelpers.Render();
+            var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            Assert.That(view.transformHandlesOverlay.HitTestEditingHandle(imageCenter)?.Provider, Is.SameAs(puppet));
+
+            await PreviewAsync(editor, AtFrame(rate, 2.7));
+            HeadlessTestHelpers.Render();
+            Assert.That(view.transformHandlesOverlay.Drawable, Is.Null);
+            ClickCenter(view, window);
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(editor.Scene.Children.Single(e => e.Start.Value == cut)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Puppet_placement_uses_the_displayed_shape_and_stops_on_a_subframe_seek()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("puppet-cut", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        var puppet = new Puppet();
+        await AddRectAsync(editor, Colors.Lime, cut, cut, puppet);
+        MediaTime playhead = AtFrame(rate, 2.7);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Assert.That(await PreviewAsync(editor, playhead), Is.EqualTo(1));
+            IPreviewPuppetPinEditor pins = editor.Player;
+            Task<bool> placement = pins.PlacePinsAsync(puppet, pin =>
+            {
+                puppet.Pins.Add(pin);
+                return true;
+            }, cancellation.Token);
+            await HeadlessTestHelpers.WaitUntilAsync(() => placement.IsCompleted || editor.Player.PointPick.Value != null);
+            PreviewPointPick? pick = editor.Player.PointPick.Value;
+            Assert.That(pick, Is.Not.Null);
+            HeadlessTestHelpers.Render();
+            ClickCenter(view, window);
+            Assert.That(pick!.Task.IsCompletedSuccessfully, Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => puppet.Pins.Count == 1 && editor.Player.PointPick.Value != null);
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+            editor.GetRequiredService<IEditorClock>().Seek(AtFrame(rate, 2.6));
+            Assert.That(await placement.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(editor.Player.PointPick.Value, Is.Null);
+            Assert.That(puppet.Pins.Count, Is.EqualTo(1));
+        }
+        finally
+        {
+            cancellation.Cancel();
+            window.Close();
+        }
+    }
+
+    private static MediaTime AtFrame(Rational rate, double position)
+        => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * position));
+
+    [AvaloniaTest]
     public async Task Saved_frame_matches_the_preview_at_a_cut(
         [ValueSource(nameof(s_rates))] string rateText, [Values(2.3, 2.5, 2.7, 3.0)] double position)
     {
@@ -38,7 +330,7 @@ public sealed class ExportPreviewFrameParityTests
         MediaTime cut = MediaTime.FromFrames(3, rate);
         await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
         await AddRectAsync(editor, Colors.Lime, cut, cut);
-        var playhead = new MediaTime((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * position));
+        MediaTime playhead = AtFrame(rate, position);
 
         int preview = await PreviewAsync(editor, playhead);
         using Bitmap saved = await editor.Player.DrawFrameAtScale(1f);
@@ -172,9 +464,10 @@ public sealed class ExportPreviewFrameParityTests
         return previewed;
     }
 
-    private static Task<ElementAddResult> AddRectAsync(EditViewModel editor, Color color, MediaTime start, MediaTime length)
+    private static Task<ElementAddResult> AddRectAsync(EditViewModel editor, Color color, MediaTime start, MediaTime length, FilterEffect? effect = null)
         => TestShell.AddElementAsync(editor, () => new RectShape
         {
+            FilterEffect = { Value = effect },
             Width = { Value = 16 },
             Height = { Value = 16 },
             Fill = { Value = new SolidColorBrush(color) },

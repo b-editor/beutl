@@ -89,7 +89,7 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
 
     DataFormat<string>? IObjectEditorCommands.PasteFormat => BeutlDataFormats.EngineObject;
 
-    private ReadOnlyReactivePropertySlim<DispMapTransformType> TransformType { get; }
+    public ReadOnlyReactivePropertySlim<DispMapTransformType> TransformType { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsTranslate { get; }
 
@@ -116,6 +116,14 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
     {
         DisplacementMapTransform? obj = CreateTransform(type);
         SetValue(Value.Value, obj);
+    }
+
+    // Makes it one of type, and leaves what is one already as it is, in each of the elements that are edited together.
+    public void ChooseType(DispMapTransformType type)
+    {
+        if (Mirrors((editor, _) => ((DisplacementMapTransformEditorViewModel)editor).ChooseType(type))) return;
+
+        if (TransformType.Value != type) ChangeType(type);
     }
 
     public ICoreSerializable? GetCopyTarget() => Value.Value;

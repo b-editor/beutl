@@ -429,13 +429,14 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         bool onionSkinEnabled = editorConfig.IsOnionSkinEnabled.Value && !IsPlaying.Value && scene is not null
                                 && ComparisonTarget is null;
 
+        Rational rate = GetFrameRate();
         return OnionSkinHelper.IsEditAffectingPreview(
             affectedRange,
-            _editorClock.CurrentTime.Value,
+            _editorClock.CurrentTime.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero),
             onionSkinEnabled,
             editorConfig.OnionSkinPrevCount.Value, editorConfig.OnionSkinPrevOpacity.Value,
             editorConfig.OnionSkinNextCount.Value, editorConfig.OnionSkinNextOpacity.Value,
-            GetFrameRate(),
+            rate,
             scene?.Start.Value ?? default, scene?.Duration.Value ?? default);
     }
 

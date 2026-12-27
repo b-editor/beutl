@@ -46,6 +46,7 @@ Panels with fields, such as the property panel and the scene settings, use these
 | The name in a field | 11 |
 | The middle of a grip | 13 |
 | The middle of an arrow, alone or after a grip | 15 or 31 |
+| The middle of the first icon in a row of icons without a field | 18 |
 | The name after a grip or an arrow, or after both | 27 or 43 |
 
 | From the right edge of a field | px |
@@ -121,12 +122,15 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A number | `NumberSliderEditor` with the theme `NumberSliderFieldEditorTheme`, so that a drag anywhere on the field changes it |
 | Two to four numbers | `Vector2Editor`, `Vector3Editor`, or `Vector4Editor` with `EditorStyle="Field"` |
 | Text, in a view without a property editor | `TextBox` with the theme `PropertyFieldNamedTextBox`, and the name in its `Tag` |
-| A choice, in such a view | `ComboBox` with the theme `PropertyFieldComboBox`, and the name in its `Tag`, inside a `Border` with `PropertyFieldBorder`, which draws the field |
+| A choice, in such a view | `ComboBox` with the theme `PropertyFieldComboBox`, and the name in its `Tag`, inside a `Border` with `PropertyFieldBorder`, which draws the field. `PlaceholderText` is what it says while nothing is chosen |
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
+| A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
+| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
+| Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
 | A list or tab with nothing in it | `EmptyState` |
@@ -137,6 +141,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
 - The settings of an effect, or of another item in a list, open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field.
+- The fields of something that an object can lack, such as the transform of a brush, are there from the start and show its defaults. The first edit adds it, and looking at it changes nothing.
 - A popup shows what is set often. Its other settings are on a page behind, which the row **Details** at its end opens and Escape leaves first, as in the window of a brush (`BrushEditorFlyoutPresenter`).
 - A drag that changes a value by the movement of the pointer hides the pointer (`PointerLockHelper`). Before the drag, the pointer is the arrow, not the hand.
 - What has just been pressed or opened stays under the pointer.

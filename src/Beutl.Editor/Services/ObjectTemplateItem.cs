@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Text.Json.Nodes;
+using Beutl.Engine;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -68,6 +69,16 @@ public sealed class ObjectTemplateItem(
 
             // The property editors apply instances as they are, so each gets its own Ids and renewed state.
             ObjectRegenerator.Regenerate(instance, instance.GetType(), out ICoreSerializable copy);
+
+            // A template saved from an element carries its placement. Let the destination
+            // supply it again, leaving independent anchors inside the template intact.
+            if (copy is EngineObject root)
+            {
+                root.IsTimeAnchor.Value = false;
+                root.TimeRange.Value = default;
+                root.ZIndex.Value = 0;
+            }
+
             return copy;
         }
         catch

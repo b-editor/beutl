@@ -115,7 +115,11 @@ public partial class TransformEditor : UserControl
     {
         return TransformEditorViewModel.KnownTransforms.Select(x =>
             {
-                var obj = new FAMenuFlyoutItem() { Tag = x.Kind, Text = x.Name() };
+                var obj = new FAMenuFlyoutItem()
+                {
+                    Tag = x.Kind,
+                    Text = x.Kind == KnownTransformType.Presenter ? Strings.Transform_ReferToAnother : x.Name(),
+                };
                 obj.Click += (_, _) => chosen(x.Kind);
 
                 if (x.IconKey != null)

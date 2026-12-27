@@ -43,7 +43,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        ObjectName = Value.Select(v => v is null ? null : TypeDisplayHelpers.GetLocalizedName(v.GetType()))
+        ObjectName = Value.Select(v => v is null ? null : GetObjectName(v))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -118,7 +118,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
 
     public IReadOnlyReactiveProperty<bool> HoldsOwnObject { get; }
 
-    // The name of the object's type, for its row.
+    // What the object's row calls it.
     public ReadOnlyReactivePropertySlim<string?> ObjectName { get; }
 
     // Made for the first row that shows it. An open row says nothing, as its properties do.
@@ -264,18 +264,21 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
                 .SelectMany(editor => editor is ISharedEditorViewModel shared ? shared.Properties : [editor])
                 .OfType<PropertyEditorViewModel>(),
         ];
+        bool[] defers = [.. editors.Select(editor => editor.DefersCommit)];
         foreach (PropertyEditorViewModel editor in editors)
-        {
-            bool defers = editor.DefersCommit;
             editor.DefersCommit = true;
-            try
+        try
+        {
+            foreach (IPropertyEditorContext editor in properties.Properties)
             {
-                editor.Reset();
+                (editor as ISharedEditorViewModel)?.Reset();
+                (editor as PropertyEditorViewModel)?.Reset();
             }
-            finally
-            {
-                editor.DefersCommit = defers;
-            }
+        }
+        finally
+        {
+            foreach ((PropertyEditorViewModel editor, bool deferred) in editors.Zip(defers))
+                editor.DefersCommit = deferred;
         }
 
         Commit();
@@ -302,6 +305,16 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     {
         // An expression decides the value: what is added would not show, and the value it gives belongs elsewhere.
         if (HasExpression.Value) return;
+
+        // Where the elements hold values of different kinds, as when some hold none, each adds to what it holds itself.
+        if (ValueDifference.Value is not null
+            && Mirrors(
+                (editor, _) => ((GroupableEditorViewModel<T, TGroup, TFallback>)editor).AddItem(
+                    ReferenceEquals(editor, this) ? instance : (T)Mirror!.CopyValue(instance)!),
+                commitName: commandName))
+        {
+            return;
+        }
 
         if (!IsElementEditable)
         {
@@ -367,6 +380,8 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     }
 
     protected abstract IListProperty<T> ChildrenOf(TGroup group);
+
+    protected virtual string GetObjectName(T value) => TypeDisplayHelpers.GetLocalizedName(value.GetType());
 
     protected override void Dispose(bool disposing)
     {

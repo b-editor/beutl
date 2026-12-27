@@ -100,7 +100,7 @@ public class ElementTransitionTimelineTests
             transitionEditor.ChangeType(typeof(WipeTransition));
             HeadlessTestHelpers.Settle(3);
             string? typeName = transitionEditor.TypeName.Value;
-            bool showsDirection = transitionEditor.Properties.Value?.Properties
+            bool showsDirection = transitionEditor.Fields.Value?.Contexts
                 .OfType<PropertyEditorViewModel>()
                 .Any(item => item.Header == GraphicsStrings.WipeTransition_LinearDirection) == true;
             Type? exitAfterChange = outgoing.Model.ExitTransition.Value?.GetType();
@@ -149,10 +149,10 @@ public class ElementTransitionTimelineTests
                 (typeof(WipeTransition), [GraphicsStrings.WipeTransition_Shape, GraphicsStrings.WipeTransition_LinearDirection, GraphicsStrings.WipeTransition_Clockwise]),
                 (typeof(IrisTransition), [GraphicsStrings.Direction]),
                 (typeof(ZoomTransition), [GraphicsStrings.Direction, GraphicsStrings.TileBrush_TileMode]),
-                (typeof(ZoomBlurTransition), [GraphicsStrings.ClipTransition_Strength, GraphicsStrings.Direction, GraphicsStrings.TileBrush_TileMode]),
-                (typeof(WhipPanTransition), [GraphicsStrings.ClipTransition_Strength, GraphicsStrings.Direction]),
-                (typeof(GlitchTransition), [GraphicsStrings.ClipTransition_Strength]),
-                (typeof(LightLeakTransition), [GraphicsStrings.ClipTransition_Strength]),
+                (typeof(ZoomBlurTransition), [$"{GraphicsStrings.ClipTransition_Strength} (%)", GraphicsStrings.Direction, GraphicsStrings.TileBrush_TileMode]),
+                (typeof(WhipPanTransition), [$"{GraphicsStrings.ClipTransition_Strength} (%)", GraphicsStrings.Direction]),
+                (typeof(GlitchTransition), [$"{GraphicsStrings.ClipTransition_Strength} (%)"]),
+                (typeof(LightLeakTransition), [$"{GraphicsStrings.ClipTransition_Strength} (%)"]),
             ];
             foreach ((Type type, string[] properties) in choices)
             {
@@ -162,42 +162,43 @@ public class ElementTransitionTimelineTests
                 HeadlessTestHelpers.Render(3);
                 Assert.That(model.TypeName.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(type)));
                 Assert.That(outgoing.Model.ExitTransition.Value, Is.TypeOf(type), "both sides change together");
-                string[] headers = model.Properties.Value!.Properties.OfType<PropertyEditorViewModel>()
+                string[] headers = model.Fields.Value!.Contexts.OfType<PropertyEditorViewModel>()
                     .Select(property => property.Header).ToArray();
                 Assert.That(headers, Is.SupersetOf(properties));
                 var picker = view.FindControl<Beutl.Controls.PropertyEditors.DropDownPickerEditor>("typeEditor")!;
                 Assert.That(picker.Bounds.Width, Is.GreaterThan(0));
                 Assert.That(picker.Bounds.Right, Is.LessThanOrEqualTo(view.Bounds.Width + 1));
+                Assert.That(VisibleEditors(view).Select(field => field.EditorStyle), Is.All.EqualTo(PropertyEditorStyle.Field));
                 HeadlessCapture.SaveIfRequested(view, nameof(ElementTransitionTimelineTests), $"{type.Name}-{language}-{width}");
 
                 // Edit through the same property contexts used by the controls, including undo and redo.
                 switch (model.Transition.Value)
                 {
                     case WipeTransition wipe:
-                        var shapeEditor = model.Properties.Value.Properties.OfType<EnumEditorViewModel<WipeTransitionShape>>().Single();
+                        var shapeEditor = model.Fields.Value.Contexts.OfType<EnumEditorViewModel<WipeTransitionShape>>().Single();
                         foreach (WipeTransitionShape shape in new[] { WipeTransitionShape.Box, WipeTransitionShape.Diamond, WipeTransitionShape.Clock })
                             CheckSetting(shapeEditor, () => wipe.Shape.Value, shape);
                         break;
                     case BlindsTransition blinds:
-                        var angleEditor = model.Properties.Value.Properties.OfType<NumberEditorViewModel<float>>().Single();
+                        var angleEditor = model.Fields.Value.Contexts.OfType<NumberEditorViewModel<float>>().Single();
                         CheckSetting(angleEditor, () => blinds.Angle.Value, -37.5f);
                         break;
                     case IrisTransition iris:
-                        var irisEditor = model.Properties.Value.Properties.OfType<EnumEditorViewModel<IrisTransitionDirection>>().Single();
+                        var irisEditor = model.Fields.Value.Contexts.OfType<EnumEditorViewModel<IrisTransitionDirection>>().Single();
                         CheckSetting(irisEditor, () => iris.Direction.Value, IrisTransitionDirection.Out);
                         break;
                     case ZoomTransition zoom:
-                        CheckSetting(model.Properties.Value.Properties.OfType<EnumEditorViewModel<ZoomTransitionDirection>>().Single(),
+                        CheckSetting(model.Fields.Value.Contexts.OfType<EnumEditorViewModel<ZoomTransitionDirection>>().Single(),
                             () => zoom.Direction.Value, ZoomTransitionDirection.Out);
                         foreach (GradientSpreadMethod tileMode in new[] { GradientSpreadMethod.Pad, GradientSpreadMethod.Reflect, GradientSpreadMethod.Repeat })
-                            CheckSetting(model.Properties.Value.Properties.OfType<EnumEditorViewModel<GradientSpreadMethod>>().Single(),
+                            CheckSetting(model.Fields.Value.Contexts.OfType<EnumEditorViewModel<GradientSpreadMethod>>().Single(),
                                 () => zoom.TileMode.Value, tileMode);
                         break;
                     case ZoomBlurTransition zoomBlur:
-                        CheckSetting(model.Properties.Value.Properties.OfType<EnumEditorViewModel<ZoomTransitionDirection>>().Single(),
+                        CheckSetting(model.Fields.Value.Contexts.OfType<EnumEditorViewModel<ZoomTransitionDirection>>().Single(),
                             () => zoomBlur.Direction.Value, ZoomTransitionDirection.Out);
                         foreach (GradientSpreadMethod tileMode in new[] { GradientSpreadMethod.Pad, GradientSpreadMethod.Reflect, GradientSpreadMethod.Repeat })
-                            CheckSetting(model.Properties.Value.Properties.OfType<EnumEditorViewModel<GradientSpreadMethod>>().Single(),
+                            CheckSetting(model.Fields.Value.Contexts.OfType<EnumEditorViewModel<GradientSpreadMethod>>().Single(),
                                 () => zoomBlur.TileMode.Value, tileMode);
                         break;
                 }
@@ -232,6 +233,51 @@ public class ElementTransitionTimelineTests
             if (view != null) view.DataContext = null;
             window?.Close();
             CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    // Without a transition the tab offers to choose one, and has nothing to delete or to set.
+    [AvaloniaTest]
+    public async Task TheBar_NamesTheEdgeAndDeletesTheTransition()
+    {
+        (EditViewModel editor, ElementViewModel outgoing, ElementViewModel incoming) = await OpenCut();
+        incoming.OpenTransition(ElementEdge.Start);
+        HeadlessTestHelpers.Settle();
+        var view = new TransitionTabView { DataContext = TransitionTabOf(editor) };
+        var window = new Window { Content = view, Width = 400, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            Button delete = view.FindControl<Button>("deleteButton")!;
+            var picker = view.FindControl<DropDownPickerEditor>("typeEditor")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.FindControl<TextBlock>("title")!.Text, Is.EqualTo(Strings.EnterTransition));
+                Assert.That(picker.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(CrossDissolveTransition))));
+                Assert.That(VisibleEditors(view), Has.Length.GreaterThan(1));
+            });
+
+            HeadlessTestHelpers.Click(delete);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(incoming.Model.EnterTransition.Value, Is.Null);
+                Assert.That(outgoing.Model.ExitTransition.Value, Is.Null);
+                Assert.That(picker.Text, Is.EqualTo(StatusStrings.None));
+                Assert.That(VisibleEditors(view), Is.EqualTo(new[] { picker }));
+                Assert.That(delete.IsEnabled, Is.False);
+            });
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(3);
+            Assert.That(picker.Text, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(typeof(CrossDissolveTransition))));
+            Assert.That(VisibleEditors(view), Has.Length.GreaterThan(1));
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
         }
     }
 
@@ -532,7 +578,7 @@ public class ElementTransitionTimelineTests
         }
 
         static PropertyEditorViewModel EditorOf(EditViewModel editor)
-            => TransitionTabOf(editor).Properties.Value!.Properties
+            => TransitionTabOf(editor).Fields.Value!.Contexts
                 .OfType<EasingEditorViewModel<Easing>>()
                 .Single();
     }
@@ -648,7 +694,7 @@ public class ElementTransitionTimelineTests
             Assert.Multiple(() =>
             {
                 Assert.That(tab?.Transition.Value, Is.SameAs(incoming.Model.EnterTransition.Value));
-                Assert.That(tab?.Properties.Value?.Properties,
+                Assert.That(tab?.Fields.Value?.Contexts,
                     Has.Some.TypeOf<EasingEditorViewModel<Easing>>());
             });
         }
@@ -684,6 +730,9 @@ public class ElementTransitionTimelineTests
             TimelineTestHost.Close(view, window);
         }
     }
+
+    private static PropertyEditor[] VisibleEditors(TransitionTabView view)
+        => [.. view.GetVisualDescendants().OfType<PropertyEditor>().Where(editor => editor.IsEffectivelyVisible)];
 
     // The transition tool, which the timeline opens on a transition.
     private static TransitionTabViewModel TransitionTabOf(EditViewModel editor)

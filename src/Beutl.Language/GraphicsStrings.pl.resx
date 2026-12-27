@@ -2280,7 +2280,7 @@
     <value>Prześwit światła</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Siła (%)</value>
+    <value>Siła</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Orientacja</value>

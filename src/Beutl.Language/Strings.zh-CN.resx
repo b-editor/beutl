@@ -1277,6 +1277,9 @@
   <data name="Brush_ReferToAnother" xml:space="preserve">
     <value>引用其他画笔</value>
   </data>
+  <data name="Transform_ReferToAnother" xml:space="preserve">
+    <value>引用其他变换</value>
+  </data>
   <data name="Brush_Reference" xml:space="preserve">
     <value>引用对象</value>
   </data>

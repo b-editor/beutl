@@ -19,6 +19,7 @@ using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
@@ -48,6 +49,20 @@ public sealed partial class ElementPanelTests
             FilterEffect =
             {
                 Value = new FilterEffectGroup { Children = { new DropShadow(), new FilterEffectGroup { Children = { new DropShadow() } } } },
+            },
+        });
+        yield return Object("transforms of effects", () => new RectShape
+        {
+            FilterEffect =
+            {
+                Value = new FilterEffectGroup
+                {
+                    Children =
+                    {
+                        new TransformEffect { Transform = { Value = new SkewTransform(10, 0) } },
+                        new DisplacementMapEffect { Transform = { Value = new DisplacementMapScaleTransform() } },
+                    },
+                },
             },
         });
         yield return Object("a moving color", () =>
@@ -366,8 +381,9 @@ public sealed partial class ElementPanelTests
             else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })
             {
                 double middle = X(control, control.Bounds.Width / 2);
-                // A grip or an arrow, and the arrow after a grip; and the icons and colors that end a row, one after the other.
-                if (!IsAt(middle, from, 13, 15, 31) && !IsAt(middle, ends, -18, -46, -74, -102))
+                // A grip or an arrow, the first of a row of icons, and the arrow after a grip; and the icons and colors that end a
+                // row, one after the other.
+                if (!IsAt(middle, from, 13, 15, 18, 31) && !IsAt(middle, ends, -18, -46, -74, -102))
                     off.Add($"{(control as FluentIcon)?.Icon.ToString() ?? control.Name ?? control.GetType().Name} {middle:0.#}");
             }
         }

@@ -189,6 +189,28 @@ public sealed class GradientStopPreviewLifetimeTests
         Assert.That(clock.SubscriberCount, Is.Zero);
     }
 
+    // A slider or a picker shows a drag before the render thread does.
+    [AvaloniaTest]
+    public void An_edit_that_is_taken_back_before_it_is_rendered_leaves_the_preview_as_well()
+    {
+        var stop = new GradientStop(Colors.Red, 0);
+        var source = new CoreList<GradientStop>(stop);
+        var (preview, subscription) = source.ToAvaGradientStopsSync(new TrackingClock().Time);
+        using (subscription)
+        {
+            DrainPreviewUpdates();
+            using var otherWork = new ManualResetEventSlim();
+            RenderThread.Dispatcher.Dispatch(() => otherWork.Wait(TimeSpan.FromSeconds(30)), DispatchPriority.High);
+            (preview[0].Offset, preview[0].Color) = (0.5, Avalonia.Media.Colors.Blue);
+            (stop.Offset.Value, stop.Color.Value) = (0.5f, Colors.Blue);
+            (stop.Offset.Value, stop.Color.Value) = (0, Colors.Red);
+            otherWork.Set();
+            DrainPreviewUpdates();
+
+            Assert.That((preview[0].Offset, preview[0].Color), Is.EqualTo((0d, Avalonia.Media.Colors.Red)));
+        }
+    }
+
     private static void DrainPreviewUpdates()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));

@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -8,7 +9,7 @@ using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 
-// The section of the element panel that says where an object is.
+// Says where an object is, in the section that the element panel has for it or among the fields of what has a transform as well.
 internal sealed partial class PlacementSection : UserControl
 {
     // Of five icons, the most there are on one side.
@@ -23,6 +24,7 @@ internal sealed partial class PlacementSection : UserControl
         _ownRow = new OwnObjectRow(ownRow);
         PropertyFieldsPanel.SetSharedRow(iconsX, new SharedRowField(null, IconsWidth));
         PropertyFieldsPanel.SetSharedRow(iconsY, new SharedRowField(null, IconsWidth));
+        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(titleButtons, (FAMenuFlyout)ContextFlyout!);
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -36,9 +38,30 @@ internal sealed partial class PlacementSection : UserControl
     {
         base.OnDataContextChanged(e);
         var viewModel = DataContext as PlacementSectionViewModel;
+        if (viewModel is not null) PlaceButtons(viewModel.Title is not null);
         _ownRow.Follow(viewModel?.Transform);
         ShowIcons(alignmentX, viewModel?.AlignmentX);
         ShowIcons(alignmentY, viewModel?.AlignmentY);
+        // Without those of an alignment the icons are few enough for one row at any width.
+        icons.SharesNarrowRows = viewModel is { AlignmentX: null, AlignmentY: null };
+    }
+
+    // Without a title its buttons come first among the icons.
+    private void PlaceButtons(bool hasTitle)
+    {
+        header.IsVisible = hasTitle;
+        Panel place = hasTitle ? header : iconsX;
+        if (titleButtons.Parent != place)
+        {
+            (titleButtons.Parent as Panel)?.Children.Remove(titleButtons);
+            place.Children.Insert(hasTitle ? place.Children.Count : 0, titleButtons);
+        }
+
+        foreach (Control button in titleButtons.Children)
+        {
+            DockPanel.SetDock(button, hasTitle ? Dock.Right : Dock.Left);
+            button.Margin = hasTitle ? new Thickness(0, 0, 4, 0) : new Thickness(4, 0, 0, 0);
+        }
     }
 
     // A group has no alignment, which must leave no gap.

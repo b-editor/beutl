@@ -126,10 +126,11 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
             if (request.IsCancellationRequested) return true;
             if (Scene is not { } scene) return false;
 
-            MediaTime time = CurrentFrame.Value;
+            MediaTime playhead = CurrentFrame.Value;
             Rational frameRate = GetFrameRate();
+            MediaTime frameTime = playhead.RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
             float scale = EditViewModel.Renderer.Value.OutputScale;
-            using var seek = CurrentFrame.Where(frame => frame != time).Subscribe(_ => request.Cancel());
+            using var seek = CurrentFrame.Where(frame => frame != playhead).Subscribe(_ => request.Cancel());
             using var playback = IsPlaying.Where(static playing => playing).Subscribe(_ => request.Cancel());
             int sceneRevision = 0;
             int pickRevision = 0;
@@ -149,7 +150,7 @@ public partial class PlayerViewModel : IPreviewPuppetPinEditor
                     renderer.Compositor.DisabledObjects = after;
                     using var graphPlacement = graph is not null ? EffectEditingPlacement.Begin(effect, graph) : null;
                     Puppet.PinPlacement? capturedPlacement = effect.CapturePinPlacement(() => renderer.Render(
-                        renderer.Compositor.EvaluateGraphics(time, frameRate, request.Token)));
+                        renderer.Compositor.EvaluateGraphics(frameTime, frameRate, request.Token)));
                     Matrix? downstream = graphPlacement is null ? Matrix.Identity : graphPlacement.GetTransform();
                     var stageImage = capturedPlacement is not null && downstream is { } mapped
                         && (after is not null || mapped != Matrix.Identity)

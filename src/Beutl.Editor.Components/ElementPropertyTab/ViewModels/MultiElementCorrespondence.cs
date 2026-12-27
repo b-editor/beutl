@@ -8,6 +8,10 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
+// What stands in each element for an object of the copy whose place does not tell it. Neither the copy nor the element has to
+// hold it yet, as one that joins them with the first edit.
+internal sealed record MultiElementCounterparts(CoreObject Object, Func<Element, CoreObject?> Find);
+
 // Which object of an element stands where each object of the copy does, the copy being what the element property tab
 // shows for several elements. An object a property holds stands for the one the element's same property holds, when it
 // is of the same kind; an item of a list stands for the item of its type at its place among the items of that type in
@@ -30,16 +34,20 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // Forgets what was found, after a change of what objects the copy or an element holds.
     public void Invalidate() => _found.Clear();
 
-    // The object of target at the place of obj, an object under the copy, or null when target holds none there.
-    public CoreObject? Find(CoreObject obj, Element target)
+    // The object of target at the place of obj, an object under the copy, or null when target holds none there. For the object
+    // that given is about, and for what it holds, given tells instead.
+    public CoreObject? Find(CoreObject obj, Element target, MultiElementCounterparts? given = null)
     {
         if (ReferenceEquals(obj, copy)) return target;
+        if (given is not null && IsUnder(obj, given.Object))
+            return ReferenceEquals(obj, given.Object) ? given.Find(target) : FindCore(obj, target, given);
+
         if (_found.TryGetValue((obj, target), out CoreObject? found)
             && IsUnder(found, target)
             && SameVariableIdentity(obj, found))
             return found;
 
-        found = FindCore(obj, target);
+        found = FindCore(obj, target, null);
         if (found is not null)
             _found[(obj, target)] = found;
         else
@@ -82,10 +90,10 @@ internal sealed class MultiElementCorrespondence(Element copy)
         return false;
     }
 
-    private CoreObject? FindCore(CoreObject obj, Element target)
+    private CoreObject? FindCore(CoreObject obj, Element target, MultiElementCounterparts? given)
     {
         if ((obj as IHierarchical)?.HierarchicalParent is not CoreObject parent
-            || Find(parent, target) is not { } targetParent)
+            || Find(parent, target, given) is not { } targetParent)
         {
             return null;
         }
@@ -177,12 +185,12 @@ internal sealed class MultiElementCorrespondence(Element copy)
     internal static bool IsHeldBy(CoreObject value, CoreObject owner)
         => ReferenceEquals((value as IHierarchical)?.HierarchicalParent, owner);
 
-    // Still in target, as what was found before can have left it since.
-    private static bool IsUnder(CoreObject obj, Element target)
+    // Whether obj is holder or in it: what was found before can have left it since, and what joins it is not there yet.
+    public static bool IsUnder(CoreObject obj, CoreObject holder)
     {
         for (IHierarchical? current = obj as IHierarchical; current != null; current = current.HierarchicalParent)
         {
-            if (ReferenceEquals(current, target)) return true;
+            if (ReferenceEquals(current, holder)) return true;
         }
 
         return false;

@@ -267,7 +267,7 @@ public partial class PlayerViewModel
         if (element is null)
             return null;
 
-        MediaTime time = _editorClock.CurrentTime.Value;
+        MediaTime time = _editorClock.CurrentTime.Value.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
         if (time < element.Start.Value || time >= element.Range.End)
             return null;
 
