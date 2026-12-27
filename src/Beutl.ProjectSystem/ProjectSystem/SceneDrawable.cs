@@ -38,13 +38,21 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
         => Resource.s_evaluatingScenes.Resume(path);
 
-    // A split moves the offset of a scene directly in an element or inside groups and decorators, but not in a brush.
+    // Top-level objects are anchors themselves. Below them only owned inputs
+    // inheriting the element clock have their offsets advanced at a cut.
     private static bool SplitMovesOffset(SceneDrawable scene)
     {
-        IHierarchical? parent = scene.HierarchicalParent;
-        while (parent is DrawableGroup or DrawableDecorator)
-            parent = parent.HierarchicalParent;
-        return parent is Element;
+        EngineObject child = scene;
+        while (child.HierarchicalParent is EngineObject parent)
+        {
+            if (child.IsTimeAnchor.Value) return false;
+            bool grouped = child is Drawable drawable &&
+                (parent is DrawableGroup group && group.Children.Contains(drawable)
+                 || parent is DrawableDecorator decorator && decorator.Children.Contains(drawable));
+            if (!grouped && !PaintInputs.Children(parent).Contains(child)) return false;
+            child = parent;
+        }
+        return child.HierarchicalParent is Element;
     }
 
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
@@ -134,11 +142,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                     ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
                     : null;
 
-                // A split moves the offset of a scene directly in an element or in a group or decorator, but not of one
-                // in a brush (#6275), in a 3D container (#6271) or in the drawable of a particle. Before its start, such
-                // a scene can have nothing to draw, and then holds the picture of its start. A scene that draws
-                // something is left as it is, since its offset may already count from the cut, and so is one whose
-                // offset an expression gives. The hold is needed until a split moves all of those offsets.
+                // 3D containers (#6271) and particle drawables still keep their original offsets.
+                // Hold their first picture only when the continued frame would be empty (#6276).
                 if (scene != null && context.ContinuesBefore(obj) && !SplitMovesOffset(obj)
                     && !obj.OffsetPosition.HasExpression
                     && Frame?.Objects.Any(static item => item is Drawable.Resource) != true)

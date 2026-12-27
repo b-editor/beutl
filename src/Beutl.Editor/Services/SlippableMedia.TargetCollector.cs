@@ -3,6 +3,7 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
@@ -24,6 +25,7 @@ internal static partial class SlippableMedia
         private readonly Dictionary<ITimeMappedSource, MediaTime?> _sourceDurations;
         private readonly SplitBatch? _batch;
         private readonly List<Target> _targets = new();
+        private readonly List<Target> _paintTargets = new();
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
@@ -31,6 +33,7 @@ internal static partial class SlippableMedia
         private readonly int _sampleRate;
         private readonly HashSet<Element> _consumedPortalElements = new();
         private bool _opaqueConsumption;
+        private int _paintDepth;
 
         public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
@@ -57,6 +60,7 @@ internal static partial class SlippableMedia
         public List<Target> Collect()
         {
             foreach (Node node in BuildFlow()) CollectNode(node);
+            _targets.AddRange(_paintTargets);
             // Geometry does not write source offsets. An unknown duration is not
             // zero, and a disabled controller does not constrain the current clip.
             if (_forResize) return _targets.Where(t => t.IsSupported).ToList();
@@ -224,6 +228,12 @@ internal static partial class SlippableMedia
         private bool LayerVisible(Element candidate, CompositionTarget target)
             => _layers?.ShouldSkip(candidate.ZIndex.Value, target) != true;
 
+        private void AddTarget(Target target)
+        {
+            if (_paintDepth > 0) _paintTargets.Add(target);
+            else _targets.Add(target);
+        }
+
         private void CollectNode(Node node, bool referenced = false)
         {
             if (node.Opaque)
@@ -231,7 +241,7 @@ internal static partial class SlippableMedia
                 if (_forResize) return;
                 // These unattached properties only carry a rejected constraint;
                 // IsSupported prevents them from ever becoming an offset write.
-                _targets.Add(new Target(Property.CreateExpression<MediaTime>(), null,
+                AddTarget(new Target(Property.CreateExpression<MediaTime>(), null,
                     new MediaTimeMapping(_element, node.Object, Property.CreateExpression(100f), [], 60), _element.Length.Value));
                 return;
             }
@@ -248,6 +258,7 @@ internal static partial class SlippableMedia
             {
                 foreach (Node child in inputs) CollectNode(child);
             }
+
             switch (obj)
             {
                 case ITimeMappedSource source:
@@ -255,7 +266,7 @@ internal static partial class SlippableMedia
                         MediaTime? duration = GetSourceDuration(source);
                         // Audio integrates its speed per sample; drawables integrate theirs at 60 Hz.
                         int sampleRate = obj is Sound ? _sampleRate : 60;
-                        _targets.Add(new Target(source.OffsetPosition, duration,
+                        AddTarget(new Target(source.OffsetPosition, duration,
                             new MediaTimeMapping(_element, obj, source.Speed ?? Property.CreateValue(100f), _controllers, sampleRate,
                                 duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
                     }
@@ -268,6 +279,9 @@ internal static partial class SlippableMedia
                     foreach (EngineObject child in container.NestedInputs) CollectFrom(child);
                     break;
                 case DrawableTimeController controller:
+                    // A controller inside paint has no flow input; never follow its
+                    // target or treat it as an unknown edit blocker.
+                    if (_paintDepth > 0) break;
                     Node? input = inputs?.FirstOrDefault();
                     if (input?.Opaque == true)
                     {
@@ -280,7 +294,7 @@ internal static partial class SlippableMedia
                         // Represent an unknown target as an unsupported mapping, even
                         // when its stored target is null, so linked edits remain atomic.
                         // A consumed Flow input overrides Target and needs no such guard.
-                        _targets.Add(new Target(controller.OffsetPosition, null,
+                        AddTarget(new Target(controller.OffsetPosition, null,
                             new MediaTimeMapping(_element, controller, controller.Speed, _controllers, 60,
                                 timingPeers: _timingPeers, timingRoles: _timingRoles), _element.Length.Value));
                         break;
@@ -294,14 +308,28 @@ internal static partial class SlippableMedia
                         if (applyMapping) _controllers.RemoveAt(_controllers.Count - 1);
                     }
                     break;
-                case IPresenter<Drawable> presenter:
+                case IPresenter<Drawable> presenter when _paintDepth == 0:
                     if (presenter.Target.HasExpression)
-                    {
                         CollectNode(new Node(obj, [], Opaque: true));
-                        break;
-                    }
-                    if (presenter.Target.Value is { } presented) CollectFrom(presented, referenced: true);
+                    else if (presenter.Target.Value is { } presented)
+                        CollectFrom(presented, referenced: true);
                     break;
+            }
+
+            // Collect paint after the object itself; paint targets are appended after
+            // all direct media so a painted shape never leads the readout.
+            if (!_forResize)
+            {
+                _paintDepth++;
+                try
+                {
+                    foreach (var child in PaintInputs.Children(obj))
+                        CollectFrom(child, referenced: referenced, portalInput: portalInput);
+                }
+                finally
+                {
+                    _paintDepth--;
+                }
             }
             _path.Remove(obj);
         }
