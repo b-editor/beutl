@@ -46,9 +46,9 @@ public sealed class SegmentedSwitchMotionTests
         double way = scene.PlaceOf(2).Left - first.Left;
         scene.Switch.SelectedIndex = 2;
         // The slide can begin with the first frame or with the one after it.
-        while (scene.Fill.Left - first.Left < way * 0.2)
+        for (int frame = 0; frame < 30 && scene.Fill.Left - first.Left < way * 0.2; frame++)
             scene.Clock.NextFrame();
-        Assert.That(scene.Fill.Left - first.Left, Is.LessThan(way * 0.8));
+        Assert.That(scene.Fill.Left - first.Left, Is.InRange(way * 0.2, way * 0.8));
 
         scene.Switch.SelectedIndex = 0;
         Rect[] places = scene.Watch();

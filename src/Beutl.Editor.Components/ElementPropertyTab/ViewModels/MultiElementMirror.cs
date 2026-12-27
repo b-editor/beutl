@@ -58,6 +58,11 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     public bool Run(
         PropertyEditorViewModel editor, Action<PropertyEditorViewModel, MediaTime> command, bool commit = true,
         string? commitName = null)
+        => Run(editor, command, commit, commitName, null);
+
+    private bool Run(
+        PropertyEditorViewModel editor, Action<PropertyEditorViewModel, MediaTime> command, bool commit, string? commitName,
+        MultiElementCounterparts? counterparts)
     {
         if (_running || editor.IsDisposed) return false;
 
@@ -68,11 +73,12 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         {
             // The others go first, so that what the copy shows next, as the editors of an object that took the place of
             // another, finds its like in each of them.
-            TargetEditor[] targets = TargetsOf(editor);
+            TargetEditor[] targets = TargetsOf(editor, counterparts);
             foreach (TargetEditor other in targets)
                 command(other.Editor, other.Shift);
 
             _replicator.RanThemselves = [.. targets.Select(other => other.Target)];
+            _replicator.Counterparts = counterparts;
             try
             {
                 command(editor, MediaTime.Zero);
@@ -80,6 +86,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             finally
             {
                 _replicator.RanThemselves = [];
+                _replicator.Counterparts = null;
             }
         }
         finally
@@ -104,24 +111,23 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     public object? CopyValue(object? value) => _replicator.CopyValue(value, exact: false);
 
-    public IDisposable? SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
+    public IPropertyEditorMirror? WithCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
     {
-        IDisposable counterparts = _correspondence.SetCounterparts(obj, element =>
+        var counterparts = new MultiElementCounterparts(obj, element =>
             property.GetOwnerObject() is { } owner
             && _correspondence.Find(owner, element) is { } counterpart
             && MultiElementCorrespondence.FindProperty(counterpart, property) is { } own
                 ? find(own)
                 : null);
-        if (_compared.All(element => _correspondence.Find(obj, element) is not null)) return counterparts;
-
-        counterparts.Dispose();
-        return null;
+        return _compared.All(element => counterparts.Find(element) is not null) ? new CounterpartMirror(this, counterparts) : null;
     }
 
-    public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
+    public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor) => ObserveDifference(editor, null);
+
+    private IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor, MultiElementCounterparts? counterparts)
         => _valuesChanged
             .StartWith(Unit.Default)
-            .Select(_ => FindDifference(editor))
+            .Select(_ => FindDifference(editor, counterparts))
             .DistinctUntilChanged();
 
     // Lets go of the editors of the other elements, after the elements or the playhead changed.
@@ -138,18 +144,19 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     public void Dispose() => Forget();
 
-    private TargetEditor[] TargetsOf(PropertyEditorViewModel editor)
+    private TargetEditor[] TargetsOf(PropertyEditorViewModel editor, MultiElementCounterparts? counterparts)
     {
         if (_targets.TryGetValue(editor, out TargetEditor[]? targets)) return targets;
 
         targets = [.. _replicator.EditableOthers()
-            .Select(target => TargetEditor.Create(editor, target, _correspondence, _replicator.Copy, _services))
+            .Select(target => TargetEditor.Create(
+                editor, target, owner => _correspondence.Find(owner, target, counterparts), _replicator.Copy, _services))
             .OfType<TargetEditor>()];
         _targets[editor] = targets;
         return targets;
     }
 
-    private ElementValueDifference? FindDifference(PropertyEditorViewModel editor)
+    private ElementValueDifference? FindDifference(PropertyEditorViewModel editor, MultiElementCounterparts? counterparts)
     {
         if (editor.IsDisposed || _compared.Count == 0) return null;
 
@@ -167,7 +174,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         foreach (Element element in _compared)
         {
             MediaTime shift = element.Start.Value - _replicator.Copy.Start.Value;
-            object?[] values = [.. properties.Select(property => OtherValue(property, element, shift))];
+            object?[] values = [.. properties.Select(property => OtherValue(property, element, shift, counterparts))];
             if (!values.SequenceEqual(shown, ValueComparer.Instance))
                 (differing ??= []).Add((element, values));
         }
@@ -204,10 +211,10 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         return shown.Index().Where(part => !ValueComparer.Instance.Equals(part.Item, values[part.Index])).Sum(part => 1 << part.Index);
     }
 
-    private object? OtherValue(IProperty property, Element element, MediaTime shift)
+    private object? OtherValue(IProperty property, Element element, MediaTime shift, MultiElementCounterparts? counterparts)
     {
         if (property.GetOwnerObject() is not { } owner
-            || _correspondence.Find(owner, element) is not { } targetOwner
+            || _correspondence.Find(owner, element, counterparts) is not { } targetOwner
             || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty)
         {
             return s_missing;
@@ -293,6 +300,24 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         };
     }
 
+    // The mirror for the editors of an object whose place does not tell what stands for it. Another editor of that object, such
+    // as one in the list it is an item of, still goes by its place.
+    private sealed class CounterpartMirror(MultiElementMirror mirror, MultiElementCounterparts counterparts) : IPropertyEditorMirror
+    {
+        public bool Run(
+            PropertyEditorViewModel editor, Action<PropertyEditorViewModel, MediaTime> command, bool commit = true,
+            string? commitName = null)
+            => mirror.Run(editor, command, commit, commitName, counterparts);
+
+        public object? CopyValue(object? value) => mirror.CopyValue(value);
+
+        public IPropertyEditorMirror? WithCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
+            => mirror.WithCounterparts(obj, property, find);
+
+        public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
+            => mirror.ObserveDifference(editor, counterparts);
+    }
+
     // An editor of one element's properties that are at the places of the copy's, which no control shows.
     private sealed class TargetEditor : IDisposable
     {
@@ -320,9 +345,9 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         // Whether the element does not hold what the editor edits until an edit adds it.
         public bool JoinsWithEdit { get; }
 
+        // find gives what stands in target for an object of the copy.
         public static TargetEditor? Create(
-            PropertyEditorViewModel editor, Element target, MultiElementCorrespondence correspondence, Element copy,
-            IServiceProvider services)
+            PropertyEditorViewModel editor, Element target, Func<CoreObject, CoreObject?> find, Element copy, IServiceProvider services)
         {
             var adapters = new List<IPropertyAdapter>(editor.EditedProperties.Count);
             IKeyFrameAnimation? targetAnimation = null;
@@ -331,7 +356,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             {
                 if (source.GetEngineProperty() is not { } property
                     || property.GetOwnerObject() is not { } owner
-                    || correspondence.Find(owner, target) is not { } targetOwner
+                    || find(owner) is not { } targetOwner
                     || MultiElementCorrespondence.FindProperty(targetOwner, property) is not { } targetProperty)
                 {
                     return null;

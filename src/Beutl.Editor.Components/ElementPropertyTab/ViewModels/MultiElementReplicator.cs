@@ -67,6 +67,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     // command edits an item of a list, takes what it changes instead.
     public IReadOnlyCollection<Element> RanThemselves { get; set; } = [];
 
+    // While a command runs on the copy: what stands for the object it edits in the elements that take what it changes.
+    public MultiElementCounterparts? Counterparts { get; set; }
+
     // Raised after a change of what objects the elements hold, which can change what the copy has in common with them.
     public event Action? StructureChanged;
 
@@ -77,8 +80,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     // The elements other than the one the copy was made from that an edit can change now.
     public IEnumerable<Element> EditableOthers() => _others.Where(_isEditable);
 
-    // The object at the place of the copy's object in target, or null when target holds none there.
-    public CoreObject? Find(CoreObject copyObject, Element target) => _correspondence.Find(copyObject, target);
+    // The object that stands for the copy's object in target, or null when target holds none.
+    public CoreObject? Find(CoreObject copyObject, Element target) => _correspondence.Find(copyObject, target, Counterparts);
 
     public void OnNext(ChangeOperation value)
     {

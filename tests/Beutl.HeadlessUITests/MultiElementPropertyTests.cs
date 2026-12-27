@@ -1579,24 +1579,26 @@ public class MultiElementPropertyTests
             .OfType<PropertyEditorViewModel>()
             .First(editor => editor.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property)));
 
-    // An editor says what it edits in the other elements for as long as it is there.
+    // What an editor knows to stand for its object also counts for what that one holds, and for no other editor.
     [Test]
-    public void CounterpartsOfAnObjectCountUntilTheyAreDisposed()
+    public void GivenCounterpartsReachWhatTheirObjectHolds()
     {
-        var shape = new RectShape();
-        var held = new RectShape();
-        var given = new RectShape();
-        var other = new Element { Objects = { held } };
-        var correspondence = new MultiElementCorrespondence(new Element { Objects = { shape } });
-        Assert.That(correspondence.Find(shape, other), Is.SameAs(held));
+        RectShape[] shapes = [.. Enumerable.Range(0, 3).Select(_ => new RectShape())];
+        KeyFrameAnimation<float>[] animations = [.. shapes.Select(shape => new KeyFrameAnimation<float>())];
+        foreach ((RectShape shape, KeyFrameAnimation<float> animation) in shapes.Zip(animations))
+            shape.Width.SetKeyFrameAnimation(animation);
+        var other = new Element { Objects = { shapes[1] } };
+        var correspondence = new MultiElementCorrespondence(new Element { Objects = { shapes[0] } });
+        var given = new MultiElementCounterparts(shapes[0], _ => shapes[2]);
 
-        IDisposable first = correspondence.SetCounterparts(shape, _ => null);
-        IDisposable second = correspondence.SetCounterparts(shape, _ => given);
-        first.Dispose();
-        Assert.That((correspondence.Find(shape, other), correspondence.FindHeld(shape, other)), Is.EqualTo((given, held)));
+        foreach (int turn in Enumerable.Range(0, 2))
+        {
+            Assert.That(Found(null), Is.EqualTo((shapes[1], animations[1])), $"{turn}");
+            Assert.That(Found(given), Is.EqualTo((shapes[2], animations[2])), $"{turn}");
+        }
 
-        second.Dispose();
-        Assert.That(correspondence.Find(shape, other), Is.SameAs(held));
+        (CoreObject?, CoreObject?) Found(MultiElementCounterparts? counterparts)
+            => (correspondence.Find(shapes[0], other, counterparts), correspondence.Find(animations[0], other, counterparts));
     }
 
     [Test]

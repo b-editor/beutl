@@ -156,6 +156,42 @@ public sealed partial class ElementPanelTests
             => Items(effect.Transform).OfType<TranslateTransform>().Where(item => item.IsEnabled.Value).Select(item => (item.X.Value, item.Y.Value)).Single();
     }
 
+    // A row edits the transform at its place in each element, and a field the one that moves the element.
+    [AvaloniaTest]
+    public async Task A_row_and_a_field_reach_the_transforms_they_stand_for_in_another_element()
+    {
+        TransformEffect[] effects = [Create(true), Create(false)];
+        using Panel_ panel = await Panel_.OpenAsync(() => With(effects[0]), () => With(effects[1]));
+        PlacementSection view = OpenEffect(panel).GetVisualDescendants().OfType<PlacementSection>().Single();
+        var placement = (PlacementSectionViewModel)view.DataContext!;
+        panel.Type((PropertyEditorViewModel)placement.Fields[1], "5");
+        Assert.That(effects.Select(Heights), Is.EqualTo(new[] { "5, 0", "0, 5" }));
+
+        int next = 6;
+        foreach (ObjectRow row in view.GetVisualDescendants().OfType<ObjectRowList>().First().GetVisualDescendants().OfType<ObjectRow>().ToArray())
+        {
+            HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("reorderHandle")!);
+            await panel.RestAsync();
+            panel.Type(row.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible).ElementAt(1), $"{next++}");
+        }
+
+        Assert.That(effects.Select(Heights), Is.All.EqualTo("6, 7"));
+
+        static string Heights(TransformEffect effect)
+            => string.Join(", ", Items(effect.Transform).Select(item => ((TranslateTransform)item).Y.Value));
+
+        static TransformEffect Create(bool isFirstOn) => new()
+        {
+            Transform =
+            {
+                Value = new TransformGroup
+                {
+                    Children = { new TranslateTransform(1, 0) { IsEnabled = { Value = isFirstOn } }, new TranslateTransform(2, 0) },
+                },
+            },
+        };
+    }
+
     // The fields go on to another transform once theirs is off, but its row still edits the same one in each element.
     [AvaloniaTest]
     public async Task A_transform_of_several_elements_is_turned_off_and_on_again_in_its_row()
