@@ -95,8 +95,7 @@ internal sealed partial class HtmlCompositionSync
             {
                 _placements.Remove(path, out retired);
                 _reloadPaths.Remove(path);
-                // What the scene remembers of the composition goes with its last element, so that adding it again gives all of its
-                // clips. It is set aside for the elements that undo or redo may bring back.
+                // Keep the parts for a paste and the full state for undo and redo, outside the saved scene.
                 JsonNode? reading = _scene.SourceParts.ReadingOf(path);
                 if (_scene.SourceParts.Remove(path) is { } parts && retired is not null)
                 {
@@ -402,8 +401,7 @@ internal sealed partial class HtmlCompositionSync
             }
 
             var placement = new Placement(path);
-            // A composition comes back as it was with the elements that undo or redo puts back, and with the edits of them that were still to be
-            // written: what the file has become since is a change of it like any other. One that is added otherwise is new to the scene.
+            // Undo and redo also restore the reading and any edits waiting to be written.
             if (HistoryReplay.IsReplaying && FindRetired(path, element) is { } retired)
             {
                 _retired.Remove(retired);
@@ -412,10 +410,19 @@ internal sealed partial class HtmlCompositionSync
                 _scene.SourceParts.Remember(path, retired.Reading);
                 _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
             }
-            else if (_places.TryGetValue(path, out Dictionary<string, ClipPlace>? places))
+            else
             {
-                // Its clips are on the layers that there was room on, which are not those that they were on before.
-                _places[path] = places.ToDictionary(place => place.Key, place => place.Value with { Lane = null }, StringComparer.Ordinal);
+                // A paste needs only the parts to distinguish deleted elements from new clips in the file.
+                if (_retired.LastOrDefault(r => PathComparer.Equals(r.Placement.Path, path)) is { } latest)
+                {
+                    _scene.SourceParts.Set(path, latest.Parts);
+                }
+
+                if (_places.TryGetValue(path, out Dictionary<string, ClipPlace>? places))
+                {
+                    // The pasted elements may be on different layers.
+                    _places[path] = places.ToDictionary(place => place.Key, place => place.Value with { Lane = null }, StringComparer.Ordinal);
+                }
             }
 
             _placements[path] = placement;

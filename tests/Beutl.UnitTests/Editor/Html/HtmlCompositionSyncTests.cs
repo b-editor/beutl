@@ -4419,6 +4419,109 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Text, Does.Contain("data-start=\"1.5\" data-duration=\"1\"").Or.Contain("data-start=\"3\" data-duration=\"2\""));
     }
 
+    [TestCase("demo (audio)")]
+    [TestCase("logo")]
+    [TestCase("title")]
+    public void A_deleted_element_stays_deleted_when_the_rest_of_the_composition_is_cut_and_pasted(string deleted)
+    {
+        HtmlCompositionSync sync = deleted == "title" ? Place() : PlaceMedia();
+        using var history = new HistoryHarness(_scene);
+        Delete(deleted);
+        history.History.Commit();
+        Element[] cut = RemoveAll();
+        history.History.Commit();
+        PasteLater(cut);
+        history.History.Commit();
+        int steps = history.History.UndoCount;
+
+        sync.ReadAdded();
+        history.History.Commit();
+
+        Assert.That(Names(), Does.Not.Contain(deleted));
+        Assert.That(_scene.Children.Select(e => (e.Name.Value, e.Start.Value.ToSeconds())),
+            Is.EquivalentTo(cut.Select(e => (e.Name.Value, e.Start.Value.ToSeconds() + 2))));
+        Assert.That(history.History.UndoCount, Is.EqualTo(steps));
+    }
+
+    private void PasteLater(Element[] cut)
+        => Array.ForEach(cut, element => Paste(element, element.Start.Value.ToSeconds() + 2));
+
+    [Test]
+    public void A_deleted_sound_stays_deleted_through_two_cuts_and_pastes([Values] bool readBetween)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Delete("demo (audio)");
+        string[] remaining = [.. Names()];
+        PasteLater(RemoveAll());
+        if (readBetween)
+        {
+            sync.ReadAdded();
+        }
+
+        PasteLater(RemoveAll());
+        sync.ReadAdded();
+
+        Assert.That(Names(), Is.EquivalentTo(remaining));
+    }
+
+    [Test]
+    public void Only_undoing_the_deletion_brings_back_the_sound_after_cut_and_paste()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] cut = [];
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => Delete("demo (audio)"),
+            () => cut = RemoveAll(),
+            () =>
+            {
+                PasteLater(cut);
+                sync.ReadAdded();
+            });
+
+        Assert.That(places[0], Does.Contain("demo (audio):"));
+        Assert.That(places.Skip(1), Has.All.Not.Contains("demo (audio):"));
+    }
+
+    [Test]
+    public void Only_the_new_element_is_added_when_the_file_changes_during_a_cut()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Delete("demo (audio)");
+        Element[] cut = RemoveAll();
+        const string more = """<img id="more" src="a.png" data-start="5" data-duration="2" data-track-index="3"></div>""";
+        File.WriteAllText(_media, Edit(MediaComposition, "</div>", more));
+        PasteLater(cut);
+        sync.ReadAdded();
+
+        Assert.That(Names(), Is.EquivalentTo(cut.Select(e => e.Name.Value).Append("more")));
+    }
+
+    [Test]
+    public void Importing_the_file_again_includes_the_previously_deleted_sound()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        string[] all = [.. Names()];
+        Delete("demo (audio)");
+        RemoveAll();
+        AddMediaAgain();
+        sync.ReadAdded();
+
+        Assert.That(Names(), Is.EquivalentTo(all));
+    }
+
+    [Test]
+    public void Pasting_only_the_image_after_a_cut_keeps_it_alone_at_its_new_time()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Delete("demo (audio)");
+        Element image = RemoveAll().Single(e => e.Name.Value == "logo");
+        Element pasted = Paste(image, 6);
+        sync.ReadAdded();
+
+        Assert.That(_scene.Children.Single(), Is.SameAs(pasted));
+        Assert.That(pasted.Start.Value.ToSeconds(), Is.EqualTo(6));
+    }
+
     [Test]
     public void The_clips_of_a_composition_stay_where_they_are_when_all_of_it_is_cut_and_pasted_later()
     {
@@ -7169,6 +7272,7 @@ public sealed class HtmlCompositionSyncTests
         HtmlCompositionSplit? split = sync.SplitAddedPage(AddPage());
 
         Assert.That(split!.Clips.Select(e => e.Name.Value), Is.EqualTo(new[] { "intro", "next", "title" }));
+        Assert.That(_scene.SourceParts.Contains(_file, string.Empty), Is.True);
     }
 
     [Test]
@@ -7653,43 +7757,33 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((TimeOf(back[1]), TimeOf(second)), Is.EqualTo(((6d, 2d), (2d, 1d))));
     }
 
-    // The first reading of a composition that was pasted gives all of its clips again, a sound that had been deleted among them.
+    // A paste remembers the deleted sound even when the cut left no part of the composition in the scene.
     [Test]
-    public void A_sound_that_comes_back_with_a_pasted_composition_is_beside_its_picture()
+    public void A_deleted_sound_stays_deleted_when_the_pasted_picture_moves()
     {
         HtmlCompositionSync sync = PlaceMedia();
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         _scene.Groups.Clear();
-        _scene.RemoveChild(At("demo (audio)"));
+        Delete("demo (audio)");
         history.History.Commit();
         sync.Flush();
         CutAndPasteEverything(history, by: 5);
 
-        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((5d, 4d), (5d, 4d))));
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+        Assert.That(TimeOf(At("demo")), Is.EqualTo((5d, 4d)));
 
         At("demo").Start.Value = MediaTime.FromSeconds(7);
         sync.Flush();
-        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((7d, 4d)), "it goes on with the picture");
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+        Assert.That(TimeOf(At("demo")), Is.EqualTo((7d, 4d)));
     }
 
     [Test]
     public void A_sound_created_when_only_the_picture_is_pasted_follows_it()
     {
-        HtmlCompositionSync sync = PlaceMedia();
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, " data-has-audio=\"true\"", ""));
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
-        _scene.Groups.Clear();
-        Element picture = At("demo");
-        foreach (Element element in _scene.Children.ToArray())
-        {
-            _scene.RemoveChild(element);
-        }
-
-        history.History.Commit();
-        sync.Flush();
-        Element pasted = Paste(picture, 5);
-        history.History.Commit();
-        sync.ReadAdded();
-        sync.Flush();
+        Element pasted = PastePictureAlone(history, sync, () => File.WriteAllText(_media, MediaComposition));
         Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((5d, 4d)));
 
         pasted.Start.Value = MediaTime.FromSeconds(7);
@@ -7698,16 +7792,45 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Pasting_and_moving_only_the_picture_leaves_its_existing_sound_out()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Element pasted = PastePictureAlone(history, sync);
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+
+        pasted.Start.Value = MediaTime.FromSeconds(7);
+        sync.Flush();
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+    }
+
+    private Element PastePictureAlone(HistoryHarness history, HtmlCompositionSync sync, Action? whileCut = null)
+    {
+        _scene.Groups.Clear();
+        Element picture = At("demo");
+        RemoveAll();
+        history.History.Commit();
+        sync.Flush();
+        whileCut?.Invoke();
+        Element pasted = Paste(picture, 5);
+        history.History.Commit();
+        sync.ReadAdded();
+        sync.Flush();
+        return pasted;
+    }
+
+    [Test]
     public void A_sound_that_the_file_gains_while_its_composition_is_cut_is_beside_the_pasted_picture()
     {
-        WriteMediaFiles();
-        _media = Path.Combine(_folder, "media.html");
-        File.WriteAllText(_media, Edit(MediaComposition, " data-has-audio=\"true\"", ""));
-        Place(file: _media);
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, " data-has-audio=\"true\"", ""));
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         CutAndPasteEverything(history, by: 5, whileCut: () => File.WriteAllText(_media, MediaComposition));
 
         Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((5d, 4d), (5d, 4d))));
+
+        At("demo").Start.Value = MediaTime.FromSeconds(7);
+        sync.Flush();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((7d, 4d)), "it goes on with the picture");
     }
 
     private void CutAndPasteEverything(HistoryHarness history, double by, Action? whileCut = null)

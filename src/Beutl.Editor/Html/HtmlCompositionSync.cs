@@ -58,7 +58,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly HashSet<string> _reloadPaths = new(PathComparer);
     private readonly List<HtmlCompositionChanges> _keptChanges = [];
     private readonly Dictionary<string, (long Ticks, long Length, double? Seconds)> _mediaLengths = new(PathComparer);
-    // The compositions that have no element left, the latest at the end, for the elements that undo or redo brings back.
+    // The compositions that have no element left, the latest at the end, for paste, undo and redo.
     private readonly List<RetiredComposition> _retired = [];
     private int _suppressed;
     private bool _isReading;
