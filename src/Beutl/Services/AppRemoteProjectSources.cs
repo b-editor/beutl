@@ -19,6 +19,7 @@ using Beutl.Models;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
+using Beutl.Serialization;
 using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -769,14 +770,15 @@ internal sealed class AppRemoteProjectSources
             {
                 if (projects.Sessions.FindElsewhere(projectFile) is not null)
                     throw OpenElsewhere();
-                session = await projects.LoadSessionInBackgroundAsync(projectFile, cancellationToken);
+                UnsupportedFileVersionException? unsupported = null;
+                session = await projects.LoadSessionInBackgroundAsync(projectFile, ex => unsupported = ex, cancellationToken);
                 if (session is null)
                 {
                     // Another window can have taken it while this one waited for its turn.
                     throw projects.Sessions.FindElsewhere(projectFile) is not null
                         ? OpenElsewhere()
                         : new RemoteRpcException(RemoteErrorCodes.ProjectUnreadable,
-                            "Beutl could not open the project. Its window shows why.");
+                            unsupported?.Message ?? "Beutl could not open the project. Its window shows why.");
                 }
             }
 
