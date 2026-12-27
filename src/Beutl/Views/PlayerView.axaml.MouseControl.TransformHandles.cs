@@ -112,6 +112,8 @@ public partial class PlayerView
 
         public EditViewModel EditViewModel => ViewModel.EditViewModel;
 
+        private MediaTime DisplayedTime => Clock.CurrentTime.Value.RoundToFrame(ViewModel.GetFrameRate(), MidpointRounding.AwayFromZero);
+
         private Control Image => View.image;
 
         private KeyFrameState<float>? FindKf(IProperty<float> property)
@@ -232,6 +234,7 @@ public partial class PlayerView
             }
 
             AvaPoint scaledStartPosition = viewport.ToFrame(imagePos);
+            MediaTime displayedTime = DisplayedTime;
 
             Drawable? drawable;
             BtlMatrix? drawingMatrix;
@@ -240,7 +243,7 @@ public partial class PlayerView
                 (drawable, drawingMatrix) = RenderThread.Dispatcher.Invoke(() =>
                 {
                     SceneRenderer renderer = EditViewModel.Renderer.Value;
-                    var compositionFrame = renderer.Compositor.EvaluateGraphics(Clock.CurrentTime.Value);
+                    var compositionFrame = renderer.Compositor.EvaluateGraphics(displayedTime);
                     Drawable? hit = renderer.HitTest(compositionFrame,
                         new((float)scaledStartPosition.X, (float)scaledStartPosition.Y));
                     // The hit-test has just put the renderer on this frame, so it draws the drawable as shown.
@@ -286,8 +289,7 @@ public partial class PlayerView
             if (element == null || !scene.Children.Contains(element))
             {
                 int zindex = drawable.ZIndex.Value;
-                MediaTime time = Clock.CurrentTime.Value;
-                element = FindEnabledElementAt(scene, zindex, time);
+                element = FindEnabledElementAt(scene, zindex, displayedTime);
             }
 
             if (element != null)
@@ -343,7 +345,7 @@ public partial class PlayerView
         {
             if (_ensured != null || _press == null) return;
 
-            var ctx = new CompositionContext(Clock.CurrentTime.Value);
+            var ctx = new CompositionContext(DisplayedTime);
 
             // Snapshot before Ensure mutates the document — a non-finite value here aborts the drag so
             // we don't leave a structural mutation that the user can't fix via undo. Fallbacks must match
@@ -707,7 +709,7 @@ public partial class PlayerView
         {
             if (ensured.AfterGroup is not { } afterGroup) return null;
 
-            var ctx = new CompositionContext(Clock.CurrentTime.Value);
+            var ctx = new CompositionContext(DisplayedTime);
             BtlMatrix toFrame = BtlMatrix.CreateTranslation(-press.PivotLocal.X, -press.PivotLocal.Y)
                 * ensured.Group.CreateMatrix(ctx) * afterGroup;
             BtlMatrix afterTranslate = MatrixAfter(ensured.Group, ensured.Translate, ctx) * afterGroup;

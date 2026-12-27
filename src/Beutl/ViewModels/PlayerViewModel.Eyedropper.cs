@@ -62,7 +62,9 @@ public partial class PlayerViewModel : IPreviewEyedropper
             renderer.CacheOptions = RenderCacheOptions.Disabled;
             renderer.Compositor.DisabledObjects = new HashSet<EngineObject> { effect };
             renderer.Compositor.ColorStagesSkipped = after;
-            renderer.Render(renderer.Compositor.EvaluateGraphics(CurrentFrame.Value, GetFrameRate(), cancellationToken));
+            Rational rate = GetFrameRate();
+            MediaTime time = CurrentFrame.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            renderer.Render(renderer.Compositor.EvaluateGraphics(time, rate, cancellationToken));
             return (renderer.Snapshot(), scale);
         }, ct: cancellationToken);
     }
