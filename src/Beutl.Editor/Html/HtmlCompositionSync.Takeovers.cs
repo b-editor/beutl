@@ -77,7 +77,7 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, DirtyKinds> dirty,
-        List<(string ClipId, Guid Element)>? mediaTakeovers = null)
+        HashSet<Guid> mediaTakeovers)
     {
         var takeovers = new List<(string ClipId, Guid Element)>();
         // Elements that were put back to what the files of the scene hold are brought to the file of the composition.
@@ -144,16 +144,16 @@ internal sealed partial class HtmlCompositionSync
             }
 
             takeovers.Add((item.ClipId, element.Id.Value));
-            if (kinds.HasFlag(DirtyKinds.Media) && mediaTakeovers is not null)
+            if (kinds.HasFlag(DirtyKinds.Media))
             {
-                mediaTakeovers.Add((item.ClipId, element.Id.Value));
+                mediaTakeovers.Add(element.Id.Value);
                 // The sound that came with a picture that took the clip over takes it over too where it has not followed the file yet.
                 Element? sound = clip.Kind == HtmlClipKind.Video && clip.HasAudio
                     ? tied.FirstOrDefault(t => t.ClipId == item.ClipId && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element
                     : null;
-                if (sound is not null && sound != element && !placement.Followed.Contains(sound.Id.Value))
+                if (sound is not null && sound != element && !_followers.ContainsKey((item.ClipId, sound.Id.Value)))
                 {
-                    mediaTakeovers.Add((item.ClipId, sound.Id.Value));
+                    mediaTakeovers.Add(sound.Id.Value);
                 }
             }
 

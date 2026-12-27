@@ -7,6 +7,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Html;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 
@@ -278,7 +279,7 @@ internal sealed partial class HtmlCompositionSync
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
         var primaries = FindPrimaries(plan, tied);
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following, primaries);
-        var mediaTakeovers = new List<(string ClipId, Guid Element)>();
+        var mediaTakeovers = new HashSet<Guid>();
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty, mediaTakeovers);
 
         List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, primaries, dirty, mediaTakeovers, out List<MediaFollow> follows);
@@ -323,7 +324,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // What an element is to be given because another element of the same clip was changed.
-    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate, double? Volume = null);
+    private sealed record MediaFollow(string ClipId, Element Element, MediaHistory History, double MediaStart, double PlaybackRate, double? Volume = null);
 
     private List<HtmlClipEdit> BuildEdits(
         Placement placement,
@@ -331,7 +332,7 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
         Dictionary<string, DirtyKinds> dirty,
-        List<(string ClipId, Guid Element)> mediaTakeovers,
+        HashSet<Guid> mediaTakeovers,
         out List<MediaFollow> follows)
     {
         follows = [];
@@ -414,10 +415,11 @@ internal sealed partial class HtmlCompositionSync
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
     // An element that has taken the clip over gives the file its media values whatever its baseline says; a partner that did not take
-    // over gives only what it has edited.
+    // over gives only what it has edited. Where a lock holds the picture and not the sound, the sound decides, so that a locked taker
+    // does not take the file back to what it holds.
     private HtmlClipEdit EditVideoMedia(
         Placement placement, HtmlCompositionPlan plan, HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement,
-        List<(string ClipId, Guid Element)> mediaTakeovers, List<MediaFollow> follows)
+        HashSet<Guid> mediaTakeovers, List<MediaFollow> follows)
     {
         SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
@@ -425,17 +427,19 @@ internal sealed partial class HtmlCompositionSync
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
         // Unlocking does not reconcile the element. Values still at its last reading are not edits.
-        bool pictureTookOver = mediaTakeovers.Any(takeover => takeover.ClipId == clip.Id && takeover.Element == picture.Id.Value);
-        bool soundTookOver = soundElement is not null
-            && mediaTakeovers.Any(takeover => takeover.ClipId == clip.Id && takeover.Element == soundElement.Id.Value);
-        ClipRaw? oldPicture = pictureTookOver ? null : MediaBaseline(placement, plan, picture, clip.Id);
-        ClipRaw? oldSound = soundElement is null || soundTookOver ? null : MediaBaseline(placement, plan, soundElement, clip.Id);
+        MediaHistory pictureHistory = MediaState(placement, plan, picture, clip.Id, mediaTakeovers);
+        MediaHistory soundHistory = soundElement is null ? default : MediaState(placement, plan, soundElement, clip.Id, mediaTakeovers);
+        ClipRaw? oldPicture = pictureHistory.Received;
+        ClipRaw? oldSound = soundHistory.Received;
+        bool soundDecides = pictureHistory.Held && !soundHistory.Held;
         double start = ChooseChanged(fileStart,
             Changed(video?.OffsetPosition.Value.ToSeconds(), oldPicture, HtmlMediaDefaults.Start(oldPicture?.MediaStart)),
-            Changed(sound?.OffsetPosition.Value.ToSeconds(), oldSound, HtmlMediaDefaults.Start(oldSound?.MediaStart)));
+            Changed(sound?.OffsetPosition.Value.ToSeconds(), oldSound, HtmlMediaDefaults.Start(oldSound?.MediaStart)),
+            soundDecides);
         double rate = ChooseChanged(fileRate,
             Changed(video?.Speed.Value / 100d, oldPicture, HtmlMediaDefaults.Rate(oldPicture?.PlaybackRate)),
-            Changed(sound?.Speed.Value / 100d, oldSound, HtmlMediaDefaults.Rate(oldSound?.PlaybackRate)));
+            Changed(sound?.Speed.Value / 100d, oldSound, HtmlMediaDefaults.Rate(oldSound?.PlaybackRate)),
+            soundDecides);
         edit = edit with { MediaStart = start, PlaybackRate = rate };
         double? volume = Changed(sound?.Gain.Value / 100d, oldSound, HtmlMediaDefaults.Volume(oldSound?.Volume));
         if (volume is { } v)
@@ -446,24 +450,29 @@ internal sealed partial class HtmlCompositionSync
         static double? Changed(double? value, ClipRaw? previous, double baseline)
             => previous.HasValue && value is { } current && Math.Abs(current - baseline) <= Tolerance ? null : value;
 
-        follows.Add(new MediaFollow(clip.Id, picture, start, rate, soundElement == picture ? volume : null));
+        follows.Add(new MediaFollow(clip.Id, picture, pictureHistory, start, rate, soundElement == picture ? volume : null));
         if (soundElement is not null && soundElement != picture)
         {
-            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate, volume));
+            follows.Add(new MediaFollow(clip.Id, soundElement, soundHistory, start, rate, volume));
         }
 
         return edit;
 
-        static double ChooseChanged(double file, double? fromPicture, double? fromSound)
+        static double ChooseChanged(double file, double? fromPicture, double? fromSound, bool soundFirst)
         {
+            if (soundFirst && fromSound is { } s && Math.Abs(s - file) > Tolerance)
+            {
+                return s;
+            }
+
             if (fromPicture is { } p && Math.Abs(p - file) > Tolerance)
             {
                 return p;
             }
 
-            if (fromSound is { } s && Math.Abs(s - file) > Tolerance)
+            if (fromSound is { } t && Math.Abs(t - file) > Tolerance)
             {
-                return s;
+                return t;
             }
 
             return file;
@@ -486,15 +495,7 @@ internal sealed partial class HtmlCompositionSync
             {
                 // A locked element, or one that it kept in Deferred after unlocking, waits for a reading that is a step of history
                 // before it takes what the file now says.
-                bool held = _scene.IsElementLocked(follow.Element);
-                if (!held)
-                {
-                    lock (_gate)
-                    {
-                        held = placement.Deferred.TryGetValue(follow.Element.Id.Value, out DeferredEdit? deferred) && deferred.Held;
-                    }
-                }
-
+                bool held = follow.History.Held;
                 bool hasPicture = false;
                 bool hasSound = false;
                 foreach (EngineObject obj in follow.Element.Objects)
@@ -552,23 +553,41 @@ internal sealed partial class HtmlCompositionSync
             : null;
     }
 
-    // The baseline of an element: what it was last given, or what it held before anything was read, or the file's state before this
-    // write where nothing says.
-    private static ClipRaw? MediaBaseline(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
+    // A takeover supplies every field. Until the write succeeds its own values are the starting point
+    // for fields it cannot follow, even if a reading matched it to the previous element's clip.
+    private readonly record struct MediaHistory(ClipRaw? Baseline, bool TakingOver, bool Held)
     {
-        if (placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? deferred) && deferred.Raw is { } raw)
+        public ClipRaw? Received => TakingOver ? null : Baseline;
+    }
+
+    private MediaHistory MediaState(Placement placement, HtmlCompositionPlan plan, Element element, string clipId, HashSet<Guid> takeovers)
+    {
+        Guid id = element.Id.Value;
+        DeferredEdit? waiting = placement.Deferred.GetValueOrDefault(id);
+        bool takingOver = takeovers.Contains(id);
+        ClipRaw? baseline = waiting?.Raw;
+        if (takingOver || baseline is null)
         {
-            return raw;
+            if (!takingOver && placement.Raw.TryGetValue(clipId, out ClipRaw raw))
+            {
+                baseline = raw;
+            }
+            else
+            {
+                ClipRaw before = !takingOver && placement.ElementRaw.TryGetValue(id, out ClipRaw initial)
+                    ? initial : ElementClipRaw(element);
+                baseline = RawFromElement(placement, plan, clipId, before);
+            }
         }
 
-        return placement.Raw.TryGetValue(clipId, out ClipRaw known)
-            ? known
-            : RawFromElement(placement, plan, element, clipId);
+        return new MediaHistory(baseline, takingOver, waiting?.Held == true || _scene.IsElementLocked(element));
     }
 
     // What the element holds of its clip before anything was read of it, for each field it really has.
     private static ClipRaw ElementClipRaw(Element element)
     {
+        static string? LocalPath(MediaSource? media) => media is { HasUri: true, Uri.IsFile: true } ? media.Uri.LocalPath : null;
+
         string? source = null;
         double? mediaStart = null;
         double? playbackRate = null;
@@ -578,17 +597,17 @@ internal sealed partial class HtmlCompositionSync
             switch (obj)
             {
                 case SourceVideo video:
-                    source = video.Source.Value?.Uri.LocalPath;
+                    source = LocalPath(video.Source.Value);
                     mediaStart = video.OffsetPosition.Value.ToSeconds();
                     playbackRate = video.Speed.Value / 100d;
                     break;
                 case SourceImage image:
-                    source = image.Source.Value?.Uri.LocalPath;
+                    source = LocalPath(image.Source.Value);
                     break;
                 case Sound sound:
                     if (sound is SourceSound sourceSound)
                     {
-                        source = sourceSound.Source.Value?.Uri.LocalPath;
+                        source = LocalPath(sourceSound.Source.Value);
                     }
 
                     mediaStart = sound.OffsetPosition.Value.ToSeconds();
@@ -611,14 +630,13 @@ internal sealed partial class HtmlCompositionSync
 
     // Before anything was read, a field holds the file's value only when the element has it: a different source, media value or
     // timing is kept as the element's, so the file's new value is still to come when the element is unlocked.
-    private static ClipRaw? RawFromElement(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
+    private static ClipRaw? RawFromElement(Placement placement, HtmlCompositionPlan plan, string clipId, ClipRaw before)
     {
         if (RawFor(placement, plan, clipId) is not { } fileRaw)
         {
             return null;
         }
 
-        ClipRaw before = placement.ElementRaw.TryGetValue(element.Id.Value, out ClipRaw held) ? held : ElementClipRaw(element);
         string? source = fileRaw.Source is { } fileSource && SameSource(placement, before.Source, fileSource)
             ? fileSource
             : before.Source;
@@ -646,29 +664,11 @@ internal sealed partial class HtmlCompositionSync
         Guid id = follow.Element.Id.Value;
         placement.Deferred.TryGetValue(id, out DeferredEdit? existing);
         ClipRaw? fileRaw = RawFor(placement, plan, follow.ClipId);
-        ClipRaw baseline = existing?.Raw ?? MediaBaseline(placement, plan, follow.Element, follow.ClipId) ?? fileRaw ?? default;
-        double? currentStart = null;
-        double? currentRate = null;
-        double? currentVolume = null;
-        foreach (EngineObject obj in follow.Element.Objects)
-        {
-            switch (obj)
-            {
-                case SourceVideo video:
-                    currentStart = video.OffsetPosition.Value.ToSeconds();
-                    currentRate = video.Speed.Value / 100d;
-                    break;
-                case Sound sound:
-                    currentStart = sound.OffsetPosition.Value.ToSeconds();
-                    currentRate = sound.Speed.Value / 100d;
-                    currentVolume = sound.Gain.Value / 100d;
-                    break;
-            }
-        }
-
-        bool gaveStart = currentStart is { } cs && Math.Abs(cs - follow.MediaStart) <= Tolerance;
-        bool gaveRate = currentRate is { } cr && Math.Abs(cr - follow.PlaybackRate) <= Tolerance;
-        bool gaveVolume = follow.Volume is { } fv && currentVolume is { } cv && Math.Abs(cv - fv) <= Tolerance;
+        ClipRaw baseline = follow.History.Baseline ?? fileRaw ?? default;
+        ClipRaw current = ElementClipRaw(follow.Element);
+        bool gaveStart = current.MediaStart is { } cs && Math.Abs(cs - follow.MediaStart) <= Tolerance;
+        bool gaveRate = current.PlaybackRate is { } cr && Math.Abs(cr - follow.PlaybackRate) <= Tolerance;
+        bool gaveVolume = follow.Volume is { } fv && current.Volume is { } cv && Math.Abs(cv - fv) <= Tolerance;
         double? mediaStart = gaveStart
             ? fileRaw is { } fileStart && Math.Abs(HtmlMediaDefaults.Start(fileStart.MediaStart) - follow.MediaStart) <= Tolerance
                 ? fileStart.MediaStart
@@ -688,29 +688,13 @@ internal sealed partial class HtmlCompositionSync
                 : fileRaw?.Volume ?? baseline.Volume;
         ClipRaw updated = baseline with { MediaStart = mediaStart, PlaybackRate = playbackRate, Volume = volume };
 
-        if (held)
-        {
-            if (existing is not null && existing.Raw == updated && existing.Held)
-            {
-                return false;
-            }
-
-            placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults, Held: true);
-            return true;
-        }
-
-        if (existing is null)
+        if (!held && existing is null || existing is { } prior && prior.Raw == updated && prior.Held == held)
         {
             return false;
         }
 
-        if (existing.Raw != updated)
-        {
-            placement.Deferred[id] = existing with { Raw = updated };
-            return true;
-        }
-
-        return false;
+        placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults, held);
+        return true;
     }
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.

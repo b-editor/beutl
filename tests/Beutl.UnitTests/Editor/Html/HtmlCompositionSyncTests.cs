@@ -8480,22 +8480,35 @@ public sealed class HtmlCompositionSyncTests
 
     // A sequence of locks, edits, readings and history moves must leave the file and the elements saying what was done to them: a
     // locked element keeps its values, an element that follows the file takes the file's, and undo gives back what was there.
-    [Test]
-    public void Sequences_of_locks_and_edits_keep_the_file_and_elements_in_step()
+    [TestCase("Pending edits")]
+    [TestCase("Takeovers")]
+    [TestCase("History")]
+    public void Sequences_of_locks_and_edits_keep_the_file_and_elements_in_step(string group)
     {
         var failures = new List<string>();
-        AddWaitingEditSequenceFailures(failures);
-        AddTakeoverSequenceFailures(failures);
-        AddFirstReadingSequenceFailures(failures);
-        AddLockedUnreadFieldSequenceFailures(failures);
-        AddPendingEditWithFileChangeSequenceFailures(failures);
-        AddUnlockedPendingEditSequenceFailures(failures);
-        AddTakeoverUnreadSequenceFailures(failures);
-        AddTakeoverDeferredSequenceFailures(failures);
-        AddLeftByDeletedPictureSequenceFailures(failures);
-        AddTakeoverBaselineSequenceFailures(failures);
-        AddUndoSequenceFailures(failures);
-        AddModelSequenceFailures(failures);
+        switch (group)
+        {
+            case "Pending edits":
+                AddWaitingEditSequenceFailures(failures);
+                AddFirstReadingSequenceFailures(failures);
+                AddLockedUnreadFieldSequenceFailures(failures);
+                AddPendingEditWithFileChangeSequenceFailures(failures);
+                AddUnlockedPendingEditSequenceFailures(failures);
+                AddLocalSourceFailures(failures);
+                break;
+            case "Takeovers":
+                AddTakeoverSequenceFailures(failures);
+                AddTakeoverUnreadSequenceFailures(failures);
+                AddDivergingTakeoverFailures(failures);
+                AddTakeoverDeferredSequenceFailures(failures);
+                AddLeftByDeletedPictureSequenceFailures(failures);
+                AddTakeoverBaselineSequenceFailures(failures);
+                break;
+            case "History":
+                AddUndoSequenceFailures(failures);
+                AddModelSequenceFailures(failures);
+                break;
+        }
 
         Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures));
     }
@@ -9096,6 +9109,98 @@ public sealed class HtmlCompositionSyncTests
     // With nothing locked, a pending media edit of the picture or the sound and a media change in the HTML from outside must both
     // survive Reconcile and Flush, with or without an earlier reading: the edited field wins where both change it, and both
     // elements say what the file says.
+    private void AddDivergingTakeoverFailures(List<string> failures)
+    {
+        foreach (bool split in new[] { true, false })
+            foreach (bool speed in new[] { true, false })
+                foreach (bool lockSound in new[] { true, false })
+                    foreach (bool read in new[] { true, false })
+                    {
+                        ResetSequence();
+                        string sequence = $"diverging takeover lockSound={lockSound} split={split} speed={speed} read={read}";
+                        HtmlCompositionSync sync = PlaceMedia();
+                        _scene.Groups.Clear();
+                        Element[] front = [At("demo"), At("demo (audio)")];
+                        Element[] back = split ? SplitVideo(front) : [.. front.Select(e => Paste(e, 5, layer: e.ZIndex.Value + 10))];
+                        foreach (Element e in back)
+                        {
+                            if (speed) SpeedOf(e).Value = 150;
+                            else SetOffset(e, 3);
+                        }
+
+                        sync.Flush();
+                        Element held = lockSound ? back[1] : back[0];
+                        Element edited = lockSound ? back[0] : back[1];
+                        double Value(Element e) => speed ? SpeedOf(e).Value / 100d : OffsetOf(e);
+                        double before = Value(held);
+                        held.IsLocked.Value = true;
+                        if (speed) SpeedOf(edited).Value = 200;
+                        else SetOffset(edited, 4);
+                        double expected = Value(edited);
+                        foreach (Element e in front) _scene.RemoveChild(e);
+                        sync.Flush();
+                        if (!Near(Value(held), before) || !Near(Value(edited), expected))
+                        {
+                            failures.Add($"{sequence}: takeover {Say(Demo())} {SayE(held)}");
+                        }
+
+                        held.IsLocked.Value = false;
+                        if (read)
+                        {
+                            string html = File.ReadAllText(_media);
+                            File.WriteAllText(_media, speed ? html.Replace(" data-playback-rate=\"2\"", "")
+                                : html.Replace("data-media-start=\"4\"", "data-media-start=\"1\""));
+                            expected = 1;
+                        }
+                        else
+                        {
+                            if (lockSound) held.Objects.OfType<Sound>().Single().Gain.Value = 20;
+                            else if (speed) SetOffset(held, 5);
+                            else SpeedOf(held).Value = 150;
+                            sync.Flush();
+                        }
+
+                        sync.Reconcile(_media);
+                        HtmlClipInfo clip = Demo();
+                        if (!Near(speed ? clip.PlaybackRate ?? 1 : clip.MediaStart ?? 0, expected)
+                            || !Near(Value(held), expected) || !Near(Value(edited), expected) || !read && !(lockSound
+                                ? Near(clip.Volume ?? 1, 0.2)
+                                : speed ? Near(clip.MediaStart ?? 0, 5) : Near(clip.PlaybackRate ?? 1, 1.5)))
+                        {
+                            failures.Add($"{sequence}: {Say(clip)} {SayE(edited)} {SayE(held)}");
+                        }
+                    }
+    }
+
+    private void AddLocalSourceFailures(List<string> failures)
+    {
+        foreach (string name in OperatingSystem.IsWindows() ? new[] { "a.mp4", "a#1.mp4" } : new[] { "a.mp4", "a#1.mp4", "a?1.mp4" })
+            foreach (bool locked in new[] { true, false })
+            {
+                ResetSequence();
+                WriteMediaFiles();
+                if (name != "a.mp4") File.Copy(Path.Combine(_folder, "a.mp4"), Path.Combine(_folder, name), true);
+                _media = Path.Combine(_folder, "media.html");
+                File.WriteAllText(_media, MediaComposition.Replace("a.mp4", Uri.EscapeDataString(name)));
+                using HistoryHarness history = FollowAnEmptyScene();
+                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                _scene.Groups.Clear();
+                Element picture = At("demo");
+                picture.IsLocked.Value = locked;
+                if (!locked) SetOffset(picture, 2);
+                _sync!.ReadAdded();
+                picture.IsLocked.Value = false;
+                SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+                video.Source.Value = VideoSource.Open(Path.Combine(_folder, "b.mp4"));
+                if (locked) _sync.Reconcile(_media);
+                else _sync.Flush();
+                if (Path.GetFileName(video.Source.Value!.Uri.LocalPath) != "b.mp4")
+                {
+                    failures.Add($"local source name={name} locked={locked}: replacement lost");
+                }
+            }
+    }
+
     private void AddUnlockedPendingEditSequenceFailures(List<string> failures)
     {
         string[] externalFields = ["source", "offset", "speed", "volume"];
@@ -9106,61 +9211,83 @@ public sealed class HtmlCompositionSyncTests
                 foreach (string editField in editPicture ? new[] { "offset", "speed" } : new[] { "offset", "speed", "volume" })
                 {
                     foreach (string external in externalFields)
-                    {
-                        string sequence = $"unlocked-pending-edit readBefore={readBefore} edited={(editPicture ? "picture" : "sound")} edit={editField} external={external}";
-                        ResetSequence();
-                        string? failure = TrySequence(() =>
+                        foreach (string outcome in editField == "offset" && external is "volume" or "source"
+                                     ? new[] { "written", "reverted", "matching" } : new[] { "written" })
                         {
-                            WriteMediaFiles();
-                            _media = Path.Combine(_folder, "media.html");
-                            File.WriteAllText(_media, MediaComposition);
-                            HtmlCompositionSync sync;
-                            if (readBefore)
+                            string sequence = $"unlocked-pending-edit readBefore={readBefore} edited={(editPicture ? "picture" : "sound")} edit={editField} external={external} outcome={outcome}";
+                            ResetSequence();
+                            string? failure = TrySequence(() =>
                             {
-                                sync = Place(file: _media);
-                            }
-                            else
-                            {
-                                using HistoryHarness history = FollowAnEmptyScene();
-                                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
-                                sync = _sync!;
-                            }
+                                WriteMediaFiles();
+                                _media = Path.Combine(_folder, "media.html");
+                                File.WriteAllText(_media, MediaComposition);
+                                HtmlCompositionSync sync;
+                                if (readBefore)
+                                {
+                                    sync = Place(file: _media);
+                                }
+                                else
+                                {
+                                    using HistoryHarness history = FollowAnEmptyScene();
+                                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                                    sync = _sync!;
+                                }
 
-                            _scene.Groups.Clear();
-                            Element picture = At("demo"), sound = At("demo (audio)");
-                            Element edited = editPicture ? picture : sound;
-                            switch (editField)
-                            {
-                                case "offset": SetOffset(edited, 3); break;
-                                case "speed": SpeedOf(edited).Value = 150; break;
-                                case "volume": edited.Objects.OfType<Sound>().Single().Gain.Value = 20; break;
-                            }
+                                _scene.Groups.Clear();
+                                Element picture = At("demo"), sound = At("demo (audio)");
+                                Element edited = editPicture ? picture : sound;
+                                switch (editField)
+                                {
+                                    case "offset": SetOffset(edited, 3); break;
+                                    case "speed": SpeedOf(edited).Value = 150; break;
+                                    case "volume": edited.Objects.OfType<Sound>().Single().Gain.Value = 20; break;
+                                }
 
-                            File.WriteAllText(_media, ChangeExternalMediaField(MediaComposition, external));
-                            sync.Reconcile(_media);
-                            sync.Flush();
-                            HtmlClipInfo clip = Demo();
-                            string expectedSource = external == "source" ? "b.mp4" : "a.mp4";
-                            double expectedOffset = editField == "offset" ? 3 : external == "offset" ? 2 : 1;
-                            double expectedRate = editField == "speed" ? 1.5 : external == "speed" ? 2 : 1;
-                            double expectedVolume = editField == "volume" ? 0.2 : external == "volume" ? 0.25 : 0.5;
-                            if (clip.Source != expectedSource || !Near(clip.MediaStart ?? 0, expectedOffset)
-                                || !Near(clip.PlaybackRate ?? 1, expectedRate) || !Near(clip.Volume ?? 1, expectedVolume))
-                            {
-                                failures.Add($"{sequence}: the file does not hold the edit and the external {external}: {Say(clip)} expected source={expectedSource} off={expectedOffset} rate={expectedRate} vol={expectedVolume}");
-                                return;
-                            }
+                                string html = ChangeExternalMediaField(MediaComposition, external);
+                                if (outcome == "matching")
+                                {
+                                    html = ChangeExternalMediaField(html, "offset");
+                                    SetOffset(edited, 2);
+                                }
 
-                            if (!ElementsSayClip(picture, sound, clip))
+                                File.WriteAllText(_media, html);
+                                sync.Reconcile(_media);
+                                if (outcome != "written")
+                                {
+                                    if (outcome == "reverted") SetOffset(edited, 1);
+                                    sync.Flush();
+                                    sync.Reconcile(_media);
+                                    if (File.ReadAllText(_media) != html || !ElementsSayClip(picture, sound, Demo()))
+                                    {
+                                        failures.Add($"{sequence}: {Say(Demo())} {SayE(picture)} {SayE(sound)}");
+                                    }
+
+                                    return;
+                                }
+
+                                sync.Flush();
+                                HtmlClipInfo clip = Demo();
+                                string expectedSource = external == "source" ? "b.mp4" : "a.mp4";
+                                double expectedOffset = editField == "offset" ? 3 : external == "offset" ? 2 : 1;
+                                double expectedRate = editField == "speed" ? 1.5 : external == "speed" ? 2 : 1;
+                                double expectedVolume = editField == "volume" ? 0.2 : external == "volume" ? 0.25 : 0.5;
+                                if (clip.Source != expectedSource || !Near(clip.MediaStart ?? 0, expectedOffset)
+                                    || !Near(clip.PlaybackRate ?? 1, expectedRate) || !Near(clip.Volume ?? 1, expectedVolume))
+                                {
+                                    failures.Add($"{sequence}: the file does not hold the edit and the external {external}: {Say(clip)} expected source={expectedSource} off={expectedOffset} rate={expectedRate} vol={expectedVolume}");
+                                    return;
+                                }
+
+                                if (!ElementsSayClip(picture, sound, clip))
+                                {
+                                    failures.Add($"{sequence}: after Flush the elements do not say the file: {Say(clip)} {SayE(picture)} {SayE(sound)}");
+                                }
+                            }, sequence);
+                            if (failure is not null)
                             {
-                                failures.Add($"{sequence}: after Flush the elements do not say the file: {Say(clip)} {SayE(picture)} {SayE(sound)}");
+                                failures.Add(failure);
                             }
-                        }, sequence);
-                        if (failure is not null)
-                        {
-                            failures.Add(failure);
                         }
-                    }
                 }
             }
         }
@@ -9187,117 +9314,121 @@ public sealed class HtmlCompositionSyncTests
                         foreach (bool lockPicture in new[] { false, true })
                         {
                             foreach (bool lockSound in new[] { false, true })
-                            {
-                                if (!audio && lockSound)
+                                foreach (string reading in audio && !lockPicture ? new[] { "none", "added", "reconcile" } : new[] { "none" })
                                 {
-                                    continue;
+                                    if (!audio && lockSound)
+                                    {
+                                        continue;
+                                    }
+
+                                    string sequence = $"takeover-unread reading={reading} scene={sceneMode} how={how} prop={prop} lockPicture={lockPicture} lockSound={lockSound} audio={audio}";
+                                    ResetSequence();
+                                    string? failure = TrySequence(() =>
+                                    {
+                                        WriteMediaFiles();
+                                        _media = Path.Combine(_folder, "media.html");
+                                        File.WriteAllText(_media, audio ? MediaComposition : MediaComposition.Replace("data-has-audio=\"true\" ", ""));
+                                        HtmlCompositionSync sync = Place(file: _media);
+                                        _scene.Groups.Clear();
+                                        Element[] first = audio ? [At("demo"), At("demo (audio)")] : [At("demo")];
+                                        Element[] next = how == "split"
+                                            ? SplitVideo(first)
+                                            : [.. first.Select(e => Paste(e, 5, layer: e.ZIndex.Value + 10))];
+                                        sync.Flush();
+                                        foreach (Element e in next)
+                                        {
+                                            if (prop == "offset")
+                                            {
+                                                SetOffset(e, 3.5);
+                                            }
+                                            else if (prop == "speed")
+                                            {
+                                                SpeedOf(e).Value = 200;
+                                            }
+
+                                            if ((prop == "volume" || reading != "none") && e.Objects.OfType<Sound>().SingleOrDefault() is { } sound)
+                                            {
+                                                sound.Gain.Value = 20;
+                                            }
+                                        }
+
+                                        sync.Flush();
+                                        Element[] pasted;
+                                        if (sceneMode == "same")
+                                        {
+                                            foreach (Element e in _scene.Children.ToArray())
+                                            {
+                                                _scene.RemoveChild(e);
+                                            }
+
+                                            pasted = [.. next.Select(e => Paste(e, e.Start.Value.ToSeconds()))];
+                                        }
+                                        else
+                                        {
+                                            _sync?.Dispose();
+                                            _sync = null;
+                                            _scene = new Scene(1920, 1080, "t");
+                                            Place(file: _media);
+                                            foreach (Element e in _scene.Children.ToArray())
+                                            {
+                                                _scene.RemoveChild(e);
+                                            }
+
+                                            pasted = [.. next.Select(e => Paste(e, e.Start.Value.ToSeconds()))];
+                                            sync = _sync!;
+                                        }
+
+                                        if (lockPicture)
+                                        {
+                                            pasted[0].IsLocked.Value = true;
+                                        }
+
+                                        if (lockSound)
+                                        {
+                                            pasted[1].IsLocked.Value = true;
+                                        }
+
+                                        if (reading == "added") sync.ReadAdded();
+                                        if (reading == "reconcile") sync.Reconcile(_media);
+                                        string lockedBefore = string.Join(" | ", pasted.Select(ElementValues));
+                                        sync.Flush();
+                                        string lockedAfter = string.Join(" | ", pasted.Select(ElementValues));
+                                        HtmlClipInfo clip = Demo();
+                                        double expected = prop == "offset" ? 3.5 : prop == "speed" ? 2 : 0.2;
+                                        double actual = prop switch
+                                        {
+                                            "offset" => clip.MediaStart ?? 0,
+                                            "speed" => clip.PlaybackRate ?? 1,
+                                            _ => clip.Volume ?? 1,
+                                        };
+                                        if (!Near(actual, expected) || reading != "none" && !Near(clip.Volume ?? 1, 0.2))
+                                        {
+                                            failures.Add($"{sequence}: the file did not take the pasted media values: {Say(clip)} {string.Join(" ", pasted.Select(SayE))}");
+                                        }
+                                        else if (lockedAfter != lockedBefore)
+                                        {
+                                            failures.Add($"{sequence}: locked element changed: before {lockedBefore} after {lockedAfter}");
+                                        }
+                                        else
+                                        {
+                                            foreach (Element e in pasted)
+                                            {
+                                                e.IsLocked.Value = false;
+                                            }
+
+                                            sync.Reconcile(_media);
+                                            HtmlClipInfo read = Demo();
+                                            if (!ElementsMatch(pasted, read))
+                                            {
+                                                failures.Add($"{sequence}: after unlock and read the elements do not say the file: {Say(read)} {string.Join(" ", pasted.Select(SayE))}");
+                                            }
+                                        }
+                                    }, sequence);
+                                    if (failure is not null)
+                                    {
+                                        failures.Add(failure);
+                                    }
                                 }
-
-                                string sequence = $"takeover-unread scene={sceneMode} how={how} prop={prop} lockPicture={lockPicture} lockSound={lockSound} audio={audio}";
-                                ResetSequence();
-                                string? failure = TrySequence(() =>
-                                {
-                                    WriteMediaFiles();
-                                    _media = Path.Combine(_folder, "media.html");
-                                    File.WriteAllText(_media, audio ? MediaComposition : MediaComposition.Replace("data-has-audio=\"true\" ", ""));
-                                    HtmlCompositionSync sync = Place(file: _media);
-                                    _scene.Groups.Clear();
-                                    Element[] first = audio ? [At("demo"), At("demo (audio)")] : [At("demo")];
-                                    Element[] next = how == "split"
-                                        ? SplitVideo(first)
-                                        : [.. first.Select(e => Paste(e, 5, layer: e.ZIndex.Value + 10))];
-                                    sync.Flush();
-                                    foreach (Element e in next)
-                                    {
-                                        if (prop == "offset")
-                                        {
-                                            SetOffset(e, 3.5);
-                                        }
-                                        else if (prop == "speed")
-                                        {
-                                            SpeedOf(e).Value = 200;
-                                        }
-                                        else if (e.Objects.OfType<Sound>().SingleOrDefault() is { } sound)
-                                        {
-                                            sound.Gain.Value = 20;
-                                        }
-                                    }
-
-                                    sync.Flush();
-                                    Element[] pasted;
-                                    if (sceneMode == "same")
-                                    {
-                                        foreach (Element e in _scene.Children.ToArray())
-                                        {
-                                            _scene.RemoveChild(e);
-                                        }
-
-                                        pasted = [.. next.Select(e => Paste(e, e.Start.Value.ToSeconds()))];
-                                    }
-                                    else
-                                    {
-                                        _sync?.Dispose();
-                                        _sync = null;
-                                        _scene = new Scene(1920, 1080, "t");
-                                        Place(file: _media);
-                                        foreach (Element e in _scene.Children.ToArray())
-                                        {
-                                            _scene.RemoveChild(e);
-                                        }
-
-                                        pasted = [.. next.Select(e => Paste(e, e.Start.Value.ToSeconds()))];
-                                        sync = _sync!;
-                                    }
-
-                                    if (lockPicture)
-                                    {
-                                        pasted[0].IsLocked.Value = true;
-                                    }
-
-                                    if (lockSound)
-                                    {
-                                        pasted[1].IsLocked.Value = true;
-                                    }
-
-                                    string lockedBefore = string.Join(" | ", pasted.Select(ElementValues));
-                                    sync.Flush();
-                                    string lockedAfter = string.Join(" | ", pasted.Select(ElementValues));
-                                    HtmlClipInfo clip = Demo();
-                                    double expected = prop == "offset" ? 3.5 : prop == "speed" ? 2 : 0.2;
-                                    double actual = prop switch
-                                    {
-                                        "offset" => clip.MediaStart ?? 0,
-                                        "speed" => clip.PlaybackRate ?? 1,
-                                        _ => clip.Volume ?? 1,
-                                    };
-                                    if (!Near(actual, expected))
-                                    {
-                                        failures.Add($"{sequence}: the pasted taker did not give its {prop} to the file: {Say(clip)} {string.Join(" ", pasted.Select(SayE))}");
-                                    }
-                                    else if (lockedAfter != lockedBefore)
-                                    {
-                                        failures.Add($"{sequence}: locked element changed: before {lockedBefore} after {lockedAfter}");
-                                    }
-                                    else
-                                    {
-                                        foreach (Element e in pasted)
-                                        {
-                                            e.IsLocked.Value = false;
-                                        }
-
-                                        sync.Reconcile(_media);
-                                        HtmlClipInfo read = Demo();
-                                        if (!ElementsMatch(pasted, read))
-                                        {
-                                            failures.Add($"{sequence}: after unlock and read the elements do not say the file: {Say(read)} {string.Join(" ", pasted.Select(SayE))}");
-                                        }
-                                    }
-                                }, sequence);
-                                if (failure is not null)
-                                {
-                                    failures.Add(failure);
-                                }
-                            }
                         }
                     }
                 }

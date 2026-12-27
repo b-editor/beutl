@@ -362,17 +362,13 @@ internal sealed partial class HtmlCompositionSync
         // the earlier steps have put in, and goes no further back where that is gone. Only what a lock had held back can ask for it then,
         // which waits for the next reading that is a step. A scene that is being opened has no steps yet.
         bool isStep = !HistoryReplay.IsActive || placement.LastText is null;
-        KeyValuePair<DirtyKey, DirtyKinds>[] touched;
-        lock (_gate)
-        {
-            touched = [.. placement.Dirty];
-        }
+        var mediaTakeovers = new HashSet<Guid>();
 
-        void Skip(string id, Element? element = null, bool held = true)
+        void Skip(string id, Element? element = null)
         {
             skipped.Add(NameOf(path, id));
             if (id.Length == 0) pageSkipped = true;
-            if (element is not null) Defer(id, element, held);
+            if (element is not null) Defer(id, element, held: true);
         }
 
         // A clip that cannot get an element now, which is tried again when the file is read the next time.
@@ -398,20 +394,12 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        // The element is compared with what it was last given when the file is read the next time. Before anything was read, that is
-        // what the element has, unless it has an edit of its own that the file does not have yet.
-        void Defer(string id, Element element, bool held = false)
+        void Defer(string id, Element element, bool held)
         {
-            if (placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? existing) && existing.Raw is not null)
-            {
-                deferred[element.Id.Value] = held && !existing.Held ? existing with { Held = true } : existing;
-                return;
-            }
-
-            ClipRaw? baseline = placement.Raw.TryGetValue(id, out ClipRaw raw)
-                ? raw
-                : RawFromElement(placement, plan, element, id);
-            deferred[element.Id.Value] = new DeferredEdit(baseline, existing?.Defaults ?? placement.Defaults, held);
+            Guid key = element.Id.Value;
+            DeferredEdit? existing = placement.Deferred.GetValueOrDefault(key);
+            var state = MediaState(placement, plan, element, id, mediaTakeovers);
+            deferred[key] = new DeferredEdit(state.Baseline, existing?.Defaults ?? placement.Defaults, held || state.Held);
         }
 
         var copies = new List<HtmlCompositionElements.TiedElement>();
@@ -425,11 +413,17 @@ internal sealed partial class HtmlCompositionSync
             placement.PageLayer = pageLayer;
 
             // What was done to a copy of an element is the copy's own: it does not keep the element that follows the file from being read.
+            KeyValuePair<DirtyKey, DirtyKinds>[] touched;
+            lock (_gate)
+            {
+                touched = [.. placement.Dirty];
+            }
+
             Dictionary<string, DirtyKinds> dirty = touched.Length == 0
                 ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
                 : FoldDirty(touched, FindFollowingElements(plan, tied), FindPrimaries(plan, tied));
             // What an element that takes a clip over has of its own does, as it is still to be written.
-            AddTakeovers(placement, plan, tied, dirty);
+            AddTakeovers(placement, plan, tied, dirty, mediaTakeovers);
 
             // With nothing remembered of the file there is nothing to compare the lanes with, and the page element may have been moved
             // since they were written, so an element that the scene has keeps the layer it was saved on.
@@ -698,7 +692,7 @@ internal sealed partial class HtmlCompositionSync
             lock (_gate)
             {
                 placement.Deferred = deferred;
-                placement.HasSkippedEdits = skipped.Count > 0;
+                placement.HasSkippedEdits = skipped.Count > 0 || deferred.Count > 0;
                 placement.KnownClipIds = [.. plan.Elements.Select(item => item.ClipId).Except(missingMedia)];
                 // The page was asked about each picture that had another file when the plan was prepared, and has said what it can of it.
                 placement.AwaitsLayout = plan.Elements.Any(item =>
@@ -1208,11 +1202,9 @@ internal sealed partial class HtmlCompositionSync
         }
 
         static string? PathOf(string folder, string source)
-            => HtmlCompositionPlanner.ResolveLocalPath(folder, source) is { } local
-                ? local
-                : Path.IsPathRooted(source)
-                    ? source
-                    : Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) && uri.IsFile ? uri.LocalPath : null;
+            => Path.IsPathRooted(source) ? source
+                : HtmlCompositionPlanner.ResolveLocalPath(folder, source)
+                  ?? (Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) && uri.IsFile ? uri.LocalPath : null);
 
         return PathOf(folder, a) is { } aPath && PathOf(folder, b) is { } bPath
                && HtmlCompositionElements.SamePath(aPath, bPath);
