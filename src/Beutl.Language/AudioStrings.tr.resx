@@ -243,7 +243,7 @@
     <value>Kanal ataması</value>
   </data>
   <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
-    <value>Kaynak kanallarını bu sese atayın. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 veya Surround71. Sources, her ses kanalı için 0 tabanlı bir dizin içerir; sessizlik için -1 kullanılır. SourceLayout, kaynak kanal sayısını ve sayısal hoparlör maskesini kaydeder (ayrık kanallar için 0). Değişen bir kaynak düzeni Auto'ya döner. Auto: {"Format":"Auto","Sources":[]}.</value>
+    <value>Kaynak kanallarını bu sese atar. Kaynağın kanalları değişirse Otomatik ayarına döner.</value>
   </data>
   <data name="ChannelMap_Format" xml:space="preserve">
     <value>Biçim</value>

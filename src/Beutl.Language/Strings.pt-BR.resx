@@ -1967,7 +1967,7 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Exportar legendas</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Clipes a exportar</value>
+    <value>Elementos a exportar</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Elementos selecionados</value>
@@ -1976,19 +1976,19 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Camadas da linha do tempo</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Nenhuma camada contém clipes.</value>
+    <value>Nenhuma camada contém elementos.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Formato de arquivo</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Escolha clipes ou camadas para exportar.</value>
+    <value>Escolha elementos ou camadas para exportar.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Nenhum clipe de texto encontrado.</value>
+    <value>Nenhum elemento de texto encontrado.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Clipes sem texto ignorados ({0}).</value>
+    <value>Elementos sem texto ignorados ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Importar projeto…</value>
@@ -2048,13 +2048,13 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Estimar BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Analisando o áudio do clipe…</value>
+    <value>Analisando o áudio do elemento…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Não foi possível estimar o BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>Nenhuma batida constante foi encontrada neste clipe.</value>
+    <value>Nenhuma batida constante foi encontrada neste elemento.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Pré-visualização</value>

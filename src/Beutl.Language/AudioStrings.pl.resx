@@ -243,7 +243,7 @@
     <value>Przypisanie kanałów</value>
   </data>
   <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
-    <value>Przypisz kanały źródłowe do tego dźwięku. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 lub Surround71. Sources zawiera jeden indeks liczony od 0 na każdy kanał dźwięku lub -1 dla ciszy. SourceLayout zapisuje liczbę kanałów źródła i liczbową maskę głośników (0 dla kanałów dyskretnych). Zmieniony układ źródła powoduje powrót do Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+    <value>Przypisuje kanały źródłowe do tego dźwięku. Gdy kanały źródła się zmienią, wraca ustawienie Auto.</value>
   </data>
   <data name="ChannelMap_Format" xml:space="preserve">
     <value>Format</value>

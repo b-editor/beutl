@@ -1967,7 +1967,7 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Eksportuj napisy</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Klipy do wyeksportowania</value>
+    <value>Elementy do wyeksportowania</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Zaznaczone elementy</value>
@@ -1976,19 +1976,19 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Warstwy osi czasu</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Żadna warstwa nie zawiera klipów.</value>
+    <value>Żadna warstwa nie zawiera elementów.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Format pliku</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Wybierz klipy lub warstwy do wyeksportowania.</value>
+    <value>Wybierz elementy lub warstwy do wyeksportowania.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Nie znaleziono klipów tekstowych.</value>
+    <value>Nie znaleziono elementów tekstowych.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Pominięte klipy bez tekstu: {0}.</value>
+    <value>Pominięte elementy bez tekstu: {0}.</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Importuj projekt…</value>
@@ -2048,13 +2048,13 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Oszacuj BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Analizowanie dźwięku klipu…</value>
+    <value>Analizowanie dźwięku elementu…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Nie udało się oszacować BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>Nie znaleziono w tym klipie równego rytmu.</value>
+    <value>Nie znaleziono w tym elemencie równego rytmu.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Podgląd</value>

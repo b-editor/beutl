@@ -50,6 +50,20 @@ public class FileSystemItemViewModelDecoderTests
         Assert.That(item.IconSymbol.Value.ToString(), Is.EqualTo(expected));
     }
 
+    // A project is a file, so it must not look like the folder beside it.
+    [TestCase("trip.bep", nameof(Icon.VideoClip))]
+    [TestCase("trip.scene", nameof(Icon.Filmstrip))]
+    [TestCase("title.belm", nameof(Icon.Shapes))]
+    public void IconSymbol_OfBeutlsFiles(string fileName, string expected)
+    {
+        string path = Path.Combine(_root, fileName);
+        File.WriteAllBytes(path, [0]);
+
+        using var item = new FileSystemItemViewModel(_thumbnails, path, false);
+
+        Assert.That(item.IconSymbol.Value.ToString(), Is.EqualTo(expected));
+    }
+
     // '.ts' is a transport stream to the FFmpeg decoder and TypeScript to everyone else; the named
     // extension has to win so source files do not get handed to a video decoder.
     [Test]

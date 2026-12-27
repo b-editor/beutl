@@ -439,6 +439,40 @@ public class OptionsDisplayItemLayoutTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTest]
+    public void An_input_beside_a_taller_text_keeps_its_height_and_stands_in_the_middle()
+    {
+        var input = new NumericUpDown { MinWidth = 250, Value = 50 };
+        var row = new OptionsDisplayItem
+        {
+            Header = "Warn about large media",
+            Description = "Warns before a commit of media that is this large or larger without Git LFS, which makes every clone of the repository slow.",
+            ActionButton = input,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+        };
+        var alone = new NumericUpDown { MinWidth = 250, Value = 50, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        var window = new Window
+        {
+            Content = new StackPanel { Children = { row, alone } },
+            Width = 640,
+            Height = 300,
+            RequestedThemeVariant = ThemeVariant.Dark
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            StackPanel text = Part<StackPanel>(row, "TextHost");
+            Assert.Multiple(() =>
+            {
+                Assert.That(text.Bounds.Height, Is.GreaterThan(alone.Bounds.Height + 8), "the text is the taller one");
+                Assert.That(input.Bounds.Height, Is.EqualTo(alone.Bounds.Height));
+                Assert.That(HeadlessTestHelpers.Center(input, row).Y, Is.EqualTo(HeadlessTestHelpers.Center(text, row).Y).Within(1));
+            });
+        }
+        finally { window.Close(); }
+    }
+
     private static T Part<T>(OptionsDisplayItem row, string name) where T : Control =>
         row.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
 

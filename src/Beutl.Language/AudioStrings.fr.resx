@@ -243,7 +243,7 @@
     <value>Affectation des canaux</value>
   </data>
   <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
-    <value>Affectez des canaux de la source à ce son. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 ou Surround71. Sources contient un index base 0 par canal du son, ou -1 pour le silence. SourceLayout enregistre le nombre de canaux de la source et le masque numérique des haut-parleurs (0 pour des canaux discrets). Si la disposition de la source change, on revient à Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+    <value>Affecte des canaux de la source à ce son. Si les canaux de la source changent, le réglage revient à Auto.</value>
   </data>
   <data name="ChannelMap_Format" xml:space="preserve">
     <value>Format</value>

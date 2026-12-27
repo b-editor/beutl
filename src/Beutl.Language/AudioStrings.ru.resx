@@ -243,7 +243,7 @@
     <value>Назначение каналов</value>
   </data>
   <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
-    <value>Назначьте исходные каналы этому звуку. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 или Surround71. Sources содержит по одному индексу (с нуля) на канал звука либо -1 для тишины. SourceLayout хранит число исходных каналов и числовую маску динамиков (0 для дискретных каналов). Если раскладка источника изменилась, используется Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+    <value>Назначает этому звуку каналы источника. Если каналы источника изменятся, снова используется «Авто».</value>
   </data>
   <data name="ChannelMap_Format" xml:space="preserve">
     <value>Формат</value>

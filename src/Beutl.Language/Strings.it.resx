@@ -1967,7 +1967,7 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Esporta sottotitoli</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Clip da esportare</value>
+    <value>Elementi da esportare</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Elementi selezionati</value>
@@ -1976,19 +1976,19 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Livelli della timeline</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Nessun livello contiene clip.</value>
+    <value>Nessun livello contiene elementi.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Formato del file</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Scegliere le clip o i livelli da esportare.</value>
+    <value>Scegliere gli elementi o i livelli da esportare.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Nessuna clip di testo trovata.</value>
+    <value>Nessun elemento di testo trovato.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Clip senza testo saltate ({0}).</value>
+    <value>Elementi senza testo saltati ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Importa progetto…</value>
@@ -2048,13 +2048,13 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Stima BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Analisi dell'audio della clip…</value>
+    <value>Analisi dell'audio dell'elemento…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Impossibile stimare il BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>In questa clip non è stato trovato un ritmo costante.</value>
+    <value>In questo elemento non è stato trovato un ritmo costante.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Anteprima</value>

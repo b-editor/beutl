@@ -43,7 +43,7 @@
                 PointerPressed="Border_PointerPressed"
                 PointerReleased="Border_PointerReleased">
             <Border.Styles>
-                <Style Selector="Border:pointerover">
+                <Style Selector="Border#border:pointerover">
                     <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                 </Style>
             </Border.Styles>

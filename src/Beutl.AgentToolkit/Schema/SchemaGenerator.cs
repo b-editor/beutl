@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
+using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -483,6 +484,10 @@ public sealed partial class SchemaGenerator
         else if (type == typeof(MeshWarpGrid))
         {
             hints.Add("Use {\"Rows\":1,\"Columns\":1,\"Points\":[\"0, 0\",\"1, 0\",\"0, 1\",\"1, 1\"]} for a one-cell identity mesh. List (Rows + 1) × (Columns + 1) normalized points in row-major order. Values outside 0–1 extend past the input rectangle. Set the effect's Rows and Columns to the desired grid resolution.");
+        }
+        else if (type == typeof(AudioChannelMap))
+        {
+            hints.Add("Use {\"Format\":\"Stereo\",\"Sources\":[2,3],\"SourceLayout\":{\"ChannelCount\":4,\"Speakers\":51}}. Format is Auto, Mono, Stereo, Surround51 or Surround71. Sources holds one 0-based source channel for each channel of the format, or -1 for silence. SourceLayout holds the source's channel count and its numeric speaker mask (0 for discrete channels). A source with another layout falls back to Auto, which is {\"Format\":\"Auto\",\"Sources\":[]}.");
         }
         else if (type == typeof(Pen))
         {

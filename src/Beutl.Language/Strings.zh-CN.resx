@@ -1859,7 +1859,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>导出字幕</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>要导出的片段</value>
+    <value>要导出的元素</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>选中的元素</value>
@@ -1868,19 +1868,19 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>时间轴图层</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>没有包含片段的图层。</value>
+    <value>没有包含元素的图层。</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>文件格式</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>请选择要导出的片段或图层。</value>
+    <value>请选择要导出的元素或图层。</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>未找到文本片段。</value>
+    <value>未找到文本元素。</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>已跳过 {0} 个没有文本的片段。</value>
+    <value>已跳过 {0} 个没有文本的元素。</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>导入项目…</value>
@@ -1941,13 +1941,13 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>估算 BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>正在分析剪辑的音频…</value>
+    <value>正在分析元素的音频…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>无法估算 BPM：{0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>此剪辑中未找到稳定的节拍。</value>
+    <value>此元素中未找到稳定的节拍。</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>预览</value>

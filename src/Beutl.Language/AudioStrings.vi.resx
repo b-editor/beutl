@@ -243,7 +243,7 @@
     <value>Gán kênh</value>
   </data>
   <data name="SourceSound_ChannelMap_Description" xml:space="preserve">
-    <value>Gán các kênh nguồn cho âm thanh này. JSON: {"Format":"Stereo","Sources":[2,3],"SourceLayout":{"ChannelCount":4,"Speakers":51}}. Format: Auto, Mono, Stereo, Surround51 hoặc Surround71. Sources chứa một chỉ số bắt đầu từ 0 cho mỗi kênh âm thanh, hoặc -1 cho im lặng. SourceLayout ghi lại số kênh nguồn và mặt nạ loa dạng số (0 cho các kênh rời). Nếu bố cục nguồn thay đổi thì sẽ quay về Auto. Auto: {"Format":"Auto","Sources":[]}.</value>
+    <value>Gán các kênh nguồn cho âm thanh này. Nếu các kênh của nguồn thay đổi, cài đặt trở về Tự động.</value>
   </data>
   <data name="ChannelMap_Format" xml:space="preserve">
     <value>Định dạng</value>

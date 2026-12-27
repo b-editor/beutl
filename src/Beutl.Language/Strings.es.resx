@@ -1859,7 +1859,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Exportar subtítulos</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Clips que se exportarán</value>
+    <value>Elementos que se exportarán</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Elementos seleccionados</value>
@@ -1868,19 +1868,19 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Capas de la línea de tiempo</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>No hay capas con clips.</value>
+    <value>No hay capas con elementos.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Formato de archivo</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Selecciona clips o capas para exportar.</value>
+    <value>Selecciona elementos o capas para exportar.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>No se encontraron clips de texto.</value>
+    <value>No se encontraron elementos de texto.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Clips sin texto omitidos ({0}).</value>
+    <value>Elementos sin texto omitidos ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Importar proyecto…</value>
@@ -1941,13 +1941,13 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Estimar BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Analizando el audio del clip…</value>
+    <value>Analizando el audio del elemento…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>No se pudo estimar el BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>No se encontró un pulso estable en este clip.</value>
+    <value>No se encontró un pulso estable en este elemento.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Vista previa</value>

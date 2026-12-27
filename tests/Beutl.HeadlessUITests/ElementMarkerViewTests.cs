@@ -140,6 +140,10 @@ public class ElementMarkerViewTests
             HeadlessTestHelpers.Render(3);
 
             var menu = (FAMenuFlyout)border.ContextFlyout!;
+            Assert.That(window.GetVisualDescendants().OfType<FAMenuFlyoutPresenter>().Single().GetVisualDescendants().OfType<Border>()
+                    .Select(part => (part.BorderBrush as Avalonia.Media.ISolidColorBrush)?.Color),
+                Is.Not.Empty.And.None.EqualTo(clip.RestBorderColor.Value),
+                "the menu does not take the outline of its element");
             FAMenuFlyoutItem add = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "addMarker");
             Assert.That(add.IsEnabled, Is.True);
             add.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
