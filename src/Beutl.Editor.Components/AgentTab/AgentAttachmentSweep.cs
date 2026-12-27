@@ -49,8 +49,8 @@ internal static partial class AgentAttachmentSweep
     {
         try
         {
-            string root = Path.Combine(Path.GetDirectoryName(leasePath)!, "agent-threads");
-            var attachments = new DirectoryInfo(Path.Combine(root, "attachments"));
+            string root = Path.Combine(Path.GetDirectoryName(leasePath)!, AgentAttachmentStore.ThreadsFolder);
+            var attachments = new DirectoryInfo(Path.Combine(root, AgentAttachmentStore.AttachmentsFolder));
             if (!attachments.Exists || attachments.Attributes.HasFlag(FileAttributes.ReparsePoint)
                 || attachments.Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
 
@@ -112,7 +112,9 @@ internal static partial class AgentAttachmentSweep
         }
     }
 
-    private const string FilePattern = @"(?:frame-[0-9a-f]{32}\.(?:png|jpg)|paste-[0-9a-f]{32}\.png|pasted-text-[0-9a-f]{32}\.txt)";
+    private const string FilePattern = "(?:" + AgentAttachmentStore.FramePrefix + @"[0-9a-f]{32}\.(?:png|jpg)|"
+        + AgentAttachmentStore.PastedImagePrefix + @"[0-9a-f]{32}\.png|"
+        + AgentAttachmentStore.PastedTextPrefix + @"[0-9a-f]{32}\.txt)";
 
     [GeneratedRegex(@"\A" + FilePattern + @"\z", RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedName();

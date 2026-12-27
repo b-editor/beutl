@@ -28,7 +28,8 @@ internal sealed partial class AgentThreadController : AgentBindable
     private bool _restoringTranscript;
     private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
     private readonly List<AgentTimelineEvent> _pendingBackgroundEvents = [];
-    private readonly List<TaskCompletionSource<bool>> _transcriptWaiters = [];
+    // What waits for the transcript, while anything does.
+    private TaskCompletionSource? _transcriptReady;
     private Task? _loading;
     private Task? _run;
     private ActiveTurn? _active;
@@ -75,6 +76,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     // The message that went back to the queue because Node.js, which every agent needs, could not be downloaded.
     public AgentQueuedMessage? MessageWithoutNode { get; private set; }
     public void UpdateTitle(string title) => _title = title;
+    private bool IsTranscriptChanging => _loadingTimeline || _restoringTranscript;
 
     private void OnThreadNamed(string projectPath, AgentThreadMetadata thread)
     {
@@ -197,7 +199,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public void ApplySurfaceState(AgentUiSurfaceStateChanged entry)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (_loadingTimeline || _restoringTranscript)
+        if (IsTranscriptChanging)
         {
             _pendingSurfaceStates.Add(entry);
             return;
@@ -210,21 +212,17 @@ internal sealed partial class AgentThreadController : AgentBindable
     public Task WaitForTranscriptAsync(CancellationToken cancellationToken)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (!_loadingTimeline && !_restoringTranscript)
+        if (!IsTranscriptChanging)
             return Task.CompletedTask;
-        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _transcriptWaiters.Add(waiter);
-        return waiter.Task.WaitAsync(cancellationToken);
+        _transcriptReady ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _transcriptReady.Task.WaitAsync(cancellationToken);
     }
 
     private void CompleteTranscriptWaiters()
     {
-        if (_transcriptWaiters.Count == 0)
-            return;
-        TaskCompletionSource<bool>[] waiters = [.. _transcriptWaiters];
-        _transcriptWaiters.Clear();
-        foreach (TaskCompletionSource<bool> waiter in waiters)
-            waiter.TrySetResult(true);
+        TaskCompletionSource? ready = _transcriptReady;
+        _transcriptReady = null;
+        ready?.TrySetResult();
     }
 
     // A card response that arrived while the transcript was loaded or restored is applied on top of it.
@@ -653,7 +651,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             return;
         }
         // The transcript takes the stored events first, which may hold this one too.
-        if (_loadingTimeline || _restoringTranscript)
+        if (IsTranscriptChanging)
         {
             _pendingBackgroundEvents.Add(entry);
             return;

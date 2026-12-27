@@ -372,9 +372,8 @@ internal sealed class AgentHostStoreTools(EditorService editor)
     private static ToolError FormatStoreProjectFailure(StoreProjectException exception, HttpStatusCode status, string? step)
     {
         s_logger.LogWarning(exception, "A Beutl Store request failed.");
-        string prefix = $"The Store refused the request ({(int)status}): ";
-        string message = exception.Message.StartsWith(prefix, StringComparison.Ordinal)
-            ? $"The Beutl Store answered with an error ({(int)status}): {exception.Message[prefix.Length..]}"
+        string message = exception.StoreMessage is { } answer
+            ? $"The Beutl Store answered with an error ({(int)status}): {answer}"
             : $"The Beutl Store answered with an error ({(int)status}).";
         return new ToolError("store_request_failed", message, step, StoreRequestFailure.RetryHint);
     }

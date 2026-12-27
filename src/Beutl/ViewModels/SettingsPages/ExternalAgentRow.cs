@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using Beutl.Agents;
 using Beutl.AgentToolkit.Installation;
 
@@ -9,13 +8,6 @@ namespace Beutl.ViewModels.SettingsPages;
 // one found on this PC that they can be installed for.
 public sealed class ExternalAgentRow : INotifyPropertyChanged
 {
-    private static readonly string[] s_derived =
-    [
-        nameof(IsInstalled), nameof(Detail), nameof(StateLabel), nameof(IsUpToDate), nameof(AsksForAction), nameof(IsFolderMissing),
-        nameof(CanInstall), nameof(CanUpdate), nameof(CanReinstall), nameof(CanUninstall),
-        nameof(CanRelocate)
-    ];
-
     private AgentToolkitInstallationStatus? _status;
     private string _progress = "";
     private string _message = "";
@@ -198,19 +190,6 @@ public sealed class ExternalAgentRow : INotifyPropertyChanged
             mcp ? SettingsStrings.AiAgents_Mcp : null,
         }.OfType<string>());
 
-    private void NotifyAll()
-    {
-        foreach (string name in s_derived)
-            Notify(name);
-        Notify(nameof(IsBusy));
-        Notify(nameof(NeedsAttention));
-        Notify(nameof(Progress));
-        Notify(nameof(Message));
-        Notify(nameof(HasMessage));
-        Notify(nameof(Snippet));
-        Notify(nameof(HasSnippet));
-    }
-
-    private void Notify([CallerMemberName] string? name = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    // Without a name, every binding to the row reads again.
+    private void NotifyAll() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 }

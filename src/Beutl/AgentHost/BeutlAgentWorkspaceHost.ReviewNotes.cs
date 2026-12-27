@@ -86,7 +86,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
         cancellationToken.ThrowIfCancellationRequested();
         EnsureEditorAvailable((EditViewModel)editor);
         using var frame = await editor.GetRequiredService<IFullScaleFrameRenderer>().DrawFrameAtFullScale();
-        return await _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg",
+        return await _attachmentStore.SaveFrameJpegAsync(
             stream => AgentNoteMarks.WritePicture(frame, region, stream), cancellationToken);
     }
 }

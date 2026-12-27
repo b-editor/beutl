@@ -9,7 +9,12 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal sealed class AgentAttachmentStore(string beutlHome)
 {
+    internal const string ThreadsFolder = "agent-threads";
+    internal const string AttachmentsFolder = "attachments";
+    // AgentAttachmentSweep knows the files of this store by these.
+    internal const string FramePrefix = "frame-";
     internal const string PastedImagePrefix = "paste-";
+    internal const string PastedTextPrefix = "pasted-text-";
     internal const string PastedTextMediaType = "text/plain";
     private static readonly ILogger s_logger = Log.CreateLogger<AgentAttachmentStore>();
 
@@ -21,18 +26,21 @@ internal sealed class AgentAttachmentStore(string beutlHome)
             cancellationToken);
 
     public Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken) =>
-        SaveAsync("pasted-text-", ".txt", PastedTextMediaType, stream =>
+        SaveAsync(PastedTextPrefix, ".txt", PastedTextMediaType, stream =>
         {
             using var writer = new StreamWriter(stream, leaveOpen: true);
             writer.Write(text);
         }, cancellationToken);
+
+    public Task<AgentAttachedFile> SaveFrameJpegAsync(Action<Stream> write, CancellationToken cancellationToken) =>
+        SaveAsync(FramePrefix, ".jpg", "image/jpeg", write, cancellationToken);
 
     public Task<AgentAttachedFile> SaveAsync(
         string prefix, string extension, string mediaType, Action<Stream> write, CancellationToken cancellationToken)
         => Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string directory = Path.Combine(beutlHome, "agent-threads", "attachments");
+            string directory = Path.Combine(beutlHome, ThreadsFolder, AttachmentsFolder);
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, $"{prefix}{Guid.NewGuid():N}{extension}");
             using var output = new StagedOutputFile(path);

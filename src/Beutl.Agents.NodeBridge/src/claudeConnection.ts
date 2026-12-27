@@ -231,7 +231,7 @@ export class ClaudeConnection {
 
     private async readResult(message: ResultMessage, running: RunningTurn, model?: string): Promise<TurnResult> {
         if (message.subtype !== "success" || message.is_error) {
-            const error = message.subtype === "success" ? message.result : message.errors.join("\n");
+            const error = failureText(message);
             return { status: "failed", error: error || message.subtype,
                 isUsageLimit: USAGE_LIMIT_ERROR_PREFIXES.some(prefix => error.startsWith(prefix)) };
         }
@@ -396,6 +396,11 @@ function isMainTurn(message: SDKMessage): boolean {
 function startsMainTurn(message: SDKMessage): boolean {
     return isMainTurn(message) || (message.type === "system"
         && (message.subtype === "init" || (message.subtype === "status" && message.status === "requesting")));
+}
+
+// What a result that is not a success says of itself, which can be nothing.
+export function failureText(message: ResultMessage): string {
+    return message.subtype === "success" ? message.result : message.errors.join("\n");
 }
 
 function combineStderr(message: string, stderr: string): string {

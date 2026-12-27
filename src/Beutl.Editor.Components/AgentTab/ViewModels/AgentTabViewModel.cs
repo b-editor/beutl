@@ -355,8 +355,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
             await _sessions.RemoveAsync(thread.Id);
             // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
-            foreach (string path in (draft?.Attachments ?? []).Select(file => file.Path)
-                .Concat((draft?.Notes ?? []).Select(note => note.ImagePath).OfType<string>()))
+            foreach (string path in draft?.GetFilePaths() ?? [])
                 DeleteUnsentAttachment(path);
             if (_selectedThread?.Id == thread.Id)
                 await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
@@ -563,6 +562,9 @@ internal sealed record AgentProviderChoice(AgentProviderDescriptor Descriptor, b
         ? string.Format(AgentStrings.ProviderOutdatedVersion, CliVersion)
         : CliVersion is { } version ? string.Format(AgentStrings.ProviderAvailableVersion, version)
         : IsAvailable ? AgentStrings.ProviderAvailable : AgentStrings.ProviderUnavailable;
+
+    public static AgentProviderChoice FromProbe(AgentProviderProbeResult probe)
+        => new(probe.Provider, probe.IsAvailable, probe.CliVersion, AgentDiagnosticClassifier.FromProbe(probe));
 }
 
 internal sealed record AgentPermissionChoiceItem(AgentPermissionMode Mode, string Label, string Description, Icon Icon)

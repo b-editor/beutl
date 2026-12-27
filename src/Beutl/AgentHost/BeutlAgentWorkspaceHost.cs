@@ -201,8 +201,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         EditViewModel? edit, string projectPath, AgentTurnRequest request, CancellationToken cancellationToken)
     {
         IReadOnlyList<AgentAttachedFile> attachments =
-            request.Attachments?.Select(attachment => new AgentAttachedFile(
-                attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray() ?? [];
+            request.Attachments?.Select(attachment => attachment.ToFile()).ToArray() ?? [];
         var context = await Dispatcher.UIThread.InvokeAsync(
             () => CaptureContext(edit, request.ThreadId, projectPath, request.IncludeSceneContext ?? true, attachments,
                 request.Mentions),
@@ -229,7 +228,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         => _attachmentStore.SavePastedTextAsync(text, cancellationToken);
 
     public Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken)
-        => _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
+        => _attachmentStore.SaveFrameJpegAsync(stream => stream.Write(image), cancellationToken);
 
     public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
 
@@ -244,7 +243,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         await edit.Player.Pause();
         double seconds = (edit.Player.CurrentFrame.Value - edit.Scene.Start.Value).ToSeconds();
         using var frame = await editor.GetRequiredService<IFullScaleFrameRenderer>().DrawFrameAtFullScale();
-        var file = await _attachmentStore.SaveAsync("frame-", ".png", "image/png", stream =>
+        var file = await _attachmentStore.SaveAsync(AgentAttachmentStore.FramePrefix, ".png", "image/png", stream =>
         {
             if (!frame.Save(stream, EncodedImageFormat.Png))
                 throw new IOException(AgentStrings.FrameCaptureFailed);

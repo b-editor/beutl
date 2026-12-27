@@ -57,9 +57,7 @@ internal sealed partial class AgentTabViewModel
             if (ct.IsCancellationRequested)
                 return;
 
-            _detectedProviders = probes.Select(probe =>
-                new AgentProviderChoice(probe.Provider, probe.IsAvailable, probe.CliVersion,
-                    AgentDiagnosticClassifier.FromProbe(probe))).ToArray();
+            _detectedProviders = probes.Select(AgentProviderChoice.FromProbe).ToArray();
             ResetModelCatalogs(providers.Zip(models));
             // Only a preset whose command was found is worth showing; the rest wait in the settings page.
             SetupProviders = setupCandidates

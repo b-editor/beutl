@@ -9,6 +9,10 @@ public sealed record AgentDraft(
 {
     // A saved draft without the member restores with no attachments instead of failing to load.
     public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];
+
+    // The attachments, and the pictures of the notes.
+    public IEnumerable<string> GetFilePaths()
+        => Attachments.Select(file => file.Path).Concat((Notes ?? []).Select(note => note.ImagePath).OfType<string>());
 }
 
 public sealed record AgentDraftEntry(AgentDraft? Draft, string[] History, int Version = AgentThreadStore.FormatVersion)
