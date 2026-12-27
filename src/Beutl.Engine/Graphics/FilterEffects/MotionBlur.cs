@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
@@ -14,9 +15,26 @@ namespace Beutl.Graphics.Effects;
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.MotionBlur), Description = nameof(GraphicsStrings.MotionBlur_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class MotionBlur : FilterEffect
+public sealed partial class MotionBlur : FilterEffect, IContinuedInput
 {
-    public MotionBlur() => ScanProperties<MotionBlur>();
+    public MotionBlur()
+    {
+        ScanProperties<MotionBlur>();
+        HideProperty(ContinuedDuration);
+    }
+
+    // Time already played on the drawable's clock before the start of this piece.
+    [Browsable(false)]
+    public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
+
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && base.SavesProperty(property);
+
+    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
+    {
+        if (backward) ((IContinuedInput)this).MoveCut(startDelta);
+    }
 
     internal override bool EvaluatesInput => true;
 
@@ -77,7 +95,7 @@ public sealed partial class MotionBlur : FilterEffect
             for (int i = 0; i < count; i++)
             {
                 MediaTime time = context.Time + MediaTime.FromSeconds(((i + 0.5) / count - reference) * exposure);
-                samples[i] = input.Evaluate(time);
+                samples[i] = input.Evaluate(time, ContinuedDuration);
             }
             TimeSamples = samples;
             if (_sourceWeight > 0) _sourceSample = input.Evaluate(context.Time);

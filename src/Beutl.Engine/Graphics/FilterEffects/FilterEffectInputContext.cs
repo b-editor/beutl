@@ -5,6 +5,22 @@ using Beutl.Graphics.Rendering.Requests;
 
 namespace Beutl.Graphics.Effects;
 
+internal interface IContinuedInput : ISplittable
+{
+    IProperty<MediaTime> ContinuedDuration { get; }
+
+    // Zero is reserved for unsplit inputs. Store a cut at or before the original start
+    // one flick below its signed displacement so another edit can recover the origin.
+    internal void MoveCut(MediaTime delta)
+    {
+        MediaTime stored = ContinuedDuration.Value;
+        if (delta == MediaTime.Zero) return;
+        MediaTime distance = stored < MediaTime.Zero ? new MediaTime(stored.Flicks + 1) : stored;
+        distance += delta;
+        ContinuedDuration.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
+    }
+}
+
 /// <summary>The evaluated input immediately before one occurrence of an effect in a drawable's chain.</summary>
 /// <remarks>
 /// Supplied to <see cref="FilterEffect.Resource.PrepareInput"/> after the complete drawable, including
@@ -20,7 +36,7 @@ public sealed class FilterEffectInputContext
     private readonly FlowNode _flow;
     private readonly FilterEffectInputBoundary _boundary;
     private readonly FilterEffectInputChain _suffix;
-    private readonly Dictionary<MediaTime, FilterEffectInputSample> _samples = [];
+    private readonly Dictionary<(MediaTime Time, bool? Continue, bool ContinuedInput), FilterEffectInputSample> _samples = [];
     // The previous reconciliation's sessions and sources. Reusing them keeps each sample's media readers
     // and caches open across frames instead of reopening them for every sample of every frame.
     private readonly List<FilterEffectInputSlot>? _recycled;
@@ -56,12 +72,25 @@ public sealed class FilterEffectInputContext
     /// </remarks>
     public FilterEffectInputSample Evaluate(MediaTime time) => Evaluate(time, continuesBeforeStart: false);
 
+    internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration)
+    {
+        if (continuedDuration <= MediaTime.Zero || time >= InputStart) return Evaluate(time);
+        // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
+        MediaTime first = InputStart - continuedDuration;
+        if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
+        return EvaluateCore(time, time >= first, continuedInput: true);
+    }
+
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
     internal FilterEffectInputSample Evaluate(MediaTime time, bool continuesBeforeStart)
+        => EvaluateCore(time, continuesBeforeStart ? true : null);
+
+    // null inherits the enclosing controller's answer. An earlier sample can need to clear it.
+    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool continuedInput = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        if (_samples.TryGetValue(time, out var ready) && !ready.IsDisposed) return ready;
+        if (_samples.TryGetValue((time, continuesBeforeStart, continuedInput), out var ready) && !ready.IsDisposed) return ready;
 
         MediaTime offset = time - EvaluationContext.Time;
         FilterEffectInputSlot slot = ClaimSlot(offset)
@@ -73,10 +102,14 @@ public sealed class FilterEffectInputContext
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
             context.SampledDrawable = (Drawable)_flow.Object;
-            if (continuesBeforeStart)
+            // A sample that continues or inherits a continued trail keeps its mark; an explicit false or a time
+            // before the uncut clip's start does not continue it.
+            context.IsContinuedInputSample = continuesBeforeStart != false
+                && (continuedInput || EvaluationContext.IsContinuedInputSample);
+            if (continuesBeforeStart is { } continues)
             {
-                context.TimeRemappedTarget = context.SampledDrawable;
-                context.ContinuesBeforeStart = true;
+                context.ContinuesBeforeStart = continues;
+                context.TimeRemappedTarget = continues ? context.SampledDrawable : context.ControllerTarget;
             }
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
@@ -95,7 +128,7 @@ public sealed class FilterEffectInputContext
             }
             slot.Session.CompleteEvaluation();
             context.CancellationToken.ThrowIfCancellationRequested();
-            _samples[time] = sample;
+            _samples[(time, continuesBeforeStart, continuedInput)] = sample;
             EvaluationContext.ContainsScene3D |= context.ContainsScene3D;
             return sample;
         }

@@ -34,6 +34,8 @@ internal sealed partial class ElementResizeService
             back.Length.Value -= clamped;
         }
         SlippableMedia.ApplyOffsetChanges(changes);
+        foreach (var (back, targets) in constraints.TargetsByBack)
+            AdjustHistoryAtCut(back, clamped, targets);
 
         _historyManager.CommitUnlessJoined(CommandNames.RollElements);
         return true;
@@ -73,6 +75,8 @@ internal sealed partial class ElementResizeService
 
         foreach (Element element in moving) element.Start.Value += clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
+        foreach (var (back, targets) in constraints.TargetsByBack)
+            AdjustHistoryAtCut(back, clamped, targets);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlideElements);
         return true;
@@ -86,6 +90,7 @@ internal sealed partial class ElementResizeService
         public MediaTime Min { get; } = min;
         public MediaTime Max { get; } = max;
         public IReadOnlyList<SlippableMedia.Target> BackTargets => backs;
+        internal required IReadOnlyDictionary<Element, IReadOnlyList<SlippableMedia.Target>> TargetsByBack { get; init; }
 
         public MediaTime Clamp(MediaTime requested)
         {
@@ -131,6 +136,7 @@ internal sealed partial class ElementResizeService
     {
         var fronts = new List<SlippableMedia.Target>();
         var backs = new List<SlippableMedia.Target>();
+        var targetsByBack = new Dictionary<Element, IReadOnlyList<SlippableMedia.Target>>();
         var middles = new List<SlippableMedia.Target>();
         var fixedOffsets = new HashSet<IProperty<MediaTime>>();
         var movedElements = fixedElements?.ToHashSet() ?? [];
@@ -151,6 +157,7 @@ internal sealed partial class ElementResizeService
             List<SlippableMedia.Target> backTargets = SlippableMedia.Collect(back, decoders, timingPeers, timingRoles: timingRoles);
             fronts.AddRange(frontTargets);
             backs.AddRange(backTargets);
+            targetsByBack[back] = backTargets;
             fixedOffsets.UnionWith(frontTargets.Select(t => t.Offset));
             (MediaTime pairMin, MediaTime pairMax) = ComputeTrimDeltaBounds(scene, front, back, frontTargets, backTargets, configuration);
             if (i == 0 || pairMin > min) min = pairMin;
@@ -163,7 +170,8 @@ internal sealed partial class ElementResizeService
             fixedOffsets.UnionWith(middles.Select(t => t.Offset));
         }
         return new TrimConstraints(min, max, fronts, backs, middles, fixedOffsets,
-            configuration.ClampResizeToOriginalLength.Value);
+            configuration.ClampResizeToOriginalLength.Value)
+        { TargetsByBack = targetsByBack };
     }
 
     private static void ThrowIfAnyNullParticipant(IReadOnlyList<ElementTrimPair> pairs)
