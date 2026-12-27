@@ -763,7 +763,7 @@ internal sealed partial class HtmlCompositionSync
     // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
     // is not), and then the one that is named for the clip, and then the first one on the timeline, and then the same one each time.
     private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
-        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null, bool writing = false)
+        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null)
     {
         if (tied.Count < 2)
         {
@@ -824,10 +824,11 @@ internal sealed partial class HtmlCompositionSync
 
             if (FollowerOf(t)?.Picture is not { } own)
             {
-                // Before the first read, a sound moved with its picture takes precedence over a copy left at file time.
-                if (writing && placement.LastText is null && pictures.TryGetValue(t.ClipId, out Element? moved)
-                    && !deferred.ContainsKey(moved.Id.Value) && !_scene.IsElementLocked(moved)
-                    && SameTime(t.Element.Start.Value, moved.Start.Value))
+                // On the first read or write, prefer the sound that spans the picture over a copy at file time.
+                // A lock can leave the picture behind while its sound keeps following the file.
+                if (placement.LastText is null && pictures.TryGetValue(t.ClipId, out Element? initial)
+                    && !deferred.ContainsKey(initial.Id.Value) && !_scene.IsElementLocked(initial)
+                    && SameTime(t.Element.Start.Value, initial.Start.Value) && SameTime(t.Element.Length.Value, initial.Length.Value))
                 {
                     return 0;
                 }

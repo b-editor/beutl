@@ -7153,7 +7153,7 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void The_first_write_uses_the_sound_moved_with_the_picture()
+    public void The_first_write_uses_the_sound_edited_with_the_picture([Values] bool trim, [Values] bool readFirst)
     {
         WriteMediaFiles();
         _media = Path.Combine(_folder, "media.html");
@@ -7166,14 +7166,57 @@ public sealed class HtmlCompositionSyncTests
         SourceSound audio = second.Objects.OfType<SourceSound>().Single();
         audio.Gain.Value = 30;
         SetOffset(second, 7);
-        picture.Start.Value = sound.Start.Value = MediaTime.FromSeconds(3);
+        if (trim)
+        {
+            picture.Length.Value = sound.Length.Value = MediaTime.FromSeconds(2);
+        }
+        else
+        {
+            picture.Start.Value = sound.Start.Value = MediaTime.FromSeconds(3);
+        }
+
         SetOffset(picture, 2);
         SetOffset(sound, 2);
         picture.Objects.OfType<SourceVideo>().Single().Speed.Value = sound.Objects.OfType<SourceSound>().Single().Speed.Value = 150;
+        if (readFirst)
+        {
+            _sync!.ReadAdded();
+        }
+
         _sync!.Flush();
 
+        Assert.That(TimeOf(second), Is.EqualTo((0d, 4d)));
+        Assert.That(TimeOf(sound), Is.EqualTo(trim ? (0d, 2d) : (3d, 4d)));
+        Assert.That(TimeOf(picture), Is.EqualTo(TimeOf(sound)));
         Assert.That((OffsetOf(second), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((7d, 100f, 30f)));
         Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\"").And.Contain("data-media-start=\"2\"").And.Contain("data-playback-rate=\"1.5\""));
+    }
+
+    [Test]
+    public void Reopening_a_video_moved_in_the_file_keeps_its_own_sound([Values] bool copyFirst)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        Element copy = Paste(sound, 2, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        copy.Uri = _host.GetElementUri(copy);
+        SetOffset(copy, 7);
+        copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+        sync.Flush();
+        Guid originalId = sound.Id.Value, copyId = copy.Id.Value;
+        SaveAndReload();
+        string moved = Edit(MediaComposition, DemoTimes, Timing(2, 4));
+        File.WriteAllText(_media, moved);
+        sync = Follow();
+        sound = _scene.Children.Single(e => e.Id.Value == originalId);
+        copy = _scene.Children.Single(e => e.Id.Value == copyId);
+        Assert.That(TimeOf(sound), Is.EqualTo((2d, 4d)));
+        Assert.That((OffsetOf(copy), copy.Objects.OfType<SourceSound>().Single().Gain.Value), Is.EqualTo((7d, 30f)));
+
+        File.WriteAllText(_media, Edit(moved, Timing(2, 4), Timing(5, 4)));
+        sync.Reconcile(_media);
+        Assert.That((TimeOf(At("demo")), TimeOf(sound), TimeOf(copy)), Is.EqualTo(((5d, 4d), (5d, 4d), (2d, 4d))));
     }
 
     [Test]
@@ -7225,10 +7268,11 @@ public sealed class HtmlCompositionSyncTests
         HtmlCompositionSync sync = PlaceMedia();
         Element picture = At("demo"), sound = At("demo (audio)");
         _scene.Groups.Clear();
-        Element otherSound = takeover == "split" ? SplitVideo([picture, sound])[1] : sound;
+        Element[] back = takeover == "split" ? SplitVideo([picture, sound]) : [];
+        Element? next = back.FirstOrDefault();
         if (takeover == "duplicate")
         {
-            Paste(picture, 5);
+            next = Paste(picture, 5);
         }
         else if (takeover == "cut")
         {
@@ -7237,8 +7281,7 @@ public sealed class HtmlCompositionSyncTests
 
         sync.Flush();
         Element copy = Paste(sound, 0, layer: 9);
-        copy.Id.Value = copyFirst ? new Guid("00000000-0000-0000-0000-000000000001") : new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        Assert.That(copy.Id.Value.CompareTo(otherSound.Id.Value) < 0, Is.EqualTo(copyFirst));
+        SetCopyOrder(copy, back.LastOrDefault() ?? sound, copyFirst);
         SourceSound audio = copy.Objects.OfType<SourceSound>().Single();
         switch (edit)
         {
@@ -7258,10 +7301,15 @@ public sealed class HtmlCompositionSyncTests
 
         sync.Flush();
         var before = State();
+        var media = PictureMedia(next ?? picture);
+        string html = File.ReadAllText(_media);
+        string after = takeover == "split"
+            ? Edit(html, Timing(0, 2), Timing(2, 2)).Replace("data-media-start=\"1\"", "data-media-start=\"3\"")
+            : Edit(html, DemoTimes, Timing(5, 4));
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         if (takeover == "cut")
         {
-            Paste(picture, 5);
+            next = Paste(picture, 5);
         }
         else
         {
@@ -7282,8 +7330,20 @@ public sealed class HtmlCompositionSyncTests
         void Check(string step)
         {
             sync.Flush();
-            Assert.That(State(), Is.EqualTo(before), $"{takeover}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, {step}");
+            string context = $"{takeover}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, {step}";
+            Assert.That(State(), Is.EqualTo(before), context);
+            Assert.That(PictureMedia(next!), Is.EqualTo(media), context);
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(step == "undo" ? html : after), context);
         }
+
+        static (double, float) PictureMedia(Element element)
+            => (OffsetOf(element), element.Objects.OfType<SourceVideo>().Single().Speed.Value);
+    }
+
+    private static void SetCopyOrder(Element copy, Element otherSound, bool copyFirst)
+    {
+        copy.Id.Value = copyFirst ? new Guid("00000000-0000-0000-0000-000000000001") : new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        Assert.That(copy.Id.Value.CompareTo(otherSound.Id.Value) < 0, Is.EqualTo(copyFirst));
     }
 
     private Element[] SplitVideo(Element[] front)
