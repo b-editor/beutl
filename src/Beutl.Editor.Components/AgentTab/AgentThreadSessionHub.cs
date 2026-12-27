@@ -132,7 +132,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 internal enum AgentThreadNotificationKind { Approval, Question, Completed, Failed }
 
 internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore drafts, CancellationToken lifetime,
-    IAgentNotificationSoundPlayer? soundPlayer, Action? onRunningChanged = null)
+    IAgentNotificationSoundPlayer? soundPlayer, Action onRunningChanged)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
@@ -248,7 +248,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     // Lets the hub recompute whether the project is at work, without telling the tabs that a thread changed.
-    public void NotifyRunningChanged() => onRunningChanged?.Invoke();
+    public void NotifyRunningChanged() => onRunningChanged();
 
     public void PublishState(Guid threadId)
     {
