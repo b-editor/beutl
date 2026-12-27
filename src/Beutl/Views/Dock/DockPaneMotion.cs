@@ -13,6 +13,9 @@ namespace Beutl.Views.Dock;
 // on an edge between two others, and one that has gone closes on the edge where those beside it meet (see PaneNeighbors).
 internal sealed class DockPaneMotion
 {
+    // For the styles of the dock, which cannot reach an internal member of another assembly.
+    public const double Pace = MotionFrames.Pace;
+
     private static readonly ConditionalWeakTable<DockControl, DockPaneMotion> s_motions = new();
 
     private readonly DockControl _dock;
