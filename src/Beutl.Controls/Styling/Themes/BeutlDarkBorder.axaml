@@ -17,14 +17,14 @@
     <Color x:Key="SolidBackgroundFillColorBase">#0E0E0F</Color>
     <Color x:Key="SolidBackgroundFillColorTertiary">#17181A</Color>
     <!--  Fills, white over the surface. 5%: a field, a button, the heading of a row that opens, an item under the pointer.
-          8%: the first three under the pointer, and a selected item. 3%: a button that is pressed, and a field that is off.  -->
+          8%: the first three under the pointer, and a selected item. 3%: what is pressed or disabled.  -->
     <Color x:Key="ControlFillColorDefault">#0DFFFFFF</Color>
     <Color x:Key="ControlFillColorSecondary">#14FFFFFF</Color>
     <Color x:Key="ControlFillColorTertiary">#08FFFFFF</Color>
     <!--  Lines: between sections, and around a popup or a group of settings.  -->
     <Color x:Key="DividerStrokeColorDefault">#222327</Color>
     <Color x:Key="ControlStrokeColorDefault">#333437</Color>
-    <!--  Texts: values and headings; descriptions and titles of sections; marks that can be missed; what is off, and strong
+    <!--  Texts: values and headings; descriptions and titles of sections; marks that can be missed; disabled texts, and strong
           lines. The name in a field has PropertyFieldNameForeground, below.  -->
     <Color x:Key="TextFillColorPrimary">#EAEBED</Color>
     <Color x:Key="TextFillColorSecondary">#9FA0A4</Color>

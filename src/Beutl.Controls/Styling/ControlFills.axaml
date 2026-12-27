@@ -22,6 +22,7 @@
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14000000" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#0A000000" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundDisabled" Color="#07000000" />
             <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
@@ -34,7 +35,7 @@
         <ResourceDictionary x:Key="Dark">
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
             <!--  A field, a button and the heading of a row that opens have the same fill here: 5% white, 8% under the pointer
-                  and 3% pressed or off. BeutlDarkBorder.axaml has the same steps for the rest of the theme.  -->
+                  and 3% pressed or disabled. BeutlDarkBorder.axaml has the same steps for the rest of the theme.  -->
             <SolidColorBrush x:Key="PropertyFieldBackground" Color="#0DFFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#08FFFFFF" />
@@ -42,6 +43,7 @@
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#08FFFFFF" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundDisabled" Color="#08FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
             <SolidColorBrush x:Key="SwitchOffBackground" Color="#1AFFFFFF" />

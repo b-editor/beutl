@@ -92,7 +92,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Surface of menus and popups | `SolidBackgroundFillColorTertiary` | #17181A |
 | Fill of a field, a button, the heading of a row that opens, and an item under the pointer | `ControlFillColorDefault`, `PropertyFieldBackground`, `PropertyHeadingBackground` | 5% white |
 | Fill of the first three under the pointer, and of a selected item | `ControlFillColorSecondary` | 8% white |
-| Fill of a button that is pressed, and of a field that is off | `ControlFillColorTertiary` | 3% white |
+| Fill of a button that is pressed, and of a disabled field or button | `ControlFillColorTertiary` | 3% white |
 | Fill of a switch that is off, and the track of a slider | `SwitchOffBackground`, `SliderTrackBackground` | 10% white |
 | Line between sections | `DividerStrokeColorDefault` | #222327 |
 | Line around a popup or a group of settings | `ControlStrokeColorDefault` | #333437 |
@@ -100,14 +100,14 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Names in fields | `PropertyFieldNameForeground` | #D1D2D5 |
 | Descriptions and titles of sections | `TextFillColorSecondary` | #9FA0A4 |
 | Marks that one can do without | `TextFillColorTertiary` | #63656A |
-| What is off, and strong lines | `TextFillColorDisabled` | #4F5054 |
-| The focus, what is switched on, and the main action of a screen | `SystemAccentColor` | #2563EB, or the one chosen in the settings |
+| Disabled texts, and strong lines | `TextFillColorDisabled` | #4F5054 |
+| The focus, what is switched on, and the main action of a screen | `SystemAccentColor`, with the brush `AccentFillColorDefaultBrush` | #2563EB, or the one chosen in the settings |
 | Text on the accent color | `TextOnAccentFillColorPrimary` | #FFFFFF, or black on a light accent color |
 | A value that changes over time, and a warning | `SystemFillColorCaution` | #E8A33D |
 | What succeeded | `SystemFillColorSuccess` | #3FB76B |
 | What failed or destroys something | `SystemFillColorCritical` | #F0555C |
 
-- In a view, use the brush of a role. Its key ends in `Brush`, as in `TextFillColorSecondaryBrush`.
+- In a view, use the brush of a role. The keys with `Color` in them are colors, and the brush has the same key with `Brush` at its end, as in `TextFillColorSecondaryBrush`. The others, such as `PropertyFieldBackground`, are brushes already.
 - Fills are white over the surface, so they look alike on a window and on a popup. Under the pointer a fill is 3 points stronger, and pressed 2 points weaker.
 - `ControlFills.axaml` holds the fills of fields, buttons, and switches, and `ControlFillResources` gives them to FluentAvalonia's controls, so a plain `TextBox`, `ComboBox`, or `Button` has them already.
 - The light theme has the same roles in FluentAvalonia's colors. A button is one step stronger than a field there.

@@ -43,9 +43,10 @@ public sealed class ControlFillTests
             {
                 Assert.That(Dark($"{box}Background"), Is.EqualTo(Dark("ControlFillColorDefaultBrush")));
                 Assert.That(Dark($"{box}BackgroundPointerOver"), Is.EqualTo(Dark("ControlFillColorSecondaryBrush")));
+                Assert.That(Dark($"{box}BackgroundDisabled"), Is.EqualTo(Dark("ControlFillColorTertiaryBrush")));
             }
 
-            Assert.That(Dark("PropertyFieldBackgroundDisabled"), Is.EqualTo(Dark("ControlFillColorTertiaryBrush")));
+            Assert.That(Dark("ButtonBackgroundDisabled").A, Is.LessThan(Dark("ButtonBackground").A));
             Assert.That(Dark("PropertyHeadingBackgroundPressed"), Is.EqualTo(Dark("ControlFillColorTertiaryBrush")));
             Assert.That(Dark("SwitchOffBackground").A, Is.GreaterThan(Dark("PropertyHeadingBackgroundPointerOver").A),
                 "What is switched off shows on a field and beside a button.");
