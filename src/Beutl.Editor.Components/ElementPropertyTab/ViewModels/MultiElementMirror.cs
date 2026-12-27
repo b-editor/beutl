@@ -104,15 +104,18 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     public object? CopyValue(object? value) => _replicator.CopyValue(value, exact: false);
 
-    public bool SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
+    public IDisposable? SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
     {
-        _correspondence.SetCounterparts(obj, element =>
+        IDisposable counterparts = _correspondence.SetCounterparts(obj, element =>
             property.GetOwnerObject() is { } owner
             && _correspondence.Find(owner, element) is { } counterpart
             && MultiElementCorrespondence.FindProperty(counterpart, property) is { } own
                 ? find(own)
                 : null);
-        return _compared.All(element => _correspondence.Find(obj, element) is not null);
+        if (_compared.All(element => _correspondence.Find(obj, element) is not null)) return counterparts;
+
+        counterparts.Dispose();
+        return null;
     }
 
     public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
@@ -337,7 +340,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 IPropertyAdapter adapter = PropertyAdapterFactory.CreateAdapter(targetProperty, targetOwner);
                 adapters.Add(source is IAdapterForOthers special ? special.CreateFor(targetOwner, adapter) : adapter);
                 targetAnimation ??= targetProperty.GetPropertyAnimation() as IKeyFrameAnimation;
-                joinsWithEdit |= correspondence.FindHeld(owner, target) is null;
+                joinsWithEdit |= !MultiElementCorrespondence.IsUnder(targetOwner, target);
             }
 
             // The target's own clock decides, which a joined row's properties share: the scene's needs no shift.

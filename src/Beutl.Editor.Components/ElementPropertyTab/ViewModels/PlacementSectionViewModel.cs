@@ -227,6 +227,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         // The transforms that objects lack, by the property each joins with the first edit: this object's, and those of the
         // objects of other elements that are edited with it.
         private readonly Dictionary<IProperty, T> _waiting = new(ReferenceEqualityComparer.Instance);
+        private IDisposable? _counterparts;
 
         public T? Target { get; private set; }
 
@@ -242,8 +243,15 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
             _replaced.AddRange(Editors);
             Target = target;
-            bool isShown = target is not null
-                           && (!isOwn || section.Transform.Mirror?.SetCounterparts(target, section._property, FindCounterpart) != false);
+            _counterparts?.Dispose();
+            _counterparts = null;
+            bool isShown = target is not null;
+            if (isShown && isOwn && section.Transform.Mirror is { } mirror)
+            {
+                _counterparts = mirror.SetCounterparts(target!, section._property, FindCounterpart);
+                isShown = _counterparts is not null;
+            }
+
             Editors = isShown ? CreateEditors(target!) : [];
             return true;
         }
@@ -276,6 +284,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             Editors = [];
             DisposeReplaced();
             Target = null;
+            _counterparts?.Dispose();
             _waiting.Clear();
         }
 

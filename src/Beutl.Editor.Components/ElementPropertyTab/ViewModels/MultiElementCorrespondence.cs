@@ -25,7 +25,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // The items of lists that were paired, an item of the copy first, kept for as long as the copy is.
     private readonly HashSet<(CoreObject, CoreObject)> _paired = new(PairComparer.Instance);
 
-    // What stands for an object of the copy in an element that holds none at its place.
+    // What gives the counterparts of an object of the copy that its place in the copy does not tell.
     private readonly Dictionary<CoreObject, Func<Element, CoreObject?>> _counterparts = new(ReferenceEqualityComparer.Instance);
 
     public Element Copy => copy;
@@ -33,13 +33,21 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // Forgets what was found, after a change of what objects the copy or an element holds.
     public void Invalidate() => _found.Clear();
 
-    // From now on find gives what stands for obj in an element that holds none at its place, as one that joins the element
-    // with the first edit does. The copy can lack obj in the same way.
-    public void SetCounterparts(CoreObject obj, Func<Element, CoreObject?> find) => _counterparts[obj] = find;
+    // Until the result is disposed, find gives what stands for obj in an element, whatever is at the place of obj there. Neither
+    // the element nor the copy has to hold it yet, as one that joins them with the first edit.
+    public IDisposable SetCounterparts(CoreObject obj, Func<Element, CoreObject?> find)
+    {
+        _counterparts[obj] = find;
+        return Disposable.Create(() =>
+        {
+            if (_counterparts.TryGetValue(obj, out Func<Element, CoreObject?>? current) && ReferenceEquals(current, find))
+                _counterparts.Remove(obj);
+        });
+    }
 
     // What stands in target for obj, an object under the copy, or null when nothing does.
     public CoreObject? Find(CoreObject obj, Element target)
-        => FindHeld(obj, target) ?? _counterparts.GetValueOrDefault(obj)?.Invoke(target);
+        => _counterparts.TryGetValue(obj, out Func<Element, CoreObject?>? find) ? find(target) : FindHeld(obj, target);
 
     // The object of target at the place of obj, or null when target holds none there.
     public CoreObject? FindHeld(CoreObject obj, Element target)
@@ -188,8 +196,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     internal static bool IsHeldBy(CoreObject value, CoreObject owner)
         => ReferenceEquals((value as IHierarchical)?.HierarchicalParent, owner);
 
-    // Still in target, as what was found before can have left it since.
-    private static bool IsUnder(CoreObject obj, Element target)
+    // Whether obj is in target: what was found before can have left it since, and what joins it is not there yet.
+    public static bool IsUnder(CoreObject obj, Element target)
     {
         for (IHierarchical? current = obj as IHierarchical; current != null; current = current.HierarchicalParent)
         {

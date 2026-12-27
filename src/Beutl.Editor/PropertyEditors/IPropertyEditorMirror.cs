@@ -16,9 +16,9 @@ internal interface IPropertyEditorMirror
     // A value an editor writes, as another element takes it: a copy of its own in place of an object.
     object? CopyValue(object? value);
 
-    // Says what stands for obj in each other element, where obj is held by property or joins it with the first edit: the object
-    // at its place, or else what find gives for that element's own property. False when find gives nothing for one of them.
-    bool SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find);
+    // Until the result is disposed, find gives what stands for obj in each other element, by that element's own property. obj is
+    // held by property, or joins it with the first edit. Null when find gives nothing for one of them.
+    IDisposable? SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find);
 
     // How the values the other elements have where the editor shows one differ from it, or null when they do not.
     IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor);
