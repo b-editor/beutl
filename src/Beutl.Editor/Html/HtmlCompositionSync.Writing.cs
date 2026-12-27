@@ -322,7 +322,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // What an element is to be given because another element of the same clip was changed.
-    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate);
+    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate, double? Volume = null);
 
     private List<HtmlClipEdit> BuildEdits(
         Placement placement,
@@ -431,18 +431,19 @@ internal sealed partial class HtmlCompositionSync
             Changed(video?.Speed.Value / 100d, oldPicture, HtmlMediaDefaults.Rate(oldPicture?.PlaybackRate)),
             Changed(sound?.Speed.Value / 100d, oldSound, HtmlMediaDefaults.Rate(oldSound?.PlaybackRate)));
         edit = edit with { MediaStart = start, PlaybackRate = rate };
-        if (Changed(sound?.Gain.Value / 100d, oldSound, HtmlMediaDefaults.Volume(oldSound?.Volume)) is { } volume)
+        double? volume = Changed(sound?.Gain.Value / 100d, oldSound, HtmlMediaDefaults.Volume(oldSound?.Volume));
+        if (volume is { } v)
         {
-            edit = edit with { Volume = volume };
+            edit = edit with { Volume = v };
         }
 
         static double? Changed(double? value, ClipRaw? previous, double baseline)
             => previous.HasValue && value is { } current && Math.Abs(current - baseline) <= Tolerance ? null : value;
 
-        follows.Add(new MediaFollow(clip.Id, picture, start, rate));
+        follows.Add(new MediaFollow(clip.Id, picture, start, rate, soundElement == picture ? volume : null));
         if (soundElement is not null && soundElement != picture)
         {
-            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate));
+            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate, volume));
         }
 
         return edit;
@@ -470,7 +471,7 @@ internal sealed partial class HtmlCompositionSync
             return false;
         }
 
-        bool deferred = false;
+        bool deferredChanged = false;
 
         using (HistoryReplay.Enter())
         using (Suppress())
@@ -482,7 +483,7 @@ internal sealed partial class HtmlCompositionSync
                     // Keep the element's last reading before UpdateRaw advances the shared clip.
                     lock (_gate)
                     {
-                        deferred |= placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(
+                        deferredChanged |= placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(
                             placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw) ? raw : null, placement.Defaults));
                         placement.HasSkippedEdits = true;
                     }
@@ -490,22 +491,72 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
+                bool hasPicture = false;
+                bool hasSound = false;
                 foreach (EngineObject obj in follow.Element.Objects)
                 {
                     switch (obj)
                     {
                         case SourceVideo video:
                             SetMediaTiming(video.OffsetPosition, video.Speed, follow.MediaStart, follow.PlaybackRate);
+                            hasPicture = true;
                             break;
                         case Sound sound:
                             SetMediaTiming(sound.OffsetPosition, sound.Speed, follow.MediaStart, follow.PlaybackRate);
+                            hasSound = true;
                             break;
                     }
+                }
+
+                if (hasPicture || hasSound)
+                {
+                    deferredChanged |= RefreshDeferredMedia(placement, follow, hasSound);
                 }
             }
         }
 
-        return deferred;
+        return deferredChanged;
+    }
+
+    // Updates or clears the deferred media baseline once an unlocked element takes the shared values,
+    // without discarding unrelated deferred changes such as layer, source, or an unreconciled gain.
+    private bool RefreshDeferredMedia(Placement placement, MediaFollow follow, bool hasSound)
+    {
+        lock (_gate)
+        {
+            Guid id = follow.Element.Id.Value;
+            if (!placement.Deferred.TryGetValue(id, out DeferredEdit? existing) || existing.Raw is not { } kept)
+            {
+                return false;
+            }
+
+            bool hasRaw = placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw);
+            double? mediaStart = hasRaw && Math.Abs(HtmlMediaDefaults.Start(raw.MediaStart) - follow.MediaStart) <= Tolerance
+                ? raw.MediaStart
+                : follow.MediaStart;
+            double? playbackRate = hasRaw && Math.Abs(HtmlMediaDefaults.Rate(raw.PlaybackRate) - follow.PlaybackRate) <= Tolerance
+                ? raw.PlaybackRate
+                : follow.PlaybackRate;
+            double? volume = hasSound
+                ? follow.Volume is { } v
+                    ? (hasRaw && Math.Abs(HtmlMediaDefaults.Volume(raw.Volume) - v) <= Tolerance ? raw.Volume : v)
+                    : kept.Volume
+                : hasRaw ? raw.Volume : kept.Volume;
+            ClipRaw updated = kept with { MediaStart = mediaStart, PlaybackRate = playbackRate, Volume = volume };
+            if (hasRaw && updated == raw && !follow.Element.Objects.OfType<HtmlClip>().Any(c => c.IsEnabled.Value))
+            {
+                placement.Deferred.Remove(id);
+                return true;
+            }
+
+            if (updated == kept)
+            {
+                return false;
+            }
+
+            placement.Deferred[id] = existing with { Raw = updated };
+            return true;
+        }
     }
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.

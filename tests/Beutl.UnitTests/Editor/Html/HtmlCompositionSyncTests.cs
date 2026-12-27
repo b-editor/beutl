@@ -5086,6 +5086,192 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Unlocked_partner_can_restore_prior_media_after_noop_flush(
+        [Values] bool lockPicture,
+        [Values("offset", "speed")] string property,
+        [Values] bool reopen)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element locked = lockPicture ? picture : sound;
+        Element other = lockPicture ? sound : picture;
+        locked.IsLocked.Value = true;
+        if (property == "offset")
+        {
+            SetOffset(other, 3);
+        }
+        else if (lockPicture)
+        {
+            sound.Objects.OfType<SourceSound>().Single().Speed.Value = 150;
+        }
+        else
+        {
+            picture.Objects.OfType<SourceVideo>().Single().Speed.Value = 150;
+        }
+
+        sync.Flush();
+        sync.Reconcile(_media);
+        string textBeforeNoop = File.ReadAllText(_media);
+        locked.IsLocked.Value = false;
+
+        if (lockPicture)
+        {
+            SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+            float gain = audio.Gain.Value;
+            audio.Gain.Value = 20;
+            audio.Gain.Value = gain;
+        }
+        else
+        {
+            double offset = OffsetOf(picture);
+            SetOffset(picture, offset + 1);
+            SetOffset(picture, offset);
+        }
+
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(textBeforeNoop));
+        if (property == "offset")
+        {
+            Assert.That(OffsetOf(locked), Is.EqualTo(3));
+        }
+        else
+        {
+            float speed = lockPicture
+                ? picture.Objects.OfType<SourceVideo>().Single().Speed.Value
+                : sound.Objects.OfType<SourceSound>().Single().Speed.Value;
+            Assert.That(speed, Is.EqualTo(150f).Within(0.01));
+        }
+
+        if (reopen)
+        {
+            locked.IsLocked.Value = true;
+            SaveAndReload();
+            sync = Follow();
+            picture = At("demo");
+            sound = At("demo (audio)");
+            locked = lockPicture ? picture : sound;
+            locked.IsLocked.Value = false;
+        }
+
+        if (property == "offset")
+        {
+            SetOffset(locked, 1);
+        }
+        else if (lockPicture)
+        {
+            picture.Objects.OfType<SourceVideo>().Single().Speed.Value = 100;
+        }
+        else
+        {
+            sound.Objects.OfType<SourceSound>().Single().Speed.Value = 100;
+        }
+
+        sync.Flush();
+        HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        if (property == "offset")
+        {
+            Assert.That((clip.MediaStart, OffsetOf(picture), OffsetOf(sound)), Is.EqualTo((1d, 1d, 1d)));
+        }
+        else
+        {
+            Assert.That((clip.PlaybackRate ?? 1,
+                picture.Objects.OfType<SourceVideo>().Single().Speed.Value,
+                sound.Objects.OfType<SourceSound>().Single().Speed.Value),
+                Is.EqualTo((1d, 100f, 100f)));
+        }
+    }
+
+    [Test]
+    public void Unlocked_sound_preserves_deferred_volume_and_allows_restoring_it_after_noop_flush([Values] bool editVolumeToMatch)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+        sound.IsLocked.Value = true;
+        string changed = MediaComposition.Replace(
+            "data-media-start=\"1\" data-volume=\"0.5\"",
+            "data-media-start=\"3\" data-playback-rate=\"1.5\" data-volume=\"0.25\"");
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        sound.IsLocked.Value = false;
+
+        if (editVolumeToMatch)
+        {
+            audio.Gain.Value = 25;
+            sync.Flush();
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((3d, 150f, 25f)));
+
+            audio.Gain.Value = 50;
+            sync.Flush();
+            HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+            Assert.That((clip.Volume, audio.Gain.Value), Is.EqualTo((0.5d, 50f)));
+        }
+        else
+        {
+            SetOffset(picture, 4);
+            SetOffset(picture, 3);
+            sync.Flush();
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((3d, 150f, 50f)));
+
+            SetOffset(sound, 1);
+            sync.Flush();
+            HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+            Assert.That((clip.MediaStart, clip.Volume, OffsetOf(picture), audio.Gain.Value), Is.EqualTo((1d, 0.25d, 1d, 25f)));
+        }
+    }
+
+    [Test]
+    public void Unlocked_partner_keeps_other_deferred_changes_after_noop_flush([Values] bool lockPicture)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element locked = lockPicture ? picture : sound;
+        int initialLayer = picture.ZIndex.Value;
+        locked.IsLocked.Value = true;
+        string changed = Edit(MediaComposition, DemoTimes, Timing(2, 4))
+            .Replace("src=\"a.mp4\"", "src=\"b.mp4\"")
+            .Replace("data-track-index=\"1\"", "data-track-index=\"4\"")
+            .Replace("data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"3\" data-volume=\"0.25\"");
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        locked.IsLocked.Value = false;
+
+        if (lockPicture)
+        {
+            SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+            float gain = audio.Gain.Value;
+            audio.Gain.Value = 80;
+            audio.Gain.Value = gain;
+        }
+        else
+        {
+            SetOffset(picture, 4);
+            SetOffset(picture, 3);
+        }
+
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        Assert.That(OffsetOf(locked), Is.EqualTo(3));
+
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(locked), Is.EqualTo((2d, 4d)));
+        if (lockPicture)
+        {
+            SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+            Assert.That(Path.GetFileName(video.Source.Value!.Uri.LocalPath), Is.EqualTo("b.mp4"));
+            Assert.That(picture.ZIndex.Value, Is.GreaterThan(initialLayer));
+        }
+        else
+        {
+            SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+            Assert.That(Path.GetFileName(audio.Source.Value!.Uri.LocalPath), Is.EqualTo("b.mp4"));
+            Assert.That(audio.Gain.Value, Is.EqualTo(25f).Within(0.01));
+        }
+    }
+
+    [Test]
     public void Restoring_media_before_flush_keeps_the_locked_partner_after_reopen([Values] bool lockPicture)
     {
         HtmlCompositionSync sync = PlaceMedia();
