@@ -390,29 +390,40 @@ public sealed class ElementSplitSpeedTests
     private static SourceVideo BrushVideo(Element element)
         => ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>().Single();
 
-    [Test]
-    public void BrushEdits_PreserveSampledFramesAcrossLayouts()
+    [TestCase("fill")]
+    [TestCase("text")]
+    [TestCase("pen")]
+    [TestCase("text pen")]
+    [TestCase("inner group")]
+    [TestCase("group")]
+    [TestCase("decorator")]
+    [TestCase("nested")]
+    [TestCase("waveform")]
+    [TestCase("blend")]
+    [TestCase("shadow")]
+    [TestCase("map")]
+    [TestCase("stroke")]
+    public void BrushEdits_PreserveSampledFramesAcrossLayouts(string layout)
     {
         PutSceneInAProject();
-        string[] layouts = ["fill", "text", "pen", "text pen", "inner group", "group", "decorator", "nested",
-            "waveform", "blend", "shadow", "map", "stroke"];
         var rate = new Rational(8);
         var source = TrimTestMedia.CreateVideoSource(12);
-        for (int i = 0; i < layouts.Length * 2; i++)
+        for (int i = 0; i < 3; i++)
         {
-            string layout = layouts[i % layouts.Length];
             var start = MediaTime.FromSeconds(i % 2 * 2);
-            float speed = new[] { 100f, 50f, 200f }[i % 3];
+            float speed = new[] { 100f, 50f, 200f }[i];
             var offset = MediaTime.FromSeconds(i % 2 * 0.5);
             var video = new SourceVideo
             {
                 Source = { Value = source },
                 Speed = { Value = speed },
-                IsLoop = { Value = i % 4 == 1 },
+                IsLoop = { Value = i == 1 },
                 OffsetPosition = { Value = offset }
             };
             var element = AddElement(start, MediaTime.FromSeconds(2), Paint(layout, video));
-            int cut = new[] { 1, 15, 8 }[i % 3];
+            element.IsEnabled.Value = i != 1;
+            _harness.History.Commit();
+            int cut = new[] { 1, 15, 8 }[i];
             string label = $"{layout}, {start}, {speed}%, {offset}, loop={video.IsLoop.Value}, cut={cut}";
             var times = FramesFrom(start, 0, 16, rate);
             var before = times.Select(t => PlaybackPosition(video, t)).ToArray();
@@ -431,6 +442,23 @@ public sealed class ElementSplitSpeedTests
             Assert.That(times.Skip(cut + move).Select(t => PlaybackPosition(copy, t)), Is.EqualTo(before.Skip(cut + move)), label);
             _harness.History.Undo();
             _harness.History.Undo();
+            Assert.That(video.OffsetPosition.Value, Is.EqualTo(offset), label);
+
+            var direct = new SourceVideo
+            {
+                Source = { Value = source },
+                Speed = { Value = speed },
+                IsLoop = { Value = video.IsLoop.Value },
+                OffsetPosition = { Value = offset }
+            };
+            element.AddObject(direct);
+            _harness.History.Commit();
+            var slip = new ElementSlipService(_harness.History, decoders: _decoders);
+            Assert.That(slip.Slip(_harness.Scene, [element], MediaTime.FromSeconds(0.5)), Is.True, label);
+            Assert.That(times.Select(t => PlaybackPosition(video, t)), Is.EqualTo(times.Select(t => PlaybackPosition(direct, t))), label);
+            _harness.History.Undo();
+            Assert.That(video.OffsetPosition.Value, Is.EqualTo(offset), label);
+            Assert.That(direct.OffsetPosition.Value, Is.EqualTo(offset), label);
             _harness.Scene.Children.Remove(element);
         }
     }
@@ -460,6 +488,34 @@ public sealed class ElementSplitSpeedTests
         new ElementResizeService(_harness.History, config, _decoders).Resize(_harness.Scene,
             [new(element, MediaTime.Zero, MediaTime.FromSeconds(9), 0)]);
         Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+
+        var cut = MediaTime.FromSeconds(2);
+        var before = ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>()
+            .Select(stream => PlaybackPosition(stream, cut)).ToArray();
+        _service.Split(_harness.Scene, [element], cut);
+        var back = _harness.Scene.Children.Single(e => e != element);
+        var after = ElementStructureService.OwnedSplittables(back).OfType<SourceVideo>()
+            .Select(stream => PlaybackPosition(stream, cut)).ToArray();
+        Assert.That(after, Is.EqualTo(before));
+    }
+
+    [Test]
+    public void DisplacementMapSceneDepthSource_SkipsResizeBoundsButKeepsSplitInSync()
+    {
+        PutSceneInAProject();
+        var video = TrimTestMedia.CreateVideo(5, 200);
+        var map = new DisplacementMapEffect
+        {
+            MapSource = { Value = DisplacementMapSource.SceneDepth },
+            DisplacementMap = { Value = new DrawableBrush(video) }
+        };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape { FilterEffect = { Value = map } });
+        Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
+        var cut = MediaTime.FromSeconds(1);
+        var before = PlaybackPosition(video, cut);
+        _service.Split(_harness.Scene, [element], cut);
+        var back = _harness.Scene.Children.Single(e => e != element);
+        Assert.That(PlaybackPosition(BrushVideo(back), cut), Is.EqualTo(before));
     }
 
     [Test]
@@ -542,7 +598,12 @@ public sealed class ElementSplitSpeedTests
         var input = path[index];
         input.IsTimeAnchor.Value = true;
         Assert.That(ElementStructureService.OwnedSplittables(element), Does.Not.Contain(video));
-        Assert.That(SlippableMedia.Collect(element, _decoders), Is.Empty);
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(2));
+        var anchoredBack = _harness.Scene.Children.Single(e => e != element);
+        var anchoredBackShape = BackObject<RectShape>(anchoredBack);
+        var anchoredBackVideo = (SourceVideo)((DrawableBrush)((StrokeEffect)anchoredBackShape.FilterEffect.Value!).Pen.Value!.Brush.Value!).Drawable.Value!;
+        Assert.That(anchoredBackVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+        _harness.History.Undo();
         input.IsTimeAnchor.Value = false;
         input.IsEnabled.Value = false;
         Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
@@ -554,8 +615,9 @@ public sealed class ElementSplitSpeedTests
         Assert.That(PlaybackPosition(BrushVideo(_harness.Scene.Children.Single(e => e != element)), cut), Is.EqualTo(before));
     }
 
-    [Test]
-    public void BrushPresenter_SplitDoesNotEditAnotherElement()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void BrushPresenter_SplitDoesNotEditAnotherElement(bool useExpression)
     {
         PutSceneInAProject();
         var video = TrimTestMedia.CreateVideo(8);
@@ -563,7 +625,10 @@ public sealed class ElementSplitSpeedTests
         _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), zIndex: 1)
             .AddObject(new RectShape { Fill = { Value = brush } });
         var presenter = new BrushPresenter();
-        presenter.Target.Expression = Expression.CreateReference<Brush>(brush.Id.Value);
+        if (useExpression)
+            presenter.Target.Expression = Expression.CreateReference<Brush>(brush.Id.Value);
+        else
+            presenter.Target.Value = brush;
         var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape { Fill = { Value = presenter } });
         _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
         Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -572,7 +637,8 @@ public sealed class ElementSplitSpeedTests
     [Test]
     public void BrushPresenter_VisitsEachPathAndStopsAtCycles()
     {
-        var video = TrimTestMedia.CreateVideo(8);
+        PutSceneInAProject();
+        var video = TrimTestMedia.CreateVideo(8, 200);
         var brush = new DrawableBrush(video);
         var presenter = new BrushPresenter { Target = { Value = brush } };
         var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new RectShape
@@ -582,6 +648,23 @@ public sealed class ElementSplitSpeedTests
         });
         Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(2));
         Assert.That(BrushVideo(element), Is.SameAs(video));
+        Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.True);
+        var cut = MediaTime.FromSeconds(1);
+        var before = PlaybackPosition(video, cut);
+        _service.Split(_harness.Scene, [element], cut);
+        var back = _harness.Scene.Children.Single(e => e != element);
+        Assert.That(PlaybackPosition(BrushVideo(back), cut), Is.EqualTo(before));
+        _harness.History.Undo();
+
+        // A second path through a different controller clock still reports a conflict.
+        var controller = new DrawableTimeController { Speed = { Value = 50f } };
+        var uncontrolled = new RectShape { Fill = { Value = presenter } };
+        element.AddObject(controller);
+        element.AddObject(uncontrolled);
+        Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.False);
+        element.RemoveObject(uncontrolled);
+        element.RemoveObject(controller);
+
         presenter.Target.Value = presenter;
         Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(1));
     }

@@ -251,7 +251,7 @@ internal static partial class SlippableMedia
                 foreach (Node child in inputs) CollectNode(child);
             }
             foreach (var child in PaintInputs.Children(obj, _forResize))
-                if (!child.IsTimeAnchor.Value) CollectFrom(child, referenced: referenced, portalInput: portalInput);
+                CollectFrom(child, referenced: referenced, portalInput: portalInput);
 
             switch (obj)
             {

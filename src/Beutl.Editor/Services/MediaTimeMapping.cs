@@ -80,6 +80,21 @@ internal sealed partial class MediaTimeMapping
 
     public bool IsSupported => _timelineKnown && _sourceSupported && _speed.IsSupported && _controllers.All(c => c.IsSupported);
 
+    public bool HasSameClockPath(MediaTimeMapping other)
+    {
+        if (_controllers.Length != other._controllers.Length
+            || _sharesTargetClock != other._sharesTargetClock
+            || _clipToSourceRange != other._clipToSourceRange)
+            return false;
+        for (int i = 0; i < _controllers.Length; i++)
+        {
+            if (!ReferenceEquals(_controllers[i].Owner, other._controllers[i].Owner)
+                || !ReferenceEquals(_controllers[i].Target, other._controllers[i].Target))
+                return false;
+        }
+        return true;
+    }
+
     // A split continues whichever timeline plays and reads speed and controller expressions at the cut, so unlike other
     // edits it needs neither a length nor the stored values.
     public bool IsMappingSupported => _sourceSupported && _speed.IsMappingSupported && _controllers.All(c => c.IsMappingSupported);
@@ -352,6 +367,7 @@ internal sealed partial class MediaTimeMapping
         private readonly Clock _clock;
         private readonly Clock? _targetClock;
         private readonly DrawableTimeController _controller;
+        private readonly Drawable _target;
         private readonly bool _ignoreLoops;
         private SpeedMap _speed;
         private MediaTime _offset;
@@ -373,6 +389,8 @@ internal sealed partial class MediaTimeMapping
         public bool HasSharedClock => _clock.UsesPeerClock || _targetClock?.UsesPeerClock == true;
 
         public DrawableTimeController Owner => _controller;
+
+        public Drawable Target => _target;
 
         public bool CountsFrames => _frameRate > 0;
 
@@ -401,6 +419,7 @@ internal sealed partial class MediaTimeMapping
             _clock = new Clock(element, controller, timingPeers, timingRoles);
             _targetClock = new Clock(element, target, timingPeers, timingRoles);
             _controller = controller;
+            _target = target;
             _ignoreLoops = ignoreLoops;
             _speed = new SpeedMap(controller.Speed, 60, videoPlayback: true);
             _offset = controller.OffsetPosition.Value;

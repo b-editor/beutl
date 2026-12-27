@@ -402,7 +402,9 @@ internal sealed class ElementStructureService : IElementStructureService
         foreach (SlippableMedia.Target target in SlippableMedia.Collect(element, decoders, batch: batch, forSplit: true))
         {
             if (target.Offset.GetOwnerObject() is not ISplittable owner || !owned.Contains(owner)) continue;
-            if (!targets.TryAdd(owner, target))
+            if (!targets.TryGetValue(owner, out SlippableMedia.Target? existing))
+                targets.Add(owner, target);
+            else if (!existing.Mapping.HasSameClockPath(target.Mapping))
                 conflicts.Add(owner);
         }
 
