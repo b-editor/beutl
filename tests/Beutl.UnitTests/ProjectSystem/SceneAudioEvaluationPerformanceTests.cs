@@ -290,6 +290,101 @@ public class SceneAudioEvaluationPerformanceTests
         });
     }
 
+    // The shortcuts have to find what the evaluated graphs report, whatever effects follow each other.
+    [Test]
+    public void ComputePlaybackLatency_ForEveryPairOfEffects_MatchesTheEvaluatedGraph(
+        [Values(44100, 48000)] int sourceSampleRate, [Values] bool inGroup, [Values] bool besideALimiter,
+        [Values] bool forEmbeddedScene)
+    {
+        (string Name, Func<AudioEffect?> Create)[] effects =
+        [
+            ("none", () => null),
+            ("limiter 5 ms", () => new LimiterEffect { Lookahead = { Value = 5f } }),
+            ("limiter 0 ms", () => new LimiterEffect { Lookahead = { Value = 0f } }),
+            ("limiter off", () => new LimiterEffect { Lookahead = { Value = 5f }, IsEnabled = { Value = false } }),
+            ("limiter animated", CreateAnimatedLimiter),
+            ("vibrato", () => new VibratoEffect { Depth = { Value = 5f } }),
+            ("vibrato 0", () => new VibratoEffect { Depth = { Value = 0f } }),
+            ("resampling", () => new ResamplingEffect()),
+            ("time stretch", () => new TimeStretchEffect { Speed = { Value = 50f } }),
+            ("compressor", () => new CompressorEffect()),
+            ("delay", () => new DelayEffect()),
+            ("equalizer", () => new EqualizerEffect()),
+            ("fade", () => new FadeEffect()),
+            ("gate", () => new GateEffect()),
+            ("noise reduction", () => new NoiseReductionEffect()),
+            ("pitch shift", () => new PitchShiftEffect()),
+            ("ring modulator", () => new RingModulatorEffect()),
+            ("ducking", () => new DuckingEffect()),
+            ("group", () => new AudioEffectGroup { Children = { new LimiterEffect { Lookahead = { Value = 3f } }, new ResamplingEffect() } }),
+            ("custom", () => new FixedLatencyEffect(100)),
+        ];
+        string path = Path.Combine(_tempDir, "pairs.wav");
+        WriteSilentWav(path, sourceSampleRate, channels: 2, sampleCount: sourceSampleRate / 10);
+        var differences = new List<string>();
+        foreach ((string firstName, Func<AudioEffect?> createFirst) in effects)
+        {
+            foreach ((string secondName, Func<AudioEffect?> createSecond) in effects)
+            {
+                var chain = new AudioEffectGroup();
+                if (createFirst() is { } first)
+                    chain.Children.Add(first);
+                if (createSecond() is { } second)
+                    chain.Children.Add(second);
+                using var composer = CreateChainComposer(path, chain, inGroup, besideALimiter);
+                var range = new TimeRange(MediaTime.Zero, composer.Compositor.Scene.Duration.Value);
+
+                int latency = composer.Compositor.ComputePlaybackLatency(composer, range, range, forEmbeddedScene);
+                int evaluated = composer.GetPlaybackLatency(composer.Compositor.EvaluateAudio(range), forEmbeddedScene);
+                if (latency != evaluated)
+                    differences.Add($"{firstName} + {secondName}: {latency}, evaluated {evaluated}");
+            }
+        }
+
+        Assert.That(differences, Is.Empty);
+    }
+
+    private static LimiterEffect CreateAnimatedLimiter()
+    {
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 1f } });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 5f } });
+        var limiter = new LimiterEffect();
+        limiter.Lookahead.SetKeyFrameAnimation(animation);
+        return limiter;
+    }
+
+    // The chain plays beside a sound without effects. A limiter of 10 ms next to it makes an embedded scene align its
+    // sounds, but hides a shorter latency of the chain otherwise.
+    private static SceneComposer CreateChainComposer(string path, AudioEffect chain, bool inGroup, bool besideALimiter)
+    {
+        var scene = new Scene(32, 32, "pairs") { Duration = { Value = MediaTime.FromSeconds(1) } };
+        var range = new TimeRange(MediaTime.Zero, scene.Duration.Value);
+        AddSourceClip(scene, path, startSeconds: 0, lengthSeconds: 1, zIndex: 0, inGroup ? null : chain);
+        AddSourceClip(
+            scene, path, startSeconds: 0, lengthSeconds: 1, zIndex: 1,
+            besideALimiter ? new LimiterEffect { Lookahead = { Value = 10f } } : null);
+        if (inGroup)
+        {
+            var source = new SoundSource();
+            source.ReadFrom(new Uri(path));
+            var group = new SoundGroup { Effect = { Value = chain } };
+            group.Children.Add(new SourceSound { Source = { Value = source }, TimeRange = { Value = range } });
+            var element = new Element { Length = { Value = range.Duration }, ZIndex = { Value = 2 } };
+            element.Objects.Add(group);
+            scene.Children.Add(element);
+        }
+
+        return new SceneComposer(
+            scene,
+            new SceneRenderServices(TestFonts.Manager, TestMediaHelper.CreateRegistry()),
+            disableResourceShare: true,
+            forceOriginalSource: true)
+        {
+            SampleRate = SampleRate,
+        };
+    }
+
     [Test]
     public void ComputePlaybackLatency_EmbeddedGroupWithoutAFixedLatency_IsNotSkipped()
     {
