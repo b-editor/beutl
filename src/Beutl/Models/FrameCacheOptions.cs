@@ -17,8 +17,9 @@ public record FrameCacheOptions(
         {
             FrameCacheScale.Original => original,
             FrameCacheScale.Manual => Size ?? original,
-            FrameCacheScale.Half => PixelSize.FromSize(original.ToSize(0.5f), 1),
-            _ => PixelSize.FromSize(original.ToSize(0.5f), 0.5f)
+            FrameCacheScale.Half => PixelSize.FromSize(original.ToSize(1), 0.5f),
+            FrameCacheScale.Quarter => PixelSize.FromSize(original.ToSize(1), 0.25f),
+            _ => original
         };
     }
 
