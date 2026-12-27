@@ -499,6 +499,9 @@ public partial class RenderTarget : IDisposable
     private void ReadPixelsInto(Bitmap destination)
     {
         SKImageInfo readInfo = destination.SKBitmap.Info;
+        // Skia reads through a buffer as large as the picture, which Metal can keep until the pool ends. One operation
+        // may read many pictures, such as those of an onion skin.
+        using var pool = AutoreleasePool.Open();
         if (!_surface.Value!.ReadPixels(readInfo, destination.Data, destination.RowBytes, 0, 0))
         {
             // Readback failed; the destination still holds stale pixels. Throw rather than
