@@ -63,8 +63,8 @@ internal sealed partial class ExportPanelViewModel
         if (Purpose.Value == ExportPurpose.Gif)
         {
             VideoEncoderSettings video = controller.VideoSettings;
-            parts.Add($"{video.DestinationSize.Value.Width} × {video.DestinationSize.Value.Height}");
-            parts.Add($"{video.FrameRate.Value.ToDouble():0.##} fps");
+            parts.Add(ExportFormat.FrameSize(video.DestinationSize.Value));
+            parts.Add(ExportFormat.FrameRate(video.FrameRate.Value));
             parts.Add(ExportStrings.Colors256);
         }
         else
@@ -103,7 +103,7 @@ internal sealed partial class ExportPanelViewModel
         }
 
         parts.Add(rate);
-        parts.Add($"{audio.SampleRate.Value / 1000d:0.###} kHz");
+        parts.Add(ExportFormat.SampleRate(audio.SampleRate.Value));
         parts.Add(ExportFormat.Channels(audio.Channels.Value));
     }
 

@@ -34,12 +34,7 @@ public partial class MissingMediaView : UserControl
     {
         if (DataContext is not MissingMediaViewModel vm || sender is not Control { DataContext: MissingMediaFolderRowViewModel row }
             || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
-        var result = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = MissingMediaStrings.ChooseFolder,
-            AllowMultiple = false,
-        });
-        if (result.FirstOrDefault()?.TryGetLocalPath() is { } path)
+        if (await FolderPicker.PickAsync(storage, MissingMediaStrings.ChooseFolder) is { } path)
             await vm.SetSharedMediaFolderLocationAsync(row.Name, path);
     }
 
@@ -80,15 +75,11 @@ public partial class MissingMediaView : UserControl
             }
         }
 
-        IReadOnlyList<IStorageFolder> folders;
+        string? picked;
         try
         {
-            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, row.Name),
-                AllowMultiple = false,
-                SuggestedStartLocation = start,
-            });
+            picked = await FolderPicker.PickAsync(
+                storage, string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, row.Name), start);
         }
         catch (Exception ex)
         {
@@ -96,7 +87,7 @@ public partial class MissingMediaView : UserControl
             return;
         }
 
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked)
+        if (picked is null)
             return;
 
         string destination;

@@ -205,9 +205,7 @@ public partial class EditViewModel
             return;
         }
 
-        Rational rate = Player.GetFrameRate();
-        cache.DeleteAndUpdateBlocks(affectedRanges
-            .Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
+        DeleteCachedFrames(cache, affectedRanges);
 
         // While paused, the shown bitmap is cloned into PlayerViewModel and does not observe the
         // deletion above, so re-render when the playhead sits in a changed range.
@@ -274,12 +272,16 @@ public partial class EditViewModel
 
     void IFrameCacheInvalidator.Invalidate(TimeRange range)
     {
-        if (Player is { } player && FrameCacheManager.Value is { } cache)
+        if (Player is not null && FrameCacheManager.Value is { } cache)
         {
-            Rational rate = player.GetFrameRate();
-            cache.DeleteAndUpdateBlocks(WithTransitions([range])
-                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
+            DeleteCachedFrames(cache, WithTransitions([range]));
         }
+    }
+
+    private void DeleteCachedFrames(FrameCacheManager cache, IEnumerable<TimeRange> ranges)
+    {
+        Rational rate = Player.GetFrameRate();
+        cache.DeleteAndUpdateBlocks(ranges.Select(range => FrameCacheRanges.ToFrameRange(range, rate)));
     }
 
     private void OnChangeOperations(IList<ChangeOperation> list)
@@ -300,9 +302,7 @@ public partial class EditViewModel
         if (affectedRanges.Count > 0)
         {
             // The queued preview must neither read the old frame nor lose its new one to a late invalidation.
-            Rational rate = Player.GetFrameRate();
-            FrameCacheManager.Value.DeleteAndUpdateBlocks(affectedRanges
-                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
+            DeleteCachedFrames(FrameCacheManager.Value, affectedRanges);
 
             // The edit asks for a render only where the edited element itself shows.
             if (Player.IsEditAffectingPreview(followerRanges))
@@ -410,7 +410,7 @@ public partial class EditViewModel
 
         if (operation is ICollectionChangeOperation collectionOp)
         {
-            if (IsMarkerListChange(collectionOp))
+            if (IsSceneListChange(collectionOp, nameof(Scene.Markers)))
             {
                 if (((Scene)collectionOp.Object).TimingAffectsRender)
                 {
@@ -420,7 +420,7 @@ public partial class EditViewModel
                 yield break;
             }
 
-            if (IsInputListChange(collectionOp)
+            if (IsSceneListChange(collectionOp, nameof(Scene.Inputs))
                 || FindSceneInputFromObject(collectionOp.Object) is not null
                 || collectionOp.Items.Any(item => item is CoreObject coreObj && FindSceneInputFromObject(coreObj) is not null))
             {
@@ -448,16 +448,12 @@ public partial class EditViewModel
         => Scene.Children.Aggregate(
             new TimeRange(Scene.Start.Value, Scene.Duration.Value), (range, element) => range.Union(element.Range));
 
-    private static bool IsMarkerListChange(ICollectionChangeOperation operation)
+    private static bool IsSceneListChange(ICollectionChangeOperation operation, string listName)
         => operation.Object is Scene
-           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Markers);
-
-    private static bool IsInputListChange(ICollectionChangeOperation operation)
-        => operation.Object is Scene
-           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == nameof(Scene.Inputs);
+           && PropertyPathHelper.GetPropertyNameFromPath(operation.PropertyPath) == listName;
 
     private static SceneInput? FindSceneInputFromObject(object obj)
-        => (obj as IHierarchical)?.EnumerateAncestors<SceneInput>().FirstOrDefault();
+        => (obj as IHierarchical)?.FindHierarchicalParent<SceneInput>(includeSelf: true);
 
     private TimeRange? GetAffectedTimeRangeFromUpdateOperation(IUpdatePropertyValueOperation updateOp)
     {

@@ -193,13 +193,6 @@ public sealed partial class EditorSettingsPage : UserControl
             ? await storage.TryGetFolderFromPathAsync(suggestedStartLocation!)
             : null;
 
-        IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions
-            {
-                Title = title,
-                AllowMultiple = false,
-                SuggestedStartLocation = start,
-            });
-        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        return await FolderPicker.PickAsync(storage, title, start);
     }
 }

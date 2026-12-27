@@ -163,7 +163,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
 
-        <Style Selector="ItemsControl.fields">
+        <Style Selector="ItemsControl.fields, ItemsControl.rows">
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
                     <StackPanel Spacing="8" />
@@ -357,13 +357,9 @@
                                             IsVisible="{Binding HasPresets.Value}" />
 
                             <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          Classes="rows"
                                           IsVisible="{Binding !!Notices.Count}"
                                           ItemsSource="{Binding Notices}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="8" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ExportNoticeViewModel">
                                         <Grid Margin="7,0,11,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -457,12 +453,7 @@
                                     </Button>
                                 </Border>
 
-                                <ItemsControl Classes="choices" ItemsSource="{Binding Choices}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="8" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
+                                <ItemsControl Classes="choices rows" ItemsSource="{Binding Choices}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ExportChoiceViewModel">
                                             <StackPanel Spacing="8">
@@ -717,24 +708,14 @@
                                     IsVisible="{Binding IsQueueTab.Value}"
                                     Spacing="8">
                             <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          Classes="rows"
                                           IsVisible="{Binding HasActiveJobs.Value}"
                                           ItemTemplate="{StaticResource JobTemplate}"
-                                          ItemsSource="{Binding ActiveJobs}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="8" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                                          ItemsSource="{Binding ActiveJobs}" />
                             <TextBlock Classes="title"
                                        IsVisible="{Binding HasOthers.Value}"
                                        Text="{x:Static lang:ExportStrings.Others}" />
-                            <ItemsControl IsVisible="{Binding HasOthers.Value}" ItemsSource="{Binding Others}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="8" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
+                            <ItemsControl Classes="rows" IsVisible="{Binding HasOthers.Value}" ItemsSource="{Binding Others}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="output:RunningOutputViewModel">
                                         <Border MinHeight="52"
@@ -782,15 +763,10 @@
                                        IsVisible="{Binding HasPastJobs.Value}"
                                        Text="{x:Static lang:ExportStrings.History}" />
                             <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+                                          Classes="rows"
                                           IsVisible="{Binding HasPastJobs.Value}"
                                           ItemTemplate="{StaticResource JobTemplate}"
-                                          ItemsSource="{Binding PastJobs}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="8" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                                          ItemsSource="{Binding PastJobs}" />
                             <StackPanel Margin="20,56"
                                         IsVisible="{Binding IsQueueEmpty.Value}"
                                         Spacing="8">

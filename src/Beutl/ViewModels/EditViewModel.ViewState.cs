@@ -219,7 +219,7 @@ public partial class EditViewModel
         }
         else if (Scene.TimingAffectsRender && FrameCacheManager.Value is { IsDisposed: false } cache)
         {
-            cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(InputRange(), Player.GetFrameRate())]);
+            DeleteCachedFrames(cache, [InputRange()]);
             Player.QueuePreviewRender();
         }
     }

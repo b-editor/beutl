@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels.Export;
@@ -120,11 +121,8 @@ internal sealed partial class ExportPanelView : UserControl
 
         try
         {
-            IReadOnlyList<IStorageFolder> folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                SuggestedStartLocation = await window.StorageProvider.TryGetFolderFromPathAsync(start),
-            });
-            return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+            IStorageFolder? startFolder = await window.StorageProvider.TryGetFolderFromPathAsync(start);
+            return await FolderPicker.PickAsync(window.StorageProvider, title: null, startFolder);
         }
         catch (Exception ex)
         {

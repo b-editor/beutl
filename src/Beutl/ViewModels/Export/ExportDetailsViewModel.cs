@@ -113,7 +113,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
 
     private static ExportTextFieldViewModel FrameSize(VideoEncoderSettings video) => new(
         ExportStrings.FrameSize, null, null,
-        () => $"{video.DestinationSize.Value.Width} × {video.DestinationSize.Value.Height}",
+        () => ExportFormat.FrameSize(video.DestinationSize.Value),
         text =>
         {
             if (ExportFieldText.TryReadSize(text, out PixelSize size)) video.DestinationSize.Value = size;
@@ -121,11 +121,11 @@ internal sealed class ExportDetailsViewModel : IDisposable
 
     private ExportListFieldViewModel FrameRate(VideoEncoderSettings video) => new(
         ExportStrings.FrameRate, Strings.FrameRate_Tip, () => video.FrameRate.Value, value => video.FrameRate.Value = (Rational)value,
-        current => List(current, _scene.GetFrameRate(), s_frameRates, rate => $"{rate.ToDouble():0.##} fps"), () => video.IsUsed(video.FrameRate));
+        current => List(current, _scene.GetFrameRate(), s_frameRates, ExportFormat.FrameRate), () => video.IsUsed(video.FrameRate));
 
     private ExportListFieldViewModel SampleRate(AudioEncoderSettings audio) => new(
         ExportStrings.SampleRate, Strings.SampleRate_Tip, () => audio.SampleRate.Value, value => audio.SampleRate.Value = (int)value,
-        current => List(current, _scene.GetSampleRate(), s_sampleRates, rate => $"{rate / 1000d:0.###} kHz"), () => audio.IsUsed(audio.SampleRate));
+        current => List(current, _scene.GetSampleRate(), s_sampleRates, ExportFormat.SampleRate), () => audio.IsUsed(audio.SampleRate));
 
     private static ExportListFieldViewModel Color(VideoEncoderSettings video)
     {
