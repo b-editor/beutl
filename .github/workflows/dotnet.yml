@@ -764,6 +764,7 @@ jobs:
           path: |
             TestResults/macos-fonts/
             TestResults/macos-hdr/
+            TestResults/macos-memory/
             TestResults/macos-sleep/
             TestResults/macos-avfoundation/
           if-no-files-found: ignore
