@@ -2,27 +2,32 @@
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
-using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
-// What the element panel shows of one object: its properties as fields, in sections. The first section holds what the
+// What a property panel shows of one object: its properties as fields, in sections. The first section holds what the
 // object is about, then come the groups its properties name, and last where it is, how it looks and its effects.
 internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorContextVisitor, IDisposable
 {
-    private readonly EngineObjectPropertyViewModel _owner;
     private readonly List<IPropertyEditorContext> _contexts = [];
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
     private readonly Element? _element;
+    private IServiceProvider _services;
     private bool _isDisposed;
 
-    public ObjectFieldsViewModel(EngineObjectPropertyViewModel owner)
+    public ObjectFieldsViewModel(EngineObjectPropertyViewModel owner) : this(owner.Model, owner)
     {
-        _owner = owner;
+        Owner = owner;
+    }
+
+    public ObjectFieldsViewModel(ICoreObject target, IServiceProvider services)
+    {
+        Target = target;
+        _services = services;
         CoreObjectPropertyEditorBuilder.CreateContexts(
-            [.. PropertyAdapterFactory.CreateAdapters(owner.Model)],
+            PropertiesEditorViewModel.CreateAdapters(target),
             this.GetRequiredService<Beutl.Api.Services.ExtensionProvider>(),
             context =>
             {
@@ -39,7 +44,10 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         UpdateSections();
     }
 
-    public EngineObjectPropertyViewModel Owner => _owner;
+    public ICoreObject Target { get; }
+
+    // The object in the element panel, or null for one that is shown elsewhere.
+    public EngineObjectPropertyViewModel? Owner { get; }
 
     public CoreList<PropertySectionViewModel> Sections { get; } = [];
 
@@ -48,13 +56,23 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
 
     // The field or row that shows target's propertyName, or null when the panel has none for it.
     public IPropertyEditorContext? Find(CoreObject target, string? propertyName)
-        => ReferenceEquals(target, _owner.Model) && propertyName is null
+        => ReferenceEquals(target, Target) && propertyName is null
             ? null
             : Sections.Select(section => section.Find(target, propertyName)).FirstOrDefault(found => found is not null);
 
+    // Lets the editors take their services from there, from now on.
+    public void TakeServicesFrom(IServiceProvider services)
+    {
+        _services = services;
+        foreach (IPropertyEditorContext context in _contexts)
+            context.Accept(this);
+        foreach (PlacementSectionViewModel placement in _sections.OfType<PlacementSectionViewModel>())
+            placement.TakeServices();
+    }
+
     // The editors nested in the fields are shown as fields too, so they ask for the surface.
     public object? GetService(Type serviceType)
-        => serviceType == typeof(PropertyEditorSurface) ? PropertyEditorSurface.Field : _owner.GetService(serviceType);
+        => serviceType == typeof(PropertyEditorSurface) ? PropertyEditorSurface.Field : _services.GetService(serviceType);
 
     public void Visit(IPropertyEditorContext context)
     {
@@ -80,7 +98,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     }
 
     private bool IsOwnInput(IProperty property)
-        => _owner.Model is IFlowInputOperator input && FlowInputDiagnostics.IsOwnInput(input, property);
+        => Target is IFlowInputOperator input && FlowInputDiagnostics.IsOwnInput(input, property);
 
     // The elements in a group are what its object works on. A property for the same in the object itself has a field only
     // while it holds something, as older projects and agents leave it.

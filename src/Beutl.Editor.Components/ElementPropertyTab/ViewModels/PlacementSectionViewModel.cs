@@ -91,6 +91,14 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         UpdateFields();
     }
 
+    // Lets the fields take their services again, once those of the transform's editor come from elsewhere.
+    public void TakeServices()
+    {
+        _translate.TakeServices();
+        _scale.TakeServices();
+        _rotation.TakeServices();
+    }
+
     public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
 
     public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY));
@@ -245,6 +253,15 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
                 ? null
                 : Editors.OfType<PropertyEditorViewModel>().FirstOrDefault(editor => editor.EngineProperties.Contains(property));
 
+        public void TakeServices()
+        {
+            if (Target is null) return;
+
+            IPropertyEditorContextVisitor services = ServicesFor(Target);
+            foreach (IPropertyEditorContext editor in Editors)
+                editor.Accept(services);
+        }
+
         // Once no field shows them any more.
         public void DisposeReplaced()
         {
@@ -299,20 +316,21 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             }
         }
 
+        // A transform that belongs to another element is locked with that one.
+        private IPropertyEditorContextVisitor ServicesFor(T target)
+            => section._followed is null ? new ChildVisitor(section.Transform) : new LinkedEditorServices(section.Transform, target);
+
         private List<IPropertyEditorContext> CreateEditors(T target)
         {
             var editors = new List<IPropertyEditorContext>();
-            // A transform that belongs to another element is locked with that one.
-            IPropertyEditorContextVisitor visitor = section._followed is null
-                ? new ChildVisitor(section.Transform)
-                : new LinkedEditorServices(section.Transform, target);
+            IPropertyEditorContextVisitor services = ServicesFor(target);
             CoreObjectPropertyEditorBuilder.CreateContexts(
                 [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
                 section._extensionProvider,
                 editor =>
                 {
                     editors.Add(editor);
-                    editor.Accept(visitor);
+                    editor.Accept(services);
                 },
                 PropertyEditorSurface.Field);
             return editors;

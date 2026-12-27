@@ -164,7 +164,7 @@ public sealed partial class ElementPanelTests
         panel.Elements[0].AddObject(new RectShape());
         panel.Tab.MultipleElements.Value!.Refresh();
         HeadlessTestHelpers.Render(4);
-        Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => ((Control)view.Content!).IsEffectivelyVisible), Is.EqualTo(1));
+        Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => view.IsEffectivelyVisible), Is.EqualTo(1));
 
         static string FilePath(string name) => Path.Combine(Path.GetTempPath(), name);
     }

@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Beutl.Controls;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.HistoryTab.ViewModels;
 using Beutl.Editor.Components.HistoryTab.Views;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
@@ -60,25 +61,32 @@ public class ObjectPropertyToolBarTests
             HeadlessTestHelpers.Render();
             ToolTabBar bar = view.FindControl<ToolTabBar>("ToolBar")!;
             Button back = view.FindControl<Button>("BackButton")!;
-            ItemsControl properties = view.FindControl<ItemsControl>("PropertyList")!;
+            var title = view.FindControl<Avalonia.Controls.TextBlock>("title")!;
+            ObjectFieldsView fields = view.FindControl<ObjectFieldsView>("fields")!;
+            ItemsControl sections = fields.FindControl<ItemsControl>("sections")!;
             Assert.That(back.IsEffectivelyEnabled, Is.False);
-            Assert.That(properties.Items, Is.Empty);
+            Assert.That(title.Text, Is.Empty);
+            Assert.That(sections.Items, Is.Empty);
             CheckBar();
 
             selection.Select(first);
             HeadlessTestHelpers.Render();
             Assert.That(model.ChildContext.Value!.Target, Is.SameAs(first));
             Assert.That(back.IsEffectivelyEnabled, Is.True);
-            Assert.That(properties.Items, Is.Not.Empty);
-            Assert.That(properties.DataContext, Is.SameAs(model.ChildContext.Value));
+            Assert.That(title.Text, Is.EqualTo(GraphicsStrings.RectShape));
+            Assert.That(sections.Items, Is.Not.Empty);
+            Assert.That(fields.DataContext, Is.SameAs(model.ChildContext.Value));
             CheckBar();
 
             selection.Select(second);
             HeadlessTestHelpers.Render();
             Assert.That(model.ChildContext.Value!.Target, Is.SameAs(second));
+            Assert.That(title.Text, Is.EqualTo(GraphicsStrings.EllipseShape));
+            second.Name.Value = "Sun";
+            Assert.That(title.Text, Is.EqualTo("Sun"));
             HeadlessTestHelpers.Click(back);
             Assert.That(model.ChildContext.Value!.Target, Is.SameAs(first));
-            Assert.That(properties.DataContext, Is.SameAs(model.ChildContext.Value));
+            Assert.That(fields.DataContext, Is.SameAs(model.ChildContext.Value));
 
             Assert.That(back.Focus(), Is.True);
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
@@ -86,7 +94,7 @@ public class ObjectPropertyToolBarTests
             HeadlessTestHelpers.Render();
             Assert.That(model.ChildContext.Value, Is.Null);
             Assert.That(back.IsEffectivelyEnabled, Is.False);
-            Assert.That(properties.Items, Is.Empty);
+            Assert.That(sections.Items, Is.Empty);
             CheckBar();
 
             void CheckBar()
@@ -98,7 +106,7 @@ public class ObjectPropertyToolBarTests
                     Assert.That(back.Command, Is.Not.Null);
                     Assert.That(ToolTip.GetTip(back), Is.EqualTo(Strings.Back));
                     Assert.That(AutomationProperties.GetName(back), Is.EqualTo(Strings.Back));
-                    Assert.That(properties.TranslatePoint(default, view)!.Value.Y,
+                    Assert.That(sections.TranslatePoint(default, view)!.Value.Y,
                         Is.GreaterThanOrEqualTo(bar.TranslatePoint(default, view)!.Value.Y + bar.Bounds.Height));
                 });
             }

@@ -30,34 +30,13 @@
             <Setter Property="Margin" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
-        <!--  Above the first section is the time line, or the heading of the object, which divide enough.  -->
+        <!--  Above the first section is the time line, the heading of the object, or the bar of the tab, which divide enough.  -->
         <Style Selector="ItemsControl#sections > ContentPresenter:nth-child(1) > Border.section">
             <Setter Property="Padding" Value="8,5,8,8" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
     </UserControl.Styles>
-    <StackPanel x:Name="root" IsVisible="{Binding Owner.IsInPanel.Value}">
-        <!--  The objects of an element are told apart once there are several. Each can be turned off alone.  -->
-        <Border Padding="8,0"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                Classes="objectHeading"
-                Classes.first="{Binding Owner.IsFirstInPanel.Value}"
-                IsVisible="{Binding Owner.HasSiblings.Value}">
-            <Grid Height="32">
-                <TextBlock Margin="0,0,38,0"
-                           VerticalAlignment="Center"
-                           Text="{Binding Owner.DisplayName}"
-                           TextTrimming="CharacterEllipsis" />
-                <ToggleButton Margin="0,0,6,0"
-                              Padding="0"
-                              HorizontalAlignment="Right"
-                              Classes="size-24x24"
-                              FontSize="16"
-                              IsChecked="{Binding Owner.IsEnabled.Value}"
-                              IsEnabled="{Binding Owner.CanToggleEnabled.Value}"
-                              Theme="{StaticResource VisibilityToggleButtonStyle}" />
-            </Grid>
-        </Border>
+    <StackPanel x:Name="root">
         <ItemsControl x:Name="sections" ItemsSource="{Binding Sections}">
             <ItemsControl.DataTemplates>
                 <DataTemplate x:DataType="viewModel:FieldsSectionViewModel">
