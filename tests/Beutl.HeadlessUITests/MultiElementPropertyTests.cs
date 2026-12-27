@@ -1579,6 +1579,26 @@ public class MultiElementPropertyTests
             .OfType<PropertyEditorViewModel>()
             .First(editor => editor.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property)));
 
+    // An editor says what it edits in the other elements for as long as it is there.
+    [Test]
+    public void CounterpartsOfAnObjectCountUntilTheyAreDisposed()
+    {
+        var shape = new RectShape();
+        var held = new RectShape();
+        var given = new RectShape();
+        var other = new Element { Objects = { held } };
+        var correspondence = new MultiElementCorrespondence(new Element { Objects = { shape } });
+        Assert.That(correspondence.Find(shape, other), Is.SameAs(held));
+
+        IDisposable first = correspondence.SetCounterparts(shape, _ => null);
+        IDisposable second = correspondence.SetCounterparts(shape, _ => given);
+        first.Dispose();
+        Assert.That((correspondence.Find(shape, other), correspondence.FindHeld(shape, other)), Is.EqualTo((given, held)));
+
+        second.Dispose();
+        Assert.That(correspondence.Find(shape, other), Is.SameAs(held));
+    }
+
     [Test]
     public void CopyValue_clones_a_spring_easing_so_replicated_elements_do_not_share_it()
     {

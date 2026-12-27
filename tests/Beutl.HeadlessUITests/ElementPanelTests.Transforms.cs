@@ -99,13 +99,17 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    // One that has none takes one with the edit, beside the other transforms that it has.
+    // One that has none, or only one that is off, takes one with the edit, beside the other transforms that it has.
     [AvaloniaTest]
     [TestCase("none", "none")]
     [TestCase("translate", "none")]
     [TestCase("none", "translate")]
     [TestCase("skew", "translate")]
     [TestCase("none", "skew")]
+    [TestCase("translate alone", "skew")]
+    [TestCase("skew", "translate alone")]
+    [TestCase("translate", "translate off")]
+    [TestCase("translate off", "translate alone")]
     public async Task A_transform_that_an_element_lacks_joins_it_when_several_are_edited(string first, string second)
     {
         TransformEffect[] effects = [Moved(first), Moved(second)];
@@ -116,18 +120,23 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(fields, Has.Length.EqualTo(4));
-            Assert.That(((PropertyEditorViewModel)fields[0]).ValueDifference.Value, (first is "translate") == (second is "translate") ? Is.Null : Is.Not.Null);
+            Assert.That(((PropertyEditorViewModel)fields[0]).ValueDifference.Value, StartOf(first) == StartOf(second) ? Is.Null : Is.Not.Null);
             Assert.That(((PropertyEditorViewModel)fields[1]).ValueDifference.Value, Is.Null);
             Assert.That(panel.History.HasPendingOperations, Is.False);
         });
+
+        panel.Type(((Drawable)panel.Object).Opacity, "50");
+        Assert.That(panel.Object, Is.SameAs(shown), "An edit of something else makes no new fields.");
 
         int steps = panel.History.UndoCount;
         panel.Type((PropertyEditorViewModel)fields[1], "40");
         Assert.Multiple(() =>
         {
-            Assert.That(effects.Select(Position), Is.EqualTo(new[] { first, second }.Select(kind => (kind is "translate" ? 10f : 0f, 40f))));
+            Assert.That(effects.Select(Position), Is.EqualTo(new[] { first, second }.Select(kind => (StartOf(kind), 40f))));
             Assert.That(effects.Select(effect => Items(effect.Transform).OfType<SkewTransform>().Count()),
                 Is.EqualTo(new[] { first, second }.Select(kind => kind is "skew" ? 1 : 0)));
+            Assert.That(effects.Select(effect => Items(effect.Transform).OfType<TranslateTransform>().Where(item => !item.IsEnabled.Value).Select(item => item.Y.Value)),
+                Is.EqualTo(new[] { first, second }.Select(kind => kind is "translate off" ? new[] { 0f } : [])));
             Assert.That(effects.SelectMany(effect => Items(effect.Transform)).Select(item => item.Id.Value), Is.Unique);
             Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
             Assert.That(panel.Object, Is.SameAs(shown), "The panel goes on with what it shows.");
@@ -141,8 +150,32 @@ public sealed partial class ElementPanelTests
         panel.History.Undo();
         Assert.That(effects.Select(effect => effect.Transform.Value?.GetType()), Is.EqualTo(new[] { first, second }.Select(kind => Moved(kind).Transform.Value?.GetType())));
 
+        static float StartOf(string kind) => kind is "translate" or "translate alone" ? 10 : 0;
+
         static (float, float) Position(TransformEffect effect)
-            => Items(effect.Transform).OfType<TranslateTransform>().Select(item => (item.X.Value, item.Y.Value)).Single();
+            => Items(effect.Transform).OfType<TranslateTransform>().Where(item => item.IsEnabled.Value).Select(item => (item.X.Value, item.Y.Value)).Single();
+    }
+
+    // The fields go on to another transform once theirs is off, but its row still edits the same one in each element.
+    [AvaloniaTest]
+    public async Task A_transform_of_several_elements_is_turned_off_and_on_again_in_its_row()
+    {
+        TransformEffect[] effects = [Create(1), Create(2)];
+        using Panel_ panel = await Panel_.OpenAsync(() => With(effects[0]), () => With(effects[1]));
+        ObjectRowList rows = OpenEffect(panel).GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRowList>().First();
+        foreach (bool isOn in new[] { false, true })
+        {
+            HeadlessTestHelpers.Click(rows.GetVisualDescendants().OfType<ObjectRow>().First().FindControl<ToggleButton>("visibilityButton")!);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(
+                effects.Select(effect => string.Join(", ", Items(effect.Transform).Select(item => $"{item.GetType().Name} {item.IsEnabled.Value}"))),
+                Is.All.EqualTo($"TranslateTransform {isOn}, SkewTransform True"));
+        }
+
+        Assert.That(effects.Select(effect => ((TranslateTransform)Items(effect.Transform)[0]).Y.Value), Is.EqualTo(new[] { 1f, 2f }));
+
+        static TransformEffect Create(float y)
+            => new() { Transform = { Value = new TransformGroup { Children = { new TranslateTransform(10, y), new SkewTransform(12, 0) } } } };
     }
 
     // A drag shows its values on the way, and each element takes the transform with the first of them.
@@ -305,6 +338,8 @@ public sealed partial class ElementPanelTests
             Value = kind switch
             {
                 "translate" => new TransformGroup { Children = { new TranslateTransform(10, 0) } },
+                "translate alone" => new TranslateTransform(10, 0),
+                "translate off" => new TransformGroup { Children = { new TranslateTransform(3, 0) { IsEnabled = { Value = false } } } },
                 "skew" => new SkewTransform(12, 0),
                 _ => null,
             },
