@@ -185,6 +185,11 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                 OnRemoveFromLibrary?.Invoke(this);
             }
         }
+        catch (AuthenticationRequiredException e)
+        {
+            // The handler logs it. An ended sign-in is no error of the command.
+            await e.Handle(_handler.Notifications);
+        }
         catch (Exception e)
         {
             activity?.SetStatus(ActivityStatusCode.Error);

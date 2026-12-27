@@ -1,4 +1,5 @@
 ﻿using Beutl.Api;
+using Beutl.Api.Services;
 using Beutl.Api.Services.KeyProtection;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
@@ -80,6 +81,13 @@ public sealed class AuthenticationTask : StartupTask
             // An API, OAuth refresh transport, or timeout error leaves the user signed out without
             // surfacing an error toast; a rejected sign-in has raised SignInRejected by now.
             logger.LogWarning(ex, "An error occurred during authentication");
+            return;
+        }
+
+        if (ex is AuthenticationRequiredException)
+        {
+            // The handler logs it. The sign-in ended meanwhile, which is no error of this task.
+            await ex.Handle(notifications);
             return;
         }
 
