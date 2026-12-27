@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Reactive.Disposables;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -347,6 +348,218 @@ public sealed class AgentTabUsageLimitTests
         Assert.That(workspace.Runtime.GetUsageLimits(AgentProviderDescriptor.Codex.Id), Is.Null);
     }
 
+    [AvaloniaTest]
+    public async Task AMessageScheduledInAThreadThatNeverRanHoldsOneLeaseWithoutRunning()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages.Single().SendAt, Is.EqualTo(resetsAt));
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+            Assert.That(workspace.ThreadSessions.ForProject(workspace.ProjectPath).RunningCount, Is.Zero);
+            Assert.That(workspace.Submissions, Is.Empty, "The thread never ran.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task AWaitingMessageKeepsItsLeaseWhenTheUserOpensANewThread()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Guid waiting = model.SelectedThread!.Id;
+        AgentProjectThreadSessions project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+
+        await model.NewThreadAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.Find(waiting), Is.Not.Null, "Its controller stays for the message it waits with.");
+            Assert.That(project.HasScheduledMessages, Is.True);
+            Assert.That(model.QueuedMessages, Is.Empty, "No tab shows the waiting thread.");
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WaitingMessagesKeepOneLeaseUntilTheLastIsRemoved(bool inTwoThreads)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        LeaseCounter leases = TrackLeases(workspace);
+        AgentProjectThreadSessions project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        AgentThreadController first = project.GetOrCreate(workspace, Guid.NewGuid());
+        AgentThreadController second = inTwoThreads ? project.GetOrCreate(workspace, Guid.NewGuid()) : first;
+        AgentQueuedMessage firstMessage = Waiting(workspace, resetsAt);
+        AgentQueuedMessage secondMessage = Waiting(workspace, resetsAt);
+        await first.SubmitAsync(firstMessage);
+        await second.SubmitAsync(secondMessage);
+        Assert.Multiple(() =>
+        {
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+            Assert.That(project.RunningCount, Is.Zero);
+        });
+
+        Assert.That(first.RemoveQueuedMessage(firstMessage), Is.True);
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)), "The other message still waits.");
+
+        Assert.That(second.RemoveQueuedMessage(secondMessage), Is.True);
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)), "The last message ended the lease.");
+    }
+
+    [AvaloniaTest]
+    public async Task ADueMessageBecomesATurnWithoutEndingAndBeginningTheLease()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)), "The waiting message holds the lease.");
+        var message = model.QueuedMessages.Single();
+        var turnStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (_, ct) =>
+        {
+            turnStarted.TrySetResult();
+            await release.Task.WaitAsync(ct);
+        };
+
+        message.SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        model.Controller!.SendScheduled();
+        await turnStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.IsRunning, Is.True);
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)), "The lease passes from the schedule to the turn.");
+            Assert.That(workspace.ThreadSessions.ForProject(workspace.ProjectPath).RunningCount, Is.EqualTo(1));
+        });
+
+        release.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+        Assert.Multiple(() =>
+        {
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)), "The turn ended the one lease.");
+            Assert.That(workspace.Submissions.Single().Prompt, Is.EqualTo("Tighten the ending"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task SendingAWaitingMessageNowEndsTheLeaseAfterItsTurn()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+
+        await model.PromoteQueuedMessageAsync(model.QueuedMessages.Single());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages, Is.Empty);
+            Assert.That(workspace.Submissions.Single().Prompt, Is.EqualTo("Tighten the ending"));
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)), "The one lease became the turn.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task AQueuedMessageWithoutATimeHoldsNoLeaseOnceItsTurnIsStopped()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        LeaseCounter leases = TrackLeases(workspace);
+        workspace.Bridge.Script = async (_, ct) => await Task.Delay(Timeout.Infinite, ct);
+        model.Prompt = "Render the intro.";
+        Task run = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+
+        model.Prompt = "Add a title.";
+        await model.SendAsync();
+        var queued = model.QueuedMessages.Single();
+        Assert.That((queued.SendAt, leases.Held, leases.Begun), Is.EqualTo(((DateTimeOffset?)null, 1, 1)));
+
+        await model.StopAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages, Does.Contain(queued));
+            Assert.That(queued.SendAt, Is.Null);
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)), "A message waiting for the user holds no lease.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task StopTurnsOfProjectsNotLoadedEndsTheLeaseOfAWaitingMessage()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages.Single().SendAt, Is.Null, "The message stays for the user.");
+            Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task DisposingTheThreadSessionsEndsTheLeaseOfAWaitingMessage()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        LeaseCounter leases = TrackLeases(workspace);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+
+        await workspace.ThreadSessions.DisposeAsync();
+
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
+    }
+
     // The turn of the last message of a run reports these limits.
     private static async Task RunAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model, AgentUsageLimit[] limits)
     {
@@ -367,6 +580,35 @@ public sealed class AgentTabUsageLimitTests
                 [new(100, Hours5, resetsAt, IsReached: true), new(48, Week, resetsAt.AddDays(3))]));
             return new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "You've hit your usage limit.", AgentDiagnosticKind.RateLimited);
         };
+
+    private static AgentQueuedMessage Waiting(AgentTabTestWorkspace workspace, DateTimeOffset sendAt)
+        => new(workspace.Editor, AgentProviderDescriptor.Codex, "Later", includeSceneContext: false, [], [], null)
+        {
+            SendAt = sendAt
+        };
+
+    private static LeaseCounter TrackLeases(AgentTabTestWorkspace workspace)
+    {
+        var leases = new LeaseCounter();
+        workspace.ThreadSessions.BeginProjectActivity = _ => leases.Begin();
+        return leases;
+    }
+
+    private sealed class LeaseCounter
+    {
+        private int _held;
+        private int _begun;
+
+        public int Held => Volatile.Read(ref _held);
+        public int Begun => Volatile.Read(ref _begun);
+
+        public IDisposable Begin()
+        {
+            Interlocked.Increment(ref _begun);
+            Interlocked.Increment(ref _held);
+            return Disposable.Create(() => Interlocked.Decrement(ref _held));
+        }
+    }
 
     private static T? Visible<T>(Control root, string name) where T : Control
         => root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name && control.IsEffectivelyVisible);

@@ -1,5 +1,7 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Agents;
 using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -270,6 +272,50 @@ public sealed class ProjectIdleUnloaderTests
         }
         finally
         {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // A message waiting for a usage limit to reset keeps its background project loaded, so the idle unload does not
+    // cancel its time (#6235).
+    [AvaloniaTest]
+    public async Task A_scheduled_agent_message_keeps_its_background_project_loaded_until_it_is_removed()
+    {
+        await TestReset.ResetShellAsync();
+        Guid threadId = Guid.NewGuid();
+        AgentProjectThreadSessions? project = null;
+        try
+        {
+            (ProjectSession background, _, string file) = await LoadBackgroundAndForegroundAsync("scheduled-message");
+            SessionActivityTracker activity = Activity(background);
+            IAgentWorkspaceHost host = TestShell.Editor.AgentWorkspaceHost!;
+            project = host.ThreadSessions.ForProject(file);
+            AgentThreadController controller = project.GetOrCreate(host, threadId);
+            var sendAt = DateTimeOffset.UtcNow.AddDays(1);
+            var message = new AgentQueuedMessage(null, AgentProviderDescriptor.Codex, "Send at the reset",
+                includeSceneContext: false, [], [], null)
+            { SendAt = sendAt };
+            await controller.SubmitAsync(message);
+            using var unloader = CreateUnloader(new EditorConfig());
+
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.Sessions, Does.Contain(background));
+                Assert.That(message.SendAt, Is.EqualTo(sendAt));
+                Assert.That(activity.CountOf(SessionActivityKind.AgentThread), Is.EqualTo(1));
+            });
+
+            Assert.That(controller.RemoveQueuedMessage(message), Is.True);
+            Assert.That(activity.HasActiveLeases, Is.False);
+            await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+            Assert.That(Registry.Sessions, Does.Not.Contain(background));
+        }
+        finally
+        {
+            if (project is not null)
+                await project.RemoveAsync(threadId);
             await TestReset.ResetShellAsync();
         }
     }
