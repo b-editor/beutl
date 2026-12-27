@@ -478,7 +478,17 @@ internal sealed partial class HtmlCompositionSync
         {
             foreach (MediaFollow follow in follows)
             {
-                bool locked = _scene.IsElementLocked(follow.Element);
+                // A locked element, or one that it kept in Deferred after unlocking, waits for a reading that is a step of history
+                // before it takes what the file now says.
+                bool held = _scene.IsElementLocked(follow.Element);
+                if (!held)
+                {
+                    lock (_gate)
+                    {
+                        held = placement.Deferred.ContainsKey(follow.Element.Id.Value);
+                    }
+                }
+
                 bool hasPicture = false;
                 bool hasSound = false;
                 foreach (EngineObject obj in follow.Element.Objects)
@@ -486,7 +496,7 @@ internal sealed partial class HtmlCompositionSync
                     switch (obj)
                     {
                         case SourceVideo video:
-                            if (!locked)
+                            if (!held)
                             {
                                 SetMediaTiming(video.OffsetPosition, video.Speed, follow.MediaStart, follow.PlaybackRate);
                             }
@@ -494,7 +504,7 @@ internal sealed partial class HtmlCompositionSync
                             hasPicture = true;
                             break;
                         case Sound sound:
-                            if (!locked)
+                            if (!held)
                             {
                                 SetMediaTiming(sound.OffsetPosition, sound.Speed, follow.MediaStart, follow.PlaybackRate);
                             }
@@ -511,8 +521,8 @@ internal sealed partial class HtmlCompositionSync
 
                 lock (_gate)
                 {
-                    deferredChanged |= AdvanceDeferredMedia(placement, plan, follow, locked, hasSound);
-                    if (locked)
+                    deferredChanged |= AdvanceDeferredMedia(placement, plan, follow, held, hasSound);
+                    if (held)
                     {
                         placement.HasSkippedEdits = true;
                     }
@@ -584,8 +594,8 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Advances the baseline of an element for the values it has: the values that were written are its new baseline where it holds them,
-    // and every other value it has not taken stays what it was. A locked element is not changed; an unlocked one has just taken them.
-    private bool AdvanceDeferredMedia(Placement placement, HtmlCompositionPlan plan, MediaFollow follow, bool locked, bool hasSound)
+    // and every other value it has not taken stays what it was. A held element is not changed; an unlocked one has just taken them.
+    private bool AdvanceDeferredMedia(Placement placement, HtmlCompositionPlan plan, MediaFollow follow, bool held, bool hasSound)
     {
         Guid id = follow.Element.Id.Value;
         placement.Deferred.TryGetValue(id, out DeferredEdit? existing);
@@ -632,7 +642,7 @@ internal sealed partial class HtmlCompositionSync
                 : fileRaw?.Volume ?? baseline.Volume;
         ClipRaw updated = baseline with { MediaStart = mediaStart, PlaybackRate = playbackRate, Volume = volume };
 
-        if (locked)
+        if (held)
         {
             if (existing is not null && existing.Raw == updated)
             {
@@ -640,23 +650,6 @@ internal sealed partial class HtmlCompositionSync
             }
 
             placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults);
-            return true;
-        }
-
-        if (existing is null)
-        {
-            return false;
-        }
-
-        if (fileRaw is { } raw && updated == raw && !follow.Element.Objects.OfType<HtmlClip>().Any(c => c.IsEnabled.Value))
-        {
-            placement.Deferred.Remove(id);
-            return true;
-        }
-
-        if (updated != existing.Raw)
-        {
-            placement.Deferred[id] = existing with { Raw = updated };
             return true;
         }
 

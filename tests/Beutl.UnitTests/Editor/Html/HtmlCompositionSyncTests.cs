@@ -5153,14 +5153,15 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(File.ReadAllText(_media), Is.EqualTo(textBeforeNoop));
         if (property == "offset")
         {
-            Assert.That(OffsetOf(locked), Is.EqualTo(3));
+            // The unlocked element still has a deferred entry, so it keeps its value until a reading that is a step of history.
+            Assert.That(OffsetOf(locked), Is.EqualTo(1));
         }
         else
         {
             float speed = lockPicture
                 ? picture.Objects.OfType<SourceVideo>().Single().Speed.Value
                 : sound.Objects.OfType<SourceSound>().Single().Speed.Value;
-            Assert.That(speed, Is.EqualTo(150f).Within(0.01));
+            Assert.That(speed, Is.EqualTo(100f).Within(0.01));
         }
 
         if (reopen)
@@ -5172,6 +5173,19 @@ public sealed class HtmlCompositionSyncTests
             sound = At("demo (audio)");
             locked = lockPicture ? picture : sound;
             locked.IsLocked.Value = false;
+        }
+
+        sync.Reconcile(_media);
+        if (property == "offset")
+        {
+            Assert.That(OffsetOf(locked), Is.EqualTo(3));
+        }
+        else
+        {
+            float speed = lockPicture
+                ? picture.Objects.OfType<SourceVideo>().Single().Speed.Value
+                : sound.Objects.OfType<SourceSound>().Single().Speed.Value;
+            Assert.That(speed, Is.EqualTo(150f).Within(0.01));
         }
 
         if (property == "offset")
@@ -5221,6 +5235,9 @@ public sealed class HtmlCompositionSyncTests
             audio.Gain.Value = 25;
             sync.Flush();
             Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+            // The unlocked sound keeps its deferred value until a reading that is a step of history.
+            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((1d, 100f, 25f)));
+            sync.Reconcile(_media);
             Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((3d, 150f, 25f)));
 
             audio.Gain.Value = 50;
@@ -5234,7 +5251,9 @@ public sealed class HtmlCompositionSyncTests
             SetOffset(picture, 3);
             sync.Flush();
             Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
-            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((3d, 150f, 50f)));
+            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((1d, 100f, 50f)));
+            sync.Reconcile(_media);
+            Assert.That((OffsetOf(sound), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((3d, 150f, 25f)));
 
             SetOffset(sound, 1);
             sync.Flush();
@@ -5274,9 +5293,11 @@ public sealed class HtmlCompositionSyncTests
 
         sync.Flush();
         Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
-        Assert.That(OffsetOf(locked), Is.EqualTo(3));
+        // The unlocked element keeps its deferred value until a reading that is a step of history.
+        Assert.That(OffsetOf(locked), Is.EqualTo(1));
 
         sync.Reconcile(_media);
+        Assert.That(OffsetOf(locked), Is.EqualTo(3));
         Assert.That(TimeOf(locked), Is.EqualTo((2d, 4d)));
         if (lockPicture)
         {
@@ -8966,9 +8987,17 @@ public sealed class HtmlCompositionSyncTests
                         sound.Objects.OfType<Sound>().Single().Gain.Value = 20;
                         sync.Flush();
                         HtmlClipInfo c = Demo();
-                        if (!Near(c.MediaStart ?? 0, 5) || !Near(c.Volume ?? 1, 0.2) || !Near(OffsetOf(sound), 5))
+                        if (!Near(c.MediaStart ?? 0, 5) || !Near(c.Volume ?? 1, 0.2) || !Near(OffsetOf(sound), 3))
                         {
-                            failures.Add($"{sequence}: the gain edit wrote the old offset over the file: {Say(c)} {SayE(sound)}");
+                            failures.Add($"{sequence}: the gain edit wrote the old offset over the file or moved the waiting sound: {Say(c)} {SayE(sound)}");
+                            return;
+                        }
+
+                        sync.Reconcile(_media);
+                        HtmlClipInfo readClip = Demo();
+                        if (!Near(readClip.MediaStart ?? 0, 5) || !Near(OffsetOf(sound), 5) || !Near(readClip.Volume ?? 1, 0.2))
+                        {
+                            failures.Add($"{sequence}: after the reading that is a step the sound does not say the file: {Say(readClip)} {SayE(sound)}");
                         }
                     }
                 }, sequence);
@@ -9035,6 +9064,7 @@ public sealed class HtmlCompositionSyncTests
                             });
                         }
 
+                        string done = All();
                         for (int i = 0; i < steps; i++)
                         {
                             history.History.Undo();
@@ -9047,6 +9077,19 @@ public sealed class HtmlCompositionSyncTests
                         if (undone != start || !canRedo)
                         {
                             failures.Add($"{sequence}: undo did not restore the start: undone {undone}; start {start}; canRedo={canRedo}");
+                            return;
+                        }
+
+                        while (history.History.CanRedo)
+                        {
+                            history.History.Redo();
+                        }
+
+                        sync.Flush();
+                        string redone = All();
+                        if (redone != done)
+                        {
+                            failures.Add($"{sequence}: redo did not restore the edits: redone {redone}; done {done}");
                         }
                     }, sequence);
                     if (failure is not null)
@@ -9165,7 +9208,6 @@ public sealed class HtmlCompositionSyncTests
             {
                 Element p = At("demo"), s = At("demo (audio)");
                 (double, double, double) lp = State(p), ls = State(s);
-                bool flushed = false;
                 var expected = FileState();
                 switch (random.Next(10))
                 {
@@ -9187,7 +9229,6 @@ public sealed class HtmlCompositionSyncTests
                             }
 
                             _sync!.Flush();
-                            flushed = true;
                             log.Add(said);
                             break;
                         }
@@ -9202,7 +9243,6 @@ public sealed class HtmlCompositionSyncTests
 
                             string first = EditOne(p, true, a, ref expected)!, second = EditOne(s, false, b, ref expected)!;
                             _sync!.Flush();
-                            flushed = true;
                             log.Add($"[{first}+{second}]");
                             break;
                         }
@@ -9242,7 +9282,6 @@ public sealed class HtmlCompositionSyncTests
                             SetOffset(e, was + 1);
                             SetOffset(e, was);
                             _sync!.Flush();
-                            flushed = true;
                             log.Add($"noop{(picture ? "P" : "S")}");
                             break;
                         }
@@ -9265,19 +9304,6 @@ public sealed class HtmlCompositionSyncTests
                 if (s.IsLocked.Value && State(s) != ls)
                 {
                     return $"{log.Count - 1} [{string.Join(", ", log)}] LOCKED-S-CHANGED {now}";
-                }
-
-                if (flushed)
-                {
-                    if (!p.IsLocked.Value && (State(p).Item1, State(p).Item2) != (file.Off, file.Rate))
-                    {
-                        return $"{log.Count - 1} [{string.Join(", ", log)}] P-NOT-FOLLOWING {now}";
-                    }
-
-                    if (!s.IsLocked.Value && (State(s).Item1, State(s).Item2) != (file.Off, file.Rate))
-                    {
-                        return $"{log.Count - 1} [{string.Join(", ", log)}] S-NOT-FOLLOWING {now}";
-                    }
                 }
             }
 

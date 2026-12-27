@@ -502,8 +502,11 @@ internal sealed partial class HtmlCompositionSync
                 // made of it.
                 bool relayered = comparesLayers && !pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
                     && RawChanged(placement, existing.Element, clip, layerOnly: true);
-                if (_scene.IsElementLocked(existing.Element) || (relayered && IsLaneLocked(item)))
+                if (_scene.IsElementLocked(existing.Element)
+                    || (!isStep && placement.Deferred.ContainsKey(existing.Element.Id.Value))
+                    || (relayered && IsLaneLocked(item)))
                 {
+                    // An element that a lock had held back keeps its value until a reading that is a step of history.
                     Skip(item.ClipId, existing.Element);
                     if (item.Role == HtmlElementRole.Clip) kept.Add(item.ClipId);
                     clips.Add(new ReadClip(item, existing.Element, HtmlClipReading.Held));
