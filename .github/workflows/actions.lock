@@ -63,6 +63,7 @@ workflows:
     '.github/workflows/publish-nuget.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-dotnet@v6.1.0'
+        - 'nuget/login@v1.2.0'
     '.github/workflows/reflect-release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
@@ -128,3 +129,8 @@ dependencies:
         commit: 'sha1-339a81892b84b4eeb0f6e744e4574d79d0d9b8dd'
         owner_id: 5712756
         repo_id: 204020546
+    'nuget/login@v1.2.0':
+        ref: 'v1.2.0'
+        commit: 'sha1-8d196754b4036150537f80ac539e15c2f1028841'
+        owner_id: 968310
+        repo_id: 1037624552
