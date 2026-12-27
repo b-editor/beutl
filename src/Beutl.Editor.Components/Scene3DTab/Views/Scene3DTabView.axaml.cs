@@ -31,16 +31,7 @@ public sealed partial class Scene3DTabView : UserControl
 
     private Scene3DTabViewModel? ViewModel => DataContext as Scene3DTabViewModel;
 
-    private void TreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (ViewModel is { IsSyncingSelection: false } vm
-            && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row)
-        {
-            vm.UserSelectRow(row);
-        }
-    }
-
-    private void SearchListSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void RowSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (ViewModel is { IsSyncingSelection: false } vm
             && e.AddedItems.OfType<Scene3DItemViewModel>().LastOrDefault() is { } row)

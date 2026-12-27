@@ -62,6 +62,11 @@ internal static class HtmlCompositionWriter
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(edits);
+        if (edits.Count == 0)
+        {
+            return new HtmlWriteResult(html, []);
+        }
+
         HtmlDocument document = HtmlDocument.Parse(html);
         HtmlComposition composition = HtmlCompositionReader.Read(document, mediaLength);
         HtmlElement? root = HtmlCompositionReader.FindRoot(document);

@@ -9,6 +9,8 @@ public sealed partial class TimelineTabViewModel
     // One line of what lies beside the bar of a folded group.
     internal const double FoldedLineHeight = 16;
 
+    private const double FoldButtonHeight = 19;
+
     private GroupFolding _folding = GroupFolding.None;
     private Action<double>? _moveRows;
 

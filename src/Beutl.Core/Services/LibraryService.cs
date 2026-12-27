@@ -149,22 +149,23 @@ public sealed class GroupLibraryItem(string displayName, string? description = n
 
     internal static void MergeInto(List<LibraryItem> items, LibraryItem item)
     {
-        if (item is GroupLibraryItem group)
+        if (item is GroupLibraryItem group && FindMergeTarget(items, group) is { } existing)
         {
-            IEnumerable<GroupLibraryItem> groups = items.OfType<GroupLibraryItem>();
-            GroupLibraryItem? existing = group.Id == null ? null : groups.FirstOrDefault(other => other.Id == group.Id);
-            existing ??= groups.FirstOrDefault(other => (group.Id == null || other.Id == null)
-                && other.DisplayName == group.DisplayName);
-
-            if (existing != null)
-            {
-                existing.Id ??= group.Id;
-                existing.Merge(group.Items);
-                return;
-            }
+            existing.Id ??= group.Id;
+            existing.Merge(group.Items);
+            return;
         }
 
         items.Add(item);
+    }
+
+    // The group of items that group merges into: the one with its ID, or else, where one of the two has no ID, with its name.
+    internal static GroupLibraryItem? FindMergeTarget(List<LibraryItem> items, GroupLibraryItem group)
+    {
+        IEnumerable<GroupLibraryItem> groups = items.OfType<GroupLibraryItem>();
+        GroupLibraryItem? existing = group.Id == null ? null : groups.FirstOrDefault(other => other.Id == group.Id);
+        return existing ?? groups.FirstOrDefault(other => (group.Id == null || other.Id == null)
+            && other.DisplayName == group.DisplayName);
     }
 
     public GroupLibraryItem Add<T>(string format, string displayName, string? description = null)
@@ -546,8 +547,7 @@ public sealed class LibraryService : IDisposable
         {
             foreach (LibraryItem item in source)
             {
-                if (owner != null && _owners.TryGetValue(item, out LibraryItemRegistration? itemOwner)
-                    && ReferenceEquals(itemOwner, owner))
+                if (owner != null && IsOwnedBy(item, owner))
                 {
                     if (item is GroupLibraryItem ownedGroup)
                     {
@@ -615,49 +615,35 @@ public sealed class LibraryService : IDisposable
         item.SetLibraryService(this);
         // A retained item already has this library, so SetLibraryService skips Accepts; add its types on every insert.
         AcceptItemTree(item);
-        if (item is GroupLibraryItem group)
+        if (item is GroupLibraryItem group && GroupLibraryItem.FindMergeTarget(target, group) is { } existing)
         {
-            GroupLibraryItem? existing = group.Id == null
-                ? null
-                : target.OfType<GroupLibraryItem>().FirstOrDefault(other => other.Id == group.Id);
-            existing ??= target.OfType<GroupLibraryItem>().FirstOrDefault(other =>
-                (group.Id == null || other.Id == null) && other.DisplayName == group.DisplayName);
-
-            if (existing != null)
+            if (ReferenceEquals(existing, group))
             {
-                if (ReferenceEquals(existing, group))
-                {
-                    if (owner != null)
-                        TrackOwner(group, owner);
-                    return;
-                }
-
-                existing.SetIdIfUnset(group.Id);
-                existing.MutateItems(list =>
-                {
-                    foreach (LibraryItem child in group.Items)
-                    {
-                        InsertItemLocked(list, child, owner);
-                    }
-                });
+                if (owner != null)
+                    TrackOwner(group, owner);
                 return;
             }
 
-            target.Add(item);
-            if (owner != null)
+            existing.SetIdIfUnset(group.Id);
+            existing.MutateItems(list =>
             {
-                TrackOwner(item, owner);
-            }
-
+                foreach (LibraryItem child in group.Items)
+                {
+                    InsertItemLocked(list, child, owner);
+                }
+            });
             return;
         }
 
         target.Add(item);
         if (owner != null)
         {
-            _owners[item] = owner;
+            TrackOwner(item, owner);
         }
     }
+
+    private bool IsOwnedBy(LibraryItem item, LibraryItemRegistration owner)
+        => _owners.TryGetValue(item, out LibraryItemRegistration? itemOwner) && ReferenceEquals(itemOwner, owner);
 
     private void AcceptItemTree(LibraryItem item)
     {
@@ -704,8 +690,7 @@ public sealed class LibraryService : IDisposable
             LibraryItem item = items[i];
             if (item is GroupLibraryItem group)
             {
-                bool owned = _owners.TryGetValue(group, out LibraryItemRegistration? itemOwner)
-                             && ReferenceEquals(itemOwner, owner);
+                bool owned = IsOwnedBy(group, owner);
                 bool changed = false;
                 group.MutateItems(list => changed = RemoveOwned(list, owner));
                 if (owned || changed)
@@ -727,8 +712,7 @@ public sealed class LibraryService : IDisposable
                     }
                 }
             }
-            else if (_owners.TryGetValue(item, out LibraryItemRegistration? itemOwner)
-                     && ReferenceEquals(itemOwner, owner))
+            else if (IsOwnedBy(item, owner))
             {
                 items.RemoveAt(i);
                 _owners.Remove(item);
@@ -755,14 +739,10 @@ public sealed class LibraryService : IDisposable
         {
             foreach (LibraryItem item in source)
             {
+                remaining.Add(item);
                 if (item is GroupLibraryItem group)
                 {
-                    remaining.Add(item);
                     Collect(group.Items);
-                }
-                else
-                {
-                    remaining.Add(item);
                 }
             }
         }
@@ -771,28 +751,9 @@ public sealed class LibraryService : IDisposable
     private void RebuildFormatTypesLocked()
     {
         _formatToType.Clear();
-        Collect(_items);
-
-        void Collect(IReadOnlyList<LibraryItem> source)
+        foreach (LibraryItem item in _items)
         {
-            foreach (LibraryItem item in source)
-            {
-                if (item is SingleTypeLibraryItem single)
-                {
-                    GetHashSet(single.Format).Add(single.ImplementationType);
-                }
-                else if (item is MultipleTypeLibraryItem multiple)
-                {
-                    foreach ((string format, Type type) in multiple.Types)
-                    {
-                        GetHashSet(format).Add(type);
-                    }
-                }
-                else if (item is GroupLibraryItem group)
-                {
-                    Collect(group.Items);
-                }
-            }
+            AcceptItemTree(item);
         }
     }
 
@@ -848,15 +809,13 @@ public sealed class LibraryService : IDisposable
     {
         if (item is SingleTypeLibraryItem single)
         {
-            HashSet<Type> hashset = GetHashSet(single.Format);
-            hashset.Add(single.ImplementationType);
+            GetHashSet(single.Format).Add(single.ImplementationType);
         }
         else if (item is MultipleTypeLibraryItem multiple)
         {
             foreach ((string format, Type type) in multiple.Types)
             {
-                HashSet<Type> hashset = GetHashSet(format);
-                hashset.Add(type);
+                GetHashSet(format).Add(type);
             }
         }
     }

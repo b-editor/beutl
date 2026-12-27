@@ -26,71 +26,31 @@ internal static class DepthTransformPasses
         if (!transform.TryInvert(out Matrix inverse))
             return null;
 
-        int width = destinationFrame.PixelSize.Width;
-        int height = destinationFrame.PixelSize.Height;
-        if (width <= 0 || height <= 0)
+        PixelSize size = destinationFrame.PixelSize;
+        if (size.Width <= 0 || size.Height <= 0)
             return null;
 
+        // Matrix in Beutl transforms row vector (x, y, 1) * M:
+        //   x' = x*M11 + y*M21 + M31
+        //   y' = x*M12 + y*M22 + M32
+        //   w' = x*M13 + y*M23 + M33
+        var push = new WarpPushConstants
+        {
+            InvCol0 = new Vector4(inverse.M11, inverse.M21, inverse.M31, 0f),
+            InvCol1 = new Vector4(inverse.M12, inverse.M22, inverse.M32, 0f),
+            InvCol2 = new Vector4(inverse.M13, inverse.M23, inverse.M33, 0f),
+            SrcRaster = ToVector4(source.Frame.RasterBounds),
+            DstRaster = new Vector4(
+                destinationFrame.RasterBounds.X,
+                destinationFrame.RasterBounds.Y,
+                destinationFrame.Scale,
+                0f),
+        };
+
         CachedPrograms programs = GetPrograms(context);
-        ITexture2D output = context.CreateTexture2D(width, height, TextureFormat.R32Float);
-        IFramebuffer3D? framebuffer = null;
-        IDescriptorSet? descriptors = null;
-        try
-        {
-            framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [output], depthTexture: null);
-            source.Texture.PrepareForSampling();
-            descriptors = programs.WarpDescriptors.Acquire();
-            descriptors.UpdateTexture(0, source.Texture, programs.NearestSampler);
-
-            // Matrix in Beutl transforms row vector (x, y, 1) * M:
-            //   x' = x*M11 + y*M21 + M31
-            //   y' = x*M12 + y*M22 + M32
-            //   w' = x*M13 + y*M23 + M33
-            var push = new WarpPushConstants
-            {
-                InvCol0 = new Vector4(inverse.M11, inverse.M21, inverse.M31, 0f),
-                InvCol1 = new Vector4(inverse.M12, inverse.M22, inverse.M32, 0f),
-                InvCol2 = new Vector4(inverse.M13, inverse.M23, inverse.M33, 0f),
-                SrcRaster = new Vector4(
-                    source.Frame.RasterBounds.X,
-                    source.Frame.RasterBounds.Y,
-                    source.Frame.RasterBounds.Width,
-                    source.Frame.RasterBounds.Height),
-                DstRaster = new Vector4(
-                    destinationFrame.RasterBounds.X,
-                    destinationFrame.RasterBounds.Y,
-                    destinationFrame.Scale,
-                    0f),
-            };
-
-            Span<Color> clearColors = [Colors.Transparent];
-            programs.RenderPass.Begin(framebuffer, clearColors);
-            try
-            {
-                programs.RenderPass.BindPipeline(programs.WarpPipeline);
-                programs.RenderPass.BindDescriptorSet(programs.WarpPipeline, descriptors);
-                programs.RenderPass.SetPushConstants(push);
-                programs.RenderPass.Draw(3);
-            }
-            finally
-            {
-                programs.RenderPass.End();
-            }
-
-            output.PrepareForSampling();
-            return RenderDepthSnapshot.TakeOwnership(output, destinationFrame, source.Metadata);
-        }
-        catch
-        {
-            output.Dispose();
-            throw;
-        }
-        finally
-        {
-            if (descriptors is not null)
-                programs.WarpDescriptors.Retire(descriptors);
-            framebuffer?.Dispose();
-        }
+        ITexture2D output = RunPass(
+            context, programs, programs.WarpPipeline, programs.WarpDescriptors, size, [source.Texture], push);
+        return RenderDepthSnapshot.TakeOwnership(output, destinationFrame, source.Metadata);
     }
 
     /// <summary>
@@ -116,101 +76,35 @@ internal static class DepthTransformPasses
         if (!overTransform.TryInvert(out Matrix inverseOver))
             return underDepth?.AddRef();
 
-        int width = destinationFrame.PixelSize.Width;
-        int height = destinationFrame.PixelSize.Height;
-        if (width <= 0 || height <= 0)
+        PixelSize size = destinationFrame.PixelSize;
+        if (size.Width <= 0 || size.Height <= 0)
             return null;
 
+        float clampedAlphaScale = overColor is not null ? Math.Clamp(overAlphaScale, 0f, 1f) : 0f;
+        ShaderImageFrame underFrame = underDepth?.Frame ?? destinationFrame;
+        var push = new CompositePushConstants
+        {
+            InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, dstOver ? 1f : 0f),
+            InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 0f),
+            InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, underCoverage is not null ? 1f : 0f),
+            SrcRasterA = (underDepth is not null || underCoverage is not null)
+                ? ToVector4(underFrame.RasterBounds)
+                : Vector4.Zero,
+            SrcRasterB = overDepth is not null ? ToVector4(overDepth.Frame.RasterBounds) : Vector4.Zero,
+            ColorRasterB = overColor is not null ? ToVector4(overColorFrame.RasterBounds) : Vector4.Zero,
+            DstRaster = new Vector4(
+                destinationFrame.RasterBounds.X,
+                destinationFrame.RasterBounds.Y,
+                destinationFrame.Scale,
+                clampedAlphaScale),
+        };
+
         CachedPrograms programs = GetPrograms(context);
-        ITexture2D merged = context.CreateTexture2D(width, height, TextureFormat.R32Float);
-        IFramebuffer3D? framebuffer = null;
-        IDescriptorSet? descriptors = null;
-        try
-        {
-            framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [merged], depthTexture: null);
-            ITexture2D underDepthTex = underDepth?.Texture ?? programs.ZeroDepthTexture;
-            if (underDepth is not null)
-                underDepth.Texture.PrepareForSampling();
-            ITexture2D overDepthTex = overDepth?.Texture ?? programs.ZeroDepthTexture;
-            if (overDepth is not null)
-                overDepth.Texture.PrepareForSampling();
-            ITexture2D colorTex = overColor ?? programs.TransparentColorTexture;
-            if (overColor is not null)
-                overColor.PrepareForSampling();
-            ITexture2D underCovTex = underCoverage ?? programs.ZeroDepthTexture;
-            if (underCoverage is not null)
-                underCoverage.PrepareForSampling();
-
-            descriptors = programs.CompositeDescriptors.Acquire();
-            descriptors.UpdateTexture(0, underDepthTex, programs.NearestSampler);
-            descriptors.UpdateTexture(1, overDepthTex, programs.NearestSampler);
-            descriptors.UpdateTexture(2, colorTex, programs.NearestSampler);
-            descriptors.UpdateTexture(3, underCovTex, programs.NearestSampler);
-
-            float clampedAlphaScale = overColor is not null ? Math.Clamp(overAlphaScale, 0f, 1f) : 0f;
-            ShaderImageFrame underFrame = underDepth?.Frame ?? destinationFrame;
-            var push = new CompositePushConstants
-            {
-                InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, dstOver ? 1f : 0f),
-                InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 0f),
-                InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, underCoverage is not null ? 1f : 0f),
-                SrcRasterA = (underDepth is not null || underCoverage is not null)
-                    ? new Vector4(
-                        underFrame.RasterBounds.X,
-                        underFrame.RasterBounds.Y,
-                        underFrame.RasterBounds.Width,
-                        underFrame.RasterBounds.Height)
-                    : Vector4.Zero,
-                SrcRasterB = overDepth is not null
-                    ? new Vector4(
-                        overDepth.Frame.RasterBounds.X,
-                        overDepth.Frame.RasterBounds.Y,
-                        overDepth.Frame.RasterBounds.Width,
-                        overDepth.Frame.RasterBounds.Height)
-                    : Vector4.Zero,
-                ColorRasterB = overColor is not null
-                    ? new Vector4(
-                        overColorFrame.RasterBounds.X,
-                        overColorFrame.RasterBounds.Y,
-                        overColorFrame.RasterBounds.Width,
-                        overColorFrame.RasterBounds.Height)
-                    : Vector4.Zero,
-                DstRaster = new Vector4(
-                    destinationFrame.RasterBounds.X,
-                    destinationFrame.RasterBounds.Y,
-                    destinationFrame.Scale,
-                    clampedAlphaScale),
-            };
-
-            Span<Color> clearColors = [Colors.Transparent];
-            programs.RenderPass.Begin(framebuffer, clearColors);
-            try
-            {
-                programs.RenderPass.BindPipeline(programs.CompositePipeline);
-                programs.RenderPass.BindDescriptorSet(programs.CompositePipeline, descriptors);
-                programs.RenderPass.SetPushConstants(push);
-                programs.RenderPass.Draw(3);
-            }
-            finally
-            {
-                programs.RenderPass.End();
-            }
-
-            merged.PrepareForSampling();
-            SceneDepthMetadata metadata = overDepth?.Metadata ?? underDepth!.Metadata;
-            return RenderDepthSnapshot.TakeOwnership(merged, destinationFrame, metadata);
-        }
-        catch
-        {
-            merged.Dispose();
-            throw;
-        }
-        finally
-        {
-            if (descriptors is not null)
-                programs.CompositeDescriptors.Retire(descriptors);
-            framebuffer?.Dispose();
-        }
+        ITexture2D merged = RunPass(
+            context, programs, programs.CompositePipeline, programs.CompositeDescriptors, size,
+            [underDepth?.Texture, overDepth?.Texture, overColor, underCoverage], push);
+        SceneDepthMetadata metadata = overDepth?.Metadata ?? underDepth!.Metadata;
+        return RenderDepthSnapshot.TakeOwnership(merged, destinationFrame, metadata);
     }
 
     public static ITexture2D? CompositeCoverage(
@@ -225,60 +119,64 @@ internal static class DepthTransformPasses
         if (!overTransform.TryInvert(out Matrix inverseOver))
             return null;
 
-        int width = destinationFrame.PixelSize.Width;
-        int height = destinationFrame.PixelSize.Height;
-        if (width <= 0 || height <= 0)
+        PixelSize size = destinationFrame.PixelSize;
+        if (size.Width <= 0 || size.Height <= 0)
             return null;
 
+        var push = new CompositePushConstants
+        {
+            InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, 0f),
+            InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 1f),
+            InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, 0f),
+            SrcRasterA = underCoverage is not null ? ToVector4(destinationFrame.RasterBounds) : Vector4.Zero,
+            SrcRasterB = Vector4.Zero,
+            ColorRasterB = ToVector4(overColorFrame.RasterBounds),
+            DstRaster = new Vector4(
+                destinationFrame.RasterBounds.X,
+                destinationFrame.RasterBounds.Y,
+                destinationFrame.Scale,
+                Math.Clamp(overAlphaScale, 0f, 1f)),
+        };
+
         CachedPrograms programs = GetPrograms(context);
-        ITexture2D merged = context.CreateTexture2D(width, height, TextureFormat.R32Float);
+        return RunPass(
+            context, programs, programs.CompositePipeline, programs.CompositeDescriptors, size,
+            [null, null, overColor, underCoverage], push);
+    }
+
+    private static Vector4 ToVector4(Rect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
+
+    // Draws a fullscreen pass into a new R32Float texture that is ready for sampling. Each texture is bound at its index;
+    // null binds the slot's 1x1 fallback, which is ready already.
+    private static ITexture2D RunPass<TPush>(
+        IGraphicsContext context,
+        CachedPrograms programs,
+        IPipeline3D pipeline,
+        DescriptorSetPool descriptorPool,
+        PixelSize size,
+        ReadOnlySpan<ITexture2D?> textures,
+        TPush push)
+        where TPush : unmanaged
+    {
+        ITexture2D output = context.CreateTexture2D(size.Width, size.Height, TextureFormat.R32Float);
         IFramebuffer3D? framebuffer = null;
         IDescriptorSet? descriptors = null;
         try
         {
-            framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [merged], depthTexture: null);
-            ITexture2D underCovTex = underCoverage ?? programs.ZeroDepthTexture;
-            if (underCoverage is not null)
-                underCoverage.PrepareForSampling();
-            overColor.PrepareForSampling();
+            framebuffer = context.CreateFramebuffer3D(programs.RenderPass, [output], depthTexture: null);
+            foreach (ITexture2D? texture in textures)
+                texture?.PrepareForSampling();
 
-            descriptors = programs.CompositeDescriptors.Acquire();
-            descriptors.UpdateTexture(0, programs.ZeroDepthTexture, programs.NearestSampler);
-            descriptors.UpdateTexture(1, programs.ZeroDepthTexture, programs.NearestSampler);
-            descriptors.UpdateTexture(2, overColor, programs.NearestSampler);
-            descriptors.UpdateTexture(3, underCovTex, programs.NearestSampler);
-
-            var push = new CompositePushConstants
-            {
-                InvOverCol0 = new Vector4(inverseOver.M11, inverseOver.M21, inverseOver.M31, 0f),
-                InvOverCol1 = new Vector4(inverseOver.M12, inverseOver.M22, inverseOver.M32, 1f),
-                InvOverCol2 = new Vector4(inverseOver.M13, inverseOver.M23, inverseOver.M33, 0f),
-                SrcRasterA = underCoverage is not null
-                    ? new Vector4(
-                        destinationFrame.RasterBounds.X,
-                        destinationFrame.RasterBounds.Y,
-                        destinationFrame.RasterBounds.Width,
-                        destinationFrame.RasterBounds.Height)
-                    : Vector4.Zero,
-                SrcRasterB = Vector4.Zero,
-                ColorRasterB = new Vector4(
-                    overColorFrame.RasterBounds.X,
-                    overColorFrame.RasterBounds.Y,
-                    overColorFrame.RasterBounds.Width,
-                    overColorFrame.RasterBounds.Height),
-                DstRaster = new Vector4(
-                    destinationFrame.RasterBounds.X,
-                    destinationFrame.RasterBounds.Y,
-                    destinationFrame.Scale,
-                    Math.Clamp(overAlphaScale, 0f, 1f)),
-            };
+            descriptors = descriptorPool.Acquire();
+            for (int slot = 0; slot < textures.Length; slot++)
+                descriptors.UpdateTexture(slot, textures[slot] ?? programs.GetFallbackTexture(slot), programs.NearestSampler);
 
             Span<Color> clearColors = [Colors.Transparent];
             programs.RenderPass.Begin(framebuffer, clearColors);
             try
             {
-                programs.RenderPass.BindPipeline(programs.CompositePipeline);
-                programs.RenderPass.BindDescriptorSet(programs.CompositePipeline, descriptors);
+                programs.RenderPass.BindPipeline(pipeline);
+                programs.RenderPass.BindDescriptorSet(pipeline, descriptors);
                 programs.RenderPass.SetPushConstants(push);
                 programs.RenderPass.Draw(3);
             }
@@ -287,18 +185,18 @@ internal static class DepthTransformPasses
                 programs.RenderPass.End();
             }
 
-            merged.PrepareForSampling();
-            return merged;
+            output.PrepareForSampling();
+            return output;
         }
         catch
         {
-            merged.Dispose();
+            output.Dispose();
             throw;
         }
         finally
         {
             if (descriptors is not null)
-                programs.CompositeDescriptors.Retire(descriptors);
+                descriptorPool.Retire(descriptors);
             framebuffer?.Dispose();
         }
     }
@@ -356,7 +254,7 @@ internal static class DepthTransformPasses
         }
     }
 
-    private static Action<Action>? GetDeferRelease(IGraphicsContext context)
+    internal static Action<Action>? GetDeferRelease(IGraphicsContext context)
         => context switch
         {
             VulkanContext vulkan => vulkan.DeferRelease,
@@ -439,6 +337,9 @@ internal static class DepthTransformPasses
         public ISampler NearestSampler { get; }
         public ITexture2D ZeroDepthTexture { get; }
         public ITexture2D TransparentColorTexture { get; }
+
+        // Slot 2 is the composite shader's color image; every other slot holds a depth or a coverage.
+        public ITexture2D GetFallbackTexture(int slot) => slot == 2 ? TransparentColorTexture : ZeroDepthTexture;
 
         public CachedPrograms(IGraphicsContext context)
         {

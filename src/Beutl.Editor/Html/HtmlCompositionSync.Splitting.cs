@@ -157,7 +157,7 @@ internal sealed partial class HtmlCompositionSync
                     .Where(item => item.Role != HtmlElementRole.Page)
                     .Select(item => new HtmlSplitPlacement(
                         item.ClipId,
-                        item.Role == HtmlElementRole.Audio ? item.Name + " (audio)" : item.Name,
+                        item.ElementName,
                         pageLayer + item.Layer,
                         new TimeRange(item.Start, item.Length))),
             ]);
@@ -198,9 +198,8 @@ internal sealed partial class HtmlCompositionSync
     {
         var moved = new List<string>();
         var expressions = new List<string>();
-        Interlocked.Increment(ref _suppressed);
-        using IDisposable unrecorded = HistoryReplay.Enter();
-        try
+        using (HistoryReplay.Enter())
+        using (Suppress())
         {
             foreach (HtmlCompositionElements.TiedElement tied in clips)
             {
@@ -237,10 +236,6 @@ internal sealed partial class HtmlCompositionSync
                     }
                 }
             }
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _suppressed);
         }
 
         return

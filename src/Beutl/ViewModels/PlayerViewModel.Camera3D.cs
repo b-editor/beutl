@@ -14,7 +14,6 @@ using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
-using Beutl.Utilities;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -187,10 +186,7 @@ public partial class PlayerViewModel
 
         if (_active3DScene is not null)
         {
-            SetPreviewState(_active3DScene.GizmoTarget, null);
-            SetPreviewState(_active3DScene.GizmoTargets, null);
-            SetPreviewState(_active3DScene.GizmoLight, null);
-            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
+            ClearPreviewSelection(_active3DScene);
             SetPreviewState(_active3DScene.PreviewCameraOverride, null);
         }
 
@@ -203,15 +199,18 @@ public partial class PlayerViewModel
         UpdateSelectionState();
     }
 
+    private void ClearPreviewSelection(Scene3D scene)
+    {
+        SetPreviewState(scene.GizmoTarget, null);
+        SetPreviewState(scene.GizmoTargets, null);
+        SetPreviewState(scene.GizmoLight, null);
+        SetPreviewState(scene.GizmoMode, GizmoMode.None);
+    }
+
     internal void Set3DSelection(Scene3D? scene, IReadOnlyList<Object3D> objects, Object3D? primary = null)
     {
         if (_active3DScene is not null && !ReferenceEquals(_active3DScene, scene))
-        {
-            SetPreviewState(_active3DScene.GizmoTarget, null);
-            SetPreviewState(_active3DScene.GizmoTargets, null);
-            SetPreviewState(_active3DScene.GizmoLight, null);
-            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
-        }
+            ClearPreviewSelection(_active3DScene);
 
         _active3DScene = scene;
         _selected3DObjects.Clear();
@@ -257,12 +256,7 @@ public partial class PlayerViewModel
     internal void Set3DLightSelection(Scene3D scene, Light3D light)
     {
         if (_active3DScene is not null && !ReferenceEquals(_active3DScene, scene))
-        {
-            SetPreviewState(_active3DScene.GizmoTarget, null);
-            SetPreviewState(_active3DScene.GizmoTargets, null);
-            SetPreviewState(_active3DScene.GizmoLight, null);
-            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
-        }
+            ClearPreviewSelection(_active3DScene);
 
         _active3DScene = scene;
         _selected3DObjects.Clear();
@@ -402,26 +396,19 @@ public partial class PlayerViewModel
         int count = _selected3DObjects.Count + (light is not null ? 1 : 0);
         if (count == 0)
         {
-            IsGizmoHudRelative.Value = false;
-            GizmoHudX.Value = 0f;
-            GizmoHudY.Value = 0f;
-            GizmoHudZ.Value = 0f;
+            SetGizmoHud(Vector3.Zero, relative: false);
             return;
         }
 
         if (overrideValues is { } live)
         {
-            IsGizmoHudRelative.Value = count > 1 && mode is GizmoMode.Rotate or GizmoMode.Scale;
-            GizmoHudX.Value = live.X;
-            GizmoHudY.Value = live.Y;
-            GizmoHudZ.Value = live.Z;
+            SetGizmoHud(live, relative: count > 1 && mode is GizmoMode.Rotate or GizmoMode.Scale);
             return;
         }
 
         var context = new CompositionContext(CurrentFrame.Value);
         if (light is not null)
         {
-            IsGizmoHudRelative.Value = false;
             Vector3 value = light switch
             {
                 PointLight3D point => point.Position.Evaluate(context),
@@ -431,15 +418,12 @@ public partial class PlayerViewModel
                 DirectionalLight3D directional => directional.Direction.Evaluate(context),
                 _ => Vector3.Zero,
             };
-            GizmoHudX.Value = value.X;
-            GizmoHudY.Value = value.Y;
-            GizmoHudZ.Value = value.Z;
+            SetGizmoHud(value, relative: false);
             return;
         }
 
         if (count == 1)
         {
-            IsGizmoHudRelative.Value = false;
             Object3D obj = _selected3DObjects[0];
             Vector3 value = mode switch
             {
@@ -447,35 +431,24 @@ public partial class PlayerViewModel
                 GizmoMode.Scale => obj.Scale.Evaluate(context),
                 _ => obj.Position.Evaluate(context),
             };
-            GizmoHudX.Value = value.X;
-            GizmoHudY.Value = value.Y;
-            GizmoHudZ.Value = value.Z;
+            SetGizmoHud(value, relative: false);
+        }
+        else if (mode == GizmoMode.Translate)
+        {
+            SetGizmoHud(ComputeCurrentPivotFallback(context), relative: false);
         }
         else
         {
-            if (mode == GizmoMode.Translate)
-            {
-                IsGizmoHudRelative.Value = false;
-                Vector3 pivot = ComputeCurrentPivotFallback(context);
-                GizmoHudX.Value = pivot.X;
-                GizmoHudY.Value = pivot.Y;
-                GizmoHudZ.Value = pivot.Z;
-            }
-            else if (mode == GizmoMode.Rotate)
-            {
-                IsGizmoHudRelative.Value = true;
-                GizmoHudX.Value = 0f;
-                GizmoHudY.Value = 0f;
-                GizmoHudZ.Value = 0f;
-            }
-            else
-            {
-                IsGizmoHudRelative.Value = true;
-                GizmoHudX.Value = 1f;
-                GizmoHudY.Value = 1f;
-                GizmoHudZ.Value = 1f;
-            }
+            SetGizmoHud(mode == GizmoMode.Rotate ? Vector3.Zero : Vector3.One, relative: true);
         }
+    }
+
+    private void SetGizmoHud(Vector3 values, bool relative)
+    {
+        IsGizmoHudRelative.Value = relative;
+        GizmoHudX.Value = values.X;
+        GizmoHudY.Value = values.Y;
+        GizmoHudZ.Value = values.Z;
     }
 
     private Vector3 ComputeCurrentPivotFallback(CompositionContext context)
@@ -523,16 +496,7 @@ public partial class PlayerViewModel
                 return false;
             }
 
-            if (_gizmoHudSession is null
-                || !ReferenceEquals(_gizmoHudSession.Scene, scene)
-                || _gizmoHudSession.Mode != mode
-                || _gizmoHudSession.Space != space
-                || !_gizmoHudSession.IsSingleObject)
-            {
-                _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
-                _gizmoHudSessionMutated = false;
-            }
-
+            EnsureSingleItemSession(scene, mode, space);
             IExpressionProperty<Vector3>? property = light switch
             {
                 PointLight3D point => point.Position,
@@ -554,16 +518,7 @@ public partial class PlayerViewModel
                 return false;
             }
 
-            var lightContext = new CompositionContext(CurrentFrame.Value);
-            Vector3 current = property.Evaluate(lightContext);
-            Vector3 delta = input - current;
-            if (delta.LengthSquared() < 1e-10f)
-                return false;
-
-            bool applied = ApplyVector3Delta(property, delta, current);
-            if (applied)
-                _gizmoHudSessionMutated = true;
-            return applied;
+            return PreviewSingleValue(property, input, new CompositionContext(CurrentFrame.Value));
         }
 
         if (_selected3DObjects.Count == 0)
@@ -576,16 +531,7 @@ public partial class PlayerViewModel
         if (_selected3DObjects.Count == 1)
         {
             Object3D obj = _selected3DObjects[0];
-            if (_gizmoHudSession is null
-                || !ReferenceEquals(_gizmoHudSession.Scene, scene)
-                || _gizmoHudSession.Mode != mode
-                || _gizmoHudSession.Space != space
-                || !_gizmoHudSession.IsSingleObject)
-            {
-                _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
-                _gizmoHudSessionMutated = false;
-            }
-
+            EnsureSingleItemSession(scene, mode, space);
             IExpressionProperty<Vector3> prop = mode switch
             {
                 GizmoMode.Rotate => obj.Rotation,
@@ -606,15 +552,7 @@ public partial class PlayerViewModel
                     MathF.Max(Viewport3DTransformMath.MinScaleComponent, input.Z));
             }
 
-            Vector3 current = prop.Evaluate(context);
-            Vector3 delta = input - current;
-            if (delta.LengthSquared() < 1e-10f)
-                return false;
-
-            bool applied = ApplyVector3Delta(prop, delta, current);
-            if (applied)
-                _gizmoHudSessionMutated = true;
-            return applied;
+            return PreviewSingleValue(prop, input, context);
         }
 
         // Multi-select batch transform around shared pivot, evaluated cumulatively from the session start snapshot.
@@ -666,10 +604,7 @@ public partial class PlayerViewModel
         {
             Quaternion deltaLocal = Viewport3DTransformMath.EulerDegreesToQuaternion(input);
             Quaternion worldDelta = space == GizmoSpace.Local
-                ? Quaternion.Normalize(
-                    Quaternion.Concatenate(
-                        Quaternion.Concatenate(Quaternion.Inverse(sessionSnapshot.GizmoOrientation), deltaLocal),
-                        sessionSnapshot.GizmoOrientation))
+                ? Viewport3DTransformMath.ToWorldRotation(deltaLocal, sessionSnapshot.GizmoOrientation)
                 : deltaLocal;
 
             foreach ((SelectionTransformItem item, Vector3 startPos, Vector3 startRot, _) in _gizmoHudSession.Targets)
@@ -730,6 +665,32 @@ public partial class PlayerViewModel
             _gizmoHudSessionMutated = true;
 
         return changed;
+    }
+
+    private void EnsureSingleItemSession(Scene3D scene, GizmoMode mode, GizmoSpace space)
+    {
+        if (_gizmoHudSession is null
+            || !ReferenceEquals(_gizmoHudSession.Scene, scene)
+            || _gizmoHudSession.Mode != mode
+            || _gizmoHudSession.Space != space
+            || !_gizmoHudSession.IsSingleObject)
+        {
+            _gizmoHudSession = new GizmoHudEditSession(scene, mode, space, null, [], IsSingleObject: true);
+            _gizmoHudSessionMutated = false;
+        }
+    }
+
+    private bool PreviewSingleValue(IExpressionProperty<Vector3> property, Vector3 value, CompositionContext context)
+    {
+        Vector3 current = property.Evaluate(context);
+        Vector3 delta = value - current;
+        if (delta.LengthSquared() < 1e-10f)
+            return false;
+
+        bool applied = ApplyVector3Delta(property, delta, current);
+        if (applied)
+            _gizmoHudSessionMutated = true;
+        return applied;
     }
 
     public bool ConfirmGizmoHudValues(float x, float y, float z, Func<IHierarchical, bool>? refusesEdit = null)
@@ -1125,14 +1086,20 @@ public partial class PlayerViewModel
     }
 
     private bool ApplyVector3Delta(IProperty<Vector3> property, Vector3 delta, Vector3 currentValue)
+        => ApplyDelta(property, value => value + delta, currentValue + delta);
+
+    private bool ApplyScalarDelta(IProperty<float> property, float delta, float currentValue)
+        => ApplyDelta(property, value => value + delta, currentValue + delta);
+
+    private bool ApplyDelta<T>(IProperty<T> property, Func<T, T> add, T newValue)
     {
         if (Scene is null)
             return false;
-        if (PropertyLinks.FindEdited(property) is not IProperty<Vector3> edited)
+        if (PropertyLinks.FindEdited(property) is not IProperty<T> edited)
             return false;
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
-        WriteVector3Delta(edited, delta, currentValue);
+        WriteDelta(edited, add, newValue);
         // A preview is not recorded, so nothing else drops the frames of what it wrote, or of what follows it.
         InvalidateElementFrames(edited);
         if (!ReferenceEquals(edited, property))
@@ -1140,78 +1107,29 @@ public partial class PlayerViewModel
         return true;
     }
 
-    private void WriteVector3Delta(IProperty<Vector3> edited, Vector3 delta, Vector3 currentValue)
+    private void WriteDelta<T>(IProperty<T> edited, Func<T, T> add, T newValue)
     {
         Rational rate = Scene!.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
 
-        if (edited.GetPropertyAnimation() is IComponentAnimation<Vector3> components)
+        if (edited.GetPropertyAnimation() is IComponentAnimation<T> components)
         {
-            components.TransformValues(value => value + delta, globalKeyTime);
+            components.TransformValues(add, globalKeyTime);
             return;
         }
 
-        if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<Vector3> animation)
+        if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<T> animation)
         {
-            MediaTime keyTime = animation.ToLocal(globalKeyTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-            if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<Vector3> atFrame)
+            (KeyFrame<T>? previous, KeyFrame<T>? next) = AnimationOperations.FindKeyFramePair(animation, globalKeyTime, rate);
+            if (previous is not null || next is not null)
             {
-                atFrame.Value.Value += delta;
-                return;
-            }
-
-            (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
-            if (prev is KeyFrame<Vector3> prevKf || next is KeyFrame<Vector3> nextKf)
-            {
-                if (prev is KeyFrame<Vector3> p) p.Value.Value += delta;
-                if (next is KeyFrame<Vector3> n) n.Value.Value += delta;
+                if (previous is not null) previous.Value.Value = add(previous.Value.Value!);
+                if (next is not null) next.Value.Value = add(next.Value.Value!);
                 return;
             }
         }
 
-        edited.Value = currentValue + delta;
-    }
-
-    private bool ApplyScalarDelta(IProperty<float> property, float delta, float currentValue)
-    {
-        if (Scene is null)
-            return false;
-        if (PropertyLinks.FindEdited(property) is not IProperty<float> edited)
-            return false;
-        if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
-            return false;
-        WriteScalarDelta(edited, delta, currentValue);
-        // A preview is not recorded, so nothing else drops the frames of what it wrote, or of what follows it.
-        InvalidateElementFrames(edited);
-        if (!ReferenceEquals(edited, property))
-            InvalidateElementFrames(property);
-        return true;
-    }
-
-    private void WriteScalarDelta(IProperty<float> edited, float delta, float currentValue)
-    {
-        Rational rate = Scene!.GetFrameRate();
-        MediaTime globalKeyTime = CurrentFrame.Value;
-
-        if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
-        {
-            MediaTime keyTime = animation.ToLocal(globalKeyTime).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-            if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<float> atFrame)
-            {
-                atFrame.Value.Value += delta;
-                return;
-            }
-
-            (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
-            if (prev is KeyFrame<float> || next is KeyFrame<float>)
-            {
-                if (prev is KeyFrame<float> p) p.Value.Value += delta;
-                if (next is KeyFrame<float> n) n.Value.Value += delta;
-                return;
-            }
-        }
-
-        edited.Value = currentValue + delta;
+        edited.Value = newValue;
     }
 
     private sealed record SelectionTransformItem(
@@ -1250,13 +1168,7 @@ public partial class PlayerViewModel
                 Vector3 localRotDeg = obj.Rotation.Evaluate(context);
                 Vector3 localScale = obj.Scale.Evaluate(context);
                 Quaternion localRot = Viewport3DTransformMath.EulerDegreesToQuaternion(localRotDeg);
-                Matrix4x4 localMat =
-                    Matrix4x4.CreateScale(localScale)
-                    * Matrix4x4.CreateFromYawPitchRoll(
-                        MathUtilities.Deg2Rad(localRotDeg.Y),
-                        MathUtilities.Deg2Rad(localRotDeg.X),
-                        MathUtilities.Deg2Rad(localRotDeg.Z))
-                    * Matrix4x4.CreateTranslation(localPos);
+                Matrix4x4 localMat = Object3D.ComposeMatrix(localPos, localRotDeg, localScale);
                 Matrix4x4 worldMat = localMat * parentWorld;
                 Quaternion parentRot = Renderer3D.GetRotation(parentWorld);
                 Quaternion worldRot = Quaternion.Normalize(Quaternion.Concatenate(localRot, parentRot));
@@ -1445,7 +1357,7 @@ public partial class PlayerViewModel
         return false;
     }
 
-    private Scene3D.Resource? FindScene3DResourceOnRenderThread(Scene3D scene)
+    internal Scene3D.Resource? FindScene3DResourceOnRenderThread(Scene3D scene)
     {
         SceneRenderer renderer = EditViewModel.Renderer.Value;
         RenderNode? node = renderer.FindRenderNode(scene);
@@ -1468,6 +1380,8 @@ public partial class PlayerViewModel
         }
     }
 
+    // Searches nested objects too: a hit test can select an object inside a group. Disabled objects are
+    // not drawn, so they are not found.
     internal static Object3D.Resource? FindObjectResourceById(IReadOnlyList<Object3D.Resource> objects, Guid id)
     {
         foreach (Object3D.Resource item in objects)

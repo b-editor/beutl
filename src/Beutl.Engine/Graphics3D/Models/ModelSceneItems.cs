@@ -1,6 +1,7 @@
 ﻿using System.Numerics;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Meshes;
 using Beutl.Media;
 
 namespace Beutl.Graphics3D.Models;
@@ -13,8 +14,8 @@ internal static class ModelSceneItems
         float scale = ScaleOf(world);
         (Vector3 center, float radius) = GetModelSphere([.. source.GetMeshBounds()], world);
         Vector3 position = Vector3.Transform(camera.Position, world);
-        Vector3 direction = NormalizeOrKeep(Vector3.TransformNormal(camera.Direction, world));
-        Vector3 up = NormalizeOrKeep(Vector3.TransformNormal(camera.Up, world));
+        Vector3 direction = ModelSource.NormalizeOrKeep(Vector3.TransformNormal(camera.Direction, world));
+        Vector3 up = ModelSource.NormalizeOrKeep(Vector3.TransformNormal(camera.Up, world));
         float distance = Vector3.Dot(center - position, direction);
         // A target closer than a unit could round to the position, which leaves no direction to look in.
         if (!(distance >= 1f)) distance = Camera3D.DefaultDistance;
@@ -83,7 +84,7 @@ internal static class ModelSceneItems
                 : 0f;
             if (!float.IsFinite(brightness)) brightness = 0f;
 
-            Vector3 direction = NormalizeOrKeep(Vector3.TransformNormal(modelLight.Direction, world));
+            Vector3 direction = ModelSource.NormalizeOrKeep(Vector3.TransformNormal(modelLight.Direction, world));
             Light3D light = modelLight.Type switch
             {
                 LightType.Directional => new DirectionalLight3D { Direction = { Value = direction } },
@@ -169,16 +170,7 @@ internal static class ModelSceneItems
     {
         Vector3 worldMin = new(float.PositiveInfinity);
         Vector3 worldMax = new(float.NegativeInfinity);
-        for (int i = 0; i < 8; i++)
-        {
-            var corner = new Vector3(
-                (i & 1) == 0 ? min.X : max.X,
-                (i & 2) == 0 ? min.Y : max.Y,
-                (i & 4) == 0 ? min.Z : max.Z);
-            Vector3 transformed = Vector3.Transform(corner, world);
-            worldMin = Vector3.Min(worldMin, transformed);
-            worldMax = Vector3.Max(worldMax, transformed);
-        }
+        new BoundingBox(min, max).Include(world, ref worldMin, ref worldMax);
 
         return ((worldMin + worldMax) * 0.5f, Vector3.Distance(worldMin, worldMax) * 0.5f);
     }
@@ -191,11 +183,5 @@ internal static class ModelSceneItems
             + world.M13 * (world.M21 * world.M32 - world.M22 * world.M31);
         float scale = MathF.Cbrt(MathF.Abs(determinant));
         return float.IsFinite(scale) && scale > 0f ? scale : 1f;
-    }
-
-    private static Vector3 NormalizeOrKeep(Vector3 value)
-    {
-        float length = value.Length();
-        return length > 0f ? value / length : value;
     }
 }

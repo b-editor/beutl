@@ -78,8 +78,7 @@ internal sealed class ElementAlignmentService : IElementAlignmentService
             }
 
             MediaTime last = moves.SelectMany(move => move.Block.Moving).Max(element => element.Range.End);
-            if (_configuration.AutoAdjustSceneDuration.Value && last > scene.Start.Value + scene.Duration.Value)
-                scene.Duration.Value = last - scene.Start.Value;
+            scene.ExtendDurationToCover(last, _configuration.AutoAdjustSceneDuration.Value);
             boxes?.Apply();
         }, CommandNames.AlignElements);
         return true;

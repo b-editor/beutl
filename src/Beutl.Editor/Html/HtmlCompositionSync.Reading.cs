@@ -160,10 +160,12 @@ internal sealed partial class HtmlCompositionSync
         return ReconcileText(placement, text, isStep ? historyName : null);
     }
 
-    private HtmlCompositionChanges ReconcileText(Placement placement, string text, string? historyName, HtmlCompositionPlan? beforeWrite = null)
+    // textPlan is the plan of the text, where the caller has just made it.
+    private HtmlCompositionChanges ReconcileText(
+        Placement placement, string text, string? historyName, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null)
     {
         HtmlCompositionChanges changes = HtmlCompositionChanges.None(placement.Path);
-        void Apply() => changes = ApplyText(placement, text, beforeWrite: beforeWrite);
+        void Apply() => changes = ApplyText(placement, text, beforeWrite: beforeWrite, textPlan: textPlan);
         if (historyName is null)
         {
             // What follows from what the person did to the file is not a step of its own: undoing what they did brings it back. Nor is
@@ -191,14 +193,7 @@ internal sealed partial class HtmlCompositionSync
         placement.ReadAnyway = false;
         if (!changes.IsEmpty || changes.LostAdditions.Count > 0 || changes.Copies.Count > 0 || changes.Notes.Count > 0)
         {
-            lock (_gate)
-            {
-                _keptChanges.Add(changes);
-                if (_keptChanges.Count > MaxKeptChanges)
-                {
-                    _keptChanges.RemoveAt(0);
-                }
-            }
+            Keep([changes]);
         }
 
         if (changes.LostAdditions.Count > 0)
@@ -328,7 +323,8 @@ internal sealed partial class HtmlCompositionSync
 
     // makesRoom says whether the other elements of the scene make room for the clips. For a page that an agent adds they do not: the agent has
     // said which layer it goes on, and its clips may share theirs with what is there, as any element that an agent adds may.
-    private HtmlCompositionChanges ApplyText(Placement placement, string text, bool makesRoom = true, HtmlCompositionPlan? beforeWrite = null)
+    private HtmlCompositionChanges ApplyText(
+        Placement placement, string text, bool makesRoom = true, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null)
     {
         string path = placement.Path;
         HtmlCompositionPlan? prepared = null;
@@ -342,7 +338,7 @@ internal sealed partial class HtmlCompositionSync
             placement.Prepared = null;
         }
 
-        HtmlCompositionPlan plan = prepared ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
+        HtmlCompositionPlan plan = prepared ?? textPlan ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
         List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, path), beforeWrite);
         var added = new List<string>();
         var removed = new List<string>();
@@ -369,7 +365,7 @@ internal sealed partial class HtmlCompositionSync
 
         void Skip(string id, Element? element = null)
         {
-            skipped.Add(id.Length == 0 ? Path.GetFileNameWithoutExtension(path) : id);
+            skipped.Add(NameOf(path, id));
             if (id.Length == 0) pageSkipped = true;
             if (element is not null) Defer(id, element);
         }
@@ -405,8 +401,7 @@ internal sealed partial class HtmlCompositionSync
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
         MediaTime reached = MediaTime.Zero;
 
-        Interlocked.Increment(ref _suppressed);
-        try
+        using (Suppress())
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
             int pageLayer = FindPageLayer(placement, tied);
@@ -505,7 +500,7 @@ internal sealed partial class HtmlCompositionSync
                 TimeRange before = existing.Element.Range;
                 if (UpdateElement(placement, existing, item, plan, pending, given, placed))
                 {
-                    updated.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
+                    updated.Add(NameOf(path, item.ClipId));
                 }
 
                 if (comparesLayers && pending.HasFlag(DirtyKinds.Media) && item.Clip is { } held
@@ -616,7 +611,7 @@ internal sealed partial class HtmlCompositionSync
                 _scene.AddChild(created, ElementOverlapHandling.Allow, _host.AutoAdjustDuration);
                 // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
                 matched.Add(created);
-                added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
+                added.Add(NameOf(path, item.ClipId));
                 if (prepared is null && HtmlMediaLayouts.DescribeUnasked(plan, item) is { } note)
                 {
                     unasked.Add(note);
@@ -647,7 +642,7 @@ internal sealed partial class HtmlCompositionSync
 
                 _scene.RemoveElementsFromGroups([gone.Element.Id.Value]);
                 _scene.RemoveChild(gone.Element);
-                removed.Add(gone.ClipId.Length == 0 ? Path.GetFileNameWithoutExtension(path) : gone.ClipId);
+                removed.Add(NameOf(path, gone.ClipId));
             }
 
             shifted = room.Shifts;
@@ -704,10 +699,6 @@ internal sealed partial class HtmlCompositionSync
             RememberPlaces(placement, plan, unsettled: dirty.Keys);
             RememberReading(placement);
         }
-        finally
-        {
-            Interlocked.Decrement(ref _suppressed);
-        }
 
         if (placement.AwaitsLayout && (given.Count > 0 || placement.LastText != text))
         {
@@ -736,7 +727,7 @@ internal sealed partial class HtmlCompositionSync
 
         if (told.Length > 0)
         {
-            string names = string.Join(", ", told.Select(copy => copy.ClipId.Length == 0 ? Path.GetFileNameWithoutExtension(path) : copy.ClipId).Distinct());
+            string names = string.Join(", ", told.Select(copy => NameOf(path, copy.ClipId)).Distinct());
             _host.Report(new HtmlCompositionReport(path, HtmlCompositionReportKind.CopiedElements, [], names));
         }
 
@@ -756,6 +747,9 @@ internal sealed partial class HtmlCompositionSync
 
         return new HtmlCompositionChanges(path, added, removed, updated, lost, notes) { Copies = told };
     }
+
+    // How the changes and the reports name a clip, or the page, whose clip id is empty.
+    private static string NameOf(string path, string clipId) => clipId.Length == 0 ? Path.GetFileNameWithoutExtension(path) : clipId;
 
     // Which of two elements that stand for the same clip follows the file is not for the order of the scene to say, which is not the same
     // each time the scene is read from its files. The one that followed the file first goes on doing it, also where undo brings it back
@@ -898,11 +892,11 @@ internal sealed partial class HtmlCompositionSync
     private static bool PlaysAs(Element sound, ClipRaw clip)
         => sound.Objects.OfType<Sound>().FirstOrDefault() is { } heard
            && PlaysSamePart(heard, clip)
-           && Math.Abs(heard.Gain.Value - ((clip.Volume ?? 1) * 100)) < 0.001;
+           && Math.Abs(heard.Gain.Value - (HtmlMediaDefaults.Volume(clip.Volume) * 100)) < 0.001;
 
     private static bool PlaysSamePart(Sound heard, ClipRaw clip)
-        => SameTime(heard.OffsetPosition.Value, MediaTime.FromSeconds(clip.MediaStart ?? 0))
-           && Math.Abs(heard.Speed.Value - ((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100)) < 0.001;
+        => SameTime(heard.OffsetPosition.Value, MediaTime.FromSeconds(HtmlMediaDefaults.Start(clip.MediaStart)))
+           && Math.Abs(heard.Speed.Value - (HtmlMediaDefaults.Rate(clip.PlaybackRate) * 100)) < 0.001;
 
     // A video drawn by the page takes its offset and speed from the last reading of the file.
     private static bool PlaysSamePart(HtmlCompositionElements.TiedElement sound, Element picture, Placement placement)
@@ -944,18 +938,7 @@ internal sealed partial class HtmlCompositionSync
     // The elements that stand for what the plan asks for. Any other element of the same clips is a copy of one of them: it neither
     // follows the file nor is written to it.
     private static HashSet<Element> FindFollowingElements(HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
-    {
-        var following = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        foreach (HtmlPlannedElement item in plan.Elements)
-        {
-            if (FindMatch(tied, item, following) is { } match)
-            {
-                following.Add(match.Element);
-            }
-        }
-
-        return following;
-    }
+        => new(Match(plan, tied).Select(match => match.Element).OfType<Element>(), ReferenceEqualityComparer.Instance);
 
     // What was done to the elements that follow the file, by clip. What was done to a copy of an element is the copy's own, and is not the clip's.
     private static Dictionary<string, DirtyKinds> FoldDirty(KeyValuePair<DirtyKey, DirtyKinds>[] touched, HashSet<Element> following)
@@ -977,7 +960,7 @@ internal sealed partial class HtmlCompositionSync
         string name = tied.Element.Name.Value;
         return tied.Content == HtmlElementContent.Page
             ? string.Equals(name, pageName, StringComparison.Ordinal)
-            : string.Equals(name, tied.ClipId, StringComparison.Ordinal) || string.Equals(name, tied.ClipId + " (audio)", StringComparison.Ordinal);
+            : string.Equals(name, tied.ClipId, StringComparison.Ordinal) || string.Equals(name, tied.ClipId + HtmlPlannedElement.AudioSuffix, StringComparison.Ordinal);
     }
 
     // The element that stands for what the plan asks for, or null: it holds the same clip, and holds what a clip of that kind holds. The sound of another
@@ -1097,6 +1080,8 @@ internal sealed partial class HtmlCompositionSync
         // The file that the clip names now, which an element that Beutl draws it with is given in place of the one it had. A source that
         // is not a local file is one that only the page could draw, and the element keeps the file it had.
         string? media = GetMediaPath(clip, plan);
+        double start = HtmlMediaDefaults.Start(clip.MediaStart);
+        double rate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
         foreach (EngineObject obj in element.Objects)
         {
             switch (obj)
@@ -1106,8 +1091,7 @@ internal sealed partial class HtmlCompositionSync
                     break;
                 case SourceVideo video when item.Role == HtmlElementRole.Clip:
                     another |= SetSource(video.Source, media, file => VideoSource.Open(file));
-                    changed |= SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
-                    changed |= SetIfDifferent(video.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
+                    changed |= SetMediaTiming(video.OffsetPosition, video.Speed, start, rate);
                     break;
                 case Sound sound:
                     if (sound is SourceSound source)
@@ -1115,10 +1099,9 @@ internal sealed partial class HtmlCompositionSync
                         changed |= SetSource(source.Source, media, file => SoundSource.Open(file));
                     }
 
-                    changed |= SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
-                    changed |= SetIfDifferent(sound.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
+                    changed |= SetMediaTiming(sound.OffsetPosition, sound.Speed, start, rate);
                     // No data-volume is a volume of 1, for the sound of a video as for an audio clip.
-                    changed |= SetIfDifferent(sound.Gain, (float)((clip.Volume ?? 1) * 100));
+                    changed |= SetIfDifferent(sound.Gain, (float)(HtmlMediaDefaults.Volume(clip.Volume) * 100));
                     break;
             }
         }
@@ -1152,6 +1135,10 @@ internal sealed partial class HtmlCompositionSync
         property.Value = open(media);
         return true;
     }
+
+    // Both are set, whether or not the first was different.
+    private static bool SetMediaTiming(IProperty<MediaTime> offset, IProperty<float> speed, double start, double rate)
+        => SetIfDifferent(offset, MediaTime.FromSeconds(start)) | SetIfDifferent(speed, (float)(rate * 100));
 
     private static bool SetIfDifferent<T>(IProperty<T> property, T value)
     {
@@ -1320,7 +1307,7 @@ internal sealed partial class HtmlCompositionSync
 
             if (changed)
             {
-                given.Add(item.ClipId.Length == 0 ? Path.GetFileNameWithoutExtension(placement.Path) : item.ClipId);
+                given.Add(NameOf(placement.Path, item.ClipId));
             }
         }
 

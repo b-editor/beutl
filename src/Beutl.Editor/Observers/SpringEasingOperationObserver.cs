@@ -17,10 +17,8 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
     private readonly HashSet<string>? _propertyPathsToTrack;
     private readonly HashSet<string>? _propertiesToTrack;
 
-    private float _mass;
-    private float _stiffness;
-    private float _damping;
-    private float _initialVelocity;
+    // The last known values of the parameters, in the order of SpringEasing.ParameterNames.
+    private readonly float[] _values;
 
     public SpringEasingOperationObserver(
         IObserver<ChangeOperation>? observer,
@@ -36,10 +34,7 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
         _propertyPath = propertyPath;
         _propertyPathsToTrack = propertyPathsToTrack;
 
-        _mass = easing.Mass;
-        _stiffness = easing.Stiffness;
-        _damping = easing.Damping;
-        _initialVelocity = easing.InitialVelocity;
+        _values = [.. easing.ParameterNames.Select(ReadValue)];
 
         if (observer != null)
         {
@@ -62,39 +57,24 @@ public sealed class SpringEasingOperationObserver : IOperationObserver
 
     private void OnEasingChanged(object? sender, EventArgs e)
     {
-        if (PublishingSuppression.IsSuppressed)
+        bool suppressed = PublishingSuppression.IsSuppressed;
+        for (int i = 0; i < _values.Length; i++)
         {
-            _mass = _easing.Mass;
-            _stiffness = _easing.Stiffness;
-            _damping = _easing.Damping;
-            _initialVelocity = _easing.InitialVelocity;
-            return;
-        }
+            string name = _easing.ParameterNames[i];
+            if (!suppressed)
+            {
+                if (!(ReadValue(name) != _values[i] && ShouldTrack(name))) continue;
 
-        if (_easing.Mass != _mass && ShouldTrack(nameof(SpringEasing.Mass)))
-        {
-            PublishChange(nameof(SpringEasing.Mass), _easing.Mass, _mass);
-            _mass = _easing.Mass;
-        }
+                PublishChange(name, ReadValue(name), _values[i]);
+            }
 
-        if (_easing.Stiffness != _stiffness && ShouldTrack(nameof(SpringEasing.Stiffness)))
-        {
-            PublishChange(nameof(SpringEasing.Stiffness), _easing.Stiffness, _stiffness);
-            _stiffness = _easing.Stiffness;
-        }
-
-        if (_easing.Damping != _damping && ShouldTrack(nameof(SpringEasing.Damping)))
-        {
-            PublishChange(nameof(SpringEasing.Damping), _easing.Damping, _damping);
-            _damping = _easing.Damping;
-        }
-
-        if (_easing.InitialVelocity != _initialVelocity && ShouldTrack(nameof(SpringEasing.InitialVelocity)))
-        {
-            PublishChange(nameof(SpringEasing.InitialVelocity), _easing.InitialVelocity, _initialVelocity);
-            _initialVelocity = _easing.InitialVelocity;
+            // Read again, since a subscriber can have changed it.
+            _values[i] = ReadValue(name);
         }
     }
+
+    private float ReadValue(string name)
+        => _easing.TryGetParameter(name, out float value) ? value : throw new ArgumentException($"Unknown property name: {name}", nameof(name));
 
     private bool ShouldTrack(string propertyName)
     {

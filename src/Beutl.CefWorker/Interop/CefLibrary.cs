@@ -25,8 +25,6 @@ internal static unsafe class CefLibrary
     public static delegate* unmanaged[Cdecl]<cef_string_t*, void> cef_string_utf16_clear;
     public static delegate* unmanaged[Cdecl]<cef_string_t*, void> cef_string_userfree_utf16_free;
 
-    public static bool IsLoaded => s_handle != 0;
-
     /// <summary>The path of the CEF library inside <paramref name="distributionRoot"/>, or null when the layout is not there.</summary>
     public static string? FindLibrary(string distributionRoot)
     {

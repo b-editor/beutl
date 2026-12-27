@@ -363,10 +363,10 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                 ignoreIds,
                 cancellationToken).ConfigureAwait(false);
             warnings.AddRange(rhythmResult.Warnings);
-            if (rhythmResult.Ran)
+            if (rhythmResult.Summary is { } rhythmSummary)
             {
                 findings.AddRange(rhythmResult.Findings);
-                rhythmAlignment = rhythmResult.Summary;
+                rhythmAlignment = rhythmSummary;
             }
             else
             {
@@ -583,9 +583,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         Bitmap? previousBitmap = null;
         Bitmap? currentBitmap = null;
         MediaTime previousTime = default;
-        // The snapshot is not edited while it is swept, so it is walked for its graphs once.
-        IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? graphRoots = null;
-        var seenFailures = new HashSet<string>(StringComparer.Ordinal);
+        var graphFailures = new GraphFailureCollector(scene, result.Warnings);
         int index = 0;
 
         try
@@ -630,12 +628,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
 
             CompositionFrame frame = renderer.Compositor.EvaluateGraphics(absoluteTime);
             renderer.Render(frame);
-
-            graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
-            foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(graphRoots))
-            {
-                if (seenFailures.Add(failure)) result.Warnings.Add(failure);
-            }
+            graphFailures.Collect();
 
             if (needsSnapshot)
             {
@@ -755,13 +748,8 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             yield break;
         }
 
-        IEnumerable<EngineObject> children = obj switch
-        {
-            DrawableGroup group => group.Children,
-            DrawableDecorator decorator => decorator.Children,
-            _ => []
-        };
-        foreach (EngineObject child in children)
+        IEnumerable<Drawable> children = obj is Drawable parent ? ElementStructureService.DrawableChildren(parent) : [];
+        foreach (Drawable child in children)
         {
             foreach (TextBlock nested in EnumerateTextBlocks(child, context, ignoreIds, element, unmeasured, opacity))
             {
@@ -1636,6 +1624,24 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
     private readonly record struct FrameCoverage(int ForegroundPixels);
 
     private sealed record SamplePlan(IReadOnlyList<MediaTime> Times, double EffectiveInterval);
+
+    // Adds what the node graphs failed on in the frame just drawn to warnings, each failure once a sweep.
+    private sealed class GraphFailureCollector(Scene scene, List<string> warnings)
+    {
+        private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
+        // The snapshot is not edited while it is swept, so it is walked for its graphs once.
+        private IReadOnlyList<(EngineObject Owner, Beutl.NodeGraph.GraphModel Root)>? _roots;
+
+        public void Collect()
+        {
+            _roots ??= NodeGraphDiagnostics.ListGraphRoots(scene);
+            foreach (string failure in NodeGraphDiagnostics.CollectRenderFailures(_roots))
+            {
+                if (_seen.Add(failure)) warnings.Add(failure);
+            }
+        }
+    }
 
     private sealed class SweepResult
     {

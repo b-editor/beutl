@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -120,7 +121,7 @@ public sealed partial class SceneCheckAnalyzer
 
             List<object> objects = [.. ChildObjects.Walk(element, child => SkipMotionChild(child, ignoreIds))];
             List<MotionAnimation> animations = EnumerateMotionAnimations(element, objects);
-            List<MotionSegment> segments = CollectMotionSegments(scene, element, animations, windowRange, cancellationToken);
+            List<MotionSegment> segments = CollectMotionSegments(element, animations, windowRange, cancellationToken);
 
             List<object> allObjects = ignoreIds.Count == 0
                 ? objects
@@ -128,7 +129,6 @@ public sealed partial class SceneCheckAnalyzer
             List<MotionSegment> allSegments = ignoreIds.Count == 0
                 ? segments
                 : CollectMotionSegments(
-                    scene,
                     element,
                     EnumerateMotionAnimations(element, allObjects),
                     windowRange,
@@ -147,20 +147,18 @@ public sealed partial class SceneCheckAnalyzer
             }
 
             AddLinearEasingFinding(linearFindings, scene, element, segments);
+            double onScreenStart = Math.Max(windowStart, scene.ToWindowTime(element.Range.Start).ToSeconds());
+            double onScreenEnd = Math.Min(windowEnd, scene.ToWindowTime(element.Range.End).ToSeconds());
             if (IsUnanimatedClipCandidate(
-                    scene,
                     element,
                     allObjects,
                     allSegments,
                     portals,
                     windowRange,
-                    windowStart,
-                    windowEnd,
+                    onScreenEnd - onScreenStart,
                     minimumStillSeconds,
                     cancellationToken))
             {
-                double onScreenStart = Math.Max(windowStart, scene.ToWindowTime(element.Range.Start).ToSeconds());
-                double onScreenEnd = Math.Min(windowEnd, scene.ToWindowTime(element.Range.End).ToSeconds());
                 double duration = Math.Max(0, onScreenEnd - onScreenStart);
                 unanimatedFindings.Add(new SceneCheckFinding(
                     SceneCheckCodes.UnanimatedClip,
@@ -257,21 +255,17 @@ public sealed partial class SceneCheckAnalyzer
     }
 
     private static bool IsUnanimatedClipCandidate(
-        Scene scene,
         Element element,
         IReadOnlyList<object> objects,
         IReadOnlyList<MotionSegment> segments,
         IReadOnlyList<(TimeRange Range, PortalObject Portal)> portals,
         TimeRange windowRange,
-        double windowStart,
-        double windowEnd,
+        double onScreenSeconds,
         double minimumStillSeconds,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        double onScreenStart = Math.Max(windowStart, scene.ToWindowTime(element.Range.Start).ToSeconds());
-        double onScreenEnd = Math.Min(windowEnd, scene.ToWindowTime(element.Range.End).ToSeconds());
-        if (onScreenEnd - onScreenStart < minimumStillSeconds - Epsilon)
+        if (onScreenSeconds < minimumStillSeconds - Epsilon)
         {
             return false;
         }
@@ -362,19 +356,9 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        if (obj is DrawableGroup group)
+        if (obj is DrawableGroup or DrawableDecorator)
         {
-            foreach (Drawable child in group.Children)
-            {
-                if (!IsAllowedStillVisual(child, ref visualCount)) return false;
-            }
-
-            return true;
-        }
-
-        if (obj is DrawableDecorator decorator)
-        {
-            foreach (Drawable child in decorator.Children)
+            foreach (Drawable child in ElementStructureService.DrawableChildren((Drawable)obj))
             {
                 if (!IsAllowedStillVisual(child, ref visualCount)) return false;
             }
@@ -429,19 +413,15 @@ public sealed partial class SceneCheckAnalyzer
         return brush is not IPresenter && s_allowedBrushes.Contains(brush.GetType());
     }
 
+    // Keyframes sit in a property's expression slot too, and are not an expression that can change on its own.
+    private static bool IsActiveExpression(IExpression? expression)
+        => expression is not (null or IKeyFrameExpression);
+
     private static bool PropertyHasActiveExpression(IProperty property)
     {
-        if (property is IExpressionProperty expressionProperty)
+        if (property is IExpressionProperty expressionProperty && IsActiveExpression(expressionProperty.Expression))
         {
-            if (expressionProperty.Expression is { } expression && expression is not IKeyFrameExpression)
-            {
-                return true;
-            }
-
-            if (expressionProperty.HasExpression)
-            {
-                return true;
-            }
+            return true;
         }
 
         if (property.GetPropertyAnimation() is IComponentAnimation components)
@@ -460,8 +440,7 @@ public sealed partial class SceneCheckAnalyzer
 
     private static bool NodeMemberHasActiveExpression(INodeMember member)
         => member.Property is IExpressionPropertyAdapter expressionProperty
-           && (expressionProperty.HasExpression
-               || (expressionProperty.Expression is { } expression && expression is not IKeyFrameExpression));
+           && IsActiveExpression(expressionProperty.Expression);
 
     private static bool HasOverlappingTransition(Element element, TimeRange windowRange)
     {
@@ -546,7 +525,7 @@ public sealed partial class SceneCheckAnalyzer
                 TimeRange ownerRange = ResolveOwnerRange(element, obj.TimeRange.Value);
                 foreach (IProperty property in obj.Properties)
                 {
-                    if (property is IExpressionProperty { Expression: { } expression } && expression is not IKeyFrameExpression)
+                    if (property is IExpressionProperty expressionProperty && IsActiveExpression(expressionProperty.Expression))
                     {
                         continue;
                     }
@@ -560,39 +539,21 @@ public sealed partial class SceneCheckAnalyzer
                     {
                         foreach (IProperty component in components.Components)
                         {
-                            if (component is IExpressionProperty { Expression: { } componentExpression }
-                                && componentExpression is not IKeyFrameExpression)
+                            if (component is IExpressionProperty componentProperty
+                                && IsActiveExpression(componentProperty.Expression))
                             {
                                 continue;
                             }
 
                             if (component.GetKeyFrameAnimation() is { } animation && visited.Add(animation))
                             {
-                                MediaTime offset = animation.UseGlobalClock.Value
-                                    ? MediaTime.Zero
-                                    : ownerRange.Start;
-                                result.Add(new MotionAnimation(
-                                    animation,
-                                    offset,
-                                    ownerRange,
-                                    $"{property.Name}.{component.Name}",
-                                    obj.GetType().Name,
-                                    obj.Id.Value.ToString()));
+                                Add(animation, obj, ownerRange, $"{property.Name}.{component.Name}");
                             }
                         }
                     }
                     else if (property.GetKeyFrameAnimation() is { } animation && visited.Add(animation))
                     {
-                        MediaTime offset = animation.UseGlobalClock.Value
-                            ? MediaTime.Zero
-                            : ownerRange.Start;
-                        result.Add(new MotionAnimation(
-                            animation,
-                            offset,
-                            ownerRange,
-                            property.Name,
-                            obj.GetType().Name,
-                            obj.Id.Value.ToString()));
+                        Add(animation, obj, ownerRange, property.Name);
                     }
                 }
             }
@@ -607,33 +568,32 @@ public sealed partial class SceneCheckAnalyzer
                     continue;
                 }
 
-                GraphNode? parent = member.FindHierarchicalParent<GraphNode>();
-                if (parent is null)
+                if (member.FindHierarchicalParent<GraphNode>() is not { } owner)
                 {
                     continue;
                 }
 
-                GraphNode owner = parent;
                 TimeRange ownerRange = ResolveOwnerRange(element, owner.TimeRange.Value);
-                MediaTime offset = animation.UseGlobalClock.Value ? MediaTime.Zero : ownerRange.Start;
-                result.Add(new MotionAnimation(
-                    animation,
-                    offset,
-                    ownerRange,
-                    member.Property!.DisplayName,
-                    owner.GetType().Name,
-                    owner.Id.Value.ToString()));
+                Add(animation, owner, ownerRange, member.Property!.DisplayName);
             }
         }
 
         return result;
+
+        void Add(IKeyFrameAnimation animation, EngineObject owner, TimeRange ownerRange, string propertyName)
+            => result.Add(new MotionAnimation(
+                animation,
+                animation.UseGlobalClock.Value ? MediaTime.Zero : ownerRange.Start,
+                ownerRange,
+                propertyName,
+                owner.GetType().Name,
+                owner.Id.Value.ToString()));
     }
 
     private static TimeRange ResolveOwnerRange(Element element, TimeRange ownerRange)
         => ownerRange.Duration > MediaTime.Zero ? ownerRange : element.Range;
 
     private static List<MotionSegment> CollectMotionSegments(
-        Scene scene,
         Element element,
         IReadOnlyList<MotionAnimation> animations,
         TimeRange windowRange,
@@ -643,6 +603,9 @@ public sealed partial class SceneCheckAnalyzer
         foreach (MotionAnimation animation in animations)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            TimeRange visibleRange = element.Range
+                .Intersect(animation.OwnerRange)
+                .Intersect(windowRange);
             IList<IKeyFrame> keyFrames = animation.Animation.KeyFrames;
             for (int index = 1; index < keyFrames.Count; index++)
             {
@@ -658,9 +621,6 @@ public sealed partial class SceneCheckAnalyzer
                 TimeRange segmentRange = TimeRange.FromRange(
                     animation.Offset + previousTime,
                     animation.Offset + currentTime);
-                TimeRange visibleRange = element.Range
-                    .Intersect(animation.OwnerRange)
-                    .Intersect(windowRange);
                 TimeRange overlap = segmentRange.Intersect(visibleRange);
                 if (overlap.Duration <= MediaTime.Zero)
                 {

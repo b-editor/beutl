@@ -45,7 +45,7 @@ internal sealed class SceneRowInsertion
                || (!_moved.ContainsKey(element.ZIndex.Value) && GetNewMatteSource(element) is null))
            && _scene.GroupElements.All(group =>
                (group.CanResize && !group.Element.IsRecoveryProtected) || _leaving.Contains(group.Element)
-               || GetRows(group) == Math.Max(group.Portal.Count.Value, 0));
+               || GetRows(group) == group.Rows);
 
     public int GetRow(int row) => _moved.GetValueOrDefault(row, row);
 
@@ -76,7 +76,7 @@ internal sealed class SceneRowInsertion
 
         foreach ((GroupElement group, int rows) in groups)
         {
-            if (rows != Math.Max(group.Portal.Count.Value, 0)) group.Portal.Count.Value = rows;
+            if (rows != group.Rows) group.Portal.Count.Value = rows;
         }
     }
 

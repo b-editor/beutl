@@ -211,7 +211,7 @@ public partial class DisplacementMapEffect : FilterEffect
                     graph.Fullscreen("depth-displacement", s_depthDisplacementProgram, pass =>
                     {
                         pass.SampledImage(0, graph.Source, values.sourceSampler);
-                        pass.SampledImage(1, sceneDepth, s_nearestTransparent);
+                        pass.SampledImage(1, sceneDepth, SamplerState.NearestTransparent);
                         pass.ImageParameters(2, graph.Source);
                         pass.ImageParameters(3, sceneDepth);
                         pass.ImageParameters(4, output);
@@ -234,10 +234,6 @@ public partial class DisplacementMapEffect : FilterEffect
                 });
         }
     }
-
-    private static readonly SamplerState s_nearestTransparent = new(
-        SamplerFilter.Nearest, SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct DepthDisplacementPushConstants

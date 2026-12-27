@@ -257,6 +257,11 @@ internal sealed partial class HtmlCompositionSync
     {
         lock (_gate)
         {
+            if (placement.Undone.Count == 0)
+            {
+                return [];
+            }
+
             return
             [
                 .. _followers

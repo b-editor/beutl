@@ -107,33 +107,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     internal void ReportRenderWarnings(IReadOnlyList<string> warnings)
     {
         IReadOnlyList<string> previous = Interlocked.Exchange(ref _renderWarnings, warnings);
-        if (!WarningsEqual(previous, warnings))
+        if (!previous.SequenceEqual(warnings))
         {
             RenderDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
         }
-    }
-
-    private static bool WarningsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
-    {
-        if (ReferenceEquals(left, right))
-        {
-            return true;
-        }
-
-        if (left.Count != right.Count)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < left.Count; i++)
-        {
-            if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     // The variables, as the page is handed them, of the frame that the clip last got, drawn or served from the cache: what the length of its
@@ -757,21 +734,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         {
             if (_group?.Clips is not { } parts
                 || _provider is not { SupportsBackdrop: true } provider
-                || Source is not { IsOffline: false, Folder: { } folder, EntryFile: { } entry } source)
+                || Source is not { } source
+                || BuildRequest(context.Size, context.OutputScale) is not { } request)
             {
                 return false;
             }
 
             Size availableSize = context.Size;
             Size size = MeasureCore(availableSize);
-            int width = (int)size.Width;
-            int height = (int)size.Height;
-            if (width <= 0 || height <= 0 || (long)width * height > MaxPixels)
-            {
-                return false;
-            }
-
-            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
             var backdrop = new HtmlBackdropFrame(
                 provider, request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, size, _cancellationToken, Report, ReportWarnings);
             using (context.PushTransform(GetTransformMatrix(availableSize, size)))

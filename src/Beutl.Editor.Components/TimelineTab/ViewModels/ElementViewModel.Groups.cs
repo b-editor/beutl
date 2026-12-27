@@ -61,11 +61,7 @@ public sealed partial class ElementViewModel
     // The name and the marks before it keep the place they have on a row that is no higher, and so do those of the keyframes.
     internal ReadOnlyReactivePropertySlim<Thickness> ContentMargin { get; private set; } = null!;
 
-    internal ReadOnlyReactivePropertySlim<Thickness> FoldButtonMargin { get; private set; } = null!;
-
     internal ReadOnlyReactivePropertySlim<Thickness> KeyFrameMarksMargin { get; private set; } = null!;
-
-    internal ReadOnlyReactivePropertySlim<double> MiniatureTop { get; private set; } = null!;
 
     // What the element is called where there is no box to type a name in.
     internal string Label => ElementKind.GetLabel(Model);
@@ -85,11 +81,7 @@ public sealed partial class ElementViewModel
         ContentMargin = Group.CombineLatest(Fold, Timeline.LayerRowHeight, (group, fold, row) =>
                 new Thickness(group is null ? 0 : FoldButtonWidth, fold is null ? 0 : (row - 2 - ContentHeight) / 2, 0, 0))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        FoldButtonMargin = Timeline.LayerRowHeight.Select(row => new Thickness(2, (row - 4 - FoldButtonHeight) / 2, 0, 0))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         KeyFrameMarksMargin = Fold.Select(fold => new Thickness(-1, 0, -1, fold is null ? 0 : GetFoldedHeight(fold)))
-            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        MiniatureTop = Timeline.LayerRowHeight.Select(row => row - 5)
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         Fold.DisposeWith(_disposables);
         Tail.DisposeWith(_disposables);
@@ -114,8 +106,6 @@ public sealed partial class ElementViewModel
 
     // The room of the button that folds the group, before the name.
     private const double FoldButtonWidth = 24;
-
-    private const double FoldButtonHeight = 19;
 
     private const double ContentHeight = 21;
 

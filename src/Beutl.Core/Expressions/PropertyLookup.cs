@@ -79,8 +79,12 @@ public class PropertyLookup(ICoreObject root)
         if (FindById(id) is not CoreObject coreObject)
             return false;
 
-        IProperty? property = FindProperty(coreObject, propertyName);
+        return TryReadValue(FindProperty(coreObject, propertyName), context, out value);
+    }
 
+    // What an expression gets that refers to property, or false when it holds another type.
+    internal static bool TryReadValue<T>(IProperty? property, ExpressionContext context, out T? value)
+    {
         if (property is IProperty<T> typedProperty)
         {
             value = typedProperty is IExpressionProperty<T> expressionProperty
@@ -99,6 +103,7 @@ public class PropertyLookup(ICoreObject root)
             return true;
         }
 
+        value = default;
         return false;
     }
 }

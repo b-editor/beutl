@@ -118,25 +118,17 @@ internal sealed class SceneElementIndex
     }
 
     public void SortBySceneOrder(PooledList<Element> elements)
-    {
-        if (elements.Count <= 1) return;
-        lock (_sync)
-        {
-            elements.Span.Sort((left, right) =>
-            {
-                int leftOrder = _entries.TryGetValue(left, out Entry a) ? a.Order : int.MaxValue;
-                int rightOrder = _entries.TryGetValue(right, out Entry b) ? b.Order : int.MaxValue;
-                return leftOrder.CompareTo(rightOrder);
-            });
-        }
-    }
+        => SortSpanBySceneOrder(elements.Span, static element => element);
 
     public void SortBySceneOrder<T>(List<T> items, Func<T, Element> selector)
+        => SortSpanBySceneOrder(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(items), selector);
+
+    private void SortSpanBySceneOrder<T>(Span<T> items, Func<T, Element> selector)
     {
-        if (items.Count <= 1) return;
+        if (items.Length <= 1) return;
         lock (_sync)
         {
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(items).Sort((left, right) =>
+            items.Sort((left, right) =>
             {
                 int leftOrder = _entries.TryGetValue(selector(left), out Entry a) ? a.Order : int.MaxValue;
                 int rightOrder = _entries.TryGetValue(selector(right), out Entry b) ? b.Order : int.MaxValue;

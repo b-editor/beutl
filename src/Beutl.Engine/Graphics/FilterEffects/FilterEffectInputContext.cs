@@ -9,6 +9,11 @@ internal interface IContinuedInput : ISplittable
 {
     IProperty<MediaTime> ContinuedDuration { get; }
 
+    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
+    {
+        if (backward) MoveCut(startDelta);
+    }
+
     // Zero is reserved for unsplit inputs. Store a cut at or before the original start
     // one flick below its signed displacement so another edit can recover the origin.
     internal void MoveCut(MediaTime delta)

@@ -91,15 +91,6 @@ public sealed class AnimationSampler
         double invSampleRate = 1.0 / sampleRate;
 
         int nextIdx = keyFrames.IndexAtOrCount(baseLocalTime);
-        if (nextIdx >= count)
-        {
-            T tailValue = keyFrames[count - 1] is KeyFrame<T> lastKf
-                ? lastKf.Value.Value!
-                : KeyFrame<T>.s_animator.DefaultValue()!;
-            output.Fill(tailValue);
-            return;
-        }
-
         bool isCustomInterpolator = animation.HierarchicalParent is IComponentInterpolator<T>;
         bool isBuiltinFloatAnimator = !isCustomInterpolator
             && typeof(T) == typeof(float)
@@ -124,10 +115,7 @@ public sealed class AnimationSampler
 
             if (nextIdx >= count)
             {
-                T tailValue = keyFrames[count - 1] is KeyFrame<T> lastKf
-                    ? lastKf.Value.Value!
-                    : KeyFrame<T>.s_animator.DefaultValue()!;
-                output[i..].Fill(tailValue);
+                output[i..].Fill(ValueOrDefault(keyFrames[count - 1]));
                 return;
             }
 
@@ -152,9 +140,7 @@ public sealed class AnimationSampler
                 else
                 {
                     hasNextTyped = false;
-                    prevValue = prev is KeyFrame<T> prev2
-                        ? prev2.Value.Value!
-                        : KeyFrame<T>.s_animator.DefaultValue()!;
+                    prevValue = ValueOrDefault(prev);
                     nextTime = next.KeyTime.Value;
                     isConstantSegment = true;
                 }
@@ -195,6 +181,9 @@ public sealed class AnimationSampler
                 output[i] = animation.InterpolateValues(ease, prevValue, nextValue, prevTime, nextTime, localTime);
             }
         }
+
+        static T ValueOrDefault(IKeyFrame? keyFrame)
+            => keyFrame is KeyFrame<T> typed ? typed.Value.Value! : KeyFrame<T>.s_animator.DefaultValue()!;
     }
 
     // One value, for a node that holds it for a frame: an expression is evaluated at time itself, not on the grid.

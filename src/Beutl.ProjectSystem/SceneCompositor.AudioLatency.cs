@@ -265,9 +265,14 @@ public sealed partial class SceneCompositor
         return state;
     }
 
+    // Effects that never change the latency before them, for both walks over a chain.
+    private static bool IsLatencyNeutral(AudioEffect effect)
+        => effect is FallbackAudioEffect or CompressorEffect or DelayEffect or EqualizerEffect or FadeEffect
+            or GateEffect or NoiseReductionEffect or PitchShiftEffect or RingModulatorEffect;
+
     private static void ClassifyEffectNode(AudioEffect? effect, ref EffectLatencyClass state)
     {
-        if (effect is null || !effect.IsEnabled.Value)
+        if (effect is null || !effect.IsEnabled.Value || IsLatencyNeutral(effect))
             return;
 
         switch (effect)
@@ -279,17 +284,8 @@ public sealed partial class SceneCompositor
                 }
                 return;
 
-            case FallbackAudioEffect:
-            case CompressorEffect:
-            case DelayEffect:
             case DuckingEffect:
-            case EqualizerEffect:
-            case FadeEffect:
-            case GateEffect:
-            case NoiseReductionEffect:
-            case PitchShiftEffect:
             case ResamplingEffect:
-            case RingModulatorEffect:
             case TimeStretchEffect:
                 // Zero-latency pass-throughs (TimeStretchNode preserves ZeroFixed when upstream is 0,
                 // preserves NonFixed when upstream is NonFixed, and stays PositiveOrUnknownFixed otherwise).
@@ -357,7 +353,7 @@ public sealed partial class SceneCompositor
         ref int latency,
         ref bool isFixed)
     {
-        if (effect is null || !effect.IsEnabled.Value)
+        if (effect is null || !effect.IsEnabled.Value || IsLatencyNeutral(effect))
             return true;
 
         switch (effect)
@@ -371,17 +367,6 @@ public sealed partial class SceneCompositor
                         return false;
                     }
                 }
-                return true;
-
-            case FallbackAudioEffect:
-            case CompressorEffect:
-            case DelayEffect:
-            case EqualizerEffect:
-            case FadeEffect:
-            case GateEffect:
-            case NoiseReductionEffect:
-            case PitchShiftEffect:
-            case RingModulatorEffect:
                 return true;
 
             case DuckingEffect ducking:
@@ -474,20 +459,42 @@ public sealed partial class SceneCompositor
         CompositorContext GetSingleContext()
             => singleContext ??= new CompositorContext(scanRange.Start, this, flow, [], CompositionTarget.Audio);
 
+        // False for a latency that is not fixed in an embedded scene, which then cannot be aligned.
+        bool RecordLatency(int? latency)
+        {
+            if (latency is not { } fixedLatency)
+                return !forEmbeddedScene;
+
+            minimum = Math.Min(minimum, fixedLatency);
+            maximum = Math.Max(maximum, fixedLatency);
+            return true;
+        }
+
         bool RecordSoundLatencies(Sound.Resource resource)
         {
             foreach (int? latency in composer.GetFixedLatencies(resource))
             {
-                if (latency is { } fixedLatency)
-                {
-                    minimum = Math.Min(minimum, fixedLatency);
-                    maximum = Math.Max(maximum, fixedLatency);
-                }
-                else if (forEmbeddedScene)
-                {
+                if (!RecordLatency(latency))
                     return false;
-                }
             }
+            return true;
+        }
+
+        bool RecordSound(Sound sound)
+            => GetOrCreateResource(sound, GetSingleContext()) is not Sound.Resource resource
+                || RecordSoundLatencies(resource);
+
+        // False when the sound has no source of its own to read a rate from, such as one an expression gives.
+        bool TryGetSourceRate(Element element, Sound sound, out int rate)
+        {
+            if (sound is not SourceSound { Source: { HasExpression: false, Value: { HasUri: true } source } } sourceSound)
+            {
+                rate = 0;
+                return false;
+            }
+
+            rate = ResolveSourceSampleRate(
+                sourceSound, source, element, immediateRange, GetSingleContext(), knownUriSampleRates ??= []);
             return true;
         }
 
@@ -608,42 +615,23 @@ public sealed partial class SceneCompositor
                                 continue;
                             }
 
-                            if (!sourceSound.Source.HasExpression
-                                && !sourceSound.Effect.HasExpression
-                                && sourceSound.Source.Value is { HasUri: true } soundSource)
+                            if (!sourceSound.Effect.HasExpression
+                                && TryGetSourceRate(element, sourceSound, out int srcRate))
                             {
-                                knownUriSampleRates ??= [];
-                                int srcRate = ResolveSourceSampleRate(
-                                    sourceSound,
-                                    soundSource,
-                                    element,
-                                    immediateRange,
-                                    GetSingleContext(),
-                                    knownUriSampleRates);
                                 if (srcRate <= 0)
                                     continue;
 
                                 if (TryComputeBuiltInFixedLatency(
                                         sourceSound.Effect.Value, srcRate, composer.SampleRate, out int? fixedLat))
                                 {
-                                    if (fixedLat is { } fixedLatency)
-                                    {
-                                        minimum = Math.Min(minimum, fixedLatency);
-                                        maximum = Math.Max(maximum, fixedLatency);
-                                    }
-                                    else if (forEmbeddedScene)
-                                    {
+                                    if (!RecordLatency(fixedLat))
                                         return 0;
-                                    }
                                     continue;
                                 }
                             }
 
-                            if (GetOrCreateResource(sourceSound, GetSingleContext()) is Sound.Resource evaluatedSource
-                                && !RecordSoundLatencies(evaluatedSource))
-                            {
+                            if (!RecordSound(sourceSound))
                                 return 0;
-                            }
                             continue;
 
                         case SoundGroup soundGroup:
@@ -655,19 +643,13 @@ public sealed partial class SceneCompositor
                                 continue;
                             }
 
-                            if (GetOrCreateResource(soundGroup, GetSingleContext()) is Sound.Resource evaluatedGroup
-                                && !RecordSoundLatencies(evaluatedGroup))
-                            {
+                            if (!RecordSound(soundGroup))
                                 return 0;
-                            }
                             continue;
 
                         default:
-                            if (GetOrCreateResource(sound, GetSingleContext()) is Sound.Resource evaluatedCustom
-                                && !RecordSoundLatencies(evaluatedCustom))
-                            {
+                            if (!RecordSound(sound))
                                 return 0;
-                            }
                             continue;
                     }
                 }
@@ -686,21 +668,15 @@ public sealed partial class SceneCompositor
         {
             foreach ((Element element, Sound sound) in deferredNonFixedEmbedded)
             {
-                if (sound is SourceSound { Source: { HasExpression: false, Value: { HasUri: true } src } } srcSound)
+                if (TryGetSourceRate(element, sound, out int srcRate))
                 {
-                    knownUriSampleRates ??= [];
-                    int srcRate = ResolveSourceSampleRate(
-                        srcSound, src, element, immediateRange, GetSingleContext(), knownUriSampleRates);
                     if (srcRate > 0)
                         return 0;
                     continue;
                 }
 
-                if (GetOrCreateResource(sound, GetSingleContext()) is Sound.Resource res
-                    && !RecordSoundLatencies(res))
-                {
+                if (!RecordSound(sound))
                     return 0;
-                }
             }
         }
 
@@ -714,11 +690,8 @@ public sealed partial class SceneCompositor
         {
             foreach ((Element element, Sound sound) in deferredZeroEmbedded)
             {
-                if (sound is SourceSound { Source: { HasExpression: false, Value: { HasUri: true } src } } srcSound)
+                if (TryGetSourceRate(element, sound, out int srcRate))
                 {
-                    knownUriSampleRates ??= [];
-                    int srcRate = ResolveSourceSampleRate(
-                        srcSound, src, element, immediateRange, GetSingleContext(), knownUriSampleRates);
                     if (srcRate > 0)
                     {
                         minimum = 0;
@@ -727,13 +700,10 @@ public sealed partial class SceneCompositor
                     continue;
                 }
 
-                if (GetOrCreateResource(sound, GetSingleContext()) is Sound.Resource res)
-                {
-                    if (!RecordSoundLatencies(res))
-                        return 0;
-                    if (minimum < maximum)
-                        break;
-                }
+                if (!RecordSound(sound))
+                    return 0;
+                if (minimum < maximum)
+                    break;
             }
         }
 
@@ -796,29 +766,14 @@ public sealed partial class SceneCompositor
                     if (obj is not PortalObject { IsEnabled.Value: true } portal)
                         continue;
 
-                    if (portal.Count.HasExpression)
+                    (int first, int last) = FlowInputDiagnostics.InputLayers(portal);
+                    for (int j = 0; j < currentElements.Count; j++)
                     {
-                        int first = portal.ZIndex.Value + 1;
-                        for (int j = 0; j < currentElements.Count; j++)
+                        int z = currentElements[j].ZIndex.Value;
+                        if (!marked[j] && z >= first && z <= last)
                         {
-                            if (!marked[j] && currentElements[j].ZIndex.Value >= first)
-                            {
-                                marked[j] = true;
-                                expanded = true;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        (int first, int last) = portal.GetInputLayerSpan(portal.Count.Value);
-                        for (int j = 0; j < currentElements.Count; j++)
-                        {
-                            int z = currentElements[j].ZIndex.Value;
-                            if (!marked[j] && z >= first && z <= last)
-                            {
-                                marked[j] = true;
-                                expanded = true;
-                            }
+                            marked[j] = true;
+                            expanded = true;
                         }
                     }
                 }

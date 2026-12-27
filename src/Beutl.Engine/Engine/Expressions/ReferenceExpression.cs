@@ -39,7 +39,9 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
     ICoreObject? IObjectCachingExpression.CachedObject => _cachedObject;
 
-    void IObjectCachingExpression.ForgetCachedObject()
+    void IObjectCachingExpression.ForgetCachedObject() => ClearCache();
+
+    private void ClearCache()
     {
         _cachedObject = null;
         _cachedProperty = null;
@@ -62,10 +64,7 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
                 || !_cachedInLocalScope
                 || !ReferenceEquals(_cachedLookup, context.PropertyLookup))
             {
-                _cachedObject = null;
-                _cachedProperty = null;
-                _cachedLookup = null;
-                _cachedInLocalScope = false;
+                ClearCache();
             }
         }
 
@@ -84,36 +83,10 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
         {
             if (_cachedObject is CoreObject coreObject)
             {
-                IProperty? property = _cachedProperty;
-                if (property == null)
+                IProperty? property = _cachedProperty ??= PropertyLookup.FindProperty(coreObject, PropertyPath);
+                if (PropertyLookup.TryReadValue(property, context, out T? value))
                 {
-                    IReadOnlyList<IProperty> properties = coreObject.Properties;
-                    for (int i = 0; i < properties.Count; i++)
-                    {
-                        IProperty candidate = properties[i];
-                        if (string.Equals(candidate.Name, PropertyPath, StringComparison.OrdinalIgnoreCase))
-                        {
-                            property = candidate;
-                            _cachedProperty = candidate;
-                            break;
-                        }
-                    }
-                }
-
-                if (property is IProperty<T> typedProperty)
-                {
-                    return typedProperty is IExpressionProperty<T> expressionProperty
-                        ? expressionProperty.Evaluate(context)
-                        : typedProperty.Value;
-                }
-
-                // Expressions saved before #2885 read times as TimeSpan.
-                if (typeof(T) == typeof(TimeSpan) && property is IProperty<MediaTime> timeProperty)
-                {
-                    MediaTime time = timeProperty is IExpressionProperty<MediaTime> expressionTime
-                        ? expressionTime.Evaluate(context)
-                        : timeProperty.Value;
-                    return (T)(object)time.ToTimeSpan();
+                    return value!;
                 }
             }
             return default!;

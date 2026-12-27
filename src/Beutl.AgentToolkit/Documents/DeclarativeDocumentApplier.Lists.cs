@@ -66,18 +66,17 @@ internal sealed partial class DeclarativeDocumentApplier
                 itemsById.TryAdd(item.Id.Value, item);
         }
 
-        var applied = new List<(CoreObject Item, int DesiredIndex)>(desired.Count);
-        for (int desiredIndex = 0; desiredIndex < desired.Count; desiredIndex++)
+        var applied = new CoreObject[desired.Count];
+        for (int desiredIndex = 0; desiredIndex < applied.Length; desiredIndex++)
         {
             var itemJson = (JsonObject)desired[desiredIndex]!;
-            CoreObject item = ApplyOrCreateListItem(
+            applied[desiredIndex] = ApplyOrCreateListItem(
                 list,
                 elementBaseType,
                 itemJson,
                 CreateIdentityListItemPath(fieldName, desiredIndex),
                 owner,
                 itemsById);
-            applied.Add((item, desiredIndex));
         }
 
         for (int index = list.Count - 1; index >= 0; index--)
@@ -86,10 +85,16 @@ internal sealed partial class DeclarativeDocumentApplier
                 list.RemoveAt(index);
         }
 
-        foreach ((CoreObject item, int desiredIndex) in applied)
+        for (int desiredIndex = 0; desiredIndex < applied.Length; desiredIndex++)
         {
-            int currentIndex = list.IndexOf(item);
-            PlaceListItem(list, item, currentIndex, desiredIndex);
+            CoreObject item = applied[desiredIndex];
+            // Most items are in place already; searching for each from the start would make every edit quadratic.
+            if (desiredIndex < list.Count && ReferenceEquals(list[desiredIndex], item))
+            {
+                continue;
+            }
+
+            PlaceListItem(list, item, list.IndexOf(item), desiredIndex);
         }
 
         ValidateFlowOperatorPortalPairing(owner, list);

@@ -31,11 +31,6 @@ public sealed partial class MotionBlur : FilterEffect, IContinuedInput
         => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
             && base.SavesProperty(property);
 
-    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
-    {
-        if (backward) ((IContinuedInput)this).MoveCut(startDelta);
-    }
-
     internal override bool EvaluatesInput => true;
 
     [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterAngle), Description = nameof(GraphicsStrings.MotionBlur_ShutterAngle_Description),

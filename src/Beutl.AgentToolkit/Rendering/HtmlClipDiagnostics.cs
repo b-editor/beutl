@@ -25,13 +25,10 @@ internal static partial class HtmlClipDiagnostics
     {
         try
         {
-            foreach (object item in ChildObjects.Walk(scene))
+            foreach (HtmlClip clip in ListClips(scene))
             {
-                if (item is HtmlClip clip)
-                {
-                    clip.ReportRenderError(null);
-                    clip.ReportRenderWarnings([]);
-                }
+                clip.ReportRenderError(null);
+                clip.ReportRenderWarnings([]);
             }
         }
         catch (Exception)
@@ -40,25 +37,44 @@ internal static partial class HtmlClipDiagnostics
         }
     }
 
+    // The HTML clips a render of a scene nothing edits reads reports from; a walk that throws keeps the clips before it.
+    public static IReadOnlyList<HtmlClip> ListClips(Scene scene)
+    {
+        var clips = new List<HtmlClip>();
+        try
+        {
+            foreach (object item in ChildObjects.Walk(scene))
+            {
+                if (item is HtmlClip clip)
+                {
+                    clips.Add(clip);
+                }
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return clips;
+    }
+
+    public static IReadOnlyList<string> CollectRenderReports(Scene scene)
+        => CollectRenderReports(ListClips(scene));
+
     // What the HTML clips of a scene that was just rendered have to say, one line each. Only the clips that the render drew have
     // anything, if the render began with ForgetRenderReports.
     //
     // A clip that could not draw its page says why. A clip that drew it says what the page reported while the browser drew the frame
     // (a script that threw, an error written to the console, a request that was refused), which is the page's and not the clip's: the
     // clips that show one page see the same, and each report of the page is a line of its own, once, however many clips there are.
-    public static IReadOnlyList<string> CollectRenderReports(Scene scene)
+    public static IReadOnlyList<string> CollectRenderReports(IReadOnlyList<HtmlClip> clips)
     {
         var reports = new List<string>();
         var pageReports = new HashSet<string>(StringComparer.Ordinal);
         try
         {
-            foreach (object item in ChildObjects.Walk(scene))
+            foreach (HtmlClip clip in clips)
             {
-                if (item is not HtmlClip clip)
-                {
-                    continue;
-                }
-
                 if (clip.RenderError is { } error)
                 {
                     reports.Add($"HTML clip {clip.Id.Value} could not draw its page: {error}");

@@ -46,27 +46,13 @@ internal sealed class MediaReferenceIndex(Scene scene)
         Refresh();
         var references = new List<MediaReference>();
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        foreach (SceneInput input in scene.Inputs)
+        foreach (MediaReference reference in scene.Inputs.SelectMany(input => _inputs[input])
+                     .Concat(scene.Children.SelectMany(element => _elements[element])))
         {
-            foreach (MediaReference reference in _inputs[input])
+            if ((reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
+                && (includeSharedReferences || seen.Add(reference.Value)))
             {
-                if ((reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
-                    && (includeSharedReferences || seen.Add(reference.Value)))
-                {
-                    references.Add(reference);
-                }
-            }
-        }
-
-        foreach (Element element in scene.Children)
-        {
-            foreach (MediaReference reference in _elements[element])
-            {
-                if ((reference.Value is FontFamily || MissingMediaService.GetUri(reference.Value) is { IsFile: true })
-                    && (includeSharedReferences || seen.Add(reference.Value)))
-                {
-                    references.Add(reference);
-                }
+                references.Add(reference);
             }
         }
 

@@ -127,8 +127,7 @@ internal sealed class PageSession : IPageEvents
 
     // Seeks the page and waits for what the seek leaves pending. HyperFrames calls the same entry point without
     // waiting for a result; a page that returns a promise is waited for, and the runtime's own completion hook is too.
-    private const string SeekScript = """
-        (async function (t) {
+    private const string SeekStart = """
           var failure = null;
           var hf = window.__hf;
           try {
@@ -139,6 +138,9 @@ internal sealed class PageSession : IPageEvents
             if (typeof window.__hfWaitForSeekCompletion === 'function') await window.__hfWaitForSeekCompletion();
           } catch (e) { failure = String((e && e.stack) || e); }
           try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+        """;
+
+    private const string SeekRest = """
           var pending = [];
           var images = document.images || [];
           for (var i = 0; i < images.length; i++) {
@@ -170,8 +172,9 @@ internal sealed class PageSession : IPageEvents
             if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
           } catch (e) { }
           return { failure: failure, duration: duration, hasSeek: hasSeek };
-        })(
         """;
+
+    private const string SeekScript = "(async function (t) {\n" + SeekStart + "\n" + SeekRest + "\n})(";
 
     // Two animation frames of the worker's own: the page's are the ones its scripts ask for, which the watch of the document counts.
     private const string BarrierScript = "(function () { var b = window.__beutl; if (b) return b.barrier(); return new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); }); })()";
@@ -182,26 +185,7 @@ internal sealed class PageSession : IPageEvents
         (function () {
           var name = '__beutl';
           if (Object.prototype.hasOwnProperty.call(window, name)) return;
-          var findClips = function () {
-            var root = document.querySelector('[data-composition-id]') || document.body;
-            var found = [];
-            if (!root) return found;
-            var seen = {};
-            var all = root.querySelectorAll('[data-start]');
-            for (var i = 0; i < all.length; i++) {
-              var el = all[i];
-              var id = el.getAttribute('id');
-              if (el === root || !id || seen[id] === true) continue;
-              var nested = false;
-              for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
-                if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
-              }
-              if (nested) continue;
-              seen[id] = true;
-              found.push({ id: id, element: el });
-            }
-            return found;
-          };
+        """ + "\n" + FindClipsFunction + "\n" + """
           // The browser plays no animated picture by itself (see CefHost): an <img> that holds such a file is given a still picture of the
           // time of the seek, which is made when a time first asks for it.
           var files = new Map();     // the address of a file -> a promise of its pictures, or of null where it does not move
@@ -332,146 +316,22 @@ internal sealed class PageSession : IPageEvents
             }
           };
           var seek = async function (t) {
-            var failure = null;
-            var hf = window.__hf;
-            try {
-              if (hf && typeof hf.seek === 'function') {
-                var r = hf.seek(t);
-                if (r && typeof r.then === 'function') await r;
-              }
-              if (typeof window.__hfWaitForSeekCompletion === 'function') await window.__hfWaitForSeekCompletion();
-            } catch (e) { failure = String((e && e.stack) || e); }
-            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+        """ + "\n" + SeekStart + "\n" + """
             try { await pictures(t); } catch (e) { }
-            var pending = [];
-            var images = document.images || [];
-            for (var i = 0; i < images.length; i++) {
-              var img = images[i];
-              if (!img.complete) {
-                pending.push(new Promise(function (resolve) {
-                  img.addEventListener('load', resolve, { once: true });
-                  img.addEventListener('error', resolve, { once: true });
-                }));
-              } else if (img.decode) {
-                pending.push(img.decode().catch(function () { }));
-              }
-            }
-            var media = document.querySelectorAll('video,audio');
-            for (var j = 0; j < media.length; j++) {
-              var m = media[j];
-              if (m.seeking) {
-                pending.push(new Promise(function (resolve) { m.addEventListener('seeked', resolve, { once: true }); setTimeout(resolve, 2000); }));
-              }
-            }
-            if (pending.length) await Promise.all(pending);
-            var duration = null;
-            var hasSeek = false;
-            try {
-              var latest = window.__hf;
-              hasSeek = !!(latest && typeof latest.seek === 'function');
-              if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
-            } catch (e) { }
-            return { failure: failure, duration: duration, hasSeek: hasSeek };
+        """ + "\n" + SeekRest + "\n" + """
           };
-          var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+        """ + "\n" + QuoteFunction + "\n" + """
           var isolate = function (spec) {
             var w = window.__beutlChangeWatch;
             if (w) w.begin();
             try {
-              var id = 'hf-clip-isolation';
-              var old = document.getElementById(id);
-              if (old) old.remove();
-              if (spec === null) return false;
-              var clips = findClips();
-              var named = {};
-              for (var n = 0; n < spec.clips.length; n++) named[spec.clips[n]] = true;
-              var css;
-              if (spec.page) {
-                var hidden = clips.filter(function (c) { return named[c.id] !== true; });
-                if (hidden.length === 0) return false;
-                css = hidden.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
-              } else {
-                var shown = clips.filter(function (c) { return named[c.id] === true; });
-                var except = shown.map(function (c) { var q = quote(c.id); return ':not(' + q + '):not(' + q + ' *)'; }).join('');
-                css = 'html, html *' + except + ' { visibility: hidden !important; } html, body { background: transparent !important; }';
-                for (var k = 0; k < shown.length; k++) {
-                  css += ' ' + quote(shown[k].id) + ' { visibility: ' + getComputedStyle(shown[k].element).visibility + ' !important; }';
-                }
-              }
-              var style = document.createElement('style');
-              style.id = id;
-              style.textContent = css;
-              (document.head || document.documentElement).appendChild(style);
-              return true;
+        """ + "\n" + IsolateBody + "\n" + """
             } finally {
               if (w) w.end();
             }
           };
           var styles = function (ids) {
-            var none = function (v) { return v === undefined || v === null || v === '' || v === 'none'; };
-            var scrollX = window.scrollX || 0;
-            var scrollY = window.scrollY || 0;
-            var radius = function (value, width, height) {
-              var parts = String(value || '0').split(/\s+/);
-              var one = function (text, basis) {
-                var n = parseFloat(text);
-                if (!isFinite(n)) return 0;
-                return /%$/.test(text) ? n * basis / 100 : n;
-              };
-              return [one(parts[0], width), one(parts.length > 1 ? parts[1] : parts[0], height)];
-            };
-            var one = function (text) { return Math.abs(parseFloat(text) - 1) < 1e-6; };
-            var turned = function (cs) {
-              if (!none(cs.rotate) || !none(cs.perspective) || cs.transformStyle === 'preserve-3d') return true;
-              if (!none(cs.scale) && !String(cs.scale).split(/\s+/).every(one)) return true;
-              if (cs.zoom !== undefined && !one(cs.zoom)) return true;
-              if (none(cs.transform)) return false;
-              var m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
-              if (!m) return true;
-              var v = m[1].split(',').map(parseFloat);
-              return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6 || !one(v[0]) || !one(v[3]);
-            };
-            var out = [];
-            for (var i = 0; i < ids.length; i++) {
-              var el = document.getElementById(ids[i]);
-              if (!el) continue;
-              var cs = getComputedStyle(el);
-              var r = el.getBoundingClientRect();
-              var backdrop = cs.backdropFilter;
-              if (none(backdrop)) backdrop = cs.webkitBackdropFilter;
-              var radii = [];
-              var corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius];
-              for (var c = 0; c < corners.length; c++) {
-                var pair = radius(corners[c], r.width, r.height);
-                radii.push(pair[0], pair[1]);
-              }
-              var opacity = 1;
-              var shaped = false;
-              for (var up = el; up && up.nodeType === 1; up = up.parentElement) {
-                var ucs = up === el ? cs : getComputedStyle(up);
-                var o = parseFloat(ucs.opacity);
-                if (isFinite(o)) opacity *= o;
-                if (turned(ucs)) shaped = true;
-                if (up === el && (!none(ucs.clipPath) || !none(ucs.maskImage) || !none(ucs.webkitMaskImage))) shaped = true;
-              }
-              var will = cs.willChange || '';
-              var root = parseFloat(cs.opacity) < 1 || !none(cs.filter) || !none(cs.maskImage) || !none(cs.webkitMaskImage) || !none(cs.clipPath)
-                || !none(backdrop) || cs.mixBlendMode !== 'normal' || /opacity|filter|mask|clip-path|backdrop-filter|mix-blend-mode/.test(will);
-              var blend = false;
-              var deep = false;
-              var all = el.getElementsByTagName('*');
-              for (var k = 0; k < all.length && !(blend && deep); k++) {
-                var d = getComputedStyle(all[k]);
-                if (d.mixBlendMode !== 'normal') blend = true;
-                if (!none(d.backdropFilter) || !none(d.webkitBackdropFilter)) deep = true;
-              }
-              out.push({
-                id: ids[i], blend: cs.mixBlendMode || 'normal', backdrop: none(backdrop) ? '' : String(backdrop), opacity: opacity,
-                box: [r.left + scrollX, r.top + scrollY, r.width, r.height], radii: radii, backdropRoot: root, shaped: shaped,
-                descendantBlend: blend, descendantBackdrop: deep
-              });
-            }
-            return out;
+        """ + "\n" + ClipStylesBody + "\n" + """
           };
           var api = {
             seek: seek,
@@ -553,18 +413,22 @@ internal sealed class PageSession : IPageEvents
           var all = root.querySelectorAll('[data-start]');
           for (var i = 0; i < all.length; i++) {
             var el = all[i];
-            var name = el.getAttribute('id');
-            if (el === root || !name || seen[name] === true) continue;
+            var id = el.getAttribute('id');
+            if (el === root || !id || seen[id] === true) continue;
             var nested = false;
             for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
               if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
             }
             if (nested) continue;
-            seen[name] = true;
-            found.push({ id: name, element: el });
+            seen[id] = true;
+            found.push({ id: id, element: el });
           }
           return found;
         };
+        """;
+
+    private const string QuoteFunction = """
+          var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
         """;
 
     // Draws some of the top-level timed clips of a composition, and the page itself or not, and hides the rest. Given
@@ -573,23 +437,18 @@ internal sealed class PageSession : IPageEvents
     // backgrounds included, and each clip keeps the visibility that the page gave it, so a page that hides a clip outside its window
     // still does. A clip that the page does not have is not drawn. Given null, the style is taken away. A style sheet does it, and
     // not the elements' own style, so what a page sets while it seeks is left as it is.
-    private const string IsolationStyleHead = """
-        (function (spec) {
+    private const string IsolateBody = """
           var id = 'hf-clip-isolation';
           var old = document.getElementById(id);
           if (old) old.remove();
-          if (spec === null) return 0;
-        """;
-
-    private const string IsolationStyleBody = """
+          if (spec === null) return false;
           var clips = findClips();
-          var quote = function (name) { return '[id="' + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
           var named = {};
           for (var n = 0; n < spec.clips.length; n++) named[spec.clips[n]] = true;
           var css;
           if (spec.page) {
             var hidden = clips.filter(function (c) { return named[c.id] !== true; });
-            if (hidden.length === 0) return clips.length;
+            if (hidden.length === 0) return false;
             css = hidden.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
           } else {
             var shown = clips.filter(function (c) { return named[c.id] === true; });
@@ -604,11 +463,11 @@ internal sealed class PageSession : IPageEvents
           style.id = id;
           style.textContent = css;
           (document.head || document.documentElement).appendChild(style);
-          return clips.length;
-        })(
+          return true;
         """;
 
-    private const string IsolationStyleScript = IsolationStyleHead + "\n" + FindClipsFunction + "\n" + IsolationStyleBody;
+    private const string IsolationStyleScript =
+        "(function (spec) {\n" + FindClipsFunction + "\n" + QuoteFunction + "\n" + IsolateBody + "\n})(";
 
     // Puts a picture at the bottom of the composition, as what is behind its clips, for a render that reads what Beutl drew under it: a canvas
     // that is the first child of the composition's root, fixed to the viewport, and the lowest of the stacking context it is in, so that the
@@ -664,8 +523,7 @@ internal sealed class PageSession : IPageEvents
     // backdrop-filter, its opacity (with that of what it is inside), its border box and corner radii, whether it is a backdrop root,
     // whether its box is not the rectangle the browser reports (a turn, a skew, 3D, a clip path or a mask, on it or on what it is inside),
     // and whether anything in it has a mix-blend-mode or a backdrop-filter. Nothing is drawn, and nothing is left changed.
-    private const string ClipStylesScript = """
-        (function (ids) {
+    private const string ClipStylesBody = """
           var none = function (v) { return v === undefined || v === null || v === '' || v === 'none'; };
           var scrollX = window.scrollX || 0;
           var scrollY = window.scrollY || 0;
@@ -732,8 +590,9 @@ internal sealed class PageSession : IPageEvents
             });
           }
           return out;
-        })(
         """;
+
+    private const string ClipStylesScript = "(function (ids) {\n" + ClipStylesBody + "\n})(";
 
     // Where the browser lays out some elements of the page, as the page is after its seek: each element's border box and content
     // box, its own transform about its origin, the opacity of it and of what it is inside, and what it or what it is inside does
@@ -1326,8 +1185,6 @@ internal sealed class PageSession : IPageEvents
 
     public int PixelHeight => (int)Math.Round(_options.Height * (double)_options.DeviceScaleFactor);
 
-    public bool IsFaulted => _fault is not null;
-
     /// <summary>
     /// The page's own length in seconds (<c>window.__hf.duration</c>) as it said it last: when it was opened, and after each seek that a
     /// request made, which is where a page that loads again for new variables says the length that comes from them. Null where it gives none.
@@ -1511,41 +1368,20 @@ internal sealed class PageSession : IPageEvents
     /// <see cref="PixelWidth"/> × <see cref="PixelHeight"/> pixels of 4 bytes each.
     /// </summary>
     public Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, selection: null, destination, capacity, requirePixels: false, ct);
-
-    /// <summary>
-    /// Draws one clip of the composition, or the page without its clips (<paramref name="clipId"/> empty), as the frame above does the page.
-    /// Where the page hands its frames over as textures of the GPU, the result names the texture and <paramref name="destination"/> is
-    /// left alone, unless <paramref name="requirePixels"/> asks for the pixels.
-    /// </summary>
-    public Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, string? clipId, nint destination, int capacity, bool requirePixels, CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, ClipSelection.FromClipId(clipId), destination, capacity, requirePixels, ct);
+        => RenderAsync(
+            seconds, variablesJson, selection: null, destination, capacity, requirePixels: false, backdrop: null, since: 0, ct);
 
     /// <summary>
     /// Draws the parts of the composition that <paramref name="selection"/> names, in one render, composed by the page; null draws the
-    /// whole page. The texture and the pixels are as for the overload with a clip id.
-    /// </summary>
-    public Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
-        CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, selection, destination, capacity, requirePixels, backdrop: null, ct);
-
-    /// <summary>
-    /// Draws the parts that <paramref name="selection"/> names over <paramref name="backdrop"/>, a picture of what is behind them: it is the
-    /// bottom of the composition for this frame, so that a clip that blends with or filters what is behind it reads that. The page itself is
-    /// not part of such a render, whose selection says what the clips are.
-    /// </summary>
-    public async Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
-        PageBackdrop? backdrop, CancellationToken ct)
-        => await RenderAsync(seconds, variablesJson, selection, destination, capacity, requirePixels, backdrop, since: 0, ct);
-
-    /// <summary>
-    /// Draws the parts that <paramref name="selection"/> names as the render above does, unless <paramref name="since"/> is the stamp of
-    /// the frame of the same parts that the page drew last, and the page is as it was then: nothing is drawn, and the result says so.
+    /// whole page. When <paramref name="since"/> is the stamp of the frame of the same parts that the page drew last, and the page is as it
+    /// was then, nothing is drawn, and the result says so.
     /// </summary>
     /// <remarks>
+    /// Where the page hands its frames over as textures of the GPU, the result names the texture and <paramref name="destination"/> is
+    /// left alone, unless <paramref name="requirePixels"/> asks for the pixels.
+    /// <paramref name="backdrop"/> is a picture of what is behind the parts: it is the bottom of the composition for this frame, so that a
+    /// clip that blends with or filters what is behind it reads that. The page itself is not part of such a render, whose selection says
+    /// what the clips are.
     /// "As it was" is what the watch of the document says after the seek of this request (see <see cref="ChangeWatchScript"/>); a page that
     /// cannot be told gives no stamp, so that it is drawn every time. A render over a picture is never taken for another.
     /// </remarks>
@@ -1687,9 +1523,11 @@ internal sealed class PageSession : IPageEvents
         double seconds, bool applyIsolation, string selectedJson, bool shouldProbe, QuerySeekState? candidateReuse, CancellationToken ct)
     {
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        string expr = candidateReuse is not null
-            ? $"window.__beutl?window.__beutl.prepareFrame({t},false,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch},{candidateReuse.TimeoutTicks}):null"
-            : $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},null,null,null):null";
+        // Whether to seek, and the state that lets the page leave the seek out.
+        (string seek, string expected) = candidateReuse is not null
+            ? ("false", $"{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch},{candidateReuse.TimeoutTicks}")
+            : ("true", "null,null,null");
+        string expr = $"window.__beutl?window.__beutl.prepareFrame({t},{seek},{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{expected}):null";
         JsonElement result = await EvaluateAsync(expr, awaitPromise: true, ct);
         if (result.ValueKind == JsonValueKind.Object)
         {
@@ -1769,15 +1607,6 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
-    private async Task SeekAsync(double seconds, string? variablesJson, CancellationToken ct)
-    {
-        await EnsureVariablesLoadedAsync(variablesJson, ct);
-
-        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        ReadSeek(await EvaluateAsync($"window.__beutl?window.__beutl.seek({t}):{SeekScript}{t})", awaitPromise: true, ct));
-    }
-
     // What a seek says: that the page's seek threw, and the length that the page has when it is over.
     private void ReadSeek(JsonElement seek)
     {
@@ -1798,25 +1627,7 @@ internal sealed class PageSession : IPageEvents
     }
 
     private static string SerializeSelection(ClipSelection? selection)
-    {
-        if (selection is null)
-        {
-            return "null";
-        }
-
-        var builder = new StringBuilder("{\"page\":").Append(selection.IncludePage ? "true" : "false").Append(",\"clips\":[");
-        for (int i = 0; i < selection.ClipIds.Count; i++)
-        {
-            if (i > 0)
-            {
-                builder.Append(',');
-            }
-
-            builder.Append(JsonSerializer.Serialize(selection.ClipIds[i]));
-        }
-
-        return builder.Append("]}").ToString();
-    }
+        => selection is null ? "null" : JsonSerializer.Serialize(new { page = selection.IncludePage, clips = selection.ClipIds });
 
     /// <summary>
     /// Says where the browser paints each top-level timed clip of the page at <paramref name="seconds"/>: the page is put at the time,
@@ -1868,14 +1679,7 @@ internal sealed class PageSession : IPageEvents
                 return [];
             }
 
-            ids = new List<string>(foundIds.GetArrayLength());
-            foreach (JsonElement id in foundIds.EnumerateArray())
-            {
-                if (id.GetString() is { Length: > 0 } text)
-                {
-                    ids.Add(text);
-                }
-            }
+            ids = ReadIds(foundIds);
 
             if (includeStyles && prepared.TryGetProperty("styles", out JsonElement st) && st.ValueKind == JsonValueKind.Array)
             {
@@ -1898,14 +1702,7 @@ internal sealed class PageSession : IPageEvents
                 return [];
             }
 
-            ids = new List<string>(found.GetArrayLength());
-            foreach (JsonElement id in found.EnumerateArray())
-            {
-                if (id.GetString() is { Length: > 0 } text)
-                {
-                    ids.Add(text);
-                }
-            }
+            ids = ReadIds(found);
         }
 
         using JsonDocument snapshot = await CallAsync(
@@ -1925,6 +1722,20 @@ internal sealed class PageSession : IPageEvents
         return styles.ValueKind == JsonValueKind.Array ? WithStyles(facts, styles) : facts;
     }
 
+    private static List<string> ReadIds(JsonElement array)
+    {
+        var ids = new List<string>(array.GetArrayLength());
+        foreach (JsonElement id in array.EnumerateArray())
+        {
+            if (id.GetString() is { Length: > 0 } text)
+            {
+                ids.Add(text);
+            }
+        }
+
+        return ids;
+    }
+
     // The facts with what each clip's style says, matched by id; a clip whose element the script did not find has none.
     private static IReadOnlyList<PageClipFact> WithStyles(IReadOnlyList<PageClipFact> facts, JsonElement styles)
     {
@@ -1939,7 +1750,7 @@ internal sealed class PageSession : IPageEvents
             byId[name] = new PageClipStyle(
                 StringOf(item, "blend") is { Length: > 0 } blend ? blend : "normal",
                 StringOf(item, "backdrop"),
-                item.TryGetProperty("opacity", out JsonElement opacity) && opacity.ValueKind == JsonValueKind.Number ? opacity.GetDouble() : 1,
+                Number(item, "opacity", missing: 1),
                 Numbers(item, "box"),
                 Numbers(item, "radii"),
                 Flag(item, "backdropRoot"),
@@ -1962,6 +1773,9 @@ internal sealed class PageSession : IPageEvents
 
     private static bool Flag(JsonElement item, string name)
         => item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.True;
+
+    private static double Number(JsonElement item, string name, double missing = 0)
+        => item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : missing;
 
     private static double[] Numbers(JsonElement item, string name)
     {
@@ -1995,9 +1809,8 @@ internal sealed class PageSession : IPageEvents
 
         _warnings.BeginAuxiliaryQuery();
         _lastQuerySeek = null;
-        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
+        if (await EnsureVariablesLoadedAsync(variablesJson, ct))
         {
-            await ReloadAsync(variablesJson, ct);
             // A reload for new variables leaves its own load warnings for the next frame; what the measure said is not the frame's.
             _warnings.ClearAfterLoad();
         }
@@ -2019,16 +1832,16 @@ internal sealed class PageSession : IPageEvents
             foreach (JsonElement item in measured.EnumerateArray())
             {
                 clips.Add(new PageClipMeasure(
-                    Text(item, "clipId"),
+                    StringOf(item, "clipId"),
                     Flag(item, "found"),
-                    Text(item, "tag"),
+                    StringOf(item, "tag"),
                     Flag(item, "visible"),
                     Numbers(item, "box"),
                     Numbers(item, "matrix"),
                     Numbers(item, "content"),
-                    Text(item, "objectFit"),
-                    Text(item, "objectPosition"),
-                    item.TryGetProperty("opacity", out JsonElement opacity) && opacity.ValueKind == JsonValueKind.Number ? opacity.GetDouble() : 1,
+                    StringOf(item, "objectFit"),
+                    StringOf(item, "objectPosition"),
+                    Number(item, "opacity", missing: 1),
                     Number(item, "naturalWidth"),
                     Number(item, "naturalHeight"),
                     item.TryGetProperty("unsupported", out JsonElement bad) && bad.ValueKind == JsonValueKind.Array
@@ -2038,20 +1851,6 @@ internal sealed class PageSession : IPageEvents
         }
 
         return new PageMeasureResult(clips, _warnings.ToArray());
-
-        static string Text(JsonElement e, string name)
-            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-
-        static bool Flag(JsonElement e, string name)
-            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
-
-        static double Number(JsonElement e, string name)
-            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
-
-        static double[] Numbers(JsonElement e, string name)
-            => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Array
-                ? [.. v.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0)]
-                : [];
     }
 
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)
@@ -2393,7 +2192,7 @@ internal sealed class PageSession : IPageEvents
     // ---- events from CEF, on the CEF thread ----
 
     [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
-    unsafe void IPageEvents.OnPaint(int type, void* buffer, int width, int height)
+    unsafe void IPageEvents.OnPaint(void* buffer, int width, int height)
     {
         if (s_trace)
         {
@@ -2420,7 +2219,7 @@ internal sealed class PageSession : IPageEvents
         _paint.TrySetResult();
     }
 
-    unsafe void IPageEvents.OnAcceleratedPaint(int type, void* info)
+    unsafe void IPageEvents.OnAcceleratedPaint(void* info)
     {
         if (s_trace)
         {
@@ -2468,7 +2267,7 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    unsafe void IPageEvents.OnAfterCreated(cef_browser_t* browser) => _created?.TrySetResult();
+    void IPageEvents.OnAfterCreated() => _created?.TrySetResult();
 
     void IPageEvents.OnBeforeClose() => _closed?.TrySetResult();
 

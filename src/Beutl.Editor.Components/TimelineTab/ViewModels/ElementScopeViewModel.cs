@@ -11,7 +11,6 @@ namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 public sealed class ElementScopeViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
-    private PortalObject? _model;
     private int? _shownRows;
 
     public ElementScopeViewModel(Element element, ElementViewModel parent)
@@ -86,11 +85,7 @@ public sealed class ElementScopeViewModel : IDisposable
     {
         if (obj is PortalObject portal)
         {
-            if (ReferenceEquals(_model, portal))
-            {
-                Update();
-            }
-
+            Update();
             portal.Count.ValueChanged -= OnPortalCountChanged;
         }
     }
@@ -99,11 +94,7 @@ public sealed class ElementScopeViewModel : IDisposable
     {
         if (obj is PortalObject portal)
         {
-            if (_model == null || _model.Count.Value < portal.Count.Value)
-            {
-                Update();
-            }
-
+            Update();
             portal.Count.ValueChanged += OnPortalCountChanged;
         }
     }
@@ -117,20 +108,8 @@ public sealed class ElementScopeViewModel : IDisposable
 
     private void Update()
     {
-        int maxCount = int.MinValue;
-        PortalObject? model = null;
-        foreach (EngineObject item in Model.Objects)
-        {
-            if (item is PortalObject portal
-                && maxCount < portal.Count.Value)
-            {
-                model = portal;
-                maxCount = portal.Count.Value;
-            }
-        }
-
-        _model = model;
-        Count.Value = _shownRows ?? (model is null ? 0 : maxCount);
+        Count.Value = _shownRows
+            ?? Model.Objects.OfType<PortalObject>().Select(portal => portal.Count.Value).DefaultIfEmpty().Max();
     }
 
     public void Dispose()

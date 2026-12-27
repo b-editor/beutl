@@ -53,7 +53,7 @@ public sealed class HtmlPageOptions
 public sealed class HtmlPageFrame : IDisposable
 {
     private byte[]? _pixels;
-    private int _textureTaken;
+    private int _textureClosed;
 
     internal HtmlPageFrame(byte[] pixels, int width, int height, HtmlFrameTimings timings, IReadOnlyList<string> warnings)
     {
@@ -74,26 +74,10 @@ public sealed class HtmlPageFrame : IDisposable
     }
 
     /// <summary>
-    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. Open it
-    /// (<c>HtmlFrame.FromSharedTexture</c>, after <see cref="TakeSharedTexture"/>) before the next frame is asked for: the worker lets
-    /// go of a texture then, and a texture that nobody holds is gone.
+    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. The worker lets go of it when the
+    /// next frame is asked for. On Windows it is a handle of this process, which the frame closes when it is disposed.
     /// </summary>
     public HtmlSharedTexture? SharedTexture { get; }
-
-    /// <summary>
-    /// Hands the texture to the caller, which then owns what it names: on Windows the handle that the worker gave this process, which
-    /// <c>HtmlFrame.FromSharedTexture</c> takes over and closes. A frame that is disposed with its texture untaken closes the handle itself.
-    /// </summary>
-    public HtmlSharedTexture? TakeSharedTexture()
-    {
-        if (SharedTexture is not { } texture)
-        {
-            return null;
-        }
-
-        Interlocked.Exchange(ref _textureTaken, 1);
-        return texture;
-    }
 
     public int PixelWidth { get; }
 
@@ -129,7 +113,7 @@ public sealed class HtmlPageFrame : IDisposable
 
         if (SharedTexture is { Kind: HtmlSharedTextureKind.Win32Handle } texture
             && OperatingSystem.IsWindows()
-            && Interlocked.Exchange(ref _textureTaken, 1) == 0)
+            && Interlocked.Exchange(ref _textureClosed, 1) == 0)
         {
             CloseHandle((nint)texture.Handle);
         }
@@ -388,79 +372,25 @@ public sealed class HtmlPage : IAsyncDisposable
     public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(clips);
-        return RenderAsync(
-            new HtmlRenderFrameRequest
-            {
-                PageId = _pageId,
-                Time = seconds,
-                VariablesJson = variablesJson,
-                ClipIds = [.. clips.ClipIds],
-                IncludePage = clips.IncludesPage,
-                Slot = 0,
-                RequirePixels = requirePixels,
-            },
-            ct);
+        return RenderAsync(CreateRequest(seconds, variablesJson, clips, requirePixels), ct);
     }
 
-    /// <summary>
-    /// Draws the parts of the page that <paramref name="clips"/> names over <paramref name="backdrop"/>, a picture of what is behind
-    /// them, which the page shows as the bottom of its composition: a clip that blends with or filters what is behind it reads it.
-    /// </summary>
-    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
-    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
-    /// <param name="clips">The clips to draw, which the rest of the page is hidden from; the page itself is not part of the render.</param>
-    /// <param name="backdrop">
-    /// The picture, as premultiplied BGRA in sRGB, row by row from the top: <see cref="PixelWidth"/> by <see cref="PixelHeight"/> pixels,
-    /// the size of a frame.
-    /// </param>
-    /// <param name="requirePixels">Gives the pixels even where the page hands frames over as textures.</param>
-    /// <param name="ct">Cancels the wait.</param>
-    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
-    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public Task<HtmlPageFrame> RenderOverAsync(
-        double seconds, string? variablesJson, HtmlClipSet clips, ReadOnlyMemory<byte> backdrop, bool requirePixels, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(clips);
-        int length = checked(PixelWidth * PixelHeight * 4);
-        if (backdrop.Length != length)
+    private HtmlRenderFrameRequest CreateRequest(
+        double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, long since = 0)
+        => new()
         {
-            throw new ArgumentException($"The picture behind the clips has {backdrop.Length} bytes, and a frame of this page has {length}.", nameof(backdrop));
-        }
-
-        return RenderAsync(
-            new HtmlRenderFrameRequest
-            {
-                PageId = _pageId,
-                Time = seconds,
-                VariablesJson = variablesJson,
-                ClipIds = [.. clips.ClipIds],
-                IncludePage = clips.IncludesPage,
-                Slot = 0,
-                RequirePixels = requirePixels,
-                BackdropSlot = 1,
-                BackdropWidth = PixelWidth,
-                BackdropHeight = PixelHeight,
-            },
-            () => WriteBackdrop(backdrop.Span),
-            ct);
-    }
+            PageId = _pageId,
+            Time = seconds,
+            VariablesJson = variablesJson,
+            ClipIds = clips is null ? null : [.. clips.ClipIds],
+            IncludePage = clips?.IncludesPage ?? false,
+            Slot = 0,
+            RequirePixels = requirePixels,
+            Since = since,
+        };
 
     // Leaves the picture in the second frame of the buffer, as the worker reads it: not multiplied by alpha, and in the order of an
     // ImageData, red first.
-    private unsafe void WriteBackdrop(ReadOnlySpan<byte> premultipliedBgra)
-    {
-        byte* start = _buffer.AcquirePointer();
-        try
-        {
-            Span<byte> destination = new(start + ((long)PixelWidth * PixelHeight * 4), premultipliedBgra.Length);
-            ConvertPremulBgraToUnpremulRgba(premultipliedBgra, destination);
-        }
-        finally
-        {
-            _buffer.ReleasePointer();
-        }
-    }
-
     private unsafe void WriteBackdrop(Bitmap backdrop)
     {
         int rowBytes = checked(PixelWidth * 4);
@@ -588,8 +518,27 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <param name="ct">Cancels the wait.</param>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public async Task<IReadOnlyDictionary<string, HtmlClipPaintInfo>> QueryClipsAsync(
+    public Task<IReadOnlyDictionary<string, HtmlClipPaintInfo>> QueryClipsAsync(
         double seconds, string? variablesJson, bool includeStyles, CancellationToken ct)
+        => InTurnAsync<IReadOnlyDictionary<string, HtmlClipPaintInfo>>(async () =>
+        {
+            HtmlQueryPageResponse response = await AskAsync<HtmlQueryPageRequest, HtmlQueryPageResponse>(
+                MessageType.QueryHtmlPage,
+                MessageType.QueryHtmlPageResult,
+                new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
+                ct).ConfigureAwait(false);
+            SayDuration(response.Duration, response.HasFrameContract);
+            var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
+            foreach (HtmlClipFact clip in response.Clips)
+            {
+                clips[clip.Id] = ToInfo(clip);
+            }
+
+            return clips;
+        }, ct);
+
+    // Runs the work when the page has nothing else to do: it answers one request at a time.
+    private async Task<T> InTurnAsync<T>(Func<Task<T>> work, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -600,29 +549,20 @@ public sealed class HtmlPage : IAsyncDisposable
         await _renderGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            // The page may have been disposed while this call waited for its turn.
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
-            HtmlQueryPageResponse response = await Request<HtmlQueryPageRequest, HtmlQueryPageResponse>(
-                _process,
-                _connection,
-                MessageType.QueryHtmlPage,
-                MessageType.QueryHtmlPageResult,
-                new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
-                _frameTimeout + TimeSpan.FromSeconds(10),
-                ct).ConfigureAwait(false);
-            SayDuration(response.Duration, response.HasFrameContract);
-            var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
-            foreach (HtmlClipFact clip in response.Clips)
-            {
-                clips[clip.Id] = ToInfo(clip);
-            }
-
-            return clips;
+            return await work().ConfigureAwait(false);
         }
         finally
         {
             _renderGate.Release();
         }
     }
+
+    private Task<TResponse> AskAsync<TRequest, TResponse>(
+        MessageType requestType, MessageType responseType, TRequest request, CancellationToken ct)
+        => Request<TRequest, TResponse>(
+            _process, _connection, requestType, responseType, request, _frameTimeout + TimeSpan.FromSeconds(10), ct);
 
     private static HtmlClipPaintInfo ToInfo(HtmlClipFact fact)
     {
@@ -666,27 +606,11 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public Task<HtmlPageFrame?> RenderIfChangedAsync(
         double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, long since, CancellationToken ct)
-        => RenderCoreAsync(
-            new HtmlRenderFrameRequest
-            {
-                PageId = _pageId,
-                Time = seconds,
-                VariablesJson = variablesJson,
-                ClipIds = clips is null ? null : [.. clips.ClipIds],
-                IncludePage = clips?.IncludesPage ?? false,
-                Slot = 0,
-                RequirePixels = requirePixels,
-                Since = since,
-            },
-            beforeRequest: null,
-            ct);
-
-    private Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
-        => RenderAsync(frameRequest, beforeRequest: null, ct);
+        => RenderCoreAsync(CreateRequest(seconds, variablesJson, clips, requirePixels, since), ct);
 
     // A request that does not name a frame to compare with is always answered with one.
-    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
-        => await RenderCoreAsync(frameRequest, beforeRequest, ct)
+    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+        => await RenderCoreAsync(frameRequest, ct)
            ?? throw new HtmlRenderException("The worker said that the page had not changed, and was not asked.");
 
     internal readonly record struct DirectRenderResult(
@@ -695,37 +619,8 @@ public sealed class HtmlPage : IAsyncDisposable
     // Renders directly into a newly allocated Bitmap (single copy from shared memory, no intermediate ArrayPool buffer)
     // or returns a shared GPU texture description. Returns null when the page is unchanged since `since`.
     internal Task<DirectRenderResult?> RenderDirectAsync(
-        double seconds, string? variablesJson, string? clipId, bool requirePixels, long since, CancellationToken ct)
-        => RenderDirectCoreAsync(
-            new HtmlRenderFrameRequest
-            {
-                PageId = _pageId,
-                Time = seconds,
-                VariablesJson = variablesJson,
-                ClipId = clipId,
-                Slot = 0,
-                RequirePixels = requirePixels,
-                Since = since,
-            },
-            beforeRequest: null,
-            ct);
-
-    internal Task<DirectRenderResult?> RenderDirectAsync(
         double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, long since, CancellationToken ct)
-        => RenderDirectCoreAsync(
-            new HtmlRenderFrameRequest
-            {
-                PageId = _pageId,
-                Time = seconds,
-                VariablesJson = variablesJson,
-                ClipIds = clips is null ? null : [.. clips.ClipIds],
-                IncludePage = clips?.IncludesPage ?? false,
-                Slot = 0,
-                RequirePixels = requirePixels,
-                Since = since,
-            },
-            beforeRequest: null,
-            ct);
+        => RenderDirectCoreAsync(CreateRequest(seconds, variablesJson, clips, requirePixels, since), beforeRequest: null, ct);
 
     internal async Task<DirectRenderResult> RenderOverDirectAsync(
         double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, bool requirePixels, CancellationToken ct)
@@ -739,38 +634,19 @@ public sealed class HtmlPage : IAsyncDisposable
                 nameof(backdrop));
         }
 
-        return await RenderDirectCoreAsync(
-                new HtmlRenderFrameRequest
-                {
-                    PageId = _pageId,
-                    Time = seconds,
-                    VariablesJson = variablesJson,
-                    ClipIds = [.. clips.ClipIds],
-                    IncludePage = clips.IncludesPage,
-                    Slot = 0,
-                    RequirePixels = requirePixels,
-                    BackdropSlot = 1,
-                    BackdropWidth = PixelWidth,
-                    BackdropHeight = PixelHeight,
-                },
-                () => WriteBackdrop(backdrop),
-                ct).ConfigureAwait(false)
+        HtmlRenderFrameRequest request = CreateRequest(seconds, variablesJson, clips, requirePixels);
+        request.BackdropSlot = 1;
+        request.BackdropWidth = PixelWidth;
+        request.BackdropHeight = PixelHeight;
+        return await RenderDirectCoreAsync(request, () => WriteBackdrop(backdrop), ct).ConfigureAwait(false)
             ?? throw new HtmlRenderException("The worker said that the page had not changed, and was not asked.");
     }
 
-    private async Task<DirectRenderResult?> RenderDirectCoreAsync(
+    // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
+    private Task<DirectRenderResult?> RenderDirectCoreAsync(
         HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        if (!IsUsable)
+        => InTurnAsync<DirectRenderResult?>(async () =>
         {
-            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
-        }
-
-        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed != 0, this);
             beforeRequest?.Invoke();
             HtmlRenderFrameResponse response = await RequestRenderAsync(frameRequest, ct).ConfigureAwait(false);
             SayDuration(response.Duration, response.HasFrameContract);
@@ -780,50 +656,39 @@ public sealed class HtmlPage : IAsyncDisposable
                 return null;
             }
 
-            if (response.SharedTexture is { } shared)
+            if (ReadTexture(response) is { } texture)
             {
-                if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
-                {
-                    throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
-                }
-
-                var texture = new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
                 return new DirectRenderResult(null, texture, response.Stamp, response.Warnings);
             }
 
             Bitmap bitmap = CopyOutToBitmap(_buffer, response.PixelWidth, response.PixelHeight);
             return new DirectRenderResult(bitmap, null, response.Stamp, response.Warnings);
-        }
-        finally
+        }, ct);
+
+    private HtmlSharedTexture? ReadTexture(HtmlRenderFrameResponse response)
+    {
+        if (response.SharedTexture is not { } shared)
         {
-            _renderGate.Release();
+            return null;
         }
+
+        return ParseSharedTextureKind(SharedTextureKind) is { } known
+            ? new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes)
+            : throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
     }
 
     private async Task<HtmlRenderFrameResponse> RequestRenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
     {
-        HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
-            _process,
-            _connection,
-            MessageType.RenderHtmlFrame,
-            MessageType.RenderHtmlFrameResult,
-            frameRequest,
-            _frameTimeout + TimeSpan.FromSeconds(10),
-            ct).ConfigureAwait(false);
+        HtmlRenderFrameResponse response = await AskAsync<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+            MessageType.RenderHtmlFrame, MessageType.RenderHtmlFrameResult, frameRequest, ct).ConfigureAwait(false);
         if (response.Unchanged && response.Warnings.Length > 0)
         {
             // The page is as it was, but its seek reported something at this time. That is for the frame of this time to say, which a
             // frame of an earlier time cannot, so the page is asked to draw.
             string[] reported = response.Warnings;
             frameRequest.Since = 0;
-            response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
-                _process,
-                _connection,
-                MessageType.RenderHtmlFrame,
-                MessageType.RenderHtmlFrameResult,
-                frameRequest,
-                _frameTimeout + TimeSpan.FromSeconds(10),
-                ct).ConfigureAwait(false);
+            response = await AskAsync<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+                MessageType.RenderHtmlFrame, MessageType.RenderHtmlFrameResult, frameRequest, ct).ConfigureAwait(false);
             // The seek of the second draw is the second at this time: a page that reports once, such as one that throws the first time it
             // passes a time and remembers that it did, reported it to the first, and the frame says it all the same.
             response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
@@ -832,21 +697,9 @@ public sealed class HtmlPage : IAsyncDisposable
         return response;
     }
 
-    // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
-    private async Task<HtmlPageFrame?> RenderCoreAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        if (!IsUsable)
+    private Task<HtmlPageFrame?> RenderCoreAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+        => InTurnAsync<HtmlPageFrame?>(async () =>
         {
-            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
-        }
-
-        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            // The page may have been disposed while this call waited for its turn.
-            ObjectDisposedException.ThrowIf(_disposed != 0, this);
-            beforeRequest?.Invoke();
             var watch = Stopwatch.StartNew();
             HtmlRenderFrameResponse response = await RequestRenderAsync(frameRequest, ct).ConfigureAwait(false);
 
@@ -860,15 +713,9 @@ public sealed class HtmlPage : IAsyncDisposable
                 return null;
             }
 
-            if (response.SharedTexture is { } shared)
+            if (ReadTexture(response) is { } texture)
             {
-                if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
-                {
-                    throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
-                }
-
                 // The pixels stay on the GPU: there is nothing to copy out.
-                var texture = new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
                 return new HtmlPageFrame(
                     texture,
                     new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, 0, worker),
@@ -900,12 +747,7 @@ public sealed class HtmlPage : IAsyncDisposable
             {
                 Stamp = response.Stamp,
             };
-        }
-        finally
-        {
-            _renderGate.Release();
-        }
-    }
+        }, ct);
 
     /// <summary>
     /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
@@ -917,35 +759,18 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <param name="ct">Cancels the wait.</param>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public async Task<HtmlMeasureClipsResponse> MeasureClipsAsync(
+    public Task<HtmlMeasureClipsResponse> MeasureClipsAsync(
         double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        if (!IsUsable)
+        => InTurnAsync(async () =>
         {
-            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
-        }
-
-        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed != 0, this);
-            HtmlMeasureClipsResponse response = await Request<HtmlMeasureClipsRequest, HtmlMeasureClipsResponse>(
-                _process,
-                _connection,
+            HtmlMeasureClipsResponse response = await AskAsync<HtmlMeasureClipsRequest, HtmlMeasureClipsResponse>(
                 MessageType.MeasureHtmlClips,
                 MessageType.MeasureHtmlClipsResult,
                 new HtmlMeasureClipsRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipIds = [.. clipIds] },
-                _frameTimeout + TimeSpan.FromSeconds(10),
                 ct).ConfigureAwait(false);
             SayDuration(response.Duration, response.HasFrameContract);
             return response;
-        }
-        finally
-        {
-            _renderGate.Release();
-        }
-    }
+        }, ct);
 
     /// <summary>The kind of texture that the worker's name for it stands for, or null for a name this library does not know.</summary>
     internal static HtmlSharedTextureKind? ParseSharedTextureKind(string? name) => name switch

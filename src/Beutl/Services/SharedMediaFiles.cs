@@ -17,15 +17,7 @@ internal static class SharedMediaFiles
     internal static IReadOnlyList<SharedMediaFileGroup> Collect(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        var sources = new List<IFileSource>();
-        var seenSources = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
-        CoreSerializer.Visit(project, visit =>
-        {
-            if (visit.Value is IFileSource source && seenSources.Add(source))
-                sources.Add(source);
-            return false;
-        });
-
+        List<IFileSource> sources = FileSourceFiles.CollectSources(project);
         string? projectFolder = project.Uri is { IsFile: true } projectUri
             ? Path.GetDirectoryName(projectUri.LocalPath)
             : null;

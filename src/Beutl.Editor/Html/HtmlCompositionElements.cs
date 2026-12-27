@@ -40,6 +40,12 @@ internal enum HtmlElementContent
 /// </remarks>
 internal static class HtmlCompositionElements
 {
+    // Paths are compared as the file system of the platform compares names.
+    internal static StringComparison PathComparison { get; } =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    internal static StringComparer PathComparer { get; } = StringComparer.FromComparison(PathComparison);
+
     /// <summary>The tie of an element: its <see cref="HtmlClip"/> with a clip id, or null when the element belongs to no composition.</summary>
     public static HtmlClip? FindTie(Element element)
     {
@@ -63,16 +69,17 @@ internal static class HtmlCompositionElements
 
     public static bool SamePath(string? a, string? b)
         => a is not null && b is not null
-           && string.Equals(Normalize(a), Normalize(b), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+           && PathComparer.Equals(Normalize(a), Normalize(b));
 
     /// <summary>The elements of <paramref name="scene"/> that belong to the composition in the file <paramref name="path"/>.</summary>
     public static List<TiedElement> Find(Scene scene, string path)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        string full = Normalize(path);
         var found = new List<TiedElement>();
         foreach (Element element in scene.Children)
         {
-            if (FindTie(element) is { } tie && SamePath(GetPath(tie), path))
+            if (FindTie(element) is { } tie && PathComparer.Equals(GetPath(tie), full))
             {
                 found.Add(new TiedElement(element, tie, tie.ClipId.Value!, GetContent(element, tie)));
             }
@@ -86,9 +93,10 @@ internal static class HtmlCompositionElements
     {
         ArgumentNullException.ThrowIfNull(scene);
         var paths = new List<string>();
+        var seen = new HashSet<string>(PathComparer);
         foreach (Element element in scene.Children)
         {
-            if (FindTie(element) is { } tie && GetPath(tie) is { } path && !paths.Any(p => SamePath(p, path)))
+            if (FindTie(element) is { } tie && GetPath(tie) is { } path && seen.Add(path))
             {
                 paths.Add(path);
             }
@@ -129,7 +137,7 @@ internal static class HtmlCompositionElements
         string folder = Path.GetDirectoryName(plan.Path) ?? string.Empty;
         var element = new Element
         {
-            Name = { Value = item.Role == HtmlElementRole.Audio ? item.Name + " (audio)" : item.Name },
+            Name = { Value = item.ElementName },
             Start = { Value = item.Start },
             Length = { Value = item.Length },
             ZIndex = { Value = item.Layer },

@@ -70,7 +70,7 @@ internal sealed class ElementStructureService : IElementStructureService
                           || (added.Contains(group.Element)
                               && fitting.Any(front => front.Layer == group.Layer && front.Element.Range.End == group.Element.Start.Value));
             if (isHalf && group.GetMembers(scene) is var members && !group.Fits(members))
-                group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
+                group.FitTo(members);
         }
     }
 
@@ -340,7 +340,7 @@ internal sealed class ElementStructureService : IElementStructureService
         => !visualizer.Source.HasExpression && visualizer.Source.Value is { IsTimeAnchor.Value: false } sound
             ? sound : null;
 
-    private static IEnumerable<Drawable> DrawableChildren(Drawable drawable) => drawable switch
+    internal static IEnumerable<Drawable> DrawableChildren(Drawable drawable) => drawable switch
     {
         DrawableGroup group => group.Children,
         DrawableDecorator decorator => decorator.Children,

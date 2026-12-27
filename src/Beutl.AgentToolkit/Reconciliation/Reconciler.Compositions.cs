@@ -81,7 +81,7 @@ public sealed partial class Reconciler
             return;
         }
 
-        var claimed = new HashSet<string>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var claimed = new HashSet<string>(HtmlCompositionElements.PathComparer);
         foreach (Element page in sandbox.Children.Where(item => inserted.Contains(item.Id.Value)))
         {
             // The page that the edit inserts holds no clip id yet, so it is not a placement of its file.

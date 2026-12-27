@@ -141,11 +141,7 @@ public sealed class HtmlSource : MediaSource
         {
             lock (s_lock)
             {
-                if (!s_entries.TryGetValue(path, out Entry? entry))
-                {
-                    s_entries[path] = entry = new Entry(stamp, ++s_last);
-                }
-                else if (entry.Stamp != stamp)
+                if (!s_entries.TryGetValue(path, out Entry? entry) || entry.Stamp != stamp)
                 {
                     s_entries[path] = entry = new Entry(stamp, ++s_last);
                 }

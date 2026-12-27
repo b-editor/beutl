@@ -121,27 +121,7 @@ public sealed partial class RenderTools
                             nameof(referenceOffsetSeconds));
                     }
 
-                    for (int i = 0; i < explicitReferenceTimes.Length; i++)
-                    {
-                        double seconds = explicitReferenceTimes[i];
-                        if (!double.IsFinite(seconds) || seconds < 0)
-                        {
-                            throw ReconcileException.Rejected(
-                                $"referenceTimeSeconds[{i}] must be finite and zero or more.",
-                                nameof(referenceTimeSeconds));
-                        }
-
-                        try
-                        {
-                            _ = MediaTime.FromSeconds(seconds);
-                        }
-                        catch (OverflowException)
-                        {
-                            throw ReconcileException.Rejected(
-                                $"referenceTimeSeconds[{i}] is outside the supported range.",
-                                nameof(referenceTimeSeconds));
-                        }
-                    }
+                    ValidateFileTimes(explicitReferenceTimes, nameof(referenceTimeSeconds));
                 }
 
                 resolvedSceneTimes = new MediaTime[explicitTimes.Length];
@@ -203,172 +183,147 @@ public sealed partial class RenderTools
 
             int normalizedDeltaThreshold = Math.Clamp(pixelDeltaThreshold, 1, 3 * byte.MaxValue);
 
-            VideoFileReader reference;
-            try
-            {
-                reference = await Task.Run(
-                    () => VideoFileReader.Open(resolvedReferencePath, decoders, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (InvalidDataException)
-            {
-                throw new ReconcileException(new ToolError(
-                    ErrorCode.MediaUnsupported,
-                    "The video's frames could not be read.",
-                    resolvedReferencePath));
-            }
+            using VideoFileReader reference = await OpenReferenceAsync(resolvedReferencePath, cancellationToken)
+                .ConfigureAwait(false);
+            List<ComparisonPair> pairs = ResolveComparisonPairs(
+                reference,
+                sceneDuration,
+                resolvedSceneTimes,
+                timeSeconds is not null ? referenceTimeSeconds : null,
+                referenceOffsetSeconds,
+                sampleCount);
+            bool wantsSheet = resolvedOutputPath is not null || returnImageContent;
+            var sheetCells = wantsSheet ? new List<ContactSheetCell>(pairs.Count * 2) : null;
+            var frames = new List<ComparedFrame>(pairs.Count);
+            PixelSize renderedSceneSize = default;
+            PixelRect comparedRegion = default;
 
-            try
+            foreach (ComparisonPair pair in pairs)
             {
-                List<ComparisonPair> pairs = ResolveComparisonPairs(
-                    reference,
-                    sceneDuration,
-                    resolvedSceneTimes,
-                    timeSeconds is not null ? referenceTimeSeconds : null,
-                    referenceOffsetSeconds,
-                    sampleCount);
-                bool wantsSheet = resolvedOutputPath is not null || returnImageContent;
-                var sheetCells = wantsSheet ? new List<(string Label, byte[] Png)>(pairs.Count * 2) : null;
-                var frames = new List<ComparedFrame>(pairs.Count);
-                PixelSize renderedSceneSize = default;
-                PixelRect comparedRegion = default;
-
-                foreach (ComparisonPair pair in pairs)
+                cancellationToken.ThrowIfCancellationRequested();
+                Bitmap? sceneBitmap = null;
+                Ref<Bitmap>? referenceFrame = null;
+                Bitmap? sceneMeasurable = null;
+                Bitmap? referenceMeasurable = null;
+                try
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    Bitmap? sceneBitmap = null;
-                    Ref<Bitmap>? referenceFrame = null;
-                    Bitmap? sceneMeasurable = null;
-                    Bitmap? referenceMeasurable = null;
-                    try
+                    sceneBitmap = await stillRenderer.RenderBitmapAsync(
+                        scene,
+                        pair.SceneTime,
+                        renderScale,
+                        cancellationToken,
+                        fonts).ConfigureAwait(false);
+                    referenceFrame = await Task.Run(
+                        () =>
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            return reference.TryReadFrame(pair.ReferenceFrameIndex, out Ref<Bitmap>? decoded)
+                                ? decoded
+                                : throw UnreadableVideo(resolvedReferencePath);
+                        },
+                        cancellationToken).ConfigureAwait(false);
+                    Bitmap referenceBitmap = referenceFrame.Value;
+                    PixelSize frameSceneSize = new(sceneBitmap.Width, sceneBitmap.Height);
+                    PixelRect region = MediaFrameComparer.FitInto(reference.FrameSize, frameSceneSize);
+                    if (frames.Count == 0)
                     {
-                        sceneBitmap = await stillRenderer.RenderBitmapAsync(
-                            scene,
-                            pair.SceneTime,
-                            renderScale,
-                            cancellationToken,
-                            fonts).ConfigureAwait(false);
-                        referenceFrame = await Task.Run(
-                            () =>
-                            {
-                                cancellationToken.ThrowIfCancellationRequested();
-                                if (!reference.TryReadFrame(pair.ReferenceFrameIndex, out Ref<Bitmap>? decoded))
-                                {
-                                    throw new ReconcileException(new ToolError(
-                                        ErrorCode.MediaUnsupported,
-                                        "The video's frames could not be read.",
-                                        resolvedReferencePath));
-                                }
-
-                                return decoded;
-                            },
-                            cancellationToken).ConfigureAwait(false);
-                        Bitmap referenceBitmap = referenceFrame.Value;
-                        PixelSize frameSceneSize = new(sceneBitmap.Width, sceneBitmap.Height);
-                        PixelRect region = MediaFrameComparer.FitInto(reference.FrameSize, frameSceneSize);
-                        if (frames.Count == 0)
-                        {
-                            renderedSceneSize = frameSceneSize;
-                            comparedRegion = region;
-                        }
-
-                        byte[]? sceneCellPng = null;
-                        byte[]? referenceCellPng = null;
-                        if (sheetCells is not null)
-                        {
-                            sceneCellPng = EncodeComparisonFramePng(sceneBitmap, ComparisonCellMaxLongEdge);
-                            referenceCellPng = EncodeComparisonFramePng(referenceBitmap, ComparisonCellMaxLongEdge);
-                        }
-
-                        sceneMeasurable = MediaFrameComparer.ToMeasurable(sceneBitmap, region, region.Size);
-                        sceneBitmap.Dispose();
-                        sceneBitmap = null;
-                        referenceMeasurable = MediaFrameComparer.ToMeasurable(
-                            referenceBitmap,
-                            new PixelRect(0, 0, referenceBitmap.Width, referenceBitmap.Height),
-                            region.Size);
-                        referenceFrame.Dispose();
-                        referenceFrame = null;
-
-                        MediaFrameMeasurement measurement = MediaFrameComparer.Measure(
-                            sceneMeasurable,
-                            referenceMeasurable,
-                            normalizedDeltaThreshold);
-                        frames.Add(new ComparedFrame(
-                            pair.SceneTime.ToSeconds(),
-                            pair.ReferenceTime.ToSeconds(),
-                            pair.ReferenceFrameIndex,
-                            measurement.StructuralSimilarity,
-                            measurement.MeanAbsoluteDelta,
-                            measurement.ChangedPixelRatio,
-                            ToComparedForeground(measurement.SceneVisibility, region.Width, region.Height),
-                            ToComparedForeground(measurement.ReferenceVisibility, region.Width, region.Height)));
-                        if (sheetCells is not null)
-                        {
-                            sheetCells.Add((
-                                $"scene {FormatComparisonTimecode(pair.SceneTime.ToSeconds())}",
-                                sceneCellPng!));
-                            sheetCells.Add((
-                                $"reference {FormatComparisonTimecode(pair.ReferenceTime.ToSeconds())} #{pair.ReferenceFrameIndex}",
-                                referenceCellPng!));
-                        }
+                        renderedSceneSize = frameSceneSize;
+                        comparedRegion = region;
                     }
-                    finally
+
+                    if (sheetCells is not null)
                     {
-                        sceneBitmap?.Dispose();
-                        referenceFrame?.Dispose();
-                        sceneMeasurable?.Dispose();
-                        referenceMeasurable?.Dispose();
+                        sheetCells.Add(CreateComparisonCell(
+                            $"scene {FormatComparisonTimecode(pair.SceneTime.ToSeconds())}",
+                            sceneBitmap));
+                        sheetCells.Add(CreateComparisonCell(
+                            $"reference {FormatComparisonTimecode(pair.ReferenceTime.ToSeconds())} #{pair.ReferenceFrameIndex}",
+                            referenceBitmap));
                     }
+
+                    sceneMeasurable = MediaFrameComparer.ToMeasurable(sceneBitmap, region, region.Size);
+                    sceneBitmap.Dispose();
+                    sceneBitmap = null;
+                    referenceMeasurable = MediaFrameComparer.ToMeasurable(
+                        referenceBitmap,
+                        new PixelRect(0, 0, referenceBitmap.Width, referenceBitmap.Height),
+                        region.Size);
+                    referenceFrame.Dispose();
+                    referenceFrame = null;
+
+                    MediaFrameMeasurement measurement = MediaFrameComparer.Measure(
+                        sceneMeasurable,
+                        referenceMeasurable,
+                        normalizedDeltaThreshold);
+                    frames.Add(new ComparedFrame(
+                        pair.SceneTime.ToSeconds(),
+                        pair.ReferenceTime.ToSeconds(),
+                        pair.ReferenceFrameIndex,
+                        measurement.StructuralSimilarity,
+                        measurement.MeanAbsoluteDelta,
+                        measurement.ChangedPixelRatio,
+                        ToComparedForeground(measurement.SceneVisibility, region.Width, region.Height),
+                        ToComparedForeground(measurement.ReferenceVisibility, region.Width, region.Height)));
+                }
+                finally
+                {
+                    sceneBitmap?.Dispose();
+                    referenceFrame?.Dispose();
+                    sceneMeasurable?.Dispose();
+                    referenceMeasurable?.Dispose();
+                }
+            }
+
+            string? comparisonSheetPath = null;
+            ImageContentBlock? image = null;
+            if (sheetCells is not null)
+            {
+                if (resolvedOutputPath is not null)
+                {
+                    storyboardRenderer.RenderContactSheet(sheetCells, 2, resolvedOutputPath);
+                    comparisonSheetPath = resolvedOutputPath;
                 }
 
-                string? comparisonSheetPath = null;
-                ImageContentBlock? image = null;
-                if (sheetCells is not null)
+                if (returnImageContent)
                 {
-                    ContactSheetCell[] cells = CreateContactSheetCells(sheetCells);
-                    byte[]? imageBytes = null;
-                    if (resolvedOutputPath is not null)
-                    {
-                        storyboardRenderer.RenderContactSheet(cells, 2, resolvedOutputPath);
-                        comparisonSheetPath = resolvedOutputPath;
-                    }
-
-                    if (returnImageContent)
-                    {
-                        PixelSize cellSize = ScaleDownSize(
-                            renderedSceneSize.Width, renderedSceneSize.Height, ComparisonCellMaxLongEdge);
-                        imageBytes = storyboardRenderer.RenderContactSheetPng(
-                            cells,
-                            GetPreviewColumns(pairs.Count, cellSize),
-                            ImagePreviewEncoder.DefaultMaxLongEdge);
-                    }
-
-                    if (imageBytes is not null)
-                    {
-                        image = ImageContentBlock.FromBytes(imageBytes, "image/png");
-                    }
+                    PixelSize cellSize = ScaleDownSize(
+                        renderedSceneSize.Width, renderedSceneSize.Height, ComparisonCellMaxLongEdge);
+                    byte[] imageBytes = storyboardRenderer.RenderContactSheetPng(
+                        sheetCells,
+                        GetPreviewColumns(pairs.Count, cellSize),
+                        ImagePreviewEncoder.DefaultMaxLongEdge);
+                    image = ImageContentBlock.FromBytes(imageBytes, "image/png");
                 }
+            }
 
-                var response = new CompareSceneWithMediaResponse(
-                    sceneDuration.ToSeconds(),
-                    reference.Duration.ToSeconds(),
-                    renderedSceneSize.Width,
-                    renderedSceneSize.Height,
-                    reference.FrameSize.Width,
-                    reference.FrameSize.Height,
-                    reference.FrameRate.ToDouble(),
-                    new ComparedRegion(comparedRegion.X, comparedRegion.Y, comparedRegion.Width, comparedRegion.Height),
-                    normalizedDeltaThreshold,
-                    frames,
-                    comparisonSheetPath);
-                return (response, image);
-            }
-            finally
-            {
-                reference.Dispose();
-            }
+            var response = new CompareSceneWithMediaResponse(
+                sceneDuration.ToSeconds(),
+                reference.Duration.ToSeconds(),
+                renderedSceneSize.Width,
+                renderedSceneSize.Height,
+                reference.FrameSize.Width,
+                reference.FrameSize.Height,
+                reference.FrameRate.ToDouble(),
+                new ComparedRegion(comparedRegion.X, comparedRegion.Y, comparedRegion.Width, comparedRegion.Height),
+                normalizedDeltaThreshold,
+                frames,
+                comparisonSheetPath);
+            return (response, image);
         });
+    }
+
+    private async Task<VideoFileReader> OpenReferenceAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Task.Run(
+                () => VideoFileReader.Open(path, decoders, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            throw UnreadableVideo(path);
+        }
     }
 
     private static List<ComparisonPair> ResolveComparisonPairs(
@@ -480,34 +435,23 @@ public sealed partial class RenderTools
             visibility.ForegroundPixelRatio);
     }
 
+    // Encodes the bitmap at once, so that the cell outlives it.
+    private static ContactSheetCell CreateComparisonCell(string label, Bitmap bitmap)
+    {
+        byte[] png = EncodeComparisonFramePng(bitmap, ComparisonCellMaxLongEdge);
+        return new ContactSheetCell(label, () => DecodeContactSheetPng(png));
+    }
+
     private static byte[] EncodeComparisonFramePng(Bitmap bitmap, int maxLongEdge)
     {
-        PixelSize targetSize = ScaleDownSize(bitmap.Width, bitmap.Height, maxLongEdge);
-        Bitmap? scaled = null;
-        try
+        using Bitmap? scaled = ScaleDown(bitmap, maxLongEdge);
+        using var stream = new MemoryStream();
+        if (!(scaled ?? bitmap).Save(stream, EncodedImageFormat.Png))
         {
-            Bitmap toEncode = bitmap;
-            if (targetSize.Width != bitmap.Width || targetSize.Height != bitmap.Height)
-            {
-                scaled = MediaFrameComparer.ToMeasurable(
-                    bitmap,
-                    new PixelRect(0, 0, bitmap.Width, bitmap.Height),
-                    targetSize);
-                toEncode = scaled;
-            }
-
-            using var stream = new MemoryStream();
-            if (!toEncode.Save(stream, EncodedImageFormat.Png))
-            {
-                throw new IOException("Failed to encode a comparison sheet cell.");
-            }
-
-            return stream.ToArray();
+            throw new IOException("Failed to encode a comparison sheet cell.");
         }
-        finally
-        {
-            scaled?.Dispose();
-        }
+
+        return stream.ToArray();
     }
 
     // One pair per row would shrink many pairs to a few pixels, so the preview puts pairs side by side when that keeps
@@ -522,18 +466,6 @@ public sealed partial class RenderTools
                 cellSize.Height,
                 ImagePreviewEncoder.DefaultMaxLongEdge,
                 columns).CellWidth);
-    }
-
-    private static ContactSheetCell[] CreateContactSheetCells(List<(string Label, byte[] Png)> sheetCells)
-    {
-        var cells = new ContactSheetCell[sheetCells.Count];
-        for (int i = 0; i < sheetCells.Count; i++)
-        {
-            (string label, byte[] png) = sheetCells[i];
-            cells[i] = new ContactSheetCell(label, () => DecodeContactSheetPng(png));
-        }
-
-        return cells;
     }
 
     private static SKBitmap DecodeContactSheetPng(byte[] png)

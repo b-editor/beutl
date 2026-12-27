@@ -224,8 +224,8 @@ internal sealed class HtmlFrameService
         HtmlClipSet? clips,
         CancellationToken cancellationToken)
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
-        double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
+        PageKey page = KeyOf(request, revision);
+        double fps = ValidFrameRate(frameRate);
         FrameKey key = MakeKey(page, KnownSeconds(page, variablesJson, seconds), fps, variablesJson, clips);
         if (TryGetCached(key, out Counter<HtmlFrame>? cached))
         {
@@ -286,9 +286,8 @@ internal sealed class HtmlFrameService
         var wanted = new List<(FrameJob Job, PageKey Page, FrameKey Key, double Fps)>(jobs.Count);
         foreach (FrameJob job in jobs)
         {
-            HtmlPageRequest request = job.Request;
-            var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, job.Revision);
-            double fps = job.FrameRate > 0 && double.IsFinite(job.FrameRate) ? job.FrameRate : 30;
+            PageKey page = KeyOf(job.Request, job.Revision);
+            double fps = ValidFrameRate(job.FrameRate);
             FrameKey key = MakeKey(page, KnownSeconds(page, job.VariablesJson, job.Seconds), fps, job.VariablesJson, job.Clips);
             lock (_lock)
             {
@@ -347,8 +346,8 @@ internal sealed class HtmlFrameService
         }
 
         HtmlPageRequest request = current.Request;
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, current.Revision);
-        double fps = current.FrameRate > 0 && double.IsFinite(current.FrameRate) ? current.FrameRate : 30;
+        PageKey page = KeyOf(request, current.Revision);
+        double fps = ValidFrameRate(current.FrameRate);
         double? knownDuration = KnownDuration(page, current.VariablesJson);
         double currentSeconds = Clamp(current.Seconds, knownDuration);
         FrameKey currentKey = MakeKey(page, currentSeconds, fps, current.VariablesJson, current.Clips);
@@ -615,11 +614,11 @@ internal sealed class HtmlFrameService
         HtmlFrame? frame;
         Counter<HtmlFrame>? previous = null;
         double? length;
+        var parts = new DrawnKey(clips, variablesJson);
         try
         {
             // The frame that this tab drew of these parts with these variables last, if it is kept and the page had nothing to
             // report when it drew it, is the one that the page is asked to compare itself with.
-            var parts = new DrawnKey(clips, variablesJson);
             if (ReuseFrames
                 && entry.Page.SupportsReuse
                 && entry.Drawn.TryGetValue(parts, out FrameKey drawn)
@@ -648,26 +647,24 @@ internal sealed class HtmlFrameService
                 length = RecordDuration(entry, variablesJson);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception ex)
         {
             previous?.Release();
-            throw;
-        }
-        catch (Exception ex) when (ex is not HtmlPageException)
-        {
-            previous?.Release();
+            if (ex is OperationCanceledException)
+            {
+                throw;
+            }
+
             Drop(entry);
+            if (ex is HtmlPageException)
+            {
+                throw;
+            }
+
             throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
         }
-        catch (HtmlPageException)
-        {
-            previous?.Release();
-            Drop(entry);
-            throw;
-        }
 
-        var drawnParts = new DrawnKey(clips, variablesJson);
-        RecordDrawOutcome(page, drawnParts, reused: false);
+        RecordDrawOutcome(page, parts, reused: false);
         // A frame is shared by the clips that draw it, so it is never written again.
         frame.SetImmutable();
         // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
@@ -691,7 +688,7 @@ internal sealed class HtmlFrameService
             throw;
         }
 
-        entry.Remember(drawnParts, key);
+        entry.Remember(parts, key);
         return counter;
     }
 
@@ -729,16 +726,9 @@ internal sealed class HtmlFrameService
     {
         ArgumentNullException.ThrowIfNull(clips);
         ArgumentNullException.ThrowIfNull(backdrop);
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
-        double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
-
-        lock (_lock)
-        {
-            if (_durations.TryGetValue(new DurationKey(page, variablesJson), out double? known))
-            {
-                seconds = Clamp(seconds, known);
-            }
-        }
+        PageKey page = KeyOf(request, revision);
+        double fps = ValidFrameRate(frameRate);
+        seconds = KnownSeconds(page, variablesJson, seconds);
 
         while (true)
         {
@@ -764,19 +754,15 @@ internal sealed class HtmlFrameService
                     frame = entry.Page.RenderFrame(time, variablesJson, clips, backdrop, cancellationToken);
                     RecordDuration(entry, variablesJson);
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex) when (ex is not HtmlPageException)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Drop(entry);
+                    if (ex is HtmlPageException)
+                    {
+                        throw;
+                    }
+
                     throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
-                }
-                catch (HtmlPageException)
-                {
-                    Drop(entry);
-                    throw;
                 }
 
                 frame.SetImmutable();
@@ -813,9 +799,9 @@ internal sealed class HtmlFrameService
         bool includeStyles,
         CancellationToken cancellationToken)
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        PageKey page = KeyOf(request, revision);
         var ofPage = new OrderPage(request.Folder, request.EntryFile, request.Width, request.Height, revision);
-        double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
+        double fps = ValidFrameRate(frameRate);
         double at = Math.Round(seconds * fps) / fps;
         // A time past the end of the page is its end, as it is for a frame, and it is one answer. The length is the one that is kept for these
         // values, which is what the frames of this clip are held by, and not the tab's (a tab goes from one set of values to another): it is
@@ -881,19 +867,15 @@ internal sealed class HtmlFrameService
                     clips = entry.Page.QueryClips(time, variablesJson, includeStyles, cancellationToken);
                     RecordDuration(entry, variablesJson);
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex) when (ex is not HtmlPageException)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Drop(entry);
+                    if (ex is HtmlPageException)
+                    {
+                        throw;
+                    }
+
                     throw new HtmlPageException($"The page could not be asked for its clips: {ex.Message}", HtmlPageFailure.Failed, ex);
-                }
-                catch (HtmlPageException)
-                {
-                    Drop(entry);
-                    throw;
                 }
 
                 lock (_lock)
@@ -914,7 +896,7 @@ internal sealed class HtmlFrameService
     /// <exception cref="HtmlPageException">The page could not be opened.</exception>
     public double? GetDuration(HtmlPageRequest request, long revision, CancellationToken cancellationToken)
     {
-        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        PageKey page = KeyOf(request, revision);
         GetOrOpenPage(page, request, cancellationToken);
         return KnownDuration(page, request.VariablesJson ?? NoVariables);
     }
@@ -1004,6 +986,11 @@ internal sealed class HtmlFrameService
         seconds = double.IsFinite(seconds) ? Math.Max(0, seconds) : 0;
         return duration is { } length and > 0 ? Math.Min(seconds, length) : seconds;
     }
+
+    private static PageKey KeyOf(HtmlPageRequest request, long revision)
+        => new(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+
+    private static double ValidFrameRate(double frameRate) => frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
 
     // The time a frame is drawn at is what makes its pixels, so it is what the frame is kept by: frame 15 of 30 fps and frame 30 of
     // 60 fps are the same frame, and frame 15 of 60 fps is not.

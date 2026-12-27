@@ -77,22 +77,9 @@ internal static class GettingStartedGuide
     public const string NoProject =
         "This call has no project to summarize. With one open (in live MCP, with sceneId), this answer also lists the Elements it holds under project.";
 
-    // The scene of the session, summarized; null when no scene is open or it cannot be read, which get_started leaves out
-    // rather than fails on.
+    // The scene of the session, summarized; null when no scene is open. The caller leaves out one that cannot be read.
     public static ProjectOverview? Describe(IEditingSession? session)
-    {
-        if (session is null)
-            return null;
-
-        try
-        {
-            return session.ReadOnSession(() => session.Root is Scene scene ? Describe(scene) : null);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return null;
-        }
-    }
+        => session?.ReadOnSession(() => session.Root is Scene scene ? Describe(scene) : null);
 
     private static ProjectOverview Describe(Scene scene)
     {

@@ -13,7 +13,10 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
     public int Layer => Element.ZIndex.Value;
 
     // The last row it holds, or its own while it holds none. A long, as a saved count can be as large as an int gets.
-    public long LastLayer => (long)Layer + Math.Max(Portal.Count.Value, 0);
+    public long LastLayer => (long)Layer + Rows;
+
+    // How many rows it holds. A saved count can be negative.
+    public int Rows => Math.Max(Portal.Count.Value, 0);
 
     // With an expression the rows follow its value, so an edit leaves them alone.
     public bool CanResize => !Portal.Count.HasExpression;
@@ -116,6 +119,9 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
 
     // Whether the rows end with the content, with none to spare below it.
     public bool Fits(IEnumerable<Element> members) => LastLayer == GetContentEnd(members);
+
+    // Ends the rows with the content.
+    public void FitTo(IEnumerable<Element> members) => Portal.Count.Value = (int)(GetContentEnd(members) - Layer);
 }
 
 // The rows and the time of a group, as they are or as a drag would make them.

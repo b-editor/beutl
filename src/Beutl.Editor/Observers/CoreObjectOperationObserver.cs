@@ -14,8 +14,7 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
     private readonly ICoreObject _object;
     private readonly string _propertyPath;
     private readonly Dictionary<string, IOperationObserver> _enginePropertyPublishers = new();
-    private SplineEasingOperationObserver? _splineEasingPublisher;
-    private SpringEasingOperationObserver? _springEasingPublisher;
+    private IOperationObserver? _easingPublisher;
     private NodeMemberOperationObserver? _nodeMemberPublisher;
     private readonly Subject<ChangeOperation> _operations = new();
     private readonly IDisposable? _subscription;
@@ -73,8 +72,7 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
             enginePublisher.Dispose();
         }
 
-        _splineEasingPublisher?.Dispose();
-        _springEasingPublisher?.Dispose();
+        _easingPublisher?.Dispose();
         _nodeMemberPublisher?.Dispose();
 
         _subscription?.Dispose();
@@ -88,41 +86,36 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
 
     private void InitializeChildPublishers()
     {
-        RecreateSplineEasingPublisher();
+        RecreateEasingPublisher();
         InitializeNodeMemberPublisher();
     }
 
-    private void RecreateSplineEasingPublisher()
+    private void RecreateEasingPublisher()
     {
-        _splineEasingPublisher?.Dispose();
-        _splineEasingPublisher = null;
-        _springEasingPublisher?.Dispose();
-        _springEasingPublisher = null;
+        _easingPublisher?.Dispose();
+        _easingPublisher = null;
 
         if (_object is not KeyFrame keyFrame) return;
 
         string easingPath = BuildPropertyPath(nameof(KeyFrame.Easing));
-        switch (keyFrame.Easing.Value)
+        _easingPublisher = keyFrame.Easing.Value switch
         {
-            case SplineEasing splineEasing:
-                _splineEasingPublisher = new SplineEasingOperationObserver(
-                    _operations,
-                    splineEasing,
-                    _sequenceNumberGenerator,
-                    keyFrame,
-                    easingPath,
-                    _propertyPathsToTrack);
-                break;
-            case SpringEasing springEasing:
-                _springEasingPublisher = new SpringEasingOperationObserver(
-                    _operations,
-                    springEasing,
-                    _sequenceNumberGenerator,
-                    keyFrame,
-                    easingPath,
-                    _propertyPathsToTrack);
-                break;
-        }
+            SplineEasing splineEasing => new SplineEasingOperationObserver(
+                _operations,
+                splineEasing,
+                _sequenceNumberGenerator,
+                keyFrame,
+                easingPath,
+                _propertyPathsToTrack),
+            SpringEasing springEasing => new SpringEasingOperationObserver(
+                _operations,
+                springEasing,
+                _sequenceNumberGenerator,
+                keyFrame,
+                easingPath,
+                _propertyPathsToTrack),
+            _ => null,
+        };
     }
 
     private void InitializeNodeMemberPublisher()
@@ -180,6 +173,6 @@ public sealed class CoreObjectOperationObserver : IOperationObserver
             !_propertiesToTrack.Contains(e.Property.Name))
             return;
 
-        RecreateSplineEasingPublisher();
+        RecreateEasingPublisher();
     }
 }

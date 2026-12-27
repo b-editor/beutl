@@ -38,7 +38,12 @@ internal sealed record HtmlPlannedElement(
     int Layer,
     string Name,
     HtmlMediaLayout? Layout = null,
-    bool LengthIsGuess = false);
+    bool LengthIsGuess = false)
+{
+    internal const string AudioSuffix = " (audio)";
+
+    internal string ElementName => Role == HtmlElementRole.Audio ? Name + AudioSuffix : Name;
+}
 
 /// <summary>The elements of a composition, as its file gives them.</summary>
 /// <param name="LayoutNotes">
@@ -258,7 +263,7 @@ internal static class HtmlCompositionPlanner
     private static bool IsInside(string root, string full)
     {
         string prefix = root.EndsWith(System.IO.Path.DirectorySeparatorChar) ? root : root + System.IO.Path.DirectorySeparatorChar;
-        return full.StartsWith(prefix, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        return full.StartsWith(prefix, HtmlCompositionElements.PathComparison);
     }
 
     // Whether the file, or a folder on the way down to it from the root, is a link. A link is not followed, and where it leads is not

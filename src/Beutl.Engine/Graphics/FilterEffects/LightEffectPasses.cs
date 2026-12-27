@@ -1,6 +1,5 @@
 ﻿using System.Numerics;
 using System.Runtime.InteropServices;
-using Beutl.Graphics.Backend;
 using Beutl.Graphics.Shaders;
 
 namespace Beutl.Graphics.Effects;
@@ -23,17 +22,13 @@ internal static class LightEffectPasses
             pass.ColorAttachment(1, mask);
         });
 
-    private static readonly SamplerState s_nearestTransparent = new(
-        SamplerFilter.Nearest, SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
-
     public static void ExtractHighlightsWithDepth(ShaderGraphBuilder graph, ShaderImage source, ShaderImage sceneDepth,
         ShaderImage highlights, ShaderImage mask, float threshold, float softKnee,
         float depthNear, float depthFar, float depthFalloff, bool invertDepth)
         => graph.Fullscreen("extract-depth", s_extractDepth, pass =>
         {
             pass.SampledImage(0, source);
-            pass.SampledImage(1, sceneDepth, s_nearestTransparent);
+            pass.SampledImage(1, sceneDepth, SamplerState.NearestTransparent);
             pass.ImageParameters(2, source);
             pass.ImageParameters(3, sceneDepth);
             pass.ImageParameters(4, highlights);

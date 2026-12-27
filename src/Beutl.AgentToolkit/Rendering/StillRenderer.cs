@@ -1,5 +1,6 @@
 ﻿using Beutl.AgentToolkit.NodeGraphs;
 using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
@@ -321,14 +322,12 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             result.Add(new RenderedTextBounds(owner, textBlock, bounds));
         }
 
-        IEnumerable<EngineObject> children = obj switch
+        if (obj is not Drawable drawable)
         {
-            DrawableGroup group => group.Children,
-            DrawableDecorator decorator => decorator.Children,
-            _ => []
-        };
+            return;
+        }
 
-        foreach (EngineObject child in children)
+        foreach (Drawable child in ElementStructureService.DrawableChildren(drawable))
         {
             CollectRenderedTextBounds(element, child, renderer, result);
         }

@@ -130,7 +130,7 @@ internal sealed class GroupBoxKeeper
             }
 
             int rows = (int)Math.Min(end - group.Layer, int.MaxValue);
-            if (rows != Math.Max(group.Portal.Count.Value, 0)) changed.Add(group, rows);
+            if (rows != group.Rows) changed.Add(group, rows);
         }
 
         return changed;

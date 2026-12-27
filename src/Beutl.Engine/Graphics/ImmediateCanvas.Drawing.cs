@@ -476,17 +476,7 @@ public partial class ImmediateCanvas
             SKPath? stroke = pen != null && pen.Thickness > 0 ? text.GetStrokePath(density) : null;
             bool strokeBeneath = stroke != null && PenHelper.DrawsBeneathFill(pen!);
             if (strokeBeneath)
-            {
-                ConfigureStrokePaint(brushBounds, pen, scale: 1f);
-                try
-                {
-                    Canvas.DrawPath(stroke!, SharedStrokePaint);
-                }
-                finally
-                {
-                    SharedStrokePaint.Shader = null;
-                }
-            }
+                DrawStrokePath(stroke!, brushBounds, pen!, scale: 1f);
 
             ConfigureFillPaint(brushBounds, fill, scale: 1f);
             try
@@ -500,17 +490,7 @@ public partial class ImmediateCanvas
             }
 
             if (stroke != null && !strokeBeneath)
-            {
-                ConfigureStrokePaint(brushBounds, pen, scale: 1f);
-                try
-                {
-                    Canvas.DrawPath(stroke, SharedStrokePaint);
-                }
-                finally
-                {
-                    SharedStrokePaint.Shader = null;
-                }
-            }
+                DrawStrokePath(stroke, brushBounds, pen!, scale: 1f);
         }
         finally
         {
@@ -549,9 +529,9 @@ public partial class ImmediateCanvas
     }
 
     // Draws a stroke PenHelper.CreateStrokePath made, with the pen's brush laid out on the bounds of the path it follows.
-    internal void DrawStrokePath(SKPath strokePath, Rect bounds, Pen.Resource pen)
+    internal void DrawStrokePath(SKPath strokePath, Rect bounds, Pen.Resource pen, float? scale = null)
     {
-        ConfigureStrokePaint(bounds, pen);
+        ConfigureStrokePaint(bounds, pen, scale);
         try
         {
             Canvas.DrawPath(strokePath, SharedStrokePaint);
@@ -573,17 +553,7 @@ public partial class ImmediateCanvas
         SKPath? stroke = pen != null && pen.Thickness > 0 ? geometry.GetCachedStrokePath(pen) : null;
         bool strokeBeneath = stroke != null && PenHelper.DrawsBeneathFill(pen!);
         if (strokeBeneath)
-        {
-            ConfigureStrokePaint(rect, pen);
-            try
-            {
-                Canvas.DrawPath(stroke!, SharedStrokePaint);
-            }
-            finally
-            {
-                SharedStrokePaint.Shader = null;
-            }
-        }
+            DrawStrokePath(stroke!, rect, pen!);
 
         if (fill != null || _directBlendMode is not null || _productRectangleCoverage)
         {
@@ -600,17 +570,7 @@ public partial class ImmediateCanvas
         }
 
         if (stroke != null && !strokeBeneath)
-        {
-            ConfigureStrokePaint(rect, pen);
-            try
-            {
-                Canvas.DrawPath(stroke, SharedStrokePaint);
-            }
-            finally
-            {
-                SharedStrokePaint.Shader = null;
-            }
-        }
+            DrawStrokePath(stroke, rect, pen!);
     }
 
     private bool TryDrawProductCoverageRectangle(Geometry.Resource geometry, SKPaint paint)

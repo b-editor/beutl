@@ -337,7 +337,7 @@
                                     IsHitTestVisible="False"
                                     IsVisible="{Binding IsFolded.Value}"
                                     Fold="{Binding Fold.Value}"
-                                    Top="{Binding MiniatureTop.Value}" />
+                                    Top="{Binding Timeline.MiniatureTop.Value}" />
             <!--  This element's parts of the transitions at its start and end. Double-click edits one; dragging
                   its inner edge changes the duration this element adds.  -->
             <Panel x:Name="enterTransitionPart"
@@ -511,7 +511,7 @@
             <Button x:Name="foldButton"
                     Width="20"
                     Height="19"
-                    Margin="{Binding FoldButtonMargin.Value}"
+                    Margin="{Binding Timeline.FoldButtonMargin.Value}"
                     Padding="0"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"

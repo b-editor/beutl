@@ -26,11 +26,6 @@ public sealed partial class Echo : FilterEffect, IContinuedInput
         => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
             && base.SavesProperty(property);
 
-    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
-    {
-        if (backward) ((IContinuedInput)this).MoveCut(startDelta);
-    }
-
     internal override bool EvaluatesInput => true;
 
     [Display(Name = nameof(GraphicsStrings.Echo_Interval), Description = nameof(GraphicsStrings.Echo_Interval_Description),

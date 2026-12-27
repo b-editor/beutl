@@ -190,7 +190,7 @@ internal sealed class ElementGroupService : IElementGroupService
         _historyManager.ExecuteInTransaction(() =>
         {
             GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, []);
-            group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
+            group.FitTo(members);
             boxes?.Apply();
         }, CommandNames.FitGroupToContent);
         return true;

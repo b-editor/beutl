@@ -98,7 +98,7 @@ public sealed partial class TimelineTabViewModel
     {
         foreach ((Element group, GroupBoxLayout box) in _groupLayout.Boxes)
         {
-            if (layer > box.Layer && layer <= (long)box.Layer + box.Rows && !_folding.Groups.ContainsKey(group) && !_folding.Hides(group))
+            if (box.HasRow(layer) && !_folding.Groups.ContainsKey(group) && !_folding.Hides(group))
                 return true;
         }
 
@@ -137,8 +137,7 @@ public sealed partial class TimelineTabViewModel
 
     // Whether that place is in the box of a group, or on the row that an empty group has to drop on.
     internal bool IsInGroupBox(int layer, MediaTime time)
-        => _groupLayout.Boxes.Any(box => layer > box.Value.Layer && layer <= (long)box.Value.Layer + box.Value.Rows
-                                         && box.Key.Range.Contains(time));
+        => _groupLayout.Boxes.Any(box => box.Value.HasRow(layer) && box.Key.Range.Contains(time));
 
     internal void EndGroupDrag()
     {

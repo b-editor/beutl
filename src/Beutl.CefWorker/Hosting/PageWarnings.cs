@@ -46,8 +46,7 @@ internal sealed class PageWarnings
     {
         lock (_gate)
         {
-            _items.Clear();
-            _omitted = 0;
+            ResetLocked();
         }
     }
 
@@ -56,8 +55,7 @@ internal sealed class PageWarnings
     {
         lock (_gate)
         {
-            _items.Clear();
-            _omitted = 0;
+            ResetLocked();
             _pendingLoadWarnings = [];
             _pendingLoadOmitted = 0;
             _afterLoad = false;
@@ -73,10 +71,8 @@ internal sealed class PageWarnings
         lock (_gate)
         {
             int loadOmitted = _omitted;
-            string[] drainedItems = [.. _items];
-            _items.Clear();
-            _omitted = 0;
-            string[] loadItems = MergeWarnings(drainedItems, contractWarnings);
+            string[] loadItems = MergeWarnings(_items, contractWarnings);
+            ResetLocked();
             _pendingLoadWarnings = loadItems;
             _pendingLoadOmitted = loadOmitted;
             _afterLoad = true;
@@ -91,8 +87,7 @@ internal sealed class PageWarnings
         {
             if (!_afterLoad)
             {
-                _items.Clear();
-                _omitted = 0;
+                ResetLocked();
             }
 
             _afterLoad = false;
@@ -114,8 +109,7 @@ internal sealed class PageWarnings
         lock (_gate)
         {
             _afterLoad = false;
-            _items.Clear();
-            _omitted = 0;
+            ResetLocked();
         }
     }
 
@@ -173,32 +167,7 @@ internal sealed class PageWarnings
 
     // Two lists of warnings in order, each entry once: the first list first. Both lists are already bounded by PageWarnings.
     public static string[] MergeWarnings(IReadOnlyList<string> first, IReadOnlyList<string> second)
-    {
-        if (first.Count == 0 && second.Count == 0)
-        {
-            return [];
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var merged = new List<string>(first.Count + second.Count);
-        foreach (string warning in first)
-        {
-            if (seen.Add(warning))
-            {
-                merged.Add(warning);
-            }
-        }
-
-        foreach (string warning in second)
-        {
-            if (seen.Add(warning))
-            {
-                merged.Add(warning);
-            }
-        }
-
-        return [.. merged];
-    }
+        => first.Count == 0 && second.Count == 0 ? [] : [.. first.Union(second, StringComparer.Ordinal)];
 
     // Keeps the script and line at the end even when the error message or source itself exceeds PageWarnings.MaxLength,
     // so shortening the entry does not drop where the page threw.
@@ -241,9 +210,14 @@ internal sealed class PageWarnings
     private string[] TakeAllLocked()
     {
         string[] result = SnapshotLocked();
+        ResetLocked();
+        return result;
+    }
+
+    private void ResetLocked()
+    {
         _items.Clear();
         _omitted = 0;
-        return result;
     }
 
     private string[] SnapshotLocked()

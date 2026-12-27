@@ -48,6 +48,10 @@ public readonly record struct SamplerState(
     public static SamplerState NearestClamp => new(
         SamplerFilter.Nearest, SamplerFilter.Nearest,
         SamplerAddressMode.ClampToEdge, SamplerAddressMode.ClampToEdge);
+
+    internal static SamplerState NearestTransparent => new(
+        SamplerFilter.Nearest, SamplerFilter.Nearest,
+        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
 }
 
 /// <summary>Immutable blending configuration for the color attachments of a graphics pass.</summary>

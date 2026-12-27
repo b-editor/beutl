@@ -236,8 +236,14 @@ public static class AgentToolkitInstallManifestStore
     private static int Depth(string path)
         => path.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
 
-    public static StringComparer PathComparer
-        => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    public static StringComparer PathComparer => StringComparer.FromComparison(PathComparison);
+
+    internal static StringComparison PathComparison
+        => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    // What resolving a path throws when it is malformed, unsupported or cannot be reached.
+    internal static bool IsPathError(Exception ex)
+        => ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException;
 
     private static void DeleteDirectoryIfEmpty(string? directory)
     {

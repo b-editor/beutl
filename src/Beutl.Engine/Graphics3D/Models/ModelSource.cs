@@ -621,7 +621,7 @@ public partial class ModelSource : EngineObject, IFileSource
         return local with { Vertices = vertices.MoveToImmutable() };
     }
 
-    private static Vector3 NormalizeOrKeep(Vector3 value)
+    internal static Vector3 NormalizeOrKeep(Vector3 value)
     {
         float length = value.Length();
         return length > 0 ? value / length : value;

@@ -28,7 +28,7 @@ internal sealed class ElementMoveService : IElementMoveService
 
         if (deltaStart == MediaTime.Zero && deltaZIndex == 0) return ElementMoveOutcome.None;
 
-        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex);
+        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex, out _);
         if (editable.Length == 0) return ElementMoveOutcome.None;
 
         MoveAndCommit(scene, editable, deltaStart, deltaZIndex);
@@ -40,8 +40,8 @@ internal sealed class ElementMoveService : IElementMoveService
     {
         if (deltaStart == MediaTime.Zero && deltaZIndex == 0) return (element.Start.Value, element.ZIndex.Value);
 
-        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex);
-        if (editable.Contains(element) && scene.ResolveGroupMove(editable, deltaZIndex, deltaStart) is { } delta)
+        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex, out MediaTime? fitted);
+        if (editable.Contains(element) && fitted is { } delta)
             return (element.Start.Value + delta, element.ZIndex.Value + deltaZIndex);
 
         return (element.Start.Value, element.ZIndex.Value);
@@ -108,12 +108,17 @@ internal sealed class ElementMoveService : IElementMoveService
     private static Element[] FilterUnlocked(Scene scene, IReadOnlyList<Element> elements)
         => elements.Where(e => !scene.IsElementLocked(e)).ToArray();
 
-    private static Element[] GetMovableElements(Scene scene, IReadOnlyList<Element> elements, MediaTime deltaStart, int deltaZIndex)
+    // fitted is how far the elements go once they are fitted in beside what is in the way, or null when they find no place.
+    private static Element[] GetMovableElements(
+        Scene scene, IReadOnlyList<Element> elements, MediaTime deltaStart, int deltaZIndex, out MediaTime? fitted)
     {
+        fitted = null;
         Element[] editable = FilterUnlocked(scene, elements);
         // A locked destination cancels the whole move.
-        return AnyDestinationLocked(scene, editable, deltaStart, deltaZIndex)
-               || LandsInLock(scene, editable, deltaStart, deltaZIndex) ? [] : editable;
+        if (AnyDestinationLocked(scene, editable, deltaStart, deltaZIndex)) return [];
+
+        fitted = scene.ResolveGroupMove(editable, deltaZIndex, deltaStart);
+        return fitted is { } delta && AnyDestinationLocked(scene, editable, delta, deltaZIndex) ? [] : editable;
     }
 
     // Whether the elements, once they are fitted in beside what is in the way, would be in a locked group.
