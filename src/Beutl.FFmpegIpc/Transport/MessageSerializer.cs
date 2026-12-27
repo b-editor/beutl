@@ -102,32 +102,21 @@ public static class MessageSerializer
             if (length <= 0 || length > MaxMessageSize)
                 throw new InvalidOperationException($"Invalid message length: {length}");
 
-            if (length <= buf.Length)
+            if (length > buf.Length)
             {
-                bytesRead = await stream.ReadAtLeastAsync(
-                    buf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
-                if (bytesRead < length)
-                    return null;
-
-                return JsonSerializer.Deserialize(
-                    buf.AsSpan(0, length), IpcJsonContext.Default.IpcMessage);
+                // Rented first, so that the finally block returns exactly one buffer also when this fails.
+                byte[] larger = ArrayPool<byte>.Shared.Rent(length);
+                ArrayPool<byte>.Shared.Return(buf);
+                buf = larger;
             }
 
-            byte[] largeBuf = ArrayPool<byte>.Shared.Rent(length);
-            try
-            {
-                bytesRead = await stream.ReadAtLeastAsync(
-                    largeBuf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
-                if (bytesRead < length)
-                    return null;
+            bytesRead = await stream.ReadAtLeastAsync(
+                buf.AsMemory(0, length), length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+            if (bytesRead < length)
+                return null;
 
-                return JsonSerializer.Deserialize(
-                    largeBuf.AsSpan(0, length), IpcJsonContext.Default.IpcMessage);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(largeBuf);
-            }
+            return JsonSerializer.Deserialize(
+                buf.AsSpan(0, length), IpcJsonContext.Default.IpcMessage);
         }
         finally
         {

@@ -89,26 +89,29 @@ public sealed class EqualizerNode : AudioNode
         }
     }
 
+    // Every channel of a band follows the same settings, so one computes the coefficients for all.
+    private static void UpdateCoefficients(
+        BiQuadFilter[] filters, BiQuadFilterType type, float frequency, float q, float gain, int sampleRate)
+    {
+        BiQuadFilter first = filters[0];
+        if (!first.TryCalculateCoefficients(type, frequency, q, gain, sampleRate))
+            return;
+
+        for (int ch = 1; ch < filters.Length; ch++)
+        {
+            filters[ch].CopyCoefficientsFrom(first);
+        }
+    }
+
     private AudioBuffer ProcessStatic(AudioBuffer input, AudioProcessContext context)
     {
         var output = new AudioBuffer(input.SampleRate, input.ChannelCount, input.SampleCount);
         for (int bandIndex = 0; bandIndex < Bands.Count; bandIndex++)
         {
             var band = Bands[bandIndex];
-            var filterType = band.FilterType.Value;
-            float frequency = band.Frequency.Value;
-            float gain = band.Gain.Value;
-            float q = band.Q.Value;
-
-            BiQuadFilter[] bandFilters = _filters![bandIndex];
-            BiQuadFilter first = bandFilters[0];
-            if (first.TryCalculateCoefficients(filterType, frequency, q, gain, context.SampleRate))
-            {
-                for (int ch = 1; ch < bandFilters.Length; ch++)
-                {
-                    bandFilters[ch].CopyCoefficientsFrom(first);
-                }
-            }
+            UpdateCoefficients(
+                _filters![bandIndex],
+                band.FilterType.Value, band.Frequency.Value, band.Q.Value, band.Gain.Value, context.SampleRate);
         }
 
         for (int ch = 0; ch < input.ChannelCount; ch++)
@@ -149,16 +152,9 @@ public sealed class EqualizerNode : AudioNode
                 bandAnimated[bandIndex] = animated;
                 if (!animated)
                 {
-                    BiQuadFilter[] bandFilters = _filters![bandIndex];
-                    BiQuadFilter first = bandFilters[0];
-                    if (first.TryCalculateCoefficients(
-                        band.FilterType.Value, band.Frequency.Value, band.Q.Value, band.Gain.Value, context.SampleRate))
-                    {
-                        for (int ch = 1; ch < bandFilters.Length; ch++)
-                        {
-                            bandFilters[ch].CopyCoefficientsFrom(first);
-                        }
-                    }
+                    UpdateCoefficients(
+                        _filters![bandIndex],
+                        band.FilterType.Value, band.Frequency.Value, band.Q.Value, band.Gain.Value, context.SampleRate);
                 }
             }
 
@@ -196,18 +192,11 @@ public sealed class EqualizerNode : AudioNode
                     context.AnimationSampler.SampleBuffer(band.Gain, chunkRange, context.SampleRate, gains[..chunkSize]);
                     context.AnimationSampler.SampleBuffer(band.Q, chunkRange, context.SampleRate, qs[..chunkSize]);
 
-                    // Every channel of a band follows the same settings, so one computes the coefficients for all.
-                    BiQuadFilter first = filters[0];
                     Span<float> raw = output.GetRawSpan();
                     for (int i = 0; i < chunkSize; i++)
                     {
-                        bool updated = first.TryCalculateCoefficients(filterType, frequencies[i], qs[i], gains[i], context.SampleRate);
+                        UpdateCoefficients(filters, filterType, frequencies[i], qs[i], gains[i], context.SampleRate);
                         int index = processed + i;
-                        if (updated)
-                        {
-                            for (int ch = 1; ch < filters.Length; ch++)
-                                filters[ch].CopyCoefficientsFrom(first);
-                        }
                         for (int ch = 0; ch < filters.Length; ch++, index += output.SampleCount)
                         {
                             raw[index] = filters[ch].Process(raw[index]);

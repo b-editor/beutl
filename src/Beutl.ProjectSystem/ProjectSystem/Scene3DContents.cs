@@ -43,21 +43,9 @@ internal static class Scene3DContents
     public static IReadOnlyList<Scene3DContent> Resolve(Scene scene, MediaTime time)
     {
         var results = new List<Scene3DContent>();
-        SceneElementIndex index = scene.ElementIndex;
-        SceneLayerSnapshot layers = SceneLayerSnapshot.Build(scene);
-        MediaTime tolerance = ElementTransitions.AdjacencyTolerance;
-        using var candidates = new PooledList<Element>();
-        index.Query(time - tolerance, time + tolerance, candidates);
-        using var remaining = new PooledList<Element>(candidates.Count);
-        foreach (Element item in candidates)
-        {
-            if (!item.IsEnabled.Value || !item.CoversGraphicsTime(time)) continue;
-            if (layers.ShouldSkip(item.ZIndex.Value, CompositionTarget.Graphics)) continue;
-            remaining.Add(item);
-        }
-
-        if (!IsSortedByLayer(remaining, index))
-            index.Sort(remaining);
+        using var remaining = new PooledList<Element>();
+        SceneCompositor.CollectFrameElements(
+            scene, time, remaining, CompositionTarget.Graphics, participants: null, SceneLayerSnapshot.Build(scene));
         var context = new CompositionContext(time);
 
         for (int i = 0; i < remaining.Count; i++)
@@ -82,21 +70,6 @@ internal static class Scene3DContents
             content.Lights.RemoveAll(item => !listed.Add(item.Object));
             content.Objects.RemoveAll(item => !listed.Add(item.Object));
         }
-    }
-
-    private static bool IsSortedByLayer(IReadOnlyList<Element> elements, SceneElementIndex index)
-    {
-        for (int i = 1; i < elements.Count; i++)
-        {
-            Element previous = elements[i - 1];
-            Element current = elements[i];
-            int previousLayer = previous.ZIndex.Value;
-            int currentLayer = current.ZIndex.Value;
-            if (previousLayer > currentLayer) return false;
-            if (previousLayer == currentLayer && index.CompareSceneOrder(previous, current) < 0) return false;
-        }
-
-        return true;
     }
 
     private static void ProcessElement(

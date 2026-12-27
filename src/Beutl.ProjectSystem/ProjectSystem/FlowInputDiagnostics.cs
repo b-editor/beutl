@@ -118,7 +118,7 @@ internal static class FlowInputDiagnostics
         return actual == target || actual == CompositionTarget.Unknown;
     }
 
-    private static (int First, int Last) InputLayers(PortalObject portal)
+    internal static (int First, int Last) InputLayers(PortalObject portal)
         => portal.Count.HasExpression
             ? (portal.ZIndex.Value + 1, int.MaxValue)
             : portal.GetInputLayerSpan(portal.Count.Value);
