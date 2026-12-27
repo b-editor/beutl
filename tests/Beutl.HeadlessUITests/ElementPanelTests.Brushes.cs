@@ -236,12 +236,12 @@ public sealed partial class ElementPanelTests
 
         panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.LeftMouseButton);
         panel.Window.MouseUp(start + new Vector(60, 0), MouseButton.Left);
-        HeadlessTestHelpers.Render(3);
+        // The render thread evaluates the stop that the number follows.
+        await HeadlessTestHelpers.WaitUntilAsync(() => window.Text(Strings.GradientStop_Position) == "0", message: "The number goes back too.");
         Assert.Multiple(() =>
         {
             Assert.That(window.IsOpen, Is.True);
             Assert.That(StopsOf(linear), Is.EqualTo(new[] { (0f, Colors.Red), (0.25f, Colors.Lime), (1f, Colors.Blue) }));
-            Assert.That(window.Text(Strings.GradientStop_Position), Is.EqualTo("0"));
             Assert.That(panel.History.UndoCount, Is.EqualTo(steps));
             Assert.That(panel.History.HasPendingOperations, Is.False);
         });
