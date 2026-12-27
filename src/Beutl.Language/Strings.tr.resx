@@ -1967,7 +1967,7 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>Altyazıları dışa aktar</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Dışa aktarılacak klipler</value>
+    <value>Dışa aktarılacak öğeler</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Seçili öğeler</value>
@@ -1976,19 +1976,19 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>Zaman çizelgesi katmanları</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Hiçbir katman klip içermiyor.</value>
+    <value>Hiçbir katman öğe içermiyor.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Dosya biçimi</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Dışa aktarılacak klipleri veya katmanları seçin.</value>
+    <value>Dışa aktarılacak öğeleri veya katmanları seçin.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Metin klibi bulunamadı.</value>
+    <value>Metin öğesi bulunamadı.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Metni olmayan klipler atlandı ({0}).</value>
+    <value>Metni olmayan öğeler atlandı ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Projeyi içe aktar…</value>
@@ -2048,13 +2048,13 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>BPM'i tahmin et…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Klibin sesi çözümleniyor…</value>
+    <value>Öğenin sesi çözümleniyor…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>BPM tahmin edilemedi: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>Bu klipte sabit bir ritim bulunamadı.</value>
+    <value>Bu öğede sabit bir ritim bulunamadı.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Ön izleme</value>

@@ -1,7 +1,9 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.DockLayoutTab;
@@ -152,7 +154,7 @@ public class DockLayoutTabTests
         var viewModel = new DockLayoutViewModel(editor, service);
         control!.DataContext = viewModel;
 
-        ListBox list = control.GetLogicalDescendants().OfType<ListBox>().Single();
+        ListBox list = control.GetLogicalDescendants().OfType<ListBox>().Single(list => list.Name == "SavedList");
         Assert.That(list.ItemsSource, Is.SameAs(service.Items));
 
         context.Dispose();
@@ -220,6 +222,80 @@ public class DockLayoutTabTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_click_or_Enter_on_a_row_applies_its_layout(bool byKey)
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("tab-choose-row", 1920, 1080);
+        editor.DockHost.ApplyBuiltInLayout(BuiltInDockLayout.Landscape);
+        HeadlessTestHelpers.Settle();
+        var viewModel = new DockLayoutViewModel(editor, DockLayoutPresetTests.NewService());
+        viewModel.Save("Full");
+        string[] full = DockLayoutPresetTests.ToolExtensionNames(editor);
+
+        void CloseLibrary()
+        {
+            BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools()
+                .First(t => t.ToolContext.Extension is LibraryTabExtension);
+            editor.DockHost.CloseToolTab(library.ToolContext);
+            HeadlessTestHelpers.Settle();
+        }
+
+        var view = new DockLayoutView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 300, Height = 420 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+
+            ListBoxItem Row(string name) => view.GetVisualDescendants().OfType<ListBoxItem>()
+                .Single(row => row.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == name));
+
+            void Choose(string name)
+            {
+                if (byKey)
+                {
+                    Row(name).Focus(NavigationMethod.Tab);
+                    window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                }
+                else
+                {
+                    HeadlessTestHelpers.Click(Row(name));
+                }
+
+                HeadlessTestHelpers.Settle();
+            }
+
+            CloseLibrary();
+            Assert.That(DockLayoutPresetTests.ToolExtensionNames(editor), Is.Not.EqualTo(full));
+            Choose("Full");
+            Assert.That(DockLayoutPresetTests.ToolExtensionNames(editor), Is.EqualTo(full));
+
+            CloseLibrary();
+            Choose(BuiltInDockLayouts.GetDisplayName(BuiltInDockLayout.Landscape));
+            Assert.That(editor.DockHost.Factory.EnumerateTools().Any(t => t.ToolContext.Extension is LibraryTabExtension), Is.True);
+
+            // An action of a row leaves the arrangement alone.
+            CloseLibrary();
+            string[] reduced = DockLayoutPresetTests.ToolExtensionNames(editor);
+            viewModel.SelectedItem.Value = viewModel.Items[0];
+            HeadlessTestHelpers.Render();
+            HeadlessTestHelpers.Click(Row("Full").GetVisualDescendants().OfType<Button>().Last());
+            Assert.That(viewModel.Items, Is.Empty, "the last action removes the layout");
+            Assert.That(DockLayoutPresetTests.ToolExtensionNames(editor), Is.EqualTo(reduced));
+        }
+        finally
+        {
+            window.Close();
+            // A new scene opens in the arrangement that was used last.
+            editor.DockHost.ApplyBuiltInLayout(BuiltInDockLayout.Landscape);
+            HeadlessTestHelpers.Settle();
+            viewModel.Dispose();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_failed_remove_keeps_the_layout_and_the_selection()
     {
         await TestReset.ResetShellAsync();
@@ -274,7 +350,8 @@ public class DockLayoutTabTests
             window.Show();
             HeadlessTestHelpers.Render();
 
-            ListBoxItem[] rows = view.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+            ListBoxItem[] rows = view.GetVisualDescendants().OfType<ListBoxItem>()
+                .Where(row => row.DataContext is DockLayoutPresetItem).ToArray();
             Assert.That(rows, Has.Length.EqualTo(3));
 
             double[] resting = rows.Select(r => r.Bounds.Height).ToArray();

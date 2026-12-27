@@ -63,25 +63,25 @@
                     </DataTemplate>
                 </Setter>
             </Style>
-            <Style Selector="Border:pressed">
+            <Style Selector="Border#border:pressed">
                 <Setter Property="Opacity" Value="0.8" />
             </Style>
-            <Style Selector="Border.elm-disabled">
+            <Style Selector="Border#border.elm-disabled">
                 <Setter Property="Opacity" Value="0.5" />
             </Style>
-            <Style Selector="Border.elm-disabled:pressed">
+            <Style Selector="Border#border.elm-disabled:pressed">
                 <Setter Property="Opacity" Value="0.4" />
             </Style>
-            <Style Selector="Border.elm-locked">
+            <Style Selector="Border#border.elm-locked">
                 <Setter Property="Opacity" Value="0.6" />
             </Style>
-            <Style Selector="Border.group">
+            <Style Selector="Border#border.group">
                 <Setter Property="CornerRadius" Value="5" />
             </Style>
-            <Style Selector="Border.selected">
+            <Style Selector="Border#border.selected">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlForeground}" />
             </Style>
-            <Style Selector="Border:not(.selected)">
+            <Style Selector="Border#border:not(.selected)">
                 <Setter Property="BorderBrush" Value="{Binding RestBorderColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
             </Style>
         </Border.Styles>

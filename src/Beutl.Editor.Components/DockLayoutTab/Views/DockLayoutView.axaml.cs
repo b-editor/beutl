@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.DockLayoutTab.Views;
 
@@ -12,6 +13,9 @@ public partial class DockLayoutView : UserControl
     public DockLayoutView()
     {
         InitializeComponent();
+        // The list handles Enter, which selects a row.
+        BuiltInList.AddHandler(KeyDownEvent, OnListKeyDown, handledEventsToo: true);
+        SavedList.AddHandler(KeyDownEvent, OnListKeyDown, handledEventsToo: true);
     }
 
     private DockLayoutViewModel? ViewModel => DataContext as DockLayoutViewModel;
@@ -25,29 +29,47 @@ public partial class DockLayoutView : UserControl
         flyout.ShowAt(anchor);
     }
 
-    private void OnItemDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnItemTapped(object? sender, TappedEventArgs e)
+    {
+        // A click on a row action bubbles here too. Applying on top of the action the user actually
+        // pressed would be a surprise.
+        if (e.Source is not ILogical source || source.GetSelfAndLogicalAncestors().OfType<Button>().Any())
+            return;
+
+        if (source.GetSelfAndLogicalAncestors().OfType<ListBoxItem>().FirstOrDefault() is { } row)
+        {
+            Apply(row.DataContext);
+            e.Handled = true;
+        }
+    }
+
+    private void OnListKeyDown(object? sender, KeyEventArgs e)
+    {
+        // On a row action, Enter is for that action.
+        if (e.Key == Key.Enter && e.Source is ListBoxItem row)
+        {
+            Apply(row.DataContext);
+            e.Handled = true;
+        }
+    }
+
+    private void Apply(object? item)
     {
         if (ViewModel is not { } viewModel) return;
 
-        // DoubleTapped is attached to the ListBox, so a double click on a row action bubbles here
-        // too. Applying on top of the action the user actually pressed would be a surprise.
-        if (e.Source is ILogical source
-            && source.GetSelfAndLogicalAncestors().OfType<Button>().Any())
+        switch (item)
         {
-            return;
-        }
-
-        if (ItemFrom(e.Source) is not { } item) return;
-
-        viewModel.Apply(item);
-        e.Handled = true;
-    }
-
-    private void OnApplyClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } viewModel && ItemFrom(sender) is { } item)
-        {
-            viewModel.Apply(item);
+            case BuiltInDockLayoutItem builtIn:
+                UsageTelemetry.Current?.Record("tool.action", "DockLayout", "ApplyBuiltIn");
+                viewModel.ApplyBuiltIn(builtIn);
+                // Nothing marks a layout as the present one, as any later move of a tab changes that.
+                BuiltInList.SelectedItem = null;
+                viewModel.SelectedItem.Value = null;
+                break;
+            case DockLayoutPresetItem preset:
+                UsageTelemetry.Current?.Record("tool.action", "DockLayout", "Apply");
+                viewModel.Apply(preset);
+                break;
         }
     }
 
@@ -72,27 +94,6 @@ public partial class DockLayoutView : UserControl
     private void OnResetClick(object? sender, RoutedEventArgs e)
     {
         ViewModel?.ResetLayout();
-    }
-
-    private void OnApplyBuiltInClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } viewModel && (sender as Control)?.DataContext is BuiltInDockLayoutItem item)
-        {
-            viewModel.ApplyBuiltIn(item);
-        }
-    }
-
-    private void OnBuiltInDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        // A double click on the apply button has applied the layout already.
-        if (e.Source is ILogical source && source.GetSelfAndLogicalAncestors().OfType<Button>().Any())
-            return;
-
-        if (ViewModel is { } viewModel && (sender as Control)?.DataContext is BuiltInDockLayoutItem item)
-        {
-            viewModel.ApplyBuiltIn(item);
-            e.Handled = true;
-        }
     }
 
     // The acted-on layout comes from the row's DataContext, not the list selection.

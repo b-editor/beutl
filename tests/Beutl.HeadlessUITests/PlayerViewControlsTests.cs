@@ -82,6 +82,51 @@ public sealed class PlayerViewControlsTests
     private static Point PreviewCenter(PlayerView view, Window window)
         => view.image.TranslatePoint(new Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), window)!.Value;
 
+    [AvaloniaTest]
+    [TestCase(270, 3)]
+    [TestCase(340, 2)]
+    [TestCase(420, 2)]
+    [TestCase(560, 1)]
+    public async Task Every_camera_tool_takes_a_click_however_low_the_preview_is(int height, int columns)
+    {
+        EditViewModel editor = await OpenEditor();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 900, Height = height };
+        try
+        {
+            await Prepare(view, window);
+            editor.Player.IsCameraMode.Value = true;
+            HeadlessTestHelpers.Render(3);
+
+            Control[] Find(params string[] names) => [.. names.Select(name => view.FindControl<Control>(name)!)];
+            double[] LeftOf(Control[] controls) => [.. controls.Select(c => c.TranslatePoint(default, window)!.Value.X)];
+            Control[] tools = Find("moveToolButton", "handToolButton", "cropToolButton", "cameraToolButton");
+            Control[] gizmos = Find("gizmoTranslateButton", "gizmoRotateButton", "gizmoScaleButton");
+            Control[] options = Find("gizmoSpaceToggle", "viewport3DSnapToggle", "viewport3DSnapSettingsButton",
+                "frameSelected3DButton", "viewport3DProjectionToggle", "viewport3DViewsButton");
+
+            Assert.Multiple(() =>
+            {
+                foreach (Control button in tools.Concat(gizmos).Concat(options))
+                {
+                    var hit = window.InputHitTest(HeadlessTestHelpers.Center(button, window)) as Visual;
+                    Assert.That(hit?.GetSelfAndVisualAncestors().Contains(button), Is.True, button.Name);
+                }
+
+                Assert.That(LeftOf(tools).Concat(LeftOf(gizmos)).Concat(LeftOf(options)).Distinct().Count(), Is.EqualTo(columns));
+                foreach (Control[] section in new[] { tools, gizmos, options })
+                    Assert.That(LeftOf(section).Distinct().Count(), Is.EqualTo(1), "a section stays in one column");
+                Assert.That(view.image.TranslatePoint(default, window)!.Value.X,
+                    Is.GreaterThanOrEqualTo(options.Max(b => b.TranslatePoint(new Point(b.Bounds.Width, 0), window)!.Value.X)),
+                    "the frame keeps clear of the buttons");
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // The time editor is wider than the time, and takes more of the footer's leading part.
     [AvaloniaTest]
     [TestCase(false)]

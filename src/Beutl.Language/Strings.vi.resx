@@ -1967,7 +1967,7 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Xuất phụ đề</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Clip cần xuất</value>
+    <value>Phần tử cần xuất</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Các phần tử đã chọn</value>
@@ -1976,19 +1976,19 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Các lớp trên timeline</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Không có lớp nào chứa clip.</value>
+    <value>Không có lớp nào chứa phần tử.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Định dạng tệp</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Hãy chọn clip hoặc lớp cần xuất.</value>
+    <value>Hãy chọn phần tử hoặc lớp cần xuất.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Không tìm thấy clip văn bản nào.</value>
+    <value>Không tìm thấy phần tử văn bản nào.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Đã bỏ qua các clip không có văn bản ({0}).</value>
+    <value>Đã bỏ qua các phần tử không có văn bản ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Nhập dự án…</value>
@@ -2048,13 +2048,13 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Ước tính BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Đang phân tích âm thanh của clip…</value>
+    <value>Đang phân tích âm thanh của phần tử…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Không thể ước tính BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>Không tìm thấy nhịp đều đặn nào trong clip này.</value>
+    <value>Không tìm thấy nhịp đều đặn nào trong phần tử này.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Xem trước</value>

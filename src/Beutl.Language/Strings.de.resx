@@ -1967,7 +1967,7 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Untertitel exportieren</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Zu exportierende Clips</value>
+    <value>Zu exportierende Elemente</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Ausgewählte Elemente</value>
@@ -1976,19 +1976,19 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Zeitleistenebenen</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Keine Ebene enthält Clips.</value>
+    <value>Keine Ebene enthält Elemente.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Dateiformat</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Wählen Sie Clips oder Ebenen zum Exportieren.</value>
+    <value>Wählen Sie Elemente oder Ebenen zum Exportieren.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Es wurden keine Textclips gefunden.</value>
+    <value>Es wurden keine Textelemente gefunden.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Clips ohne Text übersprungen ({0}).</value>
+    <value>Elemente ohne Text übersprungen ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Projekt importieren…</value>
@@ -2048,13 +2048,13 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>BPM schätzen…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Audio des Clips wird analysiert…</value>
+    <value>Audio des Elements wird analysiert…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>BPM konnten nicht geschätzt werden: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>In diesem Clip wurde kein gleichmäßiger Beat gefunden.</value>
+    <value>In diesem Element wurde kein gleichmäßiger Beat gefunden.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Vorschau</value>

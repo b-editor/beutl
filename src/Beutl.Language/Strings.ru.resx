@@ -1967,7 +1967,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Экспорт субтитров</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Клипы для экспорта</value>
+    <value>Элементы для экспорта</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Выбранные элементы</value>
@@ -1976,19 +1976,19 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Слои таймлайна</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>Нет слоёв с клипами.</value>
+    <value>Нет слоёв с элементами.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>Формат файла</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Выберите клипы или слои для экспорта.</value>
+    <value>Выберите элементы или слои для экспорта.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>Текстовые клипы не найдены.</value>
+    <value>Текстовые элементы не найдены.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Пропущено клипов без текста: {0}.</value>
+    <value>Пропущено элементов без текста: {0}.</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Импортировать проект…</value>
@@ -2048,13 +2048,13 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Определить BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Анализ звука клипа…</value>
+    <value>Анализ звука элемента…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Не удалось определить BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>В этом клипе не найден устойчивый ритм.</value>
+    <value>В этом элементе не найден устойчивый ритм.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Предпросмотр</value>

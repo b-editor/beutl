@@ -233,7 +233,7 @@ public class FileSystemItemViewModel : IDisposable
             ".zip" or ".rar" or ".7z" or ".tar" or ".gz" =>
                 Icon.FolderZip,
 
-            ".bep" => Icon.Folder,
+            ".bep" => Icon.VideoClip,
             ".scene" => Icon.Filmstrip,
             ".belm" => Icon.Shapes,
 

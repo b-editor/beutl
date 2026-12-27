@@ -39,13 +39,13 @@
             Value="{Binding CurrentFrame.Value, Converter={x:Static converters:MediaTimeToSecondsConverter.Instance}}"
             Duration="{Binding EndTimeText.Value}">
         <Player.InnerLeftContent>
-            <StackPanel>
-                <StackPanel.Styles>
+            <local:PreviewToolRail>
+                <local:PreviewToolRail.Styles>
                     <Style Selector="RadioButton">
                         <Setter Property="Theme" Value="{StaticResource LiteNavVerticalRadioButton}" />
                         <Setter Property="Padding" Value="7,6,5,6" />
                     </Style>
-                </StackPanel.Styles>
+                </local:PreviewToolRail.Styles>
                 <local:PreviewToolButton Name="moveToolButton"
                                          AutomationProperties.Name="{x:Static lang:Strings.Move}"
                                          IsChecked="{Binding IsMoveMode.Value, Mode=OneWay}"
@@ -79,14 +79,14 @@
                 </local:PreviewToolButton>
                 <!--  The buttons that a mode brings: how a note marks the frame, the camera's gizmos, and the path editor's ways to
                       drag a handle.  -->
-                <StackPanel controls:RevealMotion.IsShown="{Binding IsNoteMode.Value}"
-                            controls:RevealMotion.From="0,-8"
-                            controls:RevealMotion.Mode="Slide">
-                    <Border Margin="0,8,0,0"
+                <local:PreviewToolRailGroup controls:RevealMotion.IsShown="{Binding IsNoteMode.Value}"
+                                            controls:RevealMotion.From="0,-8"
+                                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8"
                             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0" />
+                            BorderThickness="0,1,0,0"
+                            Classes="separator" />
                     <RadioButton Name="noteShapeButton"
-                                 Margin="0,8,0,0"
                                  GroupName="NoteMark"
                                  IsChecked="{Binding !DrawsNoteByHand.Value}"
                                  AutomationProperties.Name="{x:Static lang:Strings.PreviewNoteTool_Shape}"
@@ -100,15 +100,15 @@
                                  ToolTip.Tip="{x:Static lang:Strings.PreviewNoteTool_Pen}">
                         <icons:FluentIcon Icon="InkStroke" />
                     </RadioButton>
-                </StackPanel>
-                <StackPanel controls:RevealMotion.IsShown="{Binding IsCameraMode.Value}"
-                            controls:RevealMotion.From="0,-8"
-                            controls:RevealMotion.Mode="Slide">
-                    <Border Margin="0,8,0,0"
+                </local:PreviewToolRailGroup>
+                <local:PreviewToolRailGroup controls:RevealMotion.IsShown="{Binding IsCameraMode.Value}"
+                                            controls:RevealMotion.From="0,-8"
+                                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8"
                             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0" />
+                            BorderThickness="0,1,0,0"
+                            Classes="separator" />
                     <RadioButton Name="gizmoTranslateButton"
-                                 Margin="0,8,0,0"
                                  GroupName="GizmoMode"
                                  IsChecked="{Binding SelectedGizmoMode.Value, Converter={x:Static converters:GizmoModeConverters.IsTranslate}}"
                                  AutomationProperties.Name="{x:Static lang:Strings.Gizmo_Translate}"
@@ -129,9 +129,10 @@
                                  ToolTip.Tip="{x:Static lang:Strings.Gizmo_Scale}">
                         <icons:FluentIcon Icon="ArrowExpand" />
                     </RadioButton>
-                    <Border Margin="0,8,0,8"
+                    <Border Margin="0,8"
                             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0" />
+                            BorderThickness="0,1,0,0"
+                            Classes="separator" />
                     <ToggleButton Name="gizmoSpaceToggle"
                                   Padding="5,6,5,6"
                                   Click="OnGizmoSpaceToggleClick"
@@ -257,15 +258,15 @@
                         </Button.Flyout>
                         <icons:FluentIcon FontSize="12" Icon="ChevronDown" />
                     </Button>
-                </StackPanel>
-                <StackPanel controls:RevealMotion.IsShown="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            controls:RevealMotion.From="0,-8"
-                            controls:RevealMotion.Mode="Slide">
-                    <Border Margin="0,8,0,0"
+                </local:PreviewToolRailGroup>
+                <local:PreviewToolRailGroup controls:RevealMotion.IsShown="{Binding PathEditor.Context.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                            controls:RevealMotion.From="0,-8"
+                                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8"
                             BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0" />
-                    <RadioButton Margin="0,8,0,0"
-                                 Click="ToggleDragModeClick"
+                            BorderThickness="0,1,0,0"
+                            Classes="separator" />
+                    <RadioButton Click="ToggleDragModeClick"
                                  GroupName="PathEditor_DragMode"
                                  IsChecked="{Binding PathEditor.Symmetry.Value, Mode=OneWay}"
                                  Tag="Symmetry"
@@ -307,8 +308,8 @@
                                   Stretch="Uniform" />
                         </Border>
                     </RadioButton>
-                </StackPanel>
-            </StackPanel>
+                </local:PreviewToolRailGroup>
+            </local:PreviewToolRail>
         </Player.InnerLeftContent>
         <Player.InnerRightContent>
             <StackPanel>

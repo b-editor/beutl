@@ -1962,7 +1962,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>字幕をエクスポート</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>エクスポートするクリップ</value>
+    <value>エクスポートする要素</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>選択中の要素</value>
@@ -1971,19 +1971,19 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>タイムラインのレイヤー</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>クリップがあるレイヤーはありません。</value>
+    <value>要素があるレイヤーはありません。</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>ファイル形式</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>書き出すクリップまたはレイヤーを選択してください。</value>
+    <value>書き出す要素またはレイヤーを選択してください。</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>テキストクリップが見つかりませんでした。</value>
+    <value>テキストの要素が見つかりませんでした。</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>テキストのないクリップを {0} 件スキップしました。</value>
+    <value>テキストのない要素を {0} 件スキップしました。</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>プロジェクトをインポート…</value>
@@ -2043,13 +2043,13 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>BPMを推定…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>クリップの音声を解析しています…</value>
+    <value>要素の音声を解析しています…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>BPMを推定できませんでした：{0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>このクリップから安定した拍を検出できませんでした。</value>
+    <value>この要素から安定した拍を検出できませんでした。</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>プレビュー</value>

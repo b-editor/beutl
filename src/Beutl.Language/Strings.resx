@@ -1967,7 +1967,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Export Subtitles</value>
   </data>
   <data name="ExportSubtitles_Source" xml:space="preserve">
-    <value>Clips to export</value>
+    <value>Elements to export</value>
   </data>
   <data name="ExportSubtitles_SelectedElements" xml:space="preserve">
     <value>Selected elements</value>
@@ -1976,19 +1976,19 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Timeline layers</value>
   </data>
   <data name="ExportSubtitles_NoLayers" xml:space="preserve">
-    <value>No layers contain clips.</value>
+    <value>No layers contain elements.</value>
   </data>
   <data name="ExportSubtitles_Format" xml:space="preserve">
     <value>File format</value>
   </data>
   <data name="ExportSubtitles_SelectSource" xml:space="preserve">
-    <value>Choose clips or layers to export.</value>
+    <value>Choose elements or layers to export.</value>
   </data>
   <data name="ExportSubtitles_NoText" xml:space="preserve">
-    <value>No text clips were found.</value>
+    <value>No text elements were found.</value>
   </data>
   <data name="ExportSubtitles_SkippedClips" xml:space="preserve">
-    <value>Skipped clips without text ({0}).</value>
+    <value>Skipped elements without text ({0}).</value>
   </data>
   <data name="ImportProject" xml:space="preserve">
     <value>Import Project…</value>
@@ -2049,13 +2049,13 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Estimate BPM…</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
-    <value>Analyzing the clip's audio…</value>
+    <value>Analyzing the element's audio…</value>
   </data>
   <data name="BpmEstimate_Failed" xml:space="preserve">
     <value>Could not estimate BPM: {0}</value>
   </data>
   <data name="BpmEstimate_NoBeats" xml:space="preserve">
-    <value>No steady beat was found in this clip.</value>
+    <value>No steady beat was found in this element.</value>
   </data>
   <data name="Preview" xml:space="preserve">
     <value>Preview</value>
