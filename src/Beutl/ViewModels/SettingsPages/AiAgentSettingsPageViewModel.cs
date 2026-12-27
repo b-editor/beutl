@@ -353,13 +353,15 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
 
     // The MCP server is still to be registered, by hand or once what stopped the agent's CLI is out of the way.
     internal static bool NeedsAttention(AgentToolkitInstallReport report)
-        => report.ManualMcpEdit is not null || report.CliErrors.Count > 0;
+        => report.McpServerMissing || report.ManualMcpEdit is not null || report.CliErrors.Count > 0;
 
     // What an install leaves for the user to know or to do, a line each; none when it just went through.
     internal static IEnumerable<string> DescribeRemarks(AgentToolkitInstallReport report)
     {
         if (report.BackedUpFiles.Count > 0)
             yield return string.Format(SettingsStrings.AiAgents_EditedFilesBackedUp, report.BackedUpFiles.Count);
+        if (report.McpServerMissing)
+            yield return SettingsStrings.AiAgents_McpMissing;
         if (report.ManualMcpEdit is { } manual)
         {
             yield return string.Format(SettingsStrings.AiAgents_McpConfigHasComments, manual.ConfigPath);

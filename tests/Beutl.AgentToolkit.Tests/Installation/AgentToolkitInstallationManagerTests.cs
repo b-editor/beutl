@@ -283,6 +283,32 @@ public sealed class AgentToolkitInstallationManagerTests
     }
 
     [Test]
+    public async Task A_failed_replacement_keeps_the_old_location_but_retries_the_new_settings([Values] bool deleteOriginal)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(Request("cursor"));
+        string original = Path.Combine(_home, ".cursor", "mcp.json");
+        string custom = Path.Combine(_home, "custom.json");
+        File.WriteAllText(custom, "{ // keep this comment\n}");
+        var overrides = new AgentToolkitOverrides(McpConfigFileName: "custom.json", McpServersPropertyName: "servers");
+        var report = await manager.InstallAsync(Request("cursor", overrides: overrides));
+        Assert.That(report.ManualMcpEdit, Is.Not.Null);
+        Assert.That(manager.List(groups).Single().Installation.McpLocation, Is.EqualTo(original));
+
+        File.WriteAllText(custom, "{}");
+        if (deleteOriginal)
+            File.Delete(original);
+        await manager.UpdateAsync(manager.List(groups).Single(), s_server, groups);
+        // The previous registration can still be listed separately for removal.
+        var updated = manager.List(groups).Single(status => status.HasSkills);
+        Assert.That(updated.Installation.McpLocation, Is.EqualTo(custom));
+        Assert.That(updated.Installation.McpPending, Is.False);
+        Assert.That(File.Exists(original), Is.EqualTo(!deleteOriginal));
+        Assert.That(JsonNode.Parse(File.ReadAllText(custom))!["servers"]!["beutl-agent"], Is.Not.Null);
+    }
+
+    [Test]
     public async Task A_failed_registration_alone_keeps_no_installation()
     {
         var manager = Manager(cli: FailAdd);

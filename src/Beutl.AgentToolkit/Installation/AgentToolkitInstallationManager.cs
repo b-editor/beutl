@@ -42,7 +42,8 @@ internal sealed record AgentToolkitInstallReport(
     IReadOnlyList<BackedUpFile> BackedUpFiles,
     IReadOnlyList<string> RemovedFiles,
     ManualMcpEdit? ManualMcpEdit,
-    IReadOnlyList<string> CliErrors);
+    IReadOnlyList<string> CliErrors,
+    bool McpServerMissing);
 
 // The places of an installation, null where it has nothing.
 internal sealed record AgentToolkitDestinations(string? Skills, string? Subagents, string? Mcp)
@@ -380,7 +381,8 @@ internal sealed class AgentToolkitInstallationManager
 
         IReadOnlyList<string> removed = Record(request, installSubagents, result, mcp);
         return new AgentToolkitInstallReport(
-            result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors);
+            result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors,
+            McpServerMissing: request.InstallMcp && server is null && target.CanRegisterMcp);
     }
 
     // Records the install, and removes the files of an earlier one that this build no longer ships, but only among the
@@ -458,14 +460,13 @@ internal sealed class AgentToolkitInstallationManager
                 ? new InstalledAssets(target.SubagentsDirectory!, Hash(AgentToolkitAssetKind.Subagent))
                 : earlier?.Subagents,
         };
-        if (installedMcp is not null || (request.InstallMcp && installation.McpPending
-            && (previous is null || FindMcpTarget(previous, installation) is null)))
+        if (installedMcp is not null || (request.InstallMcp && installation.McpPending))
         {
             // Only what differs from the agent's own is kept, so that the entry follows the agent otherwise.
             AgentToolkitTarget own = Resolve(target.AgentId, target.Scope, target.Root);
             installation = installation with
             {
-                McpLocation = installedMcp?.Location,
+                McpLocation = installedMcp?.Location ?? (previous is null ? null : FindMcpTarget(previous, installation)?.Location),
                 McpConfigFileName = target.McpConfigFileName == own.McpConfigFileName ? null : target.McpConfigFileName,
                 McpServersPropertyName = target.McpServersPropertyName == own.McpServersPropertyName ? null : target.McpServersPropertyName,
             };

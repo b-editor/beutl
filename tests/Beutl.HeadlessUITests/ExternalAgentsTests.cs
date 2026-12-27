@@ -57,6 +57,19 @@ public sealed class ExternalAgentsTests
         });
     }
 
+    [TestCase("cursor")]
+    [TestCase("claude-code")]
+    public async Task A_missing_server_requires_attention_until_registration_can_retry(string agent)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(new AgentToolkitInstallRequest(manager.Resolve(agent, AgentInstallScope.Global, "")));
+        var report = await manager.UpdateAsync(manager.List(groups).Single(), null, groups);
+        Assert.That(manager.List(groups).Single().Installation.McpPending, Is.True);
+        Assert.That(AiAgentSettingsPageViewModel.NeedsAttention(report), Is.True);
+        Assert.That(AiAgentSettingsPageViewModel.DescribeRemarks(report), Does.Contain(SettingsStrings.AiAgents_McpMissing));
+    }
+
     private string Project(string name = "project") => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 
     private static AiAgentConfig Config() => new() { StdioCommand = { Value = "beutl-mcp" } };
