@@ -74,6 +74,8 @@ public sealed partial class ElementPanelTests
         {
             FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow(), new Blur() } } },
         });
+        // The editor has a tab of its own for the element. An automatic save would keep the rows as they are there.
+        panel.EditorContext.CloseToolTab(panel.EditorContext.FindToolTab<ElementPropertyTabViewModel>()!);
         ((FilterEffectEditorViewModel)panel.EffectRows[1].DataContext!).IsExpanded.Value = true;
 
         panel.Tab.Element.Value = null;
