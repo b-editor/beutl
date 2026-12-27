@@ -453,7 +453,7 @@
                             <ctrls:RevealHost DockPanel.Dock="Left"
                                               IsOpen="{Binding !!LeftPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
                                               From="Left"
-                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                              Pace="{x:Static local:DockPaneMotion.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding LeftPinnedDockables}" Orientation="Vertical" />
@@ -463,7 +463,7 @@
                             <ctrls:RevealHost DockPanel.Dock="Right"
                                               IsOpen="{Binding !!RightPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
                                               From="Right"
-                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                              Pace="{x:Static local:DockPaneMotion.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding RightPinnedDockables}" Orientation="Vertical" />
@@ -473,7 +473,7 @@
                             <ctrls:RevealHost DockPanel.Dock="Top"
                                               IsOpen="{Binding !!TopPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
                                               From="Top"
-                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                              Pace="{x:Static local:DockPaneMotion.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding TopPinnedDockables}" Orientation="Horizontal" />
@@ -483,7 +483,7 @@
                             <ctrls:RevealHost DockPanel.Dock="Bottom"
                                               IsOpen="{Binding !!BottomPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
                                               From="Bottom"
-                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                              Pace="{x:Static local:DockPaneMotion.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding BottomPinnedDockables}" Orientation="Horizontal" />
