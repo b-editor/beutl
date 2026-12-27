@@ -345,7 +345,7 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
 
-        /// <summary>All elements tied to this placement, so replay can identify it even before its first reading.</summary>
+        /// <summary>IDs tied to this placement, used when no reading identifies the element during replay.</summary>
         public HashSet<Guid> TiedElementIds { get; } = [];
 
         /// <summary>The elements that followed the file when it was last read, by id.</summary>
@@ -392,7 +392,10 @@ internal sealed partial class HtmlCompositionSync
     private RetiredComposition? FindRetired(string path, Element element)
     {
         RetiredComposition[] retired = [.. _retired.Where(r => PathComparer.Equals(r.Placement.Path, path))];
-        return retired.LastOrDefault(r => r.Placement.TiedElementIds.Contains(element.Id.Value)) ?? retired.LastOrDefault();
+        // An unread reload can reuse the IDs of elements that already followed the file.
+        return retired.LastOrDefault(r => r.Placement.Followed.Contains(element.Id.Value))
+            ?? retired.LastOrDefault(r => r.Placement.TiedElementIds.Contains(element.Id.Value))
+            ?? retired.LastOrDefault();
     }
 
     private Placement EnsurePlacement(string path, Element element)
