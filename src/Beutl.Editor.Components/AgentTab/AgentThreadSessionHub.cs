@@ -321,7 +321,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
         try
         {
-            if (editor?.GetService<INotificationService>() is { } notifications)
+            // The main window shows it for a turn without an editor, as when the agent goes on by itself after its tab closed.
+            if ((editor?.GetService<INotificationService>() ?? host.WindowNotifications) is { } notifications)
             {
                 switch (kind)
                 {

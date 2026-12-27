@@ -12,6 +12,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.RuntimeComponents;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Moq;
 using Reactive.Bindings;
@@ -1108,6 +1109,8 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
     public bool EnableNotifications { get; set; } = true;
     public bool EnableNotificationSound { get; set; } = true;
+    // Those of the main window, for a turn whose editor shows none.
+    public INotificationService? WindowNotifications { get; init; }
     public Window? SettingsOwner { get; private set; }
     public bool SteerOnSend
     {

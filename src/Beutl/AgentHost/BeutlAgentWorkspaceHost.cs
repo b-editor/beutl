@@ -20,6 +20,7 @@ using Beutl.Graphics;
 using Beutl.Logging;
 using Beutl.Pages;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,8 @@ namespace Beutl.AgentHost;
 
 internal sealed partial class BeutlAgentWorkspaceHost(
     AgentRuntimeManager runtime, AgentHostEndpoint endpoint, AiAgentConfig config, string beutlHome,
-    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null) : IAgentWorkspaceHost
+    Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null,
+    INotificationService? windowNotifications = null) : IAgentWorkspaceHost
 {
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
@@ -47,6 +49,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public bool SuggestNextMessage => config.SuggestNextMessage.Value;
     public bool EnableNotifications => config.EnableNotifications.Value;
     public bool EnableNotificationSound => config.EnableNotificationSound.Value;
+    public INotificationService? WindowNotifications => windowNotifications;
     public IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => endpoint.RunningOutputs;
 
     // The optional skills the settings turn on now (AgentToolkitOptionalGroups), which the tab offers and its MCP server serves.
