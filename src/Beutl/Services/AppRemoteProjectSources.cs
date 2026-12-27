@@ -11,6 +11,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.Media;
@@ -23,6 +24,7 @@ using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
 
 namespace Beutl.Services;
 
@@ -482,12 +484,14 @@ internal sealed class AppRemoteProjectSources
         lock (_exportsGate)
             authorityEpoch = _exportAuthorityEpoch;
         cancellationToken.ThrowIfCancellationRequested();
-        RemotePlaybackScene? found = await FindSceneAsync(projectFile, scenePath, cancellationToken).ConfigureAwait(false);
-        if (found is null)
-            throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
-                "The project is not loaded. Open it with projects/open first.");
-        Scene scene = await Dispatcher.UIThread.InvokeAsync(() => SceneSnapshot.Create(found.Scene)).GetTask()
-            .ConfigureAwait(false);
+        var (scene, renderServices, workspace) = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var found = FindLoadedScene(projectFile, scenePath, cancellationToken)
+                ?? throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen,
+                    "The project is not loaded. Open it with projects/open first.");
+            return (SceneSnapshot.Create(found.Scene), _renderServices with { Fonts = found.Session.ProjectFonts },
+                found.Editors.WorkspaceFor(found.Session));
+        }).GetTask().ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
@@ -511,8 +515,21 @@ internal sealed class AppRemoteProjectSources
             _exports[exportId] = entry;
             PruneExportsLocked();
         }
-        changed(entry.Snapshot());
-        _ = RunExportAsync(entry, found.Services, changed);
+        IDisposable? tracking = null;
+        try
+        {
+            entry.Start();
+            tracking = workspace.TrackRunningOutput(entry);
+            changed(entry.Snapshot());
+        }
+        catch
+        {
+            lock (_exportsGate)
+                RemoveExportLocked(exportId, entry);
+            tracking?.Dispose();
+            throw;
+        }
+        _ = RunExportAsync(entry, renderServices, changed, tracking);
         return entry.Snapshot();
     }
 
@@ -539,7 +556,7 @@ internal sealed class AppRemoteProjectSources
                 return null;
             if (entry.State == RemoteExportState.Running)
             {
-                try { entry.Stop.Cancel(); }
+                try { entry.Cancellation.Cancel(); }
                 catch (ObjectDisposedException) { }
             }
             return entry.Snapshot();
@@ -555,13 +572,14 @@ internal sealed class AppRemoteProjectSources
             {
                 if (entry.State != RemoteExportState.Running)
                     continue;
-                try { entry.Stop.Cancel(); }
+                try { entry.Cancellation.Cancel(); }
                 catch (ObjectDisposedException) { }
             }
         }
     }
 
-    private async Task RunExportAsync(ExportEntry entry, SceneRenderServices renderServices, Action<RemoteExport> changed)
+    private async Task RunExportAsync(ExportEntry entry, SceneRenderServices renderServices, Action<RemoteExport> changed,
+        IDisposable tracking)
     {
         try
         {
@@ -571,7 +589,7 @@ internal sealed class AppRemoteProjectSources
             var exporter = new VideoExporter(Encoders ?? new EncoderRegistration(services), decoders);
             Scene scene = entry.Scene;
             await exporter.ExportAsync(
-                scene, entry.OutputPath, scene.GetFrameRate(), scene.GetSampleRate(), 1f, entry.Stop.Token, fonts,
+                scene, entry.OutputPath, scene.GetFrameRate(), scene.GetSampleRate(), 1f, entry.Cancellation.Token, fonts,
                 onProgress: (done, total) => ReportExport(entry, done, total, changed)).ConfigureAwait(false);
             lock (_exportsGate)
             {
@@ -603,6 +621,10 @@ internal sealed class AppRemoteProjectSources
             }
             changed(entry.Snapshot());
         }
+        finally
+        {
+            tracking.Dispose();
+        }
     }
 
     private void ReportExport(ExportEntry entry, long done, long total, Action<RemoteExport> changed)
@@ -621,6 +643,7 @@ internal sealed class AppRemoteProjectSources
                 snapshot = entry.Snapshot();
             }
         }
+        entry.Report(done, total);
         if (snapshot is not null)
             changed(snapshot);
     }
@@ -695,7 +718,7 @@ internal sealed class AppRemoteProjectSources
             // The next cleanup attempt removes a file that could not be deleted.
             _pendingExportDeletes.Add(entry.OutputPath);
         }
-        try { entry.Stop.Dispose(); }
+        try { entry.Cancellation.Dispose(); }
         catch (ObjectDisposedException) { }
     }
 
@@ -708,8 +731,51 @@ internal sealed class AppRemoteProjectSources
         string ownerAccount,
         Scene scene,
         string outputPath,
-        string fileName)
+        string fileName) : IRunningOutput
     {
+        private readonly OutputProgressTracker _progress = new();
+        private readonly Stopwatch _elapsed = new();
+
+        public string Name => FileName;
+        public string Title { get; } = scene.Uri is { } uri ? $"{Path.GetFileName(uri.LocalPath)} - {fileName}" : fileName;
+        public string DestinationFile => OutputPath;
+        public bool IsByAgent => false;
+        public Guid? AgentThreadId => null;
+        public IReadOnlyReactiveProperty<OutputProgress> Progress => _progress.Progress;
+
+        public void Start()
+        {
+            _elapsed.Start();
+            _progress.Start();
+        }
+
+        public void Report(long done, long total)
+        {
+            if (total <= 0) return;
+            if (done < total)
+                _progress.Report((double)done / total, _elapsed.Elapsed);
+            else
+                _progress.CompletePublishing();
+        }
+
+        public async void Stop()
+        {
+            try
+            {
+                await Cancellation.CancelAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The finished export has already been pruned.
+            }
+            catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "A cancellation callback of a phone export failed.");
+            }
+        }
+
+        public void StopWithItsQueue() => Stop();
+
         public string ExportId { get; } = exportId;
         public string ProjectId { get; } = projectId;
         public string OwnerAccount { get; } = ownerAccount;
@@ -724,7 +790,7 @@ internal sealed class AppRemoteProjectSources
         public string? Message { get; set; }
         public long LastReportedAt { get; set; }
         public DateTimeOffset? FinishedAt { get; set; }
-        public CancellationTokenSource Stop { get; } = new();
+        public CancellationTokenSource Cancellation { get; } = new();
 
         public RemoteExport Snapshot()
             => new(ExportId, ProjectId, ScenePath, State, CompletedFrames, TotalFrames,
@@ -791,22 +857,30 @@ internal sealed class AppRemoteProjectSources
     public Task<RemotePlaybackScene?> FindSceneAsync(string projectFile, string? scenePath, CancellationToken cancellationToken)
         => Dispatcher.UIThread.InvokeAsync(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            foreach (var (projects, _) in WindowsCurrentFirst())
-            {
-                if (projects.Sessions.Find(projectFile) is not { } session) continue;
-                Project project = session.Project;
-                Scene? scene = scenePath is null
-                    ? OpeningScene(project)
-                    : project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri?.LocalPath == scenePath);
-                if (scene is null)
-                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                        scenePath is null ? "The project has no scene." : "The project has no such scene.");
-                return new RemotePlaybackScene(scene, scene.Uri?.LocalPath ?? "",
-                    _renderServices with { Fonts = session.ProjectFonts }, _editorConfig.ToneMappingMode.Value);
-            }
-            return (RemotePlaybackScene?)null;
+            if (FindLoadedScene(projectFile, scenePath, cancellationToken) is not { } found)
+                return null;
+            return new RemotePlaybackScene(found.Scene, found.Scene.Uri?.LocalPath ?? "",
+                _renderServices with { Fonts = found.Session.ProjectFonts }, _editorConfig.ToneMappingMode.Value);
         }).GetTask();
+
+    private (Scene Scene, ProjectSession Session, EditorService Editors)? FindLoadedScene(
+        string projectFile, string? scenePath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var (projects, editors) in WindowsCurrentFirst())
+        {
+            if (projects.Sessions.Find(projectFile) is not { } session) continue;
+            Project project = session.Project;
+            Scene? scene = scenePath is null
+                ? OpeningScene(project)
+                : project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri?.LocalPath == scenePath);
+            if (scene is null)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    scenePath is null ? "The project has no scene." : "The project has no such scene.");
+            return (scene, session, editors);
+        }
+        return null;
+    }
 
     public Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
         Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)
