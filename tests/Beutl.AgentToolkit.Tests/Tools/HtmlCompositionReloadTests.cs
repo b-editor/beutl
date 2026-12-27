@@ -276,6 +276,44 @@ public sealed class HtmlCompositionReloadTests
     }
 
     [Test]
+    public void Reload_without_saved_parts_forgets_the_unsaved_deletion_of_a_new_clip()
+    {
+        void WriteFilm(string[] clips)
+            => File.WriteAllText(_file, $"""
+                <!doctype html>
+                <html><body>
+                <div data-composition-id="film" data-width="640" data-height="360" data-duration="4">
+                  {string.Concat(clips)}
+                </div>
+                </body></html>
+                """);
+
+        WriteFilm(SavedClips[..2]);
+        Add();
+        _session.Save(skipConflictCheck: false);
+        string path = _session.Scene.Uri!.LocalPath;
+        JsonObject scene = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.That(scene.Remove("SourceParts"), Is.True);
+        File.WriteAllText(path, scene.ToJsonString());
+        WriteFilm(SavedClips);
+        Reopen();
+        Assert.That(Holds("old"), Is.True);
+
+        _session.Invoke(() =>
+        {
+            _session.Scene.RemoveChild(Named("old"));
+            foreach (Element element in _session.Scene.Children.ToArray())
+            {
+                _session.Scene.RemoveChild(element);
+            }
+        });
+
+        Reload();
+
+        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "one", "three", "old" }));
+    }
+
+    [Test]
     public void A_clip_that_was_deleted_and_saved_stays_deleted_through_reload_from_disk()
     {
         PlaceAndSave();

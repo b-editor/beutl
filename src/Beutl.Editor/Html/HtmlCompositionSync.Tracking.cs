@@ -136,6 +136,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         Placement placement = EnsurePlacement(path, element);
+        placement.TiedElementIds.Add(element.Id.Value);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
         // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
@@ -344,6 +345,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
 
+        /// <summary>All elements tied to this placement, so replay can identify it even before its first reading.</summary>
+        public HashSet<Guid> TiedElementIds { get; } = [];
+
         /// <summary>The elements that followed the file when it was last read, by id.</summary>
         public HashSet<Guid> Followed { get; set; } = [];
 
@@ -388,7 +392,7 @@ internal sealed partial class HtmlCompositionSync
     private RetiredComposition? FindRetired(string path, Element element)
     {
         RetiredComposition[] retired = [.. _retired.Where(r => PathComparer.Equals(r.Placement.Path, path))];
-        return retired.LastOrDefault(r => r.Placement.Followed.Contains(element.Id.Value)) ?? retired.LastOrDefault();
+        return retired.LastOrDefault(r => r.Placement.TiedElementIds.Contains(element.Id.Value)) ?? retired.LastOrDefault();
     }
 
     private Placement EnsurePlacement(string path, Element element)
@@ -413,7 +417,8 @@ internal sealed partial class HtmlCompositionSync
             else
             {
                 // A paste needs only the parts to distinguish deleted elements from new clips in the file.
-                if (_retired.LastOrDefault(r => PathComparer.Equals(r.Placement.Path, path)) is { } latest)
+                // During a reload the scene file supplies its own parts.
+                if (Volatile.Read(ref _suppressed) == 0 && _retired.LastOrDefault(r => PathComparer.Equals(r.Placement.Path, path)) is { } latest)
                 {
                     _scene.SourceParts.Set(path, latest.Parts);
                 }

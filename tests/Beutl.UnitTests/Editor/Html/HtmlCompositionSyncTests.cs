@@ -4482,6 +4482,90 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(places.Skip(1), Has.All.Not.Contains("demo (audio):"));
     }
 
+    private string AddImageWhileCut()
+    {
+        const string more = """<img id="more" src="a.png" data-start="5" data-duration="2" data-track-index="5"></div>""";
+        string text = Edit(MediaComposition, "</div>", more);
+        File.WriteAllText(_media, text);
+        return text;
+    }
+
+    private string[] MediaElements()
+        => [.. _scene.Children.Select(e => $"{e.Id.Value} {e.Name.Value} {TimeOf(e)}").Order()];
+
+    [Test]
+    public void Undo_of_a_second_cut_restores_the_first_paste_before_its_first_reading()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using var assertions = Assert.EnterMultipleScope();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Delete("demo (audio)");
+        history.History.Commit();
+        Element[] cut = RemoveAll();
+        history.History.Commit();
+        PasteLater(cut);
+        history.History.Commit();
+        string[] first = MediaElements();
+        Element[] secondCut = RemoveAll();
+        history.History.Commit();
+        string changed = AddImageWhileCut();
+        PasteLater(secondCut);
+        history.History.Commit();
+        string[] second = MediaElements();
+        sync.ReadAdded();
+        history.History.Commit();
+        Assert.That(Names(), Does.Contain("more"));
+
+        history.History.Undo();
+        Assert.That(MediaElements(), Is.EqualTo(second));
+        // Undo flushes the paste that was read before removing the new image.
+        Assert.That(File.ReadAllText(_media), Does.Contain("""id="demo" src="a.mp4" data-start="4" """));
+        history.History.Undo();
+        Assert.That(_scene.Children, Is.Empty);
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        history.History.Undo();
+        Assert.That(MediaElements(), Is.EqualTo(first));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+
+        sync.Reconcile(_media);
+        Assert.That(Names(), Does.Contain("more"));
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+    }
+
+    [Test]
+    public void Redo_of_an_unread_paste_still_reads_the_image_added_while_cut()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using var assertions = Assert.EnterMultipleScope();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Delete("demo (audio)");
+        history.History.Commit();
+        string[] before = MediaElements();
+        Element[] cut = RemoveAll();
+        history.History.Commit();
+        string changed = AddImageWhileCut();
+        PasteLater(cut);
+        history.History.Commit();
+        string[] pasted = MediaElements();
+
+        history.History.Undo();
+        Assert.That(_scene.Children, Is.Empty);
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        history.History.Undo();
+        Assert.That(MediaElements(), Is.EqualTo(before));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        history.History.Redo();
+        Assert.That(_scene.Children, Is.Empty);
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        history.History.Redo();
+        Assert.That(MediaElements(), Is.EqualTo(pasted));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+
+        sync.ReadAdded();
+        Assert.That(Names(), Does.Contain("more"));
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+    }
+
     [Test]
     public void Only_the_new_element_is_added_when_the_file_changes_during_a_cut()
     {
