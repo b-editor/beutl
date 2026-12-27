@@ -16,7 +16,7 @@ Values are given with the key or file that holds them. If the two differ, the co
 - Use the terms of video editing, such as **Linear**, **Ease Out**, and **Group**, and the word that Beutl's resources already have. Do not replace a term with a casual phrase. Headings are short and plain, such as **Details** or **Other**. Items on the timeline are elements, not clips. [UI text conventions](ui-text-conventions.md) covers menus.
 - Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
 - Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.
-- A text that is cut off shows in full in its tooltip.
+- A text that is cut off shows in full in its tooltip. On the timeline it shows in full in its place, while the pointer is on it.
 
 ## Spacing
 
@@ -135,6 +135,15 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+
+## The timeline
+
+- An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.
+- The name stays at the left edge of the view while its element scrolls past it.
+- The name of a marker is on a tag in the ruler, below the times, and ends before the next marker. The tag is a handle: a drag on it moves the marker.
+- A tag that has no room for more than an ellipsis is left out, or is a plain mark for a marker.
+- An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
+- The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 
 ## Interaction
 

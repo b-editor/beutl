@@ -1,4 +1,5 @@
 ﻿using Beutl.Composition;
+using Beutl.Engine;
 
 namespace Beutl.ProjectSystem;
 
@@ -46,5 +47,23 @@ internal sealed class SceneLayerSnapshot
             // An object that is neither, such as a portal's input, is out only when both are muted.
             _ => layer.IsVideoMuted.Value && layer.IsAudioMuted.Value,
         };
+    }
+
+    // Whether the layer keeps the element out of every pass that it has something for, so that none of it is rendered.
+    public bool ShouldSkip(Element element)
+    {
+        int zIndex = element.ZIndex.Value;
+        bool isRendered = false;
+        IListProperty<EngineObject> objects = element.Objects;
+        for (int i = 0; i < objects.Count; i++)
+        {
+            CompositionTarget target = objects[i].GetCompositionTarget();
+            // A portal is in both passes, for the object that takes its input.
+            if (target == CompositionTarget.Unknown) continue;
+            if (!ShouldSkip(zIndex, target)) return false;
+            isRendered = true;
+        }
+
+        return isRendered || ShouldSkip(zIndex, CompositionTarget.Unknown);
     }
 }

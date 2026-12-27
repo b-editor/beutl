@@ -65,9 +65,12 @@ public sealed partial class TimelineTabView
                 return;
             }
 
+            // It keeps its distance from the pointer, which can hold it by its name.
+            MediaTime time = (pointerPt.Position.X - _markerGrabOffset)
+                .PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
             using (_markerDrag.Enter())
             {
-                draggingMarker.Time.Value = _pointerFrame;
+                draggingMarker.Time.Value = time < MediaTime.Zero ? MediaTime.Zero : time;
             }
         }
         else if (!_rulerDrag.Move(_mouseFlag, viewModel.EditorContext, RulerBar, viewModel.Scene, _pointerFrame))
@@ -329,13 +332,14 @@ public sealed partial class TimelineTabView
         double startingBarX = viewModel.StartingBarMargin.Value.Left;
         Point scalePoint = e.GetPosition(Scale);
 
-        // ポイントマーカーの当たり判定（Scale 上端の三角ピン）
+        // ポイントマーカーの当たり判定（Scale 下段の札）
         if (Scale.IsPointerOver
             && Scale.HitTestMarker(pointerPt.Position.X, scalePoint.Y) is { } hitMarker)
         {
             _mouseFlag = MouseFlags.MarkerPressed;
             _pressedMarker = hitMarker;
             _markerPressPosition = pointerPt.Position;
+            _markerGrabOffset = pointerPt.Position.X - hitMarker.Time.Value.TimeToPixel(viewModel.Options.Value.Scale);
             e.Handled = true;
             return true;
         }

@@ -87,7 +87,8 @@ public sealed class ElementScopeView : Panel
 
             ElementViewModel parent = viewModel.Parent;
             parent.Color.CombineLatest(parent.Group, parent.IsGroupHighlighted, (_, _, _) => System.Reactive.Unit.Default)
-                .Merge(parent.IsSelected.CombineLatest(parent.IsEditable, parent.IsEnabled, (_, _, _) => System.Reactive.Unit.Default))
+                .Merge(parent.IsSelected.CombineLatest(
+                    parent.IsEditable, parent.IsEnabled, parent.IsLeftOut, (_, _, _, _) => System.Reactive.Unit.Default))
                 .Subscribe(_ => UpdateBox())
                 .DisposeWith(_disposables);
         }
@@ -112,7 +113,7 @@ public sealed class ElementScopeView : Panel
         _box.StrokeDashArray = group is { ShowsDropRow: true } ? [2, 2] : null;
         _dropHint.IsVisible = group is { ShowsDropRow: true };
         _fit.IsVisible = group is { HasSpareRows: true } && parent.IsSelected.Value && parent.IsEditable.Value;
-        Opacity = CompactElementLayer.ClipOpacity(parent.IsEditable.Value, parent.IsEnabled.Value);
+        Opacity = CompactElementLayer.ClipOpacity(parent.IsEditable.Value, parent.IsEnabled.Value, parent.IsLeftOut.Value);
         InvalidateArrange();
     }
 

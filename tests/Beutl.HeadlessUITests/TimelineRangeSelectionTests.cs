@@ -163,9 +163,8 @@ public class TimelineRangeSelectionTests
         }
     }
 
-    // The ruler bar is taller than the scale drawn in it.
     [AvaloniaTest]
-    public async Task With_seeking_on_click_off_the_strip_above_the_scale_moves_the_playhead_too()
+    public async Task With_seeking_on_click_off_the_top_edge_of_the_ruler_moves_the_playhead_too()
     {
         IProperty<bool> setting = TestShell.Configuration.EditorConfig.SeekOnTimelineClick;
         setting.Value = false;
@@ -175,12 +174,12 @@ public class TimelineRangeSelectionTests
             session.Model.Seek(MediaTime.FromSeconds(4));
             HeadlessTestHelpers.Render();
             MediaTime before = session.Model.CurrentTime.Value;
-            Point strip = session.Ruler.TranslatePoint(new Point(100, -2), session.Window)!.Value;
-            Assert.That(session.Ruler.GetVisualParent()!.Bounds.Height, Is.GreaterThan(session.Ruler.Bounds.Height));
+            Control bar = session.Ruler.FindAncestorOfType<Border>()!;
+            Point edge = bar.TranslatePoint(new Point(100, 1), session.Window)!.Value;
 
-            session.Window.MouseMove(strip);
-            session.Window.MouseDown(strip, MouseButton.Left);
-            session.Window.MouseUp(strip, MouseButton.Left);
+            session.Window.MouseMove(edge);
+            session.Window.MouseDown(edge, MouseButton.Left);
+            session.Window.MouseUp(edge, MouseButton.Left);
             HeadlessTestHelpers.Render();
 
             Assert.That(session.Model.CurrentTime.Value, Is.Not.EqualTo(before));

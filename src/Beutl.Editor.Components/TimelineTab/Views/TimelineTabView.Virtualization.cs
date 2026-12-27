@@ -21,7 +21,7 @@ public sealed partial class TimelineTabView
     // The run of narrow clips a pass is gathering for the next pair of layers, which copy it.
     private readonly List<ICompactClip> _compactRun = [];
     private readonly List<UnrealizedClip> _unrealizedClips = [];
-    private readonly Dictionary<Beutl.Media.Color, (IBrush Fill, IPen Border)> _clipPaints = [];
+    private readonly Dictionary<(Beutl.Media.Color Color, bool ShowsMedia), (IBrush Fill, IPen Border)> _clipPaints = [];
     private bool _showsUnrealizedClips;
     private readonly Stack<ElementView> _recycledElementViews = [];
     private readonly List<CompactElementLayer> _compactLayers = [];
@@ -176,6 +176,7 @@ public sealed partial class TimelineTabView
         _realizingElements = false;
         UpdateViewportOrder(ViewModel.Scene);
         _showsUnrealizedClips = leftOutClips;
+        SceneLayerSnapshot layers = SceneLayerSnapshot.Build(ViewModel.Scene);
 
         foreach (ViewportElement entry in _viewportElements)
         {
@@ -189,13 +190,15 @@ public sealed partial class TimelineTabView
             entry.ShowDetails = entry.ShowView && (entry.Bounds.Width >= ElementViewModel.MinimumThumbnailWidth
                 || isTail || ReferenceEquals(entry, _activeCompactElement) || entry.View?.KeepRealized == true);
             entry.ShowScope = entry.ScopeBounds.Height > 0 && entry.ScopeBounds.Intersects(viewport);
+            if (entry.ShowView || entry.ShowScope) entry.Model.IsLeftOut.Value = layers.ShouldSkip(entry.Model.Model);
+            if (entry.ShowView && !entry.ShowDetails) entry.ShowsMedia = ViewModel.ShowsMedia(entry.Model.Model);
             if (!entry.ShowDetails) RecycleElement(entry);
             if (!entry.ShowView || entry.ShowDetails) entry.ClearRename();
             if (!entry.ShowScope) RemoveScope(entry);
         }
 
         IReadOnlyList<ICompactClip> clips = leftOutClips
-            ? CollectClips(ViewModel.Scene, viewport, visibleCandidates)
+            ? CollectClips(ViewModel.Scene, layers, viewport, visibleCandidates)
             : _viewportElements;
         if (!leftOutClips)
         {
@@ -274,7 +277,8 @@ public sealed partial class TimelineTabView
 
     // The clips to show in scene order, keeping overlapping clips in the paint and hit-test order they have once they have
     // view models. Uses Scene.ElementIndex candidates rather than scanning every element in the scene on each scroll frame.
-    private List<ICompactClip> CollectClips(Scene scene, Rect viewport, PooledList<Element> visibleCandidates)
+    private List<ICompactClip> CollectClips(
+        Scene scene, SceneLayerSnapshot layers, Rect viewport, PooledList<Element> visibleCandidates)
     {
         _viewportClips.Clear();
         _clipCandidateSet.Clear();
@@ -316,8 +320,10 @@ public sealed partial class TimelineTabView
 
             if (used == _unrealizedClips.Count) _unrealizedClips.Add(new UnrealizedClip());
             UnrealizedClip clip = _unrealizedClips[used++];
-            (IBrush fill, IPen border) = GetClipPaints(element.AccentColor.Value);
-            clip.Update(element, bounds, fill, border, scene, ViewModel.GetFlowInputWarning(element) is not null);
+            (IBrush fill, IPen border) = GetClipPaints(element.AccentColor.Value, ViewModel.ShowsMedia(element));
+            double opacity = CompactElementLayer.ClipOpacity(
+                !scene.IsElementLocked(element), element.IsEnabled.Value, layers.ShouldSkip(element));
+            clip.Update(element, bounds, fill, border, opacity, ViewModel.GetFlowInputWarning(element) is not null);
             _viewportClips.Add(clip);
         }
 
@@ -326,18 +332,22 @@ public sealed partial class TimelineTabView
         return _viewportClips;
     }
 
-    private (IBrush Fill, IPen Border) GetClipPaints(Beutl.Media.Color color)
+    private (IBrush Fill, IPen Border) GetClipPaints(Beutl.Media.Color color, bool showsMedia)
     {
-        if (!_clipPaints.TryGetValue(color, out (IBrush Fill, IPen Border) paints))
+        if (!_clipPaints.TryGetValue((color, showsMedia), out (IBrush Fill, IPen Border) paints))
         {
-            Avalonia.Media.Color fill = color.ToAvaColor();
-            paints = (new ImmutableSolidColorBrush(fill),
-                new Pen(new ImmutableSolidColorBrush(ElementViewModel.GetRestBorderColor(fill))));
-            _clipPaints.Add(color, paints);
+            paints = CreateClipPaints(color.ToAvaColor(), showsMedia);
+            _clipPaints.Add((color, showsMedia), paints);
         }
 
         return paints;
     }
+
+    // An element with pictures or a waveform is dark with a border of its color, as it is where they show.
+    private static (IBrush Fill, IPen Border) CreateClipPaints(Color color, bool showsMedia)
+        => showsMedia
+            ? (new ImmutableSolidColorBrush(color, 0.24), new Pen(new ImmutableSolidColorBrush(color)))
+            : (new ImmutableSolidColorBrush(color), new Pen(new ImmutableSolidColorBrush(ElementViewModel.GetRestBorderColor(color))));
 
     private void UpdateViewportOrder(Scene scene)
     {
@@ -381,13 +391,13 @@ public sealed partial class TimelineTabView
 
         public bool HasFlowInputWarning { get; private set; }
 
-        public void Update(Element element, Rect bounds, IBrush fill, IPen border, Scene scene, bool hasFlowInputWarning)
+        public void Update(Element element, Rect bounds, IBrush fill, IPen border, double opacity, bool hasFlowInputWarning)
         {
             Element = element;
             Bounds = bounds;
             FillBrush = fill;
             RestBorderPen = border;
-            Opacity = CompactElementLayer.ClipOpacity(!scene.IsElementLocked(element), element.IsEnabled.Value);
+            Opacity = opacity;
             HasFlowInputWarning = hasFlowInputWarning;
         }
     }
@@ -395,6 +405,7 @@ public sealed partial class TimelineTabView
     internal sealed class ViewportElement : ICompactClip, IDisposable
     {
         private readonly CompositeDisposable _subscriptions = [];
+        private bool _showsMedia;
 
         public ViewportElement(ElementViewModel model, Action invalidate, Action invalidatePaint)
         {
@@ -416,24 +427,34 @@ public sealed partial class TimelineTabView
             model.Scope.Margin.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Width.Subscribe(_ => Update()).DisposeWith(_subscriptions);
             model.Scope.Height.Subscribe(_ => Update()).DisposeWith(_subscriptions);
-            model.Color.Subscribe(color =>
+            model.Color.Subscribe(_ =>
             {
-                FillBrush = new ImmutableSolidColorBrush(color);
-                invalidatePaint();
-            }).DisposeWith(_subscriptions);
-            model.RestBorderColor.Subscribe(color =>
-            {
-                RestBorderPen = new Pen(new ImmutableSolidColorBrush(color));
+                UpdatePaints();
                 invalidatePaint();
             }).DisposeWith(_subscriptions);
             model.IsSelected.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsEnabled.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsEditable.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
+            model.IsLeftOut.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
         }
 
         public ElementViewModel Model { get; }
+
+        // Set in a pass, which paints the clip after it.
+        public bool ShowsMedia
+        {
+            get => _showsMedia;
+            set
+            {
+                if (_showsMedia == value) return;
+                _showsMedia = value;
+                UpdatePaints();
+            }
+        }
+
         public bool IsSelected => Model.IsSelected.Value;
-        public double Opacity => CompactElementLayer.ClipOpacity(Model.IsEditable.Value, Model.IsEnabled.Value);
+        public double Opacity
+            => CompactElementLayer.ClipOpacity(Model.IsEditable.Value, Model.IsEnabled.Value, Model.IsLeftOut.Value);
         public Rect Bounds { get; private set; }
         public Rect ScopeBounds { get; private set; }
         public ElementView? View { get; set; }
@@ -445,6 +466,8 @@ public sealed partial class TimelineTabView
         public bool ShowView { get; set; }
         public bool ShowDetails { get; set; }
         public bool ShowScope { get; set; }
+        private void UpdatePaints() => (FillBrush, RestBorderPen) = CreateClipPaints(Model.Color.Value, _showsMedia);
+
         public void ClearRename()
         {
             if (Rename is not null && ReferenceEquals(Model.RenameRequested, Rename))

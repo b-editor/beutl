@@ -66,6 +66,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             Scene, _editorClock, Scale, ViewportWidth, _disposables);
 
         EditorConfig editorConfig = editorContext.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        ShowsThumbnailsByDefault = editorConfig.ShowTimelineThumbnailsByDefault.GetObservable()
+            .ToReadOnlyReactivePropertySlim().AddTo(_disposables);
         FrameRate = TimelineHelper.ObserveFrameRate(Scene, _disposables);
         TimeDisplayFormat = TimelineHelper.ObserveTimeDisplayFormat(editorConfig, _disposables);
         LayerRowHeight = editorConfig.TimelineLayerSize.GetObservable()
@@ -239,8 +241,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             ThumbnailsEnabledElements.Detached -= ThumbnailsOverrideChanged;
         }).AddTo(_disposables);
 
-        EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.ShowTimelineThumbnailsByDefault.GetObservable()
-            .Skip(1).DistinctUntilChanged().ObserveOnUIDispatcher()
+        ShowsThumbnailsByDefault
+            .Skip(1).ObserveOnUIDispatcher()
             .Subscribe(_ =>
             {
                 foreach (ElementViewModel element in RealizedElementsSnapshot()) element.RefreshIsThumbnailsDisabled();
@@ -359,6 +361,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public ReadOnlyReactivePropertySlim<TimeDisplayFormat> TimeDisplayFormat { get; }
 
     public AsyncReactiveCommand<ElementDescription> AddElement { get; } = new();
+
+    internal ReadOnlyReactivePropertySlim<bool> ShowsThumbnailsByDefault { get; }
 
     public CoreList<Guid> ThumbnailsDisabledElements { get; } = [];
 

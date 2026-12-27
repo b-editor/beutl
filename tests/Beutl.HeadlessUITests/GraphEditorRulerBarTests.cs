@@ -334,8 +334,8 @@ public class GraphEditorRulerBarTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(bar.Bounds.Height, Is.EqualTo(38));
-                    Assert.That(horizontal.Bounds.Height, Is.EqualTo(32));
-                    Assert.That(horizontal.TranslatePoint(default, bar)!.Value.Y, Is.EqualTo(6));
+                    Assert.That(horizontal.Bounds.Height, Is.EqualTo(bar.Bounds.Height));
+                    Assert.That(horizontal.TranslatePoint(default, bar)!.Value.Y, Is.Zero);
                     Assert.That(horizontal.TranslatePoint(default, graphView)!.Value.X, Is.EqualTo(plotOrigin.X));
                     Assert.That(horizontal.TranslatePoint(new Point(0, horizontal.Bounds.Height), graphView)!.Value.Y, Is.EqualTo(plotOrigin.Y));
                     Assert.That(vertical.TranslatePoint(default, graphView)!.Value.Y, Is.EqualTo(plotOrigin.Y));

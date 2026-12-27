@@ -1,9 +1,11 @@
 ﻿using System.Collections;
 using System.Collections.Specialized;
 using Avalonia;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
@@ -16,13 +18,33 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.Views;
 
+/// <summary>
+/// The ruler of a timeline. Its upper line has the times and the handles of the start and the end, its lower line the
+/// tags of the scene's markers, and its bottom edge the small ticks and the cached frames.
+/// </summary>
 public sealed partial class TimelineScale : TimelineBarsControl
 {
-    private const int FramesPerTick = 30;
-    private static readonly Typeface s_typeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
-    private ImmutablePen? _pen;
-    private static readonly Geometry _rangeMarker;
-    private static readonly Geometry _pointMarker;
+    private const double TextOffset = 6;
+    private const double TextTickTop = 4;
+    private const double TickHeight = 5;
+    private const double MarkerTop = 18;
+    private const double MarkerHeight = 16;
+    // The line at the time of a marker, and the tag of one without a name or without the room for it.
+    private const double MarkerLineWidth = 2;
+    private const double BareMarkerWidth = 8;
+    // How near the time of a marker a press still takes it.
+    private const double MarkerReach = 6;
+    // The name in a tag, from its line and from its end, and the least room that it takes.
+    private const double MarkerNameLeft = 7;
+    private const double MarkerNameRight = 5;
+    private const double MinMarkerNameWidth = 20;
+
+    private static readonly Typeface s_typeface = new(FontFamily.Default);
+    private static readonly Geometry s_rangeMarker = Geometry.Parse("M 0,0 L 4,0 L 4,8 L 0,16 Z");
+    private static readonly Geometry s_playhead =
+        Geometry.Parse("M -4.5,0 L 4.5,0 A 1.5,1.5 0 0 1 6,1.5 L 6,8 L 0,14 L -6,8 L -6,1.5 A 1.5,1.5 0 0 1 -4.5,0 Z");
+    private ImmutablePen? _tickPen;
+    private TimeRulerTicks? _ticks;
     private static readonly ImmutablePen s_notePen = new(new ImmutableSolidColorBrush(AgentReviewSession.MarkColor), 2);
     private static readonly IImmutableSolidColorBrush s_noteFill = new ImmutableSolidColorBrush(AgentReviewSession.MarkColor, 0.35);
     private INotifyCollectionChanged? _trackedMarkers;
@@ -30,15 +52,17 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
     private readonly Dictionary<SceneMarker, IDisposable> _markerSubscriptions = new();
     // The ruler is drawn again on every frame of playback, since it draws the seek bar, while its texts stay the same.
-    private readonly TextLayoutCache _tickLabels = new(13);
-    private readonly TextLayoutCache _markerLabels = new(11);
+    private readonly TextLayoutCache _tickLabels = new(12);
+    private readonly TextLayoutCache _markerLabels = new(12);
     private readonly TextLayoutCache _noteLabels = new(9);
-    private readonly Dictionary<Avalonia.Media.Color, ImmutableSolidColorBrush> _markerBrushes = [];
+    private readonly Dictionary<(Avalonia.Media.Color Color, double Opacity), ImmutableSolidColorBrush> _markerBrushes = [];
+    // The markers in the order of their times, and the tags of those in view as they were drawn last.
+    private SceneMarker[]? _sortedMarkers;
+    private readonly List<MarkerTag> _markerTags = [];
+    private SceneMarker? _hoveredMarker;
 
     static TimelineScale()
     {
-        _rangeMarker = Geometry.Parse("M 0,0 L 4,0 L 4,8 L 0,16 Z");
-        _pointMarker = Geometry.Parse("M -4,0 L 4,0 L 4,8 L 0,16 L -4,8 Z");
         AffectsRender<TimelineScale>(
             ScaleProperty,
             OffsetProperty,
@@ -47,6 +71,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
             CacheBlocksProperty,
             HoveredCacheBlockProperty,
             ScaleBrushProperty,
+            PartScaleBrushProperty,
+            TickBrushProperty,
             CacheBlockBrushProperty,
             LockedCacheBlockBrushProperty,
             BufferBrushProperty,
@@ -80,8 +106,17 @@ public sealed partial class TimelineScale : TimelineBarsControl
     [GeneratedStyledProperty]
     public partial CacheBlock? HoveredCacheBlock { get; set; }
 
+    /// <summary>Gets or sets the brush of the times.</summary>
     [GeneratedStyledProperty]
     public partial IBrush? ScaleBrush { get; set; }
+
+    /// <summary>Gets or sets the brush of what is written between two seconds.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? PartScaleBrush { get; set; }
+
+    /// <summary>Gets or sets the brush of the ticks.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? TickBrush { get; set; }
 
     [GeneratedStyledProperty]
     public partial IBrush? CacheBlockBrush { get; set; }
@@ -95,6 +130,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
     [GeneratedStyledProperty]
     public partial IEnumerable? Markers { get; set; }
 
+    /// <summary>Gets or sets the brush under the color of a marker's tag, which is the ground of the ruler.</summary>
     [GeneratedStyledProperty]
     public partial IBrush? MarkerLabelBackground { get; set; }
 
@@ -111,6 +147,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     // The layouts made for the ruler's texts so far; tests check that a render that only moves the seek bar makes none.
     internal int LabelLayoutsMade => _tickLabels.Made + _markerLabels.Made;
+
+    internal IReadOnlyList<MarkerTag> MarkerTags => _markerTags;
 
     internal void SetFrameSelection(FrameSelectionRange? selection)
     {
@@ -130,11 +168,19 @@ public sealed partial class TimelineScale : TimelineBarsControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ScaleBrushProperty)
+        if (change.Property == ScaleBrushProperty || change.Property == PartScaleBrushProperty)
         {
-            _pen = new ImmutablePen(ScaleBrush?.ToImmutable(), 1);
             _tickLabels.Clear();
             _markerLabels.Clear();
+        }
+        else if (change.Property == TickBrushProperty)
+        {
+            _tickPen = null;
+        }
+        else if (change.Property == ScaleProperty || change.Property == FrameRateProperty
+                 || change.Property == TimeDisplayFormatProperty)
+        {
+            _ticks = null;
         }
         else if (change.Property == MarkerLabelForegroundProperty)
         {
@@ -142,6 +188,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         }
         else if (change.Property == MarkersProperty)
         {
+            _sortedMarkers = null;
             DetachMarkers();
             if (this.IsAttachedToVisualTree())
                 AttachMarkers(change.NewValue as IEnumerable);
@@ -170,6 +217,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     private void AttachMarkers(IEnumerable? markers)
     {
+        _sortedMarkers = null;
         if (markers is INotifyCollectionChanged ncc)
         {
             _trackedMarkers = ncc;
@@ -206,6 +254,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     private void OnMarkersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        _sortedMarkers = null;
         if (e.OldItems != null)
         {
             foreach (object? item in e.OldItems)
@@ -248,7 +297,11 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
         // The values DrawMarkers draws.
         _markerSubscriptions[marker] = new CompositeDisposable(
-            marker.Time.GetObservable().Subscribe(_ => InvalidateVisual()),
+            marker.Time.GetObservable().Subscribe(_ =>
+            {
+                _sortedMarkers = null;
+                InvalidateVisual();
+            }),
             marker.Color.GetObservable().Subscribe(_ => InvalidateVisual()),
             marker.Name.GetObservable().Subscribe(_ => InvalidateVisual()));
     }
@@ -256,16 +309,9 @@ public sealed partial class TimelineScale : TimelineBarsControl
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        _pen ??= new ImmutablePen(ScaleBrush?.ToImmutable(), 1);
 
-        double width = Bounds.Width;
         double height = Bounds.Height;
-        var viewport = new Rect(new Point(Offset.X, 0), new Size(width, height));
-
-        double inc = FrameNumberHelper.SecondWidth;
-        double l = viewport.Width + viewport.X;
-
-        double originX = Math.Floor(viewport.X / inc) * inc;
+        var viewport = new Rect(new Point(Offset.X, 0), Bounds.Size);
         using (context.PushTransform(Matrix.CreateTranslation(-viewport.X, 0)))
         {
             context.FillRectangle(Brushes.Transparent, viewport);
@@ -278,12 +324,13 @@ public sealed partial class TimelineScale : TimelineBarsControl
             }
             foreach (TimelineNoteRange range in _noteRanges)
                 context.DrawRectangle(s_noteFill, null, NoteBounds(range, height));
-            DrawTimeTicks(context, _pen, viewport, height, originX, l);
-            DrawBufferAndCacheBlocks(context, originX, l);
+            DrawTicks(context, viewport);
+            DrawBufferAndCacheBlocks(context, viewport);
             DrawBars(context, height);
             DrawRangeMarkers(context);
             DrawMarkers(context, viewport);
             DrawNoteRanges(context, height);
+            DrawPlayhead(context);
         }
 
         _tickLabels.EndRender();
@@ -313,54 +360,54 @@ public sealed partial class TimelineScale : TimelineBarsControl
         _noteLabels.EndRender();
     }
 
-    private void DrawTimeTicks(DrawingContext context, IPen pen, Rect viewport, double height, double originX, double viewportRight)
+    private void DrawTicks(DrawingContext context, Rect viewport)
     {
-        const int top = 16;
-
-        double recentPix = 0d;
-        double inc = FrameNumberHelper.SecondWidth;
-        double wf = FrameNumberHelper.SecondWidth / FramesPerTick;
-        for (double x = originX; x < viewportRight; x += inc)
+        _tickPen ??= new ImmutablePen(TickBrush?.ToImmutable(), 1);
+        TimeRulerTicks ticks = _ticks ??= TimeRulerTicks.Create(FrameNumberHelper.SecondWidth * Scale, FrameRate, TimeDisplayFormat);
+        double height = viewport.Height;
+        // A text that begins before the view reaches into it.
+        long index = ticks.GetIndexBefore(Math.Max(0, viewport.X - TimeRulerTicks.MinTextDistance).PixelToTime(Scale));
+        for (; ; index++)
         {
-            var time = x.PixelToTime(Scale);
+            double x = ticks.GetTime(index).TimeToPixel(Scale);
+            if (x >= viewport.Right) break;
 
-            if (viewport.Contains(new Point(x, height)))
+            string? label = ticks.GetText(index, out bool isPart);
+            if (x >= viewport.X)
             {
-                context.DrawLine(pen, new(x, 5), new(x, height));
+                // On whole pixels of the view, so that all ticks look alike.
+                double line = Math.Floor(x - viewport.X) + viewport.X + 0.5;
+                context.DrawLine(_tickPen, new(line, label is null ? height - TickHeight : TextTickTop), new(line, height));
             }
 
-            TextLayout text = _tickLabels.Get(TimeDisplayFormatter.Format(time, FrameRate, TimeDisplayFormat), ScaleBrush);
-            var textbounds = new Rect(x + 8, 0, text.Width, text.Height);
-
-            if (viewport.Intersects(textbounds) && (recentPix == 0d || (x + 8) > recentPix))
-            {
-                recentPix = textbounds.Right;
-                text.Draw(context, new(x + 8, 0));
-            }
-
-            double ll = x + inc;
-            for (double xx = x + wf; xx < ll; xx += wf)
-            {
-                if (!viewport.Contains(new Point(xx, height))) continue;
-
-                context.DrawLine(pen, new(xx, top), new(xx, height));
-            }
+            if (label is not null)
+                _tickLabels.Get(label, isPart ? PartScaleBrush ?? ScaleBrush : ScaleBrush).Draw(context, new(x + TextOffset, 1));
         }
     }
 
-    private void DrawBufferAndCacheBlocks(DrawingContext context, double originX, double viewportRight)
+    // The top of the line at the present time, which is easier to find than the line among the ticks.
+    private void DrawPlayhead(DrawingContext context)
     {
+        if (SeekBarBrush?.ToImmutable() is not { } brush) return;
+
+        using (context.PushTransform(Matrix.CreateTranslation(SeekBarMargin.Left, 0)))
+            context.DrawGeometry(brush, null, s_playhead);
+    }
+
+    private void DrawBufferAndCacheBlocks(DrawingContext context, Rect viewport)
+    {
+        double height = viewport.Height;
         if (BufferEnd != BufferStart)
         {
             context.DrawRectangle(
                 BufferBrush, null,
-                new RoundedRect(new Rect(BufferStart, Height - 4, BufferEnd - BufferStart, 4)));
+                new RoundedRect(new Rect(BufferStart, height - 3, BufferEnd - BufferStart, 3)));
         }
 
         if (CacheBlocks != null)
         {
-            MediaTime left = originX.PixelToTime(Scale);
-            MediaTime right = viewportRight.PixelToTime(Scale);
+            MediaTime left = viewport.X.PixelToTime(Scale);
+            MediaTime right = viewport.Right.PixelToTime(Scale);
 
             foreach (CacheBlock item in CacheBlocks)
             {
@@ -372,8 +419,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
                 context.DrawRectangle(
                     item.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                    new RoundedRect(new Rect(item.Start.TimeToPixel(Scale), Height - 4, item.Length.TimeToPixel(Scale),
-                        4)));
+                    new RoundedRect(new Rect(item.Start.TimeToPixel(Scale), height - 3, item.Length.TimeToPixel(Scale), 3)));
             }
         }
 
@@ -381,7 +427,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         {
             context.DrawRectangle(
                 hover.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                new RoundedRect(new Rect(hover.Start.TimeToPixel(Scale), Height - 6, hover.Length.TimeToPixel(Scale), 6)));
+                new RoundedRect(new Rect(hover.Start.TimeToPixel(Scale), height - 6, hover.Length.TimeToPixel(Scale), 6)));
         }
     }
 
@@ -393,7 +439,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
             using (context.PushTransform(Matrix.CreateTranslation(EndingBarMargin.Left, 0)))
             using (context.PushTransform(Matrix.CreateScale(-1, 1)))
             {
-                context.DrawGeometry(brush, null, _rangeMarker);
+                context.DrawGeometry(brush, null, s_rangeMarker);
             }
         }
 
@@ -401,95 +447,177 @@ public sealed partial class TimelineScale : TimelineBarsControl
         {
             using (context.PushTransform(Matrix.CreateTranslation(StartingBarMargin.Left, 0)))
             {
-                context.DrawGeometry(brush2, null, _rangeMarker);
+                context.DrawGeometry(brush2, null, s_rangeMarker);
             }
         }
     }
 
     private void DrawMarkers(DrawingContext context, Rect viewport)
     {
-        if (Markers == null) return;
-
-        foreach (object? obj in Markers)
+        LayOutMarkers(viewport);
+        bool light = ActualThemeVariant == ThemeVariant.Light;
+        foreach (MarkerTag tag in _markerTags)
         {
-            if (obj is not SceneMarker marker) continue;
+            if (tag.Marker != _hoveredMarker) DrawMarker(context, tag, light, isHovered: false);
+        }
 
-            double x = marker.Time.Value.TimeToPixel(Scale);
-            if (x < viewport.X - 8 || x > viewport.X + viewport.Width + 8) continue;
-
-            Avalonia.Media.Color markerColor = marker.Color.Value.ToAvaColor();
-            if (!_markerBrushes.TryGetValue(markerColor, out ImmutableSolidColorBrush? fillBrush))
-            {
-                if (_markerBrushes.Count >= 64)
-                    _markerBrushes.Clear();
-                fillBrush = new ImmutableSolidColorBrush(markerColor);
-                _markerBrushes.Add(markerColor, fillBrush);
-            }
-            using (context.PushTransform(Matrix.CreateTranslation(x, 0)))
-            {
-                context.DrawGeometry(fillBrush, null, _pointMarker);
-            }
-
-            string label = marker.Name.Value;
-            if (!string.IsNullOrEmpty(label))
-            {
-                TextLayout text = _markerLabels.Get(label, MarkerLabelForeground ?? ScaleBrush);
-                var origin = new Point(x + 8, 1);
-                if (MarkerLabelBackground is { } bg)
-                {
-                    const double padX = 4;
-                    const double padY = 1;
-                    var bgRect = new Rect(origin.X - padX, origin.Y - padY, text.Width + padX * 2, text.Height + padY * 2);
-                    context.DrawRectangle(bg, null, new RoundedRect(bgRect, 3));
-                }
-                text.Draw(context, origin);
-            }
+        // Over the others, as it shows the whole name.
+        foreach (MarkerTag tag in _markerTags)
+        {
+            if (tag.Marker == _hoveredMarker) DrawMarker(context, tag, light, isHovered: true);
         }
     }
 
+    // A tag ends with its name, or where the next one begins.
+    private void LayOutMarkers(Rect viewport)
+    {
+        _markerTags.Clear();
+        _sortedMarkers ??= Markers is null ? [] : [.. Markers.OfType<SceneMarker>().OrderBy(marker => marker.Time.Value)];
+        for (int i = 0; i < _sortedMarkers.Length; i++)
+        {
+            SceneMarker marker = _sortedMarkers[i];
+            double x = marker.Time.Value.TimeToPixel(Scale);
+            if (x > viewport.Right + MarkerReach) break;
+
+            double room = i + 1 < _sortedMarkers.Length
+                ? _sortedMarkers[i + 1].Time.Value.TimeToPixel(Scale) - x - 2
+                : double.PositiveInfinity;
+            if (x + room < viewport.X - MarkerReach) continue;
+
+            string name = marker.Name.Value ?? "";
+            bool showsName = false;
+            double width = BareMarkerWidth;
+            if (name.Length > 0)
+            {
+                double nameWidth = Math.Ceiling(_markerLabels.Get(name, MarkerLabelForeground ?? ScaleBrush).Width);
+                showsName = marker == _hoveredMarker
+                    || room >= MarkerNameLeft + Math.Min(nameWidth, MinMarkerNameWidth) + MarkerNameRight;
+                if (showsName) width = MarkerNameLeft + nameWidth + MarkerNameRight;
+            }
+
+            if (marker != _hoveredMarker) width = Math.Clamp(room, MarkerLineWidth + 1, width);
+            if (x + width >= viewport.X - MarkerReach) _markerTags.Add(new MarkerTag(marker, x, width, showsName));
+        }
+    }
+
+    private void DrawMarker(DrawingContext context, MarkerTag tag, bool light, bool isHovered)
+    {
+        Avalonia.Media.Color color = tag.Marker.Color.Value.ToAvaColor();
+        var bounds = new RoundedRect(new Rect(tag.X, MarkerTop, tag.Width, MarkerHeight), 0, 3, 3, 0);
+        // A bright color would not stand out from a light ground.
+        IBrush line = GetMarkerBrush(light ? Darken(color) : color, 1);
+        if (!tag.ShowsName)
+        {
+            context.DrawRectangle(line, null, bounds);
+            return;
+        }
+
+        context.DrawRectangle(MarkerLabelBackground, null, bounds);
+        context.DrawRectangle(GetMarkerBrush(color, isHovered ? 0.44 : light ? 0.34 : 0.24), null, bounds);
+        context.FillRectangle(line, new Rect(tag.X, MarkerTop, MarkerLineWidth, MarkerHeight));
+        string name = tag.Marker.Name.Value;
+        double nameWidth = tag.Width - MarkerNameLeft - MarkerNameRight;
+        TextLayout text = _markerLabels.Get(name, MarkerLabelForeground ?? ScaleBrush);
+        if (text.Width > nameWidth + 0.5)
+            text = _markerLabels.Get(name, MarkerLabelForeground ?? ScaleBrush, nameWidth);
+        text.Draw(context, new Point(tag.X + MarkerNameLeft, MarkerTop + ((MarkerHeight - text.Height) / 2)));
+    }
+
+    private static Avalonia.Media.Color Darken(Avalonia.Media.Color color)
+        => new(color.A, (byte)(color.R * 0.8), (byte)(color.G * 0.8), (byte)(color.B * 0.8));
+
+    private ImmutableSolidColorBrush GetMarkerBrush(Avalonia.Media.Color color, double opacity)
+    {
+        if (!_markerBrushes.TryGetValue((color, opacity), out ImmutableSolidColorBrush? brush))
+        {
+            if (_markerBrushes.Count >= 64)
+                _markerBrushes.Clear();
+            brush = new ImmutableSolidColorBrush(color, opacity);
+            _markerBrushes.Add((color, opacity), brush);
+        }
+
+        return brush;
+    }
+
+    /// <summary>
+    /// Gets the marker whose tag, as it was drawn last, is at a point of the timeline: the nearest whose time the point
+    /// is close to, or else the one whose name it is on.
+    /// </summary>
     public SceneMarker? HitTestMarker(double x, double y)
     {
-        if (Markers == null) return null;
-        if (y < 0 || y > 16) return null;
+        if (y < MarkerTop - 1 || y > MarkerTop + MarkerHeight + 1) return null;
 
-        SceneMarker? best = null;
-        double bestDist = double.PositiveInfinity;
-        foreach (object? obj in Markers)
+        SceneMarker? hit = null;
+        double nearest = MarkerReach;
+        foreach (MarkerTag tag in _markerTags)
         {
-            if (obj is not SceneMarker marker) continue;
-            double mx = marker.Time.Value.TimeToPixel(Scale);
-            double dist = Math.Abs(mx - x);
-            if (dist <= 6 && dist < bestDist)
+            double distance = Math.Abs(tag.X - x);
+            if (distance <= nearest)
             {
-                bestDist = dist;
-                best = marker;
+                hit = tag.Marker;
+                nearest = distance;
             }
         }
 
-        return best;
+        if (hit is not null) return hit;
+
+        foreach (MarkerTag tag in _markerTags)
+        {
+            if (x < tag.X || x > tag.X + tag.Width) continue;
+            hit = tag.Marker;
+            // The whole name of the hovered one lies over the others.
+            if (hit == _hoveredMarker) break;
+        }
+
+        return hit;
     }
 
-    // Keeps the layout of each text a render uses for the next render, which lets go of those it does not use. All the
-    // texts take one brush, so a new brush clears it.
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        Point position = e.GetPosition(this);
+        SetHoveredMarker(HitTestMarker(position.X + Offset.X, position.Y));
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        SetHoveredMarker(null);
+    }
+
+    private void SetHoveredMarker(SceneMarker? marker)
+    {
+        if (marker == _hoveredMarker) return;
+        _hoveredMarker = marker;
+        InvalidateVisual();
+    }
+
+    // A marker with the room that its tag takes from its time on, in pixels of the timeline. Without its name the tag is a
+    // plain mark.
+    internal readonly record struct MarkerTag(SceneMarker Marker, double X, double Width, bool ShowsName);
+
+    // Keeps the layout of each text a render uses for the next render, which lets go of those it does not use. A text
+    // always takes the same brush, so a new brush clears it. One that is cut off is kept beside the whole one.
     private sealed class TextLayoutCache(double fontSize)
     {
-        private Dictionary<string, TextLayout> _kept = [];
-        private Dictionary<string, TextLayout> _used = [];
+        private Dictionary<(string Text, double MaxWidth), TextLayout> _kept = [];
+        private Dictionary<(string Text, double MaxWidth), TextLayout> _used = [];
 
         public int Made { get; private set; }
 
-        public TextLayout Get(string text, IBrush? brush)
+        public TextLayout Get(string text, IBrush? brush, double maxWidth = double.PositiveInfinity)
         {
-            if (_used.TryGetValue(text, out TextLayout? layout))
+            if (_used.TryGetValue((text, maxWidth), out TextLayout? layout))
                 return layout;
 
-            if (!_kept.Remove(text, out layout))
+            if (!_kept.Remove((text, maxWidth), out layout))
             {
-                layout = new TextLayout(text, s_typeface, fontSize, brush);
+                layout = new TextLayout(
+                    text, s_typeface, fontSize, brush, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: maxWidth);
                 Made++;
             }
 
-            _used.Add(text, layout);
+            _used.Add((text, maxWidth), layout);
             return layout;
         }
 
@@ -505,7 +633,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
             DisposeAll(_used);
         }
 
-        private static void DisposeAll(Dictionary<string, TextLayout> layouts)
+        private static void DisposeAll(Dictionary<(string Text, double MaxWidth), TextLayout> layouts)
         {
             foreach (TextLayout layout in layouts.Values)
                 layout.Dispose();

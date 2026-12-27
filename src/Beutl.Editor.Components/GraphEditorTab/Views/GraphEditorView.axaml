@@ -37,18 +37,19 @@
                 Height="{DynamicResource ToolTabBarMinHeight}"
                 Background="Transparent">
             <views:TimelineScale x:Name="scale"
-                                 Height="32"
                                  HorizontalAlignment="Stretch"
-                                 VerticalAlignment="Bottom"
+                                 VerticalAlignment="Stretch"
                                  EndingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
                                  EndingBarMargin="{Binding EndingBarMargin.Value}"
                                  FrameRate="{Binding FrameRate.Value}"
+                                 PartScaleBrush="{DynamicResource TextFillColorTertiaryBrush}"
                                  Scale="{Binding Options.Value.Scale}"
-                                 ScaleBrush="{DynamicResource TextControlForeground}"
+                                 ScaleBrush="{DynamicResource TextFillColorSecondaryBrush}"
                                  SeekBarBrush="{DynamicResource AccentFillColorDefaultBrush}"
                                  SeekBarMargin="{Binding SeekBarMargin.Value}"
                                  StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
                                  StartingBarMargin="{Binding StartingBarMargin.Value}"
+                                 TickBrush="{DynamicResource TextFillColorDisabledBrush}"
                                  TimeDisplayFormat="{Binding TimeDisplayFormat.Value}"
                                  Offset="{Binding #scroll.Offset, Mode=OneWay}" />
         </Border>

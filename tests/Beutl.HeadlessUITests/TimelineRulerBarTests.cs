@@ -62,8 +62,10 @@ public class TimelineRulerBarTests
             "end" => (298d, 270d, MediaTime.FromSeconds(2), MediaTime.FromSeconds(1.8)),
             _ => (2d, 30d, MediaTime.Zero, MediaTime.FromSeconds(0.2))
         };
-        Point press = host.Ruler.TranslatePoint(new Point(from, 8), window)!.Value;
-        Point moved = host.Ruler.TranslatePoint(new Point(to, 8), window)!.Value;
+        // Markers are in the lower part of the ruler, and the bars of the range in the upper one.
+        double y = target == "marker" ? 26 : 8;
+        Point press = host.Ruler.TranslatePoint(new Point(from, y), window)!.Value;
+        Point moved = host.Ruler.TranslatePoint(new Point(to, y), window)!.Value;
         window.MouseMove(press);
         window.MouseDown(press, MouseButton.Left);
         window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
@@ -154,13 +156,13 @@ public class TimelineRulerBarTests
         HeadlessTestHelpers.Render();
         CheckLayout();
 
-        // The 32px ruler and the 6px margin above it seek along the same time axis.
+        // The ruler seeks along its time axis at any height.
         Click(ruler, new Point(75, 24));
         Assert.That(model.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         Click(bar, new Point(90, 4));
         Assert.That(model.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(0.6)));
 
-        Drag(ruler, new Point(120, 8), new Point(180, 8), TimelineHelper.MouseFlags.MarkerPressed);
+        Drag(ruler, new Point(120, 26), new Point(180, 26), TimelineHelper.MouseFlags.MarkerPressed);
         Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1.2)));
 
         // Playback range handles are hit in the ruler's own coordinates.
@@ -188,9 +190,8 @@ public class TimelineRulerBarTests
             Assert.Multiple(() =>
             {
                 Assert.That(bar.Bounds.Height, Is.EqualTo(38));
-                Assert.That(ruler.Bounds.Height, Is.EqualTo(32));
-                Assert.That(ruler.TranslatePoint(default, bar)!.Value.Y, Is.EqualTo(6));
-                Assert.That(ruler.TranslatePoint(default, bar)!.Value.X, Is.Zero);
+                Assert.That(ruler.Bounds.Height, Is.EqualTo(bar.Bounds.Height));
+                Assert.That(ruler.TranslatePoint(default, bar)!.Value, Is.EqualTo(default(Point)));
                 Assert.That(ruler.TranslatePoint(new Point(0, ruler.Bounds.Height), view)!.Value.Y,
                     Is.EqualTo(content.TranslatePoint(default, view)!.Value.Y));
                 Assert.That(ruler.TranslatePoint(new Point(100, 0), view)!.Value.X,
@@ -219,6 +220,65 @@ public class TimelineRulerBarTests
             HeadlessTestHelpers.Render();
             Assert.That(view._mouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.Free));
         }
+    }
+
+    // The name of a marker is as good a hold as its line, which stays as far from the pointer as it was.
+    [AvaloniaTest]
+    public async Task A_marker_is_dragged_by_its_name()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-marker-name", MediaTime.FromSeconds(10));
+        var marker = new SceneMarker(MediaTime.FromSeconds(1), name: "A long name");
+        host.Scene.Markers.Add(marker);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(host.Ruler.MarkerTags.Single().Width, Is.GreaterThan(60));
+
+        // The line is at 150 px.
+        Point from = host.Ruler.TranslatePoint(new Point(200, 26), host.Window)!.Value;
+        host.Window.MouseMove(from);
+        host.Window.MouseDown(from, MouseButton.Left);
+        HeadlessTestHelpers.Render();
+        Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "A press moves nothing.");
+        host.Window.MouseMove(from + new Vector(150, 0), RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(from + new Vector(150, 0), MouseButton.Left);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_name_of_a_marker_ends_before_the_next_one_until_the_pointer_is_on_it()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-marker-room", MediaTime.FromSeconds(10));
+        SceneMarker[] markers =
+        [
+            new(MediaTime.FromSeconds(1), name: "A long name"),
+            new(MediaTime.FromSeconds(1.4), name: "Another one"),
+            new(MediaTime.FromSeconds(1.6), name: "A"),
+            new(MediaTime.FromSeconds(1.8), name: ""),
+        ];
+        foreach (SceneMarker marker in markers) host.Scene.Markers.Add(marker);
+        HeadlessTestHelpers.Render(2);
+
+        // The markers are at 150, 210, 240 and 270 px.
+        Assert.Multiple(() =>
+        {
+            Assert.That(TagOf(0), Is.EqualTo((150d, true)));
+            Assert.That(host.Ruler.MarkerTags[0].Width, Is.EqualTo(58), "It leaves a gap before the next.");
+            Assert.That(TagOf(1), Is.EqualTo((210d, false)), "There is no room for more than an ellipsis.");
+            Assert.That(TagOf(2), Is.EqualTo((240d, true)), "A name that fits shows, however short it is.");
+            Assert.That(TagOf(3), Is.EqualTo((270d, false)));
+        });
+
+        host.Window.MouseMove(host.Ruler.TranslatePoint(new Point(180, 26), host.Window)!.Value);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(host.Ruler.MarkerTags[0].Width, Is.GreaterThan(70), "The whole name lies over the next.");
+        Assert.That(host.Ruler.HitTestMarker(222, 26), Is.SameAs(markers[0]));
+
+        host.Window.MouseMove(host.Ruler.TranslatePoint(new Point(500, 26), host.Window)!.Value);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(host.Ruler.MarkerTags[0].Width, Is.EqualTo(58));
+
+        (double, bool) TagOf(int index) => (host.Ruler.MarkerTags[index].X, host.Ruler.MarkerTags[index].ShowsName);
     }
 
     // The ruler draws the seek bar, so it is drawn again on every frame of playback, while its texts stay. Two markers of

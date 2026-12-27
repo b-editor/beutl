@@ -30,6 +30,7 @@ public sealed partial class TimelineTabView : UserControl
     private bool _rightButtonPressed;
     private SceneMarker? _pressedMarker;
     private Point _markerPressPosition;
+    private double _markerGrabOffset;
     private DragSession? _markerDrag;
     private const double MarkerDragThreshold = 4d;
     private static readonly MediaTime s_defaultElementLength = MediaTime.FromSeconds(5);
@@ -258,6 +259,7 @@ public sealed partial class TimelineTabView : UserControl
             .DisposeWith(_disposables);
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
+        vm.ShowsThumbnailsByDefault.Skip(1).Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 
         vm.Inlines.TrackCollectionChanged(
                 OnAddedInline,

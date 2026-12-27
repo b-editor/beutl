@@ -60,9 +60,10 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         InvalidateVisual();
     }
 
-    // The opacity of a clip that cannot be edited or is disabled, as ElementView's elm-locked and elm-disabled styles
-    // give it.
-    internal static double ClipOpacity(bool editable, bool enabled) => !editable ? 0.6 : !enabled ? 0.5 : 1;
+    // The opacity of a clip that is not rendered, cannot be edited or is disabled, which is what the veil of an ElementView
+    // leaves of it.
+    internal static double ClipOpacity(bool editable, bool enabled, bool leftOut)
+        => leftOut ? 0.38 : !editable ? 0.6 : !enabled ? 0.5 : 1;
 
     public override void Render(DrawingContext context)
     {
@@ -81,7 +82,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
                 context.FillRectangle(pen.Brush!, new Rect(bounds.X, bounds.Y + 1, bounds.Width, bounds.Height - 2));
             else
                 context.DrawRectangle(entry.FillBrush, pen,
-                    new Rect(bounds.X + 0.5, bounds.Y + 1.5, bounds.Width - 1, bounds.Height - 3), 3, 3);
+                    bounds.Deflate(new Thickness(pen.Thickness / 2, 1 + (pen.Thickness / 2))), 3, 3);
 
             if (entry.HasFlowInputWarning && bounds.Height >= 6)
             {
@@ -103,7 +104,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         IBrush brush = this.TryFindResource("TextControlForeground", out object? resource)
             && resource is IBrush found ? found : Brushes.White;
         if (_selectionPen is null || !ReferenceEquals(_selectionPen.Brush, brush))
-            _selectionPen = new Pen(brush);
+            _selectionPen = new Pen(brush, 2);
         return _selectionPen;
     }
 
