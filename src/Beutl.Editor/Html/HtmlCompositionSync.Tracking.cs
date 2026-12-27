@@ -107,6 +107,24 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
+    // The importer has made the picture and the sound of each video as a pair, which says whose the sound is before the file is first read.
+    internal void RememberImportedPairs(IEnumerable<IReadOnlyCollection<Guid>> groups)
+    {
+        foreach (IReadOnlyCollection<Guid> group in groups)
+        {
+            Element[] members = [.. _scene.Children.Where(element => group.Contains(element.Id.Value))];
+            foreach (Element element in members)
+            {
+                if (HtmlCompositionElements.FindTie(element) is { ClipId.Value: { Length: > 0 } clipId } tie
+                    && HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound
+                    && members.FirstOrDefault(other => other != element) is { } picture)
+                {
+                    _followers[(clipId, element.Id.Value)] = new Follower(_followers.Count, Picture: picture.Id.Value);
+                }
+            }
+        }
+    }
+
     private void Track(Element element)
     {
         if (_watched.ContainsKey(element))
@@ -139,21 +157,6 @@ internal sealed partial class HtmlCompositionSync
         placement.TiedElementIds.Add(element.Id.Value);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
-        // The sound that is added with the picture of a video is the picture's sound before the file is first read or written,
-        // so that a copy made meanwhile does not take its place. A lock or a later read says which one follows from then on.
-        if (_following && Volatile.Read(ref _suppressed) == 0
-            && placement is { LastText: null, HasRememberedPlaces: false } && placement.Raw.Count == 0
-            && HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound
-            && tie.ClipId.Value is { Length: > 0 } clipId)
-        {
-            List<HtmlCompositionElements.TiedElement> tied = HtmlCompositionElements.Find(_scene, path);
-            if (!tied.Any(t => t.Content == HtmlElementContent.Sound && _followers.ContainsKey((clipId, t.Element.Id.Value)))
-                && tied.FirstOrDefault(t => t.ClipId == clipId && IsPicture(t)) is { } picture)
-            {
-                _followers[(clipId, element.Id.Value)] = new Follower(_followers.Count, Picture: picture.Element.Id.Value);
-            }
-        }
-
         // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
         if (placement.LastText is null)
         {
@@ -292,9 +295,7 @@ internal sealed partial class HtmlCompositionSync
         Timing = Start | Length,
     }
 
-    /// <summary>What a locked element was last given of its clip.</summary>
-    /// <param name="Picture">The picture that a held sound followed the file with; null for any other element or when nothing says.</param>
-    private sealed record DeferredEdit(ClipRaw? Raw, Dictionary<string, JsonElement> Defaults, Guid? Picture = null);
+    private sealed record DeferredEdit(ClipRaw? Raw, Dictionary<string, JsonElement> Defaults);
 
     private sealed class Placement(string path)
     {

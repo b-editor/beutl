@@ -7286,7 +7286,6 @@ public sealed class HtmlCompositionSyncTests
         _scene.Groups.Clear();
         Element sound = At("demo (audio)");
         Element copy = Paste(sound, 0, layer: 9);
-        copy.Name.Value = "copy";
         SetCopyOrder(copy, sound, copyFirst: true);
         var before = SoundState(copy);
         sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
@@ -7424,7 +7423,6 @@ public sealed class HtmlCompositionSyncTests
                     _scene.Groups.Clear();
                     Element sound = At("demo (audio)");
                     Element copy = Paste(sound, 0, layer: 9);
-                    copy.Name.Value = "copy";
                     SetCopyOrder(copy, sound, copyFirst);
                     var before = SoundState(copy);
                     sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
@@ -8048,7 +8046,7 @@ public sealed class HtmlCompositionSyncTests
     public void A_takeover_preserves_an_independent_sound(
         [ValueSource(nameof(TakeoverTimes))] (string, int) scenario, [Values] bool copyFirst,
         [Values("gain", "offset", "speed", "shorter", "longer")] string edit, [Values("none", "element", "layer")] string locked,
-        [Values] bool replay)
+        [Values] bool replay, [Values(0, 2)] int copyStart)
     {
         (string takeover, int start) = scenario;
         bool duplicate = takeover is "duplicate" or "duplicate after split";
@@ -8071,7 +8069,7 @@ public sealed class HtmlCompositionSyncTests
         }
 
         sync.Flush();
-        Element copy = Paste(sound, 0, layer: 9);
+        Element copy = Paste(sound, copyStart, layer: 9);
         SetCopyOrder(copy, takeover == "split" ? back[1] : sound, copyFirst);
         SourceSound audio = copy.Objects.OfType<SourceSound>().Single();
         switch (edit)
@@ -8131,7 +8129,7 @@ public sealed class HtmlCompositionSyncTests
             string moved = Edit(after, Timing(0, length), Timing(6, length)).Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
             File.WriteAllText(_media, moved);
             sync.Reconcile(_media);
-            string context = $"{scenario}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, follow";
+            string context = $"{scenario}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, copyStart={copyStart}, follow";
             Assert.That(SoundState(copy), Is.EqualTo(before), context);
             Assert.That(TimeOf(next!), Is.EqualTo((6d, length)), context);
             Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 20f, (6d, length))), context);
@@ -8140,7 +8138,7 @@ public sealed class HtmlCompositionSyncTests
         void Check(string step)
         {
             sync.Flush();
-            string context = $"{scenario}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, {step}";
+            string context = $"{scenario}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, copyStart={copyStart}, {step}";
             Assert.That(SoundState(copy), Is.EqualTo(before), context);
             Assert.That(PictureMedia(next!), Is.EqualTo(media), context);
             Assert.That(File.ReadAllText(_media), Is.EqualTo(step == "undo" ? html : after), context);
@@ -9028,5 +9026,561 @@ public sealed class HtmlCompositionSyncTests
         _sync.Flush();
 
         Assert.That((TimeOf(sound), TimeOf(second)), Is.EqualTo(((6d, 4d), (0d, 4d))));
+    }
+
+    // ---------------------------------------------------------------- sequences of edits over the ranking rule
+
+    private sealed class SequenceRun
+    {
+        public List<string> Trace = [];
+        public string? Failure;
+    }
+
+    private static string SequenceState(Element e)
+    {
+        SourceSound? s = e.Objects.OfType<SourceSound>().FirstOrDefault();
+        SourceVideo? v = e.Objects.OfType<SourceVideo>().FirstOrDefault();
+        (double a, double b) = TimeOf(e);
+        return FormattableString.Invariant($"{Math.Round(a, 4)}+{Math.Round(b, 4)} o{Math.Round(OffsetOf(e), 4)} r{(s?.Speed.Value ?? v!.Speed.Value) / 100}{(s is null ? "" : FormattableString.Invariant($" g{s.Gain.Value}"))}");
+    }
+
+    private (double Start, double Len, double Off, double Rate, double Vol) FileValues()
+    {
+        HtmlClipInfo c = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        return (c.Start, c.Duration ?? -1, c.MediaStart ?? 0, c.PlaybackRate ?? 1, c.Volume ?? 1);
+    }
+
+    private void SetFileValues(Func<(double Start, double Len, double Off, double Rate, double Vol), (double Start, double Len, double Off, double Rate, double Vol)> change)
+    {
+        var n = change(FileValues());
+        string text = File.ReadAllText(_media);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "<video id=\"demo\"([^>]*)>", m =>
+        {
+            string rest = System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, " data-(start|duration|media-start|playback-rate|volume)=\"[^\"]*\"", "");
+            return FormattableString.Invariant($"<video id=\"demo\" data-start=\"{n.Start}\" data-duration=\"{n.Len}\" data-media-start=\"{n.Off}\" data-playback-rate=\"{n.Rate}\" data-volume=\"{n.Vol}\"{rest}>");
+        });
+        File.WriteAllText(_media, text);
+    }
+
+    private Element DuplicateAs(Element clip, double start, Guid id, double? length = null, int? layer = null, bool keepLock = false)
+    {
+        ObjectRegenerator.Regenerate(clip, out Element pasted);
+        pasted.Id.Value = id;
+        pasted.Start.Value = MediaTime.FromSeconds(start);
+        pasted.Length.Value = length is { } seconds ? MediaTime.FromSeconds(seconds) : clip.Length.Value;
+        pasted.ZIndex.Value = layer ?? clip.ZIndex.Value;
+        if (!keepLock)
+            pasted.IsLocked.Value = false;
+        pasted.Uri = _host.GetElementUri(pasted);
+        _scene.Children.Add(pasted);
+        return pasted;
+    }
+
+    private void ChangeFile(string what)
+        => SetFileValues(f => what switch
+        {
+            "move" => f with { Start = f.Start + 2 },
+            "short" => f with { Len = f.Len - 1 },
+            "vol" => f with { Vol = f.Vol == 0.8 ? 0.7 : 0.8 },
+            "off" => f with { Off = f.Off + 0.5 },
+            "rate" => f with { Rate = f.Rate == 1.25 ? 1.1 : 1.25 },
+            _ => throw new InvalidOperationException(what),
+        });
+
+    private void SequenceStripReading()
+    {
+        string file = Path.Combine(_folder, "film.scene");
+        JsonNode json = JsonNode.Parse(File.ReadAllText(file))!;
+        int n = Strip(json);
+        Assert.That(n, Is.GreaterThan(0), "a reading was there to take out");
+        File.WriteAllText(file, json.ToJsonString());
+        _scene = CoreSerializer.RestoreFromUri<Scene>(new Uri(file));
+        static int Strip(JsonNode? node)
+        {
+            int n = 0;
+            if (node is JsonObject o)
+            {
+                if (o.Remove("SourceReadings")) n++;
+                foreach (var kv in o.ToArray()) n += Strip(kv.Value);
+            }
+            else if (node is JsonArray a)
+            {
+                foreach (var v in a) n += Strip(v);
+            }
+
+            return n;
+        }
+    }
+
+    private SequenceRun RunSequence(string start, bool copyFirst, string[] ops, bool checkUndo)
+    {
+        var run = new SequenceRun();
+        TearDown();
+        _sync = null;
+        SetUp();
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        HistoryHarness? h = null;
+        int made = 0;
+        Guid NewId(bool first)
+        {
+            made++;
+            return new Guid(first ? made : unchecked((int)0xffff0000) + made, 0, 0, new byte[8]);
+        }
+
+        void Harness()
+        {
+            h = WriteBetweenSteps(new HistoryHarness(_scene));
+            _host.History = h.History;
+        }
+
+        try
+        {
+            bool read = start != "unread";
+            if (start == "unread")
+            {
+                _sync = Follow();
+                Harness();
+                HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+                _scene.Groups.Clear();
+                h!.History.Commit();
+            }
+            else
+            {
+                Place(file: _media);
+                _scene.Groups.Clear();
+                Harness();
+            }
+
+            var ids = new Dictionary<string, Guid> { ["P"] = At("demo").Id.Value, ["S"] = At("demo (audio)").Id.Value };
+            Element? E(string n) => ids.TryGetValue(n, out Guid id) ? _scene.Children.FirstOrDefault(e => e.Id.Value == id) : null;
+            string? copyState = null, away = null;
+            string All() => string.Join(" ", ids.OrderBy(i => i.Key, StringComparer.Ordinal).Select(i => E(i.Key) is { } e ? $"{i.Key}[{SequenceState(e)}{(_scene.IsElementLocked(e) ? " L" : "")}]" : $"{i.Key}[-]"));
+            string FileText()
+            {
+                if (!File.Exists(_media)) return "file[away]";
+                var f = FileValues();
+                return FormattableString.Invariant($"file[{f.Start}+{f.Len} o{f.Off} r{f.Rate} g{f.Vol * 100}]");
+            }
+
+            var snaps = new Dictionary<int, string>();
+            var labels = new Dictionary<Guid, string>();
+            string Label(Element e) => labels.TryGetValue(e.Id.Value, out string? l) ? l : labels[e.Id.Value] = ids.First(i => i.Value == e.Id.Value).Key + "#" + labels.Count;
+            string Snap() => string.Join(" ", _scene.Children.Where(e => ids.ContainsValue(e.Id.Value)).OrderBy(e => e.Id.Value).Select(e => $"{Label(e)}[{SequenceState(e)}]")) + " " + FileText();
+            SourceSound Audio(Element e) => e.Objects.OfType<SourceSound>().Single();
+            void Commit() => h!.History.Commit();
+            void Settle()
+            {
+                if (read)
+                    _sync!.Flush();
+            }
+
+            void SetTime(Element e, double? s, double? l)
+            {
+                if (s is { } a) e.Start.Value = MediaTime.FromSeconds(a);
+                if (l is { } b) e.Length.Value = MediaTime.FromSeconds(b);
+            }
+
+            void Note(string op)
+            {
+                run.Trace.Add($"{op,-14} {All()} | {FileText()}");
+                if (E("C") is { } c && copyState is { } was && SequenceState(c) != was)
+                {
+                    run.Failure ??= $"C-CHANGED at {op}: {was} -> {SequenceState(c)}";
+                    copyState = SequenceState(c);
+                }
+
+                if (h is not null)
+                    snaps.TryAdd(h.History.UndoCount, Snap());
+            }
+
+            Settle();
+            Note("start");
+            foreach (string op in ops)
+            {
+                Element? p = E("P"), s = E("S"), c = E("C");
+                bool Free(Element? e) => e is not null && !_scene.IsElementLocked(e);
+                string[] w = op.Split('.');
+                bool done = true;
+                switch (w[0])
+                {
+                    case "dup" when c is null && s is not null:
+                        ids["C"] = NewId(copyFirst);
+                        c = DuplicateAs(s, TimeOf(s).Start + double.Parse(w[1]), ids["C"], layer: 9);
+                        copyState = SequenceState(c);
+                        Commit();
+                        break;
+                    case "C" when Free(c):
+                        switch (w[1])
+                        {
+                            case "gain": Audio(c!).Gain.Value = Audio(c!).Gain.Value == 30 ? 35 : 30; break;
+                            case "off": SetOffset(c!, OffsetOf(c!) == 7 ? 8 : 7); break;
+                            case "rate": Audio(c!).Speed.Value = Audio(c!).Speed.Value == 150 ? 175 : 150; break;
+                            case "short": SetTime(c!, null, TimeOf(c!).Length / 2); break;
+                            case "long": SetTime(c!, null, TimeOf(c!).Length + 2); break;
+                            case "move": SetTime(c!, TimeOf(c!).Start + 2, null); break;
+                            default: throw new InvalidOperationException(op);
+                        }
+
+                        copyState = SequenceState(c!);
+                        Commit();
+                        break;
+                    case "S" when Free(s):
+                        switch (w[1])
+                        {
+                            case "gain": Audio(s!).Gain.Value = Audio(s!).Gain.Value == 20 ? 25 : 20; break;
+                            case "off": SetOffset(s!, OffsetOf(s!) + 1); break;
+                            case "rate": Audio(s!).Speed.Value = Audio(s!).Speed.Value == 200 ? 250 : 200; break;
+                            case "short": SetTime(s!, null, TimeOf(s!).Length - 1); break;
+                            case "move": SetTime(s!, TimeOf(s!).Start + 1, null); break;
+                            default: throw new InvalidOperationException(op);
+                        }
+
+                        Commit();
+                        break;
+                    case "P" when Free(p):
+                        switch (w[1])
+                        {
+                            case "off": SetOffset(p!, OffsetOf(p!) + 1); break;
+                            case "rate":
+                                var video = p!.Objects.OfType<SourceVideo>().Single();
+                                video.Speed.Value = video.Speed.Value == 50 ? 75 : 50;
+                                break;
+                            case "short": SetTime(p!, null, TimeOf(p!).Length - 1); break;
+                            case "move": SetTime(p!, TimeOf(p!).Start + 1, null); break;
+                            default: throw new InvalidOperationException(op);
+                        }
+
+                        Commit();
+                        break;
+                    case "PS" when Free(p) && Free(s):
+                        switch (w[1])
+                        {
+                            case "move":
+                                SetTime(p!, TimeOf(p!).Start + 3, null);
+                                SetTime(s!, TimeOf(s!).Start + 3, null);
+                                break;
+                            case "short":
+                                SetTime(p!, null, TimeOf(p!).Length - 1);
+                                SetTime(s!, null, TimeOf(s!).Length - 1);
+                                break;
+                            case "off":
+                                SetOffset(p!, OffsetOf(p!) + 1);
+                                SetOffset(s!, OffsetOf(s!) + 1);
+                                break;
+                            default: throw new InvalidOperationException(op);
+                        }
+
+                        Commit();
+                        break;
+                    case "lock" when E(w[1]) is { } lockedElement:
+                        lockedElement.IsLocked.Value = !lockedElement.IsLocked.Value;
+                        Commit();
+                        break;
+                    case "repl" when Free(p):
+                        {
+                            Guid id = NewId(w[2] == "f");
+                            DuplicateAs(p!, TimeOf(p!).Start + double.Parse(w[1]), id, layer: p!.ZIndex.Value + 3);
+                            ids[$"P{made}"] = ids["P"];
+                            ids["P"] = id;
+                            Commit();
+                            Settle();
+                            _scene.RemoveChild(p!);
+                            Commit();
+                            break;
+                        }
+                    case "cut" when Free(p):
+                        {
+                            Guid id = NewId(w[2] == "f");
+                            double at = TimeOf(p!).Start + double.Parse(w[1]);
+                            _scene.RemoveChild(p!);
+                            Commit();
+                            Settle();
+                            DuplicateAs(p!, at, id);
+                            ids[$"P{made}"] = ids["P"];
+                            ids["P"] = id;
+                            Commit();
+                            break;
+                        }
+                    case "pair" when Free(p) && Free(s):
+                        {
+                            Guid id = NewId(w[2] == "f"), id2 = NewId(w[2] == "f");
+                            double at = double.Parse(w[1]), ps = TimeOf(p!).Start + at, ss = TimeOf(s!).Start + at;
+                            _scene.RemoveChild(p!);
+                            _scene.RemoveChild(s!);
+                            Commit();
+                            Settle();
+                            DuplicateAs(p!, ps, id);
+                            DuplicateAs(s!, ss, id2);
+                            ids[$"P{made}"] = ids["P"];
+                            ids["P"] = id;
+                            ids[$"S{made}"] = ids["S"];
+                            ids["S"] = id2;
+                            Commit();
+                            break;
+                        }
+                    case "half" when Free(p) && s is not null:
+                        {
+                            Guid id = NewId(w[2] == "f"), id2 = NewId(w[2] == "f");
+                            DuplicateAs(p!, TimeOf(p!).Start, id, layer: p!.ZIndex.Value + 3);
+                            DuplicateAs(s, TimeOf(s).Start, id2, layer: 8);
+                            ids[$"P{made}"] = ids["P"];
+                            ids["P"] = id;
+                            ids[$"S{made}"] = ids["S"];
+                            ids["S"] = id2;
+                            if (w[1] == "gap")
+                            {
+                                Commit();
+                                Settle();
+                            }
+
+                            _scene.RemoveChild(p!);
+                            Commit();
+                            break;
+                        }
+                    case "split" when Free(p) && Free(s) && !ids.ContainsKey("B"):
+                        {
+                            double mid = TimeOf(p!).Start + (TimeOf(p!).Length / 2), pe = p!.Range.End.ToSeconds(), se = s!.Range.End.ToSeconds();
+                            double by = TimeOf(p!).Length / 2 * p.Objects.OfType<SourceVideo>().Single().Speed.Value / 100;
+                            Guid id = NewId(w[1] == "f"), id2 = NewId(w[1] == "f");
+                            SetTime(p, null, mid - TimeOf(p).Start);
+                            SetTime(s, null, mid - TimeOf(s).Start);
+                            SetOffset(DuplicateAs(p, mid, id, pe - mid), OffsetOf(p) + by);
+                            SetOffset(DuplicateAs(s, mid, id2, se - mid), OffsetOf(s) + by);
+                            ids["B"] = id;
+                            ids["Bs"] = id2;
+                            Commit();
+                            break;
+                        }
+                    case "del" when Free(E(w[1])):
+                        _scene.RemoveChild(E(w[1])!);
+                        if (w[1] == "P" && E("B") is not null)
+                        {
+                            ids["Px"] = ids["P"];
+                            ids["P"] = ids["B"];
+                            ids.Remove("B");
+                        }
+
+                        Commit();
+                        break;
+                    case "file":
+                        ChangeFile(w[1]);
+                        _sync!.Reconcile(_media);
+                        read = true;
+                        Commit();
+                        break;
+                    case "read":
+                        _sync!.ReadAdded();
+                        _sync.Reconcile(_media);
+                        Commit();
+                        read = true;
+                        break;
+                    case "added":
+                        _sync!.ReadAdded();
+                        Commit();
+                        read = true;
+                        break;
+                    case "flush":
+                        _sync!.Flush();
+                        break;
+                    case "open":
+                        {
+                            _sync!.Flush();
+                            h!.Dispose();
+                            h = null;
+                            _host.History = null;
+                            snaps.Clear();
+                            SaveAndReload();
+                            if (w[1] == "old")
+                                SequenceStripReading();
+                            string? kept = null;
+                            if (w[1] is "gone" or "away")
+                            {
+                                kept = File.ReadAllText(_media);
+                                File.Delete(_media);
+                            }
+
+                            if (w.Length > 2)
+                                ChangeFile(w[2]);
+                            Follow();
+                            read = kept is null;
+                            if (w[1] == "gone")
+                                File.WriteAllText(_media, kept!);
+                            else
+                                away = kept;
+                            Harness();
+                            break;
+                        }
+                    case "all" when p is not null && s is not null:
+                        {
+                            Element[] rest = [.. _scene.Children.Where(e => !ids.ContainsValue(e.Id.Value))];
+                            Element[] order = [.. w[1].Select(n => E(n.ToString())).OfType<Element>()];
+                            foreach (Element e in rest.Concat(order).ToArray())
+                                _scene.RemoveChild(e);
+                            Commit();
+                            Settle();
+                            foreach (Element e in rest)
+                                DuplicateAs(e, TimeOf(e).Start, NewId(false));
+                            foreach (char n in w[1])
+                            {
+                                if (order.FirstOrDefault(e => ids[n.ToString()] == e.Id.Value) is not { } e)
+                                    continue;
+                                Guid id = NewId(n == 'C' && copyFirst);
+                                DuplicateAs(e, TimeOf(e).Start, id);
+                                ids[n.ToString()] = id;
+                            }
+
+                            Commit();
+                            _sync!.ReadAdded();
+                            Commit();
+                            break;
+                        }
+                    case "into":
+                        {
+                            Element[] order = [.. w[1].Select(n => E(n.ToString())).OfType<Element>()];
+                            string[] names = [.. w[1].Select(n => n.ToString()).Where(n => E(n) is not null)];
+                            _sync!.Flush();
+                            _sync.Dispose();
+                            h!.Dispose();
+                            h = null;
+                            _host.History = null;
+                            snaps.Clear();
+                            _scene = new Scene(1920, 1080, "t");
+                            Follow();
+                            Harness();
+                            ids.Clear();
+                            for (int i = 0; i < order.Length; i++)
+                            {
+                                Guid id = NewId(names[i] == "C" && copyFirst);
+                                DuplicateAs(order[i], TimeOf(order[i]).Start, id);
+                                ids[names[i]] = id;
+                            }
+
+                            Commit();
+                            _sync!.ReadAdded();
+                            Commit();
+                            read = true;
+                            break;
+                        }
+                    case "back":
+                        File.WriteAllText(_media, away!);
+                        away = null;
+                        if (w[1] == "read")
+                        {
+                            _sync!.Reconcile(_media);
+                            Commit();
+                        }
+
+                        read = true;
+                        break;
+                    case "undo" when h!.History.CanUndo:
+                        h.History.Undo();
+                        break;
+                    default:
+                        done = false;
+                        break;
+                }
+
+                if (!done)
+                {
+                    run.Trace.Add($"{op,-14} skipped");
+                    continue;
+                }
+
+                Settle();
+                Note(op);
+                if (run.Failure is not null)
+                    break;
+            }
+
+            if (checkUndo && run.Failure is null && h is not null)
+            {
+                copyState = null;
+                while (h.History.CanUndo)
+                {
+                    h.History.Undo();
+                    Settle();
+                    string now = Snap();
+                    bool known = snaps.TryGetValue(h.History.UndoCount, out string? wasS);
+                    run.Trace.Add($"undo to {h.History.UndoCount,-6} {now}");
+                    if (known && now != wasS)
+                    {
+                        run.Failure = $"UNDO to {h.History.UndoCount}: was {wasS} now {now}";
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not SuccessException)
+        {
+            run.Failure ??= $"THREW {ex.GetType().Name} {ex.Message.Split('\n')[0]}";
+            run.Trace.Add(run.Failure);
+        }
+        finally
+        {
+            h?.Dispose();
+        }
+
+        return run;
+    }
+
+    [Test]
+    public void The_original_sound_and_its_copy_keep_their_places_across_sequences()
+    {
+        (string Line, string[] FileContains)[] sequences =
+        [
+            // Group 1: a copy at the start of the back piece of a split video during takeovers.
+            ("read|0|split.l dup.0 C.move del.P file.move", []),
+            ("read|1|split.l dup.0 C.move C.gain del.P file.move", []),
+            ("read|0|split.l dup.0 C.move C.off cut.0.l file.move", []),
+            ("read|1|split.l dup.0 C.move C.long repl.0.l file.move", []),
+            // Finding 4a: a project without a saved reading, copy id first.
+            ("read|1|dup.0 C.gain open.old file.move", []),
+            ("read|1|dup.0 C.short open.old.move file.move", []),
+            // Finding 4b: the file is away, the original is edited, then the file comes back.
+            ("read|0|dup.0 C.gain open.away S.gain back.read file.move", ["data-volume=\"0.2\""]),
+            ("read|1|dup.0 C.gain open.away S.off back.flush file.move", ["data-media-start=\"2\"", "data-start=\"2\""]),
+            ("read|0|dup.0 C.short open.gone S.rate read file.move", ["data-playback-rate=\"2\"", "data-start=\"2\""]),
+            // Group 2: pasted into another scene, and cut and pasted as the whole composition in every order.
+            ("read|0|dup.6 C.off C.gain into.PC file.vol", []),
+            ("read|1|dup.6 C.gain into.CP file.vol", []),
+            ("read|0|dup.6 C.short into.PCS file.move", []),
+            ("read|1|dup.0 C.gain all.CPS file.move", []),
+            ("read|0|dup.0 C.move all.PCS file.vol", []),
+            ("read|1|dup.6 C.gain all.SPC file.move", []),
+            // Group 3: a locked sound with a deferred reading, then the picture is cut or replaced and the scene reopened.
+            ("read|0|lock.S file.vol dup.0 C.gain cut.0.l open.same.move lock.S file.move", []),
+            ("read|1|lock.S file.vol dup.0 C.gain repl.0.l open.same.vol lock.S file.move", []),
+            ("read|0|lock.S file.off dup.0 C.off open.same.move lock.S file.move", []),
+            // Unread state with the importer's pair, without replacing the picture before the first read.
+            ("unread|0|dup.0 C.gain added file.move", []),
+            ("unread|1|dup.0 C.off flush file.vol", []),
+            ("unread|0|dup.2 C.gain added file.move", []),
+            ("unread|1|split.l dup.0 C.move added file.move", []),
+        ];
+
+        var failures = new List<string>();
+        foreach ((string line, string[] fileContains) in sequences)
+        {
+            string[] fields = line.Split('|');
+            bool checkUndo = fields[0] == "read" && !line.Contains("open.", StringComparison.Ordinal)
+                && !line.Contains("all.", StringComparison.Ordinal) && !line.Contains("into.", StringComparison.Ordinal);
+            SequenceRun run = RunSequence(fields[0], fields[1] == "1", fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries), checkUndo);
+            if (run.Failure is not null)
+            {
+                failures.Add($"{line}: {run.Failure}");
+                continue;
+            }
+
+            string text = File.Exists(_media) ? File.ReadAllText(_media) : string.Empty;
+            foreach (string snippet in fileContains)
+            {
+                if (!text.Contains(snippet, StringComparison.Ordinal))
+                    failures.Add($"{line}: the file lost the original's edit, missing {snippet}");
+            }
+        }
+
+        Assert.That(failures, Is.Empty, string.Join("\n", failures));
     }
 }
