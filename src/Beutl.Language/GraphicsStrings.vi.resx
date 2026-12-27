@@ -1241,6 +1241,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>Cách lan rộng</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>Kéo dài</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>Phản chiếu</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>Lặp lại</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>Không có</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>Nội suy</value>
   </data>
@@ -1422,19 +1434,25 @@
     <value>Nhiễu Perlin</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>Tần số cơ sở X</value>
+    <value>Tần số X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>Tần số cơ sở Y</value>
+    <value>Tần số Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>Tần số cơ sở</value>
+    <value>Tần số</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>Octave</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>Loại nhiễu</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>Nhiễu loạn</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>Phân dạng</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>Seed</value>
@@ -1764,7 +1782,19 @@
     <value>Căn chỉnh Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Chế độ nội suy bitmap</value>
+    <value>Nội suy bitmap</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>Mặc định</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>Thấp</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>Trung bình</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>Cao</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>Nguồn</value>
@@ -1773,10 +1803,37 @@
     <value>Đích</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
-    <value>Giãn</value>
+    <value>Kích thước</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>Gốc</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
+    <value>Kéo giãn</value>
+  </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>Vừa</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>Lấp đầy</value>
   </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>Chế độ lát</value>
+    <value>Lát</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>Lật X</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>Lật Y</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>Lật X và Y</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>Lặp lại</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>Vật liệu trong suốt</value>

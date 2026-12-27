@@ -23,6 +23,8 @@ public partial class GradientStopsSlider : TemplatedControl
 {
     // A gradient keeps at least this many stops.
     internal const int MinimumStopCount = 2;
+    // How wide the circle of a stop is.
+    private const double StopSize = 20;
 
     private readonly CompositeDisposable _disposables = [];
     private Rectangle? _backgroundElement;
@@ -57,7 +59,7 @@ public partial class GradientStopsSlider : TemplatedControl
 
     public event EventHandler<(int Index, GradientStop Object)>? Added;
 
-    private double DragWidth => _itemsControl!.Bounds.Width - 18;
+    private double DragWidth => _itemsControl!.Bounds.Width - StopSize;
 
     // Whether a stop is being dragged; a drag a host stopped no longer counts.
     public bool IsDragging => _dragging && !_dragStopped;
@@ -97,13 +99,19 @@ public partial class GradientStopsSlider : TemplatedControl
 
         if (_backgroundElement != null)
         {
-            _backgroundElement.Fill = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
-                GradientStops = BackgroundStops ?? _backgroundStops
-            };
+            _backgroundElement.Fill = new LinearGradientBrush { GradientStops = BackgroundStops ?? _backgroundStops };
+            PlaceColors();
         }
+    }
+
+    // Each stop is on its own color: they run from the middle of a stop at the start to that of one at the end.
+    private void PlaceColors()
+    {
+        if (_itemsControl is null || _backgroundElement?.Fill is not LinearGradientBrush brush) return;
+
+        double start = _itemsControl.Bounds.X + (StopSize / 2);
+        brush.StartPoint = new RelativePoint(start, 0, RelativeUnit.Absolute);
+        brush.EndPoint = new RelativePoint(start + Math.Max(DragWidth, 0), 0, RelativeUnit.Absolute);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -422,9 +430,8 @@ public partial class GradientStopsSlider : TemplatedControl
         if (point.Properties.IsLeftButtonPressed
             && _itemsControl != null && Stops != null)
         {
-            double width = DragWidth;
-            double x = point.Position.X;
-            double offset = x / width;
+            // The middle of the new stop is where the pointer is.
+            double offset = Math.Clamp((point.Position.X - (StopSize / 2)) / DragWidth, 0, 1);
             (Color color, int index) = ResolveInsertedStop(Stops, offset);
             // Keep the color the bar shows there, or the new stop would change the gradient.
             if (BackgroundStops != null)
@@ -537,6 +544,7 @@ public partial class GradientStopsSlider : TemplatedControl
 
     private void OnItemsControlSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        PlaceColors();
         if (_itemsControl is { } && Stops != null)
         {
             foreach (GradientStop item in Stops)

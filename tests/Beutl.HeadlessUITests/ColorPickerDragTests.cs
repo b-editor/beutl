@@ -2,7 +2,6 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -161,6 +160,26 @@ public sealed class ColorPickerDragTests
     }
 
     [AvaloniaTest]
+    public void The_plane_of_the_brush_window_takes_presses_up_to_its_edges_and_the_arrow_keys()
+    {
+        var plane = new ColorPlane { HsvColor = new Avalonia.Media.HsvColor(1, 120, 0.5, 0.5) };
+        using var host = new ControlHost(plane, 200, 100);
+        int changes = 0;
+        plane.ColorChanged += (_, _) => changes++;
+        plane.Focus();
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        Assert.That((Math.Round(plane.HsvColor.S, 3), Math.Round(plane.HsvColor.V, 3), plane.HsvColor.H, changes), Is.EqualTo((0.51, 0.6, 120, 2)));
+
+        host.Window.MouseDown(new Point(100, 50), MouseButton.Left);
+        host.Window.MouseMove(new Point(500, -40), RawInputModifiers.LeftMouseButton);
+        Assert.That((plane.HsvColor.S, plane.HsvColor.V), Is.EqualTo((1d, 1d)));
+        host.Window.MouseUp(new Point(500, -40), MouseButton.Left);
+        host.Window.MouseMove(new Point(20, 20));
+        Assert.That((plane.HsvColor.S, plane.HsvColor.V, plane.HsvColor.H), Is.EqualTo((1d, 1d, 120d)));
+    }
+
+    [AvaloniaTest]
     [TestCase(DragEnd.CaptureLoss)]
     [TestCase(DragEnd.Playback)]
     [TestCase(DragEnd.Escape)]
@@ -185,13 +204,12 @@ public sealed class ColorPickerDragTests
             HeadlessTestHelpers.Render();
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render(3);
-            ColorSpectrum spectrum = window.GetVisualDescendants().OfType<ColorSpectrum>().First(s => s.IsEffectivelyVisible);
-            await WaitForColorMapAsync(spectrum);
+            ColorPlane plane = window.GetVisualDescendants().OfType<ColorPlane>().Single();
             IPointer? pointer = null;
-            spectrum.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
+            plane.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer,
                 RoutingStrategies.Tunnel, handledEventsToo: true);
-            Point At(double x, double y) => spectrum.TranslatePoint(
-                new Point(x * spectrum.Bounds.Width, y * spectrum.Bounds.Height), window)!.Value;
+            Point At(double x, double y) => plane.TranslatePoint(
+                new Point(x * plane.Bounds.Width, y * plane.Bounds.Height), window)!.Value;
 
             window.MouseMove(At(0.3, 0.3));
             window.MouseDown(At(0.3, 0.3), MouseButton.Left);

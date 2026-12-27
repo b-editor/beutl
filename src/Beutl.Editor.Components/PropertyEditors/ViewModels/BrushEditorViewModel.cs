@@ -1,6 +1,8 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Reactive;
+using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Animation;
+using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
@@ -9,6 +11,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -26,6 +29,8 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     private Action? _update;
     private readonly ReactivePropertySlim<FontManager?> _fonts = new();
     private JsonObject? _pendingChildJson;
+    private ReadOnlyReactivePropertySlim<string?>? _fieldText;
+    private ReadOnlyReactivePropertySlim<string?>? _referenceName;
 
     public BrushEditorViewModel(IPropertyAdapter<Brush?> property)
         : base(property)
@@ -37,7 +42,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         AvaloniaBrush = new ReactiveProperty<Avalonia.Media.Brush?>();
         Brush? lastBrush = null;
         bool hasLastBrush = false;
-        Value.CombineLatest(_fonts).Subscribe(pair =>
+        Value.Select(ObserveShown).Switch().CombineLatest(_fonts).Subscribe(pair =>
         {
             var (v, fonts) = pair;
             // Only DrawableBrush uses fonts/decoders; skip redundant re-evaluation when Accept supplies FontManager.
@@ -95,6 +100,14 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         (IsPresenter, CurrentTargetName) = PresenterEditorHelper.ObservePresenter<Brush>(Value, Disposables);
     }
 
+    // The brush that shows, which for a reference is the one it leads to.
+    private static IObservable<Brush?> ObserveShown(Brush? brush)
+        => brush is BrushPresenter presenter
+            ? presenter.Target.SubscribeExpressionChange()
+                .Select(_ => presenter.Target.Evaluate(CompositionContext.Default))
+                .Select(target => target is BrushPresenter ? null : target)
+            : Observable.ReturnThenNever(brush);
+
     // The playhead, again at each edit of the color that a solid brush's color follows, as the brush raises none then.
     private IObservable<MediaTime> ObservePreviewTime(Brush? brush)
     {
@@ -129,7 +142,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             .ObserveOnUIDispatcher()
             .Subscribe(pair =>
             {
-                Color? value = pair.color is { } color && FindColorAnimation(color) is { } animation
+                Color? value = pair.color is { } color && FindAnimation(color) is { } animation
                     ? AnimationOperations.GetEditingValue<Color>(animation, pair.time, FindScene(color))
                     : null;
                 if (value is { } edited) picker.Color = edited.ToAvaColor();
@@ -137,18 +150,18 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             });
     }
 
-    // What animates color, or null while it has no keyframes.
-    private static IPropertyAnimation? FindColorAnimation(IProperty<Color> color)
-        => color.GetPropertyAnimation() switch
+    // What animates property, or null while it has no keyframes.
+    private static IPropertyAnimation? FindAnimation<T>(IProperty<T> property)
+        => property.GetPropertyAnimation() switch
         {
-            IComponentAnimation<Color> components => components,
-            KeyFrameAnimation<Color> { KeyFrames.Count: > 0 } keyFrames => keyFrames,
+            IComponentAnimation<T> components => components,
+            KeyFrameAnimation<T> { KeyFrames.Count: > 0 } keyFrames => keyFrames,
             _ => null
         };
 
-    // The scene whose frames the keyframes of color go on.
-    private Scene? FindScene(IProperty<Color> color)
-        => (color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>() ?? EditingScene;
+    // The scene whose frames the keyframes of property go on.
+    private Scene? FindScene(IProperty property)
+        => (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>() ?? EditingScene;
 
     private void ShowInSwatch(Brush? brush)
     {
@@ -225,6 +238,18 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     public ReadOnlyReactivePropertySlim<string?> CurrentTargetName { get; }
 
     public ReactivePropertySlim<bool> IsExpanded { get; } = new();
+
+    // What the field says in place of a picture: that there is no brush, or which one it refers to.
+    internal IReadOnlyReactiveProperty<string?> FieldText => _fieldText ??= Value
+        .CombineLatest(ReferenceName, (value, reference) => value is null ? StatusStrings.None : value is BrushPresenter ? reference : null)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    // The brush that a reference leads to.
+    internal IReadOnlyReactiveProperty<string?> ReferenceName => _referenceName ??= CurrentTargetName
+        .Select(name => name == MessageStrings.PropertyUnset ? StatusStrings.None : name)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
 
     public IReadOnlyReactiveProperty<bool> IsFallback { get; }
 
@@ -328,10 +353,22 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     private void WriteOwnColor(IProperty<Color> color, Color value)
     {
         BeginPreview();
-        if (FindColorAnimation(color) is { } animation)
-            AnimationOperations.SetEditingValue(animation, value, CurrentTimeValue, AddedKeyFrames, Logger, FindScene(color));
+        WriteAtPlayhead(color, value, AddedKeyFrames);
+    }
+
+    // What an edit of property changes: the keyframe at the playhead, or what the keyframes make there, or its own value.
+    private T ReadAtPlayhead<T>(IProperty<T> property)
+        => FindAnimation(property) is { } animation
+            ? AnimationOperations.GetEditingValue<T>(animation, CurrentTimeValue, FindScene(property))
+            : property.Value;
+
+    // Writes where ReadAtPlayhead reads.
+    private void WriteAtPlayhead<T>(IProperty<T> property, T value, AddedKeyFrames added)
+    {
+        if (FindAnimation(property) is { } animation)
+            AnimationOperations.SetEditingValue(animation, value, CurrentTimeValue, added, Logger, FindScene(property));
         else
-            color.Value = value;
+            property.Value = value;
     }
 
     // The color the swatch edits: the brush's own, or the one at the end of its links, as the color's own row edits. Null
@@ -355,6 +392,110 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     public void ConfirmeGradientStop(int oldIndex, int newIndex)
         => GradientStopEdits.Confirm(this, (Value.Value as GradientBrush)?.GradientStops, oldIndex, newIndex);
+
+    // The other way around: what was at the start is at the end.
+    internal void FlipGradient()
+    {
+        if (Mirrors((editor, _) => ((BrushEditorViewModel)editor).FlipGradient())) return;
+        if (!IsElementEditable || Value.Value is not GradientBrush { GradientStops: { Count: > 1 } stops }) return;
+
+        foreach (GradientStop stop in stops)
+            stop.Offset.Value = 1 - stop.Offset.Value;
+        // They stay in the order of their places.
+        for (int i = 0; i < stops.Count - 1; i++)
+            stops.Move(stops.Count - 1, i);
+        Commit();
+    }
+
+    // By a quarter, at the playhead when the gradient moves.
+    internal void RotateGradient()
+    {
+        if (Mirrors((editor, _) => ((BrushEditorViewModel)editor).RotateGradient())) return;
+        if (!IsElementEditable) return;
+
+        switch (Value.Value)
+        {
+            case LinearGradientBrush linear:
+                WriteAngle(linear, ReadAngle(linear) + 90);
+                break;
+            case ConicGradientBrush conic:
+                WriteAtPlayhead(conic.Angle, (ReadAtPlayhead(conic.Angle) + 90) % 360, new AddedKeyFrames());
+                break;
+            default:
+                return;
+        }
+
+        Commit();
+    }
+
+    // The angle that the two points of a linear gradient make on what it fills, as a value that is edited like others.
+    internal IPropertyAdapter<float> CreateAngleAdapter(LinearGradientBrush brush)
+    {
+        EngineObject edited = PropertyAdapter.GetEngineProperty()?.GetOwnerObject() as EngineObject ?? brush;
+        IObservable<Unit> changes = Observable.FromEventPattern(h => edited.Edited += h, h => edited.Edited -= h)
+            .Select(_ => Unit.Default)
+            .Merge(CurrentTime.Where(_ => FindAnimation(brush.StartPoint) is not null || FindAnimation(brush.EndPoint) is not null)
+                .Select(_ => Unit.Default));
+        return new GradientAngleAdapter(() => ReadAngle(brush), value => WriteAngle(brush, value), changes);
+    }
+
+    private float ReadAngle(LinearGradientBrush brush)
+        => GradientLine.GetAngle(ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled());
+
+    private void WriteAngle(LinearGradientBrush brush, float angle)
+    {
+        (RelativePoint start, RelativePoint end) = GradientLine.Turn(
+            ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled(), angle);
+        WriteAtPlayhead(brush.StartPoint, start, new AddedKeyFrames());
+        WriteAtPlayhead(brush.EndPoint, end, new AddedKeyFrames());
+    }
+
+    // The size of the object that has the brush, or whose stroke has it. An angle needs no more than its proportions, and those
+    // of a square where nothing is known.
+    private Size MeasureFilled()
+    {
+        var owner = PropertyAdapter.GetEngineProperty()?.GetOwnerObject();
+        if (owner is Pen pen) owner = pen.HierarchicalParent as EngineObject;
+        if (owner is not Drawable drawable) return new Size(1, 1);
+
+        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(CurrentTimeValue)
+        {
+            Fonts = _fonts.Value,
+            Decoders = ExtensionGuard.FindService<DecoderRegistry>(this),
+        });
+        Size size = resource.Measure(Size.Infinity);
+        return size is { Width: > 0, Height: > 0 } && float.IsFinite(size.Width) && float.IsFinite(size.Height) ? size : new Size(1, 1);
+    }
+
+    // The fields of the window that is open for brush, which the window disposes.
+    internal BrushFieldsViewModel? CreateFields(Brush? brush)
+        => brush is null || IsDisposed || this.GetService<Beutl.Api.Services.ExtensionProvider>() is null
+            ? null
+            : new BrushFieldsViewModel(this, brush);
+
+    // Draws the file: with the image or the video that the brush has, or with one of its own.
+    internal void ChooseDrawableFile(string path, bool isVideo)
+    {
+        if (IsDisposed || Value.Value is not DrawableBrush brush || !CanReplace(brush.Drawable.Value)) return;
+
+        switch (brush.Drawable.Value)
+        {
+            case SourceImage image when !isVideo:
+                image.Source.Value = ImageSource.Open(path);
+                break;
+            case SourceVideo video when isVideo:
+                video.Source.Value = VideoSource.Open(path);
+                break;
+            default:
+                brush.Drawable.Value = isVideo
+                    ? new SourceVideo { Source = { Value = VideoSource.Open(path) } }
+                    : new SourceImage { Source = { Value = ImageSource.Open(path) } };
+                break;
+        }
+
+        CompleteElementRepair();
+        Commit();
+    }
 
     // These check the part they replace, not the whole brush: replacing the drawable while the brush's
     // transform could not be loaded leaves the element protected, so that change would not be saved.

@@ -4,15 +4,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
-using Beutl.Api.Services;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
-using Beutl.Editor;
 using Beutl.Editor.Components;
-using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -30,16 +26,11 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class EffectEditorAddTests
 {
-    private static ServiceVisitor WithExtensions(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
-
     private static TransformEditorViewModel TransformViewModel(RectShape shape, HistoryScope history)
     {
         var viewModel = new TransformEditorViewModel(
             new SimplePropertyAdapter<Transform?>((SimpleProperty<Transform?>)shape.Transform, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         return viewModel;
     }
 
@@ -47,14 +38,14 @@ public sealed class EffectEditorAddTests
     {
         var viewModel = new FilterEffectEditorViewModel(
             new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         return viewModel;
     }
 
     private static AudioEffectEditorViewModel AudioViewModel(SourceSound sound, HistoryScope history)
     {
         var viewModel = new AudioEffectEditorViewModel(new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         return viewModel;
     }
 

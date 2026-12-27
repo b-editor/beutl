@@ -33,5 +33,6 @@ public sealed partial class RadialGradientBrush : GradientBrush
     /// Gets or sets the radius of the outermost circle of the radial gradient.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Radius), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Radius { get; } = Property.CreateAnimatable(50f);
 }

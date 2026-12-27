@@ -1299,6 +1299,39 @@
   <data name="Conical" xml:space="preserve">
     <value>円錐型</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>編集</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>グラデーションを反転</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>グラデーションを90°回転</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>位置</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>単色</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>グラデーション</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>画像</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>ノイズ</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>ほかのブラシを参照</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>参照先</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>ファイルを選択</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>放射状</value>
   </data>
@@ -1328,6 +1361,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>最近使った色</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>パレット</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>画面から色を取得</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>デフォルトのパレット</value>

@@ -1250,6 +1250,39 @@
   <data name="Conical" xml:space="preserve">
     <value>Cónico</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>Invertir gradiente</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>Girar gradiente 90°</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>Pos.</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>Sólido</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>Gradiente</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>Imagen</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>Ruido</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>Hacer referencia a otro pincel</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>Referencia</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>Elegir archivo</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>Radial</value>
   </data>
@@ -1279,6 +1312,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>Colores recientes</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>Paletas</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>Tomar un color de la pantalla</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>Paleta predeterminada</value>

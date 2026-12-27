@@ -1304,6 +1304,39 @@
   <data name="Conical" xml:space="preserve">
     <value>Конический</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>Изменить</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>Обратить градиент</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>Повернуть градиент на 90°</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>Поз.</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>Градиент</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>Рисунок</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>Шум</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>Сослаться на другую кисть</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>Ссылка</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>Выбрать файл</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>Радиальный</value>
   </data>
@@ -1333,6 +1366,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>Недавние цвета</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>Палитры</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>Взять цвет с экрана</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>Палитра по умолчанию</value>

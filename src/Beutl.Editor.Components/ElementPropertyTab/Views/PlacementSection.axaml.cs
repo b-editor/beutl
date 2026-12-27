@@ -44,25 +44,8 @@ internal sealed partial class PlacementSection : UserControl
     // A group has no alignment, which must leave no gap.
     private static void ShowIcons(ContentControl place, IPropertyEditorContext? context)
     {
-        place.Content = CreateIcons(context);
+        place.Content = FieldLayout.CreateIcons(context);
         place.IsVisible = place.Content is not null;
-    }
-
-    // The choices of an editor as icons, without the box of a field.
-    private static Control? CreateIcons(IPropertyEditorContext? context)
-    {
-        if (context is null
-            || !PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? control))
-        {
-            return null;
-        }
-
-        control.DataContext = context;
-        if ((control as PropertyLinkRow)?.Editor is { } editor)
-            editor.Classes.Add("icons-only");
-        else
-            control.Classes.Add("icons-only");
-        return control;
     }
 
     private void AddClick(object? sender, RoutedEventArgs e)

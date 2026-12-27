@@ -85,7 +85,9 @@ public sealed partial class PropertyFieldPanel : Panel
         (double nameWidth, double valueWidth) = Share(availableSize.Width);
         TellNameCut(nameWidth < Children[0].DesiredSize.Width);
         Children[0].Measure(availableSize.WithWidth(nameWidth));
-        Children[^1].Measure(availableSize.WithWidth(valueWidth));
+        // One that is shown in full stays measured without a limit, or it could not tell when it needs more, as a number does that
+        // gets another digit.
+        if (valueWidth < Children[^1].DesiredSize.Width) Children[^1].Measure(availableSize.WithWidth(valueWidth));
         return new Size(start + availableSize.Width, height);
     }
 

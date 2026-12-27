@@ -1241,6 +1241,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>扩散方法</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>延伸</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>反射</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>重复</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>无</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>插值色彩空间</value>
   </data>
@@ -1422,19 +1434,25 @@
     <value>柏林噪声</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>基础频率 X</value>
+    <value>频率 X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>基础频率 Y</value>
+    <value>频率 Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>基础频率</value>
+    <value>频率</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>八度</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>噪声类型</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>湍流</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>分形</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>种子</value>
@@ -1764,7 +1782,19 @@
     <value>对齐 Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>位图插值模式</value>
+    <value>位图插值</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>高</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>源</value>
@@ -1773,10 +1803,37 @@
     <value>目标</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>原始大小</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
     <value>拉伸</value>
   </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>适应</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>填充</value>
+  </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>平铺模式</value>
+    <value>平铺</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>水平翻转</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>垂直翻转</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>双向翻转</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>重复</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>透明材质</value>

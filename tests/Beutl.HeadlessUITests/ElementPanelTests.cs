@@ -1052,10 +1052,11 @@ public sealed partial class ElementPanelTests
 
         public void Type(IProperty property, string text) => Type(Editor(property), text);
 
+        public void Type(PropertyEditorViewModel viewModel, string text) => Type(Field(viewModel), text);
+
         // Types text into a field as the user does: a click on the field, the text, and Enter.
-        public void Type(PropertyEditorViewModel viewModel, string text)
+        public void Type(PropertyEditor field, string text)
         {
-            PropertyEditor field = Field(viewModel);
             HeadlessTestHelpers.Click(field);
             TextBox box = field.GetVisualDescendants().OfType<TextBox>().First();
             Assert.That(box.IsKeyboardFocusWithin, Is.True, "A click on the field edits its value.");

@@ -1241,6 +1241,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>Yayılma yöntemi</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>Uzat</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>Yansıt</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>Tekrarla</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>Yok</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>Aradeğerleme</value>
   </data>
@@ -1422,19 +1434,25 @@
     <value>Perlin gürültüsü</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>Temel frekans X</value>
+    <value>Frekans X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>Temel frekans Y</value>
+    <value>Frekans Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>Temel frekans</value>
+    <value>Frekans</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>Oktavlar</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>Gürültü türü</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>Türbülans</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>Fraktal</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>Tohum (seed)</value>
@@ -1764,7 +1782,19 @@
     <value>Hizalama Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Bit eşlem aradeğerleme modu</value>
+    <value>Bit eşlem aradeğerlemesi</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>Varsayılan</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>Düşük</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>Orta</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>Yüksek</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>Kaynak</value>
@@ -1773,10 +1803,37 @@
     <value>Hedef</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
-    <value>Esnetme</value>
+    <value>Boyut</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>Özgün</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
+    <value>Esnet</value>
+  </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>Sığdır</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>Doldur</value>
   </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>Döşeme modu</value>
+    <value>Döşeme</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>X aynala</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>Y aynala</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>X ve Y aynala</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>Tekrarla</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>Saydam materyal</value>

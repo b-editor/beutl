@@ -24,11 +24,13 @@ public enum SimpleColorPickerInputType
     Hsv
 }
 
-[PseudoClasses(":details")]
+[PseudoClasses(":details", ":palette", ":color-menu", ":color-has-keyframes")]
 public partial class SimpleColorPicker : TemplatedControl
 {
     private readonly CompositeDisposable _disposables = [];
     private ColorSpectrum? _spectrum;
+    // In place of the spectrum, in a theme that has less height than width for it.
+    private ColorPlane? _plane;
     private ColorSpectrum? _ringSpectrum;
     private ColorPreviewer? _previewer;
     private ColorSlider? _thirdComponentSlider;
@@ -41,6 +43,9 @@ public partial class SimpleColorPicker : TemplatedControl
     private ColorComponentsEditor? _componentsBox;
     private TextBox? _hexBox;
     private TextBox? _opacityBox;
+    private ToggleButton? _paletteButton;
+    private ColorPaletteView? _paletteView;
+    private RecentColorsRow? _recentColors;
     private bool _ignoreColorChange;
     private Color2 _oldColor;
     private CancellationTokenSource? _cts;
@@ -79,6 +84,26 @@ public partial class SimpleColorPicker : TemplatedControl
     [GeneratedStyledProperty(DefaultValue = true)]
     public partial bool IsAlphaEnabled { get; set; }
 
+    // What a theme that has the color in a field puts before and after it. The one after it takes the place of the opacity.
+    [GeneratedStyledProperty]
+    internal partial object? LeadingField { get; set; }
+
+    [GeneratedStyledProperty]
+    internal partial object? TrailingField { get; set; }
+
+    // What it puts into the field of a color that is a property: behind its name and at its end, as in the fields of others.
+    [GeneratedStyledProperty]
+    internal partial object? ColorNameContent { get; set; }
+
+    [GeneratedStyledProperty]
+    internal partial object? ColorMenu { get; set; }
+
+    [GeneratedStyledProperty]
+    internal partial bool ColorHasKeyFrames { get; set; }
+
+    // The field of the color, for the menu that a host opens there.
+    internal Control? ColorField { get; private set; }
+
     // Whether a spectrum, slider or previewer is being dragged.
     public bool IsDragging => _press.IsPressed;
 
@@ -99,6 +124,9 @@ public partial class SimpleColorPicker : TemplatedControl
     // A color picked from the screen is opaque, so it keeps the picker's opacity.
     internal void SetScreenColor(Color2 value) => SetColor(value.WithAlphaf(Color.Af));
 
+    // A swatch that is not transparent keeps the picker's opacity too.
+    private void PickSwatch(Color2 value) => SetColor(value.A == 255 ? value.WithAlphaf(Color.Af) : value);
+
     private void BeginEdit() => _editOldColor ??= Color;
 
     private void ConfirmEdit()
@@ -113,6 +141,8 @@ public partial class SimpleColorPicker : TemplatedControl
     {
         return IsAlphaEnabled || color.A == 255 ? color : color.WithAlpha(255);
     }
+
+    private Control? Box => _spectrum ?? (Control?)_plane;
 
     private ColorSlider?[] GetColorSliders() => [
         _thirdComponentSlider,
@@ -136,6 +166,7 @@ public partial class SimpleColorPicker : TemplatedControl
     private void FindTemplateParts(INameScope nameScope)
     {
         _spectrum = nameScope.Find<ColorSpectrum>("Spectrum");
+        _plane = nameScope.Find<ColorPlane>("Plane");
         _ringSpectrum = nameScope.Find<ColorSpectrum>("RingSpectrum");
         _previewer = nameScope.Find<ColorPreviewer>("Previewer");
         _thirdComponentSlider = nameScope.Find<ColorSlider>("ThirdComponentSlider");
@@ -151,6 +182,10 @@ public partial class SimpleColorPicker : TemplatedControl
         _componentsBox = nameScope.Find<ColorComponentsEditor>("ColorComponentsBox");
         _hexBox = nameScope.Find<TextBox>("HexBox");
         _opacityBox = nameScope.Find<TextBox>("OpacityBox");
+        ColorField = nameScope.Find<Control>("ColorField");
+        _paletteButton = nameScope.Find<ToggleButton>("PaletteButton");
+        _paletteView = nameScope.Find<ColorPaletteView>("PaletteView");
+        _recentColors = nameScope.Find<RecentColorsRow>("RecentColors");
     }
 
     private void RegisterEvents()
@@ -160,6 +195,12 @@ public partial class SimpleColorPicker : TemplatedControl
             _spectrum.ColorChanged += OnSpectrumColorChanged;
             _press.Add(_spectrum);
             AddKeys(_spectrum);
+        }
+        if (_plane != null)
+        {
+            _plane.ColorChanged += OnSpectrumColorChanged;
+            _press.Add(_plane);
+            AddKeys(_plane);
         }
         if (_ringSpectrum != null)
         {
@@ -242,6 +283,18 @@ public partial class SimpleColorPicker : TemplatedControl
                 .Subscribe(OnToggleSpectrumShapeButtonIsCheckedChanged)
                 .DisposeWith(_disposables);
         }
+
+        _paletteView?.Connect(this, PickSwatch).DisposeWith(_disposables);
+        _recentColors?.Connect(this, PickSwatch).DisposeWith(_disposables);
+        _paletteButton?.GetObservable(ToggleButton.IsCheckedProperty)
+            .Subscribe(value => PseudoClasses.Set(":palette", value == true))
+            .DisposeWith(_disposables);
+        // The sliders and the ring take the place that the palettes have.
+        foreach (ToggleButton button in new[] { _detailsButton, _spectrumShapeButton }.OfType<ToggleButton>())
+        {
+            button.AddDisposableHandler(Button.ClickEvent, (_, _) => _paletteButton?.IsChecked = false)
+                .DisposeWith(_disposables);
+        }
     }
 
     private void OnComponentsBoxValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
@@ -304,6 +357,14 @@ public partial class SimpleColorPicker : TemplatedControl
         {
             UpdateColor(Color);
         }
+        else if (change.Property == ColorMenuProperty)
+        {
+            PseudoClasses.Set(":color-menu", ColorMenu is not null);
+        }
+        else if (change.Property == ColorHasKeyFramesProperty)
+        {
+            PseudoClasses.Set(":color-has-keyframes", ColorHasKeyFrames);
+        }
     }
 
     private async void OnDropperButtonClick(object? sender, RoutedEventArgs e)
@@ -342,7 +403,7 @@ public partial class SimpleColorPicker : TemplatedControl
     {
         PseudoClasses.Set(":details", value == true);
 
-        if (_spectrum != null && _ringSpectrum != null && _previewer != null)
+        if (Box is { } box && _ringSpectrum != null && _previewer != null)
         {
             if (value != true)
             {
@@ -350,7 +411,7 @@ public partial class SimpleColorPicker : TemplatedControl
             }
             else
             {
-                _spectrum.IsVisible = _ringSpectrum.IsVisible = false;
+                box.IsVisible = _ringSpectrum.IsVisible = false;
             }
 
             _previewer.IsVisible = value == true;
@@ -359,14 +420,14 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void OnToggleSpectrumShapeButtonIsCheckedChanged(bool? value)
     {
-        if (_spectrum != null && _ringSpectrum != null && _thirdComponentSlider != null)
+        if (Box is { } box && _ringSpectrum != null && _thirdComponentSlider != null)
         {
             _ringSpectrum.IsVisible = value == true;
-            _spectrum.IsVisible = value != true;
+            box.IsVisible = value != true;
 
             _thirdComponentSlider.ColorComponent = value == true
                 ? _ringSpectrum.ThirdComponent
-                : _spectrum.ThirdComponent;
+                : _spectrum?.ThirdComponent ?? ColorComponent.Component1;
         }
     }
 
@@ -590,6 +651,9 @@ public partial class SimpleColorPicker : TemplatedControl
             if (_spectrum != null)
                 _spectrum.HsvColor = hsv;
 
+            if (_plane != null)
+                _plane.HsvColor = hsv;
+
             if (_ringSpectrum != null)
                 _ringSpectrum.HsvColor = hsv;
 
@@ -615,7 +679,7 @@ public partial class SimpleColorPicker : TemplatedControl
                 _componentsBox.Color = color;
 
             if (_hexBox != null && !ignoreHex)
-                _hexBox.Text = color.ToHexString(false);
+                _hexBox.Text = color.ToHexString(false).ToUpperInvariant();
 
             if (_opacityBox != null && !ignoreOpacity)
                 _opacityBox.Text = color.Af.ToString("P0");
@@ -636,6 +700,11 @@ public partial class SimpleColorPicker : TemplatedControl
         {
             _spectrum.ColorChanged -= OnSpectrumColorChanged;
             _press.Remove(_spectrum);
+        }
+        if (_plane != null)
+        {
+            _plane.ColorChanged -= OnSpectrumColorChanged;
+            _press.Remove(_plane);
         }
         if (_ringSpectrum != null)
         {

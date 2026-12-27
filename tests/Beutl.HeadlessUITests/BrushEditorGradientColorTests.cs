@@ -239,10 +239,9 @@ public sealed class BrushEditorGradientColorTests
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             HeadlessTestHelpers.Render();
             BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-            ToggleButton gradientTab = presenter.GetVisualDescendants().OfType<ToggleButton>()
-                .Single(button => button.Name == "GradientBrushTabButton");
+            TabStrip kinds = presenter.GetVisualDescendants().OfType<TabStrip>().Single(tabs => tabs.Name == "KindTabs");
 
-            HeadlessTestHelpers.Click(gradientTab);
+            HeadlessTestHelpers.Click(kinds.ContainerFromIndex(2)!);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, timeout.Token);
             HeadlessTestHelpers.Render(3);
@@ -410,7 +409,7 @@ public sealed class BrushEditorGradientColorTests
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
             new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(ServiceVisitor.For(history.History));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
         var window = new Window { Content = editor, Width = 480, Height = 600 };
         try
@@ -422,7 +421,7 @@ public sealed class BrushEditorGradientColorTests
             BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
             var picker = (SimpleColorPicker)presenter.Content!;
             TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
-            TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
+            TextBox opacity = OpacityOf(picker);
             int undoCount = history.History.UndoCount;
 
             Assert.That(hex.Focus(), Is.True);
@@ -512,7 +511,8 @@ public sealed class BrushEditorGradientColorTests
         }
     }
 
-    // An opacity typed in the brush flyout is confirmed as one undo step when the focus leaves its box or the flyout closes.
+    // An opacity typed in the brush window is confirmed as one undo step when the focus leaves its box or the window closes. It is
+    // that of the brush, not of its color.
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
@@ -522,7 +522,7 @@ public sealed class BrushEditorGradientColorTests
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
             new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(ServiceVisitor.For(history.History));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new BrushEditor { DataContext = viewModel };
         var window = new Window { Content = editor, Width = 480, Height = 600 };
         try
@@ -533,12 +533,12 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             BrushEditorFlyoutPresenter presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
             var picker = (SimpleColorPicker)presenter.Content!;
-            TextBox opacity = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "OpacityBox");
+            TextBox opacity = OpacityOf(picker);
             TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
 
             Assert.That(opacity.Focus(), Is.True);
             opacity.SelectAll();
-            window.KeyTextInput("50%");
+            window.KeyTextInput("50");
             HeadlessTestHelpers.Render();
             if (closeFlyout)
             {
@@ -553,17 +553,27 @@ public sealed class BrushEditorGradientColorTests
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Color.FromArgb(128, 255, 0, 0)));
+                Assert.That(Shown(), Is.EqualTo((50f, Colors.Red)));
                 Assert.That(history.History.UndoCount, Is.EqualTo(1));
                 Assert.That(history.History.HasPendingOperations, Is.False);
             });
 
             history.History.Undo();
-            Assert.That(((SolidColorBrush)shape.Fill.Value!).Color.Value, Is.EqualTo(Colors.Red));
+            Assert.That(Shown(), Is.EqualTo((100f, Colors.Red)));
         }
         finally
         {
             window.Close();
         }
+
+        (float Opacity, Color Color) Shown()
+        {
+            var brush = (SolidColorBrush)shape.Fill.Value!;
+            return (brush.Opacity.Value, brush.Color.Value);
+        }
     }
+
+    // The box of the opacity beside a solid color, which is a field of its own.
+    private static TextBox OpacityOf(SimpleColorPicker picker)
+        => ((Control)picker.TrailingField!).GetVisualDescendants().OfType<TextBox>().Single();
 }

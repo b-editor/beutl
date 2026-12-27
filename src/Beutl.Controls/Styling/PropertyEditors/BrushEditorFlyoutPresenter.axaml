@@ -1,235 +1,206 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
-                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:ui="using:FluentAvalonia.UI.Controls"
                     x:CompileBindings="True">
     <Design.PreviewWith>
-        <Border Height="600" Padding="50">
-            <local:BrushEditorFlyoutPresenter VerticalAlignment="Center">
-                <local:SimpleColorPicker />
+        <Border Height="700" Padding="50">
+            <local:BrushEditorFlyoutPresenter VerticalAlignment="Center" Title="Fill">
+                <local:SimpleColorPicker Theme="{DynamicResource SimpleColorPickerWithFields}" />
             </local:BrushEditorFlyoutPresenter>
         </Border>
     </Design.PreviewWith>
 
-    <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Default">
-            <LinearGradientBrush x:Key="BrushEditorFlyoutGradientIcon" StartPoint="0%,50%" EndPoint="100%,50%">
-                <GradientStop Offset="0" Color="{StaticResource TextFillColorPrimary}" />
-                <GradientStop Offset="1" Color="Transparent" />
-            </LinearGradientBrush>
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-            <LinearGradientBrush x:Key="BrushEditorFlyoutGradientIcon" StartPoint="0%,50%" EndPoint="100%,50%">
-                <GradientStop Offset="0" Color="{StaticResource TextFillColorPrimary}" />
-                <GradientStop Offset="1" Color="Transparent" />
-            </LinearGradientBrush>
-        </ResourceDictionary>
-    </ResourceDictionary.ThemeDictionaries>
-
     <ControlTheme x:Key="{x:Type local:BrushEditorFlyoutPresenter}"
                   BasedOn="{StaticResource {x:Type local:DraggablePickerFlyoutPresenter}}"
                   TargetType="local:BrushEditorFlyoutPresenter">
-        <Setter Property="Width" Value="240" />
+        <!--  Its two columns of fields are as wide as those of the property panel, so that what fits there fits here.  -->
+        <Setter Property="Width" Value="380" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Padding="{DynamicResource FlyoutBorderThemePadding}"
-                        Background="{TemplateBinding Background}"
+                <Border Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                    <Grid RowDefinitions="Auto,Auto,Auto">
-                        <Grid Name="DragArea"
-                              Height="40"
-                              VerticalAlignment="Top"
-                              Background="Transparent"
-                              ColumnDefinitions="*,Auto">
-                            <WrapPanel Name="TabLayout" Margin="4,4,0,4">
-                                <ToggleButton Name="SolidBrushTabButton">
-                                    <Border Classes="icon">
-                                        <Rectangle Fill="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    </Border>
-                                </ToggleButton>
-                                <ToggleButton Name="GradientBrushTabButton">
-                                    <Border Classes="icon">
-                                        <Rectangle Fill="{DynamicResource BrushEditorFlyoutGradientIcon}" />
-                                    </Border>
-                                </ToggleButton>
-                                <ToggleButton Name="DrawableBrushTabButton">
-                                    <Border Classes="icon">
-                                        <icons:FluentIcon Icon="Image" />
-                                    </Border>
-                                </ToggleButton>
-                                <ToggleButton Name="PaletteTabButton">
-                                    <ui:FAFontIcon Glyph="&#xF0E2;" />
-                                </ToggleButton>
-                            </WrapPanel>
-
+                    <StackPanel>
+                        <DockPanel Name="DragArea"
+                                   Height="40"
+                                   Background="Transparent">
                             <Button Name="CloseButton"
-                                    Grid.Column="1"
                                     Width="32"
                                     Height="32"
-                                    Margin="4"
+                                    Margin="0,0,4,0"
                                     Padding="0"
-                                    HorizontalAlignment="Right"
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
-                                    Theme="{StaticResource TransparentButton}">
-                                <ui:FAFontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE711;" />
+                                    AutomationProperties.Name="{x:Static lang:Strings.Close}"
+                                    DockPanel.Dock="Right"
+                                    Theme="{StaticResource TransparentButton}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Close}">
+                                <icons:FluentIcon FontSize="16" Icon="Dismiss" />
                             </Button>
-                        </Grid>
+                            <Button Name="MenuButton"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Others}"
+                                    DockPanel.Dock="Right"
+                                    Flyout="{TemplateBinding Menu}"
+                                    Theme="{StaticResource TransparentButton}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Others}">
+                                <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
+                            </Button>
+                            <!--  Goes back from the details, and is their title.  -->
+                            <Button Name="BackButton"
+                                    Height="32"
+                                    Margin="4,0,0,0"
+                                    Padding="6,0,10,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalContentAlignment="Center"
+                                    IsVisible="False"
+                                    Theme="{StaticResource TransparentButton}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon VerticalAlignment="Center"
+                                                      FontSize="12"
+                                                      Icon="ChevronLeft" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Details}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Name="TitleText"
+                                       Margin="8,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Text="{TemplateBinding Title}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
 
-                        <Border Grid.Row="2"
-                                BorderBrush="{DynamicResource PickerFlyoutPresenterDivider}"
-                                BorderThickness="0,1,0,0">
+                        <StackPanel Name="MainPage"
+                                    Margin="8,0,8,8"
+                                    Spacing="8">
+                            <local:OptionalTabStrip Name="KindTabs"
+                                                    Height="32"
+                                                    Classes="segments">
+                                <TabStrip.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <local:SegmentsPanel />
+                                    </ItemsPanelTemplate>
+                                </TabStrip.ItemsPanel>
+                                <TabStripItem AutomationProperties.Name="{x:Static lang:StatusStrings.None}" ToolTip.Tip="{x:Static lang:StatusStrings.None}">
+                                    <icons:FluentIcon FontSize="16" Icon="Prohibited" />
+                                </TabStripItem>
+                                <TabStripItem Content="{x:Static lang:Strings.BrushKind_Solid}" />
+                                <TabStripItem Content="{x:Static lang:Strings.BrushKind_Gradient}" />
+                                <TabStripItem Content="{x:Static lang:Strings.BrushKind_Image}" />
+                                <TabStripItem Content="{x:Static lang:Strings.BrushKind_Noise}" />
+                            </local:OptionalTabStrip>
 
-                            <Panel Name="AcceptDismissContainer"
-                                   Height="{DynamicResource PickerAcceptDismissRegionHeight}"
-                                   IsVisible="False">
-                                <Grid ColumnDefinitions="*,*">
-                                    <Button Name="AcceptButton"
-                                            Margin="4,4,2,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="18" Icon="Checkmark" />
+                            <StackPanel Name="GradientOptions"
+                                        IsVisible="False"
+                                        Spacing="8">
+                                <DockPanel>
+                                    <Button Name="RotateButton"
+                                            Classes="gradientButton"
+                                            DockPanel.Dock="Right"
+                                            AutomationProperties.Name="{x:Static lang:Strings.Gradient_Rotate}"
+                                            ToolTip.Tip="{x:Static lang:Strings.Gradient_Rotate}">
+                                        <icons:FluentIcon Icon="ArrowRotateClockwise" />
                                     </Button>
-                                    <Button Name="DismissButton"
-                                            Grid.Column="1"
-                                            Margin="2,4,4,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                                    <Button Name="FlipButton"
+                                            Classes="gradientButton"
+                                            DockPanel.Dock="Right"
+                                            AutomationProperties.Name="{x:Static lang:Strings.Gradient_Flip}"
+                                            ToolTip.Tip="{x:Static lang:Strings.Gradient_Flip}">
+                                        <icons:FluentIcon Icon="ArrowSwap" />
                                     </Button>
-                                </Grid>
-
-                            </Panel>
-                        </Border>
-
-                        <StackPanel Grid.Row="1">
-                            <Grid Name="GradientOptions"
-                                  Margin="6,0,6,6"
-                                  IsVisible="False"
-                                  RowDefinitions="Auto,Auto">
-                                <ComboBox Name="GradientTypeBox"
-                                          Padding="6,5,0,5"
-                                          Theme="{StaticResource LiteComboBoxStyle}">
-                                    <ComboBoxItem Content="{x:Static lang:Strings.Linear}" />
-                                    <ComboBoxItem Content="{x:Static lang:Strings.Conical}" />
-                                    <ComboBoxItem Content="{x:Static lang:Strings.Radial}" />
-                                </ComboBox>
-                                <local:GradientStopsSlider Name="GradientStopsSlider"
-                                                           Grid.Row="1"
-                                                           BackgroundStops="{TemplateBinding BackgroundStops}" />
-                            </Grid>
-                            <Grid Name="DrawableOptions"
-                                  Margin="6,0,6,6"
-                                  IsVisible="False"
-                                  RowDefinitions="Auto,Auto">
-                                <Button Name="ChangeDrawableButton" Theme="{StaticResource LiteButtonStyle}">
-                                    <Grid ColumnDefinitions="*,32">
-                                        <TextBlock Padding="6,5,0,5"
-                                                   VerticalAlignment="Center"
-                                                   Text="{TemplateBinding DrawableName}" />
-
-                                        <ui:FAFontIcon Grid.Column="1"
-                                                     MinHeight="{DynamicResource ComboBoxMinHeight}"
-                                                     Margin="0,0,14,0"
-                                                     HorizontalAlignment="Right"
-                                                     VerticalAlignment="Center"
-                                                     FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                                                     FontSize="12"
-                                                     Foreground="{DynamicResource ComboBoxDropDownGlyphForeground}"
-                                                     Glyph="&#xE70D;"
-                                                     IsHitTestVisible="False" />
-                                    </Grid>
-                                </Button>
-
-                                <Button Name="EditDrawableButton"
-                                        Grid.Row="1"
-                                        Height="32"
-                                        HorizontalAlignment="Stretch"
-                                        VerticalContentAlignment="Center"
-                                        Classes="accent"
-                                        Content="{x:Static lang:Strings.EditDrawable}"
-                                        IsEnabled="{TemplateBinding CanEditDrawable}" />
-                            </Grid>
+                                    <TabStrip Name="GradientTypeTabs"
+                                              Height="32"
+                                              Classes="segments"
+                                              SelectedIndex="0">
+                                        <TabStrip.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <local:SegmentsPanel />
+                                            </ItemsPanelTemplate>
+                                        </TabStrip.ItemsPanel>
+                                        <TabStripItem Content="{x:Static lang:Strings.Linear}" />
+                                        <TabStripItem Content="{x:Static lang:Strings.Radial}" />
+                                        <TabStripItem Content="{x:Static lang:Strings.Conical}" />
+                                    </TabStrip>
+                                </DockPanel>
+                                <local:GradientStopsSlider Name="GradientStopsSlider" BackgroundStops="{TemplateBinding BackgroundStops}" />
+                            </StackPanel>
 
                             <ContentPresenter Name="ContentPresenter"
-                                              Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              IsEnabled="False" />
+                                              IsVisible="False" />
+
+                            <ContentPresenter Content="{TemplateBinding Fields}" IsVisible="{TemplateBinding Fields, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                            <Button Name="DetailsButton"
+                                    Height="32"
+                                    HorizontalContentAlignment="Right"
+                                    IsVisible="{TemplateBinding Details,
+                                                                Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Theme="{StaticResource PropertyFieldButton}">
+                                <!--  The arrow is under the icons that end the fields.  -->
+                                <StackPanel Margin="0,0,12,0"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Details}" />
+                                    <icons:FluentIcon VerticalAlignment="Center"
+                                                      FontSize="12"
+                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Icon="ChevronRight" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
 
-                        <Panel Name="PaletteContent"
-                               Grid.Row="1"
-                               MaxHeight="450"
-                               IsVisible="False">
-                            <local:ColorPaletteView Name="PaletteView" />
-                        </Panel>
-                    </Grid>
+                        <!--  The scroll bar goes beside the fields.  -->
+                        <ScrollViewer Name="DetailsPage"
+                                      MaxHeight="480"
+                                      IsVisible="False">
+                            <ContentPresenter Margin="8,0,8,8" Content="{TemplateBinding Details}" />
+                        </ScrollViewer>
+                    </StackPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^:palette /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="IsVisible" Value="False" />
+        <Style Selector="^ /template/ TabStrip.segments">
+            <Setter Property="Theme" Value="{StaticResource SegmentedTabStrip}" />
         </Style>
-        <Style Selector="^:palette /template/ Panel#PaletteContent">
+        <!--  The least room, with which five words fit side by side in most languages. They get what is left of the width as well.  -->
+        <Style Selector="^ /template/ TabStrip.segments > TabStripItem">
+            <Setter Property="Padding" Value="4,0" />
+        </Style>
+
+        <Style Selector="^ /template/ Button.gradientButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
+        </Style>
+
+        <Style Selector="^:solid /template/ ContentPresenter#ContentPresenter, ^:gradient /template/ ContentPresenter#ContentPresenter">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:gradient /template/ StackPanel#GradientOptions">
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
-        <Style Selector="^:gradient /template/ Grid#GradientOptions">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector="^:gradient /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="IsEnabled" Value="True" />
-        </Style>
-
-        <Style Selector="^:solid /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="IsEnabled" Value="True" />
-        </Style>
-
-        <Style Selector="^:drawable /template/ Grid#DrawableOptions">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector="^:drawable /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-
-        <Style Selector="^ /template/ WrapPanel#TabLayout">
-            <Style Selector="^ &gt; ToggleButton">
-                <Setter Property="Width" Value="32" />
-                <Setter Property="Height" Value="32" />
-                <Setter Property="Margin" Value="0,0,4,0" />
-                <Setter Property="Theme" Value="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}" />
-
-                <Style Selector="^ &gt; ui|FAFontIcon">
-                    <Setter Property="FontFamily" Value="{DynamicResource SymbolThemeFontFamily}" />
-                </Style>
-
-                <Style Selector="^ &gt; Border.icon">
-                    <Setter Property="Padding" Value="2" />
-                    <Setter Property="BorderThickness" Value="1" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <Setter Property="CornerRadius" Value="2" />
-
-                    <Style Selector="^ &gt; Rectangle">
-                        <Setter Property="Width" Value="12" />
-                        <Setter Property="Height" Value="12" />
-                        <Setter Property="RadiusX" Value="1" />
-                        <Setter Property="RadiusY" Value="1" />
-                    </Style>
-                    <Style Selector="^ &gt; icons|FluentIcon">
-                        <Setter Property="Width" Value="12" />
-                        <Setter Property="Height" Value="12" />
-                    </Style>
-                </Style>
+        <Style Selector="^:details-open">
+            <Style Selector="^ /template/ StackPanel#MainPage, ^ /template/ TextBlock#TitleText, ^ /template/ Button#MenuButton">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ ScrollViewer#DetailsPage, ^ /template/ Button#BackButton">
+                <Setter Property="IsVisible" Value="True" />
             </Style>
         </Style>
     </ControlTheme>

@@ -5,6 +5,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Observers;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
 using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
@@ -32,7 +33,7 @@ internal static class PropertyEditorTestHost
         Assert.That(context, Is.Not.Null);
         context!.Accept(new ServiceVisitor(
             (typeof(Beutl.Services.LibraryService), TestShell.Library),
-            (typeof(Beutl.Editor.Services.ObjectTemplateService), TestShell.Templates)));
+            (typeof(ObjectTemplateService), TestShell.Templates)));
         Assert.That(PropertyEditorHost.TryCreateControl(context!, place, out Control? control), Is.True);
         if (control is PropertyLinkRow linkRow)
         {
@@ -106,6 +107,12 @@ internal static class PropertyEditorTestHost
         public static ServiceVisitor For(HistoryManager history, Element? element = null)
             => new((typeof(HistoryManager), history), (typeof(Element), element));
 
+        // With what makes the editors of an object's properties, too.
+        public static ServiceVisitor WithExtensions(HistoryManager history) => new(
+            (typeof(HistoryManager), history),
+            (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
+            (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions));
+
         public Action<Type>? OnServiceRequested { get; init; }
 
         public object? GetService(Type type)
@@ -125,7 +132,7 @@ internal static class PropertyEditorTestHost
                 return TestShell.CreateRenderServices();
             if (type == typeof(Beutl.Services.LibraryService))
                 return TestShell.Library;
-            if (type == typeof(Beutl.Editor.Services.ObjectTemplateService))
+            if (type == typeof(ObjectTemplateService))
                 return TestShell.Templates;
             return null;
         }

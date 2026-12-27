@@ -125,7 +125,8 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
-| A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup |
+| An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
+| A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
 | A list or tab with nothing in it | `EmptyState` |
@@ -136,6 +137,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
 - The settings of an effect, or of another item in a list, open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field.
+- A popup shows what is set often. Its other settings are on a page behind, which the row **Details** at its end opens and Escape leaves first, as in the window of a brush (`BrushEditorFlyoutPresenter`).
 - A drag that changes a value by the movement of the pointer hides the pointer (`PointerLockHelper`). Before the drag, the pointer is the arrow, not the hand.
 - What has just been pressed or opened stays under the pointer.
 

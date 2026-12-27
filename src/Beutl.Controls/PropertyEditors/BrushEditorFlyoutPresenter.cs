@@ -2,36 +2,34 @@
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Beutl.Language;
 using Beutl.Reactive;
 using FluentAvalonia.UI.Media;
 
 namespace Beutl.Controls.PropertyEditors;
 
+// The window of a brush: what kind it is, its colors, then the fields of its host for what is set often. The others are on a page
+// behind these.
 public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 {
-    private readonly CompositeDisposable _disposables = [];
-    private readonly SerialDisposable _paletteConnection = new();
-    private const string Palette = ":palette";
     private const string Solid = ":solid";
     private const string Gradient = ":gradient";
-    private const string Drawable = ":drawable";
-    private ToggleButton? _solidBrushTabButton;
-    private ToggleButton? _gradientBrushTabButton;
-    private ToggleButton? _drawableBrushTabButton;
-    private ToggleButton? _paletteTabButton;
-    private Control? _paletteContent;
-    private ColorPaletteView? _paletteView;
-    private ContentPresenter? _contentPresenter;
-    private ComboBox? _gradientTypeBox;
+    private const string DetailsOpen = ":details-open";
+    private readonly CompositeDisposable _disposables = [];
+    private TabStrip? _kindTabs;
+    private TabStrip? _gradientTypeTabs;
+    private Button? _rotateButton;
+    private Button? _detailsButton;
+    private Button? _backButton;
     private GradientStopsSlider? _gradientStopsSlider;
-    private ToggleButton? _lastSelectedTab;
-    private Button? _changeDrawableTypeButton;
-    private Button? _editDrawableButton;
+    // The stop whose position is being typed or dragged in its field, as it was before.
+    private (int Index, double Offset)? _movedStop;
+    private bool _isSyncing;
 
     // ドラッグ操作中
     public event EventHandler<(int OldIndex, int NewIndex, GradientStop Object)>? GradientStopChanged;
@@ -47,11 +45,29 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
     public event EventHandler<(Color2 OldValue, Color2 NewValue)>? ColorConfirmed;
 
+    // While SolidOpacity is set, in percent.
+    public event EventHandler<double>? SolidOpacityChanged;
+
+    public event EventHandler<(double OldValue, double NewValue)>? SolidOpacityConfirmed;
+
     public event EventHandler<BrushType>? BrushTypeChanged;
 
-    public event EventHandler<Button>? ChangeDrawableClicked;
+    public event EventHandler? GradientFlipped;
 
-    public event EventHandler? EditDrawableClicked;
+    public event EventHandler? GradientRotated;
+
+    public BrushEditorFlyoutPresenter()
+    {
+        StopPosition = new NumberSliderEditor<float>
+        {
+            EditorStyle = PropertyEditorStyle.Field,
+            Header = Strings.GradientStop_Position,
+            UnitSymbol = "%",
+            [!ThemeProperty] = new DynamicResourceExtension("NumberSliderFieldEditorTheme"),
+        };
+        StopPosition.ValueChanged += OnStopPositionChanged;
+        StopPosition.ValueConfirmed += OnStopPositionConfirmed;
+    }
 
     [GeneratedStyledProperty]
     public partial Brush? Brush { get; set; }
@@ -63,90 +79,43 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     public partial GradientStops? BackgroundStops { get; set; }
 
     [GeneratedStyledProperty]
-    public partial string? DrawableName { get; set; }
+    public partial string? Title { get; set; }
 
-    [GeneratedStyledProperty(DefaultValue = false)]
-    public partial bool CanEditDrawable { get; set; }
+    // What the button in the head opens.
+    [GeneratedStyledProperty]
+    public partial FlyoutBase? Menu { get; set; }
 
-    // Whether a stop, or the color picker's spectrum, sliders or previewer, is being dragged.
-    public bool IsDragging => _gradientStopsSlider?.IsDragging == true || Content is SimpleColorPicker { IsDragging: true };
+    [GeneratedStyledProperty]
+    public partial object? Fields { get; set; }
+
+    // The page behind the first, or null for a brush without one.
+    [GeneratedStyledProperty]
+    public partial object? Details { get; set; }
+
+    [GeneratedStyledProperty]
+    public partial bool IsDetailsOpen { get; set; }
+
+    // How opaque a solid brush is, in percent, for a host that edits it apart from the color. The picker then shows it in place of
+    // the opacity of the color, which stays as it is.
+    [GeneratedStyledProperty]
+    public partial double? SolidOpacity { get; set; }
+
+    // Whether a stop, the number of its position, or the color picker's spectrum, sliders or previewer, is being dragged.
+    public bool IsDragging
+        => _gradientStopsSlider?.IsDragging == true
+           || StopPosition.ValueDragOwner is not null
+           || Content is SimpleColorPicker { IsDragging: true };
+
+    // The field for the position of the selected stop, whose host makes a drag on it one undo step.
+    internal NumberSliderEditor<float> StopPosition { get; }
+
+    private GradientStop? SelectedStop => _gradientStopsSlider?.SelectedStop;
 
     // Ends the stop or color drag in progress without confirming it, for a host that ended the gesture itself.
     public void StopDrag()
     {
         _gradientStopsSlider?.StopDrag();
         (Content as SimpleColorPicker)?.StopDrag();
-    }
-
-    public void SetColorPaletteItem(Color2 color)
-    {
-        if (Content is not SimpleColorPicker cp2)
-            return;
-
-        if (OriginalBrush == null)
-        {
-            // Without a brush, the color is confirmed as it is, for the host to make a solid brush of it in one
-            // step that one Undo takes back. A host that makes none gets a brush from the solid tab instead, as
-            // choosing that tab and then the color does.
-            _lastSelectedTab = _solidBrushTabButton;
-            ColorConfirmed?.Invoke(this, (cp2.Color, color));
-            if (OriginalBrush == null)
-            {
-                ReturnToLastTab();
-                cp2.SetColor(color);
-            }
-        }
-        else
-        {
-            cp2.SetColor(color);
-        }
-
-        ReturnToLastTab();
-    }
-
-    private void ReturnToLastTab()
-    {
-        if (_lastSelectedTab != null)
-            _lastSelectedTab.IsChecked = true;
-        if (_paletteTabButton != null)
-            _paletteTabButton.IsChecked = false;
-
-        OnTabButtonIsCheckedChanged();
-    }
-
-    private void UpdateTabCheckedState()
-    {
-        if (_solidBrushTabButton == null || _gradientBrushTabButton == null || _drawableBrushTabButton == null) return;
-
-        switch (OriginalBrush)
-        {
-            case Media.SolidColorBrush:
-                _solidBrushTabButton.IsChecked = true;
-                _gradientBrushTabButton.IsChecked = false;
-                _drawableBrushTabButton.IsChecked = false;
-                break;
-            case Media.GradientBrush:
-                _solidBrushTabButton.IsChecked = false;
-                _gradientBrushTabButton.IsChecked = true;
-                _drawableBrushTabButton.IsChecked = false;
-                break;
-            case Media.DrawableBrush:
-                _solidBrushTabButton.IsChecked = false;
-                _gradientBrushTabButton.IsChecked = false;
-                _drawableBrushTabButton.IsChecked = true;
-                break;
-            case null:
-                _solidBrushTabButton.IsChecked = false;
-                _gradientBrushTabButton.IsChecked = false;
-                _drawableBrushTabButton.IsChecked = false;
-                break;
-        }
-
-        PseudoClasses.Set(Gradient, _gradientBrushTabButton.IsChecked == true);
-        PseudoClasses.Set(Solid, _solidBrushTabButton.IsChecked == true);
-        PseudoClasses.Set(Drawable, _drawableBrushTabButton.IsChecked == true);
-
-        OnTabButtonIsCheckedChanged();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -158,12 +127,33 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         }
         else if (change.Property == OriginalBrushProperty)
         {
-            UpdateTabCheckedState();
+            // The other page is about the kind of brush it was opened for.
+            if (change.OldValue?.GetType() != change.NewValue?.GetType()) IsDetailsOpen = false;
+            ShowKind();
+        }
+        else if (change.Property == SolidOpacityProperty)
+        {
+            ShowSolidColor();
+        }
+        else if (change.Property == DetailsProperty || change.Property == IsDetailsOpenProperty)
+        {
+            ShowPage();
         }
         else if (change.Property == ContentProperty)
         {
             OnContentChanged(change);
         }
+    }
+
+    private void ShowPage()
+    {
+        bool showsDetails = IsDetailsOpen && Details is not null;
+        if (showsDetails == PseudoClasses.Contains(DetailsOpen)) return;
+
+        bool hasFocus = IsKeyboardFocusWithin;
+        PseudoClasses.Set(DetailsOpen, showsDetails);
+        // The button that was pressed is gone. Without the focus in it, the window would not get the next key, such as Escape.
+        if (hasFocus) (showsDetails ? _backButton : _detailsButton)?.Focus();
     }
 
     private void OnBrushChanged(AvaloniaPropertyChangedEventArgs change)
@@ -180,17 +170,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         if (change.NewValue is GradientBrush newGradientBrush)
         {
             newGradientBrush.PropertyChanged += OnGradientBrushPropertyChanged;
-
-            if (_gradientStopsSlider != null)
-            {
-                _gradientStopsSlider.Stops = newGradientBrush.GradientStops;
-                _gradientStopsSlider.SelectedStop = newGradientBrush.GradientStops.FirstOrDefault();
-            }
-
-            if (_gradientTypeBox != null)
-            {
-                _gradientTypeBox.SelectedIndex = GetGradientTabIndex(newGradientBrush.GetType());
-            }
+            ShowStops(newGradientBrush.GradientStops);
         }
 
         if (change.OldValue is SolidColorBrush oldSolid)
@@ -201,23 +181,33 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         if (change.NewValue is SolidColorBrush newSolid)
         {
             newSolid.PropertyChanged += OnSolidBrushPropertyChanged;
-            if (Content is SimpleColorPicker colorPicker)
-            {
-                colorPicker.Color = newSolid.Color;
-            }
+            ShowSolidColor();
         }
+    }
+
+    private void ShowStops(GradientStops? stops)
+    {
+        if (_gradientStopsSlider == null) return;
+
+        _gradientStopsSlider.Stops = stops;
+        _gradientStopsSlider.SelectedStop = stops?.FirstOrDefault();
     }
 
     // Follows the color the model gives the brush, as after Undo or a cancelled drag.
     private void OnSolidBrushPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == SolidColorBrush.ColorProperty
-            && sender is SolidColorBrush solid
-            && Content is SimpleColorPicker { IsDragging: false } colorPicker)
-        {
-            colorPicker.Color = solid.Color;
-        }
+        if (e.Property == SolidColorBrush.ColorProperty) ShowSolidColor();
     }
+
+    private void ShowSolidColor()
+    {
+        if (Brush is SolidColorBrush solid && Content is SimpleColorPicker { IsDragging: false } picker)
+            picker.Color = SolidOpacity is { } opacity ? WithAlpha(solid.Color, ToAlpha(opacity)) : solid.Color;
+    }
+
+    private static byte ToAlpha(double opacity) => (byte)Math.Round(Math.Clamp(opacity, 0, 100) * 2.55);
+
+    private static Color WithAlpha(Color color, byte alpha) => new(alpha, color.R, color.G, color.B);
 
     private void OnContentChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -231,105 +221,61 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         {
             newValue.ColorChanged += OnColorPickerColorChanged;
             newValue.ColorConfirmed += OnColorPickerColorConfirmed;
+            ShowKind();
         }
-
-        ConnectPalette();
-    }
-
-    // The palette rings the color of the solid brush or of the selected stop, which the picker shows.
-    private void ConnectPalette()
-    {
-        _paletteConnection.Disposable = Content is SimpleColorPicker picker
-            ? _paletteView?.Connect(picker, SetColorPaletteItem)
-            : null;
     }
 
     private void OnGradientBrushPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == GradientBrush.GradientStopsProperty)
-        {
-            if (e.NewValue is GradientStops newValue && _gradientStopsSlider != null)
-            {
-                _gradientStopsSlider.Stops = newValue;
-                _gradientStopsSlider.SelectedStop = newValue.FirstOrDefault();
-            }
-        }
+        if (e.Property == GradientBrush.GradientStopsProperty) ShowStops(e.NewValue as GradientStops);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         _disposables.Clear();
         base.OnApplyTemplate(e);
-        _solidBrushTabButton = e.NameScope.Find<ToggleButton>("SolidBrushTabButton");
-        _gradientBrushTabButton = e.NameScope.Find<ToggleButton>("GradientBrushTabButton");
-        _drawableBrushTabButton = e.NameScope.Find<ToggleButton>("DrawableBrushTabButton");
-        _paletteTabButton = e.NameScope.Find<ToggleButton>("PaletteTabButton");
-        _paletteContent = e.NameScope.Find<Control>("PaletteContent");
-        _paletteView = e.NameScope.Find<ColorPaletteView>("PaletteView");
-        _contentPresenter = e.NameScope.Find<ContentPresenter>("ContentPresenter");
-        _gradientTypeBox = e.NameScope.Find<ComboBox>("GradientTypeBox");
+        _kindTabs = e.NameScope.Find<TabStrip>("KindTabs");
+        _gradientTypeTabs = e.NameScope.Find<TabStrip>("GradientTypeTabs");
+        _rotateButton = e.NameScope.Find<Button>("RotateButton");
+        _detailsButton = e.NameScope.Find<Button>("DetailsButton");
+        _backButton = e.NameScope.Find<Button>("BackButton");
         _gradientStopsSlider = e.NameScope.Find<GradientStopsSlider>("GradientStopsSlider");
-        _changeDrawableTypeButton = e.NameScope.Find<Button>("ChangeDrawableButton");
-        _editDrawableButton = e.NameScope.Find<Button>("EditDrawableButton");
 
-        ConnectPalette();
-
-        foreach (ToggleButton? item in GetTabButtons())
-        {
-            item?.AddDisposableHandler(Button.ClickEvent, OnTagButtonClicked)
-                .DisposeWith(_disposables);
-        }
-
-        UpdateTabCheckedState();
-
-        if (_gradientTypeBox != null)
-        {
-            _gradientTypeBox.SelectedIndex = GetGradientTabIndex(Brush?.GetType());
-
-            _gradientTypeBox.GetObservable(SelectingItemsControl.SelectedIndexProperty)
-                .Subscribe(OnGradientTypeChanged)
-                .DisposeWith(_disposables);
-        }
+        ShowKind();
+        _kindTabs?.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnKindSelected)
+            .DisposeWith(_disposables);
+        _gradientTypeTabs?.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnGradientTypeSelected)
+            .DisposeWith(_disposables);
+        OnClick(e.NameScope.Find<Button>("FlipButton"), () => GradientFlipped?.Invoke(this, EventArgs.Empty));
+        OnClick(_rotateButton, () => GradientRotated?.Invoke(this, EventArgs.Empty));
+        OnClick(_detailsButton, () => IsDetailsOpen = true);
+        OnClick(_backButton, () => IsDetailsOpen = false);
 
         if (_gradientStopsSlider != null)
         {
             SubscribeGradientStopsSlider(_gradientStopsSlider);
         }
 
-        if (_changeDrawableTypeButton != null)
-        {
-            _changeDrawableTypeButton.AddDisposableHandler(Button.ClickEvent, (_, _) => ChangeDrawableClicked?.Invoke(this, _changeDrawableTypeButton))
-                .DisposeWith(_disposables);
-        }
-
-        if (_editDrawableButton != null)
-        {
-            _editDrawableButton.AddDisposableHandler(Button.ClickEvent, (_, _) => EditDrawableClicked?.Invoke(this, EventArgs.Empty))
-                .DisposeWith(_disposables);
-        }
-    }
-
-    private ToggleButton?[] GetTabButtons()
-    {
-        return new[]
-        {
-            _solidBrushTabButton, _gradientBrushTabButton, _drawableBrushTabButton, _paletteTabButton
-        };
+        void OnClick(Button? button, Action action)
+            => button?.AddDisposableHandler(Button.ClickEvent, (_, _) => action()).DisposeWith(_disposables);
     }
 
     private void SubscribeGradientStopsSlider(GradientStopsSlider slider)
     {
-        if (Brush is GradientBrush { GradientStops: { } stops })
-        {
-            slider.Stops = stops;
-            slider.SelectedStop = stops.FirstOrDefault();
-        }
+        if (Brush is GradientBrush { GradientStops: { } stops }) ShowStops(stops);
 
-        slider.GetObservable(GradientStopsSlider.SelectedStopProperty)
+        IObservable<GradientStop?> selected = slider.GetObservable(GradientStopsSlider.SelectedStopProperty);
+        selected
             // The preview's color can arrive after the stop is selected.
             .Select(stop => stop?.GetObservable(GradientStop.ColorProperty) ?? Observable.Empty<Color>())
             .Switch()
             .Subscribe(OnSelectedStopColorChanged)
+            .DisposeWith(_disposables);
+        selected
+            .Do(_ => _movedStop = null)
+            .Select(stop => stop?.GetObservable(GradientStop.OffsetProperty) ?? Observable.Empty<double>())
+            .Switch()
+            .Subscribe(offset => StopPosition.Value = (float)(offset * 100))
             .DisposeWith(_disposables);
 
         Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))
@@ -349,186 +295,186 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             .DisposeWith(_disposables);
     }
 
-    private static int GetGradientTabIndex(Type? type)
+    // The place of brush among the kinds, or -1 for one that is not offered there, such as one of an extension.
+    private static int KindOf(Media.Brush? brush) => brush switch
     {
-        if (type == typeof(LinearGradientBrush))
+        null => 0,
+        Media.SolidColorBrush => 1,
+        Media.GradientBrush => 2,
+        Media.DrawableBrush => 3,
+        Media.PerlinNoiseBrush => 4,
+        _ => -1,
+    };
+
+    private static int GradientTypeOf(Media.Brush? brush) => brush switch
+    {
+        Media.LinearGradientBrush => 0,
+        Media.RadialGradientBrush => 1,
+        Media.ConicGradientBrush => 2,
+        _ => -1,
+    };
+
+    private void ShowKind()
+    {
+        int kind = KindOf(OriginalBrush);
+        int gradientType = GradientTypeOf(OriginalBrush);
+        PseudoClasses.Set(Solid, kind == 1);
+        PseudoClasses.Set(Gradient, kind == 2);
+        if (Content is SimpleColorPicker picker)
         {
-            return 0;
+            picker.LeadingField = kind == 2 ? StopPosition : null;
+            picker.Classes.Set("tall", kind == 1);
         }
-        else if (type == typeof(ConicGradientBrush))
+
+        // One color around the center looks the same however it is turned.
+        _rotateButton?.IsEnabled = gradientType != 1;
+        if (_kindTabs is null || _gradientTypeTabs is null) return;
+
+        _isSyncing = true;
+        try
         {
-            return 1;
+            _kindTabs.SelectedIndex = kind;
+            // Another kind keeps the type for the next gradient.
+            if (gradientType >= 0) _gradientTypeTabs.SelectedIndex = gradientType;
         }
-        else if (type == typeof(RadialGradientBrush))
+        finally
         {
-            return 2;
-        }
-        else
-        {
-            return 0;
+            _isSyncing = false;
         }
     }
 
-    private static Type? GetGradientType(int index)
+    private void OnKindSelected(object? sender, SelectionChangedEventArgs e)
     {
-        return index switch
+        if (_isSyncing || _kindTabs is null || _kindTabs.SelectedIndex == KindOf(OriginalBrush)) return;
+
+        switch (_kindTabs.SelectedIndex)
         {
-            0 => typeof(LinearGradientBrush),
-            1 => typeof(ConicGradientBrush),
-            2 => typeof(RadialGradientBrush),
-            _ => null
-        };
-    }
-
-    private static BrushType? GetGradientBrushType(int index)
-    {
-        return index switch
-        {
-            0 => BrushType.LinearGradientBrush,
-            1 => BrushType.ConicGradientBrush,
-            2 => BrushType.RadialGradientBrush,
-            _ => null
-        };
-    }
-
-    private void OnTagButtonClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ToggleButton self)
-        {
-            foreach (ToggleButton? item in GetTabButtons())
-            {
-                if (item != self && item != null)
-                {
-                    if (item.IsChecked == true)
-                    {
-                        _lastSelectedTab = item;
-                    }
-
-                    item.IsChecked = false;
-                }
-            }
-
-            OnTabButtonIsCheckedChanged();
+            case 0:
+                Ask(BrushType.Null);
+                break;
+            case 1:
+                Ask(BrushType.SolidColorBrush);
+                break;
+            case 2:
+                Ask(SelectedGradientType());
+                break;
+            case 3:
+                Ask(BrushType.DrawableBrush);
+                break;
+            case 4:
+                Ask(BrushType.PerlinNoiseBrush);
+                break;
         }
     }
 
-    private void OnGradientTypeChanged(int obj)
+    private void OnGradientTypeSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (_gradientBrushTabButton?.IsChecked == true)
+        if (!_isSyncing && OriginalBrush is Media.GradientBrush && _gradientTypeTabs?.SelectedIndex != GradientTypeOf(OriginalBrush))
+            Ask(SelectedGradientType());
+    }
+
+    private BrushType SelectedGradientType() => _gradientTypeTabs?.SelectedIndex switch
+    {
+        1 => BrushType.RadialGradientBrush,
+        2 => BrushType.ConicGradientBrush,
+        _ => BrushType.LinearGradientBrush,
+    };
+
+    // A host that turns it down keeps its brush, which the tabs then show again.
+    private void Ask(BrushType type)
+    {
+        BrushTypeChanged?.Invoke(this, type);
+        ShowKind();
+    }
+
+    private void OnStopPositionChanged(object? sender, PropertyEditorValueChangedEventArgs e)
+    {
+        if (e is not PropertyEditorValueChangedEventArgs<float> { NewValue: var value }
+            || SelectedStop is not { } stop
+            || _gradientStopsSlider?.Stops is not { } stops)
         {
-            MakeGradientBrush();
+            return;
         }
+
+        int index = stops.IndexOf(stop);
+        if (index < 0) return;
+
+        _movedStop ??= (index, stop.Offset);
+        stop.Offset = Math.Clamp(value, 0, 100) / 100;
+        int place = stops.Index().Count(other => other.Item != stop
+            && (other.Item.Offset < stop.Offset || (other.Item.Offset == stop.Offset && other.Index < index)));
+        GradientStopChanged?.Invoke(this, (index, place, stop));
+    }
+
+    private void OnStopPositionConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
+    {
+        if (_movedStop is not { } start || SelectedStop is not { } stop || _gradientStopsSlider?.Stops is not { } stops) return;
+
+        _movedStop = null;
+        GradientStopConfirmed?.Invoke(this, (start.Index, stops.IndexOf(stop), stop, new(start.Offset, stop.Color)));
     }
 
     private void OnColorPickerColorConfirmed(SimpleColorPicker sender, (Color2 OldValue, Color2 NewValue) args)
     {
-        if (_gradientStopsSlider?.SelectedStop is { } stop && _gradientStopsSlider.Stops != null)
+        if (SelectedStop is { } stop && _gradientStopsSlider?.Stops is { } stops)
         {
             stop.Color = args.NewValue;
-            int index = _gradientStopsSlider.Stops.IndexOf(stop);
+            int index = stops.IndexOf(stop);
             GradientStopConfirmed?.Invoke(this, (index, index, stop, new(stop.Offset, args.OldValue)));
         }
-        else if (Brush is SolidColorBrush)
+        else if (Brush is SolidColorBrush solid)
         {
-            ColorConfirmed?.Invoke(this, args);
+            if (SolidOpacity is null)
+            {
+                ColorConfirmed?.Invoke(this, args);
+                return;
+            }
+
+            if (args.OldValue.A != args.NewValue.A)
+                SolidOpacityConfirmed?.Invoke(this, (ToPercent(args.OldValue), ToPercent(args.NewValue)));
+            (Color2 oldColor, Color2 newColor) = (OwnColor(args.OldValue, solid), OwnColor(args.NewValue, solid));
+            if (oldColor != newColor) ColorConfirmed?.Invoke(this, (oldColor, newColor));
         }
     }
 
     private void OnColorPickerColorChanged(SimpleColorPicker sender, (Color2 OldValue, Color2 NewValue) args)
     {
-        if (_gradientStopsSlider?.SelectedStop is { } stop && _gradientStopsSlider.Stops != null)
+        if (SelectedStop is { } stop && _gradientStopsSlider?.Stops is { } stops)
         {
             if (stop.Color != (Color)args.NewValue)
             {
                 stop.Color = args.NewValue;
-                int index = _gradientStopsSlider.Stops!.IndexOf(stop);
+                int index = stops.IndexOf(stop);
                 GradientStopChanged?.Invoke(this, (index, index, stop));
             }
         }
         // Showing the brush's own color, as on opening or when following the playhead, is not an edit.
-        else if (Brush is SolidColorBrush solid && solid.Color != (Color)args.NewValue)
+        else if (Brush is SolidColorBrush solid)
         {
-            solid.Color = args.NewValue;
-            ColorChanged?.Invoke(this, args);
+            if (SolidOpacity is { } opacity && ToAlpha(opacity) != args.NewValue.A)
+                SolidOpacityChanged?.Invoke(this, ToPercent(args.NewValue));
+            Color2 color = OwnColor(args.NewValue, solid);
+            if (solid.Color != (Color)color)
+            {
+                Color2 oldColor = OwnColor(args.OldValue, solid);
+                solid.Color = color;
+                ColorChanged?.Invoke(this, (oldColor, color));
+            }
         }
     }
+
+    // What of the picker's color belongs to the brush's own.
+    private Color2 OwnColor(Color2 picked, SolidColorBrush solid) => SolidOpacity is null ? picked : picked.WithAlpha(solid.Color.A);
+
+    private static double ToPercent(Color2 color) => Math.Round(color.Af * 100);
 
     private void OnSelectedStopColorChanged(Color color)
     {
         if (Content is SimpleColorPicker { IsDragging: false } colorPicker
-            && _gradientBrushTabButton?.IsChecked == true
+            && OriginalBrush is Media.GradientBrush
             && (Color)colorPicker.Color != color)
         {
             colorPicker.Color = color;
-        }
-    }
-
-    private void OnTabButtonIsCheckedChanged()
-    {
-        if (_paletteTabButton != null && _solidBrushTabButton != null && _gradientBrushTabButton != null &&
-            _drawableBrushTabButton != null)
-        {
-            if (_paletteTabButton.IsChecked == true
-                && _paletteContent != null
-                && _contentPresenter != null)
-            {
-                _paletteContent.MaxHeight = _contentPresenter.Bounds.Height;
-            }
-
-            PseudoClasses.Set(Palette, _paletteTabButton.IsChecked == true);
-            PseudoClasses.Set(Gradient, _gradientBrushTabButton.IsChecked == true);
-            PseudoClasses.Set(Solid, _solidBrushTabButton.IsChecked == true);
-            PseudoClasses.Set(Drawable, _drawableBrushTabButton.IsChecked == true);
-            if (_gradientBrushTabButton.IsChecked == true)
-            {
-                MakeGradientBrush();
-            }
-            else if (_solidBrushTabButton.IsChecked == true)
-            {
-                MakeSolidColorBrush();
-            }
-            else if (_paletteTabButton.IsChecked == true)
-            {
-            }
-            else if (_drawableBrushTabButton.IsChecked == true)
-            {
-                MakeDrawableBrush();
-            }
-            else
-            {
-                BrushTypeChanged?.Invoke(this, BrushType.Null);
-            }
-        }
-    }
-
-    private void MakeGradientBrush()
-    {
-        if (_gradientTypeBox != null)
-        {
-            if (GetGradientType(_gradientTypeBox.SelectedIndex) != Brush?.GetType())
-            {
-                BrushType? brushType = GetGradientBrushType(_gradientTypeBox.SelectedIndex);
-                if (brushType.HasValue)
-                {
-                    BrushTypeChanged?.Invoke(this, brushType.Value);
-                }
-            }
-        }
-    }
-
-    private void MakeSolidColorBrush()
-    {
-        if (Brush is not SolidColorBrush)
-        {
-            BrushTypeChanged?.Invoke(this, BrushType.SolidColorBrush);
-        }
-    }
-
-    private void MakeDrawableBrush()
-    {
-        if (OriginalBrush is not Media.DrawableBrush)
-        {
-            BrushTypeChanged?.Invoke(this, BrushType.DrawableBrush);
         }
     }
 }

@@ -1304,6 +1304,39 @@
   <data name="Conical" xml:space="preserve">
     <value>Konik</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>Düzenle</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>Gradyanı ters çevir</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>Gradyanı 90° döndür</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>Yer</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>Düz</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>Gradyan</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>Görsel</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>Gürültü</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>Başka bir fırçaya başvur</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>Başvuru</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>Dosya seç</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>Dairesel</value>
   </data>
@@ -1333,6 +1366,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>Son renkler</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>Paletler</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>Ekrandan renk al</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>Varsayılan palet</value>

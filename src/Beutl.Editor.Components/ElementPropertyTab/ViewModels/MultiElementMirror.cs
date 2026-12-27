@@ -314,7 +314,8 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                     return null;
                 }
 
-                adapters.Add(PropertyAdapterFactory.CreateAdapter(targetProperty, targetOwner));
+                IPropertyAdapter adapter = PropertyAdapterFactory.CreateAdapter(targetProperty, targetOwner);
+                adapters.Add(source is IAdapterForOthers special ? special.CreateFor(targetOwner, adapter) : adapter);
                 targetAnimation ??= targetProperty.GetPropertyAnimation() as IKeyFrameAnimation;
             }
 
