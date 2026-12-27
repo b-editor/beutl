@@ -341,18 +341,38 @@ public sealed partial class TimelineGroupTests
     {
         using TimelineTestHost host = await CreateAsync();
         Find(host, "group").IsLocked.Value = true;
-        await HeadlessTestHelpers.WaitUntilAsync(() => View(host, "second").border.Opacity < 0.601);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Veil("second") > 0.399);
 
         Assert.Multiple(() =>
         {
             foreach (string name in new[] { "group", "first", "second" })
-                Assert.That(View(host, name).border.Opacity, Is.EqualTo(0.6).Within(0.001), name);
-            Assert.That(View(host, "other").border.Opacity, Is.EqualTo(1));
+                Assert.That(Veil(name), Is.EqualTo(0.4).Within(0.001), name);
+            Assert.That(Veil("other"), Is.Zero);
             Assert.That(Box(host).Opacity, Is.EqualTo(0.6));
             Assert.That(Part<Control>(View(host, "group"), "lockIcon").IsVisible, Is.True);
             Assert.That(Part<Control>(View(host, "first"), "lockIcon").IsVisible, Is.False);
             Assert.That(host.Model.GetViewModelFor(Find(host, "first"))!.IsEditable.Value, Is.False);
         });
+
+        double Veil(string name) => Part<Border>(View(host, name), "veil").Opacity;
+    }
+
+    // Without the group, what is in it is still drawn, only not as a group.
+    [AvaloniaTest]
+    public async Task A_group_on_a_layer_that_is_off_dims_without_its_content()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        host.Model.EditorContext.GetRequiredService<ILayerAttributeService>().SetVideoMuted(host.Scene, 1, true);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Veil("group") > 0.619);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Box(host).Opacity, Is.EqualTo(0.38));
+            foreach (string name in new[] { "first", "second", "other" })
+                Assert.That(Veil(name), Is.Zero, name);
+        });
+
+        double Veil(string name) => Part<Border>(View(host, name), "veil").Opacity;
     }
 
     [AvaloniaTest]

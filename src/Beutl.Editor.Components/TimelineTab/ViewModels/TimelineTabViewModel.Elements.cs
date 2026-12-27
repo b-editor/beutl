@@ -83,6 +83,25 @@ public sealed partial class TimelineTabViewModel
             LayerRowHeight.Value);
     }
 
+    // Whether the element has pictures or a waveform that show once it is wide enough for them.
+    internal bool ShowsMedia(Element element)
+    {
+        IListProperty<EngineObject> objects = element.Objects;
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (objects[i] is IThumbnailsProvider) return !IsThumbnailsDisabled(element);
+        }
+
+        return false;
+    }
+
+    // An element's own choice is kept only where it differs from the default: in ThumbnailsDisabledElements while
+    // thumbnails are shown by default, and in ThumbnailsEnabledElements while they are not.
+    internal bool IsThumbnailsDisabled(Element element)
+        => ShowsThumbnailsByDefault.Value
+            ? ThumbnailsDisabledElements.Contains(element.Id.Value)
+            : !ThumbnailsEnabledElements.Contains(element.Id.Value);
+
     // Looping over this tolerates a view model being created along the way.
     private ElementViewModel[] RealizedElementsSnapshot() => [.. _elementsByModel.Values];
 

@@ -49,7 +49,8 @@ public static class AccentResolution
         return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? Colors.Black : Colors.White;
     }
 
-    private static double RelativeLuminance(Color color) =>
+    // The relative luminance of WCAG, from 0 for black to 1 for white.
+    internal static double RelativeLuminance(Color color) =>
         (0.2126 * Linearize(color.R)) + (0.7152 * Linearize(color.G)) + (0.0722 * Linearize(color.B));
 
     private static double Linearize(byte channel)

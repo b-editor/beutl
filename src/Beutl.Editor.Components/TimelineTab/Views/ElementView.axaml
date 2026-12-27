@@ -41,20 +41,17 @@
             Width="{Binding Width.Value}"
             Margin="{Binding BorderMargin.Value}"
             HorizontalAlignment="Left"
-            Background="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
             BorderThickness="1"
             ClipToBounds="True"
             CornerRadius="{DynamicResource TimelineElementCornerRadius}"
             Classes.elm-disabled="{Binding !IsEnabled.Value}"
+            Classes.elm-left-out="{Binding IsLeftOut.Value}"
             Classes.elm-locked="{Binding !IsEditable.Value}"
             Classes.group="{Binding IsGroup.Value}"
+            Classes.no-tag="{Binding IsTooNarrowForTag.Value}"
+            Classes.on-media="{Binding IsOnMedia.Value}"
             Classes.selected="{Binding IsSelected.Value}"
             ToolTip.Tip="{Binding ClipToolTip.Value}">
-        <Border.Transitions>
-            <Transitions>
-                <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
-            </Transitions>
-        </Border.Transitions>
         <Border.Styles>
             <Style Selector="ToolTip">
                 <Setter Property="ContentTemplate">
@@ -63,26 +60,47 @@
                     </DataTemplate>
                 </Setter>
             </Style>
-            <Style Selector="Border#border:pressed">
-                <Setter Property="Opacity" Value="0.8" />
+            <Style Selector="Border#border">
+                <Setter Property="Background" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
             </Style>
-            <Style Selector="Border#border.elm-disabled">
+            <!--  Behind pictures or a waveform the element is dark, with a tint of its color; see mediaTint.  -->
+            <Style Selector="Border#border.on-media">
+                <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+            </Style>
+            <Style Selector="Border#veil">
+                <Setter Property="Opacity" Value="0" />
+            </Style>
+            <Style Selector="Border#border:pressed Border#veil">
+                <Setter Property="Opacity" Value="0.2" />
+            </Style>
+            <Style Selector="Border#border.elm-disabled Border#veil">
                 <Setter Property="Opacity" Value="0.5" />
             </Style>
-            <Style Selector="Border#border.elm-disabled:pressed">
+            <Style Selector="Border#border.elm-disabled:pressed Border#veil">
+                <Setter Property="Opacity" Value="0.6" />
+            </Style>
+            <Style Selector="Border#border.elm-locked Border#veil">
                 <Setter Property="Opacity" Value="0.4" />
             </Style>
-            <Style Selector="Border#border.elm-locked">
-                <Setter Property="Opacity" Value="0.6" />
+            <!--  Nothing of it is rendered, as its layer is off or other layers are soloed.  -->
+            <Style Selector="Border#border.elm-left-out Border#veil">
+                <Setter Property="Opacity" Value="0.62" />
             </Style>
             <Style Selector="Border#border.group">
                 <Setter Property="CornerRadius" Value="5" />
+            </Style>
+            <Style Selector="Border#border.group Border#selectionRing">
+                <Setter Property="CornerRadius" Value="4" />
             </Style>
             <Style Selector="Border#border.selected">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlForeground}" />
             </Style>
             <Style Selector="Border#border:not(.selected)">
                 <Setter Property="BorderBrush" Value="{Binding RestBorderColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
+            </Style>
+            <!--  Without the tag, only the border has the element's color.  -->
+            <Style Selector="Border#border.no-tag:not(.selected)">
+                <Setter Property="BorderBrush" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
             </Style>
         </Border.Styles>
         <Border.ContextFlyout>
@@ -302,12 +320,20 @@
                 <Style Selector="Panel#layers.tail > :is(Control)">
                     <Setter Property="IsVisible" Value="False" />
                 </Style>
+                <Style Selector="Panel#layers.tail > Border#veil">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
             </Panel.Styles>
             <!--  One pixel tighter than TimelineElementCornerRadius, so it sits flush inside the element's stroke.  -->
             <Border x:Name="mediaClip"
                     ClipToBounds="True"
                     CornerRadius="3">
                 <Panel>
+                    <Border x:Name="mediaTint"
+                            Background="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
+                            IsVisible="{Binding IsOnMedia.Value}"
+                            Opacity="0.24" />
+
                     <v:ThumbnailStripControl x:Name="thumbnailStrip"
                                              HorizontalAlignment="Stretch"
                                              VerticalAlignment="Stretch"
@@ -324,8 +350,7 @@
                                        ContentOffsetX="{Binding ThumbnailContentOffsetX.Value}"
                                        ContentWidth="{Binding ThumbnailContentWidth.Value}"
                                        IsPreviewActive="{Binding IsThumbnailPreviewActive.Value}"
-                                       IsVisible="{Binding IsThumbnailsKindAudio.Value}"
-                                       WaveformBrush="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
+                                       IsVisible="{Binding IsThumbnailsKindAudio.Value}" />
                 </Panel>
             </Border>
             <v:TimeOutsideHatching x:Name="timeOutsideHatching"
@@ -376,171 +401,215 @@
                         Background="Transparent"
                         Cursor="SizeWestEast" />
             </Panel>
-            <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers. It spans the
-                  border too, so a time maps to the same x as on the clip and a key at its end is not cut off.  -->
+            <v:ElementNameHost x:Name="nameHost"
+                               IsStretched="{Binding #textBox.IsVisible}"
+                               TagBrush="{Binding NameTagBrush.Value}">
+                <Panel>
+                    <!-- The status glyphs own columns and leave pointer input to the clip. -->
+                    <Grid x:Name="content"
+                          Height="21"
+                          Margin="{Binding ContentMargin.Value}"
+                          Classes.folded="{Binding IsFolded.Value}"
+                          Classes.on-media="{Binding IsOnMedia.Value}"
+                          ClipToBounds="True"
+                          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+                        <Grid.Styles>
+                            <Style Selector="Grid#content">
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                            </Style>
+                            <Style Selector="Grid#content.folded">
+                                <Setter Property="VerticalAlignment" Value="Top" />
+                            </Style>
+                            <Style Selector="Grid#content.on-media">
+                                <Setter Property="VerticalAlignment" Value="Top" />
+                            </Style>
+                        </Grid.Styles>
+                        <StackPanel x:Name="followIndicator"
+                                    Grid.Column="0"
+                                    Margin="6,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsVisible="{Binding FollowIndicator.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Orientation="Horizontal"
+                                    Spacing="3"
+                                    ToolTip.Tip="{Binding FollowIndicator.Value.Tooltip}">
+                            <icons:FluentIcon VerticalAlignment="Center"
+                                              FontSize="12"
+                                              Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                              IsVisible="{Binding FollowIndicator.Value.IsMarker, FallbackValue=False}"
+                                              Icon="Flag" />
+                            <TextBlock x:Name="followIndicatorLabel"
+                                       MaxWidth="88"
+                                       VerticalAlignment="Center"
+                                       FontSize="11"
+                                       Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                       Text="{Binding FollowIndicator.Value.Label}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <icons:FluentIcon x:Name="lockIcon"
+                                          Grid.Column="1"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding IsLockedItself.Value}"
+                                          Icon="LockClosed" />
+                        <icons:FluentIcon x:Name="recoveryIcon"
+                                          Grid.Column="2"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding IsRecoveryProtected.Value}"
+                                          Icon="Warning" />
+                        <icons:FluentIcon x:Name="undisplayableDataIcon"
+                                          Grid.Column="3"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="13"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding UndisplayableDataToolTip.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                          Icon="DocumentError" />
+                        <icons:FluentIcon x:Name="flowInputWarningIcon"
+                                          Grid.Column="4"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="14"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding ShowsFlowInputWarning.Value}"
+                                          Icon="Warning"
+                                          IconVariant="Filled" />
+                        <TextBlock x:Name="matteIndicator"
+                                   Grid.Column="5"
+                                   Margin="6,0,0,1"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                   IsHitTestVisible="False"
+                                   Text="{Binding MatteIndicator.Value}"
+                                   IsVisible="{Binding MatteIndicator.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <icons:FluentIcon x:Name="groupIcon"
+                                          Grid.Column="6"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="14"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding GroupIcon.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                          Icon="{Binding GroupIcon.Value, TargetNullValue=Group}" />
+                        <Border x:Name="namePlate"
+                                Grid.Column="7"
+                                Margin="2,0,0,1"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Classes.on-hatching="{Binding IsNameOnHatching.Value}"
+                                Classes.on-media="{Binding IsOnMedia.Value}"
+                                CornerRadius="3"
+                                IsHitTestVisible="False">
+                            <Border.Styles>
+                                <Style Selector="Border#namePlate">
+                                    <Setter Property="Padding" Value="4,0" />
+                                </Style>
+                                <!--  As far from the end of the tag as from its start.  -->
+                                <Style Selector="Border#namePlate.on-media">
+                                    <Setter Property="Padding" Value="4,0,8,0" />
+                                </Style>
+                                <Style Selector="Border#namePlate.on-hatching">
+                                    <Setter Property="Background" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
+                                </Style>
+                            </Border.Styles>
+                            <TextBlock x:Name="textBlock"
+                                       VerticalAlignment="Center"
+                                       ClipToBounds="True"
+                                       Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                       Text="{Binding Name.Value}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <TextBox x:Name="textBox"
+                                 Grid.Column="7"
+                                 Height="21"
+                                 MinHeight="0"
+                                 HorizontalAlignment="Stretch"
+                                 VerticalAlignment="Center"
+                                 IsEnabled="{Binding IsEditable.Value}"
+                                 IsVisible="False"
+                                 Text="{Binding Name.Value, UpdateSourceTrigger=LostFocus}"
+                                 Theme="{StaticResource ElementNameTextBoxTheme}" />
+                    </Grid>
+
+                    <Button x:Name="foldButton"
+                            Width="20"
+                            Height="19"
+                            Margin="{Binding Timeline.FoldButtonMargin.Value}"
+                            Padding="0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            AutomationProperties.Name="{x:Static lang:Strings.Group_Fold}"
+                            Background="#38000000"
+                            BorderThickness="0"
+                            Classes.folded="{Binding IsFolded.Value}"
+                            Click="FoldClick"
+                            CornerRadius="4"
+                            Focusable="False"
+                            IsVisible="{Binding IsGroup.Value}">
+                        <Button.Styles>
+                            <Style Selector="Button#foldButton">
+                                <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Fold}" />
+                            </Style>
+                            <Style Selector="Button#foldButton.folded">
+                                <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Unfold}" />
+                            </Style>
+                            <Style Selector="Button#foldButton icons|FluentIcon">
+                                <Setter Property="Icon" Value="ChevronDown" />
+                            </Style>
+                            <Style Selector="Button#foldButton.folded icons|FluentIcon">
+                                <Setter Property="Icon" Value="ChevronRight" />
+                            </Style>
+                        </Button.Styles>
+                        <icons:FluentIcon FontSize="12" Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
+                    </Button>
+                </Panel>
+            </v:ElementNameHost>
+
+            <!--  With the border, two pixels around a selected element.  -->
+            <Border x:Name="selectionRing"
+                    BorderBrush="{DynamicResource TextControlForeground}"
+                    BorderThickness="1"
+                    IsHitTestVisible="False"
+                    IsVisible="{Binding IsSelected.Value}">
+                <Border.Styles>
+                    <Style Selector="Border#selectionRing">
+                        <Setter Property="CornerRadius" Value="3" />
+                    </Style>
+                </Border.Styles>
+            </Border>
+
+            <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers, over a tag
+                  that has the whole height. It spans the border too, so a time maps to the same x as on the clip and a key at its
+                  end is not cut off.  -->
             <v:ElementKeyFrameMarks x:Name="keyFrameMarks"
                                     Height="9"
                                     Margin="{Binding KeyFrameMarksMargin.Value}"
                                     VerticalAlignment="Bottom"
-                                    Fill="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                    Classes.on-media="{Binding IsOnMedia.Value}"
                                     Scale="{Binding Timeline.Scale^}"
-                                    Stroke="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                    Times="{Binding KeyFrameMarkTimes.Value}" />
-            <!-- The status glyphs own columns and leave pointer input to the clip. -->
-            <Grid x:Name="content"
-                  Height="21"
-                  Margin="{Binding ContentMargin.Value}"
-                  Classes.folded="{Binding IsFolded.Value}"
-                  ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
-                <Grid.Styles>
-                    <Style Selector="Grid#content">
-                        <Setter Property="VerticalAlignment" Value="Center" />
+                                    Times="{Binding KeyFrameMarkTimes.Value}">
+                <v:ElementKeyFrameMarks.Styles>
+                    <Style Selector="v|ElementKeyFrameMarks">
+                        <Setter Property="Fill" Value="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
+                        <Setter Property="Stroke" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
                     </Style>
-                    <Style Selector="Grid#content.folded">
-                        <Setter Property="VerticalAlignment" Value="Top" />
+                    <Style Selector="v|ElementKeyFrameMarks.on-media">
+                        <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <Setter Property="Stroke" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
                     </Style>
-                </Grid.Styles>
-                <StackPanel x:Name="followIndicator"
-                            Grid.Column="0"
-                            Margin="6,0,0,0"
-                            VerticalAlignment="Center"
-                            Background="Transparent"
-                            IsVisible="{Binding FollowIndicator.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Orientation="Horizontal"
-                            Spacing="3"
-                            ToolTip.Tip="{Binding FollowIndicator.Value.Tooltip}">
-                    <icons:FluentIcon VerticalAlignment="Center"
-                                      FontSize="12"
-                                      Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                      IsVisible="{Binding FollowIndicator.Value.IsMarker, FallbackValue=False}"
-                                      Icon="Flag" />
-                    <TextBlock x:Name="followIndicatorLabel"
-                               MaxWidth="88"
-                               VerticalAlignment="Center"
-                               FontSize="11"
-                               Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                               Text="{Binding FollowIndicator.Value.Label}"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <icons:FluentIcon x:Name="lockIcon"
-                                  Grid.Column="1"
-                                  Margin="6,0,0,0"
-                                  VerticalAlignment="Center"
-                                  FontSize="12"
-                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                  IsHitTestVisible="False"
-                                  IsVisible="{Binding IsLockedItself.Value}"
-                                  Icon="LockClosed" />
-                <icons:FluentIcon x:Name="recoveryIcon"
-                                  Grid.Column="2"
-                                  Margin="6,0,0,0"
-                                  VerticalAlignment="Center"
-                                  FontSize="12"
-                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                  IsHitTestVisible="False"
-                                  IsVisible="{Binding IsRecoveryProtected.Value}"
-                                  Icon="Warning" />
-                <icons:FluentIcon x:Name="undisplayableDataIcon"
-                                  Grid.Column="3"
-                                  Margin="6,0,0,0"
-                                  VerticalAlignment="Center"
-                                  FontSize="13"
-                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                  IsHitTestVisible="False"
-                                  IsVisible="{Binding UndisplayableDataToolTip.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                  Icon="DocumentError" />
-                <icons:FluentIcon x:Name="flowInputWarningIcon"
-                                  Grid.Column="4"
-                                  Margin="6,0,0,0"
-                                  VerticalAlignment="Center"
-                                  FontSize="14"
-                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                  IsHitTestVisible="False"
-                                  IsVisible="{Binding ShowsFlowInputWarning.Value}"
-                                  Icon="Warning"
-                                  IconVariant="Filled" />
-                <TextBlock x:Name="matteIndicator"
-                           Grid.Column="5"
-                           Margin="6,0,0,1"
-                           VerticalAlignment="Center"
-                           Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                           IsHitTestVisible="False"
-                           Text="{Binding MatteIndicator.Value}"
-                           IsVisible="{Binding MatteIndicator.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <icons:FluentIcon x:Name="groupIcon"
-                                  Grid.Column="6"
-                                  Margin="6,0,0,0"
-                                  VerticalAlignment="Center"
-                                  FontSize="14"
-                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                  IsHitTestVisible="False"
-                                  IsVisible="{Binding GroupIcon.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                  Icon="{Binding GroupIcon.Value, TargetNullValue=Group}" />
-                <Border x:Name="namePlate"
-                        Grid.Column="7"
-                        Margin="2,0,0,1"
-                        Padding="4,0"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        Classes.on-hatching="{Binding IsNameOnHatching.Value}"
-                        CornerRadius="3"
-                        IsHitTestVisible="False">
-                    <Border.Styles>
-                        <Style Selector="Border#namePlate.on-hatching">
-                            <Setter Property="Background" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
-                        </Style>
-                    </Border.Styles>
-                    <TextBlock x:Name="textBlock"
-                               VerticalAlignment="Center"
-                               ClipToBounds="True"
-                               Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                               Text="{Binding Name.Value}" />
-                </Border>
-                <TextBox x:Name="textBox"
-                         Grid.Column="7"
-                         Height="21"
-                         MinHeight="0"
-                         HorizontalAlignment="Stretch"
-                         VerticalAlignment="Center"
-                         IsEnabled="{Binding IsEditable.Value}"
-                         IsVisible="False"
-                         Text="{Binding Name.Value, UpdateSourceTrigger=LostFocus}"
-                         Theme="{StaticResource ElementNameTextBoxTheme}" />
-            </Grid>
-
-            <Button x:Name="foldButton"
-                    Width="20"
-                    Height="19"
-                    Margin="{Binding Timeline.FoldButtonMargin.Value}"
-                    Padding="0"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    AutomationProperties.Name="{x:Static lang:Strings.Group_Fold}"
-                    Background="#38000000"
-                    BorderThickness="0"
-                    Classes.folded="{Binding IsFolded.Value}"
-                    Click="FoldClick"
-                    CornerRadius="4"
-                    Focusable="False"
-                    IsVisible="{Binding IsGroup.Value}">
-                <Button.Styles>
-                    <Style Selector="Button#foldButton">
-                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Fold}" />
-                    </Style>
-                    <Style Selector="Button#foldButton.folded">
-                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Unfold}" />
-                    </Style>
-                    <Style Selector="Button#foldButton icons|FluentIcon">
-                        <Setter Property="Icon" Value="ChevronDown" />
-                    </Style>
-                    <Style Selector="Button#foldButton.folded icons|FluentIcon">
-                        <Setter Property="Icon" Value="ChevronRight" />
-                    </Style>
-                </Button.Styles>
-                <icons:FluentIcon FontSize="12" Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
-            </Button>
+                </v:ElementKeyFrameMarks.Styles>
+            </v:ElementKeyFrameMarks>
 
             <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
                   time maps to the same x as on the clip. Only the pins take the pointer.  -->
@@ -561,6 +630,20 @@
                     CornerRadius="4"
                     IsVisible="{Binding ShowProxyIndicator.Value}"
                     ToolTip.Tip="{Binding ProxyIndicatorTooltip.Value}" />
+
+            <!--  The ground of the timeline over a pressed, disabled or locked element, and over one that is not rendered.
+                  An opacity would go to each thing in the element and not to the picture they make, so that a waveform
+                  would show through the name on it.  -->
+            <Border x:Name="veil"
+                    Margin="-1"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    IsHitTestVisible="False">
+                <Border.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
+                    </Transitions>
+                </Border.Transitions>
+            </Border>
         </Panel>
     </Border>
 

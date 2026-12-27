@@ -94,8 +94,8 @@ public sealed class PickerFlyoutLayoutTests
         host.Scene.Markers.Add(marker);
         host.Model.Options.Value = host.Model.Options.Value with { Scale = 2, Offset = new System.Numerics.Vector2(75, 0) };
         HeadlessTestHelpers.Render();
-        // 0.8 seconds at scale 2 is 240 px; scrolling leaves it at 165 px in the ruler.
-        Point point = host.Ruler.TranslatePoint(new Point(165, 8), host.Window)!.Value;
+        // 0.8 seconds at scale 2 is 240 px; scrolling leaves it at 165 px in the ruler, whose lower part has the markers.
+        Point point = host.Ruler.TranslatePoint(new Point(165, 26), host.Window)!.Value;
         host.Window.MouseMove(point);
         host.Window.MouseDown(point, MouseButton.Left);
         host.Window.MouseUp(point, MouseButton.Left);

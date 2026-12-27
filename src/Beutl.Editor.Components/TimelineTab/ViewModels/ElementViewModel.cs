@@ -242,6 +242,19 @@ public sealed partial class ElementViewModel : IDisposable
         IsThumbnailsKindVideo = ThumbnailsKind.Select(k => k == Engine.ThumbnailsKind.Video)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
+        // One that is too narrow for its pictures has the same ground, as it has among the others while the pointer is elsewhere.
+        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, (kind, isTail, width, isDisabled) => !isTail
+                && (kind != Engine.ThumbnailsKind.None
+                    || (width < MinimumThumbnailWidth && !isDisabled && FindThumbnailsProvider() is not null)))
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        IsTooNarrowForTag = IsOnMedia.CombineLatest(Width, (onMedia, width) => onMedia && width < MinimumTagWidth)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        NameTagBrush = IsOnMedia.CombineLatest(Color, (onMedia, color) => onMedia ? new ImmutableSolidColorBrush(color) : null)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        IsLeftOut.AddTo(_disposables);
 
         _proxyStore = Timeline.EditorContext.GetService<IProxyStore>();
         _proxyJobQueue = Timeline.EditorContext.GetService<IProxyJobQueue>();
@@ -402,6 +415,18 @@ public sealed partial class ElementViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<bool> IsThumbnailsKindVideo { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsThumbnailsKindAudio { get; }
+
+    // Whether the element shows pictures or a waveform, on a dark ground with its name on a tag. Beside a folded group only
+    // the color of the element is left.
+    internal ReadOnlyReactivePropertySlim<bool> IsOnMedia { get; }
+
+    internal ReadOnlyReactivePropertySlim<bool> IsTooNarrowForTag { get; }
+
+    internal ReadOnlyReactivePropertySlim<ImmutableSolidColorBrush?> NameTagBrush { get; }
+
+    // Whether nothing of the element is rendered because its layer is off or others are soloed. The view sets it for the
+    // elements it shows.
+    internal ReactivePropertySlim<bool> IsLeftOut { get; } = new();
 
     public ReactivePropertySlim<bool> IsThumbnailsDisabled { get; } = new();
 

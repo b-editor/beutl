@@ -23,6 +23,9 @@ public sealed partial class ElementViewModel
 {
     // Media detail requires at least this much horizontal space.
     internal const double MinimumThumbnailWidth = 25;
+
+    // From here on the tag over the media has room for more of the name than an ellipsis.
+    internal const double MinimumTagWidth = 64;
     private const int MaxWaveformSamplesPerChunk = 4096;
     private bool _timelineViewAttached;
     private int _thumbnailLayoutVersion;
@@ -230,25 +233,12 @@ public sealed partial class ElementViewModel
         OnAnimationMarksViewAttached(attached);
     }
 
-    private bool ShowThumbnailsByDefault
-        => Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.ShowTimelineThumbnailsByDefault.Value;
-
-    // A clip's own choice is kept only where it differs from the default: in ThumbnailsDisabledElements
-    // while thumbnails are shown by default, and in ThumbnailsEnabledElements while they are not.
-    private bool ComputeIsThumbnailsDisabled()
-    {
-        Guid id = Model.Id.Value;
-        return ShowThumbnailsByDefault
-            ? Timeline.ThumbnailsDisabledElements.Contains(id)
-            : !Timeline.ThumbnailsEnabledElements.Contains(id);
-    }
-
     // Set while the value follows the lists or the default, so only a user's change is written back to them.
     private bool _refreshingThumbnailsDisabled;
 
     internal void RefreshIsThumbnailsDisabled()
     {
-        bool isDisabled = ComputeIsThumbnailsDisabled();
+        bool isDisabled = Timeline.IsThumbnailsDisabled(Model);
         if (IsThumbnailsDisabled.Value != isDisabled)
         {
             _refreshingThumbnailsDisabled = true;
@@ -277,7 +267,7 @@ public sealed partial class ElementViewModel
 
     private void InitializeThumbnails()
     {
-        IsThumbnailsDisabled.Value = ComputeIsThumbnailsDisabled();
+        IsThumbnailsDisabled.Value = Timeline.IsThumbnailsDisabled(Model);
 
         IsThumbnailsDisabled.Skip(1)
             .Subscribe(isDisabled =>
@@ -287,7 +277,7 @@ public sealed partial class ElementViewModel
                     // The newer choice replaces one made under the other default, so a later flip cannot revive it.
                     // The current default's list goes first: each change refreshes this value, which must already agree.
                     Guid id = Model.Id.Value;
-                    if (ShowThumbnailsByDefault)
+                    if (Timeline.ShowsThumbnailsByDefault.Value)
                     {
                         SetMembership(Timeline.ThumbnailsDisabledElements, id, isDisabled);
                         Timeline.ThumbnailsEnabledElements.Remove(id);

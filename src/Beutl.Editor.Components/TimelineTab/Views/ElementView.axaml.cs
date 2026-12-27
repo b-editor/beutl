@@ -81,6 +81,7 @@ public sealed partial class ElementView : UserControl
         }
         InitializeMarkerStrip();
         InitializeFolding();
+        InitializeName();
         this.SubscribeDataContextChange<ElementViewModel>(OnDataContextAttached, OnDataContextDetached);
     }
 
@@ -379,6 +380,7 @@ public sealed partial class ElementView : UserControl
     private void OnDataContextDetached(ElementViewModel obj)
     {
         _timeline?.ClearDragReadout(this);
+        nameHost.ShowsWholeName = false;
         obj.AnimationRequested = (_, _) => Task.CompletedTask;
         obj.RenameRequested = () => { };
         obj.GetClickedTime = null;
@@ -490,6 +492,7 @@ public sealed partial class ElementView : UserControl
     {
         base.OnAttachedToLogicalTree(e);
         _timeline = this.FindLogicalAncestorOfType<TimelineTabView>();
+        FollowScrolling(_timeline?.ContentScroll);
 
         BehaviorCollection behaviors = Interaction.GetBehaviors(this);
         behaviors.Clear();
@@ -502,6 +505,7 @@ public sealed partial class ElementView : UserControl
     {
         base.OnDetachedFromLogicalTree(e);
         _timeline?.ClearDragReadout(this);
+        FollowScrolling(null);
         _timeline = null;
         BehaviorCollection behaviors = Interaction.GetBehaviors(this);
         behaviors.Clear();
@@ -514,6 +518,7 @@ public sealed partial class ElementView : UserControl
         Point point = e.GetPosition(this);
         float scale = ViewModel.Timeline.Options.Value.Scale;
         _pointerPosition = point.X.PixelToTime(scale);
+        UpdateHoveredName(e);
     }
 
     private void EnableElementClick(object? sender, RoutedEventArgs e)
