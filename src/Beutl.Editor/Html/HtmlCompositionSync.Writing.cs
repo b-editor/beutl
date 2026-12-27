@@ -377,7 +377,7 @@ internal sealed partial class HtmlCompositionSync
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
                     // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(edit, clip, element, sound, follows);
+                    edit = EditVideoMedia(placement, edit, clip, element, sound, follows);
                 }
                 else
                 {
@@ -411,7 +411,7 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    private HtmlClipEdit EditVideoMedia(Placement placement, HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
     {
         SourceVideo? video = _scene.IsElementLocked(picture) ? null : picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         // A sound taking over a deleted picture represents the clip itself, even on a locked layer.
@@ -421,13 +421,23 @@ internal sealed partial class HtmlCompositionSync
         double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
-        double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
-        double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
+        // Unlocking does not reconcile the element. Values still at its last reading are not edits.
+        ClipRaw? oldPicture = placement.Deferred.GetValueOrDefault(picture.Id.Value)?.Raw;
+        ClipRaw? oldSound = soundElement is null ? null : placement.Deferred.GetValueOrDefault(soundElement.Id.Value)?.Raw;
+        double start = ChooseChanged(fileStart,
+            Changed(video?.OffsetPosition.Value.ToSeconds(), oldPicture, HtmlMediaDefaults.Start(oldPicture?.MediaStart)),
+            Changed(sound?.OffsetPosition.Value.ToSeconds(), oldSound, HtmlMediaDefaults.Start(oldSound?.MediaStart)));
+        double rate = ChooseChanged(fileRate,
+            Changed(video?.Speed.Value / 100d, oldPicture, HtmlMediaDefaults.Rate(oldPicture?.PlaybackRate)),
+            Changed(sound?.Speed.Value / 100d, oldSound, HtmlMediaDefaults.Rate(oldSound?.PlaybackRate)));
         edit = edit with { MediaStart = start, PlaybackRate = rate };
-        if (sound is not null)
+        if (Changed(sound?.Gain.Value / 100d, oldSound, HtmlMediaDefaults.Volume(oldSound?.Volume)) is { } volume)
         {
-            edit = edit with { Volume = sound.Gain.Value / 100d };
+            edit = edit with { Volume = volume };
         }
+
+        static double? Changed(double? value, ClipRaw? previous, double baseline)
+            => previous.HasValue && value is { } current && Math.Abs(current - baseline) <= Tolerance ? null : value;
 
         follows.Add(new MediaFollow(clip.Id, picture, start, rate));
         if (soundElement is not null && soundElement != picture)

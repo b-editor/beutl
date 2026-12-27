@@ -5050,6 +5050,41 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((OffsetOf(picture), video.Speed.Value), Is.EqualTo((3d, 150f)));
     }
 
+    [Test]
+    public void Unlocked_partner_keeps_saved_media_before_reconciliation([Values] bool lockPicture)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element locked = lockPicture ? picture : sound;
+        locked.IsLocked.Value = true;
+        if (lockPicture)
+        {
+            SetOffset(sound, 3);
+            sound.Objects.OfType<SourceSound>().Single().Speed.Value = 150;
+            sync.Flush();
+        }
+        else
+        {
+            File.WriteAllText(_media, MediaComposition.Replace("data-media-start=\"1\" data-volume=\"0.5\"",
+                "data-media-start=\"3\" data-playback-rate=\"1.5\" data-volume=\"0.25\""));
+        }
+
+        sync.Reconcile(_media);
+        Assert.That(OffsetOf(locked), Is.EqualTo(1));
+        HtmlClipInfo ReadDemo() => HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        HtmlClipInfo before = ReadDemo();
+        locked.IsLocked.Value = false;
+        if (lockPicture)
+            sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        else
+            picture.Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+
+        sync.Flush();
+        HtmlClipInfo after = ReadDemo();
+        Assert.That((after.MediaStart, after.PlaybackRate, after.Volume),
+            Is.EqualTo((before.MediaStart, lockPicture ? before.PlaybackRate : 2, lockPicture ? 0.2 : before.Volume)));
+    }
+
     private static IEnumerable<TestCaseData> LockedVideoCases()
     {
         foreach (bool layer in new[] { false, true })
