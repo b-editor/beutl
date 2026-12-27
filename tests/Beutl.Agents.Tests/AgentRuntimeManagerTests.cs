@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Globalization;
 using Beutl.Agents;
 using Beutl.RuntimeComponents;
 
@@ -22,11 +23,15 @@ public sealed class AgentRuntimeManagerTests
             await RunTurnAsync(runtime, project, thread.Id, codex, "discard this earlier instruction", []);
             await runtime.ClearContextAsync(project, thread.Id);
             var turn = await RunTurnAsync(runtime, project, thread.Id, codex, "Keep the title in the safe area", []);
+            MediaTime start = MediaTime.FromFrames(1, new Rational(30000, 1001));
+            MediaTime end = MediaTime.FromFrames(10, new Rational(30, 1));
+            var range = new AgentReviewNote(Guid.NewGuid(), start.ToSeconds(), EndSeconds: end.ToSeconds());
             // The notes that went along with a message are told with it.
-            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 2", Notes:
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 3", Notes:
             [
                 new(Guid.NewGuid(), 2.4, "Too close to the edge", Region: new(12.5, 8, 300, 40), Elements: [new("id", "Title")]),
-                new(Guid.NewGuid(), 4, EndSeconds: 6.5)
+                new(Guid.NewGuid(), 4, EndSeconds: 6.5, Elements: []),
+                range
             ]));
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
                 "The updated title stays in the safe area.\n" + new string('a', 2_000)));
@@ -49,7 +54,11 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(bridge.LastOpen.ExternalSessionId, Is.Null);
                 Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "user", "assistant" }));
                 Assert.That(handoff[0].Text, Is.EqualTo("Keep the title in the safe area"));
-                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 2\n- 2.4 s at 12.5, 8, 300 x 40 (Title id): Too close to the edge\n- 4-6.5 s"));
+                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 3\n- 2.4 s at 12.5, 8, 300 x 40 (Title id): Too close to the edge\n- 4-6.5 s\n- " + range.Describe()));
+                string[] times = handoff[1].Text.Split('\n')[^1][2..^2].Split('-');
+                Assert.That(times[1], Is.EqualTo("0.3333333333333333"));
+                Assert.That(times.Select(time => MediaTime.FromSeconds(double.Parse(time, CultureInfo.InvariantCulture))),
+                    Is.EqualTo(new[] { start, end }));
                 Assert.That(handoff[2].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
                 Assert.That(handoff[2].Text, Has.Length.EqualTo(2_000));
             });

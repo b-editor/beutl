@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Linq;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -14,6 +15,7 @@ using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
+using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
@@ -23,6 +25,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Point = Avalonia.Point;
 using Vector = Avalonia.Vector;
 
@@ -32,6 +35,39 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class AgentReviewNotesTests
 {
+    [Test]
+    public void ReviewNotesKeepTheExactFrameAtAnElementBoundary()
+    {
+        var scene = new Scene();
+        using var session = new AgentReviewSession(Mock.Of<IEditorContext>(editor => editor.Object == scene));
+        Rational[] rates = [new(30, 1), new(24, 1), new(25, 1), new(50, 1), new(60, 1), new(120, 1),
+            new(24000, 1001), new(30000, 1001), new(60000, 1001)];
+        foreach (Rational rate in rates)
+            foreach (MediaTime offset in new[] { MediaTime.Zero, MediaTime.FromSeconds(1), MediaTime.FromFrames(7, rate), MediaTime.FromSeconds(3600) })
+                foreach (int frame in new[] { 10, 0, 1, 2, 11, 29, 30, 59, 60, 100, 1000 })
+                {
+                    scene.Start.Value = offset;
+                    MediaTime start = offset + MediaTime.FromFrames(frame, rate);
+                    MediaTime end = offset + MediaTime.FromFrames(frame + 1, rate);
+                    var previous = new Element { Start = { Value = start - (end - start) }, Length = { Value = end - start } };
+                    var current = new Element { Start = { Value = start }, Length = { Value = end - start } };
+                    string context = $"rate={rate}, sceneStart={offset}, frame={frame}";
+                    foreach (MediaTime? last in new MediaTime?[] { null, end })
+                    {
+                        var note = session.Create(start, last);
+                        string json = JsonSerializer.Serialize(note, AgentTimelineJson.Options);
+                        var saved = JsonSerializer.Deserialize<AgentReviewNote>(json, AgentTimelineJson.Options)!;
+                        MediaTime recovered = offset + MediaTime.FromSeconds(saved.StartSeconds);
+                        Assert.That(current.Range.Contains(recovered), Is.True, context);
+                        Assert.That(previous.Range.Contains(recovered), Is.False, context);
+                        Assert.That(recovered, Is.EqualTo(start), context);
+                        Assert.That(session.TimeOf(saved, saved.StartSeconds), Is.EqualTo(start), context);
+                        if (last.HasValue)
+                            Assert.That(session.TimeOf(saved, saved.EndSeconds!.Value), Is.EqualTo(end), context);
+                    }
+                }
+    }
+
     [AvaloniaTest]
     public async Task MarksOnThePreviewAndTheRulerWaitInTheComposerAndGoAlongWithTheMessage()
     {
@@ -98,7 +134,8 @@ public sealed class AgentReviewNotesTests
         Assert.Multiple(() =>
         {
             Assert.That(notes.Select(note => (note.StartSeconds, note.EndSeconds)),
-                Is.EqualTo(new (double, double?)[] { (2.4, null), (2.4, null), (2.4, null), (0.333, 1.333) }), "Times count from the scene's start.");
+                Is.EqualTo(new (double, double?)[] { (2.4, null), (2.4, null), (2.4, null),
+                    (MediaTime.FromFrames(10, new(30, 1)).ToSeconds(), MediaTime.FromFrames(40, new(30, 1)).ToSeconds()) }), "Times count from the scene's start.");
             Assert.That(notes.Select(note => (note.SceneId, note.SceneName)), Is.All.EqualTo((ui.Scene.Id.Value.ToString("D"), "Teaser")));
             Assert.That(notes.Take(2).Select(note => note.Region), Is.EqualTo(new[] { new AgentNoteRegion(20, 20, 260, 40), new(400, 150, 200, 200) })
                 .Using<AgentNoteRegion>((a, b) => Near(a, b)), "A click takes the whole element.");
