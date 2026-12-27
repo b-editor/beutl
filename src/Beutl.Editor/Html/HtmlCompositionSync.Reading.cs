@@ -415,7 +415,7 @@ internal sealed partial class HtmlCompositionSync
             // What was done to a copy of an element is the copy's own: it does not keep the element that follows the file from being read.
             Dictionary<string, DirtyKinds> dirty = touched.Length == 0
                 ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
-                : FoldDirty(touched, FindFollowingElements(plan, tied), FindPrimaries(plan.Composition, tied));
+                : FoldDirty(touched, FindFollowingElements(plan, tied), FindPrimaries(plan, tied));
             // What an element that takes a clip over has of its own does, as it is still to be written.
             AddTakeovers(placement, plan, tied, dirty);
 

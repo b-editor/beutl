@@ -5086,6 +5086,29 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Locked_sound_without_a_reading_keeps_the_playback_rate_of_the_picture()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        Element picture = At("demo");
+        Element sound = At("demo (audio)");
+        sound.IsLocked.Value = true;
+        picture.Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+        _sync!.Flush();
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-playback-rate=\"2\""));
+
+        sound.IsLocked.Value = false;
+        SetOffset(picture, 3);
+        _sync.Flush();
+
+        HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        Assert.That(clip.PlaybackRate, Is.EqualTo(2d));
+    }
+
+    [Test]
     public void Unlocked_partner_can_restore_prior_media_after_noop_flush(
         [Values] bool lockPicture,
         [Values("offset", "speed")] string property,
@@ -7200,6 +7223,27 @@ public sealed class HtmlCompositionSyncTests
         sync.Reconcile(_media);
 
         Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((2d, 4d)));
+    }
+
+    [Test]
+    public void A_locked_image_left_of_a_video_does_not_discard_the_new_videos_move()
+    {
+        const string Image = """<img id="demo" src="a.png" data-start="0" data-duration="4" data-track-index="1">""";
+        HtmlCompositionSync sync = PlaceMediaWith(Edit(MediaComposition, DemoVideo, Image));
+        Element image = At("demo");
+        image.IsLocked.Value = true;
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Element video = _scene.Children.Single(e => e.Objects.OfType<SourceVideo>().Any());
+        video.Start.Value = MediaTime.FromSeconds(3);
+        File.WriteAllText(_media, Edit(MediaComposition, "data-duration=\"10\"", "data-duration=\"11\""));
+        sync.Reconcile(_media);
+
+        Assert.That(video.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)), "the move is kept");
+        sync.Flush();
+        HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        Assert.That(clip.Start, Is.EqualTo(3d));
+        Assert.That(image.Start.Value, Is.EqualTo(MediaTime.Zero));
     }
 
     // A sound has a layer of its own: the clip goes on having the lane that its picture had.

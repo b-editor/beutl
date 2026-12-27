@@ -215,7 +215,7 @@ internal sealed partial class HtmlCompositionSync
 
         CopyVariables(written.Following, written.Variables);
         // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
-        bool deferredMedia = ApplyMediaFollows(placement, written.Follows);
+        bool deferredMedia = ApplyMediaFollows(placement, written.Follows, written.Plan);
 
         lock (_gate)
         {
@@ -276,7 +276,7 @@ internal sealed partial class HtmlCompositionSync
         HashSet<Element> following = FindFollowingElements(plan, tied);
         // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
-        var primaries = FindPrimaries(plan.Composition, tied);
+        var primaries = FindPrimaries(plan, tied);
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following, primaries);
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
 
@@ -464,7 +464,7 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private bool ApplyMediaFollows(Placement placement, List<MediaFollow> follows)
+    private bool ApplyMediaFollows(Placement placement, List<MediaFollow> follows, HtmlCompositionPlan plan)
     {
         if (follows.Count == 0)
         {
@@ -480,11 +480,12 @@ internal sealed partial class HtmlCompositionSync
             {
                 if (_scene.IsElementLocked(follow.Element))
                 {
-                    // Keep the element's last reading before UpdateRaw advances the shared clip.
+                    // Keep the element's last reading before UpdateRaw advances the shared clip. Where nothing was read yet, the
+                    // text before this write is the file's state that the element last had.
                     lock (_gate)
                     {
                         deferredChanged |= placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(
-                            placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw) ? raw : null, placement.Defaults));
+                            RawFor(placement, plan, follow.ClipId), placement.Defaults));
                         placement.HasSkippedEdits = true;
                     }
 
@@ -516,6 +517,19 @@ internal sealed partial class HtmlCompositionSync
         }
 
         return deferredChanged;
+    }
+
+    // What the file held of the clip before the write: what was last read of it, or what the text before the write says where nothing was read yet.
+    private static ClipRaw? RawFor(Placement placement, HtmlCompositionPlan plan, string clipId)
+    {
+        if (placement.Raw.TryGetValue(clipId, out ClipRaw raw))
+        {
+            return raw;
+        }
+
+        return plan.Elements.FirstOrDefault(item => item.ClipId == clipId && item.Role == HtmlElementRole.Clip) is { } item
+            ? ToRaw(item)
+            : null;
     }
 
     // Updates or clears the deferred media baseline once an unlocked element takes the shared values,
@@ -561,18 +575,15 @@ internal sealed partial class HtmlCompositionSync
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.
     private static Dictionary<string, HtmlCompositionElements.TiedElement> FindPrimaries(
-        HtmlComposition composition, List<HtmlCompositionElements.TiedElement> tied)
+        HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
     {
         var primaries = new Dictionary<string, HtmlCompositionElements.TiedElement>(StringComparer.Ordinal);
-        foreach (HtmlClipInfo clip in composition.Clips)
+        foreach ((HtmlPlannedElement item, HtmlCompositionElements.TiedElement? match) in MatchTied(plan, tied))
         {
-            HtmlCompositionElements.TiedElement? match = tied
-                .Where(t => t.ClipId == clip.Id && t.Content != HtmlElementContent.Page)
-                .OrderBy(t => t.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio ? 1 : 0)
-                .FirstOrDefault();
-            if (match is not null && (match.Content != HtmlElementContent.Sound || clip.Kind == HtmlClipKind.Audio || clip.HasAudio))
+            // A clip comes before its sound in the plan, so the picture wins and the sound stands for the clip only when it has no picture.
+            if (item.Role != HtmlElementRole.Page && match is not null)
             {
-                primaries[clip.Id] = match;
+                primaries.TryAdd(item.ClipId, match);
             }
         }
 

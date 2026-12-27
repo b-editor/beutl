@@ -299,16 +299,26 @@ internal sealed partial class HtmlCompositionSync
     private static IEnumerable<(HtmlPlannedElement Item, Element? Element)> Match(
         HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
     {
+        foreach ((HtmlPlannedElement item, HtmlCompositionElements.TiedElement? match) in MatchTied(plan, tied))
+        {
+            yield return (item, match?.Element);
+        }
+    }
+
+    // What the file asks for, with the tied element that each clip has that fits it, or null where it has none.
+    private static IEnumerable<(HtmlPlannedElement Item, HtmlCompositionElements.TiedElement? Match)> MatchTied(
+        HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
+    {
         var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
         foreach (HtmlPlannedElement item in plan.Elements)
         {
-            Element? element = FindMatch(tied, item, matched)?.Element;
-            if (element is not null)
+            HtmlCompositionElements.TiedElement? match = FindMatch(tied, item, matched);
+            if (match is not null)
             {
-                matched.Add(element);
+                matched.Add(match.Element);
             }
 
-            yield return (item, element);
+            yield return (item, match);
         }
     }
 }
