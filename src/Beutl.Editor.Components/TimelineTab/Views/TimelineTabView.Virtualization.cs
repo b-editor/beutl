@@ -320,10 +320,11 @@ public sealed partial class TimelineTabView
 
             if (used == _unrealizedClips.Count) _unrealizedClips.Add(new UnrealizedClip());
             UnrealizedClip clip = _unrealizedClips[used++];
-            (IBrush fill, IPen border) = GetClipPaints(element.AccentColor.Value, ViewModel.ShowsMedia(element));
+            bool showsMedia = ViewModel.ShowsMedia(element);
             double opacity = CompactElementLayer.ClipOpacity(
                 !scene.IsElementLocked(element), element.IsEnabled.Value, layers.ShouldSkip(element));
-            clip.Update(element, bounds, fill, border, opacity, ViewModel.GetFlowInputWarning(element) is not null);
+            clip.Update(element, bounds, showsMedia, GetClipPaints(element.AccentColor.Value, showsMedia), opacity,
+                ViewModel.GetFlowInputWarning(element) is not null);
             _viewportClips.Add(clip);
         }
 
@@ -385,18 +386,21 @@ public sealed partial class TimelineTabView
 
         public double Opacity { get; private set; }
 
+        public bool ShowsMedia { get; private set; }
+
         public IBrush FillBrush { get; private set; } = Brushes.Transparent;
 
         public IPen RestBorderPen { get; private set; } = null!;
 
         public bool HasFlowInputWarning { get; private set; }
 
-        public void Update(Element element, Rect bounds, IBrush fill, IPen border, double opacity, bool hasFlowInputWarning)
+        public void Update(Element element, Rect bounds, bool showsMedia, (IBrush Fill, IPen Border) paints, double opacity,
+            bool hasFlowInputWarning)
         {
             Element = element;
             Bounds = bounds;
-            FillBrush = fill;
-            RestBorderPen = border;
+            ShowsMedia = showsMedia;
+            (FillBrush, RestBorderPen) = paints;
             Opacity = opacity;
             HasFlowInputWarning = hasFlowInputWarning;
         }

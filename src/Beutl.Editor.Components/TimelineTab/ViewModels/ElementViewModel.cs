@@ -242,7 +242,10 @@ public sealed partial class ElementViewModel : IDisposable
         IsThumbnailsKindVideo = ThumbnailsKind.Select(k => k == Engine.ThumbnailsKind.Video)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, (kind, isTail) => kind != Engine.ThumbnailsKind.None && !isTail)
+        // One that is too narrow for its pictures has the same ground, as it has among the others while the pointer is elsewhere.
+        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, (kind, isTail, width, isDisabled) => !isTail
+                && (kind != Engine.ThumbnailsKind.None
+                    || (width < MinimumThumbnailWidth && !isDisabled && FindThumbnailsProvider() is not null)))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         IsTooNarrowForTag = IsOnMedia.CombineLatest(Width, (onMedia, width) => onMedia && width < MinimumTagWidth)

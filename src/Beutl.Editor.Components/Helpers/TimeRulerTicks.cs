@@ -38,8 +38,9 @@ internal readonly struct TimeRulerTicks
         _frameRate = frameRate;
         _counting = TimecodeCounting.For(frameRate);
         _base = format == TimeDisplayFormat.Time ? 100 : (long)_counting.Base;
-        // Drop-frame keeps up with the clock, and other timecodes run behind it as much as their rate is off.
-        UnitsPerSecond = format == TimeDisplayFormat.Time || _counting.Dropped > 0 ? _base : frameRate.ToDouble();
+        // Drop-frame timecode keeps up with the clock. Other timecodes and frame numbers run behind it as much as the rate is off.
+        bool keepsUp = format == TimeDisplayFormat.Time || (format == TimeDisplayFormat.Timecode && _counting.Dropped > 0);
+        UnitsPerSecond = keepsUp ? _base : frameRate.ToDouble();
 
         double pixelsPerUnit = pixelsPerSecond / UnitsPerSecond;
         foreach (long step in GetSteps(format, _base))

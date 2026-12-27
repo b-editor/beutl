@@ -57,6 +57,8 @@ internal sealed class SceneLayerSnapshot
         IListProperty<EngineObject> objects = element.Objects;
         for (int i = 0; i < objects.Count; i++)
         {
+            if (!objects[i].IsEnabled.Value) continue;
+
             CompositionTarget target = objects[i].GetCompositionTarget();
             // A portal is in both passes, for the object that takes its input.
             if (target == CompositionTarget.Unknown) continue;

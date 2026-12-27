@@ -19,6 +19,8 @@ public class SceneLayerSnapshotTests
     [TestCase("nothing", true, false, false, ExpectedResult = false)]
     [TestCase("video", false, false, true, ExpectedResult = true)]
     [TestCase("nothing", false, false, true, ExpectedResult = true)]
+    [TestCase("video and disabled sound", true, false, false, ExpectedResult = true)]
+    [TestCase("video and disabled sound", false, true, false, ExpectedResult = false)]
     public bool ALayerSkipsAnElementWhenNoPassTakesAnythingOfIt(
         string content, bool videoMuted, bool audioMuted, bool othersSoloed)
     {
@@ -28,8 +30,9 @@ public class SceneLayerSnapshotTests
         var element = new Element();
         if (content is "group") element.Objects.Add(new PortalObject());
         if (content is "group") element.Objects.Add(new DrawableGroup());
-        if (content is "video" or "both") element.Objects.Add(new RectShape());
+        if (content is "video" or "both" or "video and disabled sound") element.Objects.Add(new RectShape());
         if (content is "sound" or "both") element.Objects.Add(new SourceSound());
+        if (content is "video and disabled sound") element.Objects.Add(new SourceSound { IsEnabled = { Value = false } });
 
         return SceneLayerSnapshot.Build(scene).ShouldSkip(element);
     }

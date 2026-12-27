@@ -92,19 +92,21 @@ public class TimeRulerTicksTests
     {
         using (Assert.EnterMultipleScope())
         {
-            foreach (Rational rate in new[] { s_24, new Rational(24000, 1001), s_drop, s_30 })
-                foreach (double pixelsPerSecond in new[] { 300, 93, 7.5, 0.4 })
-                {
-                    var ticks = TimeRulerTicks.Create(pixelsPerSecond, rate, TimeDisplayFormat.Timecode);
-                    Assert.That(ticks.GetIndexBefore(MediaTime.Zero), Is.Zero);
-                    for (double seconds = 0.1; seconds < 40000; seconds *= 1.7)
+            foreach (Rational rate in new[] { s_24, new Rational(24000, 1001), s_drop, s_30, new Rational(60000, 1001) })
+                foreach (TimeDisplayFormat format in Enum.GetValues<TimeDisplayFormat>())
+                    foreach (double pixelsPerSecond in new[] { 300, 93, 7.5, 0.4 })
                     {
-                        var time = MediaTime.FromSeconds(seconds);
-                        long index = ticks.GetIndexBefore(time);
-                        Assert.That(ticks.GetTime(index), Is.LessThanOrEqualTo(time), $"{rate} at {pixelsPerSecond}, {seconds} s");
-                        Assert.That(ticks.GetTime(index + 3), Is.GreaterThan(time), $"{rate} at {pixelsPerSecond}, {seconds} s");
+                        var ticks = TimeRulerTicks.Create(pixelsPerSecond, rate, format);
+                        Assert.That(ticks.GetIndexBefore(MediaTime.Zero), Is.Zero);
+                        for (double seconds = 0.1; seconds < 40000; seconds *= 1.7)
+                        {
+                            string at = $"{rate} {format} at {pixelsPerSecond}, {seconds} s";
+                            var time = MediaTime.FromSeconds(seconds);
+                            long index = ticks.GetIndexBefore(time);
+                            Assert.That(ticks.GetTime(index), Is.LessThanOrEqualTo(time), at);
+                            Assert.That(ticks.GetTime(index + 3), Is.GreaterThan(time), at);
+                        }
                     }
-                }
         }
     }
 }

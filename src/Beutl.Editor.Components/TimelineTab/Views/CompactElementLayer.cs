@@ -17,6 +17,9 @@ internal interface ICompactClip
 
     double Opacity { get; }
 
+    // Whether it is an element with pictures or a waveform, whose fill is only a tint.
+    bool ShowsMedia { get; }
+
     IBrush FillBrush { get; }
 
     IPen RestBorderPen { get; }
@@ -70,6 +73,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         base.Render(context);
         IPen? selectionPen = _selected ? GetSelectionPen() : null;
         IBrush? warningBrush = null;
+        IBrush? groundBrush = null;
         foreach (ICompactClip entry in _elements)
         {
             if (entry.IsSelected != _selected) continue;
@@ -81,13 +85,17 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
             if (bounds.Width <= 2)
                 context.FillRectangle(pen.Brush!, new Rect(bounds.X, bounds.Y + 1, bounds.Width, bounds.Height - 2));
             else
-                context.DrawRectangle(entry.FillBrush, pen,
-                    bounds.Deflate(new Thickness(pen.Thickness / 2, 1 + (pen.Thickness / 2))), 3, 3);
+            {
+                Rect outline = bounds.Deflate(new Thickness(pen.Thickness / 2, 1 + (pen.Thickness / 2)));
+                // The ground of the timeline hides an element below on the same row.
+                if (entry.ShowsMedia)
+                    context.DrawRectangle(groundBrush ??= FindBrush("SolidBackgroundFillColorBaseBrush", Brushes.Black), null, outline, 3, 3);
+                context.DrawRectangle(entry.FillBrush, pen, outline, 3, 3);
+            }
 
             if (entry.HasFlowInputWarning && bounds.Height >= 6)
             {
-                warningBrush ??= this.TryFindResource("SystemFillColorCautionBrush", out object? resource) && resource is IBrush brush
-                    ? brush : Brushes.Orange;
+                warningBrush ??= FindBrush("SystemFillColorCautionBrush", Brushes.Orange);
                 IBrush outline = entry.FillBrush is ISolidColorBrush fill && ColorGenerator.GetTextColor(fill.Color) == Colors.White
                     ? Brushes.White : Brushes.Black;
                 double width = Math.Min(9, bounds.Width);
@@ -101,12 +109,14 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
     // The brush is looked up on every paint, as a theme can replace it, and the pen is made again only then.
     private Pen GetSelectionPen()
     {
-        IBrush brush = this.TryFindResource("TextControlForeground", out object? resource)
-            && resource is IBrush found ? found : Brushes.White;
+        IBrush brush = FindBrush("TextControlForeground", Brushes.White);
         if (_selectionPen is null || !ReferenceEquals(_selectionPen.Brush, brush))
             _selectionPen = new Pen(brush, 2);
         return _selectionPen;
     }
+
+    private IBrush FindBrush(string key, IBrush fallback)
+        => this.TryFindResource(key, ActualThemeVariant, out object? resource) && resource is IBrush brush ? brush : fallback;
 
     private ICompactClip? FindElement(Point localPoint)
     {

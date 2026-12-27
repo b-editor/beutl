@@ -243,6 +243,29 @@ public sealed class ElementNameTests
         HeadlessTestHelpers.Render(3);
         Assert.That(Middle(2), Is.EqualTo(box));
 
+        host.Model.SelectElement(host.Model.GetViewModelFor(Find(host, "box"))!);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(GetBrightness(ReadPixel(host, host.Content.TranslatePoint(new AvaPoint(15, 52), host.Window)!.Value)), Is.GreaterThan(600),
+            "The outline of a selected one is light on the dark theme.");
+        host.Model.ClearSelected();
+        HeadlessTestHelpers.Render(3);
+
+        // The one under the pointer gets a view, which looks the same.
+        host.Window.MouseMove(host.Content.TranslatePoint(new AvaPoint(15, 12), host.Window)!.Value);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(View(host, "film").border.Bounds.Width, Is.EqualTo(24).Within(1));
+        Assert.That(GetBrightness(Middle(0)), Is.EqualTo(GetBrightness(film)).Within(3));
+        host.Window.MouseMove(host.Content.TranslatePoint(new AvaPoint(500, 200), host.Window)!.Value);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Middle(0), Is.EqualTo(film));
+
+        // The film now lies on the box, which it hides.
+        host.Scene.Children.Move(2, 0);
+        Find(host, "box").ZIndex.Value = 0;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Middle(0), Is.EqualTo(film));
+        Assert.That(Middle(2), Is.Not.EqualTo(box));
+
         // The elements are from 3 to 27 px on rows of 25 px.
         (int, int, int) Middle(int row) => ReadPixel(host, host.Content.TranslatePoint(new AvaPoint(15, (row * 25) + 12), host.Window)!.Value);
     }
