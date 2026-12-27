@@ -37,6 +37,13 @@ public partial class ColorPaletteItem : Control
         ClipToBoundsProperty.OverrideDefaultValue<ColorPaletteItem>(false);
     }
 
+    // The corners of a rectangle that is smaller by distance on every side, around the same middles.
+    private static CornerRadius Inside(CornerRadius corners, double distance) => new(
+        Math.Max(corners.TopLeft - distance, 0),
+        Math.Max(corners.TopRight - distance, 0),
+        Math.Max(corners.BottomRight - distance, 0),
+        Math.Max(corners.BottomLeft - distance, 0));
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -58,9 +65,13 @@ public partial class ColorPaletteItem : Control
 
             if (IsSelected && SelectionBrush is { } selectionBrush)
             {
-                Rect ring = rect.Deflate(SelectionThickness * 0.5);
-                context.DrawRectangle(null, new Pen(selectionBrush, SelectionThickness), new RoundedRect(ring, cornerRadius));
+                const double Middle = SelectionThickness * 0.5;
+                context.DrawRectangle(
+                    null,
+                    new Pen(selectionBrush, SelectionThickness),
+                    new RoundedRect(rect.Deflate(Middle), Inside(cornerRadius, Middle)));
                 rect = rect.Deflate(SelectionThickness + SelectionGap);
+                cornerRadius = Inside(cornerRadius, SelectionThickness + SelectionGap);
             }
 
             // A pressed item draws no border.
@@ -74,7 +85,10 @@ public partial class ColorPaletteItem : Control
             IPen? pen = thickness > 0 ? new Pen(borderBrush, thickness) : null;
 
             if (!MathUtilities.IsZero(thickness))
+            {
                 rect = rect.Deflate(thickness * 0.5);
+                cornerRadius = Inside(cornerRadius, thickness * 0.5);
+            }
 
             RoundedRect roundedRect = new(rect, cornerRadius);
             if (_color.A < 255)

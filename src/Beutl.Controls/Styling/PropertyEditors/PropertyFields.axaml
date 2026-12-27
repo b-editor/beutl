@@ -119,8 +119,8 @@
         </Setter>
     </ControlTheme>
 
-    <!--  A line of text that is a field by itself, for a view that binds it. Its name comes in the Tag and what follows the
-          text in InnerRightContent.  -->
+    <!--  A line of text that is a field by itself, for a view that binds it. Its name comes in the Tag, what follows the name in
+          InnerLeftContent, and what follows the text in InnerRightContent.  -->
     <ControlTheme x:Key="PropertyFieldNamedTextBox"
                   BasedOn="{StaticResource PropertyFieldTextBox}"
                   TargetType="TextBox">
@@ -146,6 +146,7 @@
                                               DockPanel.Dock="Right" />
                             <local:PropertyFieldPanel StretchesValue="True">
                                 <TextBlock Text="{TemplateBinding Tag}" Theme="{StaticResource PropertyFieldName}" />
+                                <ContentPresenter Content="{TemplateBinding InnerLeftContent}" Cursor="Arrow" />
                                 <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                                               Theme="{StaticResource NoScrollBarsScrollViewerTheme}"
                                               VerticalScrollBarVisibility="Disabled">
@@ -733,8 +734,8 @@
         </Style>
     </ControlTheme>
 
-    <!--  One of a few choices that icons tell apart.  -->
-    <ControlTheme x:Key="PropertyFieldIconRadioButton" TargetType="RadioButton">
+    <!--  An icon that is switched on and off, or one of a few choices that icons tell apart.  -->
+    <ControlTheme x:Key="PropertyFieldIconToggleButton" TargetType="ToggleButton">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="Background" Value="Transparent" />
@@ -761,4 +762,8 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
     </ControlTheme>
+
+    <ControlTheme x:Key="PropertyFieldIconRadioButton"
+                  BasedOn="{StaticResource PropertyFieldIconToggleButton}"
+                  TargetType="RadioButton" />
 </ResourceDictionary>

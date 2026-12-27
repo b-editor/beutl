@@ -1,6 +1,8 @@
 ﻿using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -14,6 +16,10 @@ namespace Beutl.E2ETests.Controls;
 [TestFixture]
 public class GradientStopsSliderTests
 {
+    // The middle of a stop at offset.
+    private static Point PointAt(ItemsControl items, double offset)
+        => new(10 + (offset * (items.Bounds.Width - 20)), items.Bounds.Height / 2);
+
     [AvaloniaTest]
     public void Clicking_between_two_stops_adds_a_stop_colored_between_them()
     {
@@ -32,9 +38,7 @@ public class GradientStopsSliderTests
         using var host = new ControlHost(slider, 420, 120);
         Window window = host.Window;
         ItemsControl items = slider.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ItemsControl");
-        // The slider maps x to x / (width - 18), the track left after a thumb's width.
-        double dragWidth = items.Bounds.Width - 18;
-        Point click = items.TranslatePoint(new Point(dragWidth * 0.75, items.Bounds.Height / 2), window)!.Value;
+        Point click = items.TranslatePoint(PointAt(items, 0.75), window)!.Value;
 
         window.MouseDown(click, MouseButton.Left);
         window.MouseUp(click, MouseButton.Left);
@@ -44,6 +48,32 @@ public class GradientStopsSliderTests
         Assert.That(stop.Offset, Is.EqualTo(0.75).Within(1e-6));
         // Halfway between black and white in linear light.
         Assert.That(stop.Color, Is.EqualTo(Color.FromRgb(188, 188, 188)));
+        Thumb thumb = slider.GetVisualDescendants().OfType<Thumb>().Single(t => t.DataContext == stop);
+        Point middle = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+        Assert.That(Point.Distance(middle, click), Is.LessThan(0.01));
+    }
+
+    // The ends of the bar are round, and a stop there has the same space around it.
+    [AvaloniaTest]
+    public void The_first_and_the_last_stop_fit_into_the_round_ends_of_the_bar()
+    {
+        var slider = new GradientStopsSlider { Stops = [new GradientStop(Colors.Black, 0), new GradientStop(Colors.White, 1)] };
+        using var host = new ControlHost(slider, 420, 120);
+
+        Rectangle bar = slider.GetVisualDescendants().OfType<Rectangle>().Single(r => r.Name == "BackgroundElement");
+        Rect[] stops =
+        [
+            .. slider.GetVisualDescendants().OfType<Thumb>()
+                .Select(t => new Rect(t.TranslatePoint(default, bar)!.Value, t.Bounds.Size))
+                .OrderBy(r => r.X)
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(bar.RadiusX, Is.EqualTo(bar.Bounds.Height / 2));
+            Assert.That(stops[0], Is.EqualTo(new Rect(2, 2, 20, 20)));
+            Assert.That(stops[1], Is.EqualTo(new Rect(bar.Bounds.Width - 22, 2, 20, 20)));
+        });
     }
 
     [AvaloniaTest]
@@ -73,8 +103,7 @@ public class GradientStopsSliderTests
         using var host = new ControlHost(slider, 420, 120);
         Window window = host.Window;
         ItemsControl items = slider.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ItemsControl");
-        double dragWidth = items.Bounds.Width - 18;
-        Point click = items.TranslatePoint(new Point(dragWidth * 0.75, items.Bounds.Height / 2), window)!.Value;
+        Point click = items.TranslatePoint(PointAt(items, 0.75), window)!.Value;
 
         window.MouseDown(click, MouseButton.Left);
         window.MouseUp(click, MouseButton.Left);
@@ -102,8 +131,7 @@ public class GradientStopsSliderTests
         using var host = new ControlHost(slider, 420, 120);
         Window window = host.Window;
         ItemsControl items = slider.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "ItemsControl");
-        double dragWidth = items.Bounds.Width - 18;
-        Point click = items.TranslatePoint(new Point(dragWidth * offset, items.Bounds.Height / 2), window)!.Value;
+        Point click = items.TranslatePoint(PointAt(items, offset), window)!.Value;
 
         window.MouseDown(click, MouseButton.Left);
         window.MouseUp(click, MouseButton.Left);

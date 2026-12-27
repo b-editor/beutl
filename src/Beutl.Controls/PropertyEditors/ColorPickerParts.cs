@@ -21,10 +21,13 @@ internal static class ColorPickerParts
         {
             color = previewer.HsvColor;
         }
+        else if (sender is ColorPlane plane)
+        {
+            color = plane.HsvColor;
+        }
 
         return color;
     }
-
 }
 
 // A press on one of a picker's parts, which are Avalonia's color controls. Those keep their pressed state when they lose

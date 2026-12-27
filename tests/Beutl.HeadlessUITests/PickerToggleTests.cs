@@ -10,11 +10,8 @@ using Beutl.Api.Services;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor;
-using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -158,21 +155,21 @@ public sealed class PickerToggleTests
         }
     }
 
-    // The type picker opens from a button in the brush's own picker, and closes with it.
+    // The type picker opens from a field in the brush's own window, and closes with it.
     [AvaloniaTest]
-    public void The_change_drawable_button_closes_its_picker_which_also_closes_with_the_brush_editor()
+    public void The_field_of_the_drawable_closes_its_picker_which_also_closes_with_the_brush_editor()
     {
         var shape = new RectShape { Fill = { Value = new DrawableBrush { Drawable = { Value = new EllipseShape() } } } };
         using var history = new HistoryScope(shape);
         using var viewModel = new BrushEditorViewModel(
             new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new BrushEditor { DataContext = viewModel, Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
         Window window = Show(editor);
         try
         {
             Click(window, editor.BrushPreviewButton);
-            Button change = Part<Button>(Single<BrushEditorFlyoutPresenter>(window), "ChangeDrawableButton");
+            Button change = Part<Button>(Single<BrushEditorFlyoutPresenter>(window), "drawableButton");
             AssertToggles<LibraryItemPickerFlyoutPresenter>(window, change);
 
             Click(window, change);
@@ -186,7 +183,7 @@ public sealed class PickerToggleTests
 
             // Closing with the brush editor leaves the editor able to open the picker again.
             Click(window, editor.BrushPreviewButton);
-            Click(window, Part<Button>(Single<BrushEditorFlyoutPresenter>(window), "ChangeDrawableButton"));
+            Click(window, Part<Button>(Single<BrushEditorFlyoutPresenter>(window), "drawableButton"));
             Assert.That(Open<LibraryItemPickerFlyoutPresenter>(window), Has.Length.EqualTo(1));
         }
         finally
@@ -237,7 +234,7 @@ public sealed class PickerToggleTests
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
             new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
@@ -263,7 +260,7 @@ public sealed class PickerToggleTests
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
             new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
@@ -295,7 +292,7 @@ public sealed class PickerToggleTests
         var sound = new SourceSound { Effect = { Value = null } };
         using var history = new HistoryScope(sound);
         using var viewModel = new AudioEffectEditorViewModel(new EnginePropertyAdapter<AudioEffect?>(sound.Effect, sound));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new AudioEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
@@ -393,7 +390,7 @@ public sealed class PickerToggleTests
         using var history = new HistoryScope(shape);
         using var viewModel = new FilterEffectEditorViewModel(
             new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)shape.FilterEffect, shape));
-        viewModel.Accept(WithExtensions(history));
+        viewModel.Accept(ServiceVisitor.WithExtensions(history.History));
         var editor = new FilterEffectEditor { DataContext = viewModel };
         Window window = Show(editor);
         try
@@ -423,11 +420,6 @@ public sealed class PickerToggleTests
         HeadlessTestHelpers.Render();
         return window;
     }
-
-    private static ServiceVisitor WithExtensions(HistoryScope history) => new(
-        (typeof(HistoryManager), history.History),
-        (typeof(IPropertyEditorFactory), new PropertyEditorFactoryAdapter(TestShell.Extensions)),
-        (typeof(ExtensionProvider), TestShell.Extensions));
 
     private static T Part<T>(Control parent, string name) where T : Control
         => parent.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);

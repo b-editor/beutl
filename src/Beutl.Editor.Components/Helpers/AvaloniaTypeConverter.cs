@@ -9,8 +9,6 @@ using Beutl.Media.Decoding;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ImageBrush = Avalonia.Media.ImageBrush;
-using PixelSize = Avalonia.PixelSize;
-using Point = Avalonia.Point;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -255,7 +253,11 @@ public static partial class AvaloniaTypeConverter
                     var d = AdaptEngineObject(
                         s, time,
                         (o, rc) => o.ToResource(rc),
-                        r => ss.Color = r.Color.ToAvaColor());
+                        r =>
+                        {
+                            ss.Color = r.Color.ToAvaColor();
+                            ss.Opacity = r.Opacity / 100;
+                        });
                     return (ss, d, null);
                 }
 
@@ -276,6 +278,27 @@ public static partial class AvaloniaTypeConverter
                     }
                 }
                 break;
+
+            case Media.PerlinNoiseBrush noise:
+                {
+                    var imageBrush = new ImageBrush { Stretch = Avalonia.Media.Stretch.UniformToFill };
+                    var d = AdaptEngineObject(
+                        noise, time,
+                        (o, rc) => o.ToResource(rc),
+                        r =>
+                        {
+                            var previous = imageBrush.Source as IDisposable;
+                            imageBrush.Source = DrawPreview(r);
+                            previous?.Dispose();
+                        });
+                    return (imageBrush, Disposable.Create(() =>
+                    {
+                        d.Dispose();
+                        var last = imageBrush.Source as IDisposable;
+                        imageBrush.Source = null;
+                        last?.Dispose();
+                    }), null);
+                }
 
             case Media.DrawableBrush db when fonts is not null:
                 {
@@ -302,5 +325,21 @@ public static partial class AvaloniaTypeConverter
         }
 
         return default;
+    }
+
+    // A piece of the brush in its own size, as wide as the window that shows it.
+    private static Avalonia.Media.Imaging.WriteableBitmap DrawPreview(Media.Brush.Resource brush)
+    {
+        const int Width = 304;
+        const int Height = 120;
+        using var bitmap = new Media.Bitmap(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap.SKBitmap))
+        using (var paint = new SkiaSharp.SKPaint())
+        {
+            new BrushConstructor(new Graphics.Rect(0, 0, Width, Height), brush, BlendMode.Src, RenderIntent.Preview, null).ConfigurePaint(paint);
+            canvas.DrawRect(0, 0, Width, Height, paint);
+        }
+
+        return bitmap.ToAvaWriteableBitmap(null);
     }
 }

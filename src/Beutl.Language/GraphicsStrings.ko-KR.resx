@@ -1241,8 +1241,20 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>확산 방법</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>확장</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>반사</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>반복</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>없음</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
-    <value>보간 색 공간</value>
+    <value>색 보간</value>
   </data>
   <data name="GradientBrush_InterpolatePremultiplied" xml:space="preserve">
     <value>미리 곱한 알파로 보간</value>
@@ -1422,19 +1434,25 @@
     <value>펄린 노이즈</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>기본 주파수 X</value>
+    <value>주파수 X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>기본 주파수 Y</value>
+    <value>주파수 Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>기본 주파수</value>
+    <value>주파수</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>옥타브</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>노이즈 유형</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>난류</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>프랙털</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>시드</value>
@@ -1764,7 +1782,19 @@
     <value>정렬 Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>비트맵 보간 모드</value>
+    <value>비트맵 보간</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>기본값</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>낮음</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>보통</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>높음</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>원본</value>
@@ -1773,10 +1803,37 @@
     <value>대상</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>크기</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>원본 크기</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
     <value>늘이기</value>
   </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>맞춤</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>채우기</value>
+  </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>타일 모드</value>
+    <value>타일</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>좌우 반전</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>상하 반전</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>상하좌우 반전</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>반복</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>투명 재질</value>

@@ -14,27 +14,37 @@
 
     <ControlTheme x:Key="GradientStopSliderThumbStyle" TargetType="Thumb">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SliderOuterThumbBackground}" />
-        <Setter Property="BorderThickness" Value="3" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ColorSliderCornerRadius}" />
+        <!--  On the colors of the gradient, whatever the theme is.  -->
+        <Setter Property="BorderBrush" Value="White" />
+        <Setter Property="BorderThickness" Value="2.5" />
+        <!--  A circle.  -->
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Width" Value="20" />
         <Setter Property="Height" Value="20" />
+        <!--  The ring of the selected one is around it.  -->
+        <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}" />
+                    <Panel ClipToBounds="False">
+                        <!--  A line around the stop, as its color can let through what is below.  -->
+                        <Border Name="SelectionRing"
+                                Margin="-2"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderThickness="2"
+                                CornerRadius="12"
+                                IsVisible="False" />
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                BoxShadow="0 0 0 1 #60000000"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                    </Panel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-        <Style Selector="^:pointerover">
-            <Setter Property="Opacity" Value="0.75" />
-        </Style>
-
-        <Style Selector="^.selected">
-            <Setter Property="BorderThickness" Value="2" />
+        <Style Selector="^.selected /template/ Border#SelectionRing">
+            <Setter Property="IsVisible" Value="True" />
         </Style>
     </ControlTheme>
 
@@ -46,17 +56,15 @@
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel Name="ControlGrid" Height="24">
-                    <Border Name="OutOfRangeContentContainer"
-                            Margin="2,0"
-                            Background="Transparent">
-                        <Rectangle Name="BackgroundElement"
-                                   Height="20"
-                                   RadiusX="10"
-                                   RadiusY="10" />
-                    </Border>
+                    <!--  Its ends are round like the stops, which are 2 inside of it on every side.  -->
+                    <Border Background="{StaticResource ColorControlCheckeredBackgroundBrush}" CornerRadius="12" />
+                    <Rectangle Name="BackgroundElement"
+                               RadiusX="12"
+                               RadiusY="12" />
 
                     <ItemsControl Name="ItemsControl"
                                   Margin="2,0"

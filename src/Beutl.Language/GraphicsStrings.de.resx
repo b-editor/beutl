@@ -1241,6 +1241,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>Ausbreitungsmethode</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>Erweitern</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>Spiegeln</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>Keine</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>Interpolation</value>
   </data>
@@ -1422,19 +1434,25 @@
     <value>Perlin-Rauschen</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>Basisfrequenz X</value>
+    <value>Frequenz X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>Basisfrequenz Y</value>
+    <value>Frequenz Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>Basisfrequenz</value>
+    <value>Frequenz</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>Oktaven</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>Rauschtyp</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>Turbulenz</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>Fraktal</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>Seed</value>
@@ -1764,7 +1782,19 @@
     <value>Ausrichtung Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Bitmap-Interpolationsmodus</value>
+    <value>Bitmap-Interpolation</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>Niedrig</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>Mittel</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>Hoch</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>Quelle</value>
@@ -1773,10 +1803,37 @@
     <value>Ziel</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
-    <value>Dehnung</value>
+    <value>Größe</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
+    <value>Strecken</value>
+  </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>Einpassen</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>Füllen</value>
   </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>Kachelmodus</value>
+    <value>Kacheln</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>X spiegeln</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>Y spiegeln</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>X und Y spiegeln</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>Wiederholen</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>Transparentes Material</value>

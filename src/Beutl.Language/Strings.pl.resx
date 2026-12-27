@@ -1304,6 +1304,39 @@
   <data name="Conical" xml:space="preserve">
     <value>Stożkowy</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>Edytuj</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>Odwróć gradient</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>Obróć gradient o 90°</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>Poz.</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>Jednolity</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>Gradient</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>Obraz</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>Szum</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>Odwołaj się do innego pędzla</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>Odwołanie</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>Wybierz plik</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>Promienisty</value>
   </data>
@@ -1333,6 +1366,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>Ostatnie kolory</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>Palety</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>Pobierz kolor z ekranu</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>Paleta domyślna</value>

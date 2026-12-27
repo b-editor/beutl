@@ -571,9 +571,9 @@ public sealed class ColorPaletteViewTests
 
     }
 
-    // A pick in the brush editor's palette applies to the solid brush and returns to its tab.
+    // The palettes of the brush window are in the place of its spectrum, and a pick there applies to the brush.
     [AvaloniaTest]
-    public void A_color_picked_in_the_palette_tab_of_a_brush_editor_applies_and_becomes_recent()
+    public void A_color_picked_in_the_palettes_of_a_brush_applies_and_becomes_recent()
     {
         var service = new ColorPaletteService(new TestPreferences());
         var brush = new Beutl.Media.SolidColorBrush(Beutl.Media.Colors.White);
@@ -599,14 +599,15 @@ public sealed class ColorPaletteViewTests
             ClickWhenReachable(window, editor.BrushPreviewButton);
             var presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
             ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "PaletteTabButton"));
+                .Single(b => b.Name == "PaletteButton"));
             ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
             teal.BringIntoView();
+            HeadlessTestHelpers.Render();
             ClickWhenReachable(window, teal);
 
             Assert.That(brush.Color.Value, Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
+            Assert.That(presenter.GetVisualDescendants().OfType<RecentColorsRow>().Single().IsVisible, Is.False,
+                "The palettes begin with the recent colors.");
 
             ClickWhenReachable(window, editor.BrushPreviewButton);
             Assert.That(service.RecentColors, Is.EqualTo(new[] { s_teal }));
@@ -617,105 +618,35 @@ public sealed class ColorPaletteViewTests
         }
     }
 
-    // Without a brush, a pick in the palette makes a solid brush of that color, as the solid tab and a pick in it do,
-    // but as one step, so that one Undo takes the brush away again.
     [AvaloniaTest]
-    public void A_color_picked_in_the_palette_tab_without_a_brush_makes_a_solid_brush_of_it()
+    public void The_colors_used_last_are_in_a_row_that_keeps_the_opacity_and_is_not_there_without_any()
     {
-        var service = new ColorPaletteService(new TestPreferences());
-        var shape = new Beutl.Graphics.Shapes.RectShape { Fill = { Value = null } };
-        using var history = new PropertyEditorTestHost.HistoryScope(shape);
-        using var viewModel = new Beutl.Editor.Components.PropertyEditors.ViewModels.BrushEditorViewModel(
-            new Beutl.PropertyAdapters.SimplePropertyAdapter<Beutl.Media.Brush?>(
-                (Beutl.SimpleProperty<Beutl.Media.Brush?>)shape.Fill, shape));
-        viewModel.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
-        var editor = new Beutl.Editor.Components.PropertyEditors.Views.BrushEditor
+        var picker = new SimpleColorPicker
         {
-            DataContext = viewModel,
-            Width = 360,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+            Color = Color.FromUInt32(0x80FFFFFF),
+            [!Avalonia.StyledElement.ThemeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SimpleColorPickerWithFields"),
         };
-        var window = new Window { Content = editor, Width = 900, Height = 900 };
-        ColorPaletteService.SetService(window, service);
+        var confirmed = new List<Color>();
+        picker.ColorConfirmed += (_, e) => confirmed.Add((Color)e.NewValue);
+        var window = new Window { Content = picker, Width = 380, Height = 600 };
+        ColorPaletteService.SetService(window, new ColorPaletteService(new TestPreferences()));
         try
         {
             window.Show();
-            HeadlessTestHelpers.Render();
-            ClickWhenReachable(window, editor.BrushPreviewButton);
-            var presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "PaletteTabButton"));
-            ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
-            teal.BringIntoView();
-            ClickWhenReachable(window, teal);
+            HeadlessTestHelpers.Render(3);
+            RecentColorsRow row = picker.GetVisualDescendants().OfType<RecentColorsRow>().Single();
+            Assert.That(row.IsVisible, Is.False);
 
-            Assert.That(shape.Fill.Value, Is.TypeOf<Beutl.Media.SolidColorBrush>());
-            Assert.That(((Beutl.Media.SolidColorBrush)shape.Fill.Value!).Color.Value,
-                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
+            ColorPaletteService.SetService(window, CreateService());
+            HeadlessTestHelpers.Render(3);
+            Assert.That(row.IsVisible, Is.True);
+            Assert.That(row.Children.Cast<ColorPaletteItem>().Select(item => item.Color), Is.EqualTo(new[] { s_red, s_teal }));
 
-            ClickWhenReachable(window, editor.BrushPreviewButton);
-            Assert.That(service.RecentColors, Is.EqualTo(new[] { s_teal }));
-
-            Assert.That(history.History.Undo(), Is.True);
-            Assert.That(shape.Fill.Value, Is.Null, "One Undo takes back the whole pick.");
-            Assert.That(history.History.Redo(), Is.True);
-            Assert.That((shape.Fill.Value as Beutl.Media.SolidColorBrush)?.Color.Value,
-                Is.EqualTo(Beutl.Media.Color.FromUInt32(s_teal.ToUInt32())), "Redo brings the teal brush back.");
+            ClickWhenReachable(window, row.Children[1]);
+            Assert.That(confirmed, Is.EqualTo(new[] { Color.FromUInt32((s_teal.ToUInt32() & 0xFFFFFF) | 0x80000000) }));
         }
         finally
         {
-            window.Close();
-        }
-    }
-
-    // A host that colors only a brush it has, as the brush editor did before, makes no brush of a color picked without
-    // one. The pick then goes through the solid tab, as choosing that tab and then the color does.
-    [AvaloniaTest]
-    public void A_host_that_makes_no_brush_of_a_picked_color_gets_one_from_the_solid_tab()
-    {
-        var flyout = new BrushEditorFlyout();
-        var target = new Border { Width = 40, Height = 24 };
-        var window = new Window { Content = target, Width = 900, Height = 900 };
-        var brushTypes = new List<BrushType>();
-        var colors = new List<Color>();
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render();
-            flyout.ShowAt(target);
-            HeadlessTestHelpers.Render();
-            var presenter = window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single();
-
-            // Opened without a brush, the flyout already asked for none; only what the pick asks for counts.
-            flyout.BrushTypeChanged += (_, type) =>
-            {
-                brushTypes.Add(type);
-                if (type != BrushType.SolidColorBrush)
-                    return;
-
-                flyout.Brush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Colors.White);
-                flyout.OriginalBrush = new Beutl.Media.SolidColorBrush { Color = { Value = Beutl.Media.Colors.White } };
-            };
-            flyout.ColorConfirmed += (_, e) =>
-            {
-                if (flyout.OriginalBrush is Beutl.Media.SolidColorBrush)
-                    colors.Add((Color)e.NewValue);
-            };
-
-            presenter.SetColorPaletteItem(s_teal);
-
-            Assert.That(brushTypes, Is.EqualTo(new[] { BrushType.SolidColorBrush }), "The solid tab asks for a brush once.");
-            Assert.That(colors, Is.EqualTo(new[] { s_teal }), "The color goes to the brush the host made.");
-            Assert.That((Color)((SimpleColorPicker)presenter.Content!).Color, Is.EqualTo(s_teal));
-            Assert.That(presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-                .Single(b => b.Name == "SolidBrushTabButton").IsChecked, Is.True);
-        }
-        finally
-        {
-            flyout.Hide();
             window.Close();
         }
     }

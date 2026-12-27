@@ -47,6 +47,20 @@ internal static class FieldLayout
             rows, (rows.GetVisualParent<Control>() is { } parent ? PropertyFieldPanel.GetIndent(parent) : 0) + TextInset);
     }
 
+    // The choices of an editor as icons, without the box of a field, or null without an editor.
+    public static Control? CreateIcons(IPropertyEditorContext? context)
+    {
+        if (context is null
+            || !PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? control))
+        {
+            return null;
+        }
+
+        control.DataContext = context;
+        ((control as PropertyLinkRow)?.Editor ?? control).Classes.Add("icons-only");
+        return control;
+    }
+
     // Leaves room for a grip before the names of the fields in row.
     public static void FitGrip(Control row) => PropertyFieldPanel.SetGripWidth(row, SecondInset - TextInset);
 

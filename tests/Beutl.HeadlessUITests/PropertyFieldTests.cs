@@ -44,6 +44,26 @@ public sealed class PropertyFieldTests
     }
 
     [AvaloniaTest]
+    public void A_number_that_gets_longer_is_never_cut_for_a_name_that_is([Values] bool hasSlider)
+    {
+        NumberEditor<float> editor = hasSlider
+            ? new NumberSliderEditor<float> { Maximum = 1000, [!StyledElement.ThemeProperty] = new DynamicResourceExtension("NumberSliderFieldEditorTheme") }
+            : new NumberEditor<float>();
+        editor.Header = "A long name of a number";
+        editor.Value = 100;
+        using var host = new FieldHost(editor, 162);
+        TextPresenter value = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+        Assert.That(editor.IsNameCut, Is.True);
+
+        foreach (float next in new[] { 16.67f, 916.67f, 5 })
+        {
+            editor.Value = next;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(value.GetVisualAncestors().OfType<TextBox>().First().Bounds.Width, Is.GreaterThanOrEqualTo(value.TextLayout.Width), $"{next}");
+        }
+    }
+
+    [AvaloniaTest]
     public void A_name_before_several_numbers_is_cut_and_starts_the_tooltip_too()
     {
         var editor = new Vector2Editor<float> { Header = "A long name of two numbers", Description = "What it is.", FirstValue = 123, SecondValue = 456 };

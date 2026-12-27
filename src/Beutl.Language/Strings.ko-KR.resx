@@ -1250,6 +1250,39 @@
   <data name="Conical" xml:space="preserve">
     <value>원뿔형</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>편집</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>그라데이션 반전</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>그라데이션 90° 회전</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>위치</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>단색</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>그라데이션</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>이미지</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>노이즈</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>다른 브러시 참조</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>참조 대상</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>파일 선택</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>방사형</value>
   </data>
@@ -1279,6 +1312,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>최근 사용한 색</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>팔레트</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>화면에서 색상 가져오기</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>기본 팔레트</value>

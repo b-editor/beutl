@@ -1304,6 +1304,39 @@
   <data name="Conical" xml:space="preserve">
     <value>Hình nón</value>
   </data>
+  <data name="Brush_Edit" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="Gradient_Flip" xml:space="preserve">
+    <value>Đảo gradient</value>
+  </data>
+  <data name="Gradient_Rotate" xml:space="preserve">
+    <value>Xoay gradient 90°</value>
+  </data>
+  <data name="GradientStop_Position" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="BrushKind_Solid" xml:space="preserve">
+    <value>Đơn sắc</value>
+  </data>
+  <data name="BrushKind_Gradient" xml:space="preserve">
+    <value>Gradient</value>
+  </data>
+  <data name="BrushKind_Image" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="BrushKind_Noise" xml:space="preserve">
+    <value>Nhiễu</value>
+  </data>
+  <data name="Brush_ReferToAnother" xml:space="preserve">
+    <value>Tham chiếu cọ khác</value>
+  </data>
+  <data name="Brush_Reference" xml:space="preserve">
+    <value>Tham chiếu</value>
+  </data>
+  <data name="Brush_ChooseFile" xml:space="preserve">
+    <value>Chọn tệp</value>
+  </data>
   <data name="Radial" xml:space="preserve">
     <value>Hướng tâm</value>
   </data>
@@ -1333,6 +1366,12 @@
   </data>
   <data name="ColorPalette_RecentColors" xml:space="preserve">
     <value>Màu gần đây</value>
+  </data>
+  <data name="ColorPalettes" xml:space="preserve">
+    <value>Bảng màu</value>
+  </data>
+  <data name="PickColorFromScreen" xml:space="preserve">
+    <value>Lấy màu từ màn hình</value>
   </data>
   <data name="ColorPalette_DefaultPalette" xml:space="preserve">
     <value>Bảng màu mặc định</value>

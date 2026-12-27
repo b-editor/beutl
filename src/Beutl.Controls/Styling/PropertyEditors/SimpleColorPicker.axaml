@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
@@ -178,5 +179,180 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
+    </ControlTheme>
+
+    <!--  The same in a window with fields, such as that of a brush: lower, with the color and the opacity as fields, the palettes
+          behind a button and the colors used last below. The row of the color has room for a field of the window on each side.  -->
+    <ControlTheme x:Key="SimpleColorPickerWithFields" TargetType="local:SimpleColorPicker">
+        <!--  The ring of the color at an edge of the plane is half outside of it.  -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Name="Root" Spacing="8">
+                    <StackPanel Name="Parts" Spacing="8">
+                        <local:ColorPlane Name="Plane" />
+
+                        <ColorSpectrum Name="RingSpectrum"
+                                       Width="176"
+                                       Height="176"
+                                       HorizontalAlignment="Center"
+                                       BorderBrush="{DynamicResource ColorRampBorderBrush}"
+                                       BorderThickness="1"
+                                       Components="HueSaturation"
+                                       IsVisible="False"
+                                       Shape="Ring" />
+
+                        <ColorPreviewer Name="Previewer" IsVisible="False" />
+
+                        <ColorSlider Name="Component1Slider"
+                                     ColorComponent="Component1"
+                                     ColorModel="Rgba"
+                                     IsVisible="False" />
+                        <ColorSlider Name="Component2Slider"
+                                     ColorComponent="Component2"
+                                     ColorModel="Rgba"
+                                     IsVisible="False" />
+                        <ColorSlider Name="Component3Slider"
+                                     ColorComponent="Component3"
+                                     ColorModel="Rgba"
+                                     IsVisible="False" />
+                        <ColorSlider Name="ThirdComponentSlider"
+                                     ColorComponent="Component1"
+                                     ColorModel="Hsva" />
+                        <ColorSlider Name="SpectrumAlphaSlider" ColorComponent="Alpha" />
+                    </StackPanel>
+
+                    <local:ColorPaletteView Name="PaletteView"
+                                            Height="184"
+                                            Margin="-5,0"
+                                            IsVisible="False" />
+
+                    <!--  The icons stand under those at the end of the fields.  -->
+                    <DockPanel Height="28">
+                        <StackPanel Name="ButtonsLayout"
+                                    Margin="0,0,4,0"
+                                    DockPanel.Dock="Right"
+                                    Orientation="Horizontal">
+                            <ToggleButton Name="ToggleDetailsButton" ToolTip.Tip="{x:Static lang:Strings.ShowSliders}">
+                                <icons:FluentIcon Icon="Options" />
+                            </ToggleButton>
+                            <ToggleButton Name="ToggleSpectrumShapeButton" ToolTip.Tip="{x:Static lang:Strings.ShowRing}">
+                                <icons:FluentIcon Icon="Circle" />
+                            </ToggleButton>
+                            <ToggleButton Name="ColorDropperButton"
+                                          IsVisible="False"
+                                          ToolTip.Tip="{x:Static lang:Strings.PickColorFromScreen}">
+                                <icons:FluentIcon Icon="Eyedropper" />
+                            </ToggleButton>
+                            <ToggleButton Name="PaletteButton" ToolTip.Tip="{x:Static lang:Strings.ColorPalettes}">
+                                <icons:FluentIcon Icon="Grid" />
+                            </ToggleButton>
+                        </StackPanel>
+                        <ComboBox Name="ColorType"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  MinWidth="0"
+                                  SelectedIndex="0"
+                                  Theme="{StaticResource LiteComboBoxStyle}">
+                            <ComboBoxItem Content="Hex" />
+                            <ComboBoxItem Content="RGB" />
+                            <ComboBoxItem Content="HSV" />
+                        </ComboBox>
+                    </DockPanel>
+
+                    <local:ColorFieldsPanel>
+                        <ContentPresenter Content="{TemplateBinding LeadingField}" IsVisible="{TemplateBinding LeadingField, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                        <Panel Name="ColorField" Background="Transparent">
+                            <TextBox Name="HexBox"
+                                     InnerLeftContent="{TemplateBinding ColorNameContent}"
+                                     IsVisible="False"
+                                     Tag="{x:Static lang:GraphicsStrings.Color}"
+                                     Theme="{StaticResource PropertyFieldNamedTextBox}" />
+                            <local:ColorComponentsEditor Name="ColorComponentsBox"
+                                                         IsVisible="False"
+                                                         Theme="{StaticResource ColorComponentsEditorStyle}" />
+                            <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center" Content="{TemplateBinding ColorMenu}" />
+                        </Panel>
+
+                        <ContentPresenter Content="{TemplateBinding TrailingField}" IsVisible="{TemplateBinding TrailingField, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBox Name="OpacityBox"
+                                 AutomationProperties.Name="{x:Static lang:GraphicsStrings.Opacity}"
+                                 IsVisible="{TemplateBinding TrailingField, Converter={x:Static ObjectConverters.IsNull}}"
+                                 Theme="{StaticResource PropertyFieldNamedTextBox}"
+                                 ToolTip.Tip="{x:Static lang:GraphicsStrings.Opacity}" />
+                    </local:ColorFieldsPanel>
+
+                    <local:RecentColorsRow Name="RecentColors" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^ /template/ StackPanel#ButtonsLayout > ToggleButton">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldIconToggleButton}" />
+        </Style>
+
+        <Style Selector="^ /template/ local|ColorPlane#Plane">
+            <Setter Property="Height" Value="136" />
+        </Style>
+        <!--  For a window with little else in it.  -->
+        <Style Selector="^.tall /template/ local|ColorPlane#Plane">
+            <Setter Property="Height" Value="168" />
+        </Style>
+
+        <!--  Room for the button of the color.  -->
+        <Style Selector="^:color-menu">
+            <Style Selector="^ /template/ TextBox#HexBox">
+                <Setter Property="InnerRightContent">
+                    <Template>
+                        <Border Width="22" />
+                    </Template>
+                </Setter>
+            </Style>
+            <Style Selector="^ /template/ local|ColorComponentsEditor#ColorComponentsBox">
+                <Setter Property="Margin" Value="0,0,28,0" />
+            </Style>
+        </Style>
+        <!--  A color with keyframes, which the field shows as it is at the playhead.  -->
+        <Style Selector="^:color-has-keyframes /template/ TextBox#HexBox">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+
+        <Style Selector="^:details">
+            <Style Selector="^ /template/ ToggleButton#ToggleSpectrumShapeButton">
+                <Setter Property="IsEnabled" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ ColorSlider#ThirdComponentSlider">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ ColorSlider#Component1Slider, ^ /template/ ColorSlider#Component2Slider, ^ /template/ ColorSlider#Component3Slider">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^[InputType=Hsv]">
+                <Style Selector="^ /template/ ColorSlider#Component1Slider, ^ /template/ ColorSlider#Component2Slider, ^ /template/ ColorSlider#Component3Slider">
+                    <Setter Property="ColorModel" Value="Hsva" />
+                </Style>
+            </Style>
+        </Style>
+
+        <Style Selector="^:palette">
+            <Style Selector="^ /template/ StackPanel#Parts">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ local|ColorPaletteView#PaletteView">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <!--  They are the first of the palettes.  -->
+            <Style Selector="^ /template/ local|RecentColorsRow#RecentColors">
+                <Setter Property="IsWanted" Value="False" />
+            </Style>
+        </Style>
+
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>

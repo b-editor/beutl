@@ -5,17 +5,13 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Controls;
+using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Engine;
-using Beutl.Graphics;
 using Beutl.Media;
-using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -23,7 +19,10 @@ public sealed partial class BrushEditor : UserControl
 {
     private BrushEditorFlyout? _flyout;
     private readonly LiveEditDrag _drag = new();
-    private Media.DrawableBrush? _followedBrush;
+    // What the open window shows of the brush.
+    private BrushFieldsViewModel? _fields;
+    // Of the parts of the window that are not fields of their own.
+    private readonly SerialDisposable _shown = new();
     private readonly LazyPresenterEditorParts _parts;
     private readonly bool _isField;
 
@@ -71,7 +70,9 @@ public sealed partial class BrushEditor : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
+        // A field shows a reference like any other brush.
+        if (!_isField) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
+        if (_fields is not null) ShowFields();
     }
 
     private void BuildContent()
@@ -90,12 +91,6 @@ public sealed partial class BrushEditor : UserControl
             {
                 AttachLazyBrushTypeItems(refFlyout);
                 EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, refFlyout);
-                if (_isField)
-                {
-                    reference.EditorStyle = PropertyEditorStyle.Field;
-                    reference.MenuContent = null;
-                    reference.ContextFlyout = refFlyout;
-                }
             }
             rootGrid.Children.Insert(1, reference);
         }
@@ -178,64 +173,111 @@ public sealed partial class BrushEditor : UserControl
 
         if (change.Property == OriginalBrushProperty)
         {
+            if (_flyout.IsOpen) ShowFields();
             _flyout.OriginalBrush = OriginalBrush;
-            _flyout.DrawableName = GetDrawableName((OriginalBrush as Media.DrawableBrush)?.Drawable.Value);
-            _flyout.CanEditDrawable = (OriginalBrush as Media.DrawableBrush)?.Drawable.Value is not null;
-            if (_flyout.IsOpen)
-                FollowDrawable(OriginalBrush as Media.DrawableBrush);
         }
     }
 
-    // Follows the drawable of the brush the open flyout shows, so that its name stays current. Following
-    // only while the flyout is open keeps the brush from holding on to an editor that was removed.
-    private void FollowDrawable(Media.DrawableBrush? brush)
+    // Gives the window the fields of the brush it shows, which it has only while it is open.
+    private void ShowFields()
     {
-        if (_followedBrush != null)
-            _followedBrush.Drawable.ValueChanged -= OnDrawableBrushPropertyChanged;
-        _followedBrush = brush;
-        if (brush != null)
-            brush.Drawable.ValueChanged += OnDrawableBrushPropertyChanged;
-    }
+        if (_flyout is null) return;
 
-    private void OnDrawableBrushPropertyChanged(object? sender, PropertyValueChangedEventArgs<Drawable?> e)
-    {
-        if (_flyout == null) return;
-
-        _flyout.DrawableName = GetDrawableName(e.NewValue);
-        _flyout.CanEditDrawable = e.NewValue is not null;
-    }
-
-    private static string GetDrawableName(Drawable? drawable)
-    {
-        if (drawable == null)
+        BrushFieldsViewModel? previous = _fields;
+        _fields = (DataContext as BrushEditorViewModel)?.CreateFields(OriginalBrush);
+        // First, as it clears the parts that the next one fills.
+        _shown.Disposable = null;
+        if (OriginalBrush is SolidColorBrush)
         {
-            return Strings.CreateNew;
+            _shown.Disposable = ShowSolid(_flyout, _fields);
+            _flyout.Fields = null;
+        }
+        else
+        {
+            _flyout.Fields = _fields is null ? null : new BrushFieldsView { DataContext = _fields };
         }
 
-        var type = drawable.GetType();
-        return TypeDisplayHelpers.GetLocalizedName(type);
+        _flyout.Details = _fields is { Details: { Count: > 0 } details } ? CreateDetails(details) : null;
+        OpenColorMenuFromField();
+        previous?.Dispose();
     }
 
-    private Task<object?> SelectTypeOrReference(Control button)
+    // The color of a solid brush and its opacity, which are in the picker, until the result is disposed.
+    private static IDisposable? ShowSolid(BrushEditorFlyout flyout, BrushFieldsViewModel? fields)
     {
-        return PickerGuard.RunAsync(this, button, () =>
-        {
-            var selectVm = CoreObjectPickerHelper.CreateTypePicker(
-                this, DataContext, KnownLibraryItemFormats.Drawable, typeof(Drawable));
+        if (fields is not { Color: { } color, Opacity: { } opacity, WholeOpacity: { } whole }) return null;
 
-            if (DataContext is BrushEditorViewModel { IsDisposed: false } vm)
+        SimpleColorPicker picker = flyout.Picker;
+        flyout.OpacityField = CreateField(opacity);
+        picker.ColorNameContent = color.PropertyAdapter is IAnimatablePropertyAdapter ? new MovementButton(color) : null;
+        picker.ColorMenu = new PropertyEditorMenu { IsField = true, ShowsAtRest = true, DataContext = color };
+        return new CompositeDisposable(
+            whole.Subscribe(value => flyout.SolidOpacity = value),
+            color.KeyFrameCount.Subscribe(count => picker.ColorHasKeyFrames = count > 0),
+            Disposable.Create(() =>
             {
-                var targets = vm.GetAvailableDrawableTargets();
-                selectVm.InitializeReferences(targets);
-            }
+                flyout.OpacityField = picker.ColorNameContent = picker.ColorMenu = null;
+                flyout.SolidOpacity = null;
+                picker.ColorHasKeyFrames = false;
+            }));
+    }
 
-            return LibraryItemPickerHelper.ShowAsync(this, selectVm, KnownLibraryItemFormats.Drawable);
+    // A right click on the color opens the same menu as on other fields, once the window has that field.
+    private void OpenColorMenuFromField()
+    {
+        if (_flyout?.Picker is not { ColorField: { } field } picker) return;
+
+        field.ContextFlyout = null;
+        (picker.ColorMenu as PropertyEditorMenu)?.OpenFrom(field);
+    }
+
+    private void HideFields()
+    {
+        if (_flyout is not null) _flyout.Fields = _flyout.Details = null;
+
+        _shown.Disposable = null;
+        _fields?.Dispose();
+        _fields = null;
+    }
+
+    private static Control? CreateField(IPropertyEditorContext? context)
+    {
+        if (context is null || !PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Field, out Control? field)) return null;
+
+        field.DataContext = context;
+        return field;
+    }
+
+    private static ItemsControl CreateDetails(IReadOnlyList<IPropertyEditorContext> details) => new()
+    {
+        ItemsPanel = PropertyFieldsPanel.Template,
+        ItemTemplate = PropertyEditorContextToViewConverter.Field,
+        ItemsSource = details,
+    };
+
+    // The same as the field's own menu has, and what changes the brush as a whole.
+    private FAMenuFlyout CreateWindowMenu()
+    {
+        var menu = new FAMenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, menu);
+        // After the helpers have added theirs.
+        LazyPresenterEditorParts.PopulateOnFirstOpening(menu, () =>
+        {
+            var refer = new FAMenuFlyoutItem { Text = Strings.Brush_ReferToAnother };
+            refer.Click += (_, _) => OnBrushTypeChanged(null, BrushType.Presenter);
+            menu.Items.Insert(2, new FAMenuFlyoutSeparator());
+            menu.Items.Insert(3, refer);
+            var reset = new FAMenuFlyoutItem { Text = Strings.Reset };
+            reset.Click += (_, _) => (DataContext as BrushEditorViewModel)?.Reset();
+            menu.Items.Add(new FAMenuFlyoutSeparator());
+            menu.Items.Add(reset);
         });
+        return menu;
     }
 
     private void OpenFlyout_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not BrushEditorViewModel) return;
+        if (DataContext is not BrushEditorViewModel viewModel) return;
 
         // The picker does not light-dismiss, so the button that opened it closes it again.
         if (_flyout is { IsOpen: true })
@@ -253,53 +295,36 @@ public sealed partial class BrushEditor : UserControl
             _flyout.GradientStopAdded += OnGradientStopAdded;
             _flyout.ColorChanged += OnColorChanged;
             _flyout.ColorConfirmed += OnColorConfirmed;
+            _flyout.SolidOpacityChanged += OnSolidOpacityChanged;
+            _flyout.SolidOpacityConfirmed += OnSolidOpacityConfirmed;
             _flyout.BrushTypeChanged += OnBrushTypeChanged;
-            _flyout.ChangeDrawableClicked += OnChangeDrawableClicked;
-            _flyout.EditDrawableClicked += OnEditDrawableClicked;
-            _flyout.Closed += (_, _) => FollowDrawable(null);
+            _flyout.GradientFlipped += (_, _) => (DataContext as BrushEditorViewModel)?.FlipGradient();
+            _flyout.GradientRotated += (_, _) => (DataContext as BrushEditorViewModel)?.RotateGradient();
+            _flyout.Menu = CreateWindowMenu();
+            _flyout.Opened += (_, _) =>
+            {
+                OpenColorMenuFromField();
+                // A drag of the number holds the session that its writes to the stop go to.
+                if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter)
+                {
+                    presenter.OpenStopPositionDrag = (owner, stop) =>
+                        DataContext is BrushEditorViewModel { IsDisposed: false } edited ? _drag.Open(edited, owner, stop) : null;
+                }
+            };
+            _flyout.Closed += (_, _) => HideFields();
         }
 
+        ShowFields();
+        _flyout.Title = viewModel.Header;
         _flyout.Brush = Brush;
         _flyout.OriginalBrush = OriginalBrush;
         _flyout.BackgroundStops = BackgroundStops;
-        _flyout.DrawableName = GetDrawableName((OriginalBrush as Media.DrawableBrush)?.Drawable.Value);
-        _flyout.CanEditDrawable = (OriginalBrush as Media.DrawableBrush)?.Drawable.Value is not null;
 
         // Pointer placement keeps the native popup's initial size, but the spectrum and tabs change its height.
         if (_isField)
             SideWindow.Show(_flyout, fieldButton);
         else
             _flyout.ShowAt(BrushPreviewButton);
-        FollowDrawable(OriginalBrush as Media.DrawableBrush);
-    }
-
-    private void OnEditDrawableClicked(object? sender, EventArgs e)
-    {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-        if (viewModel.Value.Value is not DrawableBrush { Drawable.Value: { } drawable }) return;
-        if (viewModel.GetService<IEditorContext>() is not { } editorContext) return;
-
-        ObjectPropertyTabViewModel.Open(editorContext, drawable, viewModel);
-    }
-
-    private async void OnChangeDrawableClicked(object? sender, Button e)
-    {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-
-        object? result = await SelectTypeOrReference(e);
-
-        switch (result)
-        {
-            case Type type:
-                viewModel.ChangeDrawableType(type);
-                break;
-            case SingleTypeLibraryItem item:
-                viewModel.ChangeDrawableType(item.ImplementationType, item.Id);
-                break;
-            case Drawable target:
-                viewModel.SetDrawableTarget(target);
-                break;
-        }
     }
 
     private void OnBrushTypeChanged(object? sender, BrushType e)
@@ -326,11 +351,19 @@ public sealed partial class BrushEditor : UserControl
         {
             viewModel.SetValue(viewModel.Value.Value, new DrawableBrush());
         }
+        else if (e == BrushType.PerlinNoiseBrush)
+        {
+            viewModel.SetValue(viewModel.Value.Value, CreateNoiseBrush());
+        }
         else if (e == BrushType.Presenter)
         {
             viewModel.SetValue(viewModel.Value.Value, new BrushPresenter());
         }
     }
+
+    // The brush's own defaults draw nothing.
+    private static PerlinNoiseBrush CreateNoiseBrush()
+        => new() { BaseFrequencyX = { Value = 2 }, BaseFrequencyY = { Value = 2 }, Octaves = { Value = 3 } };
 
     // Keeps the stops of the current gradient and how they mix, or starts from white to black.
     internal static GradientBrush CreateGradientBrush(BrushType e, Media.Brush? current)
@@ -358,20 +391,9 @@ public sealed partial class BrushEditor : UserControl
 
     private void OnColorConfirmed(object? sender, (Color2 OldValue, Color2 NewValue) e)
     {
-        if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-
-        switch (viewModel.Value.Value)
-        {
-            // A color confirmed with no brush, as a pick in the palette, becomes a solid brush in one step.
-            case null:
-                viewModel.SetValue(null, new SolidColorBrush { Color = { Value = e.NewValue.ToBtlColor() } });
-                break;
-            case SolidColorBrush:
-                // A drag's session holds its writes and commits them.
-                if (!_drag.Confirm())
-                    viewModel.SetColor(e.OldValue.ToBtlColor(), e.NewValue.ToBtlColor());
-                break;
-        }
+        // A drag's session holds its writes and commits them.
+        if (DataContext is BrushEditorViewModel { IsDisposed: false, Value.Value: SolidColorBrush } viewModel && !_drag.Confirm())
+            viewModel.SetColor(e.OldValue.ToBtlColor(), e.NewValue.ToBtlColor());
     }
 
     private void OnColorChanged(object? sender, (Color2 OldValue, Color2 NewValue) e)
@@ -381,6 +403,18 @@ public sealed partial class BrushEditor : UserControl
 
         _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => viewModel.WriteColor(e.NewValue.ToBtlColor()), viewModel.EndPreview);
         viewModel.InvalidateFrameCache();
+    }
+
+    private void OnSolidOpacityChanged(object? sender, double e)
+    {
+        if (_fields?.Opacity is { IsDisposed: false } opacity)
+            _drag.Write(opacity, DragOwner, StopFlyoutDrag, () => opacity.SetCurrentValueAndGetCoerced((float)e), opacity.EndPreview);
+    }
+
+    private void OnSolidOpacityConfirmed(object? sender, (double OldValue, double NewValue) e)
+    {
+        if (_fields?.Opacity is { IsDisposed: false } opacity && !_drag.Confirm())
+            opacity.SetValue((float)e.OldValue, (float)e.NewValue);
     }
 
     private Control? FlyoutPresenter => _flyout?.Popup.Child;
@@ -434,23 +468,17 @@ public sealed partial class BrushEditor : UserControl
         if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
         if (sender is not FARadioMenuFlyoutItem { Tag: string tag }) return;
 
-        if (tag is "PerlinNoise")
+        OnBrushTypeChanged(null, tag switch
         {
-            viewModel.SetValue(viewModel.Value.Value, new PerlinNoiseBrush());
-        }
-        else
-        {
-            OnBrushTypeChanged(null, tag switch
-            {
-                "Solid" => BrushType.SolidColorBrush,
-                "LinearGradient" => BrushType.LinearGradientBrush,
-                "ConicGradient" => BrushType.ConicGradientBrush,
-                "RadialGradient" => BrushType.RadialGradientBrush,
-                "Drawable" => BrushType.DrawableBrush,
-                "Presenter" => BrushType.Presenter,
-                _ => BrushType.Null
-            });
-        }
+            "Solid" => BrushType.SolidColorBrush,
+            "LinearGradient" => BrushType.LinearGradientBrush,
+            "ConicGradient" => BrushType.ConicGradientBrush,
+            "RadialGradient" => BrushType.RadialGradientBrush,
+            "Drawable" => BrushType.DrawableBrush,
+            "PerlinNoise" => BrushType.PerlinNoiseBrush,
+            "Presenter" => BrushType.Presenter,
+            _ => BrushType.Null
+        });
 
         expandToggle.IsChecked = true;
     }

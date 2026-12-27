@@ -1,0 +1,110 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.BrushFieldsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cviews="using:Beutl.Editor.Components.Views"
+             xmlns:editorConverters="using:Beutl.Controls.Converters"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:BrushFieldsViewModel">
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.fields">
+            <Setter Property="ItemTemplate" Value="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <local:PropertyFieldsPanel />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="8">
+        <!--  What the brush draws, on the squares that show through where it does not.  -->
+        <Border Height="120"
+                Background="{StaticResource ColorControlCheckeredBackgroundBrush}"
+                ClipToBounds="True"
+                CornerRadius="{DynamicResource ControlCornerRadius}"
+                IsVisible="{Binding HasPicture}">
+            <Panel>
+                <Image x:Name="picture"
+                       IsVisible="{Binding !NeedsFile.Value}"
+                       Source="{Binding Picture.Value}"
+                       Stretch="{Binding PictureStretch.Value}" />
+                <!--  On the picture, whatever the theme is.  -->
+                <Button x:Name="editButton"
+                        Height="28"
+                        Margin="8"
+                        Padding="10,0"
+                        Background="#B80E0E0F"
+                        BorderThickness="0"
+                        Foreground="White"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Click="EditClick"
+                        ToolTip.Tip="{x:Static lang:Strings.EditDrawable}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsDrawable" />
+                            <Binding Path="!NeedsFile.Value" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <icons:FluentIcon FontSize="14" Icon="Edit" />
+                        <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Brush_Edit}" />
+                    </StackPanel>
+                </Button>
+                <Border x:Name="noFile"
+                        Background="{DynamicResource FlyoutPresenterBackground}"
+                        IsVisible="{Binding NeedsFile.Value}">
+                    <Border Theme="{StaticResource PropertyFieldBorder}">
+                        <Button x:Name="chooseFileButton"
+                                HorizontalContentAlignment="Center"
+                                Click="ChooseFileClick"
+                                Theme="{StaticResource PropertyFieldButton}">
+                            <StackPanel VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="8">
+                                <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
+                                <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Brush_ChooseFile}" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+                </Border>
+            </Panel>
+        </Border>
+
+        <Border IsVisible="{Binding IsDrawable}" Theme="{StaticResource PropertyFieldBorder}">
+            <DropDownButton x:Name="drawableButton"
+                            Click="ChangeDrawableClick"
+                            Content="{Binding DrawableName.Value}"
+                            Tag="{x:Static lang:GraphicsStrings.Drawable}"
+                            Theme="{StaticResource PropertyFieldDropDownButton}" />
+        </Border>
+
+        <Border IsVisible="{Binding IsReference}" Theme="{StaticResource PropertyFieldBorder}">
+            <DropDownButton x:Name="referenceButton"
+                            Click="ChangeReferenceClick"
+                            Content="{Binding ReferenceName.Value}"
+                            Tag="{x:Static lang:Strings.Brush_Reference}"
+                            Theme="{StaticResource PropertyFieldDropDownButton}" />
+        </Border>
+
+        <!--  Without its own margin, so that its text starts where the tabs do.  -->
+        <cviews:FallbackObjectView Margin="-8" DataContext="{Binding Owner}" IsVisible="{Binding IsFallback.Value}" />
+
+        <ItemsControl Classes="fields" IsVisible="{Binding Fields.Count}" ItemsSource="{Binding Fields}" />
+
+        <!--  Icons alone, in the columns of the fields.  -->
+        <local:PropertyFieldsPanel x:Name="alignment">
+            <ContentControl x:Name="alignmentX"
+                            Margin="4,0,0,0"
+                            HorizontalAlignment="Left" />
+            <ContentControl x:Name="alignmentY"
+                            Margin="4,0,0,0"
+                            HorizontalAlignment="Left" />
+        </local:PropertyFieldsPanel>
+
+        <ItemsControl Classes="fields" IsVisible="{Binding LastFields.Count}" ItemsSource="{Binding LastFields}" />
+    </StackPanel>
+</UserControl>

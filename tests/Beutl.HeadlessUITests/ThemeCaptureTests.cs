@@ -539,9 +539,7 @@ public class ThemeCaptureTests
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            ToggleButton solidTab = window.GetVisualDescendants().OfType<ToggleButton>()
-                .First(b => b.Name == "SolidBrushTabButton");
-            solidTab.IsChecked = true;
+            presenter.OriginalBrush = new Beutl.Media.SolidColorBrush();
             HeadlessTestHelpers.Render(3);
 
             Capture(window, "flyout-tabs-dark.png");

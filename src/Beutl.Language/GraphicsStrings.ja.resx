@@ -1237,6 +1237,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>広がり方</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>拡張</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>反射</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>繰り返し</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>なし</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>補間の色空間</value>
   </data>
@@ -1418,19 +1430,25 @@
     <value>パーリンノイズ</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>基本周波数X</value>
+    <value>周波数 X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>基本周波数Y</value>
+    <value>周波数 Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>基本周波数</value>
+    <value>周波数</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>オクターブ</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>ノイズタイプ</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>タービュランス</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>フラクタル</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>シード</value>
@@ -1760,7 +1778,19 @@
     <value>アライメントY</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>ビットマップ補間モード</value>
+    <value>ビットマップ補間</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>低</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>中</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>高</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>ソース</value>
@@ -1769,10 +1799,37 @@
     <value>デスティネーション</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
+    <value>サイズ</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>元の大きさ</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
     <value>ストレッチ</value>
   </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>フィット</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>フィル</value>
+  </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>タイルモード</value>
+    <value>タイル</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>左右反転</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>上下反転</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>両方反転</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>並べる</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>透明マテリアル</value>

@@ -3,7 +3,6 @@ using Avalonia.Platform.Storage;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
-using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -19,16 +18,22 @@ internal static class MediaSourceEditorHelper
     public static void UpdateFileTypes(Control editor, StorageFileEditor fileEditor, TextBlock message, string fileTypeName,
         Func<IDecoderInfo, IEnumerable<string>> extensions)
     {
-        DecoderRegistry? decoders = CoreObjectPickerHelper.GetDecoders(editor, editor.DataContext);
-        string[] fileExtensions = decoders?.FileExtensions.GetFilePatterns(extensions) ?? [];
-        message.IsVisible = fileExtensions.Length == 0;
+        fileEditor.OpenOptions = CreateOpenOptions(
+            CoreObjectPickerHelper.GetDecoders(editor, editor.DataContext), fileTypeName, extensions);
+        message.IsVisible = fileEditor.OpenOptions.FileTypeFilter is [{ Patterns: not { Count: > 0 } }];
         message.Text = MessageStrings.NoSupportedExtensionsFound;
-
-        fileEditor.OpenOptions = new FilePickerOpenOptions
-        {
-            FileTypeFilter = [new FilePickerFileType(fileTypeName) { Patterns = fileExtensions }]
-        };
     }
+
+    // The files that decoders open, of the kind that extensions tells.
+    public static FilePickerOpenOptions CreateOpenOptions(
+        DecoderRegistry? decoders, string fileTypeName, Func<IDecoderInfo, IEnumerable<string>> extensions)
+        => new()
+        {
+            FileTypeFilter =
+            [
+                new FilePickerFileType(fileTypeName) { Patterns = decoders?.FileExtensions.GetFilePatterns(extensions) ?? [] },
+            ],
+        };
 
     public static void MatchElementToOriginalDuration(PropertyEditorViewModel vm)
     {

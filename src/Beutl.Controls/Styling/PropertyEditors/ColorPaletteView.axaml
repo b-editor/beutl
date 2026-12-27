@@ -62,6 +62,8 @@
                         <!--  The outline keeps a color near the background's apart from it, as white is on the light theme.  -->
                         <Style Selector="local|ColorPaletteItem.palette-swatch">
                             <Setter Property="Margin" Value="{DynamicResource ColorPaletteItemMargin}" />
+                            <!--  Less than ControlCornerRadius, as a swatch is smaller than a control.  -->
+                            <Setter Property="CornerRadius" Value="5" />
                             <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
                             <Setter Property="BorderThickness" Value="1" />
                             <Setter Property="BorderBrushPointerOver" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
@@ -73,10 +75,10 @@
                                     <Border Margin="-3"
                                             BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}"
                                             BorderThickness="{DynamicResource SystemControlFocusVisualPrimaryThickness}"
-                                            CornerRadius="3">
+                                            CornerRadius="8">
                                         <Border BorderBrush="{DynamicResource FocusStrokeColorInnerBrush}"
                                                 BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
-                                                CornerRadius="1" />
+                                                CornerRadius="6" />
                                     </Border>
                                 </FocusAdornerTemplate>
                             </Setter>

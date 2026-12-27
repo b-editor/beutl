@@ -1241,6 +1241,18 @@
   <data name="GradientBrush_SpreadMethod" xml:space="preserve">
     <value>Метод распространения</value>
   </data>
+  <data name="GradientSpreadMethod_Pad" xml:space="preserve">
+    <value>Продлить</value>
+  </data>
+  <data name="GradientSpreadMethod_Reflect" xml:space="preserve">
+    <value>Отразить</value>
+  </data>
+  <data name="GradientSpreadMethod_Repeat" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="GradientSpreadMethod_Decal" xml:space="preserve">
+    <value>Нет</value>
+  </data>
   <data name="GradientBrush_InterpolationSpace" xml:space="preserve">
     <value>Интерполяция</value>
   </data>
@@ -1422,19 +1434,25 @@
     <value>Шум Перлина</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyX" xml:space="preserve">
-    <value>Базовая частота по X</value>
+    <value>Частота по X</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequencyY" xml:space="preserve">
-    <value>Базовая частота по Y</value>
+    <value>Частота по Y</value>
   </data>
   <data name="PerlinNoiseBrush_BaseFrequency" xml:space="preserve">
-    <value>Базовая частота</value>
+    <value>Частота</value>
   </data>
   <data name="PerlinNoiseBrush_Octaves" xml:space="preserve">
     <value>Октавы</value>
   </data>
   <data name="PerlinNoiseBrush_PerlinNoiseType" xml:space="preserve">
     <value>Тип шума</value>
+  </data>
+  <data name="PerlinNoiseType_Turbulence" xml:space="preserve">
+    <value>Турбулентность</value>
+  </data>
+  <data name="PerlinNoiseType_Fractal" xml:space="preserve">
+    <value>Фрактал</value>
   </data>
   <data name="PerlinNoiseBrush_Seed" xml:space="preserve">
     <value>Зерно</value>
@@ -1764,7 +1782,19 @@
     <value>Выравнивание по Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Режим интерполяции растра</value>
+    <value>Интерполяция растра</value>
+  </data>
+  <data name="BitmapInterpolationMode_Default" xml:space="preserve">
+    <value>По умолчанию</value>
+  </data>
+  <data name="BitmapInterpolationMode_LowQuality" xml:space="preserve">
+    <value>Низкое</value>
+  </data>
+  <data name="BitmapInterpolationMode_MediumQuality" xml:space="preserve">
+    <value>Среднее</value>
+  </data>
+  <data name="BitmapInterpolationMode_HighQuality" xml:space="preserve">
+    <value>Высокое</value>
   </data>
   <data name="TileBrush_SourceRect" xml:space="preserve">
     <value>Источник</value>
@@ -1773,10 +1803,37 @@
     <value>Назначение</value>
   </data>
   <data name="TileBrush_Stretch" xml:space="preserve">
-    <value>Растяжение</value>
+    <value>Размер</value>
+  </data>
+  <data name="Stretch_None" xml:space="preserve">
+    <value>Исходный</value>
+  </data>
+  <data name="Stretch_Fill" xml:space="preserve">
+    <value>Растянуть</value>
+  </data>
+  <data name="Stretch_Uniform" xml:space="preserve">
+    <value>Вписать</value>
+  </data>
+  <data name="Stretch_UniformToFill" xml:space="preserve">
+    <value>Заполнить</value>
   </data>
   <data name="TileBrush_TileMode" xml:space="preserve">
-    <value>Режим замощения</value>
+    <value>Замощение</value>
+  </data>
+  <data name="TileMode_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="TileMode_FlipX" xml:space="preserve">
+    <value>Зеркально по X</value>
+  </data>
+  <data name="TileMode_FlipY" xml:space="preserve">
+    <value>Зеркально по Y</value>
+  </data>
+  <data name="TileMode_FlipXY" xml:space="preserve">
+    <value>Зеркально по X и Y</value>
+  </data>
+  <data name="TileMode_Tile" xml:space="preserve">
+    <value>Повторить</value>
   </data>
   <data name="TransparentMaterial" xml:space="preserve">
     <value>Прозрачный материал</value>
