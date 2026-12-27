@@ -67,6 +67,12 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
         };
         StopPosition.ValueChanged += OnStopPositionChanged;
         StopPosition.ValueConfirmed += OnStopPositionConfirmed;
+        StopPosition.OpenDragSession = (owner, stop) => OpenStopPositionDrag?.Invoke(owner, () =>
+        {
+            stop();
+            // One that is taken back is not confirmed.
+            _movedStop = null;
+        });
     }
 
     [GeneratedStyledProperty]
@@ -106,8 +112,11 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
            || StopPosition.ValueDragOwner is not null
            || Content is SimpleColorPicker { IsDragging: true };
 
-    // The field for the position of the selected stop, whose host makes a drag on it one undo step.
+    // The field for the position of the selected stop.
     internal NumberSliderEditor<float> StopPosition { get; }
+
+    // Opens what makes a drag on that field one undo step, given the control that is dragged and what stops the drag.
+    internal Func<Control, Action, IPropertyEditorDragSession?>? OpenStopPositionDrag { get; set; }
 
     private GradientStop? SelectedStop => _gradientStopsSlider?.SelectedStop;
 

@@ -27,9 +27,11 @@
             <Setter.Value>
                 <ControlTemplate>
                     <Panel ClipToBounds="False">
+                        <!--  A line around the stop, as its color can let through what is below.  -->
                         <Border Name="SelectionRing"
                                 Margin="-2"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderThickness="2"
                                 CornerRadius="12"
                                 IsVisible="False" />
                         <Border Background="{TemplateBinding Background}"

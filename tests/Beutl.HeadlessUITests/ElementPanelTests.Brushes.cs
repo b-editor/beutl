@@ -213,6 +213,60 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task A_drag_of_the_position_of_a_stop_is_taken_back_by_Escape()
+    {
+        using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        var linear = WithStops(new LinearGradientBrush());
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(linear));
+        Beutl.Controls.ControlConfiguration.SetConfiguration(panel.Window, TestShell.Configuration);
+        var window = new BrushWindow(panel);
+        int steps = panel.History.UndoCount;
+        Point start = HeadlessTestHelpers.Center(window.Field(Strings.GradientStop_Position), panel.Window);
+        panel.Window.MouseMove(start);
+        panel.Window.MouseDown(start, MouseButton.Left);
+        for (int i = 1; i <= 5; i++)
+            panel.Window.MouseMove(start + new Vector(i * 12, 0), RawInputModifiers.LeftMouseButton);
+        Assert.That(linear.GradientStops.Single(stop => stop.Color.Value == Colors.Red).Offset.Value, Is.GreaterThan(0));
+
+        panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.LeftMouseButton);
+        panel.Window.MouseUp(start + new Vector(60, 0), MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(window.IsOpen, Is.True);
+            Assert.That(StopsOf(linear), Is.EqualTo(new[] { (0f, Colors.Red), (0.25f, Colors.Lime), (1f, Colors.Blue) }));
+            Assert.That(window.Text(Strings.GradientStop_Position), Is.EqualTo("0"));
+            Assert.That(panel.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(panel.History.HasPendingOperations, Is.False);
+        });
+
+        // The next edit starts from where the stop is.
+        panel.Type(window.Field(Strings.GradientStop_Position), "10");
+        Assert.That(StopsOf(linear), Is.EqualTo(new[] { (0.1f, Colors.Red), (0.25f, Colors.Lime), (1f, Colors.Blue) }));
+        Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
+    }
+
+    [AvaloniaTest]
+    public async Task Another_solid_brush_has_its_fields_in_the_open_window_too()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(new SolidColorBrush(Colors.Red)));
+        var window = new BrushWindow(panel);
+        var next = new SolidColorBrush(Colors.Blue) { Opacity = { Value = 40 } };
+        ((RectShape)panel.Object).Fill.Value = next;
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(window.Text(GraphicsStrings.Opacity), Is.EqualTo("40"));
+            Assert.That(window.Picker.Color.A, Is.EqualTo(102));
+            Assert.That(window.Picker.ColorMenu, Is.Not.Null);
+            Assert.That(window.Picker.ColorNameContent, Is.Not.Null);
+        });
+
+        panel.Type(window.Field(GraphicsStrings.Opacity), "70");
+        Assert.That(next.Opacity.Value, Is.EqualTo(70));
+    }
+
     // Older projects have the opacity in the color, where the window sets it no longer.
     [AvaloniaTest]
     public async Task The_opacity_of_a_solid_brush_is_one_number_that_covers_that_of_its_color()
@@ -322,6 +376,34 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    // The keyframes of the brush's opacity count on top of that of the color, so that is not lost when they come or go.
+    [AvaloniaTest]
+    public async Task A_solid_brush_stays_as_opaque_as_it_is_when_its_opacity_gets_or_loses_keyframes()
+    {
+        var solid = new SolidColorBrush(Color.FromArgb(51, 255, 0, 0)) { Opacity = { Value = 50 } };
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(solid));
+        var window = new BrushWindow(panel);
+        Opacity().StartAnimation(MediaTime.Zero);
+        Assert.That(Shown(), Is.EqualTo((true, 10)));
+        Opacity().RemoveAnimation();
+        Assert.That(Shown(), Is.EqualTo((false, 10)));
+        panel.History.Undo();
+        panel.History.Undo();
+        Assert.That((solid.Opacity.Value, solid.Color.Value.A), Is.EqualTo((50, 51)));
+
+        Animate(solid.Opacity, (0, 20), (1, 40));
+        HeadlessTestHelpers.Render(3);
+        Opacity().EndAnimation();
+        Assert.That(Shown(), Is.EqualTo((false, 8)), "It stays as at the last keyframe.");
+
+        PropertyEditorViewModel Opacity() => (PropertyEditorViewModel)window.Field(GraphicsStrings.Opacity).DataContext!;
+
+        // Whether it has keyframes, and how much of it shows at the start.
+        (bool Moves, int Percent) Shown() => (
+            solid.Opacity.GetPropertyAnimation() is not null,
+            (int)Math.Round(solid.Opacity.Evaluate(new EvaluationContext(MediaTime.Zero)) * solid.Color.Value.A / 255));
+    }
+
     [AvaloniaTest]
     public async Task The_details_are_on_a_page_behind_which_Escape_leaves_first()
     {
@@ -398,6 +480,32 @@ public sealed partial class ElementPanelTests
         {
             File.Delete(picture);
         }
+    }
+
+    // A photo covers its place, and of a shape nothing is cut off, also once one takes the place of the other.
+    [AvaloniaTest]
+    public async Task The_picture_fits_what_the_brush_draws()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(new DrawableBrush { Drawable = { Value = new SourceImage() } }));
+        var window = new BrushWindow(panel);
+        Assert.That(window.Part<Avalonia.Controls.Image>("picture").Stretch, Is.EqualTo(Avalonia.Media.Stretch.UniformToFill));
+
+        ((BrushEditorViewModel)panel.Editor(((RectShape)panel.Object).Fill)).ChangeDrawableType(typeof(EllipseShape));
+        HeadlessTestHelpers.Render(3);
+        Assert.That(window.Part<Avalonia.Controls.Image>("picture").Stretch, Is.EqualTo(Avalonia.Media.Stretch.Uniform));
+    }
+
+    [AvaloniaTest]
+    public async Task The_picture_of_a_noise_goes_with_its_brush()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(new PerlinNoiseBrush { BaseFrequencyX = { Value = 2 }, BaseFrequencyY = { Value = 2 } }));
+        var editor = (BrushEditorViewModel)panel.Editor(((RectShape)panel.Object).Fill);
+        var picture = (Avalonia.Media.ImageBrush)editor.AvaloniaBrush.Value!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => picture.Source is not null);
+
+        ((RectShape)panel.Object).Fill.Value = null;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(picture.Source, Is.Null, "Its memory is given back at once.");
     }
 
     [AvaloniaTest]

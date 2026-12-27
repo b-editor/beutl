@@ -30,7 +30,7 @@
                 <Image x:Name="picture"
                        IsVisible="{Binding !NeedsFile.Value}"
                        Source="{Binding Picture.Value}"
-                       Stretch="{Binding PictureStretch}" />
+                       Stretch="{Binding PictureStretch.Value}" />
                 <!--  On the picture, whatever the theme is.  -->
                 <Button x:Name="editButton"
                         Height="28"

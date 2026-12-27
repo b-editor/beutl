@@ -291,7 +291,13 @@ public static partial class AvaloniaTypeConverter
                             imageBrush.Source = DrawPreview(r);
                             previous?.Dispose();
                         });
-                    return (imageBrush, d, null);
+                    return (imageBrush, Disposable.Create(() =>
+                    {
+                        d.Dispose();
+                        var last = imageBrush.Source as IDisposable;
+                        imageBrush.Source = null;
+                        last?.Dispose();
+                    }), null);
                 }
 
             case Media.DrawableBrush db when fonts is not null:

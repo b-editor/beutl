@@ -69,13 +69,13 @@ internal sealed class SolidOpacityAdapter(SolidColorBrush brush, IAnimatableProp
 
     public IObservable<IExpression<float>?> ObserveExpression => opacity.ObserveExpression;
 
-    // The keyframes begin with the number that shows.
+    // The keyframes begin with the number that shows, which the brush also has once they are gone again.
     public KeyFrameAnimation<float>? Animation
     {
         get => opacity.Animation;
         set
         {
-            if (value is not null) MakeColorOpaque();
+            if (value is not null) SetValue(GetValue());
             opacity.Animation = value;
         }
     }
@@ -88,9 +88,15 @@ internal sealed class SolidOpacityAdapter(SolidColorBrush brush, IAnimatableProp
 
     public float GetValue() => opacity.GetValue() * ColorOpacity();
 
+    // With keyframes value is that of one of them, which the color's opacity is not in.
     public void SetValue(float value)
     {
-        MakeColorOpaque();
+        if (ColorOpacity() < 1)
+        {
+            Color color = brush.Color.Value;
+            brush.Color.Value = Color.FromRgb(color.R, color.G, color.B);
+        }
+
         opacity.SetValue(value);
     }
 
@@ -106,11 +112,6 @@ internal sealed class SolidOpacityAdapter(SolidColorBrush brush, IAnimatableProp
 
     private static bool IsStill<T>(IExpressionProperty<T> property) => !property.HasExpression && property.GetPropertyAnimation() is null;
 
-    private float ColorOpacity() => IsStill(brush.Color) ? brush.Color.Value.A / 255f : 1;
-
-    private void MakeColorOpaque()
-    {
-        Color color = brush.Color.Value;
-        if (IsStill(brush.Color) && color.A < 255) brush.Color.Value = Color.FromRgb(color.R, color.G, color.B);
-    }
+    // What of the color's opacity is in the number.
+    private float ColorOpacity() => IsStill(brush.Color) && IsStill(brush.Opacity) ? brush.Color.Value.A / 255f : 1;
 }

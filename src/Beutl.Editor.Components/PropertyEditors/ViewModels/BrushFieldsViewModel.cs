@@ -90,7 +90,10 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
                 .ToReadOnlyReactivePropertySlim()
                 .DisposeWith(_disposables)
             : null;
-        PictureStretch = Drawable?.Drawable.Value is null or SourceImage or SourceVideo ? Avalonia.Media.Stretch.UniformToFill : Avalonia.Media.Stretch.Uniform;
+        PictureStretch = ObserveDrawable()
+            .Select(value => value is null or SourceImage or SourceVideo ? Avalonia.Media.Stretch.UniformToFill : Avalonia.Media.Stretch.Uniform)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         DrawableName = ObserveDrawable().Select(NameOf).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         NeedsFile = ObserveDrawable().Select(value => Drawable is not null && value is null or SourceImage { Source.Value: null } or SourceVideo { Source.Value: null })
             .ToReadOnlyReactivePropertySlim()
@@ -125,7 +128,7 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
     public bool HasPicture => Picture is not null;
 
     // A photo covers its place, and of a shape or a text nothing is cut off.
-    public Avalonia.Media.Stretch PictureStretch { get; }
+    public ReadOnlyReactivePropertySlim<Avalonia.Media.Stretch> PictureStretch { get; }
 
     public DrawableBrush? Drawable { get; }
 

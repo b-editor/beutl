@@ -3,8 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
-using Avalonia.Media;
-using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 
@@ -31,8 +29,6 @@ public sealed partial class PropertyFieldsPanel : Panel
 {
     internal const double Gap = PropertyFieldPanel.ColumnGap;
     internal const double MinTwoColumnsWidth = 300;
-    // On the two sides of the name.
-    private const double NameMargin = 18;
 
     internal static readonly ITemplate<Panel?> Template = new FuncTemplate<Panel?>(() => new PropertyFieldsPanel());
 
@@ -123,7 +119,7 @@ public sealed partial class PropertyFieldsPanel : Panel
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
                 : MeasureName(field.Name) + field.ValueWidth
-                  + field.Words.Select(word => MeasureName(word) - NameMargin).DefaultIfEmpty().Max();
+                  + field.Words.Select(word => MeasureName(word) - PropertyFieldPanel.NameMargin).DefaultIfEmpty().Max();
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
@@ -190,18 +186,12 @@ public sealed partial class PropertyFieldsPanel : Panel
     private static SharedRowField? SharedRowOf(Control control)
         => GetSharedRow(control) ?? (control is PropertyEditor editor ? CreateSharedRow(editor) : null);
 
-    // With the room on its two sides.
     private double MeasureName(string? name)
     {
         if (string.IsNullOrEmpty(name)) return 0;
         if (_nameWidths.TryGetValue(name, out double width)) return width;
 
-        using var text = new TextLayout(
-            name,
-            new Typeface(TextElement.GetFontFamily(this), TextElement.GetFontStyle(this), TextElement.GetFontWeight(this)),
-            TextElement.GetFontSize(this),
-            null);
-        return _nameWidths[name] = text.Width + NameMargin;
+        return _nameWidths[name] = PropertyFieldPanel.MeasureName(this, name);
     }
 
     // The items control puts each field in a presenter, which makes it the first time it is measured.

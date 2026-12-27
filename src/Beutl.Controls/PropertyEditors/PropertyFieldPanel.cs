@@ -1,7 +1,10 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -12,6 +15,9 @@ public sealed partial class PropertyFieldPanel : Panel
 {
     // Between two fields that share a row.
     internal const double ColumnGap = 8;
+
+    // On the two sides of a name.
+    internal const double NameMargin = 18;
 
     private const double ValueShare = 0.6;
     // How much of the room behind a name a long value may take before the name is cut short.
@@ -35,6 +41,19 @@ public sealed partial class PropertyFieldPanel : Panel
     // Whether the value gets all the room behind the name, for a box that is to be pressed anywhere there.
     [GeneratedStyledProperty]
     public partial bool StretchesValue { get; set; }
+
+    // What a name takes in the font of control, with the room on its two sides.
+    internal static double MeasureName(Control control, string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return 0;
+
+        using var text = new TextLayout(
+            name,
+            new Typeface(TextElement.GetFontFamily(control), TextElement.GetFontStyle(control), TextElement.GetFontWeight(control)),
+            TextElement.GetFontSize(control),
+            null);
+        return text.Width + NameMargin;
+    }
 
     private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
 

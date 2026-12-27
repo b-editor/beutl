@@ -185,6 +185,8 @@ public sealed partial class BrushEditor : UserControl
 
         BrushFieldsViewModel? previous = _fields;
         _fields = (DataContext as BrushEditorViewModel)?.CreateFields(OriginalBrush);
+        // First, as it clears the parts that the next one fills.
+        _shown.Disposable = null;
         if (OriginalBrush is SolidColorBrush)
         {
             _shown.Disposable = ShowSolid(_flyout, _fields);
@@ -192,7 +194,6 @@ public sealed partial class BrushEditor : UserControl
         }
         else
         {
-            _shown.Disposable = null;
             _flyout.Fields = _fields is null ? null : new BrushFieldsView { DataContext = _fields };
         }
 
@@ -303,8 +304,12 @@ public sealed partial class BrushEditor : UserControl
             _flyout.Opened += (_, _) =>
             {
                 OpenColorMenuFromField();
-                if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter && DataContext is BrushEditorViewModel edited)
-                    DragSession.Connect(presenter.StopPosition, edited, edited.EndPreview, () => { });
+                // A drag of the number holds the session that its writes to the stop go to.
+                if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter)
+                {
+                    presenter.OpenStopPositionDrag = (owner, stop) =>
+                        DataContext is BrushEditorViewModel { IsDisposed: false } edited ? _drag.Open(edited, owner, stop) : null;
+                }
             };
             _flyout.Closed += (_, _) => HideFields();
         }
