@@ -724,6 +724,24 @@ public sealed class AgentTabPhase5Tests
         }
     }
 
+    // An editor may have no notification service, and then the main window shows what its turns come to (#6237).
+    [AvaloniaTest]
+    public async Task ATurnWhoseEditorHasNoNotificationsShowsThemInTheMainWindow()
+    {
+        var notifications = new RecordingNotifications();
+        // GetService of this editor answers nothing.
+        var editor = new Mock<IEditorContext>();
+        await using var workspace = new AgentTabTestWorkspace { Editor = editor.Object, WindowNotifications = notifications };
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+
+        model.Prompt = "Trim the intro";
+        await model.SendAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(workspace.Submissions.Single().Editor, Is.SameAs(editor.Object), "The turn had the editor.");
+        Assert.That(notifications.Items.Select(item => item.Title), Is.EqualTo(new[] { AgentStrings.NotificationCompleted }));
+    }
+
     [AvaloniaTest]
     public async Task ShortcutsCyclePermissionsFocusPickersAndRespectPreedit()
     {
@@ -975,7 +993,7 @@ public sealed class AgentTabPhase5Tests
         public void Show(Notification notification) => Items.Add(notification);
     }
 
-    private sealed class RecordingSound : IAgentNotificationSoundPlayer
+    internal sealed class RecordingSound : IAgentNotificationSoundPlayer
     {
         public int Count { get; private set; }
 

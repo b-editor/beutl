@@ -3,6 +3,7 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Controls;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -124,6 +125,24 @@ public sealed class NotificationsOfSeveralWindowsTests
 
         await HeadlessTestHelpers.WaitUntilAsync(() => failed.Count == 2, s_timeout, "A notification is lost.");
         Assert.That(failed, Is.EquivalentTo(new[] { "project", "application" }));
+    }
+
+    // A turn of an agent that no open editor is there for, as one it began by itself after its tab had closed (#6237).
+    [AvaloniaTest]
+    public async Task An_agent_turn_without_an_editor_shows_in_the_window_of_its_project()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true, asInApp: true);
+        (MainViewModel other, MainViewModel own) = (windows[0], windows[1]);
+        string file = TwoMainWindows.WriteProject("agent");
+        await TwoMainWindows.OpenProjectAsync(own, file);
+        windows.GoTo(other);
+        IAgentWorkspaceHost host = own.EditorService.AgentWorkspaceHost!;
+
+        host.ThreadSessions.ForProject(file).NotifyActivity(host, editor: null, Guid.NewGuid(), "Render the intro",
+            DateTimeOffset.UtcNow, AgentThreadNotificationKind.Approval);
+
+        await WaitForAsync(windows, own, AgentStrings.NotificationApproval);
+        Assert.That(windows.NotificationsIn(other), Does.Not.Contain(AgentStrings.NotificationApproval));
     }
 
     private static Task WaitForAsync(ShownMainWindows windows, MainViewModel window, string title)

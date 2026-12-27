@@ -7,6 +7,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Reactive.Bindings;
 using PixelSize = Beutl.Media.PixelSize;
 
@@ -26,6 +27,8 @@ internal interface IAgentWorkspaceHost
     bool SuggestNextMessage { get; }
     bool EnableNotifications { get; }
     bool EnableNotificationSound { get; }
+    // The main window's notifications, for a turn without an editor or with one that has none of its own.
+    INotificationService? WindowNotifications { get; }
     // Of every project, and published from the threads the exports run on.
     IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs { get; }
     event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged;

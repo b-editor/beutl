@@ -5,8 +5,11 @@ using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Extensibility;
 using Beutl.Language;
+using Beutl.Services;
 using Beutl.Testing.Headless;
+using Moq;
 
 namespace Beutl.HeadlessUITests;
 
@@ -218,6 +221,211 @@ public sealed class AgentTabBackgroundWorkTests
             Assert.That(tools["render"].Status, Is.EqualTo(AgentStrings.Stopped));
         });
     }
+
+    // The tab that sent the message is closed when the command ends, so no editor of the project is open for the turn the
+    // agent begins by itself, and the main window shows what it asks (#6237).
+    [AvaloniaTest]
+    public async Task AnAgentThatGoesOnByItselfWithItsTabClosedAsksInTheMainWindow()
+    {
+        var editorNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var windowNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var sound = new AgentTabPhase5Tests.RecordingSound();
+        await using var workspace = SupervisedWorkspace(editorNotices, windowNotices, sound);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        AgentPermissionDecision? decision = null;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, async (request, ct) =>
+        {
+            decision = await bridge.AskPermissionAsync(request, "place_media", "beutl", ct);
+            bridge.Emit(Says(request, "The render is in the scene."));
+        });
+        model.Dispose();
+
+        EndCommand(bridge, thread);
+        AgentThreadController controller = workspace.ThreadSessions.ForProject(workspace.ProjectPath).Find(thread)!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => controller.PendingPermissions.Count == 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(workspace.Submissions.Select(item => item.Editor), Is.EqualTo(new[] { workspace.Editor, null }),
+                "The agent went on without an editor.");
+            Assert.That(Shown(windowNotices), Is.EqualTo(new[] { (AgentStrings.NotificationApproval, NotificationType.Warning) }));
+            Assert.That(Shown(editorNotices),
+                Is.EqualTo(new[] { (AgentStrings.NotificationCompleted, NotificationType.Information) }),
+                "Only the message's turn, while its tab was open.");
+            Assert.That(sound.Count, Is.EqualTo(2));
+        });
+
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => reopened.HasActivePermission);
+        reopened.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !reopened.IsRunning);
+        Assert.Multiple(() =>
+        {
+            Assert.That(decision, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+            Assert.That(controller.Diagnostic, Is.Null);
+            Assert.That(reopened.Timeline.OfType<AgentAssistantItem>().Last().Text, Is.EqualTo("The render is in the scene."));
+        });
+    }
+
+    // How that turn ends, or a question of it, shows in the main window too (#6237).
+    [AvaloniaTest]
+    [TestCase("completes")]
+    [TestCase("fails")]
+    [TestCase("asks a question")]
+    public async Task WhatComesOfATurnTheAgentBeganWithItsTabClosedShowsInTheMainWindow(string outcome)
+    {
+        var editorNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var windowNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var sound = new AgentTabPhase5Tests.RecordingSound();
+        await using var workspace = SupervisedWorkspace(editorNotices, windowNotices, sound);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        bridge.Failure = request => outcome == "fails" && request.IsContinuation
+            ? new AgentTurnFailed(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "The provider stopped.")
+            : null;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, async (request, ct) =>
+        {
+            if (outcome == "asks a question")
+                await bridge.AskQuestionAsync(request, [new AgentQuestion("style", "Which style?")], ct);
+        });
+        model.Dispose();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+
+        EndCommand(bridge, thread);
+        if (outcome == "asks a question")
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => project.Find(thread)?.ActiveQuestion is not null);
+            Assert.That(Shown(windowNotices), Is.EqualTo(new[] { (AgentStrings.NotificationQuestion, NotificationType.Warning) }));
+            project.Find(thread)!.ActiveQuestion!.Skip();
+        }
+
+        // The thread is let go once its turn has ended with nothing left to wait for.
+        await HeadlessTestHelpers.WaitUntilAsync(() => project.Find(thread) is null);
+        (string, NotificationType)[] expected = outcome switch
+        {
+            "completes" => [(AgentStrings.NotificationCompleted, NotificationType.Information)],
+            "fails" => [(AgentStrings.TurnFailed, NotificationType.Error)],
+            _ =>
+            [
+                (AgentStrings.NotificationQuestion, NotificationType.Warning),
+                (AgentStrings.NotificationCompleted, NotificationType.Information)
+            ]
+        };
+        Assert.Multiple(() =>
+        {
+            Assert.That(workspace.Submissions.Select(item => item.Editor), Is.EqualTo(new[] { workspace.Editor, null }));
+            Assert.That(Shown(windowNotices), Is.EqualTo(expected));
+            Assert.That(Shown(editorNotices),
+                Is.EqualTo(new[] { (AgentStrings.NotificationCompleted, NotificationType.Information) }));
+            Assert.That(sound.Count, Is.EqualTo(1 + expected.Length));
+        });
+    }
+
+    // With the tab still open, though not looked at, its editor shows what the agent does by itself, and only its editor.
+    [AvaloniaTest]
+    public async Task WithItsTabOpenTheEditorAloneShowsWhatTheAgentDoesByItself()
+    {
+        var editorNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var windowNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var sound = new AgentTabPhase5Tests.RecordingSound();
+        await using var workspace = SupervisedWorkspace(editorNotices, windowNotices, sound);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model,
+            (request, ct) => bridge.AskPermissionAsync(request, "place_media", "beutl", ct));
+
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.HasActivePermission);
+        model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown(editorNotices), Is.EqualTo(new[]
+            {
+                (AgentStrings.NotificationCompleted, NotificationType.Information),
+                (AgentStrings.NotificationApproval, NotificationType.Warning),
+                (AgentStrings.NotificationCompleted, NotificationType.Information)
+            }));
+            Assert.That(windowNotices.Items, Is.Empty);
+            Assert.That(sound.Count, Is.EqualTo(3));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task WithNotificationsOffWhatTheAgentDoesByItselfNeitherShowsNorSounds()
+    {
+        var editorNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var windowNotices = new AgentTabPhase5Tests.RecordingNotifications();
+        var sound = new AgentTabPhase5Tests.RecordingSound();
+        await using var workspace = SupervisedWorkspace(editorNotices, windowNotices, sound);
+        workspace.EnableNotifications = false;
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model,
+            (request, ct) => bridge.AskPermissionAsync(request, "place_media", "beutl", ct));
+        model.Dispose();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => project.Find(thread)?.ActivePermission is not null);
+        project.Find(thread)!.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+        // Both the request and the end of the turn have passed.
+        await HeadlessTestHelpers.WaitUntilAsync(() => project.Find(thread) is null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(windowNotices.Items, Is.Empty);
+            Assert.That(editorNotices.Items, Is.Empty);
+            Assert.That(sound.Count, Is.Zero);
+        });
+    }
+
+    // An editor and the main window, each with notifications of its own, for an agent that asks before it uses tools.
+    private static AgentTabTestWorkspace SupervisedWorkspace(INotificationService editorNotices,
+        INotificationService windowNotices, IAgentNotificationSoundPlayer sound)
+    {
+        var editor = new Mock<IEditorContext>();
+        editor.Setup(context => context.GetService(typeof(INotificationService))).Returns(editorNotices);
+        return new AgentTabTestWorkspace(sound)
+        {
+            Editor = editor.Object,
+            DefaultPermissionMode = AgentPermissionMode.Supervised,
+            WindowNotifications = windowNotices
+        };
+    }
+
+    // Sends a message in the tab, whose turn leaves a command running, and returns its thread. The turn that the agent
+    // begins by itself once the command has ended runs continuation.
+    private static async Task<Guid> LeaveCommandRunningAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model,
+        Func<AgentTurnRequest, CancellationToken, Task> continuation)
+    {
+        var bridge = workspace.Bridge;
+        bridge.Script = async (request, ct) =>
+        {
+            if (!request.IsContinuation)
+            {
+                LeaveRunning(bridge, request);
+                return;
+            }
+
+            bridge.Emit(Work(request.ThreadId));
+            await continuation(request, ct);
+        };
+        model.Prompt = "Render the intro and place it.";
+        await model.SendAsync().WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.HasBackgroundWork);
+        return model.SelectedThread!.Id;
+    }
+
+    // The command ends, after which the agent goes on by itself.
+    private static void EndCommand(AgentTabTestBridge bridge, Guid thread) => bridge.Emit(Work(thread, waitsForTurn: true));
+
+    private static IEnumerable<(string, NotificationType)> Shown(AgentTabPhase5Tests.RecordingNotifications notifications)
+        => notifications.Items.Select(item => (item.Title, item.Type));
 
     private static void LeaveRunning(AgentTabTestBridge bridge, AgentTurnRequest request)
     {
