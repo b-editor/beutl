@@ -1,6 +1,7 @@
 ﻿using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -227,7 +228,6 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         // The transforms that objects lack, by the property each joins with the first edit: this object's, and those of the
         // objects of other elements that are edited with it.
         private readonly Dictionary<IProperty, T> _waiting = new(ReferenceEqualityComparer.Instance);
-        private IDisposable? _counterparts;
 
         public T? Target { get; private set; }
 
@@ -237,22 +237,12 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         public bool Follow(T? target)
         {
             // Of a transform that belongs elsewhere only what is there is shown.
-            bool isOwn = !section.Transform.HasExpression.Value;
-            if (isOwn) target = HeldOrWaiting(section._property, target);
+            if (!section.Transform.HasExpression.Value) target = HeldOrWaiting(section._property, target);
             if (ReferenceEquals(Target, target)) return false;
 
             _replaced.AddRange(Editors);
             Target = target;
-            _counterparts?.Dispose();
-            _counterparts = null;
-            bool isShown = target is not null;
-            if (isShown && isOwn && section.Transform.Mirror is { } mirror)
-            {
-                _counterparts = mirror.SetCounterparts(target!, section._property, FindCounterpart);
-                isShown = _counterparts is not null;
-            }
-
-            Editors = isShown ? CreateEditors(target!) : [];
+            Editors = target is not null && ServicesFor(target) is { } services ? CreateEditors(target, services) : [];
             return true;
         }
 
@@ -263,9 +253,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
         public void TakeServices()
         {
-            if (Target is null) return;
+            if (Target is null || ServicesFor(Target) is not { } services) return;
 
-            IPropertyEditorContextVisitor services = ServicesFor(Target);
             foreach (IPropertyEditorContext editor in Editors)
                 editor.Accept(services);
         }
@@ -284,7 +273,6 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             Editors = [];
             DisposeReplaced();
             Target = null;
-            _counterparts?.Dispose();
             _waiting.Clear();
         }
 
@@ -325,24 +313,42 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             }
         }
 
-        // A transform that belongs to another element is locked with that one.
-        private IPropertyEditorContextVisitor ServicesFor(T target)
-            => section._followed is null ? new ChildVisitor(section.Transform) : new LinkedEditorServices(section.Transform, target);
+        // Null when one of the elements that are edited together has nothing that the fields could edit there.
+        private IPropertyEditorContextVisitor? ServicesFor(T target)
+        {
+            // A transform that belongs to another element is locked with that one.
+            if (section._followed is not null) return new LinkedEditorServices(section.Transform, target);
+            if (section.Transform.Mirror is not { } mirror) return new ChildVisitor(section.Transform);
 
-        private List<IPropertyEditorContext> CreateEditors(T target)
+            return mirror.WithCounterparts(target, section._property, FindCounterpart) is { } own ? new FieldServices(section.Transform, own) : null;
+        }
+
+        private List<IPropertyEditorContext> CreateEditors(T target, IPropertyEditorContextVisitor services)
         {
             var editors = new List<IPropertyEditorContext>();
-            IPropertyEditorContextVisitor services = ServicesFor(target);
-            CoreObjectPropertyEditorBuilder.CreateContexts(
+            // Not only those for what is at the place of target in the other elements, which can be another transform.
+            PropertyEditorResolver.CreateContexts(
                 [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
-                section._extensionProvider,
+                section._extensionProvider.GetExtensions<PropertyEditorExtension>(),
+                PropertyEditorSurface.Field,
                 editor =>
                 {
                     editors.Add(editor);
                     editor.Accept(services);
                 },
-                PropertyEditorSurface.Field);
+                section._extensionProvider.Notifications);
             return editors;
+        }
+    }
+
+    // The services of the transform's editor, with a mirror that edits in other elements what places them.
+    private sealed class FieldServices(TransformEditorViewModel transform, IPropertyEditorMirror mirror) : IServiceProvider, IPropertyEditorContextVisitor
+    {
+        public object? GetService(Type serviceType)
+            => serviceType == typeof(IPropertyEditorMirror) ? mirror : transform.GetService(serviceType);
+
+        public void Visit(IPropertyEditorContext context)
+        {
         }
     }
 }

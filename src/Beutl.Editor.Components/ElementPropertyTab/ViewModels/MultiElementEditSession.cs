@@ -305,7 +305,7 @@ public sealed class MultiElementEditSession : IDisposable
             {
                 foreach (IProperty property in CoreObjectHelper.DisplayedProperties(obj))
                 {
-                    text.Append(_root.Holds(obj, property) ? '1' : '0');
+                    text.Append(_root.Shows(obj, property) ? '1' : '0');
                     switch (property.Value)
                     {
                         case CoreObject child when MultiElementCorrespondence.IsHeldBy(child, obj):
@@ -374,20 +374,15 @@ public sealed class MultiElementEditSession : IDisposable
         // The keyframes of the elements can lie at other times, which an editor of keyframes shows of one element. The
         // rows of separated components edit the components of each element, so a property whose components the copy
         // separates is shown when each element separates them too.
-        public bool Shows(CoreObject owner, IProperty property) => Shares(owner, property, _correspondence.Find);
-
-        // Like Shows, by what each element holds itself, whatever counterparts the editors give what it lacks.
-        public bool Holds(CoreObject owner, IProperty property) => Shares(owner, property, _correspondence.FindHeld);
-
-        private bool Shares(CoreObject owner, IProperty property, Func<CoreObject, Element, CoreObject?> find)
+        public bool Shows(CoreObject owner, IProperty property)
             => owner is IKeyFrame or IPropertyAnimation
-               || _compared.All(element => find(owner, element) is { } found
+               || _compared.All(element => _correspondence.Find(owner, element) is { } found
                                            && MultiElementCorrespondence.FindDisplayedProperty(found, property) is { } shared
                                            && (property.GetPropertyAnimation() is not IComponentAnimation
                                                || shared.GetPropertyAnimation() is IComponentAnimation));
 
         public bool Shows(CoreObject obj)
-            => obj is IKeyFrame or IPropertyAnimation || _compared.All(element => _correspondence.FindHeld(obj, element) != null);
+            => obj is IKeyFrame or IPropertyAnimation || _compared.All(element => _correspondence.Find(obj, element) != null);
 
         // A search by Id from an object of the copy goes on from here into the elements' own hierarchy, as one from the
         // elements does: an expression or a reference of the copy names objects of other elements and scenes there. The
