@@ -61,13 +61,37 @@ public sealed class HtmlLayerRoomTests
     }
 
     [Test]
+    public void A_clash_with_a_staying_picture_stays_below_a_deleted_or_short_page([Values] bool deleted)
+    {
+        HtmlLayerRoom room = Make([On(1, 0, 1, 3), To(5, 1, 1, 2, 4)], deleted ? [] : [Other(3, 0, 1.5)], pageLayer: 3);
+        Assert.That(Describe(room), Is.EqualTo("clip 1 on 2"));
+    }
+
+    [Test]
+    public void Inserting_below_a_deleted_page_keeps_a_new_picture_above_the_shifted_boundary()
+    {
+        HtmlLayerRoom room = Make([To(1, 0, 1), On(2, 1, start: 1), To(3, 2)], [Other(0), Other(1, 0, 1)], pageLayer: 3);
+        Assert.That(Describe(room), Is.EqualTo("clip 0 on 1, clip 2 on 5, 1 to 2, 2 to 3"));
+    }
+
+    [Test]
+    public void A_staying_picture_cannot_pass_the_locked_layer_of_a_deleted_page()
+    {
+        HtmlLayerRoom room = Make([To(1, 0, 1), On(2, 1, start: 1)], [Other(0), Other(1, 0, 1)], taken: [3], locked: [3], pageLayer: 3);
+        Assert.That(Describe(room), Is.EqualTo("clip 0 blocked"));
+    }
+
+    [Test]
     public void Mixed_layers_keep_picture_order_and_respect_locks_on_both_sides_of_the_page()
     {
         var random = new Random(6242);
         for (int round = 0; round < 500; round++)
         {
             int page = random.Next(10);
-            var others = new List<HtmlClipNeighbor> { Other(page) };
+            var others = new List<HtmlClipNeighbor>();
+            if (round % 3 != 0)
+                others.Add(Other(page, end: round % 3 == 1 ? 1.5 : 10));
+
             var clips = new List<HtmlClipMove>();
             for (int layer = 0; layer < 12; layer++)
             {
@@ -75,10 +99,21 @@ public sealed class HtmlLayerRoomTests
                     continue;
 
                 int start = random.Next(5);
-                if (random.Next(3) == 0)
+                if (layer == page - 1 && round % 2 == 0)
+                    clips.Add(On(layer, layer, start, start + 4));
+                else if (random.Next(3) == 0)
                     others.Add(Other(layer, start, start + 4));
                 else
-                    clips.Add(To(random.Next(2) == 0 ? layer : random.Next(12), layer, layer, start, start + 4));
+                    clips.Add(To(random.Next(2) == 0 ? layer : random.Next(12), layer, layer, start, start + 4, sound: random.Next(5) == 0));
+            }
+
+            // Swap two moving pictures on the same side, as a change of paint order in the file would.
+            int[] pair = [.. Enumerable.Range(0, clips.Count).Where(i => !clips[i].IsSound && !clips[i].Stays && clips[i].From < page).Take(2)];
+            if (pair.Length == 2)
+            {
+                HtmlClipMove a = clips[pair[0]], b = clips[pair[1]];
+                clips[pair[0]] = a with { Clip = a.Clip with { Order = b.Clip.Order } };
+                clips[pair[1]] = b with { Clip = b.Clip with { Order = a.Clip.Order } };
             }
 
             clips.Add(To(random.Next(12), 12));
@@ -86,30 +121,36 @@ public sealed class HtmlLayerRoomTests
             HtmlLayerRoom room = Make([.. clips], [.. others], locked: locked, pageLayer: page);
             string state = $"round {round}, page {page}, locked {string.Join(",", locked)}: {Describe(room)}";
             int Shift(int layer) => room.Shifts.GetValueOrDefault(layer, layer);
+            int Layer(HtmlClipMove move) => room.Clips.TryGetValue(move.Clip.Key, out int layer) ? layer : Shift(move.From!.Value);
             Assert.That(locked.Where(room.Shifts.ContainsKey), Is.Empty, state);
             Assert.That(others.Select(o => Shift(o.Layer)), Is.Unique, state);
-            foreach (HtmlClipMove a in clips.Where(c => room.Clips.ContainsKey(c.Clip.Key)))
+            if (others.Any(o => o.Layer == page))
+                Assert.That(room.PageLayer, Is.EqualTo(Shift(page)), state);
+            clips.RemoveAll(c => c.From is null && room.Blocked.Contains(c.Clip.Key));
+            foreach (HtmlClipMove a in clips)
             {
-                int layer = room.Clips[a.Clip.Key];
+                int layer = Layer(a);
                 Assert.That(layer, Is.GreaterThanOrEqualTo(0), state);
                 if (a.From is null)
-                    Assert.That(layer, Is.GreaterThan(Shift(page)), state);
+                    Assert.That(layer, Is.GreaterThan(room.PageLayer), state);
+                else if (!a.IsSound)
+                    Assert.That(layer, a.From < page ? Is.LessThan(room.PageLayer) : Is.GreaterThan(room.PageLayer), state);
 
                 foreach (HtmlClipMove b in clips.Where(b => HtmlClipLayers.PaintOrder.Compare(a.Clip, b.Clip) < 0 && HtmlClipLayers.Overlaps(a.Clip, b.Clip)))
                 {
-                    if (room.Clips.TryGetValue(b.Clip.Key, out int above))
-                        Assert.That(layer, Is.LessThan(above), state);
+                    Assert.That(layer, Is.Not.EqualTo(Layer(b)), state);
+                    if (!a.IsSound && !b.IsSound && !room.Blocked.Contains(a.Clip.Key) && !room.Blocked.Contains(b.Clip.Key))
+                        Assert.That(layer, Is.LessThan(Layer(b)), state);
                 }
 
                 foreach (HtmlClipNeighbor other in others.Where(o => HtmlClipLayers.Overlaps(a.Clip.Start, a.Clip.End, o.Start, o.End)))
                 {
                     Assert.That(layer, Is.Not.EqualTo(Shift(other.Layer)), state);
-                    if (a.From is { } from && (layer < Shift(other.Layer)) != (from < other.Layer))
+                    if (!a.IsSound && a.From is { } from && (layer < Shift(other.Layer)) != (from < other.Layer))
                     {
-                        // A picture that plays past the element can force another across it to preserve paint order.
-                        Assert.That(clips.Any(b => HtmlClipLayers.Overlaps(a.Clip, b.Clip)
-                            && room.Clips.TryGetValue(b.Clip.Key, out int between)
-                            && (layer > Shift(other.Layer) ? between >= Shift(other.Layer) && between < layer : between <= Shift(other.Layer) && between > layer)), Is.True, state);
+                        Assert.That(clips.Any(b => !b.IsSound && HtmlClipLayers.Overlaps(a.Clip, b.Clip)
+                            && (layer > Shift(other.Layer) ? Layer(b) >= Shift(other.Layer) && Layer(b) < layer
+                                : Layer(b) <= Shift(other.Layer) && Layer(b) > layer)), Is.True, state);
                     }
                 }
             }

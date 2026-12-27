@@ -3326,6 +3326,64 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Layers(), Is.EqualTo(before));
     }
 
+    [Test]
+    public void A_new_overlap_stays_below_a_page_that_no_longer_plays([Values] bool deleted)
+    {
+        File.WriteAllText(_file, """
+            <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
+              <section id="one" class="clip" data-start="1" data-duration="2" data-track-index="1">One</section>
+              <section id="two" class="clip" data-start="3" data-duration="2" data-track-index="1">Two</section>
+            </div>
+            """);
+        HtmlCompositionSync sync = PlaceUnderPage("one");
+        Delete("user");
+        At("two").ZIndex.Value = 1;
+        if (deleted)
+            Delete("film");
+        else
+            At("film").Length.Value = MediaTime.FromSeconds(1.5);
+        sync.Flush();
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"3\"", "data-start=\"2\""));
+        sync.Reconcile(_file);
+
+        Assert.That(TimeOf(At("two")).Start, Is.EqualTo(2));
+        Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value), Is.EqualTo((1, 2)));
+    }
+
+    [Test]
+    public void A_deleted_page_follows_an_insertion_before_the_next_retime()
+    {
+        File.WriteAllText(_file, """
+            <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
+              <section id="title" class="clip" data-start="1" data-duration="3" data-track-index="1">Title</section>
+              <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">Next</section>
+            </div>
+            """);
+        HtmlCompositionSync sync = PlaceUnderPage("title");
+        Delete("user");
+        At("next").ZIndex.Value = 2;
+        sync.Flush();
+        Delete("film");
+        sync.Flush();
+        Put("base", 0, new EllipseShape());
+        Element late = Put("late", 1, new EllipseShape());
+        late.Start.Value = MediaTime.FromSeconds(8);
+        late.Length.Value = MediaTime.FromSeconds(1);
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"1\"", "data-start=\"7\""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That(changes.Notes, Has.None.Contains("3 to 4"));
+        int? remembered = _scene.SourceParts.ReadingOf(_file)!["PageLayer"]?.GetValue<int>();
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"5\"", "data-start=\"4\""));
+        sync.Reconcile(_file);
+
+        Assert.That(TimeOf(At("next")).Start, Is.EqualTo(4));
+        Assert.That((remembered, At("next").ZIndex.Value), Is.EqualTo((4, 3)));
+    }
+
     private static string Gain(string composition, string clip) => Edit(composition, "\n</div>", clip + "\n</div>");
 
     private static string Clip(string id, int lane, double start = 1, double duration = 2)

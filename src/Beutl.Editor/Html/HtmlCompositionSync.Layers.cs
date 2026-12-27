@@ -61,7 +61,8 @@ internal sealed partial class HtmlCompositionSync
             return new HtmlLayerRoom(
                 moves.Where(move => !move.Stays).ToDictionary(move => move.Clip.Key, move => move.To, StringComparer.Ordinal),
                 new Dictionary<int, int>(),
-                new HashSet<string>());
+                new HashSet<string>(),
+                pageLayer);
         }
 
         HashSet<Element> own = new(
