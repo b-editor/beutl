@@ -15,6 +15,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Models;
 using Beutl.Editor.Services;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Pixel;
@@ -525,6 +526,170 @@ public sealed class MobilePreviewTests
             Assert.That(sample[0], Is.EqualTo(0.25f), "the next 20 ms starts where the last packet ended, not at the late tick");
             Assert.That(sample[^1], Is.EqualTo(0.5f));
         });
+    }
+
+    private static Task OfferViewer(MobilePreviewServer server, string id, bool hdr)
+    {
+        string sdp = hdr
+            ? PreviewTransportTests.Offer.Replace("VP8/90000", "VP9/90000\r\na=fmtp:98 profile-id=2"
+                + "\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/color-space")
+            : PreviewTransportTests.Offer;
+        return server.SignalAsync(id, JsonSerializer.SerializeToElement(new
+        {
+            type = "offer",
+            connectionId = Guid.NewGuid().ToString(),
+            sdp,
+            hdr
+        }), CancellationToken.None);
+    }
+
+    [AvaloniaTest]
+    public async Task Mobile_hdr_cache_follows_negotiated_viewers_and_the_watched_editor()
+    {
+        TestGpu.RequireAnyDevice();
+        await using var host = await RelayHost.StartAsync();
+        var (_, _, editor) = await TestShell.OpenNewSceneAsync("mobile-hdr-lifetime", 320, 240);
+        var config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        var oldMode = config.ToneMappingMode.Value;
+        bool oldHdr = config.UseHdrPreview.Value;
+        bool oldCache = config.IsFrameCacheEnabled.Value;
+        var mobile = new MobilePreviewTabViewModel(editor);
+        try
+        {
+            config.UseHdrPreview.Value = false;
+            config.ToneMappingMode.Value = UIToneMappingOperator.Auto;
+            config.IsFrameCacheEnabled.Value = true;
+            Assert.That(editor.OpenToolTab(mobile), Is.True);
+            await mobile.StartSharingAsync(host.Session);
+            var server = mobile.Server!;
+            var socket = await host.AcceptAsync();
+            await Roster(socket, ["one", "two"]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.IsCleanPreviewEnabled);
+            var cache = editor.FrameCacheManager.Value;
+
+            async Task Offer(string id, bool hdr, bool linear)
+            {
+                await OfferViewer(server, id, hdr);
+                HeadlessTestHelpers.Settle();
+                Assert.That(cache.Options.PreserveLinearLight, Is.EqualTo(linear), $"Viewer {id}, HDR={hdr}");
+            }
+
+            await Offer("one", false, false);
+            editor.Player.QueuePreviewRender();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(cache.TryGet(0, out var sdr), Is.True);
+            using (sdr) Assert.That(sdr!.Value.ColorType, Is.EqualTo(BitmapColorType.Bgra8888));
+            await Offer("two", true, true);
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(cache.TryGet(0, out var hdrFrame), Is.True);
+            using (hdrFrame) Assert.That(hdrFrame!.Value.ColorType, Is.EqualTo(BitmapColorType.RgbaF16));
+
+            await Offer("one", true, true);
+            await Offer("two", false, true);
+            await Offer("one", false, false);
+            await Offer("one", true, true);
+            // A replacement without VP9 profile 2 is rejected and drops the previous peer.
+            await server.SignalAsync("one", JsonSerializer.SerializeToElement(new
+            {
+                type = "offer",
+                connectionId = "rejected",
+                sdp = PreviewTransportTests.Offer,
+                hdr = true
+            }), CancellationToken.None);
+            HeadlessTestHelpers.Settle();
+            Assert.That(cache.Options.PreserveLinearLight, Is.False);
+            await Offer("one", true, true);
+            await Roster(socket, ["two"]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !cache.Options.PreserveLinearLight);
+            Assert.That(editor.Player.IsCleanPreviewEnabled, Is.True);
+
+            await Offer("two", true, true);
+            config.UseHdrPreview.Value = true;
+            await Roster(socket, []);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !editor.Player.IsCleanPreviewEnabled);
+            Assert.That(cache.Options.PreserveLinearLight, Is.True);
+            config.UseHdrPreview.Value = false;
+            Assert.That(cache.Options.PreserveLinearLight, Is.False);
+
+            await Roster(socket, ["two"]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.IsCleanPreviewEnabled);
+            await Offer("two", true, true);
+            AgentHostTestHelpers.OpenScene(TestShell.Editor, TestShell.ProjectRoot(editor), "other");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !mobile.IsSharing.Value);
+            var other = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            Assert.That(other, Is.Not.SameAs(editor));
+            Assert.That(cache.Options.PreserveLinearLight, Is.False);
+            Assert.That(other.FrameCacheManager.Value.Options.PreserveLinearLight, Is.False);
+        }
+        finally
+        {
+            await mobile.StopSharingAsync();
+            editor.CloseToolTab(mobile);
+            config.IsFrameCacheEnabled.Value = oldCache;
+            config.ToneMappingMode.Value = oldMode;
+            config.UseHdrPreview.Value = oldHdr;
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(UIToneMappingOperator.Auto)]
+    [TestCase(UIToneMappingOperator.None)]
+    [TestCase(UIToneMappingOperator.Reinhard)]
+    public async Task Mobile_hdr_cache_preserves_highlights(UIToneMappingOperator mode)
+    {
+        TestGpu.RequireAnyDevice();
+        var (_, _, editor) = await TestShell.OpenNewSceneAsync("mobile-hdr", 320, 240);
+        var config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        var oldMode = config.ToneMappingMode.Value;
+        bool oldHdr = config.UseHdrPreview.Value;
+        bool oldCache = config.IsFrameCacheEnabled.Value;
+        try
+        {
+            config.UseHdrPreview.Value = false;
+            config.ToneMappingMode.Value = mode;
+            config.IsFrameCacheEnabled.Value = true;
+            await TestShell.AddElementAsync(editor, () => new RectShape
+            {
+                Width = { Value = 200 },
+                Height = { Value = 160 },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+                FilterEffect = { Value = new ColorGrading { Exposure = { Value = 2 } } }
+            }, MediaTime.Zero, MediaTime.FromSeconds(10));
+            await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { });
+            await OfferViewer(server, "phone", true);
+            Assert.That(server.HasViewer, Is.True);
+            using var mobile = new MobilePreviewPlayer(editor.Player, server);
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            var cache = editor.FrameCacheManager.Value;
+            cache.Clear();
+            ushort Render()
+            {
+                editor.Player.QueuePreviewRender();
+                RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+                using var image = editor.Player.GetCleanPreviewFrame().Image!;
+                var (width, height) = MobilePreviewServer.FrameSize(image.Value, relayed: true);
+                using var converter = new MobilePreviewServer.FrameConverter(width, height, hdr: true);
+                var data = converter.Convert(image.Value, mode, 0);
+                // The center of the white rectangle, red channel of the 16-bit RGBA PQ frame.
+                int center = (height / 2 * width + width / 2) * 8;
+                return BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(center));
+            }
+
+            ushort fresh = Render();
+            Assert.That(cache.TryGet(0, out var entry), Is.True);
+            entry!.Dispose();
+            ushort cached = Render();
+            Assert.That(fresh / 65535d, Is.GreaterThan(0.7));
+            Assert.That(cached, Is.EqualTo(fresh));
+        }
+        finally
+        {
+            config.IsFrameCacheEnabled.Value = oldCache;
+            config.ToneMappingMode.Value = oldMode;
+            config.UseHdrPreview.Value = oldHdr;
+            await TestReset.ResetShellAsync();
+        }
     }
 
     [Test]

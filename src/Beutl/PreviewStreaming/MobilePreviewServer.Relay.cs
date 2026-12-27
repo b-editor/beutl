@@ -78,9 +78,11 @@ internal sealed partial class MobilePreviewServer
             lock (_gate)
             {
                 _relayClients = [];
+                _peers.Clear();
                 _relay = null;
                 _paired.Clear();
             }
+            if (UpdateHdrDemand()) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
             ClientsChanged?.Invoke(this, EventArgs.Empty);
             if (!_stop.IsCancellationRequested) RelayDisconnected?.Invoke(this, EventArgs.Empty);
         }

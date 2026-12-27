@@ -353,8 +353,10 @@ public sealed partial class EditViewModel
             .Select(v => (long)(v * 1024 * 1024));
     }
 
-    private static bool NeedsLinearLight(EditorConfig config)
-        => config.UseHdrPreview.Value || config.ToneMappingMode.Value.Resolve(showsHdr: false) != UIToneMappingOperator.None;
+    private int _mobileHdrConsumers;
+
+    private bool NeedsLinearLight(EditorConfig config)
+        => _mobileHdrConsumers > 0 || config.UseHdrPreview.Value || config.ToneMappingMode.Value.Resolve(showsHdr: false) != UIToneMappingOperator.None;
 
     private FrameCacheOptions CreateFrameCacheOptions()
     {

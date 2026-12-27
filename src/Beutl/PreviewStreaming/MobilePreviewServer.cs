@@ -13,6 +13,7 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
     private DateTimeOffset _codeExpires;
     private Task? _disposeTask;
     private Task _encoderTask = Task.CompletedTask;
+    private bool _hasHdrViewer;
     private bool _videoEncoderNeedsRestart;
     private bool _audioEncoderNeedsRestart;
 
@@ -22,7 +23,21 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
     internal string PairingCode { get { lock (_gate) return _pairingCode; } }
     internal DateTimeOffset CodeExpires { get { lock (_gate) return _codeExpires; } }
     internal bool HasViewer { get { lock (_gate) return _peers.Count != 0; } }
+    internal bool HasHdrViewer { get { lock (_gate) return _hasHdrViewer; } }
+    internal event EventHandler? HdrDemandChanged;
     internal event EventHandler? ClientsChanged;
+
+    // Publish only the final state of an offer: SetViewer registers it before the transport can reject it.
+    private bool UpdateHdrDemand()
+    {
+        lock (_gate)
+        {
+            bool required = !_stop.IsCancellationRequested && !_hdrUnavailable && _peers.Values.Any(viewer => viewer.Hdr);
+            if (_hasHdrViewer == required) return false;
+            _hasHdrViewer = required;
+            return true;
+        }
+    }
 
     internal void RenewPairingCode()
     {
@@ -84,7 +99,10 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
-        lock (_gate) return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+        Task disposal;
+        lock (_gate) disposal = _disposeTask ??= DisposeCoreAsync();
+        if (UpdateHdrDemand()) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
+        return new ValueTask(disposal);
     }
 
     private async Task DisposeCoreAsync()
