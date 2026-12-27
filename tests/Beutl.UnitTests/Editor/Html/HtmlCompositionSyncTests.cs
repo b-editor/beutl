@@ -8489,6 +8489,7 @@ public sealed class HtmlCompositionSyncTests
         AddFirstReadingSequenceFailures(failures);
         AddLockedUnreadFieldSequenceFailures(failures);
         AddPendingEditWithFileChangeSequenceFailures(failures);
+        AddUnlockedPendingEditSequenceFailures(failures);
         AddTakeoverBaselineSequenceFailures(failures);
         AddUndoSequenceFailures(failures);
         AddModelSequenceFailures(failures);
@@ -9088,6 +9089,89 @@ public sealed class HtmlCompositionSyncTests
             }
         }
     }
+
+    // With nothing locked, a pending media edit of the picture or the sound and a media change in the HTML from outside must both
+    // survive Reconcile and Flush, with or without an earlier reading: the edited field wins where both change it, and both
+    // elements say what the file says.
+    private void AddUnlockedPendingEditSequenceFailures(List<string> failures)
+    {
+        string[] externalFields = ["source", "offset", "speed", "volume"];
+        foreach (bool readBefore in new[] { true, false })
+        {
+            foreach (bool editPicture in new[] { true, false })
+            {
+                foreach (string editField in editPicture ? new[] { "offset", "speed" } : new[] { "offset", "speed", "volume" })
+                {
+                    foreach (string external in externalFields)
+                    {
+                        string sequence = $"unlocked-pending-edit readBefore={readBefore} edited={(editPicture ? "picture" : "sound")} edit={editField} external={external}";
+                        ResetSequence();
+                        string? failure = TrySequence(() =>
+                        {
+                            WriteMediaFiles();
+                            _media = Path.Combine(_folder, "media.html");
+                            File.WriteAllText(_media, MediaComposition);
+                            HtmlCompositionSync sync;
+                            if (readBefore)
+                            {
+                                sync = Place(file: _media);
+                            }
+                            else
+                            {
+                                using HistoryHarness history = FollowAnEmptyScene();
+                                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                                sync = _sync!;
+                            }
+
+                            _scene.Groups.Clear();
+                            Element picture = At("demo"), sound = At("demo (audio)");
+                            Element edited = editPicture ? picture : sound;
+                            switch (editField)
+                            {
+                                case "offset": SetOffset(edited, 3); break;
+                                case "speed": SpeedOf(edited).Value = 150; break;
+                                case "volume": edited.Objects.OfType<Sound>().Single().Gain.Value = 20; break;
+                            }
+
+                            File.WriteAllText(_media, ChangeExternalMediaField(MediaComposition, external));
+                            sync.Reconcile(_media);
+                            sync.Flush();
+                            HtmlClipInfo clip = Demo();
+                            string expectedSource = external == "source" ? "b.mp4" : "a.mp4";
+                            double expectedOffset = editField == "offset" ? 3 : external == "offset" ? 2 : 1;
+                            double expectedRate = editField == "speed" ? 1.5 : external == "speed" ? 2 : 1;
+                            double expectedVolume = editField == "volume" ? 0.2 : external == "volume" ? 0.25 : 0.5;
+                            if (clip.Source != expectedSource || !Near(clip.MediaStart ?? 0, expectedOffset)
+                                || !Near(clip.PlaybackRate ?? 1, expectedRate) || !Near(clip.Volume ?? 1, expectedVolume))
+                            {
+                                failures.Add($"{sequence}: the file does not hold the edit and the external {external}: {Say(clip)} expected source={expectedSource} off={expectedOffset} rate={expectedRate} vol={expectedVolume}");
+                                return;
+                            }
+
+                            if (!ElementsSayClip(picture, sound, clip))
+                            {
+                                failures.Add($"{sequence}: after Flush the elements do not say the file: {Say(clip)} {SayE(picture)} {SayE(sound)}");
+                            }
+                        }, sequence);
+                        if (failure is not null)
+                        {
+                            failures.Add(failure);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static string ChangeExternalMediaField(string text, string field)
+        => field switch
+        {
+            "source" => text.Replace("src=\"a.mp4\"", "src=\"b.mp4\""),
+            "offset" => text.Replace("data-media-start=\"1\"", "data-media-start=\"2\""),
+            "speed" => text.Replace("data-volume=\"0.5\"", "data-playback-rate=\"2\" data-volume=\"0.5\""),
+            "volume" => text.Replace("data-volume=\"0.5\"", "data-volume=\"0.25\""),
+            _ => text,
+        };
 
     private static string ChangeCompositionField(string text, string field)
         => field switch
