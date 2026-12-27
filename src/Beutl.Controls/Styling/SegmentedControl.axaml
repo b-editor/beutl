@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="using:Beutl.Controls"
                     x:CompileBindings="True">
     <Design.PreviewWith>
         <Border Width="400"
@@ -18,7 +19,7 @@
         </Border>
     </Design.PreviewWith>
 
-    <!--  A field that shows all of its few choices, with a fill behind the one that is taken.  -->
+    <!--  A field that shows all of its few choices, with a fill behind the one that is taken, which slides to the next.  -->
     <ControlTheme x:Key="SegmentedTabStrip" TargetType="TabStrip">
         <Setter Property="ItemContainerTheme" Value="{DynamicResource SegmentedTabStripItem}" />
         <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
@@ -31,7 +32,18 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    <local:SlidingFillPanel>
+                        <!--  Its corners are those of the field less the room around it, and its line is seen in high contrast
+                              alone, which draws no fill.  -->
+                        <Border Name="SelectionFill"
+                                Margin="2"
+                                Background="{DynamicResource PropertyFieldNumberPointerOver}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                IsHitTestVisible="False" />
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </local:SlidingFillPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
@@ -48,26 +60,26 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         <Setter Property="Padding" Value="11,4,11,5" />
-        <!--  The corners of the field less the room around the choice.  -->
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="00:00:00.083" />
+            </Transitions>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
                     <Border Name="PART_LayoutRoot"
                             Margin="2"
                             Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.Transitions>
                             <Transitions>
-                                <BrushTransition Property="Background" Duration="00:00:00.167" />
+                                <BrushTransition Property="Background" Duration="00:00:00.083" />
                             </Transitions>
                         </Border.Transitions>
                     </Border>
@@ -87,9 +99,6 @@
 
         <Style Selector="^:selected">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
-            <!--  Seen in high contrast alone, which draws no fill.  -->
-            <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         </Style>
 
         <Style Selector="^:not(:selected)">
