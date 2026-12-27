@@ -278,9 +278,10 @@ internal sealed partial class HtmlCompositionSync
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
         var primaries = FindPrimaries(plan, tied);
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following, primaries);
-        List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
+        var mediaTakeovers = new List<(string ClipId, Guid Element)>();
+        List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty, mediaTakeovers);
 
-        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, primaries, dirty, out List<MediaFollow> follows);
+        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, primaries, dirty, mediaTakeovers, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, src => GetMediaLength(placement, src));
         string result = written.Text;
         var problems = new List<string>(written.Problems);
@@ -330,6 +331,7 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
         Dictionary<string, DirtyKinds> dirty,
+        List<(string ClipId, Guid Element)> mediaTakeovers,
         out List<MediaFollow> follows)
     {
         follows = [];
@@ -377,7 +379,7 @@ internal sealed partial class HtmlCompositionSync
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
                     // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(placement, plan, edit, clip, element, sound, follows);
+                    edit = EditVideoMedia(placement, plan, edit, clip, element, sound, mediaTakeovers, follows);
                 }
                 else
                 {
@@ -411,10 +413,11 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    // A value is an edit only when it has left what the element was last given: a locked element can give the file an edit it already has.
+    // An element that has taken the clip over gives the file its media values whatever its baseline says; a partner that did not take
+    // over gives only what it has edited.
     private HtmlClipEdit EditVideoMedia(
         Placement placement, HtmlCompositionPlan plan, HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement,
-        List<MediaFollow> follows)
+        List<(string ClipId, Guid Element)> mediaTakeovers, List<MediaFollow> follows)
     {
         SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
@@ -422,8 +425,11 @@ internal sealed partial class HtmlCompositionSync
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
         // Unlocking does not reconcile the element. Values still at its last reading are not edits.
-        ClipRaw? oldPicture = MediaBaseline(placement, plan, picture, clip.Id);
-        ClipRaw? oldSound = soundElement is null ? null : MediaBaseline(placement, plan, soundElement, clip.Id);
+        bool pictureTookOver = mediaTakeovers.Any(takeover => takeover.ClipId == clip.Id && takeover.Element == picture.Id.Value);
+        bool soundTookOver = soundElement is not null
+            && mediaTakeovers.Any(takeover => takeover.ClipId == clip.Id && takeover.Element == soundElement.Id.Value);
+        ClipRaw? oldPicture = pictureTookOver ? null : MediaBaseline(placement, plan, picture, clip.Id);
+        ClipRaw? oldSound = soundElement is null || soundTookOver ? null : MediaBaseline(placement, plan, soundElement, clip.Id);
         double start = ChooseChanged(fileStart,
             Changed(video?.OffsetPosition.Value.ToSeconds(), oldPicture, HtmlMediaDefaults.Start(oldPicture?.MediaStart)),
             Changed(sound?.OffsetPosition.Value.ToSeconds(), oldSound, HtmlMediaDefaults.Start(oldSound?.MediaStart)));

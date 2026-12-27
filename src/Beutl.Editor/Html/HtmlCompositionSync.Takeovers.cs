@@ -70,12 +70,14 @@ internal sealed partial class HtmlCompositionSync
 
     // Adds what the elements that take a clip over have of their own to what was done to the elements, so that the file is given it, and not they what the
     // file says. It is compared with where the clip was when the file was last read or written: an element that is there follows what somebody else has made
-    // of the file since. Returns the clips and the ids of the elements.
+    // of the file since. Returns the clips and the ids of the elements. A sound that followed the file beside its deleted picture gives only the place it was
+    // put at, not its media; those that give their media too are added to mediaTakeovers.
     private List<(string ClipId, Guid Element)> AddTakeovers(
         Placement placement,
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
-        Dictionary<string, DirtyKinds> dirty)
+        Dictionary<string, DirtyKinds> dirty,
+        List<(string ClipId, Guid Element)>? mediaTakeovers = null)
     {
         var takeovers = new List<(string ClipId, Guid Element)>();
         // Elements that were put back to what the files of the scene hold are brought to the file of the composition.
@@ -101,7 +103,8 @@ internal sealed partial class HtmlCompositionSync
             Follower? follower = _followers.GetValueOrDefault((item.ClipId, element.Id.Value));
             bool isLeftByItsPicture = follower?.Picture == last.Element;
             // Nothing tells that of another sound: one that a lock keeps from the file has not taken it yet, and has nothing to give it.
-            if (own is null && !isLeftByItsPicture && placement.Deferred.ContainsKey(element.Id.Value))
+            if (own is null && !isLeftByItsPicture
+                && placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? waiting) && waiting.Held)
             {
                 continue;
             }
@@ -141,6 +144,19 @@ internal sealed partial class HtmlCompositionSync
             }
 
             takeovers.Add((item.ClipId, element.Id.Value));
+            if (kinds.HasFlag(DirtyKinds.Media) && mediaTakeovers is not null)
+            {
+                mediaTakeovers.Add((item.ClipId, element.Id.Value));
+                // The sound that came with a picture that took the clip over takes it over too where it has not followed the file yet.
+                Element? sound = clip.Kind == HtmlClipKind.Video && clip.HasAudio
+                    ? tied.FirstOrDefault(t => t.ClipId == item.ClipId && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element
+                    : null;
+                if (sound is not null && sound != element && !placement.Followed.Contains(sound.Id.Value))
+                {
+                    mediaTakeovers.Add((item.ClipId, sound.Id.Value));
+                }
+            }
+
             if (kinds != DirtyKinds.None)
             {
                 dirty[item.ClipId] = dirty.GetValueOrDefault(item.ClipId) | kinds;
