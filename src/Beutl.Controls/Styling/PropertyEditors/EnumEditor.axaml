@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Beutl.Controls"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
@@ -17,10 +18,9 @@
     </Design.PreviewWith>
 
     <DataTemplate x:Key="EnumEditorItemTemplate" x:DataType="local:EnumItem">
-        <TextBlock Background="Transparent"
-                   Text="{Binding DisplayName}"
-                   TextTrimming="CharacterEllipsis"
-                   ToolTip.Tip="{Binding Description}" />
+        <controls:TrimmedTextBlock Background="Transparent"
+                                   Description="{Binding Description}"
+                                   Text="{Binding DisplayName}" />
     </DataTemplate>
 
     <ControlTheme x:Key="{x:Type local:EnumEditor}" TargetType="local:EnumEditor">

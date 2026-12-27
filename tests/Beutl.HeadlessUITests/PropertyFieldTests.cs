@@ -184,6 +184,20 @@ public sealed class PropertyFieldTests
         double Left(Control control) => control.TranslatePoint(default, host.Window)!.Value.X;
     }
 
+    [AvaloniaTest]
+    public void A_choice_that_is_cut_off_is_whole_in_its_tooltip()
+    {
+        const string name = "A choice with a name that is far too long";
+        var choice = new EnumEditor { Header = "Kind", Items = [new EnumItem(name, "What it does.", 0)] };
+        var easing = new EasingEditor { Header = "Easing", Items = [new EasingItem(name, null, typeof(LinearEasing))], Value = new LinearEasing() };
+        using var host = new FieldHost(new StackPanel { Children = { choice, easing } }, 200);
+        Assert.That((ToolTip.GetTip(Text(choice, name)), ToolTip.GetTip(Text(easing, name))), Is.EqualTo(($"{name}\nWhat it does.", name)));
+
+        host.Window.Width = 600;
+        HeadlessTestHelpers.Render(3);
+        Assert.That((ToolTip.GetTip(Text(choice, name)), ToolTip.GetTip(Text(easing, name))), Is.EqualTo(("What it does.", (string?)null)));
+    }
+
     // A shorter text leaves the number beside it the room for its decimals, which change then.
     [AvaloniaTest]
     [SetCulture("en-US")]

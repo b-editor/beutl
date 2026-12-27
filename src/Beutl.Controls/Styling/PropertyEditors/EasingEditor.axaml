@@ -49,10 +49,10 @@
                                   BorderBrush="{Binding $self.Foreground}"
                                   Easing="{Binding Preview}"
                                   StrokeThickness="1.5" />
-            <TextBlock Grid.Column="1"
-                       VerticalAlignment="Center"
-                       Text="{Binding DisplayName}"
-                       TextTrimming="CharacterEllipsis" />
+            <controls:TrimmedTextBlock Grid.Column="1"
+                                       VerticalAlignment="Center"
+                                       Description="{Binding Description}"
+                                       Text="{Binding DisplayName}" />
         </Grid>
     </DataTemplate>
 

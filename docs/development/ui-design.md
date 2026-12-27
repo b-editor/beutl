@@ -125,6 +125,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice, in such a view | `ComboBox` with the theme `PropertyFieldComboBox`, and the name in its `Tag`, inside a `Border` with `PropertyFieldBorder`, which draws the field. `PlaceholderText` is what it says while nothing is chosen |
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
+| A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
