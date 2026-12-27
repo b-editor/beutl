@@ -116,12 +116,6 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
                 return false;
             }
 
-            if (description.Format != D3D11Native.FormatB8G8R8A8Unorm)
-            {
-                failure = $"The frame's format {description.Format} is not BGRA.";
-                return false;
-            }
-
             var copy = new D3D11Texture2DDesc
             {
                 Width = description.Width,
@@ -202,12 +196,6 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
                 return false;
             }
 
-            if (description.Format != D3D11Native.FormatB8G8R8A8Unorm)
-            {
-                failure = $"The frame's format {description.Format} is not BGRA.";
-                return false;
-            }
-
             width = (int)description.Width;
             height = (int)description.Height;
             if ((long)width * height * 4 > capacity)
@@ -256,6 +244,7 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
     {
     }
 
+    // The caller releases the texture, also when this fails: one that was opened can be refused for its format.
     private bool TryOpen(nint shared, out void* texture, out D3D11Texture2DDesc description, out string? failure)
     {
         void* opened = null;
@@ -271,6 +260,12 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
         fixed (D3D11Texture2DDesc* pointer = &description)
         {
             D3D11Native.GetDesc(opened, pointer);
+        }
+
+        if (description.Format != D3D11Native.FormatB8G8R8A8Unorm)
+        {
+            failure = $"The frame's format {description.Format} is not BGRA.";
+            return false;
         }
 
         failure = null;

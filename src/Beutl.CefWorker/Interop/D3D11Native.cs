@@ -132,9 +132,6 @@ internal static unsafe class D3D11Native
     public static int CreateQuery(void* device, D3D11QueryDesc* desc, void** query)
         => ((delegate* unmanaged[Stdcall]<void*, D3D11QueryDesc*, void**, int>)Slot(device, 24))(device, desc, query);
 
-    public static void GetImmediateContext(void* device, void** context)
-        => ((delegate* unmanaged[Stdcall]<void*, void**, void>)Slot(device, 40))(device, context);
-
     // ID3D11Device1
     public static int OpenSharedResource1(void* device1, nint handle, Guid iid, void** resource)
         => ((delegate* unmanaged[Stdcall]<void*, nint, Guid*, void**, int>)Slot(device1, 48))(device1, handle, &iid, resource);

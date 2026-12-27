@@ -175,7 +175,7 @@ internal static class Program
         using var connection = new IpcConnection(pipe) { DiagnosticLogger = WorkerLog.Error };
         await connection.SendAsync(IpcMessage.Create(0, MessageType.HandshakeAck, new HandshakeMessage()), ct);
 
-        using var host = new WorkerHost(connection, mainThread);
+        var host = new WorkerHost(connection, mainThread);
         await Task.Run(() => host.RunAsync(ct), CancellationToken.None);
         return 0;
     }

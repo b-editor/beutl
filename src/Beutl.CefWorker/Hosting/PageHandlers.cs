@@ -14,12 +14,12 @@ internal interface IPageEvents
     /// <summary>The picture that the host handed this render as what is behind the clips, while the render lasts; null otherwise.</summary>
     PageBackdrop? ActiveBackdrop { get; }
 
-    unsafe void OnPaint(int type, void* buffer, int width, int height);
+    unsafe void OnPaint(void* buffer, int width, int height);
 
     /// <summary>A frame as a texture of the GPU, which is valid only until this returns.</summary>
-    unsafe void OnAcceleratedPaint(int type, void* info);
+    unsafe void OnAcceleratedPaint(void* info);
 
-    unsafe void OnAfterCreated(cef_browser_t* browser);
+    void OnAfterCreated();
 
     void OnBeforeClose();
 
@@ -183,7 +183,7 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
         {
             if (type == PaintElementView)
             {
-                Of<RenderHandler>(self)._events.OnPaint(type, buffer, width, height);
+                Of<RenderHandler>(self)._events.OnPaint(buffer, width, height);
             }
         }
         finally
@@ -200,7 +200,7 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
         {
             if (type == PaintElementView)
             {
-                Of<RenderHandler>(self)._events.OnAcceleratedPaint(type, info);
+                Of<RenderHandler>(self)._events.OnAcceleratedPaint(info);
             }
         }
         finally
@@ -251,7 +251,7 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
     {
         try
         {
-            Of<LifeSpanHandler>(self)._events.OnAfterCreated(browser);
+            Of<LifeSpanHandler>(self)._events.OnAfterCreated();
         }
         finally
         {

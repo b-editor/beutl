@@ -162,13 +162,18 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clipId, requirePixels, cancellationToken));
+            => RenderFrameOf(seconds, variablesJson, HtmlClipSet.FromClipId(clipId), cancellationToken);
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
-            return RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clips, requirePixels, cancellationToken));
+            return RenderFrameOf(seconds, variablesJson, clips, cancellationToken);
         }
+
+        // No clips is the whole page.
+        private HtmlFrame RenderFrameOf(double seconds, string? variablesJson, HtmlClipSet? clips, CancellationToken cancellationToken)
+            => RenderFrameOrUnchanged(requirePixels => RenderPageDirect(seconds, variablesJson, clips, requirePixels, cancellationToken))
+               ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
 
         public bool SupportsBackdrop => true;
 
@@ -208,10 +213,6 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             IReadOnlyList<string> warnings = Said(rendered.Warnings);
             return HtmlFrame.FromBitmap(rendered.Bitmap!, warnings);
         }
-
-        private HtmlFrame RenderFrame(Func<bool, HtmlPage.DirectRenderResult?> render)
-            => RenderFrameOrUnchanged(render)
-               ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
 
         // Null where the page says that it is as it was at the frame that the render was asked to compare with.
         private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPage.DirectRenderResult?> render)
@@ -276,16 +277,16 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-        {
-            HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clipId, requirePixels: true, cancellationToken)
-                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
-            Said(rendered.Warnings);
-            return rendered.Bitmap!;
-        }
+            => RenderBitmapOf(seconds, variablesJson, HtmlClipSet.FromClipId(clipId), cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
+            return RenderBitmapOf(seconds, variablesJson, clips, cancellationToken);
+        }
+
+        private Bitmap RenderBitmapOf(double seconds, string? variablesJson, HtmlClipSet? clips, CancellationToken cancellationToken)
+        {
             HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clips, requirePixels: true, cancellationToken)
                 ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
             Said(rendered.Warnings);
@@ -300,11 +301,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => Draw(() => _page.QueryClipsAsync(seconds, variablesJson, includeStyles, cancellationToken), cancellationToken);
 
         private HtmlPage.DirectRenderResult? RenderPageDirect(
-            double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
-            => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clipId, requirePixels, since: 0, cancellationToken), cancellationToken);
-
-        private HtmlPage.DirectRenderResult? RenderPageDirect(
-            double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken cancellationToken)
+            double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, CancellationToken cancellationToken)
             => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, since: 0, cancellationToken), cancellationToken);
 
         // When there is no SynchronizationContext on this thread, await directly to avoid a ThreadPool hop per frame.
