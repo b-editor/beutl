@@ -1,4 +1,5 @@
 ﻿using System.Net.Http;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Services;
@@ -152,6 +153,27 @@ public sealed class CheckForUpdatesTaskTests
                 }));
             Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
             Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task DefaultExceptionHandler_EndedSignIn_AsksToSignInAgainAndLogsNoError()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
+
+        await new AuthenticationRequiredException().HandleCore(notifications, logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                notifications.All.Select(n => (n.Type, n.Title, n.Message)),
+                Is.EqualTo(new[]
+                {
+                    (NotificationType.Error, SettingsStrings.Account, MessageStrings.SigninInvalid),
+                }));
+            Assert.That(entries.Select(e => e.Level), Is.EqualTo(new[] { LogLevel.Warning }));
         });
     }
 
