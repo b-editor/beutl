@@ -7193,6 +7193,31 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Reopening_a_trimmed_original_sound_preserves_an_edited_full_length_copy([Values] bool copyFirst)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        Element copy = Paste(sound, 0, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        copy.Uri = _host.GetElementUri(copy);
+        SetOffset(copy, 7);
+        copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+        sound.Length.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        var before = SoundState(copy);
+        Guid soundId = sound.Id.Value, copyId = copy.Id.Value;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3))
+            .Replace("data-volume=\"0.5\"", "data-volume=\"0.2\""));
+
+        Follow();
+
+        Assert.That(SoundState(_scene.Children.Single(e => e.Id.Value == copyId)), Is.EqualTo(before));
+        Assert.That(SoundState(_scene.Children.Single(e => e.Id.Value == soundId)), Is.EqualTo((1d, 100f, 20f, (0d, 3d))));
+    }
+
+    [Test]
     public void Reopening_a_video_moved_in_the_file_keeps_its_own_sound([Values] bool copyFirst)
     {
         HtmlCompositionSync sync = PlaceMedia();

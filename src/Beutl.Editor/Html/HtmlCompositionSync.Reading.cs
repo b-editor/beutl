@@ -861,6 +861,13 @@ internal sealed partial class HtmlCompositionSync
                             return samePart && playsAsRead ? 0 : samePart ? 1 : 2;
                         }
 
+                        // On reopening, a trimmed sound can already match the incoming range while an edited
+                        // copy still spans the saved picture.
+                        if (placement.Raw.ContainsKey(t.ClipId) && playsAsRead && AtFileTime(t))
+                        {
+                            return 1;
+                        }
+
                         return playsAsRead ? 3 : 4;
                     }
 
