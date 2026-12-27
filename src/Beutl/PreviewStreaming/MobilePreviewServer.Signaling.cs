@@ -134,7 +134,10 @@ internal sealed partial class MobilePreviewServer
                 _transport.AddCandidate(id, connectionId, candidate.GetString()!, mid);
             }
         }
-        finally { _transportGate.Release(); }
+        finally
+        {
+            ReleaseTransportGate(type == "offer");
+        }
     }
 
     private async Task RemovePeerAsync(string id)
@@ -152,7 +155,19 @@ internal sealed partial class MobilePreviewServer
                 _transport.Remove(id);
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        finally
+        {
+            ReleaseTransportGate(viewersChanged: true);
+        }
+    }
+
+    // Take the snapshot before the next offer can register a provisional viewer, then notify outside both locks.
+    private void ReleaseTransportGate(bool viewersChanged)
+    {
+        bool notify;
+        try { notify = viewersChanged && UpdateHdrDemand(); }
         finally { _transportGate.Release(); }
+        if (notify) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static bool TryReadIceServers(JsonElement signal, out PreviewIceServer[] servers)

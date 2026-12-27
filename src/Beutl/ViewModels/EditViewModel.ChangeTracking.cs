@@ -29,6 +29,38 @@ public partial class EditViewModel
     internal bool HasUnsavedSceneChanges
         => _sceneChangeRevision != _savedSceneChangeRevision || HistoryManager.HasPendingOperations || HasMediaRepairs.Value;
 
+    internal IDisposable AcquireMobileHdrPreview()
+    {
+        var config = this.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        _mobileHdrConsumers++;
+        UpdateLinearLight(config);
+        return Disposable.Create(() =>
+        {
+            _mobileHdrConsumers--;
+            if (!_disposed)
+                UpdateLinearLight(config);
+        });
+    }
+
+    private void UpdateLinearLight(EditorConfig config)
+    {
+        var cache = FrameCacheManager.Value;
+        bool preserveLinearLight = NeedsLinearLight(config);
+        if (cache.Options.PreserveLinearLight != preserveLinearLight)
+        {
+            cache.Options = cache.Options with { PreserveLinearLight = preserveLinearLight };
+            // Playback may have read 8-bit frames ahead, which cannot be tone mapped. After the options,
+            // so it cannot read an old entry again.
+            if (preserveLinearLight)
+                Player.NotifyLinearLightRequired();
+            // Disabling the cache can leave its last 8-bit frame on screen.
+            // A playhead redraw can finish behind newer buffered frames. Shuttling uses
+            // the preview redraw itself and has no queued frames to cover the switch.
+            if (!Player.IsBufferedPlayback)
+                Player.QueuePreviewRender();
+        }
+    }
+
     private void OnEditorConfigPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is EditorConfig config)
@@ -44,21 +76,7 @@ public partial class EditViewModel
             }
             else if (e.PropertyName is nameof(EditorConfig.ToneMappingMode) or nameof(EditorConfig.UseHdrPreview))
             {
-                var cache = FrameCacheManager.Value;
-                bool preserveLinearLight = NeedsLinearLight(config);
-                if (cache.Options.PreserveLinearLight != preserveLinearLight)
-                {
-                    cache.Options = cache.Options with { PreserveLinearLight = preserveLinearLight };
-                    // Playback may have read 8-bit frames ahead, which cannot be tone mapped. After the options,
-                    // so it cannot read an old entry again.
-                    if (preserveLinearLight)
-                        Player.NotifyLinearLightRequired();
-                    // Disabling the cache can leave its last 8-bit frame on screen.
-                    // A playhead redraw can finish behind newer buffered frames. Shuttling uses
-                    // the preview redraw itself and has no queued frames to cover the switch.
-                    if (!Player.IsBufferedPlayback)
-                        Player.QueuePreviewRender();
-                }
+                UpdateLinearLight(config);
             }
             else if (e.PropertyName is nameof(EditorConfig.IsFrameCacheEnabled))
             {

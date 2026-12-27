@@ -178,6 +178,7 @@ internal sealed partial class MobilePreviewServer
                                 foreach (string id in _peers.Where(p => p.Value.Hdr).Select(p => p.Key))
                                     SendToViewer(id, new { type = "error", message = "hdr-unavailable" });
                             }
+                            if (UpdateHdrDemand()) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
                         }
                     }
                     if (profiles.Length != 0 && still.Coded(published, frame.Playing, keyFrameCoded))

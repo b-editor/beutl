@@ -12,6 +12,7 @@ internal sealed class MobilePreviewPlayer : IDisposable
     private readonly MobilePreviewServer _server;
     private readonly CompositeDisposable _subscriptions = [];
     private IDisposable? _cleanPreview;
+    private IDisposable? _hdrPreview;
     private bool _disposed;
 
     internal MobilePreviewPlayer(PlayerViewModel player, MobilePreviewServer server)
@@ -22,6 +23,7 @@ internal sealed class MobilePreviewPlayer : IDisposable
         {
             server.ControlRequested = ExecuteControlAsync;
             server.ClientsChanged += OnClientsChanged;
+            server.HdrDemandChanged += OnClientsChanged;
             _subscriptions.Add(player.CleanPreviewImage.Subscribe(_ => PublishFrame()));
             _subscriptions.Add(((IPreviewPlayer)player).AudioFramePushed.Subscribe(audio =>
             {
@@ -48,7 +50,16 @@ internal sealed class MobilePreviewPlayer : IDisposable
     private void UpdateClients()
     {
         if (_disposed) return;
-        if (_server.GetClients().Length == 0)
+        bool connected = _server.GetClients().Length != 0;
+        if (connected && _server.HasHdrViewer)
+            _hdrPreview ??= _player.EditViewModel.AcquireMobileHdrPreview();
+        else
+        {
+            _hdrPreview?.Dispose();
+            _hdrPreview = null;
+        }
+
+        if (!connected)
         {
             _cleanPreview?.Dispose();
             _cleanPreview = null;
@@ -117,7 +128,10 @@ internal sealed class MobilePreviewPlayer : IDisposable
         _disposed = true;
         _server.ControlRequested = null;
         _server.ClientsChanged -= OnClientsChanged;
+        _server.HdrDemandChanged -= OnClientsChanged;
         _subscriptions.Dispose();
+        _hdrPreview?.Dispose();
+        _hdrPreview = null;
         _cleanPreview?.Dispose();
         _cleanPreview = null;
     }
