@@ -2276,7 +2276,7 @@
     <value>ライトリーク</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>強さ (%)</value>
+    <value>強さ</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>向き</value>

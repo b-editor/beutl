@@ -391,13 +391,14 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
-    public void Spring_parameters_are_editable_from_the_easing_editor_and_undo_as_one_entry()
+    public void Spring_parameters_are_editable_from_the_easing_editor_and_undo_as_one_entry([Values] bool isField)
     {
         var holder = new EasingHolder();
         var original = new SpringEasing(1f, 100f, 10f, 0f);
         holder.Curve.Value = original;
         using var scope = new CurveEditorScope(holder, holder.Curve, height: 400);
         EasingEditor editor = scope.Editor;
+        if (isField) editor.EditorStyle = PropertyEditorStyle.Field;
         Window window = scope.Window;
         try
         {

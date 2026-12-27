@@ -2280,7 +2280,7 @@
     <value>Light Leak</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Cường độ (%)</value>
+    <value>Cường độ</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Hướng</value>

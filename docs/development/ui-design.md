@@ -128,6 +128,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
+| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |

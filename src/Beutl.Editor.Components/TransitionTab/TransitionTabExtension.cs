@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.TransitionTab.ViewModels;
 using Beutl.Editor.Components.TransitionTab.Views;
 using Beutl.Editor.Services;
@@ -64,5 +65,5 @@ public sealed partial class TransitionTabExtension : ToolTabExtension
     private static bool SupportsTransitions(IEditorContext editorContext)
         => editorContext.GetService(typeof(Scene)) is Scene
            && editorContext.GetService(typeof(IElementAttributeService)) is IElementAttributeService
-           && editorContext.GetService(typeof(IPropertiesEditorFactory)) is IPropertiesEditorFactory;
+           && editorContext.GetService(typeof(ExtensionProvider)) is ExtensionProvider;
 }

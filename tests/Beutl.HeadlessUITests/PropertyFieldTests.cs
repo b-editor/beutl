@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Beutl.Animation.Easings;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
 using Beutl.Testing.Headless;
@@ -142,6 +143,45 @@ public sealed class PropertyFieldTests
         boxes[1].Focus();
         Assert.That(boxes.Select(box => box.Text), Is.EqualTo(new[] { "12.35", "12.3456", "7" }));
         Assert.That((number.Value, point.FirstValue), Is.EqualTo((12.3456f, 12.3456f)), "Showing fewer digits edits nothing.");
+    }
+
+    [AvaloniaTest]
+    public void A_time_has_no_zeros_at_its_end_until_it_is_edited()
+    {
+        var time = new MediaTimeEditor { Header = "Length", Value = MediaTime.FromSeconds(0.5) };
+        using var host = new FieldHost(time, 400);
+        TextBox box = Boxes(time).Single();
+        Assert.That(box.Text, Is.EqualTo("00:00:00.5"));
+
+        time.Value = MediaTime.FromSeconds(20);
+        Assert.That(box.Text, Is.EqualTo("00:00:20"));
+
+        MediaTime frame = MediaTime.FromTimeSpan(new TimeSpan(10_343_667));
+        time.Value = frame;
+        Assert.That(box.Text, Is.EqualTo("00:00:01.034"));
+
+        box.Focus();
+        Assert.That((box.Text, time.Value), Is.EqualTo(("00:00:01.0343667", frame)), "Showing fewer digits edits nothing.");
+    }
+
+    [AvaloniaTest]
+    public void An_easing_has_its_curve_below_the_field_and_a_long_name_ends_before_the_arrow()
+    {
+        var item = new EasingItem("An easing with a name that is far too long", null, typeof(LinearEasing));
+        var easing = new EasingEditor { Header = "Easing", Items = [item], Value = new LinearEasing() };
+        using var host = new FieldHost(easing, 200);
+        TextBlock name = Text(easing, item.DisplayName);
+        FluentIcon arrow = easing.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.Name == "DropDownGlyph");
+        EasingCurveEditor curve = easing.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
+        Border field = FieldBorder(easing);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Left(name) + name.Bounds.Width, Is.LessThan(Left(arrow)));
+            Assert.That(name.TextLayout.TextLines[0].HasCollapsed, Is.True);
+            Assert.That((Left(curve), curve.Bounds.Width), Is.EqualTo((Left(field) + 1, field.Bounds.Width - 2)), "Inside the line that high contrast has.");
+        });
+
+        double Left(Control control) => control.TranslatePoint(default, host.Window)!.Value.X;
     }
 
     // A shorter text leaves the number beside it the room for its decimals, which change then.

@@ -2280,7 +2280,7 @@
     <value>Vazamento de luz</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Intensidade (%)</value>
+    <value>Intensidade</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Orientação</value>

@@ -2280,7 +2280,7 @@
     <value>빛샘</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>강도 (%)</value>
+    <value>강도</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>방향</value>

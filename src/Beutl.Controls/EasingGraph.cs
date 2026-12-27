@@ -16,7 +16,7 @@ public sealed partial class EasingGraph : TemplatedControl
 
     static EasingGraph()
     {
-        AffectsRender<EasingGraph>(EasingProperty, StrokeThicknessProperty);
+        AffectsRender<EasingGraph>(EasingProperty, StrokeThicknessProperty, BorderBrushProperty);
     }
 
     [GeneratedStyledProperty]
@@ -48,8 +48,17 @@ public sealed partial class EasingGraph : TemplatedControl
             most = Math.Max(most, values[i]);
         }
 
-        for (int i = 0; i < steps; i++)
-            context.DrawLine(_pen, PointAt(values, i), PointAt(values, i + 1));
+        // In one stroke: a color that is not opaque would add up where two lines meet.
+        var curve = new StreamGeometry();
+        using (StreamGeometryContext path = curve.Open())
+        {
+            path.BeginFigure(PointAt(values, 0), isFilled: false);
+            for (int i = 1; i <= steps; i++)
+                path.LineTo(PointAt(values, i));
+            path.EndFigure(isClosed: false);
+        }
+
+        context.DrawGeometry(null, _pen, curve);
 
         Point PointAt(ReadOnlySpan<double> values, int i)
             => new(i / (double)steps * size.Width, (most - values[i]) / (most - least) * size.Height);

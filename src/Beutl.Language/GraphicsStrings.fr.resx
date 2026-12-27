@@ -2280,7 +2280,7 @@
     <value>Fuite de lumière</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Intensité (%)</value>
+    <value>Intensité</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Orientation</value>
