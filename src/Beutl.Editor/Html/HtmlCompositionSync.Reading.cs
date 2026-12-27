@@ -368,11 +368,11 @@ internal sealed partial class HtmlCompositionSync
             touched = [.. placement.Dirty];
         }
 
-        void Skip(string id, Element? element = null)
+        void Skip(string id, Element? element = null, bool held = true)
         {
             skipped.Add(NameOf(path, id));
             if (id.Length == 0) pageSkipped = true;
-            if (element is not null) Defer(id, element);
+            if (element is not null) Defer(id, element, held);
         }
 
         // A clip that cannot get an element now, which is tried again when the file is read the next time.
@@ -393,26 +393,25 @@ internal sealed partial class HtmlCompositionSync
                 // Where its media was held back too, it stays compared with all that it was last given.
                 deferred.TryAdd(id, new DeferredEdit(
                     ToRaw(clip.Item) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
-                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults));
+                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults,
+                    Held: true));
             }
         }
 
         // The element is compared with what it was last given when the file is read the next time. Before anything was read, that is
         // what the element has, unless it has an edit of its own that the file does not have yet.
-        void Defer(string id, Element element)
+        void Defer(string id, Element element, bool held = false)
         {
             if (placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? existing) && existing.Raw is not null)
             {
-                deferred[element.Id.Value] = existing;
+                deferred[element.Id.Value] = held && !existing.Held ? existing with { Held = true } : existing;
                 return;
             }
 
             ClipRaw? baseline = placement.Raw.TryGetValue(id, out ClipRaw raw)
                 ? raw
-                : touched.Any(pair => ReferenceEquals(pair.Key.Owner, element) && (pair.Value & DirtyKinds.Media) != 0)
-                    ? RawFor(placement, plan, id)
-                    : RawFromElement(placement, plan, element, id);
-            deferred[element.Id.Value] = new DeferredEdit(baseline, existing?.Defaults ?? placement.Defaults);
+                : RawFromElement(placement, plan, element, id);
+            deferred[element.Id.Value] = new DeferredEdit(baseline, existing?.Defaults ?? placement.Defaults, held);
         }
 
         var copies = new List<HtmlCompositionElements.TiedElement>();
@@ -503,7 +502,8 @@ internal sealed partial class HtmlCompositionSync
                 bool relayered = comparesLayers && !pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
                     && RawChanged(placement, existing.Element, clip, layerOnly: true);
                 if (_scene.IsElementLocked(existing.Element)
-                    || (!isStep && placement.Deferred.ContainsKey(existing.Element.Id.Value))
+                    || (!isStep && placement.Deferred.TryGetValue(existing.Element.Id.Value, out DeferredEdit? heldDeferred)
+                        && heldDeferred.Held)
                     || (relayered && IsLaneLocked(item)))
                 {
                     // An element that a lock had held back keeps its value until a reading that is a step of history.
@@ -519,11 +519,11 @@ internal sealed partial class HtmlCompositionSync
                     updated.Add(NameOf(path, item.ClipId));
                 }
 
-                if (comparesLayers && pending.HasFlag(DirtyKinds.Media) && item.Clip is { } held
+                if (pending.HasFlag(DirtyKinds.Media) && item.Clip is { } held
                     && RawChanged(placement, existing.Element, held, layerOnly: false))
                 {
                     // What a person is changing of the media is written first, and what the file says of it is read after that.
-                    Defer(item.ClipId, existing.Element);
+                    Defer(item.ClipId, existing.Element, held: false);
                 }
 
                 TimeRange after = existing.Element.Range;
@@ -679,7 +679,8 @@ internal sealed partial class HtmlCompositionSync
                     if (placement.Deferred.TryGetValue(t.Element.Id.Value, out DeferredEdit? waiting)
                         && deferred.TryAdd(
                             t.Element.Id.Value,
-                            new DeferredEdit(placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : null, waiting.Defaults)))
+                            new DeferredEdit(placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : null, waiting.Defaults,
+                                waiting.Held)))
                     {
                         skipped.Add(t.ClipId);
                     }
@@ -1188,9 +1189,33 @@ internal sealed partial class HtmlCompositionSync
             return null;
         }
 
-        return TryGetPrevious(placement, element, clip, out ClipRaw previous) && previous.Source == clip.Source
+        return TryGetPrevious(placement, element, clip, out ClipRaw previous) && SameSource(placement, previous.Source, clip.Source)
             ? clip with { Source = null }
             : clip;
+    }
+
+    // Whether two sources name the same file, one of them possibly the path the element holds and the other the src of the file.
+    private static bool SameSource(Placement placement, string? a, string? b)
+    {
+        if (a == b)
+        {
+            return true;
+        }
+
+        if (a is null || b is null || Path.GetDirectoryName(placement.Path) is not { } folder)
+        {
+            return false;
+        }
+
+        static string? PathOf(string folder, string source)
+            => HtmlCompositionPlanner.ResolveLocalPath(folder, source) is { } local
+                ? local
+                : Path.IsPathRooted(source)
+                    ? source
+                    : Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) && uri.IsFile ? uri.LocalPath : null;
+
+        return PathOf(folder, a) is { } aPath && PathOf(folder, b) is { } bPath
+               && HtmlCompositionElements.SamePath(aPath, bPath);
     }
 
     // What the element was last given of the clip; false when nothing says.
@@ -1214,7 +1239,7 @@ internal sealed partial class HtmlCompositionSync
 
         return layerOnly
             ? previous.TrackIndex != clip.TrackIndex || previous.ZIndex != clip.ZIndex
-            : previous.Source != clip.Source || previous.MediaStart != clip.MediaStart
+            : !SameSource(placement, previous.Source, clip.Source) || previous.MediaStart != clip.MediaStart
               || previous.PlaybackRate != clip.PlaybackRate || previous.Volume != clip.Volume;
     }
 

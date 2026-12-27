@@ -485,7 +485,7 @@ internal sealed partial class HtmlCompositionSync
                 {
                     lock (_gate)
                     {
-                        held = placement.Deferred.ContainsKey(follow.Element.Id.Value);
+                        held = placement.Deferred.TryGetValue(follow.Element.Id.Value, out DeferredEdit? deferred) && deferred.Held;
                     }
                 }
 
@@ -546,21 +546,24 @@ internal sealed partial class HtmlCompositionSync
             : null;
     }
 
-    // The baseline of an element: what it was last given, or the file's state before this write where nothing says.
+    // The baseline of an element: what it was last given, or what it held before anything was read, or the file's state before this
+    // write where nothing says.
     private static ClipRaw? MediaBaseline(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
-        => placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? deferred) && deferred.Raw is { } raw
-            ? raw
-            : RawFor(placement, plan, clipId);
-
-    // Before anything was read, a locked element holds what the file gave it when it was made; only where that has gone from the file's
-    // default is its own value recorded, so a default that the file writes another way stays the file's.
-    private static ClipRaw? RawFromElement(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
     {
-        if (RawFor(placement, plan, clipId) is not { } fileRaw)
+        if (placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? deferred) && deferred.Raw is { } raw)
         {
-            return null;
+            return raw;
         }
 
+        return placement.Raw.TryGetValue(clipId, out ClipRaw known)
+            ? known
+            : RawFromElement(placement, plan, element, clipId);
+    }
+
+    // What the element holds of its clip before anything was read of it, for each field it really has.
+    private static ClipRaw ElementClipRaw(Element element)
+    {
+        string? source = null;
         double? mediaStart = null;
         double? playbackRate = null;
         double? volume = null;
@@ -569,10 +572,19 @@ internal sealed partial class HtmlCompositionSync
             switch (obj)
             {
                 case SourceVideo video:
+                    source = video.Source.Value?.Uri.LocalPath;
                     mediaStart = video.OffsetPosition.Value.ToSeconds();
                     playbackRate = video.Speed.Value / 100d;
                     break;
+                case SourceImage image:
+                    source = image.Source.Value?.Uri.LocalPath;
+                    break;
                 case Sound sound:
+                    if (sound is SourceSound sourceSound)
+                    {
+                        source = sourceSound.Source.Value?.Uri.LocalPath;
+                    }
+
                     mediaStart = sound.OffsetPosition.Value.ToSeconds();
                     playbackRate = sound.Speed.Value / 100d;
                     volume = sound.Gain.Value / 100d;
@@ -580,16 +592,44 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        return new ClipRaw(
+            TrackIndex: null,
+            ZIndex: null,
+            Source: source,
+            MediaStart: mediaStart,
+            PlaybackRate: playbackRate,
+            Volume: volume,
+            Start: element.Start.Value.Flicks,
+            Length: element.Length.Value.Flicks);
+    }
+
+    // Before anything was read, a field holds the file's value only when the element has it: a different source, media value or
+    // timing is kept as the element's, so the file's new value is still to come when the element is unlocked.
+    private static ClipRaw? RawFromElement(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
+    {
+        if (RawFor(placement, plan, clipId) is not { } fileRaw)
+        {
+            return null;
+        }
+
+        ClipRaw before = placement.ElementRaw.TryGetValue(element.Id.Value, out ClipRaw held) ? held : ElementClipRaw(element);
+        string? source = fileRaw.Source is { } fileSource && SameSource(placement, before.Source, fileSource)
+            ? fileSource
+            : before.Source;
         static double? Keep(double? value, double? fileValue, double baseline)
             => value is { } current && Math.Abs(baseline - current) > Tolerance
                 ? current
                 : fileValue;
+        static long? KeepTime(long? value, long? fileValue) => value is { } current && fileValue != current ? current : fileValue;
 
         return fileRaw with
         {
-            MediaStart = Keep(mediaStart, fileRaw.MediaStart, HtmlMediaDefaults.Start(fileRaw.MediaStart)),
-            PlaybackRate = Keep(playbackRate, fileRaw.PlaybackRate, HtmlMediaDefaults.Rate(fileRaw.PlaybackRate)),
-            Volume = Keep(volume, fileRaw.Volume, HtmlMediaDefaults.Volume(fileRaw.Volume)),
+            Source = source,
+            MediaStart = Keep(before.MediaStart, fileRaw.MediaStart, HtmlMediaDefaults.Start(fileRaw.MediaStart)),
+            PlaybackRate = Keep(before.PlaybackRate, fileRaw.PlaybackRate, HtmlMediaDefaults.Rate(fileRaw.PlaybackRate)),
+            Volume = Keep(before.Volume, fileRaw.Volume, HtmlMediaDefaults.Volume(fileRaw.Volume)),
+            Start = KeepTime(before.Start, fileRaw.Start),
+            Length = KeepTime(before.Length, fileRaw.Length),
         };
     }
 
@@ -600,7 +640,7 @@ internal sealed partial class HtmlCompositionSync
         Guid id = follow.Element.Id.Value;
         placement.Deferred.TryGetValue(id, out DeferredEdit? existing);
         ClipRaw? fileRaw = RawFor(placement, plan, follow.ClipId);
-        ClipRaw baseline = existing?.Raw ?? fileRaw ?? default;
+        ClipRaw baseline = existing?.Raw ?? MediaBaseline(placement, plan, follow.Element, follow.ClipId) ?? fileRaw ?? default;
         double? currentStart = null;
         double? currentRate = null;
         double? currentVolume = null;
@@ -644,12 +684,23 @@ internal sealed partial class HtmlCompositionSync
 
         if (held)
         {
-            if (existing is not null && existing.Raw == updated)
+            if (existing is not null && existing.Raw == updated && existing.Held)
             {
                 return false;
             }
 
-            placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults);
+            placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults, Held: true);
+            return true;
+        }
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        if (existing.Raw != updated)
+        {
+            placement.Deferred[id] = existing with { Raw = updated };
             return true;
         }
 

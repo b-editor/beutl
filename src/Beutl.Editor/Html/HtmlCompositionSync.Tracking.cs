@@ -2,6 +2,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -139,6 +140,12 @@ internal sealed partial class HtmlCompositionSync
         placement.TiedElementIds.Add(element.Id.Value);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
+        if (tie.ClipId.Value is { Length: > 0 } clipId
+            && !placement.Raw.ContainsKey(clipId)
+            && !placement.ElementRaw.ContainsKey(element.Id.Value))
+        {
+            placement.ElementRaw[element.Id.Value] = ElementClipRaw(element);
+        }
         // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
         if (placement.LastText is null)
         {
@@ -277,7 +284,7 @@ internal sealed partial class HtmlCompositionSync
         Timing = Start | Length,
     }
 
-    private sealed record DeferredEdit(ClipRaw? Raw, Dictionary<string, JsonElement> Defaults);
+    private sealed record DeferredEdit(ClipRaw? Raw, Dictionary<string, JsonElement> Defaults, [property: JsonIgnore] bool Held = false);
 
     private sealed class Placement(string path)
     {
@@ -318,6 +325,12 @@ internal sealed partial class HtmlCompositionSync
 
         /// <summary>The layer, media and resolved timeline times of each clip at the last reading.</summary>
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// What each element held when it was made before its clip was read, so that a field counts as received only when the
+        /// element really got that value.
+        /// </summary>
+        public Dictionary<Guid, ClipRaw> ElementRaw { get; } = [];
 
         /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
         public Dictionary<string, JsonElement> Defaults { get; set; } = new(StringComparer.Ordinal);

@@ -8487,6 +8487,8 @@ public sealed class HtmlCompositionSyncTests
         AddWaitingEditSequenceFailures(failures);
         AddTakeoverSequenceFailures(failures);
         AddFirstReadingSequenceFailures(failures);
+        AddLockedUnreadFieldSequenceFailures(failures);
+        AddPendingEditWithFileChangeSequenceFailures(failures);
         AddTakeoverBaselineSequenceFailures(failures);
         AddUndoSequenceFailures(failures);
         AddModelSequenceFailures(failures);
@@ -8637,6 +8639,12 @@ public sealed class HtmlCompositionSyncTests
                 {
                     SetOffset(e, 3);
                     sync.Flush();
+                }
+
+                if (Near(Demo().MediaStart ?? 0, 3))
+                {
+                    // This platform let the replacing write go ahead while the file was held open, so the failed write is not tested here.
+                    return;
                 }
 
                 e.IsLocked.Value = true;
@@ -8923,6 +8931,210 @@ public sealed class HtmlCompositionSyncTests
                 failures.Add(failure);
             }
         }
+    }
+
+    // A field that the file changed before its first reading counts as received only after the locked element is unlocked and
+    // reads it: source, offset, speed, volume and timing, for either element and either kind of lock.
+    private void AddLockedUnreadFieldSequenceFailures(List<string> failures)
+    {
+        string[] pictureFields = ["source", "offset", "speed", "start", "length"];
+        string[] soundFields = ["source", "offset", "speed", "volume", "start", "length"];
+        foreach (bool lockPicture in new[] { true, false })
+        {
+            foreach (string lockKind in new[] { "element", "layer" })
+            {
+                foreach (string field in lockPicture ? pictureFields : soundFields)
+                {
+                    string sequence = $"locked-unread-field lockPicture={lockPicture} lock={lockKind} field={field}";
+                    ResetSequence();
+                    string? failure = TrySequence(() =>
+                    {
+                        WriteMediaFiles();
+                        _media = Path.Combine(_folder, "media.html");
+                        File.WriteAllText(_media, MediaComposition);
+                        using HistoryHarness history = FollowAnEmptyScene();
+                        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                        _scene.Groups.Clear();
+                        string name = lockPicture ? "demo" : "demo (audio)";
+                        Element locked = At(name);
+                        if (lockKind == "layer")
+                        {
+                            LockLayer(locked.ZIndex.Value);
+                        }
+                        else
+                        {
+                            locked.IsLocked.Value = true;
+                        }
+
+                        File.WriteAllText(_media, ChangeCompositionField(MediaComposition, field));
+                        string before = ElementValues(locked);
+                        _sync!.Reconcile(_media);
+                        string afterFirstRead = ElementValues(locked);
+                        if (afterFirstRead != before)
+                        {
+                            failures.Add($"{sequence}: the locked element changed on the first reading: before {before} after {afterFirstRead}");
+                            return;
+                        }
+
+                        if (lockKind == "layer")
+                        {
+                            _scene.Layers.Clear();
+                        }
+                        else
+                        {
+                            locked.IsLocked.Value = false;
+                        }
+
+                        _sync.Reconcile(_media);
+                        HtmlClipInfo clip = Demo();
+                        Element picture = At("demo"), sound = At("demo (audio)");
+                        if (!ElementsSayClip(picture, sound, clip))
+                        {
+                            failures.Add($"{sequence}: the unlocked element did not take the file's {field}: {Say(clip)} {SayE(picture)} {SayE(sound)}");
+                        }
+                    }, sequence);
+                    if (failure is not null)
+                    {
+                        failures.Add(failure);
+                    }
+                }
+            }
+        }
+    }
+
+    // A pending gain edit on the unlocked sound and a change of another field in the file before the first reading must both
+    // survive: media fields the sound did not edit keep the value it received, not the file's new one.
+    private void AddPendingEditWithFileChangeSequenceFailures(List<string> failures)
+    {
+        foreach (string lockKind in new[] { "element", "layer" })
+        {
+            foreach (string field in new[] { "source", "offset", "speed", "start", "length" })
+            {
+                string sequence = $"pending-gain-file-change lock={lockKind} field={field}";
+                ResetSequence();
+                string? failure = TrySequence(() =>
+                {
+                    WriteMediaFiles();
+                    _media = Path.Combine(_folder, "media.html");
+                    File.WriteAllText(_media, MediaComposition);
+                    using HistoryHarness history = FollowAnEmptyScene();
+                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                    _scene.Groups.Clear();
+                    Element picture = At("demo"), sound = At("demo (audio)");
+                    if (lockKind == "layer")
+                    {
+                        LockLayer(picture.ZIndex.Value);
+                    }
+                    else
+                    {
+                        picture.IsLocked.Value = true;
+                    }
+
+                    SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+                    audio.Gain.Value = 20;
+                    File.WriteAllText(_media, ChangeCompositionField(MediaComposition, field));
+                    string lockedBefore = ElementValues(picture);
+                    _sync!.Reconcile(_media);
+                    if (ElementValues(picture) != lockedBefore || !Near(audio.Gain.Value, 20))
+                    {
+                        failures.Add($"{sequence}: the locked picture or the pending gain changed on the first reading: {SayE(picture)} {SayE(sound)}");
+                        return;
+                    }
+
+                    if (lockKind == "layer")
+                    {
+                        _scene.Layers.Clear();
+                    }
+                    else
+                    {
+                        picture.IsLocked.Value = false;
+                    }
+
+                    _sync.Reconcile(_media);
+                    if (!Near(audio.Gain.Value, 20))
+                    {
+                        failures.Add($"{sequence}: the pending gain was lost after unlock and read: {SayE(sound)}");
+                        return;
+                    }
+
+                    _sync.Flush();
+                    HtmlClipInfo written = Demo();
+                    bool fileKeptField = field switch
+                    {
+                        "source" => written.Source == "b.mp4",
+                        "offset" => Near(written.MediaStart ?? 0, 3),
+                        "speed" => Near(written.PlaybackRate ?? 1, 1.5),
+                        "start" => Near(written.Start, 2),
+                        "length" => Near(written.Duration ?? 0, 3),
+                        _ => false,
+                    };
+                    if (!Near(written.Volume ?? 1, 0.2) || !fileKeptField)
+                    {
+                        failures.Add($"{sequence}: the file did not keep the gain and the external {field}: {Say(written)} {SayE(picture)} {SayE(sound)}");
+                        return;
+                    }
+
+                    _sync.Reconcile(_media);
+                    HtmlClipInfo final = Demo();
+                    if (!ElementsSayClip(picture, sound, final) || !Near(final.Volume ?? 1, 0.2))
+                    {
+                        failures.Add($"{sequence}: after the reading the elements do not say the file: {Say(final)} {SayE(picture)} {SayE(sound)}");
+                    }
+                }, sequence);
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+        }
+    }
+
+    private static string ChangeCompositionField(string text, string field)
+        => field switch
+        {
+            "source" => text.Replace("src=\"a.mp4\"", "src=\"b.mp4\""),
+            "offset" => text.Replace("data-media-start=\"1\"", "data-media-start=\"3\""),
+            "speed" => text.Replace("data-volume=\"0.5\"", "data-playback-rate=\"1.5\" data-volume=\"0.5\""),
+            "volume" => text.Replace("data-volume=\"0.5\"", "data-volume=\"0.25\""),
+            "start" => text.Replace("data-start=\"0\" data-duration=\"4\"", "data-start=\"2\" data-duration=\"4\""),
+            "length" => text.Replace("data-start=\"0\" data-duration=\"4\"", "data-start=\"0\" data-duration=\"3\""),
+            _ => text,
+        };
+
+    private string ElementValues(Element e)
+    {
+        string? source = e.Objects.OfType<SourceVideo>().SingleOrDefault()?.Source.Value?.Uri.LocalPath
+            ?? e.Objects.OfType<SourceSound>().SingleOrDefault()?.Source.Value?.Uri.LocalPath;
+        return $"{TimeOf(e)} off={OffsetOf(e)} speed={SpeedOf(e).Value} gain={e.Objects.OfType<Sound>().SingleOrDefault()?.Gain.Value} src={(source is null ? null : Path.GetFileName(source))}";
+    }
+
+    private bool ElementsSayClip(Element picture, Element sound, HtmlClipInfo clip)
+    {
+        double offset = clip.MediaStart ?? 0;
+        double rate = (clip.PlaybackRate ?? 1) * 100;
+        double volume = (clip.Volume ?? 1) * 100;
+        double start = clip.Start;
+        double length = clip.Duration ?? HtmlCompositionPlanner.DefaultClipSeconds;
+        if (!Near(OffsetOf(picture), offset) || !Near(SpeedOf(picture).Value, rate)
+            || !Near(OffsetOf(sound), offset) || !Near(SpeedOf(sound).Value, rate)
+            || !Near(sound.Objects.OfType<Sound>().Single().Gain.Value, volume)
+            || !Near(TimeOf(picture).Item1, start) || !Near(TimeOf(picture).Item2, length)
+            || !Near(TimeOf(sound).Item1, start) || !Near(TimeOf(sound).Item2, length))
+        {
+            return false;
+        }
+
+        if (clip.Source is { } source && HtmlCompositionPlanner.ResolveLocalPath(_folder, source) is { } expected)
+        {
+            string? pictureSource = picture.Objects.OfType<SourceVideo>().Single().Source.Value?.Uri.LocalPath;
+            string? soundSource = sound.Objects.OfType<SourceSound>().Single().Source.Value?.Uri.LocalPath;
+            if (!HtmlCompositionElements.SamePath(pictureSource, expected) || !HtmlCompositionElements.SamePath(soundSource, expected))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // A locked element that gave the file a value keeps what it gave as its baseline; a later change of the file is read when it is unlocked.
