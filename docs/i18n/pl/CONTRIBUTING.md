@@ -160,6 +160,9 @@ Pliki XAML
 
 - [Przewodnik po strukturze projektu](../../development/project-structure.md)
   opisuje odpowiedzialności modułów i granice zależności.
+- [Zasady projektowania interfejsu](../../development/ui-design.md) i
+  [konwencje tekstów interfejsu](../../development/ui-text-conventions.md) dotyczą
+  każdej zmiany w interfejsie użytkownika.
 - [Przewodniki dla autorów rozszerzeń](../../extension-authoring/README.md)
   obejmują renderowanie, karty narzędzi, narzędzia MCP i migracje przy zmianach
   niezgodnych wstecz. Przeczytaj odpowiedni przewodnik przed implementacją lub

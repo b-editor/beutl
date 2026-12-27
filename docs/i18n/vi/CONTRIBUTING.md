@@ -159,6 +159,9 @@ Tệp XAML
 
 - [Hướng dẫn cấu trúc dự án](../../development/project-structure.md)
   mô tả trách nhiệm của từng mô-đun và các ranh giới phụ thuộc.
+- [Quy tắc thiết kế giao diện](../../development/ui-design.md) và
+  [quy ước văn bản giao diện](../../development/ui-text-conventions.md) áp dụng
+  cho mọi thay đổi đối với giao diện người dùng.
 - [Hướng dẫn dành cho tác giả tiện ích mở rộng](../../extension-authoring/README.md)
   bao quát kết xuất, tab công cụ, công cụ MCP và việc di chuyển khi có thay đổi
   phá vỡ tương thích. Hãy đọc hướng dẫn tương ứng trước khi triển khai hoặc cập

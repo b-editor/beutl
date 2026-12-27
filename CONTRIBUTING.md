@@ -151,6 +151,9 @@ XAML Files
 
 - The [project structure guide](docs/development/project-structure.md) describes
   module responsibilities and dependency boundaries.
+- The [UI design rules](docs/development/ui-design.md) and the
+  [UI text conventions](docs/development/ui-text-conventions.md) apply to every
+  change to the user interface.
 - The [extension authoring guides](docs/extension-authoring/README.md) cover
   rendering, tool tabs, MCP tools, and migrations for breaking changes. Read the
   matching guide before implementing or updating an extension.

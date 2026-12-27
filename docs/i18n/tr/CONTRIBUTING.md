@@ -164,6 +164,9 @@ XAML dosyaları
 
 - [Proje yapısı kılavuzu](../../development/project-structure.md), modüllerin
   sorumluluklarını ve bağımlılık sınırlarını açıklar.
+- [Arayüz tasarım kuralları](../../development/ui-design.md) ve
+  [arayüz metni kuralları](../../development/ui-text-conventions.md), kullanıcı
+  arayüzündeki her değişiklik için geçerlidir.
 - [Genişletme yazarı kılavuzları](../../extension-authoring/README.md); işleme,
   araç sekmeleri, MCP araçları ve uyumsuz değişiklik geçişlerini kapsar. Bir
   genişletmeyi uygulamadan veya güncellemeden önce ilgili kılavuzu okuyun.
