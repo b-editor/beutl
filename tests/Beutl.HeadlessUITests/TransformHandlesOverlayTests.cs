@@ -6,6 +6,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 
+using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -331,6 +333,66 @@ public class TransformHandlesOverlayTests
             {
                 Assert.That(after[0].X - before[0].X, Is.EqualTo(30).Within(0.5), "moved X");
                 Assert.That(after[0].Y - before[0].Y, Is.EqualTo(20).Within(0.5), "moved Y");
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Drag_uses_the_displayed_scale_at_a_subframe([Values] bool corner)
+    {
+        TestGpu.RequireAnyDevice();
+        (EditViewModel editor, PlayerView view, Window window, Drawable drawable) = await OpenPreview(Content.ScaledAndTurned);
+        try
+        {
+            var rate = new Rational(30);
+            editor.Scene.FrameRate.Value = rate;
+            MediaTime cut = MediaTime.FromFrames(3, rate);
+            var group = (TransformGroup)drawable.Transform.Value!;
+            var scale = group.Children.OfType<ScaleTransform>().Single();
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromFrames(2, rate) },
+                Value = { Value = 100 }
+            });
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = cut },
+                Value = { Value = 200 },
+                Easing = { Value = new HoldEasing() }
+            });
+            scale.ScaleX.SetKeyFrameAnimation(animation);
+
+            IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+            clock.Seek(cut);
+            await RenderPreview(editor);
+            TransformHandlesOverlay overlay = view.transformHandlesOverlay;
+            AvaPoint[] before = Corners(overlay);
+            AvaPoint from = corner ? before[2] : Midpoint(overlay.PivotImage, before[0]);
+            var delta = new Avalonia.Vector(30, 20);
+            var playhead = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 27 / 10);
+            clock.Seek(playhead);
+            await RenderPreview(editor);
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
+            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left);
+            Assert.That(clock.CurrentTime.Value, Is.EqualTo(playhead));
+
+            // Compare the resulting frame to the exact same frame before the drag.
+            clock.Seek(cut);
+            await RenderPreview(editor);
+            AvaPoint[] after = Corners(overlay);
+            AvaPoint expectedTopLeft = corner ? before[0] : before[0] + delta;
+            Assert.Multiple(() =>
+            {
+                Assert.That(after[0].X, Is.EqualTo(expectedTopLeft.X).Within(0.5));
+                Assert.That(after[0].Y, Is.EqualTo(expectedTopLeft.Y).Within(0.5));
+                Assert.That(after[2].X, Is.EqualTo(before[2].X + delta.X).Within(0.5));
+                Assert.That(after[2].Y, Is.EqualTo(before[2].Y + delta.Y).Within(0.5));
             });
         }
         finally

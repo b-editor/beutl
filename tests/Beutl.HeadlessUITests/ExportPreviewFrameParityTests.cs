@@ -124,14 +124,61 @@ public sealed class ExportPreviewFrameParityTests
             MediaTime playhead = AtFrame(rate, position);
             int preview = await PreviewAsync(editor, playhead);
             HeadlessTestHelpers.Render();
-            var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
-            var center = view.image.TranslatePoint(imageCenter, window)!.Value;
-            window.MouseDown(center, MouseButton.Left);
-            window.MouseUp(center, MouseButton.Left);
+            ClickCenter(view, window);
             Assert.That(preview, Is.EqualTo(position < 2.5 ? 0 : 1));
             Element expected = editor.Scene.Children.Single(e => e.Start.Value == (preview == 0 ? MediaTime.Zero : cut));
             Assert.That(selection.SelectedObject.Value, Is.SameAs(expected));
+            HeadlessTestHelpers.Render();
+            Assert.That(view.transformHandlesOverlay.Drawable, Is.SameAs(expected.Objects.OfType<RectShape>().Single()));
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static void ClickCenter(PlayerView view, Window window)
+    {
+        var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+        var center = view.image.TranslatePoint(imageCenter, window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+    }
+
+    [AvaloniaTest]
+    public async Task Outgoing_pin_does_not_intercept_a_click_on_the_displayed_element()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("outgoing-pin", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        var center = new Graphics.Point(0.5f, 0.5f);
+        var puppet = new Puppet();
+        puppet.Pins.Add(new PuppetPin { Position = { Value = center }, RestPosition = { Value = center } });
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut, puppet);
+        await AddRectAsync(editor, Colors.Lime, cut, cut);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.Player.IsMoveMode.Value = true;
+            selection.Select(puppet);
+            await PreviewAsync(editor, AtFrame(rate, 2.3));
+            HeadlessTestHelpers.Render();
+            var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            Assert.That(view.transformHandlesOverlay.HitTestEditingHandle(imageCenter)?.Provider, Is.SameAs(puppet));
+
+            await PreviewAsync(editor, AtFrame(rate, 2.7));
+            HeadlessTestHelpers.Render();
+            Assert.That(view.transformHandlesOverlay.Drawable, Is.Null);
+            ClickCenter(view, window);
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(editor.Scene.Children.Single(e => e.Start.Value == cut)));
         }
         finally
         {
@@ -151,19 +198,26 @@ public sealed class ExportPreviewFrameParityTests
         var puppet = new Puppet();
         await AddRectAsync(editor, Colors.Lime, cut, cut, puppet);
         MediaTime playhead = AtFrame(rate, 2.7);
-        Assert.That(await PreviewAsync(editor, playhead), Is.EqualTo(1));
-        IPreviewPuppetPinEditor pins = editor.Player;
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
         using var cancellation = new CancellationTokenSource();
-        Task<bool> placement = pins.PlacePinsAsync(puppet, pin =>
-        {
-            puppet.Pins.Add(pin);
-            return true;
-        }, cancellation.Token);
         try
         {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Assert.That(await PreviewAsync(editor, playhead), Is.EqualTo(1));
+            IPreviewPuppetPinEditor pins = editor.Player;
+            Task<bool> placement = pins.PlacePinsAsync(puppet, pin =>
+            {
+                puppet.Pins.Add(pin);
+                return true;
+            }, cancellation.Token);
             await HeadlessTestHelpers.WaitUntilAsync(() => placement.IsCompleted || editor.Player.PointPick.Value != null);
-            Assert.That(editor.Player.PointPick.Value, Is.Not.Null);
-            editor.Player.PointPick.Value!.Complete(new Graphics.Point(8, 8));
+            PreviewPointPick? pick = editor.Player.PointPick.Value;
+            Assert.That(pick, Is.Not.Null);
+            HeadlessTestHelpers.Render();
+            ClickCenter(view, window);
+            Assert.That(pick!.Task.IsCompletedSuccessfully, Is.True);
             await HeadlessTestHelpers.WaitUntilAsync(() => puppet.Pins.Count == 1 && editor.Player.PointPick.Value != null);
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
             editor.GetRequiredService<IEditorClock>().Seek(AtFrame(rate, 2.6));
@@ -174,6 +228,7 @@ public sealed class ExportPreviewFrameParityTests
         finally
         {
             cancellation.Cancel();
+            window.Close();
         }
     }
 
