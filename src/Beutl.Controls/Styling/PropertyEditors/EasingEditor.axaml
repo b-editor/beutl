@@ -3,7 +3,6 @@
                     xmlns:controls="using:Beutl.Controls"
                     xmlns:easings="using:Beutl.Animation.Easings"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
     <Design.PreviewWith>
@@ -137,24 +136,7 @@
                                                  HorizontalAlignment="Stretch"
                                                  Easing="{TemplateBinding Value}"
                                                  IsReadOnly="{TemplateBinding IsReadOnly}" />
-                        <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.ColumnSpan="4" Margin="-4,0,-4,0" IsVisible="False">
-                            <local:NumberEditor Name="PART_SpringMassEditor"
-                                                x:TypeArguments="x:Single"
-                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
-                                                SmallChange="0.1" />
-                            <local:NumberEditor Name="PART_SpringStiffnessEditor"
-                                                x:TypeArguments="x:Single"
-                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Stiffness}"
-                                                SmallChange="1" />
-                            <local:NumberEditor Name="PART_SpringDampingEditor"
-                                                x:TypeArguments="x:Single"
-                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Damping}"
-                                                SmallChange="0.1" />
-                            <local:NumberEditor Name="PART_SpringInitialVelocityEditor"
-                                                x:TypeArguments="x:Single"
-                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_InitialVelocity}"
-                                                SmallChange="0.1" />
-                        </StackPanel>
+                        <local:SpringParametersPanel Name="PART_SpringPanel" Grid.Row="2" Grid.ColumnSpan="4" Margin="-4,0,-4,0" IsVisible="False" />
                     </local:PropertyEditorGrid>
                 </Border>
             </ControlTemplate>
@@ -209,24 +191,7 @@
                                                      HorizontalAlignment="Stretch"
                                                      Easing="{TemplateBinding Value}"
                                                      IsReadOnly="{TemplateBinding IsReadOnly}" />
-                            <StackPanel Name="PART_SpringPanel" Grid.Row="3" Grid.ColumnSpan="2" Margin="-4,0,-4,0" IsVisible="False">
-                                <local:NumberEditor Name="PART_SpringMassEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
-                                                    SmallChange="0.1" />
-                                <local:NumberEditor Name="PART_SpringStiffnessEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Stiffness}"
-                                                    SmallChange="1" />
-                                <local:NumberEditor Name="PART_SpringDampingEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Damping}"
-                                                    SmallChange="0.1" />
-                                <local:NumberEditor Name="PART_SpringInitialVelocityEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_InitialVelocity}"
-                                                    SmallChange="0.1" />
-                            </StackPanel>
+                            <local:SpringParametersPanel Name="PART_SpringPanel" Grid.Row="3" Grid.ColumnSpan="2" Margin="-4,0,-4,0" IsVisible="False" />
                         </Grid>
                     </Border>
                 </ControlTemplate>
@@ -266,24 +231,7 @@
                                                      HorizontalAlignment="Stretch"
                                                      Easing="{TemplateBinding Value}"
                                                      IsReadOnly="{TemplateBinding IsReadOnly}" />
-                            <StackPanel Name="PART_SpringPanel" Grid.Row="2" Grid.Column="1" Margin="-4,0,-4,0" IsVisible="False">
-                                <local:NumberEditor Name="PART_SpringMassEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
-                                                    SmallChange="0.1" />
-                                <local:NumberEditor Name="PART_SpringStiffnessEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Stiffness}"
-                                                    SmallChange="1" />
-                                <local:NumberEditor Name="PART_SpringDampingEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_Damping}"
-                                                    SmallChange="0.1" />
-                                <local:NumberEditor Name="PART_SpringInitialVelocityEditor"
-                                                    x:TypeArguments="x:Single"
-                                                    Header="{x:Static lang:GraphicsStrings.SpringEasing_InitialVelocity}"
-                                                    SmallChange="0.1" />
-                            </StackPanel>
+                            <local:SpringParametersPanel Name="PART_SpringPanel" Grid.Row="2" Grid.Column="1" Margin="-4,0,-4,0" IsVisible="False" />
                         </Grid>
                     </Border>
                 </ControlTemplate>
@@ -316,24 +264,7 @@
                                                          HorizontalAlignment="Stretch"
                                                          Easing="{Binding Value, RelativeSource={RelativeSource AncestorType={x:Type local:EasingEditor}}}"
                                                          IsReadOnly="{Binding IsReadOnly, RelativeSource={RelativeSource AncestorType={x:Type local:EasingEditor}}}" />
-                                <StackPanel Name="PART_SpringPanel" Margin="-4,0,-4,0" IsVisible="False">
-                                    <local:NumberEditor Name="PART_SpringMassEditor"
-                                                        x:TypeArguments="x:Single"
-                                                        Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
-                                                        SmallChange="0.1" />
-                                    <local:NumberEditor Name="PART_SpringStiffnessEditor"
-                                                        x:TypeArguments="x:Single"
-                                                        Header="{x:Static lang:GraphicsStrings.SpringEasing_Stiffness}"
-                                                        SmallChange="1" />
-                                    <local:NumberEditor Name="PART_SpringDampingEditor"
-                                                        x:TypeArguments="x:Single"
-                                                        Header="{x:Static lang:GraphicsStrings.SpringEasing_Damping}"
-                                                        SmallChange="0.1" />
-                                    <local:NumberEditor Name="PART_SpringInitialVelocityEditor"
-                                                        x:TypeArguments="x:Single"
-                                                        Header="{x:Static lang:GraphicsStrings.SpringEasing_InitialVelocity}"
-                                                        SmallChange="0.1" />
-                                </StackPanel>
+                                <local:SpringParametersPanel Name="PART_SpringPanel" Margin="-4,0,-4,0" IsVisible="False" />
                             </StackPanel>
                         </OptionsDisplayItem.ActionButton>
                     </OptionsDisplayItem>
