@@ -5085,6 +5085,59 @@ public sealed class HtmlCompositionSyncTests
             Is.EqualTo((before.MediaStart, lockPicture ? before.PlaybackRate : 2, lockPicture ? 0.2 : before.Volume)));
     }
 
+    [Test]
+    public void Restoring_media_before_flush_keeps_the_locked_partner_after_reopen([Values] bool lockPicture)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element edited = lockPicture ? sound : picture;
+        (lockPicture ? picture : sound).IsLocked.Value = true;
+        double original = OffsetOf(edited);
+        SetOffset(edited, 3);
+        SetOffset(edited, original);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+
+        SaveAndReload();
+        sync = Follow();
+        File.WriteAllText(_media, MediaComposition.Replace("data-media-start=\"1\"", "data-media-start=\"2\""));
+        sync.Reconcile(_media);
+        Element locked = At(lockPicture ? "demo" : "demo (audio)");
+        Assert.That(OffsetOf(locked), Is.EqualTo(original));
+        locked.IsLocked.Value = false;
+        sync.Reconcile(_media);
+        Assert.That(OffsetOf(locked), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Editing_picture_without_sound_preserves_the_saved_volume()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Delete("demo (audio)");
+        SetOffset(At("demo"), 3);
+        sync.Flush();
+
+        HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        Assert.That((clip.MediaStart, clip.Volume), Is.EqualTo((3d, 0.5d)));
+        Assert.That(Names(), Does.Not.Contain("demo (audio)"));
+    }
+
+    [Test]
+    public void Sound_moved_and_slipped_together_writes_only_the_shared_offset()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        var before = TimeOf(At("demo"));
+        sound.Start.Value = MediaTime.FromSeconds(2);
+        SetOffset(sound, 3);
+        sync.Flush();
+
+        HtmlClipInfo clip = HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+        Assert.That(clip.Start, Is.EqualTo(before.Item1));
+        Assert.That(clip.MediaStart, Is.EqualTo(3));
+        Assert.That(OffsetOf(At("demo")), Is.EqualTo(3));
+    }
+
     private static IEnumerable<TestCaseData> LockedVideoCases()
     {
         foreach (bool layer in new[] { false, true })
