@@ -99,6 +99,43 @@ public class BrowserAdBlockFilterStoreTests
     }
 
     [Test]
+    public async Task CacheAgeIsCheckedBeforeLoadCompletes()
+    {
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(root, "filters.json");
+        var now = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        const string text = "[Adblock Plus 2.0]\n||original-ad.test^";
+        await BrowserAdBlockTestRules.SeedCacheAsync(path, [OriginalUrl], text,
+            now - BrowserAdBlockFilterStore.AutoUpdateInterval + TimeSpan.FromTicks(1));
+        using var handler = new ResponseHandler();
+        using var client = new HttpClient(handler);
+        try
+        {
+            // Hold parsing until the clock can observe the exact task returned to the caller.
+            var parsed = new TaskCompletionSource<BrowserAdBlockRules>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstRead = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<BrowserAdBlockRules> load = null!;
+            var clock = new CallbackTimeProvider(() =>
+            {
+                firstRead.TrySetResult(load.IsCompleted);
+                return now;
+            });
+            var store = new BrowserAdBlockFilterStore(path, client, (_, _) => parsed.Task, clock);
+            load = store.GetAsync([OriginalUrl]);
+            parsed.SetResult(BrowserAdBlockRules.Parse(text));
+            await load.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(await firstRead.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.False);
+            Assert.That(handler.Requests, Is.Empty);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    private sealed class CallbackTimeProvider(Func<DateTimeOffset> read) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => read();
+    }
+
+    [Test]
     public async Task LongLivedStoreRefreshesWhenTheCacheAgesOut()
     {
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

@@ -131,12 +131,14 @@ internal sealed class BrowserAdBlockFilterStore
             EnsureCurrent(request, CancellationToken.None);
             // Subscribers may re-enter the store; never invoke them while holding its lock.
             Changed?.Invoke();
+            // Once the load completes, callers can advance the clock for the next request.
+            bool refresh = cached != null && IsStale(cached.UpdatedAt);
             lock (_stateLock)
             {
                 EnsureCurrent(request, CancellationToken.None);
                 request.Completion.TrySetResult(filters.Rules);
             }
-            if (cached != null && IsStale(cached.UpdatedAt)) _ = AutoUpdateAsync(request, cancellationToken);
+            if (refresh) _ = AutoUpdateAsync(request, cancellationToken);
         }
         catch (Exception ex)
         {
