@@ -29,9 +29,64 @@ public class FrameCacheManagerTests
         };
     }
 
-    private static Bitmap CreateFrame()
+    [TestCase(1920, 1080)]
+    [TestCase(1080, 1920)]
+    [TestCase(101, 57)]
+    [TestCase(1, 3)]
+    [TestCase(2, 1)]
+    [TestCase(1, 1)]
+    public void GetSize_RoundsEachScaledDimensionUp(int width, int height)
     {
-        var info = new SKImageInfo(Side, Side, SKColorType.RgbaF16, SKAlphaType.Premul,
+        var original = new PixelSize(width, height);
+        var preview = new PixelSize(320, 180);
+        var manual = new FrameCacheOptions(FrameCacheScale.Manual);
+
+        Assert.That(new FrameCacheOptions(FrameCacheScale.Original).GetSize(original), Is.EqualTo(original));
+        Assert.That(new FrameCacheOptions((FrameCacheScale)999).GetSize(original), Is.EqualTo(original));
+        Assert.That(manual.GetSize(original), Is.EqualTo(original));
+        Assert.That((manual with { Size = preview }).GetSize(original), Is.EqualTo(preview));
+        Assert.That(new FrameCacheOptions(FrameCacheScale.Half).GetSize(original),
+            Is.EqualTo(new PixelSize((width + 1) / 2, (height + 1) / 2)));
+        Assert.That(new FrameCacheOptions(FrameCacheScale.Quarter).GetSize(original),
+            Is.EqualTo(new PixelSize((width + 3) / 4, (height + 3) / 4)));
+    }
+
+    [TestCase(FrameCacheColorType.BGRA, false)]
+    [TestCase(FrameCacheColorType.YUV, false)]
+    [TestCase(FrameCacheColorType.YUV, true)]
+    public void CacheScale_FollowsSnapshotResolution(FrameCacheColorType color, bool linear)
+    {
+        using FrameCacheManager manager = NewManager(new FrameCacheOptions(ColorType: color)
+        {
+            PreserveLinearLight = linear
+        });
+
+        foreach (var (scale, divisor) in new[] { (FrameCacheScale.Half, 2), (FrameCacheScale.Quarter, 4) })
+        {
+            manager.Options = manager.Options with { Scale = scale };
+            Assert.That(Contains(manager, 0), Is.False);
+            foreach (var (width, height) in new[] { (80, 48), (35, 65), (1, 2) })
+            {
+                using Ref<Bitmap> source = Ref<Bitmap>.Create(CreateFrame(width, height));
+                manager.Add(0, source);
+                Assert.That(manager.TryGet(0, out Ref<Bitmap>? cached), Is.True);
+                using (cached)
+                {
+                    var expected = new PixelSize((width + divisor - 1) / divisor, (height + divisor - 1) / divisor);
+                    Assert.That(new PixelSize(cached!.Value.Width, cached.Value.Height),
+                        Is.EqualTo(expected), $"{scale} of {width}x{height}");
+                    int bytes = linear ? expected.Width * expected.Height * 8
+                        : color == FrameCacheColorType.YUV ? YuvConversion.GetI420BufferSize(expected.Width, expected.Height)
+                        : expected.Width * expected.Height * 4;
+                    Assert.That(manager.TotalByteCount, Is.EqualTo(bytes), $"{scale} of {width}x{height}");
+                }
+            }
+        }
+    }
+
+    private static Bitmap CreateFrame(int width = Side, int height = Side)
+    {
+        var info = new SKImageInfo(width, height, SKColorType.RgbaF16, SKAlphaType.Premul,
             SKColorSpace.CreateSrgbLinear());
         var skBitmap = new SKBitmap(info);
         using (var canvas = new SKCanvas(skBitmap))
