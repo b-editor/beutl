@@ -19,6 +19,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.TransitionTab.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
@@ -455,12 +456,22 @@ public class ToolTabPinTests
         using var tab = new ObjectPropertyTabViewModel(editor);
         tab.NavigateCore(element.Objects[0], false, new SourceEditor(other));
         var property = (IServiceProvider)tab.ChildContext.Value!.Contexts.First(p => p is IServiceProvider);
-        Assert.That(property.GetService(typeof(Element)), Is.SameAs(other));
+        var x = (PropertyEditorViewModel)tab.ChildContext.Value.Sections.OfType<PlacementSectionViewModel>().Single().Fields[0];
+        other.IsLocked.Value = true;
+        Assert.Multiple(() =>
+        {
+            Assert.That(property.GetService(typeof(Element)), Is.SameAs(other));
+            Assert.That(x.CanEdit.Value, Is.False);
+        });
 
         tab.IsPinned.Value = true;
 
-        Assert.That(property.GetService(typeof(Element)), Is.SameAs(element),
-            "a pinned tab outlives the editor that opened its object");
+        Assert.Multiple(() =>
+        {
+            Assert.That(property.GetService(typeof(Element)), Is.SameAs(element),
+                "a pinned tab outlives the editor that opened its object");
+            Assert.That(x.CanEdit.Value, Is.True, "The fields of the placement follow as well.");
+        });
     }
 
     [AvaloniaTest]

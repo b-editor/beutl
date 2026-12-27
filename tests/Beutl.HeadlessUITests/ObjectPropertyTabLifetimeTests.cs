@@ -2,6 +2,8 @@
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
+using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
@@ -31,5 +33,22 @@ public class ObjectPropertyTabLifetimeTests
             Assert.That(tab.ChildContext.Value, Is.Null);
             Assert.That(editors, Has.All.Matches<PropertyEditorViewModel>(context => context.IsDisposed));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task The_title_follows_what_an_element_without_a_name_holds()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("object-property-title");
+        var element = new Element();
+        element.Objects.Add(new RectShape());
+        using var tab = new ObjectPropertyTabViewModel(editor);
+        tab.NavigateCore(element, false, null);
+        Assert.That(tab.Title.Value, Is.EqualTo(GraphicsStrings.RectShape));
+
+        element.Objects[0] = new EllipseShape();
+        Assert.That(tab.Title.Value, Is.EqualTo(GraphicsStrings.EllipseShape));
+
+        element.Name.Value = "Dot";
+        Assert.That(tab.Title.Value, Is.EqualTo("Dot"));
     }
 }

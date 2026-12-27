@@ -66,6 +66,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         _services = services;
         foreach (IPropertyEditorContext context in _contexts)
             context.Accept(this);
+        foreach (PlacementSectionViewModel placement in _sections.OfType<PlacementSectionViewModel>())
+            placement.TakeServices();
     }
 
     // The editors nested in the fields are shown as fields too, so they ask for the surface.

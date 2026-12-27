@@ -36,10 +36,10 @@ internal static class ToolTabHeaderHelper
         if (obj is null)
             return Observable.ReturnThenNever(string.Empty);
 
-        string kind = obj is Element element
-            ? ElementKind.GetName(ElementKind.FindMainObject(element))
-            : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
-        return obj.Name.GetObservable().Select(name => ElementKind.GetLabel(name, kind));
+        IObservable<string> kind = obj is Element element
+            ? ElementKind.ObserveMainObject(element).Select(ElementKind.GetName)
+            : Observable.ReturnThenNever(TypeDisplayHelpers.GetLocalizedName(obj.GetType()));
+        return obj.Name.GetObservable().CombineLatest(kind, ElementKind.GetLabel);
     }
 
     // The object's own name, or the label of the element it belongs to.
