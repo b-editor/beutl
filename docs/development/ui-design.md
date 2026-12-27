@@ -94,7 +94,9 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 | Fields in one or two columns | `PropertyFieldsPanel` |
 | A number | `NumberSliderEditor` with the theme `NumberSliderFieldEditorTheme`, so that a drag anywhere on the field changes it |
 | Two to four numbers | `Vector2Editor`, `Vector3Editor`, or `Vector4Editor` with `EditorStyle="Field"` |
-| Text or a choice, in a view without a property editor | `PropertyFieldNamedTextBox`, `PropertyFieldComboBox`, or `PropertyFieldEditableComboBox` |
+| Text, in a view without a property editor | `TextBox` with the theme `PropertyFieldNamedTextBox`, and the name in its `Tag` |
+| A choice, in such a view | `ComboBox` with the theme `PropertyFieldComboBox`, and the name in its `Tag`, inside a `Border` with `PropertyFieldBorder`, which draws the field |
+| A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup |
