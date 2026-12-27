@@ -343,7 +343,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         scene.Scene.Edited += OnSceneEdited;
         scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
-        scene.Scene.Duration.ValueChanged += OnDurationChanged;
+        scene.Scene.Start.ValueChanged += OnRangeChanged;
+        scene.Scene.Duration.ValueChanged += OnRangeChanged;
         if (scene.Services.Fonts is { } fonts) fonts.Changed += OnFontsChanged;
     }
 
@@ -351,7 +352,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         scene.Scene.Edited -= OnSceneEdited;
         scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
-        scene.Scene.Duration.ValueChanged -= OnDurationChanged;
+        scene.Scene.Start.ValueChanged -= OnRangeChanged;
+        scene.Scene.Duration.ValueChanged -= OnRangeChanged;
         if (scene.Services.Fonts is { } fonts) fonts.Changed -= OnFontsChanged;
     }
 
@@ -368,12 +370,18 @@ internal sealed class RemotePlayback : IAsyncDisposable
     private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Changed();
 
     // A shorter scene can end before the paused playhead, which then shows its new last frame.
-    private void OnDurationChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e)
+    private void OnRangeChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e)
     {
         // Kept there, so stepping starts from it and a longer scene later does not move it back.
         lock (_gate)
         {
             if (!_playing) _anchor = PositionLocked();
+            else
+            {
+                // Queued and in-flight blocks were composed for the old scene range.
+                _audioEpoch++;
+                _server?.ClearAudio();
+            }
         }
         Changed();
     }
@@ -462,11 +470,22 @@ internal sealed class RemotePlayback : IAsyncDisposable
         server.ClearAudio();
     }
 
-    private MediaTime LastFrameLocked()
+    private MediaTime LastFrameLocked() => LastFrame(_scene.Scene);
+
+    internal static TimeRange PlaybackTimeRange(Scene scene) => ExportRange.From(scene);
+
+    internal static MediaTime EvaluateTime(Scene scene, MediaTime time)
     {
-        Scene scene = _scene.Scene;
         Rational rate = scene.GetFrameRate();
-        long frames = scene.Duration.Value.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
+        long frame = time.ToFrame(rate, MidpointRounding.ToZero);
+        // Round the absolute frame once so a cut cannot fall a flick after the picture.
+        return new ExportFrames(scene, PlaybackTimeRange(scene).Start, rate).TimeOf(frame);
+    }
+
+    internal static MediaTime LastFrame(Scene scene)
+    {
+        Rational rate = scene.GetFrameRate();
+        long frames = ExportRange.FrameCount(scene, PlaybackTimeRange(scene), rate);
         return MediaTime.FromFrames(Math.Max(0, frames - 1), rate);
     }
 
@@ -569,7 +588,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 _renderer.Compositor.NestedSceneEdited += OnSceneEdited;
                 _rendererKey = key;
             }
-            _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
+            _renderer.Render(_renderer.Compositor.EvaluateGraphics(EvaluateTime(scene.Scene, time)));
             return _renderer.Snapshot();
         }, ct: token).ConfigureAwait(false);
         using var image = Ref<Bitmap>.Create(bitmap);
@@ -589,7 +608,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 bool active, newPlayback, audioChanged;
                 long playbackId;
                 long audioEpoch;
-                MediaTime position, anchor, sceneStart, sceneDuration;
+                MediaTime position, anchor;
+                TimeRange range;
                 lock (_gate)
                 {
                     playbackId = _playbackId;
@@ -605,8 +625,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     _audioActive = active;
                     position = _playing ? PlayedLocked() : PositionLocked();
                     anchor = _anchor;
-                    sceneStart = scene.Scene.Start.Value;
-                    sceneDuration = scene.Scene.Duration.Value;
+                    range = PlaybackTimeRange(scene.Scene);
                 }
                 if (!active)
                 {
@@ -641,7 +660,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     _audioNext = newPlayback ? anchor : position;
                 }
 
-                if (_audioNext >= sceneDuration)
+                if (_audioNext >= range.Duration)
                 {
                     await WaitAudioAsync(token).ConfigureAwait(false);
                     continue;
@@ -652,14 +671,14 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     continue;
                 }
 
-                MediaTime remaining = sceneDuration - _audioNext;
+                MediaTime remaining = range.Duration - _audioNext;
                 MediaTime duration = remaining < s_audioBlock ? remaining : s_audioBlock;
                 MediaTime blockStart = _audioNext;
                 AudioFrameSnapshot? snapshot;
                 try
                 {
                     snapshot = await ComposeAudioBlockAsync(
-                        new TimeRange(sceneStart + blockStart, duration), sceneStart + sceneDuration,
+                        new TimeRange(range.Start + blockStart, duration), range.End,
                         blockStart, playbackId, token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
