@@ -733,6 +733,14 @@ jobs:
           --filter FullyQualifiedName~VulkanSwapchainRendererTests.RebuildsAfterPresentsLeaveTheLayerAtTheSwapchainsSize
           --logger "console;verbosity=normal" --logger trx --results-directory TestResults/macos-hdr/swapchain
 
+      # The Linux shards skip these: only macOS has autorelease pools.
+      - name: Test freeing the memory of frames on macOS
+        run: >-
+          dotnet test tests/Beutl.UnitTests/Beutl.UnitTests.csproj
+          --configuration Release -f net11.0 --no-build
+          --filter "FullyQualifiedName~DispatcherAutoreleasePoolTests|FullyQualifiedName~SnapshotIntoDestination_FreesTheBufferOfEachRead"
+          --logger "console;verbosity=normal" --logger trx --results-directory TestResults/macos-memory
+
       - name: Test shared font configuration on macOS
         run: >-
           dotnet test tests/Beutl.E2ETests/Beutl.E2ETests.csproj
@@ -756,6 +764,7 @@ jobs:
           path: |
             TestResults/macos-fonts/
             TestResults/macos-hdr/
+            TestResults/macos-memory/
             TestResults/macos-sleep/
             TestResults/macos-avfoundation/
           if-no-files-found: ignore

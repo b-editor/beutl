@@ -1,5 +1,8 @@
-﻿using Beutl.Composition;
+﻿using System.Runtime.InteropServices;
+
+using Beutl.Composition;
 using Beutl.Graphics;
+using Beutl.Graphics.Backend.Composite;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Media;
@@ -151,6 +154,45 @@ public class RenderTargetSnapshotTests
             AssertRowsIdentical(allocated, reused, "Renderer allocating and reuse snapshot paths");
         });
     }
+
+    // An onion skin reads up to 20 frames in one operation of the render thread. Once a heavy frame has filled its
+    // cache, Skia reads each of them through a new buffer, and Metal must not keep them all until the operation ends.
+    [Test]
+    [Platform("MacOSX")]
+    public void SnapshotIntoDestination_FreesTheBufferOfEachRead()
+    {
+        var context = (CompositeContext)VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using var target = RenderTarget.Create(512, 512)!;
+            using Bitmap scratch = target.CreateSnapshotBitmap();
+            long limit = context.SkiaContext.GetResourceCacheLimit();
+            try
+            {
+                context.SkiaContext.SetResourceCacheLimit(0);
+                target.SnapshotInto(scratch);
+                nuint before = MetalAllocatedSize(context);
+                for (int i = 0; i < 8; i++)
+                    target.SnapshotInto(scratch);
+
+                long grown = (long)MetalAllocatedSize(context) - (long)before;
+                Assert.That(grown, Is.LessThan(scratch.ByteCount), "bytes that 8 reads left allocated");
+            }
+            finally
+            {
+                context.SkiaContext.SetResourceCacheLimit(limit);
+            }
+        });
+    }
+
+    private static nuint MetalAllocatedSize(CompositeContext context)
+        => objc_msgSend(context.Metal.MetalDevice, sel_getUid("currentAllocatedSize"));
+
+    [DllImport("/usr/lib/libobjc.dylib")]
+    private static extern nint sel_getUid([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [DllImport("/usr/lib/libobjc.dylib")]
+    private static extern nuint objc_msgSend(nint receiver, nint selector);
 
     // The IRenderer.SnapshotInto default (for implementors that don't override it) must produce the
     // same pixels as Snapshot(). CPU-only: no Vulkan.

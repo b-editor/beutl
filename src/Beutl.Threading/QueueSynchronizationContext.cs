@@ -77,6 +77,8 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         {
             try
             {
+                // Each frame leaves autoreleased Metal objects on the render thread, and nothing else drains them.
+                using var pool = AutoreleasePool.Open();
                 operation.Run();
             }
             catch (Exception ex)
