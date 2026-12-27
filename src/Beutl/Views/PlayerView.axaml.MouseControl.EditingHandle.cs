@@ -41,7 +41,7 @@ public partial class PlayerView
                 || !view.transformHandlesOverlay.EditingHandleMatrix.TryInvert(out _inverse)) return;
             _viewport = viewport;
             IEditorClock clock = model.EditViewModel.GetRequiredService<IEditorClock>();
-            _time = clock.CurrentTime.Value;
+            _time = clock.CurrentTime.Value.RoundToFrame(model.GetFrameRate(), MidpointRounding.AwayFromZero);
             _start = Local(e);
             _appliedDelta = default;
             if (provider is Puppet puppet && puppet.FindPin(handle.Id) is { } pin)

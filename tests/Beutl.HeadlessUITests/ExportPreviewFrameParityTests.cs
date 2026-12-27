@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Beutl.Animation;
+using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
@@ -144,6 +145,88 @@ public sealed class ExportPreviewFrameParityTests
         var center = view.image.TranslatePoint(imageCenter, window)!.Value;
         window.MouseDown(center, MouseButton.Left);
         window.MouseUp(center, MouseButton.Left);
+    }
+
+    [AvaloniaTest]
+    public async Task Dragging_an_incoming_pin_writes_the_first_local_frame()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("incoming-pin", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        MediaTime playhead = AtFrame(rate, 2.7);
+        var center = new Graphics.Point(0.5f, 0.5f);
+        var pin = new PuppetPin { Position = { Value = center }, RestPosition = { Value = center } };
+        // Leave the first frame empty so the drag has to insert a key at the displayed time.
+        MediaTime later = MediaTime.FromFrames(1, rate);
+        var animation = new KeyFrameAnimation<Graphics.Point>();
+        animation.KeyFrames.Add(new KeyFrame<Graphics.Point> { KeyTime = { Value = later }, Value = { Value = center } });
+        pin.Position.SetKeyFrameAnimation(animation);
+        var puppet = new Puppet { Pins = { pin } };
+        await AddRectAsync(editor, Colors.Lime, cut, cut, puppet);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.Player.IsMoveMode.Value = true;
+            editor.GetRequiredService<IEditorSelection>().Select(puppet);
+            await PreviewAsync(editor, playhead);
+            HeadlessTestHelpers.Render();
+            var imageCenter = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            Assert.That(view.transformHandlesOverlay.HitTestEditingHandle(imageCenter)?.Provider, Is.SameAs(puppet));
+            var from = view.image.TranslatePoint(imageCenter, window)!.Value;
+            var to = from + new Avalonia.Vector(48, 0);
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left);
+
+            Assert.That(animation.KeyFrames.Select(k => k.KeyTime.Value), Is.EqualTo(new[] { MediaTime.Zero, later }));
+            Assert.That(((KeyFrame<Graphics.Point>)animation.KeyFrames[0]).Value.Value.X, Is.GreaterThan(center.X));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Editing_the_incoming_element_refreshes_the_displayed_preview()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("incoming-edit", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        MediaTime playhead = AtFrame(rate, 2.7);
+        EditorConfig config = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        bool onion = config.IsOnionSkinEnabled.Value;
+        try
+        {
+            config.IsOnionSkinEnabled.Value = false;
+            await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+            await AddRectAsync(editor, Colors.Lime, cut, cut);
+            Element incoming = editor.Scene.Children.Single(e => e.Start.Value == cut);
+            Assert.That(await PreviewAsync(editor, playhead), Is.EqualTo(1));
+
+            // Removal reports only the incoming range [3, 6). Let the edit alone request the next render.
+            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+            editor.Scene.Children.Remove(incoming);
+            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+            Assert.That(Center(editor.Player.PreviewImage.Value!.Value), Is.EqualTo(-1));
+            Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
+        }
+        finally
+        {
+            config.IsOnionSkinEnabled.Value = onion;
+        }
     }
 
     [AvaloniaTest]
