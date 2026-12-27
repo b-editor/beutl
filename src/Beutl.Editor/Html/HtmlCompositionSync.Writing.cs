@@ -377,7 +377,7 @@ internal sealed partial class HtmlCompositionSync
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
                     // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(placement, edit, clip, element, sound, follows);
+                    edit = EditVideoMedia(placement, plan, edit, clip, element, sound, follows);
                 }
                 else
                 {
@@ -411,19 +411,19 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private HtmlClipEdit EditVideoMedia(Placement placement, HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    // A value is an edit only when it has left what the element was last given: a locked element can give the file an edit it already has.
+    private HtmlClipEdit EditVideoMedia(
+        Placement placement, HtmlCompositionPlan plan, HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement,
+        List<MediaFollow> follows)
     {
-        SourceVideo? video = _scene.IsElementLocked(picture) ? null : picture.Objects.OfType<SourceVideo>().FirstOrDefault();
-        // A sound taking over a deleted picture represents the clip itself, even on a locked layer.
-        Sound? sound = soundElement is null || (soundElement != picture && _scene.IsElementLocked(soundElement))
-            ? null
-            : soundElement.Objects.OfType<Sound>().FirstOrDefault();
+        SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
+        Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
         double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
         // Unlocking does not reconcile the element. Values still at its last reading are not edits.
-        ClipRaw? oldPicture = placement.Deferred.GetValueOrDefault(picture.Id.Value)?.Raw;
-        ClipRaw? oldSound = soundElement is null ? null : placement.Deferred.GetValueOrDefault(soundElement.Id.Value)?.Raw;
+        ClipRaw? oldPicture = MediaBaseline(placement, plan, picture, clip.Id);
+        ClipRaw? oldSound = soundElement is null ? null : MediaBaseline(placement, plan, soundElement, clip.Id);
         double start = ChooseChanged(fileStart,
             Changed(video?.OffsetPosition.Value.ToSeconds(), oldPicture, HtmlMediaDefaults.Start(oldPicture?.MediaStart)),
             Changed(sound?.OffsetPosition.Value.ToSeconds(), oldSound, HtmlMediaDefaults.Start(oldSound?.MediaStart)));
@@ -478,20 +478,7 @@ internal sealed partial class HtmlCompositionSync
         {
             foreach (MediaFollow follow in follows)
             {
-                if (_scene.IsElementLocked(follow.Element))
-                {
-                    // Keep the element's last reading before UpdateRaw advances the shared clip. Where nothing was read yet, the
-                    // text before this write is the file's state that the element last had.
-                    lock (_gate)
-                    {
-                        deferredChanged |= placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(
-                            RawFor(placement, plan, follow.ClipId), placement.Defaults));
-                        placement.HasSkippedEdits = true;
-                    }
-
-                    continue;
-                }
-
+                bool locked = _scene.IsElementLocked(follow.Element);
                 bool hasPicture = false;
                 bool hasSound = false;
                 foreach (EngineObject obj in follow.Element.Objects)
@@ -499,19 +486,36 @@ internal sealed partial class HtmlCompositionSync
                     switch (obj)
                     {
                         case SourceVideo video:
-                            SetMediaTiming(video.OffsetPosition, video.Speed, follow.MediaStart, follow.PlaybackRate);
+                            if (!locked)
+                            {
+                                SetMediaTiming(video.OffsetPosition, video.Speed, follow.MediaStart, follow.PlaybackRate);
+                            }
+
                             hasPicture = true;
                             break;
                         case Sound sound:
-                            SetMediaTiming(sound.OffsetPosition, sound.Speed, follow.MediaStart, follow.PlaybackRate);
+                            if (!locked)
+                            {
+                                SetMediaTiming(sound.OffsetPosition, sound.Speed, follow.MediaStart, follow.PlaybackRate);
+                            }
+
                             hasSound = true;
                             break;
                     }
                 }
 
-                if (hasPicture || hasSound)
+                if (!hasPicture && !hasSound)
                 {
-                    deferredChanged |= RefreshDeferredMedia(placement, follow, hasSound);
+                    continue;
+                }
+
+                lock (_gate)
+                {
+                    deferredChanged |= AdvanceDeferredMedia(placement, plan, follow, locked, hasSound);
+                    if (locked)
+                    {
+                        placement.HasSkippedEdits = true;
+                    }
                 }
             }
         }
@@ -532,45 +536,131 @@ internal sealed partial class HtmlCompositionSync
             : null;
     }
 
-    // Updates or clears the deferred media baseline once an unlocked element takes the shared values,
-    // without discarding unrelated deferred changes such as layer, source, or an unreconciled gain.
-    private bool RefreshDeferredMedia(Placement placement, MediaFollow follow, bool hasSound)
+    // The baseline of an element: what it was last given, or the file's state before this write where nothing says.
+    private static ClipRaw? MediaBaseline(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
+        => placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? deferred) && deferred.Raw is { } raw
+            ? raw
+            : RawFor(placement, plan, clipId);
+
+    // Before anything was read, a locked element holds what the file gave it when it was made; only where that has gone from the file's
+    // default is its own value recorded, so a default that the file writes another way stays the file's.
+    private static ClipRaw? RawFromElement(Placement placement, HtmlCompositionPlan plan, Element element, string clipId)
     {
-        lock (_gate)
+        if (RawFor(placement, plan, clipId) is not { } fileRaw)
         {
-            Guid id = follow.Element.Id.Value;
-            if (!placement.Deferred.TryGetValue(id, out DeferredEdit? existing) || existing.Raw is not { } kept)
+            return null;
+        }
+
+        double? mediaStart = null;
+        double? playbackRate = null;
+        double? volume = null;
+        foreach (EngineObject obj in element.Objects)
+        {
+            switch (obj)
+            {
+                case SourceVideo video:
+                    mediaStart = video.OffsetPosition.Value.ToSeconds();
+                    playbackRate = video.Speed.Value / 100d;
+                    break;
+                case Sound sound:
+                    mediaStart = sound.OffsetPosition.Value.ToSeconds();
+                    playbackRate = sound.Speed.Value / 100d;
+                    volume = sound.Gain.Value / 100d;
+                    break;
+            }
+        }
+
+        static double? Keep(double? value, double? fileValue, double baseline)
+            => value is { } current && Math.Abs(baseline - current) > Tolerance
+                ? current
+                : fileValue;
+
+        return fileRaw with
+        {
+            MediaStart = Keep(mediaStart, fileRaw.MediaStart, HtmlMediaDefaults.Start(fileRaw.MediaStart)),
+            PlaybackRate = Keep(playbackRate, fileRaw.PlaybackRate, HtmlMediaDefaults.Rate(fileRaw.PlaybackRate)),
+            Volume = Keep(volume, fileRaw.Volume, HtmlMediaDefaults.Volume(fileRaw.Volume)),
+        };
+    }
+
+    // Advances the baseline of an element for the values it has: the values that were written are its new baseline where it holds them,
+    // and every other value it has not taken stays what it was. A locked element is not changed; an unlocked one has just taken them.
+    private bool AdvanceDeferredMedia(Placement placement, HtmlCompositionPlan plan, MediaFollow follow, bool locked, bool hasSound)
+    {
+        Guid id = follow.Element.Id.Value;
+        placement.Deferred.TryGetValue(id, out DeferredEdit? existing);
+        ClipRaw? fileRaw = RawFor(placement, plan, follow.ClipId);
+        ClipRaw baseline = existing?.Raw ?? fileRaw ?? default;
+        double? currentStart = null;
+        double? currentRate = null;
+        double? currentVolume = null;
+        foreach (EngineObject obj in follow.Element.Objects)
+        {
+            switch (obj)
+            {
+                case SourceVideo video:
+                    currentStart = video.OffsetPosition.Value.ToSeconds();
+                    currentRate = video.Speed.Value / 100d;
+                    break;
+                case Sound sound:
+                    currentStart = sound.OffsetPosition.Value.ToSeconds();
+                    currentRate = sound.Speed.Value / 100d;
+                    currentVolume = sound.Gain.Value / 100d;
+                    break;
+            }
+        }
+
+        bool gaveStart = currentStart is { } cs && Math.Abs(cs - follow.MediaStart) <= Tolerance;
+        bool gaveRate = currentRate is { } cr && Math.Abs(cr - follow.PlaybackRate) <= Tolerance;
+        bool gaveVolume = follow.Volume is { } fv && currentVolume is { } cv && Math.Abs(cv - fv) <= Tolerance;
+        double? mediaStart = gaveStart
+            ? fileRaw is { } fileStart && Math.Abs(HtmlMediaDefaults.Start(fileStart.MediaStart) - follow.MediaStart) <= Tolerance
+                ? fileStart.MediaStart
+                : follow.MediaStart
+            : baseline.MediaStart;
+        double? playbackRate = gaveRate
+            ? fileRaw is { } fileRate && Math.Abs(HtmlMediaDefaults.Rate(fileRate.PlaybackRate) - follow.PlaybackRate) <= Tolerance
+                ? fileRate.PlaybackRate
+                : follow.PlaybackRate
+            : baseline.PlaybackRate;
+        double? volume = gaveVolume
+            ? fileRaw is { } fileVolume && Math.Abs(HtmlMediaDefaults.Volume(fileVolume.Volume) - follow.Volume!.Value) <= Tolerance
+                ? fileVolume.Volume
+                : follow.Volume
+            : hasSound
+                ? baseline.Volume
+                : fileRaw?.Volume ?? baseline.Volume;
+        ClipRaw updated = baseline with { MediaStart = mediaStart, PlaybackRate = playbackRate, Volume = volume };
+
+        if (locked)
+        {
+            if (existing is not null && existing.Raw == updated)
             {
                 return false;
             }
 
-            bool hasRaw = placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw);
-            double? mediaStart = hasRaw && Math.Abs(HtmlMediaDefaults.Start(raw.MediaStart) - follow.MediaStart) <= Tolerance
-                ? raw.MediaStart
-                : follow.MediaStart;
-            double? playbackRate = hasRaw && Math.Abs(HtmlMediaDefaults.Rate(raw.PlaybackRate) - follow.PlaybackRate) <= Tolerance
-                ? raw.PlaybackRate
-                : follow.PlaybackRate;
-            double? volume = hasSound
-                ? follow.Volume is { } v
-                    ? (hasRaw && Math.Abs(HtmlMediaDefaults.Volume(raw.Volume) - v) <= Tolerance ? raw.Volume : v)
-                    : kept.Volume
-                : hasRaw ? raw.Volume : kept.Volume;
-            ClipRaw updated = kept with { MediaStart = mediaStart, PlaybackRate = playbackRate, Volume = volume };
-            if (hasRaw && updated == raw && !follow.Element.Objects.OfType<HtmlClip>().Any(c => c.IsEnabled.Value))
-            {
-                placement.Deferred.Remove(id);
-                return true;
-            }
+            placement.Deferred[id] = new DeferredEdit(updated, existing?.Defaults ?? placement.Defaults);
+            return true;
+        }
 
-            if (updated == kept)
-            {
-                return false;
-            }
+        if (existing is null)
+        {
+            return false;
+        }
 
+        if (fileRaw is { } raw && updated == raw && !follow.Element.Objects.OfType<HtmlClip>().Any(c => c.IsEnabled.Value))
+        {
+            placement.Deferred.Remove(id);
+            return true;
+        }
+
+        if (updated != existing.Raw)
+        {
             placement.Deferred[id] = existing with { Raw = updated };
             return true;
         }
+
+        return false;
     }
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.

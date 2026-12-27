@@ -4957,8 +4957,6 @@ public sealed class HtmlCompositionSyncTests
 
     // ---------------------------------------------------------------- a video's sound without its picture, and the sounds of its pieces
 
-    // What MediaComposition says of when the video and the logo play.
-
     [Test]
     public void Pending_sound_move_does_not_block_reading_picture_time()
     {
@@ -5432,6 +5430,7 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // What MediaComposition says of when the video and the logo play.
     private const string DemoTimes = "data-start=\"0\" data-duration=\"4\"";
     private const string LogoTimes = "data-start=\"1\" data-duration=\"3\"";
 
@@ -8456,5 +8455,848 @@ public sealed class HtmlCompositionSyncTests
         _sync.Flush();
 
         Assert.That((TimeOf(sound), TimeOf(second)), Is.EqualTo(((6d, 4d), (0d, 4d))));
+    }
+
+    // A sequence of locks, edits, readings and history moves must leave the file and the elements saying what was done to them: a
+    // locked element keeps its values, an element that follows the file takes the file's, and undo gives back what was there.
+    [Test]
+    public void Sequences_of_locks_and_edits_keep_the_file_and_elements_in_step()
+    {
+        var failures = new List<string>();
+        AddWaitingEditSequenceFailures(failures);
+        AddTakeoverSequenceFailures(failures);
+        AddFirstReadingSequenceFailures(failures);
+        AddTakeoverBaselineSequenceFailures(failures);
+        AddUndoSequenceFailures(failures);
+        AddModelSequenceFailures(failures);
+
+        Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures));
+    }
+
+    private void ResetSequence()
+    {
+        TearDown();
+        _sync = null;
+        SetUp();
+    }
+
+    private string? TrySequence(Action action, string sequence)
+    {
+        try
+        {
+            action();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"{sequence}: threw {ex.GetType().Name}: {ex.Message}";
+        }
+    }
+
+    private static bool Near(double a, double b) => Math.Abs(a - b) <= 1e-5;
+
+    private string SayE(Element e)
+        => $"{e.Name.Value}(time={TimeOf(e)},off={OffsetOf(e)},speed={SpeedOf(e).Value},gain={e.Objects.OfType<Sound>().SingleOrDefault()?.Gain.Value},locked={e.IsLocked.Value})";
+
+    private static IProperty<float> SpeedOf(Element e)
+        => e.Objects.OfType<SourceVideo>().SingleOrDefault()?.Speed ?? e.Objects.OfType<Sound>().Single().Speed;
+
+    private HtmlClipInfo Demo() => HtmlCompositionReader.Read(File.ReadAllText(_media)).Clips.Single(c => c.Id == "demo");
+
+    private string Say(HtmlClipInfo c)
+        => $"file(start={c.Start},dur={c.Duration},off={c.MediaStart},rate={c.PlaybackRate},vol={c.Volume},track={c.TrackIndex})";
+
+    private void SetFileMedia(double off, double rate, double vol)
+    {
+        string text = File.ReadAllText(_media);
+        text = System.Text.RegularExpressions.Regex.Replace(text, "(<video id=\"demo\")([^>]*)>", m =>
+        {
+            string rest = System.Text.RegularExpressions.Regex.Replace(
+                m.Groups[2].Value, " data-(media-start|playback-rate|volume)=\"[^\"]*\"", "");
+            return FormattableString.Invariant($"<video id=\"demo\" data-media-start=\"{off}\" data-playback-rate=\"{rate}\" data-volume=\"{vol}\"{rest}>");
+        });
+        File.WriteAllText(_media, text);
+    }
+
+    // An edit waits to be written, or is made with the lock; it is kept for when the file can take it, and the locked element does not change.
+    private void AddWaitingEditSequenceFailures(List<string> failures)
+    {
+        foreach (bool picture in new[] { true, false })
+        {
+            foreach (string prop in new[] { "offset", "speed", "gain", "start" })
+            {
+                if ((picture && prop == "gain") || (!picture && prop == "start"))
+                {
+                    continue;
+                }
+
+                foreach (string lockKind in new[] { "element", "layer" })
+                {
+                    if (prop == "start" && lockKind == "layer")
+                    {
+                        continue;
+                    }
+
+                    string sequence = $"waiting-edit picture={picture} prop={prop} lock={lockKind}";
+                    ResetSequence();
+                    string? failure = TrySequence(() =>
+                    {
+                        HtmlCompositionSync sync = PlaceMedia();
+                        _scene.Groups.Clear();
+                        Element e = At(picture ? "demo" : "demo (audio)");
+                        EditMediaProperty(e, prop);
+                        if (lockKind == "layer")
+                        {
+                            LockLayer(e.ZIndex.Value);
+                        }
+                        else
+                        {
+                            e.IsLocked.Value = true;
+                        }
+
+                        string before = SayE(e);
+                        sync.Flush();
+                        string after = SayE(e);
+                        HtmlClipInfo c = Demo();
+                        double expected = prop == "start" ? 3d : prop == "gain" ? 0.2d : prop == "speed" ? 2d : 3d;
+                        double actual = prop switch
+                        {
+                            "offset" => c.MediaStart ?? 0,
+                            "speed" => c.PlaybackRate ?? 1,
+                            "gain" => c.Volume ?? 1,
+                            _ => c.Start,
+                        };
+                        if (!Near(actual, expected))
+                        {
+                            failures.Add($"{sequence}: file did not take the edit: {Say(c)}; elements {SayE(At("demo"))} {SayE(At("demo (audio)"))}");
+                            return;
+                        }
+
+                        if (after != before || !_scene.IsElementLocked(e))
+                        {
+                            failures.Add($"{sequence}: locked element changed: before {before} after {after}");
+                        }
+
+                        _scene.Layers.Clear();
+                        e.IsLocked.Value = false;
+                        sync.Reconcile(_media);
+                        if (prop != "start")
+                        {
+                            HtmlClipInfo read = Demo();
+                            Element pictureElement = At("demo"), soundElement = At("demo (audio)");
+                            if (!Near(OffsetOf(pictureElement), read.MediaStart ?? 0)
+                                || !Near(SpeedOf(pictureElement).Value, (read.PlaybackRate ?? 1) * 100)
+                                || !Near(OffsetOf(soundElement), read.MediaStart ?? 0)
+                                || !Near(SpeedOf(soundElement).Value, (read.PlaybackRate ?? 1) * 100)
+                                || !Near(soundElement.Objects.OfType<Sound>().Single().Gain.Value, (read.Volume ?? 1) * 100))
+                            {
+                                failures.Add($"{sequence}: after unlock and read the elements do not say the file: {Say(read)} {SayE(pictureElement)} {SayE(soundElement)}");
+                            }
+                        }
+                    }, sequence);
+                    if (failure is not null)
+                    {
+                        failures.Add(failure);
+                    }
+                }
+            }
+        }
+
+        // The write fails while another program holds the file, and the lock is put on before it is tried again.
+        foreach (bool picture in new[] { true, false })
+        {
+            string sequence = $"waiting-edit-failed-write picture={picture}";
+            ResetSequence();
+            string? failure = TrySequence(() =>
+            {
+                HtmlCompositionSync sync = PlaceMedia();
+                _scene.Groups.Clear();
+                Element e = At(picture ? "demo" : "demo (audio)");
+                using (new FileStream(_media, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    SetOffset(e, 3);
+                    sync.Flush();
+                }
+
+                e.IsLocked.Value = true;
+                sync.Flush();
+                HtmlClipInfo c = Demo();
+                if (!Near(c.MediaStart ?? 0, 3))
+                {
+                    failures.Add($"{sequence}: edit lost after the write failed and the element was locked: {Say(c)} {SayE(e)}");
+                }
+            }, sequence);
+            if (failure is not null)
+            {
+                failures.Add(failure);
+            }
+        }
+
+        void EditMediaProperty(Element e, string prop)
+        {
+            switch (prop)
+            {
+                case "offset": SetOffset(e, 3); break;
+                case "speed": SpeedOf(e).Value = 200; break;
+                case "gain": e.Objects.OfType<Sound>().Single().Gain.Value = 20; break;
+                case "start": e.Start.Value = MediaTime.FromSeconds(3); break;
+            }
+        }
+    }
+
+    // A locked piece that takes the clip over gives the file the values it has of its own.
+    private void AddTakeoverSequenceFailures(List<string> failures)
+    {
+        (string How, string Prop, bool LockPicture, bool LockSound, bool ByLayer, bool Audio)[] cases =
+        [
+            ("split", "offset", true, true, false, true),
+            ("split", "offset", true, true, true, true),
+            ("split", "speed", true, true, false, true),
+            ("split", "speed", true, true, true, true),
+            ("split", "volume", false, true, false, true),
+            ("split", "volume", true, true, true, true),
+            ("copy", "offset", true, true, false, true),
+            ("copy", "offset", true, true, true, true),
+            ("copy", "speed", true, true, false, true),
+            ("copy", "speed", true, true, true, true),
+            ("copy", "volume", false, true, false, true),
+            ("copy", "volume", true, true, true, true),
+            ("split", "offset", true, false, false, false),
+            ("copy", "offset", true, false, true, false),
+        ];
+        foreach ((string how, string prop, bool lockPicture, bool lockSound, bool byLayer, bool audio) in cases)
+        {
+            string sequence = $"takeover how={how} prop={prop} lockPicture={lockPicture} lockSound={lockSound} byLayer={byLayer} audio={audio}";
+            ResetSequence();
+            string? failure = TrySequence(() =>
+            {
+                HtmlCompositionSync sync = PlaceMediaWith(audio ? MediaComposition : MediaComposition.Replace("data-has-audio=\"true\" ", ""));
+                _scene.Groups.Clear();
+                Element[] first = audio ? [At("demo"), At("demo (audio)")] : [At("demo")];
+                Element[] next = how == "split"
+                    ? SplitVideo(first)
+                    : [.. first.Select(e => Paste(e, 5, layer: e.ZIndex.Value + 10))];
+                sync.Flush();
+                foreach (Element e in next)
+                {
+                    if (prop == "offset")
+                    {
+                        SetOffset(e, 3.5);
+                    }
+                    else if (prop == "speed")
+                    {
+                        SpeedOf(e).Value = 200;
+                    }
+                    else if (e.Objects.OfType<Sound>().SingleOrDefault() is { } sound)
+                    {
+                        sound.Gain.Value = 20;
+                    }
+                }
+
+                sync.Flush();
+                if (byLayer && how == "split")
+                {
+                    foreach (Element e in next)
+                    {
+                        e.ZIndex.Value += 10;
+                    }
+                }
+
+                if (lockPicture)
+                {
+                    if (byLayer)
+                    {
+                        LockLayer(next[0].ZIndex.Value);
+                    }
+                    else
+                    {
+                        next[0].IsLocked.Value = true;
+                    }
+                }
+
+                if (lockSound)
+                {
+                    if (byLayer)
+                    {
+                        LockLayer(next[1].ZIndex.Value);
+                    }
+                    else
+                    {
+                        next[1].IsLocked.Value = true;
+                    }
+                }
+
+                string lockedBefore = string.Join(" | ", next.Select(StateOf));
+                foreach (Element e in first)
+                {
+                    _scene.RemoveChild(e);
+                }
+
+                sync.Flush();
+                string lockedAfter = string.Join(" | ", next.Select(StateOf));
+                HtmlClipInfo c = Demo();
+                double expected = prop == "offset" ? 3.5 : prop == "speed" ? 2 : 0.2;
+                double actual = prop switch
+                {
+                    "offset" => c.MediaStart ?? 0,
+                    "speed" => c.PlaybackRate ?? 1,
+                    _ => c.Volume ?? 1,
+                };
+                if (!Near(actual, expected))
+                {
+                    failures.Add($"{sequence}: the locked taker did not give its {prop} to the file: {Say(c)} {string.Join(" ", next.Select(SayE))}");
+                }
+                else if (lockedAfter != lockedBefore)
+                {
+                    failures.Add($"{sequence}: locked element changed: before {lockedBefore} after {lockedAfter}");
+                }
+                else
+                {
+                    foreach (Element e in next)
+                    {
+                        e.IsLocked.Value = false;
+                    }
+
+                    _scene.Layers.Clear();
+                    sync.Reconcile(_media);
+                    HtmlClipInfo read = Demo();
+                    if (!ElementsMatch(next, read))
+                    {
+                        failures.Add($"{sequence}: after unlock and read the elements do not say the file: {Say(read)} {string.Join(" ", next.Select(SayE))}");
+                    }
+                }
+
+                static string StateOf(Element e)
+                    => $"{TimeOf(e)} z={e.ZIndex.Value} off={OffsetOf(e)} speed={SpeedOf(e).Value} gain={e.Objects.OfType<Sound>().SingleOrDefault()?.Gain.Value}";
+            }, sequence);
+            if (failure is not null)
+            {
+                failures.Add(failure);
+            }
+        }
+    }
+
+    private bool ElementsMatch(IEnumerable<Element> elements, HtmlClipInfo clip)
+    {
+        double offset = clip.MediaStart ?? 0;
+        double rate = (clip.PlaybackRate ?? 1) * 100;
+        double volume = (clip.Volume ?? 1) * 100;
+        foreach (Element e in elements)
+        {
+            if (!Near(OffsetOf(e), offset) || !Near(SpeedOf(e).Value, rate))
+            {
+                return false;
+            }
+
+            if (e.Objects.OfType<Sound>().SingleOrDefault() is { } sound && !Near(sound.Gain.Value, volume))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The first reading of a file while an element is locked, or before anything was read, gives that element the file state it has.
+    private void AddFirstReadingSequenceFailures(List<string> failures)
+    {
+        foreach (string how in new[] { "added", "opened", "pasted" })
+        {
+            foreach (bool lockPicture in new[] { false, true })
+            {
+                string sequence = $"first-reading how={how} lockPicture={lockPicture}";
+                ResetSequence();
+                string? failure = TrySequence(() =>
+                {
+                    WriteMediaFiles();
+                    _media = Path.Combine(_folder, "media.html");
+                    File.WriteAllText(_media, MediaComposition);
+                    string name = lockPicture ? "demo" : "demo (audio)";
+                    if (how == "added")
+                    {
+                        using HistoryHarness history = FollowAnEmptyScene();
+                        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                        _scene.Groups.Clear();
+                        At(name).IsLocked.Value = true;
+                        _sync!.ReadAdded();
+                    }
+                    else if (how == "opened")
+                    {
+                        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+                        _scene.Groups.Clear();
+                        At(name).IsLocked.Value = true;
+                        Follow();
+                    }
+                    else
+                    {
+                        Scene first = _scene;
+                        HtmlCompositionImporter.Add(first, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+                        first.Groups.Clear();
+                        At(name).IsLocked.Value = true;
+                        Element[] all = [.. first.Children];
+                        _scene = new Scene(1920, 1080, "t");
+                        using HistoryHarness history = FollowAnEmptyScene();
+                        foreach (Element e in all)
+                        {
+                            Paste(e, e.Start.Value.ToSeconds());
+                        }
+
+                        history.History.Commit();
+                        _sync!.ReadAdded();
+                    }
+
+                    HtmlCompositionSync sync = _sync!;
+                    Element locked = At(name), other = At(lockPicture ? "demo (audio)" : "demo");
+                    SpeedOf(other).Value = 200;
+                    sync.Flush();
+                    HtmlClipInfo before = Demo();
+                    if (!Near(before.PlaybackRate ?? 1, 2))
+                    {
+                        failures.Add($"{sequence}: the speed edit was not written before unlock: {Say(before)}");
+                        return;
+                    }
+
+                    locked.IsLocked.Value = false;
+                    SetOffset(other, 3);
+                    sync.Flush();
+                    HtmlClipInfo c = Demo();
+                    if (!Near(c.PlaybackRate ?? 1, 2) || !Near(c.MediaStart ?? 0, 3))
+                    {
+                        failures.Add($"{sequence}: the offset edit reverted the rate: {Say(c)} {SayE(At("demo"))} {SayE(At("demo (audio)"))}");
+                    }
+                }, sequence);
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+        }
+
+        // Nothing was read when the composition was added; the file changed before its first reading while the picture was locked.
+        {
+            string sequence = "first-reading unread-file-changed-offset-rate-volume";
+            ResetSequence();
+            string? failure = TrySequence(() =>
+            {
+                WriteMediaFiles();
+                _media = Path.Combine(_folder, "media.html");
+                File.WriteAllText(_media, MediaComposition);
+                using HistoryHarness history = FollowAnEmptyScene();
+                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                _scene.Groups.Clear();
+                At("demo").IsLocked.Value = true;
+                SetFileMedia(4, 2, 0.5);
+                _sync!.Reconcile(_media);
+                At("demo").IsLocked.Value = false;
+                SpeedOf(At("demo")).Value = 150;
+                At("demo (audio)").Objects.OfType<Sound>().Single().Gain.Value = 25;
+                _sync.Flush();
+                HtmlClipInfo c = Demo();
+                if (!Near(c.MediaStart ?? 0, 4) || !Near(c.PlaybackRate ?? 1, 1.5) || !Near(c.Volume ?? 1, 0.25))
+                {
+                    failures.Add($"{sequence}: the first reading lost the file values: {Say(c)} {SayE(At("demo"))} {SayE(At("demo (audio)"))}");
+                }
+            }, sequence);
+            if (failure is not null)
+            {
+                failures.Add(failure);
+            }
+        }
+    }
+
+    // A locked element that gave the file a value keeps what it gave as its baseline; a later change of the file is read when it is unlocked.
+    private void AddTakeoverBaselineSequenceFailures(List<string> failures)
+    {
+        foreach (string lockKind in new[] { "element", "layer" })
+        {
+            foreach (bool read in new[] { true, false })
+            {
+                string sequence = $"takeover-baseline lock={lockKind} read={read}";
+                ResetSequence();
+                string? failure = TrySequence(() =>
+                {
+                    HtmlCompositionSync sync = PlaceMedia();
+                    _scene.Groups.Clear();
+                    Element picture = At("demo"), original = At("demo (audio)");
+                    Element sound = Split(original, 2);
+                    SetOffset(sound, 3);
+                    sync.Flush();
+                    _scene.RemoveChild(original);
+                    sync.Flush();
+                    if (lockKind == "layer")
+                    {
+                        LockLayer(sound.ZIndex.Value);
+                    }
+                    else
+                    {
+                        sound.IsLocked.Value = true;
+                    }
+
+                    _scene.RemoveChild(picture);
+                    sync.Flush();
+                    HtmlClipInfo taken = Demo();
+                    if (!Near(taken.MediaStart ?? 0, 3))
+                    {
+                        failures.Add($"{sequence}: the locked sound did not give its offset: {Say(taken)} {SayE(sound)}");
+                        return;
+                    }
+
+                    File.WriteAllText(_media, File.ReadAllText(_media).Replace("data-media-start=\"3\"", read ? "data-media-start=\"1\"" : "data-media-start=\"5\""));
+                    sync.Reconcile(_media);
+                    if (lockKind == "layer")
+                    {
+                        _scene.Layers.Clear();
+                    }
+                    else
+                    {
+                        sound.IsLocked.Value = false;
+                    }
+
+                    if (read)
+                    {
+                        sync.Reconcile(_media);
+                        HtmlClipInfo c = Demo();
+                        if (!Near(OffsetOf(sound), 1) || !Near(c.MediaStart ?? 0, 1))
+                        {
+                            failures.Add($"{sequence}: the locked sound kept its old baseline instead of following the file: {Say(c)} {SayE(sound)}");
+                        }
+                    }
+                    else
+                    {
+                        sound.Objects.OfType<Sound>().Single().Gain.Value = 20;
+                        sync.Flush();
+                        HtmlClipInfo c = Demo();
+                        if (!Near(c.MediaStart ?? 0, 5) || !Near(c.Volume ?? 1, 0.2) || !Near(OffsetOf(sound), 5))
+                        {
+                            failures.Add($"{sequence}: the gain edit wrote the old offset over the file: {Say(c)} {SayE(sound)}");
+                        }
+                    }
+                }, sequence);
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+        }
+    }
+
+    private void AddUndoSequenceFailures(List<string> failures)
+    {
+        foreach (bool lockPicture in new[] { true, false })
+        {
+            foreach (string prop in new[] { "off", "rate" })
+            {
+                foreach (string tail in new[] { "unlock,other", "unlock,own" })
+                {
+                    string sequence = $"undo lockPicture={lockPicture} prop={prop} tail={tail}";
+                    ResetSequence();
+                    string? failure = TrySequence(() =>
+                    {
+                        HtmlCompositionSync sync = PlaceMediaWith(MediaComposition.Replace("data-volume", "data-playback-rate=\"1\" data-volume"));
+                        _scene.Groups.Clear();
+                        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+                        _host.History = history.History;
+                        Element locked = At(lockPicture ? "demo" : "demo (audio)"), other = At(lockPicture ? "demo (audio)" : "demo");
+                        string All() => $"{Say(Demo())} {SayE(At("demo"))} {SayE(At("demo (audio)"))}";
+                        string start = All();
+                        int steps = 0;
+                        void Step(Action action)
+                        {
+                            action();
+                            history.History.Commit();
+                            steps++;
+                        }
+
+                        void Set(Element e, string what, double value)
+                        {
+                            if (what == "off")
+                            {
+                                SetOffset(e, value);
+                            }
+                            else if (what == "rate")
+                            {
+                                SpeedOf(e).Value = (float)(value * 100);
+                            }
+                            else
+                            {
+                                e.Objects.OfType<Sound>().Single().Gain.Value = (float)(value * 100);
+                            }
+                        }
+
+                        Step(() => locked.IsLocked.Value = true);
+                        Step(() => Set(other, prop, prop == "vol" ? 0.2 : 2));
+                        foreach (string t in tail.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            Step(t switch
+                            {
+                                "unlock" => () => locked.IsLocked.Value = false,
+                                "other" => () => Set(other, prop == "off" ? "rate" : "off", 1.5),
+                                _ => () => Set(locked, prop == "off" ? "rate" : "off", 1.5),
+                            });
+                        }
+
+                        for (int i = 0; i < steps; i++)
+                        {
+                            history.History.Undo();
+                        }
+
+                        sync.Flush();
+                        string undone = All();
+                        sync.Reconcile(_media);
+                        bool canRedo = history.History.CanRedo;
+                        if (undone != start || !canRedo)
+                        {
+                            failures.Add($"{sequence}: undo did not restore the start: undone {undone}; start {start}; canRedo={canRedo}");
+                        }
+                    }, sequence);
+                    if (failure is not null)
+                    {
+                        failures.Add(failure);
+                    }
+                }
+            }
+        }
+    }
+
+    // A fixed seed of sequences over the start states: the file holds each edit and nothing else, locked elements stay as they were,
+    // elements that follow take the file's values, and after unlocking and reading both say what the file says.
+    private void AddModelSequenceFailures(List<string> failures)
+    {
+        const int seedBase = 6334;
+        const int count = 3;
+        foreach (string mode in new[] { "placed", "unread", "firstlockP", "firstlockS", "firstlockBoth" })
+        {
+            for (int index = 0; index < count; index++)
+            {
+                int seed = seedBase + index;
+                ResetSequence();
+                string? failure = TrySequence(() =>
+                {
+                    string? result = RunMediaModel(seed, mode, 2 + (index % 7));
+                    if (result is not null)
+                    {
+                        failures.Add($"model mode={mode} seed={seed}: {result}");
+                    }
+                }, $"model mode={mode} seed={seed}");
+                if (failure is not null)
+                {
+                    failures.Add(failure);
+                }
+            }
+        }
+    }
+
+    private string? RunMediaModel(int seed, string mode, int length)
+    {
+        var random = new Random(seed);
+        var log = new List<string> { mode };
+        double[] offsets = [1, 2, 3, 4], rates = [1, 1.5, 2], volumes = [0.5, 0.25, 0.8];
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        IDisposable? harness = null;
+        try
+        {
+            switch (mode)
+            {
+                case "placed":
+                    Place(file: _media);
+                    break;
+                case "unread":
+                    HistoryHarness h = FollowAnEmptyScene();
+                    harness = h;
+                    AddTheComposition(h, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                    break;
+                default:
+                    HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+                    if (mode != "firstlockS")
+                    {
+                        At("demo").IsLocked.Value = true;
+                    }
+
+                    if (mode != "firstlockP")
+                    {
+                        At("demo (audio)").IsLocked.Value = true;
+                    }
+
+                    Follow();
+                    break;
+            }
+
+            _scene.Groups.Clear();
+            (double Off, double Rate, double Vol) FileState()
+            {
+                HtmlClipInfo c = Demo();
+                return (c.MediaStart ?? 0, c.PlaybackRate ?? 1, c.Volume ?? 1);
+            }
+
+            static (double, double, double) State(Element e)
+                => (Math.Round(OffsetOf(e), 4), Math.Round(SpeedOf(e).Value / 100d, 4), Math.Round((e.Objects.OfType<Sound>().SingleOrDefault()?.Gain.Value ?? 0) / 100d, 4));
+
+            string? EditOne(Element e, bool picture, string prop, ref (double Off, double Rate, double Vol) expected)
+            {
+                if (_scene.IsElementLocked(e))
+                {
+                    return null;
+                }
+
+                (double off, double rate, double vol) = State(e);
+                switch (prop)
+                {
+                    case "off":
+                        double o = offsets.Where(v => v != off).ElementAt(random.Next(offsets.Count(v => v != off)));
+                        SetOffset(e, o);
+                        expected.Off = o;
+                        return $"{(picture ? "P" : "S")}.off={o}";
+                    case "rate":
+                        double r = rates.Where(v => v != rate).ElementAt(random.Next(rates.Count(v => v != rate)));
+                        SpeedOf(e).Value = (float)(r * 100);
+                        expected.Rate = r;
+                        return $"{(picture ? "P" : "S")}.rate={r}";
+                    default:
+                        double g = volumes.Where(v => v != vol).ElementAt(random.Next(volumes.Count(v => v != vol)));
+                        e.Objects.OfType<Sound>().Single().Gain.Value = (float)(g * 100);
+                        expected.Vol = g;
+                        return $"S.vol={g}";
+                }
+            }
+
+            for (int i = 0; i < length; i++)
+            {
+                Element p = At("demo"), s = At("demo (audio)");
+                (double, double, double) lp = State(p), ls = State(s);
+                bool flushed = false;
+                var expected = FileState();
+                switch (random.Next(10))
+                {
+                    case 0:
+                        p.IsLocked.Value = !p.IsLocked.Value;
+                        log.Add(p.IsLocked.Value ? "lockP" : "unlockP");
+                        break;
+                    case 1:
+                        s.IsLocked.Value = !s.IsLocked.Value;
+                        log.Add(s.IsLocked.Value ? "lockS" : "unlockS");
+                        break;
+                    case 2 or 3 or 4:
+                        {
+                            bool picture = random.Next(2) == 0;
+                            string prop = picture ? (random.Next(2) == 0 ? "off" : "rate") : new[] { "off", "rate", "vol" }[random.Next(3)];
+                            if (EditOne(picture ? p : s, picture, prop, ref expected) is not { } said)
+                            {
+                                continue;
+                            }
+
+                            _sync!.Flush();
+                            flushed = true;
+                            log.Add(said);
+                            break;
+                        }
+                    case 5:
+                        {
+                            string a = random.Next(2) == 0 ? "off" : "rate";
+                            string b = random.Next(2) == 0 ? "vol" : a == "off" ? "rate" : "off";
+                            if (_scene.IsElementLocked(p) || _scene.IsElementLocked(s))
+                            {
+                                continue;
+                            }
+
+                            string first = EditOne(p, true, a, ref expected)!, second = EditOne(s, false, b, ref expected)!;
+                            _sync!.Flush();
+                            flushed = true;
+                            log.Add($"[{first}+{second}]");
+                            break;
+                        }
+                    case 6:
+                        {
+                            double o = offsets[random.Next(4)], r = rates[random.Next(3)], v = volumes[random.Next(3)];
+                            SetFileMedia(o, r, v);
+                            expected = (o, r, v);
+                            _sync!.Reconcile(_media);
+                            log.Add($"file=({o},{r},{v})+read");
+                            break;
+                        }
+                    case 7:
+                        _sync!.Reconcile(_media);
+                        log.Add("read");
+                        break;
+                    case 8:
+                        if (random.Next(3) != 0)
+                        {
+                            continue;
+                        }
+
+                        SaveAndReload();
+                        Follow();
+                        log.Add("reopen");
+                        break;
+                    default:
+                        {
+                            bool picture = random.Next(2) == 0;
+                            Element e = picture ? p : s;
+                            if (_scene.IsElementLocked(e))
+                            {
+                                continue;
+                            }
+
+                            double was = OffsetOf(e);
+                            SetOffset(e, was + 1);
+                            SetOffset(e, was);
+                            _sync!.Flush();
+                            flushed = true;
+                            log.Add($"noop{(picture ? "P" : "S")}");
+                            break;
+                        }
+                }
+
+                p = At("demo");
+                s = At("demo (audio)");
+                var file = FileState();
+                string now = $"file={file} expected={expected} P={State(p)} S={State(s)}";
+                if (file != expected)
+                {
+                    return $"{log.Count - 1} [{string.Join(", ", log)}] FILE {now}";
+                }
+
+                if (p.IsLocked.Value && State(p) != lp)
+                {
+                    return $"{log.Count - 1} [{string.Join(", ", log)}] LOCKED-P-CHANGED {now}";
+                }
+
+                if (s.IsLocked.Value && State(s) != ls)
+                {
+                    return $"{log.Count - 1} [{string.Join(", ", log)}] LOCKED-S-CHANGED {now}";
+                }
+
+                if (flushed)
+                {
+                    if (!p.IsLocked.Value && (State(p).Item1, State(p).Item2) != (file.Off, file.Rate))
+                    {
+                        return $"{log.Count - 1} [{string.Join(", ", log)}] P-NOT-FOLLOWING {now}";
+                    }
+
+                    if (!s.IsLocked.Value && (State(s).Item1, State(s).Item2) != (file.Off, file.Rate))
+                    {
+                        return $"{log.Count - 1} [{string.Join(", ", log)}] S-NOT-FOLLOWING {now}";
+                    }
+                }
+            }
+
+            At("demo").IsLocked.Value = false;
+            At("demo (audio)").IsLocked.Value = false;
+            _sync!.Reconcile(_media);
+            var end = FileState();
+            log.Add("unlockAll+read");
+            if (State(At("demo (audio)")) != end
+                || (State(At("demo")).Item1, State(At("demo")).Item2) != (end.Off, end.Rate))
+            {
+                return $"{log.Count - 1} [{string.Join(", ", log)}] END file={end} P={State(At("demo"))} S={State(At("demo (audio)"))}";
+            }
+
+            return null;
+        }
+        finally
+        {
+            harness?.Dispose();
+        }
     }
 }

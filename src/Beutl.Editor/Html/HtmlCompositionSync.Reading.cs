@@ -362,6 +362,11 @@ internal sealed partial class HtmlCompositionSync
         // the earlier steps have put in, and goes no further back where that is gone. Only what a lock had held back can ask for it then,
         // which waits for the next reading that is a step. A scene that is being opened has no steps yet.
         bool isStep = !HistoryReplay.IsActive || placement.LastText is null;
+        KeyValuePair<DirtyKey, DirtyKinds>[] touched;
+        lock (_gate)
+        {
+            touched = [.. placement.Dirty];
+        }
 
         void Skip(string id, Element? element = null)
         {
@@ -392,10 +397,23 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        // The element is compared with what it was last given when the file is read the next time.
+        // The element is compared with what it was last given when the file is read the next time. Before anything was read, that is
+        // what the element has, unless it has an edit of its own that the file does not have yet.
         void Defer(string id, Element element)
-            => deferred[element.Id.Value] = placement.Deferred.GetValueOrDefault(element.Id.Value)
-                ?? new DeferredEdit(placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : null, placement.Defaults);
+        {
+            if (placement.Deferred.TryGetValue(element.Id.Value, out DeferredEdit? existing) && existing.Raw is not null)
+            {
+                deferred[element.Id.Value] = existing;
+                return;
+            }
+
+            ClipRaw? baseline = placement.Raw.TryGetValue(id, out ClipRaw raw)
+                ? raw
+                : touched.Any(pair => ReferenceEquals(pair.Key.Owner, element) && (pair.Value & DirtyKinds.Media) != 0)
+                    ? RawFor(placement, plan, id)
+                    : RawFromElement(placement, plan, element, id);
+            deferred[element.Id.Value] = new DeferredEdit(baseline, existing?.Defaults ?? placement.Defaults);
+        }
 
         var copies = new List<HtmlCompositionElements.TiedElement>();
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
@@ -406,11 +424,6 @@ internal sealed partial class HtmlCompositionSync
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
             int pageLayer = FindPageLayer(placement, tied);
             placement.PageLayer = pageLayer;
-            KeyValuePair<DirtyKey, DirtyKinds>[] touched;
-            lock (_gate)
-            {
-                touched = [.. placement.Dirty];
-            }
 
             // What was done to a copy of an element is the copy's own: it does not keep the element that follows the file from being read.
             Dictionary<string, DirtyKinds> dirty = touched.Length == 0
