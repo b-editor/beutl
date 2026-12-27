@@ -96,7 +96,6 @@ public sealed class PlayerViewControlsTests
         {
             await Prepare(view, window);
             editor.Player.IsCameraMode.Value = true;
-            HeadlessTestHelpers.Render(3);
 
             Control[] Find(params string[] names) => [.. names.Select(name => view.FindControl<Control>(name)!)];
             double[] LeftOf(Control[] controls) => [.. controls.Select(c => c.TranslatePoint(default, window)!.Value.X)];
@@ -104,6 +103,12 @@ public sealed class PlayerViewControlsTests
             Control[] gizmos = Find("gizmoTranslateButton", "gizmoRotateButton", "gizmoScaleButton");
             Control[] options = Find("gizmoSpaceToggle", "viewport3DSnapToggle", "viewport3DSnapSettingsButton",
                 "frameSelected3DButton", "viewport3DProjectionToggle", "viewport3DViewsButton");
+            // The buttons fade in, and take no click before they can be seen.
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return gizmos[0].GetVisualParent() is { Opacity: 1, RenderTransform: null };
+            });
 
             Assert.Multiple(() =>
             {
