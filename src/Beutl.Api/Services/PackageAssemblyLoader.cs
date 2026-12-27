@@ -61,6 +61,19 @@ internal sealed class PackageAssemblyLoader(PackageCompatibility compatibility)
         return (directory, assemblies);
     }
 
+    // The types of the assembly without those that cannot load.
+    public static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return ex.Types.OfType<Type>();
+        }
+    }
+
     // Runs before anything loads; references to assemblies that the package brings itself are not checked.
     public void EnsureCompatible(LocalPackage package, string mainDirectory, PackageFolderReader? reader, string[] assemblies)
     {

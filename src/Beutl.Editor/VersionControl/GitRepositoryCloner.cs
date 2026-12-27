@@ -136,24 +136,30 @@ internal sealed class GitRepositoryCloner(
         {
             try
             {
-                if (OperatingSystem.IsWindows())
-                {
-                    // Git makes object files read-only. The clone owns these copies.
-                    var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-                    foreach (string file in Directory.EnumerateFiles(stagingFolder, "*", options))
-                    {
-                        FileAttributes attributes = File.GetAttributes(file);
-                        if (attributes.HasFlag(FileAttributes.ReadOnly))
-                            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
-                    }
-                }
-                Directory.Delete(stagingFolder, recursive: true);
+                DeleteCheckout(stagingFolder);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Preserve the clone failure if Git, antivirus, or another process holds an open file.
             }
         }
+    }
+
+    // Deletes a folder that a clone made. Throws when a file in it cannot be deleted.
+    internal static void DeleteCheckout(string directory)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // Git makes object files read-only, which blocks deleting them. The clone owns these copies.
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (string file in Directory.EnumerateFiles(directory, "*", options))
+            {
+                FileAttributes attributes = File.GetAttributes(file);
+                if (attributes.HasFlag(FileAttributes.ReadOnly))
+                    File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+            }
+        }
+        Directory.Delete(directory, recursive: true);
     }
 
     private static async Task<(string Reference, string[] Arguments)> ResolveRevisionCheckoutAsync(

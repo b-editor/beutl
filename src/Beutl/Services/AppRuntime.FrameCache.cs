@@ -1,6 +1,4 @@
-﻿using System.Reactive.Linq;
-using Beutl.Configuration;
-using Beutl.Models;
+﻿using Beutl.Models;
 
 namespace Beutl.Services;
 
@@ -9,10 +7,4 @@ namespace Beutl.Services;
 internal sealed partial class AppRuntime
 {
     public FrameCacheBudget FrameCacheBudget { get; }
-
-    public void ClearAllEditorCaches() => FrameCacheBudget.ClearAllEditorCaches();
-
-    private static IObservable<long> CreateFrameCacheMaxSize(GlobalConfiguration configuration)
-        => configuration.EditorConfig.FrameCacheMaxSize.GetObservable()
-            .Select(value => (long)(value * 1024 * 1024));
 }

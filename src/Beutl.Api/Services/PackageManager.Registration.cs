@@ -341,7 +341,7 @@ public sealed partial class PackageManager
     {
         try
         {
-            CleanupExtensionSettings(extension);
+            ExtensionSettingsStore.Detach(extension);
         }
         catch (Exception ex)
         {
@@ -353,7 +353,7 @@ public sealed partial class PackageManager
     {
         try
         {
-            Type[] types = loadContext.Assemblies.SelectMany(GetLoadableTypes).ToArray();
+            Type[] types = loadContext.Assemblies.SelectMany(PackageAssemblyLoader.GetLoadableTypes).ToArray();
             TypeUnloadNotifier.NotifyUnloading(types);
             AvaloniaPropertyRegistry.Instance.UnregisterByModule(types);
             foreach (string name in loadContext.Assemblies.Select(a => a.GetName().Name).OfType<string>())
@@ -377,27 +377,10 @@ public sealed partial class PackageManager
         }
     }
 
-    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            return ex.Types.OfType<Type>();
-        }
-    }
-
     internal void SetupExtensionSettings(Extension extension)
     {
-        if (extension.Settings is { } settings)
+        if (_settingsStore.Attach(extension))
         {
-            _settingsStore.Restore(extension, settings);
-
-            EventHandler handler = (_, _) => _settingsStore.Save(extension, settings);
-            extension.SettingsChangedHandler = handler;
-            settings.ConfigurationChanged += handler;
             _logger.LogInformation("Settings restored for extension {ExtensionName}", extension.GetType().Name);
         }
     }
@@ -409,15 +392,6 @@ public sealed partial class PackageManager
         if (extension.Settings is { } settings)
         {
             _settingsStore.Save(extension, settings);
-        }
-    }
-
-    private void CleanupExtensionSettings(Extension extension)
-    {
-        if (extension.Settings is { } settings && extension.SettingsChangedHandler is { } handler)
-        {
-            settings.ConfigurationChanged -= handler;
-            extension.SettingsChangedHandler = null;
         }
     }
 }

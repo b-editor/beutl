@@ -386,17 +386,23 @@ public sealed partial class FrameCacheManager : IDisposable
                 continue;
             }
 
-            long bytes = e.ByteCount;
-            _entries.Remove(key);
-            _evictionOrder.Remove((e.AccessSequence, key));
-            _size -= bytes;
-            _totalSize -= bytes;
-            removedBytes += bytes;
-            e.Dispose();
+            removedBytes += RemoveEntryLocked(key, e);
             removedAny = true;
         }
 
         return removedAny;
+    }
+
+    // Under _lock. Removes an entry that is not locked and returns the bytes it held.
+    private long RemoveEntryLocked(int frame, CacheEntry entry)
+    {
+        long bytes = entry.ByteCount;
+        _entries.Remove(frame);
+        _evictionOrder.Remove((entry.AccessSequence, frame));
+        _size -= bytes;
+        _totalSize -= bytes;
+        entry.Dispose();
+        return bytes;
     }
 
     public void Lock(int start, int end)
@@ -568,7 +574,7 @@ public sealed partial class FrameCacheManager : IDisposable
         _budget?.NotifyChanged(this);
     }
 
-    internal void AppendEvictionCandidates(List<EvictionCandidate> candidates, bool onScreen)
+    internal void AppendEvictionCandidates(List<EvictionCandidate> candidates)
     {
         lock (_lock)
         {
@@ -578,7 +584,7 @@ public sealed partial class FrameCacheManager : IDisposable
             foreach (KeyValuePair<int, CacheEntry> item in _entries)
             {
                 if (!item.Value.IsLocked)
-                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.AccessSequence, item.Value.ByteCount, onScreen));
+                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.AccessSequence));
             }
         }
     }
@@ -586,9 +592,7 @@ public sealed partial class FrameCacheManager : IDisposable
     internal readonly record struct EvictionCandidate(
         FrameCacheManager Manager,
         int Frame,
-        long AccessSequence,
-        int ByteCount,
-        bool OnScreen);
+        long AccessSequence);
 
     internal bool TryGetOldestEvictionCandidate(out EvictionCandidate candidate)
     {
@@ -601,7 +605,7 @@ public sealed partial class FrameCacheManager : IDisposable
                     && !entry.IsLocked
                     && entry.AccessSequence == sequence)
                 {
-                    candidate = new EvictionCandidate(this, frame, sequence, entry.ByteCount, true);
+                    candidate = new EvictionCandidate(this, frame, sequence);
                     return true;
                 }
 
@@ -625,13 +629,7 @@ public sealed partial class FrameCacheManager : IDisposable
                 return 0;
             }
 
-            long bytes = entry.ByteCount;
-            _entries.Remove(frame);
-            _evictionOrder.Remove((accessSequence, frame));
-            _size -= bytes;
-            _totalSize -= bytes;
-            entry.Dispose();
-            return bytes;
+            return RemoveEntryLocked(frame, entry);
         }
     }
 
@@ -733,12 +731,7 @@ public sealed partial class FrameCacheManager : IDisposable
             if (_size <= _maxSize.Value)
                 break;
 
-            long bytes = item.Value.ByteCount;
-            _size -= bytes;
-            _totalSize -= bytes;
-            _evictionOrder.Remove((item.Value.AccessSequence, item.Key));
-            item.Value.Dispose();
-            _entries.Remove(item.Key);
+            RemoveEntryLocked(item.Key, item.Value);
         }
     }
 

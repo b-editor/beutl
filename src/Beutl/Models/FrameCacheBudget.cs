@@ -39,7 +39,7 @@ public sealed class FrameCacheBudget : IDisposable
     public FrameCacheBudget(IObservable<long> maxSize)
     {
         ArgumentNullException.ThrowIfNull(maxSize);
-        _maxSizeSubscription = maxSize.Subscribe(OnMaxSizeChanged);
+        _maxSizeSubscription = maxSize.Subscribe(value => MaxSize = value);
     }
 
     public FrameCacheBudget(EditorConfig editorConfig)
@@ -65,33 +65,14 @@ public sealed class FrameCacheBudget : IDisposable
         }
     }
 
-    public long MaxSizeBytes
-    {
-        get => MaxSize;
-        set => MaxSize = value;
-    }
-
-    public long Limit
-    {
-        get => MaxSize;
-        set => MaxSize = value;
-    }
-
     /// <summary>All bytes held by the registered caches, including locked frames.</summary>
     public long CalculateByteCount()
     {
         lock (_lock)
-        {
-            long total = 0;
-            foreach (Registration registration in _registrations)
-                total += registration.Manager.TotalByteCount;
-            return total;
-        }
+            return CalculateByteCountUnderLock();
     }
 
     public long Usage => CalculateByteCount();
-
-    public long TotalByteCount => CalculateByteCount();
 
     public void Register(FrameCacheManager manager)
     {
@@ -140,19 +121,7 @@ public sealed class FrameCacheBudget : IDisposable
     public void NotifyChanged(FrameCacheManager manager)
     {
         ArgumentNullException.ThrowIfNull(manager);
-        var changed = new List<FrameCacheManager>();
-        bool completed;
-        lock (_lock)
-        {
-            if (_disposed || Find(manager) is null)
-                return;
-
-            completed = EnforceUnderLock(changed);
-        }
-
-        Publish(changed);
-        if (!completed)
-            ScheduleEnforcementRetry();
+        Enforce(manager);
     }
 
     public void ClearAllEditorCaches()
@@ -169,8 +138,6 @@ public sealed class FrameCacheBudget : IDisposable
                 manager.Clear();
         }
     }
-
-    public void ClearAll() => ClearAllEditorCaches();
 
     public void Dispose()
     {
@@ -194,20 +161,14 @@ public sealed class FrameCacheBudget : IDisposable
         return null;
     }
 
-    private void OnMaxSizeChanged(long maxSizeBytes)
-    {
-        lock (_lock)
-            _limit = Math.Max(0, maxSizeBytes);
-        Enforce();
-    }
-
-    private void Enforce()
+    // changedManager is the cache whose change asks for this, which does nothing once that cache is unregistered.
+    private void Enforce(FrameCacheManager? changedManager = null)
     {
         var changed = new List<FrameCacheManager>();
         bool completed;
         lock (_lock)
         {
-            if (_disposed)
+            if (_disposed || (changedManager is not null && Find(changedManager) is null))
                 return;
 
             completed = EnforceUnderLock(changed);
@@ -226,8 +187,7 @@ public sealed class FrameCacheBudget : IDisposable
         if (total <= _limit)
             return true;
 
-        bool removedAny = false;
-        total = EvictOffScreenUnderLock(total, changed, ref removedAny);
+        total = EvictOffScreenUnderLock(total, changed);
         if (total <= _limit)
             return true;
 
@@ -265,7 +225,6 @@ public sealed class FrameCacheBudget : IDisposable
 
             staleRetries = 0;
             total -= removed;
-            removedAny = true;
             changed.Add(selectedManager);
         }
 
@@ -290,15 +249,14 @@ public sealed class FrameCacheBudget : IDisposable
     }
 
     // Off-screen editors go before on-screen ones: their unlocked frames are all dropped first.
-    private long EvictOffScreenUnderLock(
-        long total, List<FrameCacheManager> changed, ref bool removedAny)
+    private long EvictOffScreenUnderLock(long total, List<FrameCacheManager> changed)
     {
         var candidates = new List<FrameCacheManager.EvictionCandidate>();
         foreach (Registration registration in _registrations)
         {
             if (registration.OnScreen)
                 continue;
-            registration.Manager.AppendEvictionCandidates(candidates, onScreen: false);
+            registration.Manager.AppendEvictionCandidates(candidates);
         }
 
         if (candidates.Count == 0)
@@ -312,7 +270,6 @@ public sealed class FrameCacheBudget : IDisposable
                 continue;
 
             total -= removed;
-            removedAny = true;
             changed.Add(candidate.Manager);
         }
 

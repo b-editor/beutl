@@ -113,12 +113,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 Attach(scene);
                 _playing = false;
                 _anchor = MediaTime.Zero;
-                _playbackId++;
-                if (_server is { } server)
-                {
-                    server.SetPlaybackClock(_playbackId, _anchor.ToSeconds());
-                    server.ClearAudio();
-                }
+                RestartLocked();
             }
             _scene = scene;
         }
@@ -136,12 +131,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 _anchor = position >= LastFrameLocked() ? MediaTime.Zero : position;
                 _anchorClock = _clock.Elapsed;
                 _playing = true;
-                _playbackId++;
-                if (_server is { } server)
-                {
-                    server.SetPlaybackClock(_playbackId, _anchor.ToSeconds());
-                    server.ClearAudio();
-                }
+                RestartLocked();
             }
         }
         return Changed();
@@ -149,12 +139,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     internal RemotePlaybackState Pause()
     {
-        lock (_gate)
-        {
-            bool paused = _playing;
-            PauseLocked();
-            if (paused) _server?.ClearAudio();
-        }
+        lock (_gate) PauseLocked();
         return Changed();
     }
 
@@ -166,12 +151,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         {
             _anchor = FrameAtOrBefore(MediaTime.FromSeconds(Math.Max(0, seconds)));
             _anchorClock = _clock.Elapsed;
-            _playbackId++;
-            if (_server is { } server)
-            {
-                server.SetPlaybackClock(_playbackId, _anchor.ToSeconds());
-                server.ClearAudio();
-            }
+            RestartLocked();
         }
         return Changed();
     }
@@ -180,12 +160,10 @@ internal sealed class RemotePlayback : IAsyncDisposable
     {
         lock (_gate)
         {
-            bool wasPlaying = _playing;
             PauseLocked();
             Rational rate = _scene.Scene.GetFrameRate();
             long frame = _anchor.ToFrame(rate, MidpointRounding.ToZero) + frames;
             _anchor = FrameAtOrBefore(MediaTime.FromFrames(Math.Max(0, frame), rate));
-            if (wasPlaying) _server?.ClearAudio();
         }
         return Changed();
     }
@@ -307,9 +285,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         RemotePlaybackState state;
         lock (_gate)
         {
-            bool paused = _playing;
             PauseLocked();
-            if (paused) _server?.ClearAudio();
             state = StateLocked() with { IsStreaming = false };
         }
         _changed(state);
@@ -474,6 +450,16 @@ internal sealed class RemotePlayback : IAsyncDisposable
         _anchor = FrameAtOrBefore(PositionLocked());
         _playing = false;
         _playbackId++;
+        _server?.ClearAudio();
+    }
+
+    // The playhead jumped to _anchor, so the stream's clock and its queued audio start again from there.
+    private void RestartLocked()
+    {
+        _playbackId++;
+        if (_server is not { } server) return;
+        server.SetPlaybackClock(_playbackId, _anchor.ToSeconds());
+        server.ClearAudio();
     }
 
     private MediaTime LastFrameLocked()

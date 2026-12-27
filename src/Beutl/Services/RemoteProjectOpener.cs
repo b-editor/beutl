@@ -58,36 +58,8 @@ internal sealed class RemoteProjectOpener
     {
         Dictionary<string, long> closesBefore = _projects.CloseCountsSnapshot(session);
         string file = await _catalog.GetFileAsync(parameters.Id, cancellationToken).ConfigureAwait(false);
-        RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
-        RemoteProject project;
-        try
-        {
-            project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            loaded.Lease.Dispose();
-            throw;
-        }
-
-        string projectId = project.Id;
-        bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, parameters.Id, out LeaseGroup? keptGroup);
-        try
-        {
-            RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
-                boundBytes: session.Supports(RemoteThreadMethods.PagingCapability), includeArchived: false).ConfigureAwait(false);
-            return new RemoteProjectOpened(project, loaded.Joined, loaded.Scenes, page.Threads,
-                loaded.PreviewScene, MoreThreads: page.Next is not null);
-        }
-        catch
-        {
-            // A failed or cancelled open leaves nothing held, but keeps the lease of an earlier open of the project.
-            if (kept)
-            {
-                Release(session, projectId, keptGroup);
-            }
-            throw;
-        }
+        return await OpenFileAsync(session, file, closesBefore, parameters.Id, includeWith: null, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // projects/hosted/open (#5563): clone the hosted repository when it is not cloned yet, then open its project in
@@ -105,11 +77,21 @@ internal sealed class RemoteProjectOpener
         Dictionary<string, long> closesBefore = _projects.CloseCountsSnapshot(session);
         string file = await _hostedLoader.CloneHostedRepositoryAsync(parameters.RepositoryId, expectedUser, cancellationToken)
             .ConfigureAwait(false);
+        return await OpenFileAsync(session, file, closesBefore, requestedId: null, _hostedLoader, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    // includeWith adds a cloned project to the list before it is described.
+    private async Task<RemoteProjectOpened> OpenFileAsync(RemoteSession session, string file,
+        Dictionary<string, long> closesBefore, string? requestedId, IRemoteHostedRepositoryLoader? includeWith,
+        CancellationToken cancellationToken)
+    {
         RemoteLoadedProject loaded = await _loader.LoadAsync(file, cancellationToken).ConfigureAwait(false);
         RemoteProject project;
         try
         {
-            await _hostedLoader.IncludeProjectAsync(file, cancellationToken).ConfigureAwait(false);
+            if (includeWith is not null)
+                await includeWith.IncludeProjectAsync(file, cancellationToken).ConfigureAwait(false);
             // Read the ID after loading added the clone to the recent list, since the list may assign it a path-based ID
             // when another listed project already has the project file's own ID.
             project = await _catalog.DescribeAsync(file, cancellationToken).ConfigureAwait(false);
@@ -121,7 +103,7 @@ internal sealed class RemoteProjectOpener
         }
 
         string projectId = project.Id;
-        bool kept = Keep(session, projectId, file, loaded.Lease, closesBefore, null, out LeaseGroup? keptGroup);
+        LeaseGroup? kept = Keep(session, projectId, file, loaded.Lease, closesBefore, requestedId);
         try
         {
             RemoteThreadList page = await _catalog.ListThreadsAsync(file, cancellationToken, MaxOpenedThreads,
@@ -131,10 +113,8 @@ internal sealed class RemoteProjectOpener
         }
         catch
         {
-            if (kept)
-            {
-                Release(session, projectId, keptGroup);
-            }
+            // A failed or cancelled open leaves nothing held, but keeps the lease of an earlier open of the project.
+            Release(session, projectId, kept);
             throw;
         }
     }
@@ -165,12 +145,11 @@ internal sealed class RemoteProjectOpener
         return _projects.ProjectIdsOf(session);
     }
 
-    // True when this lease is now the one held; false when the session already held the project, or the phone closed
-    // it after the open began (closes is the count of closes then).
-    private bool Keep(RemoteSession session, string id, string file, IDisposable lease,
-        Dictionary<string, long> closesBefore, string? alsoId, out LeaseGroup? keptGroup)
+    // The group now held for the project: a new one with this lease, or the one the session already had. Null when the
+    // phone closed the project after the open began (closesBefore has the counts of closes then).
+    private LeaseGroup? Keep(RemoteSession session, string id, string file, IDisposable lease,
+        Dictionary<string, long> closesBefore, string? alsoId)
     {
-        IDisposable? disposeAfter = null;
         var created = new LeaseGroup(file, lease);
         RemoteSessionInsertOutcome outcome = _projects.TryAddOrJoin(session, id, alsoId, closesBefore, created,
             existing =>
@@ -181,20 +160,14 @@ internal sealed class RemoteProjectOpener
                 existing.OpenCount++;
                 return true;
             },
-            out LeaseGroup? keptEntry);
-        bool kept = outcome is RemoteSessionInsertOutcome.Added or RemoteSessionInsertOutcome.Existing;
-        bool conflict = outcome == RemoteSessionInsertOutcome.Conflict;
-        if (outcome == RemoteSessionInsertOutcome.Existing)
-            disposeAfter = lease;
-        disposeAfter?.Dispose();
-        keptGroup = kept ? keptEntry : null;
-        if (!kept)
+            out LeaseGroup? kept);
+        if (outcome != RemoteSessionInsertOutcome.Added)
             lease.Dispose();
         // Track before throwing so a session that closed after the lease was recorded still releases it.
         _projects.Track(session);
         if (session.IsClosed)
             throw new RemoteSessionClosedException("The session ended.");
-        if (conflict)
+        if (outcome == RemoteSessionInsertOutcome.Conflict)
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound,
                 "The project ID now refers to a different file. Refresh the list and close the earlier open.");
         return kept;

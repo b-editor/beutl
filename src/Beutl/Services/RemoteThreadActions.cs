@@ -1,6 +1,5 @@
 ﻿using System.Text.Json;
 using Beutl.Agents;
-using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Services;
 using Beutl.RemoteControl;
@@ -169,20 +168,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
     private static bool IsProjectMaterialPath(string projectRoot, string path)
     {
         string materials = Path.Combine(projectRoot, "resources", "materials");
-        string relative = Path.GetRelativePath(materials, path);
-        if (Path.IsPathRooted(relative) || relative == ".."
-            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            return false;
-        string current = projectRoot;
-        foreach (string component in Path.GetRelativePath(projectRoot, path)
-                     .Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, component);
-            if (ProjectAssetPaths.GetAttributes(current) is { } attributes
-                && attributes.HasFlag(FileAttributes.ReparsePoint))
-                return false;
-        }
-        return true;
+        return !RemoteFilePaths.IsOutside(materials, path) && !RemoteFilePaths.PassesThroughLink(projectRoot, path);
     }
 
     public async Task<object?> RespondPermissionAsync(RemotePermissionResponseParams parameters, CancellationToken cancellationToken)
