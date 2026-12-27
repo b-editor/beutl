@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
@@ -279,6 +280,92 @@ public class TimelineRulerBarTests
         Assert.That(host.Ruler.MarkerTags[0].Width, Is.EqualTo(58));
 
         (double, bool) TagOf(int index) => (host.Ruler.MarkerTags[index].X, host.Ruler.MarkerTags[index].ShowsName);
+    }
+
+    // Without markers there is nothing below the times, so they stand in the middle of the ruler.
+    [AvaloniaTest]
+    public async Task The_times_make_room_for_the_markers_only_while_there_are_any()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-ruler-lines", MediaTime.FromSeconds(10));
+        TimelineScale ruler = host.Ruler;
+        SceneMarker first = new(MediaTime.FromSeconds(1), name: "First"), second = new(MediaTime.FromSeconds(2), name: "Second");
+        Assert.That(ruler.TimesMiddle, Is.EqualTo(19));
+
+        host.Scene.Markers.Add(first);
+        HeadlessTestHelpers.Render();
+        Assert.That(ruler.TimesMiddle, Is.GreaterThan(9), "They move there.");
+        await WaitForTimes(9);
+
+        host.Scene.Markers.Add(second);
+        host.Scene.Markers.Remove(first);
+        HeadlessTestHelpers.Render();
+        Assert.That(ruler.TimesMiddle, Is.EqualTo(9), "One marker is left.");
+
+        host.Scene.Markers.Remove(second);
+        await WaitForTimes(19);
+
+        Task WaitForTimes(double middle) => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return ruler.TimesMiddle == middle;
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_timeline_that_opens_with_markers_has_the_times_above_them_at_once()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-ruler-open", MediaTime.FromSeconds(10), show: false);
+        host.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(1), name: "Cue"));
+
+        host.Window.Show();
+        HeadlessTestHelpers.Render();
+
+        Assert.That(host.Ruler.TimesMiddle, Is.EqualTo(9));
+    }
+
+    [AvaloniaTest]
+    public void The_handle_of_the_start_is_half_of_the_one_at_the_present_time()
+    {
+        Assert.Multiple(() =>
+        {
+            for (double y = 0.25; y < 16; y += 0.5)
+            {
+                for (double x = 0.25; x < 8; x += 0.5)
+                {
+                    bool inside = TimelineScale.Playhead.FillContains(new Point(x, y));
+                    Assert.That(TimelineScale.Playhead.FillContains(new Point(-x, y)), Is.EqualTo(inside), $"-{x}, {y}");
+                    Assert.That(TimelineScale.StartHandle.FillContains(new Point(x, y)), Is.EqualTo(inside), $"{x}, {y}");
+                    Assert.That(TimelineScale.StartHandle.FillContains(new Point(-x, y)), Is.False, $"start at -{x}, {y}");
+                }
+            }
+        });
+    }
+
+    // The head of the seek bar is over the handles, so its line must not end where it stands on one of them.
+    [AvaloniaTest]
+    public async Task The_seek_bar_is_over_the_start_and_the_end()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync(
+            "timeline-ruler-overlap", MediaTime.FromSeconds(2), theme: ThemeVariant.Dark);
+        host.Scene.Start.Value = MediaTime.FromSeconds(0.5);
+        IEditorClock clock = ((EditViewModel)host.Model.EditorContext).GetRequiredService<IEditorClock>();
+
+        foreach (double seconds in new[] { 0.5, 2.5 })
+        {
+            clock.Seek(MediaTime.FromSeconds(seconds));
+            HeadlessTestHelpers.Render(2);
+            using WriteableBitmap frame = host.Window.CaptureRenderedFrame()!;
+            Assert.Multiple(() =>
+            {
+                foreach ((Control control, double y) in new (Control, double)[] { (host.Ruler, 28), (host.Content, 60) })
+                {
+                    Point point = control.TranslatePoint(new Point(seconds * 150, y), host.Window)!.Value;
+                    (int r, _, int b) = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)point.X, (int)point.Y));
+                    Assert.That(b, Is.GreaterThan(r), $"{control.Name} at {seconds} s");
+                }
+            });
+        }
     }
 
     // The ruler draws the seek bar, so it is drawn again on every frame of playback, while its texts stay. Two markers of
