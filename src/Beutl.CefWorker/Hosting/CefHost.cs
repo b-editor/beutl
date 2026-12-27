@@ -14,6 +14,11 @@ internal static unsafe class CefHost
     private const int LogSeverityDisable = 99;
 
     private const string ProfileMarker = ".beutl-cef-profile";
+
+    // How long a profile without a marker is left alone: a worker that is starting has not made its marker yet, and one of a
+    // version before the marker may still run.
+    private static readonly TimeSpan s_unmarkedProfileAge = TimeSpan.FromDays(7);
+
     private static FileStream? s_profileLease;
     private static AppHandler? s_app;
     private static void* s_mainArgs;
@@ -265,16 +270,22 @@ internal static unsafe class CefHost
                         continue;
 
                     string marker = Path.Combine(path, ProfileMarker);
-                    if (!File.Exists(marker) || (File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0)
-                        continue;
-
-                    using (var lease = new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    if (!File.Exists(marker))
                     {
+                        if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(path) < s_unmarkedProfileAge)
+                            continue;
+                    }
+                    else
+                    {
+                        if ((File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0)
+                            continue;
+
+                        using var lease = new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
                         if (lease.Length != 1 || lease.ReadByte() != 1)
                             continue;
                     }
 
-                    Directory.Delete(path, recursive: true);
+                    RemoveProfile(path);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
                 {
@@ -286,6 +297,39 @@ internal static unsafe class CefHost
         {
             // The temporary folder may allow creation but not enumeration.
         }
+    }
+
+    /// <summary>Removes a profile folder, its marker last, so that a folder that could not be emptied is still reaped later.</summary>
+    /// <remarks>
+    /// On Windows this always leaves something at shutdown: CEF keeps its log (<c>chrome_debug.log</c>) open in the profile until
+    /// the process ends, even with logging disabled. The next worker removes the rest.
+    /// </remarks>
+    /// <exception cref="IOException">Something in the folder could not be removed; the marker is still there.</exception>
+    internal static void RemoveProfile(string profile)
+    {
+        Exception? failure = null;
+        foreach (FileSystemInfo entry in new DirectoryInfo(profile).GetFileSystemInfos())
+        {
+            if (entry.Name == ProfileMarker)
+                continue;
+
+            try
+            {
+                if (entry is DirectoryInfo directory)
+                    directory.Delete(recursive: true);
+                else
+                    entry.Delete();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failure ??= ex;
+            }
+        }
+
+        if (failure is not null)
+            throw new IOException($"The profile folder '{profile}' could not be emptied.", failure);
+
+        Directory.Delete(profile, recursive: true);
     }
 
     [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
@@ -300,10 +344,11 @@ internal static unsafe class CefHost
         {
             try
             {
-                Directory.Delete(profile, recursive: true);
+                RemoveProfile(profile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                // The next worker reaps what is left.
             }
         }
     }

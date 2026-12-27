@@ -43,6 +43,94 @@ public class CefProfileLocationTests
     }
 
     [Test]
+    public void A_profile_that_could_not_be_emptied_is_reaped_once_it_can_be()
+    {
+        if (!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess)
+        {
+            Assert.Ignore("Nothing keeps the root user from removing a file.");
+        }
+
+        string root = MakeFolder();
+        try
+        {
+            string profile = CefHost.CreateProfileDirectory([root]);
+            CefHost.ClaimProfile(profile).Dispose();
+            string cache = Path.Combine(profile, "Default", "Cache");
+            Directory.CreateDirectory(cache);
+            string state = Path.Combine(profile, "Local State");
+            File.WriteAllText(state, "{}");
+            using (var held = new HeldFile(profile))
+            {
+                Assert.Throws<IOException>(() => CefHost.RemoveProfile(profile));
+                Assert.That(Directory.Exists(cache), Is.False, "What can be removed is removed at once.");
+                Assert.That(File.Exists(state), Is.False, "What can be removed is removed at once.");
+                Assert.That(File.Exists(held.FilePath), Is.True);
+            }
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(profile), Is.False);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // A file in the profile that cannot be removed until this is disposed: on Windows it is open, and elsewhere, where an open
+    // file can be removed, it is in a folder that cannot be written to.
+    private sealed class HeldFile : IDisposable
+    {
+        private readonly string _folder;
+        private readonly FileStream _stream;
+
+        public HeldFile(string profile)
+        {
+            _folder = Path.Combine(profile, "Held");
+            Directory.CreateDirectory(_folder);
+            FilePath = Path.Combine(_folder, "file");
+            _stream = new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            }
+        }
+
+        public string FilePath { get; }
+
+        public void Dispose()
+        {
+            _stream.Dispose();
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+    }
+
+    [Test]
+    public void A_profile_without_a_marker_is_reaped_only_when_it_is_old()
+    {
+        string root = MakeFolder();
+        try
+        {
+            string old = CefHost.CreateProfileDirectory([root]);
+            string recent = CefHost.CreateProfileDirectory([root]);
+            Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-8));
+            Directory.SetLastWriteTimeUtc(recent, DateTime.UtcNow.AddDays(-6));
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(old), Is.False);
+            Assert.That(Directory.Exists(recent), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Disposing_the_host_lets_the_worker_exit_cleanly_and_remove_its_profile()
     {
         CefTestEnvironment.RequireRenderer();
