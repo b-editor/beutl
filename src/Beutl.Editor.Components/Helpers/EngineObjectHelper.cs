@@ -1,5 +1,4 @@
-﻿using System.Reactive;
-using System.Reactive.Disposables;
+﻿using System.Reactive.Disposables;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
