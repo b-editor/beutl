@@ -24,7 +24,6 @@ internal enum HtmlClipKind
 /// <summary>A top-level timed clip of a composition, as its markup gives it.</summary>
 /// <param name="Id">The <c>id</c> attribute, which is what the clip is known by.</param>
 /// <param name="Order">The place of the clip among the clips, which decides ties of paint order.</param>
-/// <param name="StartText">The text of <c>data-start</c>, or null when there is none.</param>
 /// <param name="ReferenceId">The clip that a relative <c>data-start</c> follows, or null for an absolute one.</param>
 /// <param name="ReferenceOffset">The seconds that a relative <c>data-start</c> adds to the end of that clip.</param>
 /// <param name="Start">The start in seconds with the references resolved; zero when they could not be.</param>
@@ -45,7 +44,6 @@ internal sealed record HtmlClipInfo(
     string Id,
     HtmlClipKind Kind,
     int Order,
-    string? StartText,
     string? ReferenceId,
     double ReferenceOffset,
     double Start,
@@ -61,6 +59,16 @@ internal sealed record HtmlClipInfo(
     bool HasAudio)
 {
     public double End => Start + (Duration ?? 0);
+}
+
+// What a media clip plays where its markup does not say, or says a speed that is none.
+internal static class HtmlMediaDefaults
+{
+    public static double Start(double? mediaStart) => mediaStart ?? 0;
+
+    public static double Rate(double? playbackRate) => playbackRate is > 0 ? playbackRate.Value : 1;
+
+    public static double Volume(double? volume) => volume ?? 1;
 }
 
 /// <summary>A composition as the text of its HTML file gives it: its size and length, and its top-level timed clips.</summary>
@@ -322,7 +330,7 @@ internal static partial class HtmlCompositionReader
             : null;
         bool hasStart = TryParseStart(startText, out string? referenceId, out double startValue);
         return new Draft(
-            id, kind, order, startText, hasStart, referenceId, startValue, duration, declaredDuration is not null, track,
+            id, kind, order, hasStart, referenceId, startValue, duration, declaredDuration is not null, track,
             styles.GetZIndex(element), source, mediaStart, rate, volume, hasAudio);
     }
 
@@ -336,7 +344,7 @@ internal static partial class HtmlCompositionReader
         {
             double? start = starts[draft.Id];
             clips.Add(new HtmlClipInfo(
-                draft.Id, draft.Kind, draft.Order, draft.StartText, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
+                draft.Id, draft.Kind, draft.Order, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
                 start ?? 0, start is not null, draft.Duration, draft.DurationDeclared, draft.TrackIndex, draft.ZIndex, draft.Source,
                 draft.MediaStart, draft.PlaybackRate, draft.Volume, draft.HasAudio));
         }
@@ -430,7 +438,6 @@ internal static partial class HtmlCompositionReader
         string Id,
         HtmlClipKind Kind,
         int Order,
-        string? StartText,
         bool HasStart,
         string? ReferenceId,
         double Value,

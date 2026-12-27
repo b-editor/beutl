@@ -492,7 +492,7 @@ internal sealed partial class HtmlCompositionSync
             };
             void Changed(string? changed)
             {
-                if (changed is not null && string.Equals(changed, name, PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+                if (PathComparer.Equals(changed, name))
                 {
                     ScheduleReload(path);
                 }

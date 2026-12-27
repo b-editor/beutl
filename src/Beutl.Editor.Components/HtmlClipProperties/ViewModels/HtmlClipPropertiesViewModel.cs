@@ -206,12 +206,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
         {
-            if (targetClip.Source.Value is not { HasUri: true, Uri.IsFile: true } source)
+            if (LocalPathOf(targetClip) is not { } path)
             {
                 continue;
             }
 
-            string path = source.Uri.LocalPath;
             if (!readByPath.TryGetValue(path, out PageVariables? loaded))
             {
                 long stamp = TryGetFileStamp(path);
@@ -499,9 +498,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void RefreshSourceState(bool forceReadDeclarations)
     {
-        string? path = Clip.Source.Value is { HasUri: true, Uri.IsFile: true } source
-            ? source.Uri.LocalPath
-            : null;
+        string? path = LocalPathOf(Clip);
         LocalFilePath.Value = path;
 
         if (path is null)
@@ -834,9 +831,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         foreach (HtmlClip target in session.FindTargets(Clip))
         {
             HtmlVariableUsage usage = HtmlVariableUsage.None;
-            if (target.Source.Value is { HasUri: true, Uri.IsFile: true } source)
+            if (LocalPathOf(target) is { } path)
             {
-                string path = source.Uri.LocalPath;
                 if (!usages.TryGetValue(path, out HtmlVariableUsage? read))
                 {
                     usages.Add(path, read = GetPageForPath(path)?.Usage ?? HtmlVariableUsage.None);
@@ -851,16 +847,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         return clips;
     }
 
-    internal HtmlVariableDeclaration? FindMatchingDeclaration(HtmlVariable variable)
-    {
-        string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
+    internal HtmlVariableDeclaration? FindMatchingDeclaration(HtmlVariable variable) => _page.Find(variable);
 
-        return _page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
-            && HtmlClip.VariableTypeFor(decl) == variable.GetType()
-            ? decl
-            : null;
-    }
+    // As the source writes it, which is what the pages that were read are kept by.
+    private static string? LocalPathOf(HtmlClip clip)
+        => clip.Source.Value is { HasUri: true, Uri.IsFile: true } source ? source.Uri.LocalPath : null;
 
     private void WarmSelectedClipDeclarations()
     {
@@ -871,21 +862,17 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
         {
-            if (targetClip.Source.Value is { HasUri: true, Uri.IsFile: true } source
-                && GetPageForPath(source.Uri.LocalPath) is { } page)
+            if (LocalPathOf(targetClip) is { } path && GetPageForPath(path) is { } page)
             {
-                _activePagesByPath[source.Uri.LocalPath] = page;
+                _activePagesByPath[path] = page;
             }
         }
     }
 
     internal HtmlVariableDeclaration? FindDeclarationForClip(HtmlClip clip, HtmlVariable variable)
     {
-        string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
-        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
+        if (string.IsNullOrEmpty(variable.Name.Value) || LocalPathOf(clip) is not { } path) return null;
 
-        string path = source.Uri.LocalPath;
         PageVariables? page = GetPageForPath(path);
         if (page is not null)
         {
@@ -896,26 +883,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             _activePagesByPath.TryGetValue(path, out page);
         }
 
-        return page is not null
-            && page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
-            && HtmlClip.VariableTypeFor(decl) == variable.GetType()
-            ? decl
-            : null;
+        return page?.Find(variable);
     }
 
     internal static HtmlVariableDeclaration? FindDeclarationFor(HtmlClip clip, HtmlVariable variable)
-    {
-        string name = variable.Name.Value;
-        if (string.IsNullOrEmpty(name)) return null;
-        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
-
-        PageVariables? page = GetPageForPath(source.Uri.LocalPath);
-        return page is not null
-            && page.Declarations.TryGetValue(name, out HtmlVariableDeclaration? decl)
-            && HtmlClip.VariableTypeFor(decl) == variable.GetType()
-            ? decl
+        => !string.IsNullOrEmpty(variable.Name.Value) && LocalPathOf(clip) is { } path
+            ? GetPageForPath(path)?.Find(variable)
             : null;
-    }
 
     private bool IsDeclaredInAnyEditableClip(HtmlVariable variable)
     {
@@ -1050,5 +1024,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         IReadOnlyList<HtmlVariableDeclaration> List, Dictionary<string, HtmlVariableDeclaration> Declarations, HtmlVariableUsage Usage)
     {
         public static PageVariables Empty { get; } = new([], new(StringComparer.Ordinal), HtmlVariableUsage.None);
+
+        // The declaration of the variable's name, when it is of the variable's type.
+        public HtmlVariableDeclaration? Find(HtmlVariable variable)
+            => variable.Name.Value is { Length: > 0 } name
+                && Declarations.TryGetValue(name, out HtmlVariableDeclaration? declaration)
+                && HtmlClip.VariableTypeFor(declaration) == variable.GetType()
+                ? declaration
+                : null;
     }
 }

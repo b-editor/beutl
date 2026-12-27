@@ -85,8 +85,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     /// <summary>Whether to watch the folders of the files. A host that reads when it is asked to turns this off.</summary>
     public bool Watches { get; init; } = true;
 
-    private static StringComparer PathComparer
-        => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static StringComparer PathComparer => HtmlCompositionElements.PathComparer;
 
     /// <summary>The sync that follows <paramref name="scene"/>, or null when none does.</summary>
     public static HtmlCompositionSync? For(Scene scene)
@@ -146,6 +145,12 @@ internal sealed partial class HtmlCompositionSync : IDisposable
             }
         }
 
+        return Suppress();
+    }
+
+    // What is done to the elements while the result is held is not an edit to write to the files.
+    private IDisposable Suppress()
+    {
         Interlocked.Increment(ref _suppressed);
         return new Unsubscribe(() => Interlocked.Decrement(ref _suppressed));
     }

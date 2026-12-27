@@ -36,21 +36,7 @@ internal sealed class HtmlStyles
     /// <summary>The integer <c>z-index</c> the cascade gives the element, or null for <c>auto</c> and for none.</summary>
     public int? GetZIndex(HtmlElement element)
     {
-        Candidate? best = null;
-        foreach (Rule rule in _rules)
-        {
-            if (!rule.Matches(element))
-            {
-                continue;
-            }
-
-            var candidate = new Candidate(rule.Value, rule.Important, false, rule.Specificity, rule.Order);
-            if (best is null || candidate.Beats(best.Value))
-            {
-                best = candidate;
-            }
-        }
-
+        Candidate? best = FindBestRule(element);
         if (element.GetValue("style") is { } inline && TryReadZIndex(inline, out Declaration found))
         {
             var candidate = new Candidate(found.Value, found.Important, true, default, int.MaxValue);
@@ -64,7 +50,9 @@ internal sealed class HtmlStyles
     }
 
     /// <summary>Whether the <c>z-index</c> of the element comes from a rule that says <c>!important</c>, which a style attribute does not outweigh.</summary>
-    public bool IsZIndexImportantFromRule(HtmlElement element)
+    public bool IsZIndexImportantFromRule(HtmlElement element) => FindBestRule(element) is { Important: true };
+
+    private Candidate? FindBestRule(HtmlElement element)
     {
         Candidate? best = null;
         foreach (Rule rule in _rules)
@@ -81,7 +69,7 @@ internal sealed class HtmlStyles
             }
         }
 
-        return best is { Important: true };
+        return best;
     }
 
     /// <summary>What tells whether an element matches the selector, or null for a selector with a part that is not read.</summary>

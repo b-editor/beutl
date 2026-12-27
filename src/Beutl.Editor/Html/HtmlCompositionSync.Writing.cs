@@ -230,15 +230,19 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+        HtmlCompositionPlan plan = string.Equals(written.Text, written.TextBefore, StringComparison.Ordinal)
+            ? written.Plan
+            : HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
         UpdateRaw(placement, plan, written.Dirty);
         UpdateZIndexes(placement, written.Plan.Composition, plan.Composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
-            // have not been brought to the file yet, more than that can be new to them, and this is a step.
+            // have not been brought to the file yet, more than that can be new to them, and this is a step. The host can do more as it makes one, so
+            // the text is planned again there.
+            bool isStep = placement.LastText is null || placement.ReadAnyway;
             ReconcileText(placement, written.Text,
-                historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null, beforeWrite: written.Plan);
+                historyName: isStep ? ReloadName : null, beforeWrite: written.Plan, textPlan: isStep ? null : plan);
         }
         else
         {
@@ -282,31 +286,24 @@ internal sealed partial class HtmlCompositionSync
         // source of the copy. A later change that cannot be written (keyframes or an expression take the variable over) does not take
         // the place of one that can.
         var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
+        var defaults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (DirtyVariable edited in variables)
         {
-            if (following.Contains(edited.Owner) && IsWritable(edited.Variable) && !IsOfAnotherType(edited.Variable, plan.Variables))
+            if (following.Contains(edited.Owner)
+                && TryGetJson(edited.Variable, out JsonElement value)
+                && !IsOfAnotherType(edited.Variable, plan.Variables))
             {
-                last[edited.Variable.Name.Value] = edited.Variable;
+                string name = edited.Variable.Name.Value;
+                last[name] = edited.Variable;
+                defaults[name] = value;
             }
         }
 
-        if (last.Count > 0)
+        if (defaults.Count > 0)
         {
-            var defaults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach ((string name, HtmlVariable variable) in last)
-            {
-                if (TryGetJson(variable, out JsonElement value))
-                {
-                    defaults[name] = value;
-                }
-            }
-
-            if (defaults.Count > 0)
-            {
-                HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
-                result = withDefaults.Text;
-                problems.AddRange(withDefaults.Problems);
-            }
+            HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
+            result = withDefaults.Text;
+            problems.AddRange(withDefaults.Problems);
         }
 
         foreach (string id in putBack)
@@ -413,8 +410,8 @@ internal sealed partial class HtmlCompositionSync
     {
         SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
-        double fileStart = clip.MediaStart ?? 0;
-        double fileRate = clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1;
+        double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
+        double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
         double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
         double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
@@ -455,9 +452,8 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
-        Interlocked.Increment(ref _suppressed);
-        using IDisposable unrecorded = HistoryReplay.Enter();
-        try
+        using (HistoryReplay.Enter())
+        using (Suppress())
         {
             foreach (MediaFollow follow in follows)
             {
@@ -466,20 +462,14 @@ internal sealed partial class HtmlCompositionSync
                     switch (obj)
                     {
                         case SourceVideo video:
-                            SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
-                            SetIfDifferent(video.Speed, (float)(follow.PlaybackRate * 100));
+                            SetMediaTiming(video.OffsetPosition, video.Speed, follow.MediaStart, follow.PlaybackRate);
                             break;
                         case Sound sound:
-                            SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
-                            SetIfDifferent(sound.Speed, (float)(follow.PlaybackRate * 100));
+                            SetMediaTiming(sound.OffsetPosition, sound.Speed, follow.MediaStart, follow.PlaybackRate);
                             break;
                     }
                 }
             }
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _suppressed);
         }
     }
 
@@ -708,9 +698,7 @@ internal sealed partial class HtmlCompositionSync
 
     // ---------------------------------------------------------------- variables
 
-    // Whether the variable has one value to give the file as its default.
-    private static bool IsWritable(HtmlVariable variable) => TryGetJson(variable, out _);
-
+    // Whether the variable has one value to give the file as its default, and that value.
     private static bool TryGetJson(HtmlVariable variable, out JsonElement value)
     {
         value = default;
@@ -726,7 +714,7 @@ internal sealed partial class HtmlCompositionSync
                 value = JsonSerializer.SerializeToElement(text.Value);
                 return true;
             case HtmlColorVariable { Value: var color } when IsPlain(color):
-                value = JsonSerializer.SerializeToElement(ToCssHex(color.Value));
+                value = JsonSerializer.SerializeToElement(HtmlColorVariable.ToCssHex(color.Value));
                 return true;
             default:
                 // A value that is animated or taken from an expression has no one value to give the default.
@@ -742,17 +730,11 @@ internal sealed partial class HtmlCompositionSync
     private static bool IsPlain<T>(IExpressionProperty<T> property)
         => !property.HasExpression && property.GetKeyFrameAnimation() is null;
 
-    private static string ToCssHex(Color color)
-        => color.A == 255
-            ? $"#{color.R:x2}{color.G:x2}{color.B:x2}"
-            : $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}";
-
     // What is set on one clip of the placement is set on the others, which show the same page.
     private void CopyVariables(List<HtmlCompositionElements.TiedElement> tied, IEnumerable<HtmlVariable> changed)
     {
-        Interlocked.Increment(ref _suppressed);
-        using IDisposable unrecorded = HistoryReplay.Enter();
-        try
+        using (HistoryReplay.Enter())
+        using (Suppress())
         {
             foreach (HtmlVariable source in changed)
             {
@@ -768,10 +750,6 @@ internal sealed partial class HtmlCompositionSync
                     }
                 }
             }
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _suppressed);
         }
     }
 

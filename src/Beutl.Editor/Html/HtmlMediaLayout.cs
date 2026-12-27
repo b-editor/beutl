@@ -17,12 +17,6 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     // What a position or a size can differ by before it is a different layout: a hundredth of a pixel, and of a percent.
     private const double Tolerance = 0.01;
 
-    /// <summary>Whether the picture is where it would be with no transform, no scaling and nothing else done to it.</summary>
-    public bool IsDefault => Opacity >= 1 - Tolerance / 100
-                             && Math.Abs(M11 - 1) < Tolerance / 100 && Math.Abs(M22 - 1) < Tolerance / 100
-                             && Math.Abs(M12) < Tolerance / 100 && Math.Abs(M21) < Tolerance / 100
-                             && Math.Abs(M31) < Tolerance && Math.Abs(M32) < Tolerance;
-
     /// <summary>Puts the opacity and the transform on a drawable that draws the picture at the size it has.</summary>
     public void ApplyTo(Drawable drawable)
     {

@@ -10,8 +10,6 @@ internal sealed class HtmlAttribute
 
     public required int NameStart { get; init; }
 
-    public required int NameEnd { get; init; }
-
     /// <summary>
     /// Where the text of the value starts, inside its quotes when it has them; -1 when the attribute has no <c>=</c>.
     /// </summary>
@@ -144,9 +142,6 @@ internal sealed class HtmlDocument
 
     /// <summary>Every element in the order its start tag appears.</summary>
     public IReadOnlyList<HtmlElement> Elements => _elements;
-
-    /// <summary>The elements that no other element holds.</summary>
-    public List<HtmlElement> Roots { get; } = [];
 
     public static HtmlDocument Parse(string text)
     {
@@ -327,14 +322,7 @@ internal sealed class HtmlDocument
         element.StartTagEnd = p;
         element.End = p;
         _elements.Add(element);
-        if (parent is null)
-        {
-            Roots.Add(element);
-        }
-        else
-        {
-            parent.Children.Add(element);
-        }
+        parent?.Children.Add(element);
 
         bool foreign = name is "svg" or "math" || IsInForeignContent(parent);
         if (s_voidElements.Contains(name) || (selfClosed && foreign))
@@ -426,7 +414,7 @@ internal sealed class HtmlDocument
 
         if (afterName >= n || text[afterName] != '=')
         {
-            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, NameEnd = nameEnd, End = nameEnd });
+            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, End = nameEnd });
             return nameEnd;
         }
 
@@ -438,7 +426,7 @@ internal sealed class HtmlDocument
 
         if (p >= n)
         {
-            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, NameEnd = nameEnd, ValueStart = n, ValueEnd = n, End = n });
+            element.Attributes.Add(new HtmlAttribute { Name = name, NameStart = start, ValueStart = n, ValueEnd = n, End = n });
             return n;
         }
 
@@ -453,7 +441,6 @@ internal sealed class HtmlDocument
             {
                 Name = name,
                 NameStart = start,
-                NameEnd = nameEnd,
                 ValueStart = valueStart,
                 ValueEnd = valueEnd,
                 Quote = quote,
@@ -472,7 +459,6 @@ internal sealed class HtmlDocument
         {
             Name = name,
             NameStart = start,
-            NameEnd = nameEnd,
             ValueStart = unquotedStart,
             ValueEnd = p,
             End = p,
