@@ -128,12 +128,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             case PropertyEditorSurface.Field:
                 control = FitField(context, control);
                 break;
-            case PropertyEditorSurface.Panel when context is PropertyEditorViewModel { LinkedFrom: null } expressionModel
-                && expressionModel.EngineProperties is { Count: > 0 } engineProperties
-                && engineProperties.All(property => property is IExpressionProperty { IsReference: false })
-                && control.GetLogicalDescendants().OfType<PropertyEditorMenu>().Any():
-                control = new PropertyLinkRow(
-                    control, expressionModel, expressionModel.GetService<IPropertyLinkSelection>());
+            case PropertyEditorSurface.Panel when control.GetLogicalDescendants().OfType<PropertyEditorMenu>().Any():
+                control = FollowLinks(context, control, surface);
                 break;
             case PropertyEditorSurface.Node:
                 control.Margin -= new Thickness(control is PropertyEditor ? 4 : 8, 0);
@@ -165,10 +161,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         if (context is not PropertyEditorViewModel { LinkedFrom: null } viewModel) return editor;
 
         IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
-        IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
         return linkSelection is not null && editor is PropertyEditor
-            || engineProperties.Count > 0
-            && engineProperties.All(property => property is IExpressionProperty { IsReference: false })
+            || PropertyLinkRow.CanFollowLinks(viewModel.EngineProperties)
                 ? new PropertyLinkRow(editor, viewModel, linkSelection, surface)
                 : editor;
     }

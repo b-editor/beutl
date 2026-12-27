@@ -1,7 +1,5 @@
 ﻿using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
-using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
@@ -25,51 +23,17 @@ public partial class GraphEditorView
             spring => new KeyFrameSpringValues(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity));
         var first = originals[springs[0]];
         var flyout = new KeyFrameSpringFlyout(first);
-        EditSession? session = null;
-        bool opening = false;
-        bool finished = false;
         var initialValues = flyout.Values;
-        var subscriptions = new CompositeDisposable();
         SpringFlyout = flyout;
-        flyout.ValuesChanged += (_, values) =>
-        {
-            if (finished) return;
-            if (DataContext != model || model.SelectedView.Value != channel) { flyout.Hide(); return; }
-            if (session is null)
+        ShowEditFlyout(
+            flyout, SpringButton, model, channel,
+            isUnedited: values => springs.Length == 1 && values == initialValues,
+            Apply, Restore,
+            isChanged: () => originals.Any(pair => Snapshot(pair.Key) != pair.Value),
+            closed: () =>
             {
-                opening = true;
-                try
-                {
-                    model.HistoryManager.FlushPendingMutations();
-                    // Edits the flush ran may have closed the flyout or changed the graph under it.
-                    if (!finished && DataContext == model && model.SelectedView.Value == channel
-                        && !model.HistoryManager.IsEditing)
-                        session = model.HistoryManager.BeginEdit(CommandNames.EditKeyFrame);
-                }
-                finally { opening = false; }
-                if (finished)
-                {
-                    // Nothing would end a session opened after the flyout closed.
-                    session?.Cancel();
-                    session = null;
-                    return;
-                }
-                // Another gesture holds history, or the graph changed, so this one cannot preview.
-                if (session is null) { flyout.Hide(); return; }
-            }
-            InvalidateGraphPreview(model);
-            using (session.Enter())
-            {
-                if (springs.Length == 1 && values == initialValues) Restore();
-                else Apply(values);
-            }
-            model.RefreshVerticalRange();
-            UpdateSelectionAdorner();
-        };
-        flyout.Closed += (_, _) => Finish();
-        HideOnGraphChange(flyout, model, channel, includeEdits: false, ownMutation: () => opening).DisposeWith(subscriptions);
-        try { flyout.ShowAt(SpringButton); }
-        catch { Finish(); throw; }
+                if (SpringFlyout == flyout) SpringFlyout = null;
+            });
 
         void Apply(KeyFrameSpringValues values)
         {
@@ -96,39 +60,5 @@ public partial class GraphEditorView
 
         static KeyFrameSpringValues Snapshot(SpringEasing spring)
             => new(spring.Mass, spring.Stiffness, spring.Damping, spring.InitialVelocity);
-
-        void Finish()
-        {
-            if (finished) return;
-            finished = true;
-            subscriptions.Dispose();
-            try
-            {
-                if (session is { IsOpen: true })
-                {
-                    // Disposing cancels the session unless a confirmed change completed it.
-                    using (session)
-                    {
-                        InvalidateGraphPreview(model);
-                        bool changed = originals.Any(pair => Snapshot(pair.Key) != pair.Value);
-                        if (changed && flyout.IsConfirmed && DataContext == model && model.SelectedView.Value == channel)
-                        {
-                            using (session.Enter()) Apply(flyout.Values);
-                            session.Complete();
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                if (SpringFlyout == flyout) SpringFlyout = null;
-                if (DataContext == model)
-                {
-                    model.RefreshVerticalRange();
-                    UpdateSelectionAdorner();
-                    if (flyout.IsConfirmed) Focus();
-                }
-            }
-        }
     }
 }

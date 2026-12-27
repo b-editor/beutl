@@ -192,16 +192,21 @@ public abstract class AnalysisTabView : UserControl
         return $"{centiseconds / 360000:00}:{centiseconds / 6000 % 60:00}:{centiseconds / 100 % 60:00}.{centiseconds % 100:00}";
     }
 
-    protected void OnPreviewScrollChangedCore(RangeBaseValueChangedEventArgs e)
+    // The XAML of the derived views names these handlers.
+    protected void OnPreviewScrollChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
         if (!_updatingPreview) _analysis?.PanPreview(e.NewValue);
     }
 
-    protected void ZoomIn() => _analysis?.ZoomPreview(true);
-    protected void ZoomOut() => _analysis?.ZoomPreview(false);
-    protected void ResetZoom() => _analysis?.ResetPreview();
-    protected void RefreshAnalysis() => (DataContext as AnalysisTabViewModel)?.Refresh();
-    protected Task ApplyChangesAsync() => DataContext is AnalysisTabViewModel model ? model.ApplyAsync() : Task.CompletedTask;
+    protected void OnZoomInClick(object? sender, RoutedEventArgs e) => _analysis?.ZoomPreview(true);
+    protected void OnZoomOutClick(object? sender, RoutedEventArgs e) => _analysis?.ZoomPreview(false);
+    protected void OnResetZoomClick(object? sender, RoutedEventArgs e) => _analysis?.ResetPreview();
+    protected void OnRefreshClick(object? sender, RoutedEventArgs e) => (DataContext as AnalysisTabViewModel)?.Refresh();
+
+    protected async void OnApplyClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AnalysisTabViewModel model) await model.ApplyAsync();
+    }
 
     private void OnPreviewWheelChanged(object? sender, PointerWheelEventArgs e)
     {

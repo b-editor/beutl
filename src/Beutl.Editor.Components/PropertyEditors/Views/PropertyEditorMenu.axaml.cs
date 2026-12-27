@@ -142,6 +142,13 @@ public sealed partial class PropertyEditorMenu : UserControl
     // shows another property's editor.
     private static PropertyEditorViewModel RowEditor(PropertyEditorViewModel model) => model.LinkedFrom ?? model;
 
+    // RowEditor while its property can be edited, or null.
+    private PropertyEditorViewModel? EditableRow
+        => DataContext is PropertyEditorViewModel model
+           && RowEditor(model) is { IsDisposed: false, CanEditProperty.Value: true } row
+            ? row
+            : null;
+
     private IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel)
         => IsField ? ObserveFieldTip(viewModel) : ObserveRowTip(viewModel);
 
@@ -1168,14 +1175,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         // Opening the editor again would stack a second one over it; the open one keeps its edit.
         if (_expressionFlyout is { IsOpen: true }) return;
 
-        if (DataContext is PropertyEditorViewModel model)
-        {
-            PropertyEditorViewModel viewModel = RowEditor(model);
-            if (!viewModel.IsDisposed && viewModel.CanEditProperty.Value && SupportsTextExpression(viewModel))
-            {
-                ShowExpressionEditor(viewModel, viewModel.ExpressionError);
-            }
-        }
+        if (EditableRow is { } viewModel && SupportsTextExpression(viewModel))
+            ShowExpressionEditor(viewModel, viewModel.ExpressionError);
     }
 
     private void ShowExpressionEditor(PropertyEditorViewModel viewModel, string? initialError)
@@ -1224,9 +1225,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void LinkToAnotherProperty_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is not { IsDisposed: false, CanEditProperty.Value: true }
+        if (EditableRow is not { } viewModel
             || viewModel.GetService<IPropertyLinkSelection>() is not { } linkSelection)
         {
             return;
@@ -1246,33 +1245,14 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void LinkToSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not FARadioMenuFlyoutItem { Tag: SceneInput input }
-            || DataContext is not PropertyEditorViewModel model)
-        {
-            return;
-        }
-
-        PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is not { IsDisposed: false, CanEditProperty.Value: true }) return;
+        if (sender is not FARadioMenuFlyoutItem { Tag: SceneInput input } || EditableRow is not { } viewModel) return;
         if (ReferenceEquals(SceneInputOperations.FindFollowed(viewModel.EngineProperties), input)) return;
         viewModel.LinkToSceneInput(input);
     }
 
-    private void NewSceneInput_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
-            viewModel.LinkToNewSceneInput();
-    }
+    private void NewSceneInput_Click(object? sender, RoutedEventArgs e) => EditableRow?.LinkToNewSceneInput();
 
-    private void UnlinkSceneInput_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not PropertyEditorViewModel model) return;
-        PropertyEditorViewModel viewModel = RowEditor(model);
-        if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
-            viewModel.UnlinkFromSceneInput();
-    }
+    private void UnlinkSceneInput_Click(object? sender, RoutedEventArgs e) => EditableRow?.UnlinkFromSceneInput();
 
     // The commands of the input whose whole value the row edits. A row of a part of it, such as one of two separated
     // properties, has none, as the input's own row lies above it.
@@ -1306,10 +1286,13 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RenameSceneInput_Click(object? sender, RoutedEventArgs e)
     {
-        if (SceneInputCommands is not { } commands) return;
+        if (SceneInputCommands is { } commands) ShowRename(commands.Name, commands.Rename);
+    }
 
-        var flyout = new RenameFlyout { Text = commands.Name };
-        flyout.Confirmed += (_, text) => commands.Rename(text);
+    private void ShowRename(string name, Action<string?> rename)
+    {
+        var flyout = new RenameFlyout { Text = name };
+        flyout.Confirmed += (_, text) => rename(text);
         flyout.ShowAt(WindowAnchor);
     }
 
@@ -1341,11 +1324,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void RenameHtmlVariable_Click(object? sender, RoutedEventArgs e)
     {
-        if (HtmlVariableCommands is not { CanRename: true } commands) return;
-
-        var flyout = new RenameFlyout { Text = commands.Name };
-        flyout.Confirmed += (_, text) => commands.Rename(text);
-        flyout.ShowAt(WindowAnchor);
+        if (HtmlVariableCommands is { CanRename: true } commands) ShowRename(commands.Name, commands.Rename);
     }
 
     private void DeleteHtmlVariable_Click(object? sender, RoutedEventArgs e)
@@ -1354,29 +1333,16 @@ public sealed partial class PropertyEditorMenu : UserControl
             commands.Delete();
     }
 
-    private void RemoveExpression_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PropertyEditorViewModel model)
-        {
-            PropertyEditorViewModel viewModel = RowEditor(model);
-            if (viewModel is { IsDisposed: false, CanEditProperty.Value: true })
-                viewModel.RemoveExpression();
-        }
-    }
+    private void RemoveExpression_Click(object? sender, RoutedEventArgs e) => EditableRow?.RemoveExpression();
 
     private async void CopyPropertyPath_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PropertyEditorViewModel model
-            && RowEditor(model) is { IsDisposed: false } viewModel
-            && PropertyToCopy(sender, viewModel).GetEngineProperty() is { } engineProperty
-            && engineProperty.GetOwnerObject() is { } engineObject
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-        {
-            await clipboard.SetTextAsync(PropertyPaths.Path(engineObject, engineProperty));
-        }
-    }
+        => await CopyAsync(sender, PropertyPaths.Path);
 
     private async void CopyGetPropertyCode_Click(object? sender, RoutedEventArgs e)
+        => await CopyAsync(sender, PropertyPaths.GetPropertyCode);
+
+    // Also from a row that cannot be edited.
+    private async Task CopyAsync(object? sender, Func<CoreObject, IProperty, string> describe)
     {
         if (DataContext is PropertyEditorViewModel model
             && RowEditor(model) is { IsDisposed: false } viewModel
@@ -1384,7 +1350,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             && engineProperty.GetOwnerObject() is { } engineObject
             && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(PropertyPaths.GetPropertyCode(engineObject, engineProperty));
+            await clipboard.SetTextAsync(describe(engineObject, engineProperty));
         }
     }
 

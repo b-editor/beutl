@@ -1,4 +1,5 @@
-﻿using Beutl.Animation;
+﻿using Avalonia.Controls;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -40,12 +41,45 @@ public partial class GraphEditorView
                 originals.TryAdd(next, next.Easing.Value);
             }
         }
+        var initialValues = flyout.Values;
+        VelocityFlyout = flyout;
+        ShowEditFlyout(
+            flyout, VelocityButton, model, channel,
+            isUnedited: values => values == initialValues,
+            Apply, Restore,
+            isChanged: () => originals.Any(pair => !SameEasing(pair.Value, pair.Key.Easing.Value)),
+            closed: () =>
+            {
+                if (VelocityFlyout == flyout) VelocityFlyout = null;
+            });
+
+        void Apply(KeyFrameVelocityValues values)
+        {
+            foreach (var key in selection)
+            {
+                int current = channel.KeyFrames.IndexOf(key);
+                if (current < 0) continue;
+                if (current > 0) SetVelocity(key, true, values.IncomingSpeed, values.IncomingInfluence, replaceEasing: true);
+                if (current + 1 < channel.KeyFrames.Count)
+                    SetVelocity(channel.KeyFrames[current + 1], false, values.OutgoingSpeed, values.OutgoingInfluence, replaceEasing: true);
+            }
+        }
+
+        void Restore()
+        {
+            foreach (var (key, easing) in originals) key.Easing.Value = easing;
+        }
+    }
+
+    // Previews the flyout's values in one edit session, which closing it cancels unless it confirms a change.
+    private void ShowEditFlyout<TValues>(
+        KeyFrameEditFlyout<TValues> flyout, Control button, GraphEditorViewModel model, GraphEditorViewViewModel channel,
+        Func<TValues, bool> isUnedited, Action<TValues> apply, Action restore, Func<bool> isChanged, Action closed)
+    {
         EditSession? session = null;
         bool opening = false;
         bool finished = false;
-        var initialValues = flyout.Values;
         var subscriptions = new CompositeDisposable();
-        VelocityFlyout = flyout;
         flyout.ValuesChanged += (_, values) =>
         {
             if (finished) return;
@@ -75,33 +109,16 @@ public partial class GraphEditorView
             InvalidateGraphPreview(model);
             using (session.Enter())
             {
-                if (values == initialValues) Restore();
-                else Apply(values);
+                if (isUnedited(values)) restore();
+                else apply(values);
             }
             model.RefreshVerticalRange();
             UpdateSelectionAdorner();
         };
         flyout.Closed += (_, _) => Finish();
         HideOnGraphChange(flyout, model, channel, includeEdits: false, ownMutation: () => opening).DisposeWith(subscriptions);
-        try { flyout.ShowAt(VelocityButton); }
+        try { flyout.ShowAt(button); }
         catch { Finish(); throw; }
-
-        void Apply(KeyFrameVelocityValues values)
-        {
-            foreach (var key in selection)
-            {
-                int current = channel.KeyFrames.IndexOf(key);
-                if (current < 0) continue;
-                if (current > 0) SetVelocity(key, true, values.IncomingSpeed, values.IncomingInfluence, replaceEasing: true);
-                if (current + 1 < channel.KeyFrames.Count)
-                    SetVelocity(channel.KeyFrames[current + 1], false, values.OutgoingSpeed, values.OutgoingInfluence, replaceEasing: true);
-            }
-        }
-
-        void Restore()
-        {
-            foreach (var (key, easing) in originals) key.Easing.Value = easing;
-        }
 
         void Finish()
         {
@@ -116,10 +133,9 @@ public partial class GraphEditorView
                     using (session)
                     {
                         InvalidateGraphPreview(model);
-                        bool changed = originals.Any(pair => !SameEasing(pair.Value, pair.Key.Easing.Value));
-                        if (changed && flyout.IsConfirmed && DataContext == model && model.SelectedView.Value == channel)
+                        if (isChanged() && flyout.IsConfirmed && DataContext == model && model.SelectedView.Value == channel)
                         {
-                            using (session.Enter()) Apply(flyout.Values);
+                            using (session.Enter()) apply(flyout.Values);
                             session.Complete();
                         }
                     }
@@ -127,7 +143,7 @@ public partial class GraphEditorView
             }
             finally
             {
-                if (VelocityFlyout == flyout) VelocityFlyout = null;
+                closed();
                 if (DataContext == model)
                 {
                     model.RefreshVerticalRange();

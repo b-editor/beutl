@@ -1,7 +1,5 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Components.AnalysisTab.Views;
 using Beutl.Editor.Components.Helpers;
@@ -32,11 +30,4 @@ public partial class CutDetectionTabView : AnalysisTabView
         Preview.SetData(model.Frames, model.ClipRange, model.PreviewRange, model.Candidates,
             (double)(model.Threshold.Value ?? 0.3m));
     }
-
-    private void OnPreviewScrollChanged(object? sender, RangeBaseValueChangedEventArgs e) => OnPreviewScrollChangedCore(e);
-    private void OnZoomInClick(object? sender, RoutedEventArgs e) => ZoomIn();
-    private void OnZoomOutClick(object? sender, RoutedEventArgs e) => ZoomOut();
-    private void OnResetZoomClick(object? sender, RoutedEventArgs e) => ResetZoom();
-    private void OnRefreshClick(object? sender, RoutedEventArgs e) => RefreshAnalysis();
-    private async void OnApplyClick(object? sender, RoutedEventArgs e) => await ApplyChangesAsync();
 }
