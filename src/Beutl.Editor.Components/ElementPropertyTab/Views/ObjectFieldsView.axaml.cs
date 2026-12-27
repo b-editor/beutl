@@ -4,7 +4,7 @@ using Beutl.Editor.Components.Views;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 
-// The sections that the element panel shows of one object.
+// The sections that a property panel shows of one object.
 public sealed partial class ObjectFieldsView : UserControl
 {
     private FallbackObjectView? _fallback;

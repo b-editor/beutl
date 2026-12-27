@@ -88,7 +88,30 @@
                                       ItemsSource="{Binding Items}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="viewModel:EngineObjectPropertyViewModel">
-                                    <local:ObjectFieldsView DataContext="{Binding Fields}" />
+                                    <StackPanel IsVisible="{Binding IsInPanel.Value}">
+                                        <!--  The objects of an element are told apart once there are several. Each can be turned off alone.  -->
+                                        <Border Padding="8,0"
+                                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                Classes="objectHeading"
+                                                Classes.first="{Binding IsFirstInPanel.Value}"
+                                                IsVisible="{Binding HasSiblings.Value}">
+                                            <Grid Height="32">
+                                                <TextBlock Margin="0,0,38,0"
+                                                           VerticalAlignment="Center"
+                                                           Text="{Binding DisplayName}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <ToggleButton Margin="0,0,6,0"
+                                                              Padding="0"
+                                                              HorizontalAlignment="Right"
+                                                              Classes="size-24x24"
+                                                              FontSize="16"
+                                                              IsChecked="{Binding IsEnabled.Value}"
+                                                              IsEnabled="{Binding CanToggleEnabled.Value}"
+                                                              Theme="{StaticResource VisibilityToggleButtonStyle}" />
+                                            </Grid>
+                                        </Border>
+                                        <local:ObjectFieldsView DataContext="{Binding Fields}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

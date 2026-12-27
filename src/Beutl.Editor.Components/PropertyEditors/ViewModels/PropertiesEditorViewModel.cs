@@ -21,14 +21,7 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
         _extensionProvider = extensionProvider;
         Surface = surface;
         Target = obj;
-        if (obj is EngineObject engineObject)
-        {
-            InitializeEngineObject(engineObject);
-        }
-        else
-        {
-            InitializeCoreObject(obj);
-        }
+        AddContexts(CreateAdapters(obj));
     }
 
     public PropertiesEditorViewModel(EngineObject obj, ExtensionProvider extensionProvider, Func<IProperty, bool> predicate)
@@ -42,7 +35,7 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
         _extensionProvider = extensionProvider;
         Surface = surface;
         Target = obj;
-        InitializeEngineObject(obj, predicate);
+        AddContexts([.. obj.GetDisplayProperties().Where(predicate).Select(property => PropertyAdapterFactory.CreateAdapter(property, obj))]);
     }
 
     public ICoreObject Target { get; }
@@ -76,32 +69,18 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
         NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
     }
 
-    private void InitializeEngineObject(EngineObject obj, Func<IProperty, bool>? predicate = null)
+    // Those of the properties that an editor of obj shows. An object without panels shows each property it registers, then Id
+    // and Name.
+    internal static List<IPropertyAdapter> CreateAdapters(ICoreObject obj) => obj switch
     {
-        IReadOnlyList<IProperty> displayProps = obj.GetDisplayProperties();
-        var props = new List<IPropertyAdapter>(displayProps.Count);
-        foreach (IProperty x in displayProps)
-        {
-            if (predicate is null || predicate(x))
-            {
-                props.Add(PropertyAdapterFactory.CreateAdapter(x, obj));
-            }
-        }
-        AddContexts(props);
-    }
-
-    // An object without panels shows each property it registers, then Id and Name.
-    private void InitializeCoreObject(ICoreObject obj)
-    {
-        if (obj is not CoreObject coreObject)
-            return;
-
-        List<IPropertyAdapter> props = [.. coreObject.Properties.Where(p => !coreObject.IsOwnField(p)).Select(CreateAdapter)];
-        props.AddRange(coreObject.Properties.Where(coreObject.IsOwnField).Select(CreateAdapter));
-        AddContexts(props);
-
-        IPropertyAdapter CreateAdapter(IProperty property) => CoreObjectPropertyEditorBuilder.CreateAdapter(property, coreObject);
-    }
+        EngineObject engineObject => PropertyAdapterFactory.CreateAdapters(engineObject),
+        CoreObject coreObject =>
+        [
+            .. coreObject.Properties.OrderBy(coreObject.IsOwnField)
+                .Select(property => CoreObjectPropertyEditorBuilder.CreateAdapter(property, coreObject)),
+        ],
+        _ => [],
+    };
 
     private void AddContexts(List<IPropertyAdapter> props)
     {

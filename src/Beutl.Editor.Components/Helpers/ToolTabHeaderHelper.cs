@@ -1,4 +1,5 @@
-﻿using Beutl.ProjectSystem;
+﻿using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -27,6 +28,18 @@ internal static class ToolTabHeaderHelper
         return element is null
             ? Observable.ReturnThenNever(string.Empty)
             : element.Name.GetObservable().Select(n => ElementLabel(n, element));
+    }
+
+    // The object's own name, or that of what it is.
+    public static IObservable<string> ObserveObjectName(CoreObject? obj)
+    {
+        if (obj is null)
+            return Observable.ReturnThenNever(string.Empty);
+
+        string kind = obj is Element element
+            ? ElementKind.GetName(ElementKind.FindMainObject(element))
+            : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
+        return obj.Name.GetObservable().Select(name => ElementKind.GetLabel(name, kind));
     }
 
     // The object's own name, or the label of the element it belongs to.

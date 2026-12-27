@@ -1,9 +1,8 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
-using Beutl.Editor.Services;
-using Beutl.Extensibility;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics.Shapes;
-using Moq;
+using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
 
@@ -12,36 +11,25 @@ public class ObjectPropertyTabLifetimeTests
 {
     // Each editor listens to its object and to the clock, so one left behind goes on working for a closed tab.
     [AvaloniaTest]
-    public void Disposing_the_tab_disposes_the_editors_it_keeps_for_going_back()
+    public async Task Disposing_the_tab_disposes_the_editors_it_keeps_for_going_back()
     {
-        var created = new List<Mock<IPropertiesEditorViewModel>>();
-        var factory = new Mock<IPropertiesEditorFactory>();
-        factory.Setup(x => x.Create(It.IsAny<ICoreObject>())).Returns((ICoreObject target) =>
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("object-property-lifetime");
+        var tab = new ObjectPropertyTabViewModel(editor);
+        var editors = new List<PropertyEditorViewModel>();
+        for (int i = 0; i < 2; i++)
         {
-            var editor = new Mock<IPropertiesEditorViewModel>();
-            editor.SetupGet(x => x.Target).Returns(target);
-            editor.SetupGet(x => x.Properties).Returns([]);
-            created.Add(editor);
-            return editor.Object;
-        });
-        var context = TestShell.CreateEditorContextMock();
-        context.Setup(x => x.GetService(typeof(Beutl.Configuration.GlobalConfiguration))).Returns(TestShell.Configuration);
-        context.Setup(x => x.GetService(typeof(Beutl.Media.FontManager))).Returns(TestShell.FontManager);
-        context.Setup(x => x.GetService(typeof(Beutl.Media.Decoding.DecoderRegistry))).Returns(TestShell.Decoders);
-        context.Setup(x => x.GetService(typeof(Beutl.Services.INotificationService))).Returns(TestShell.Notifications);
-        context.Setup(x => x.GetService(typeof(IPropertiesEditorFactory))).Returns(factory.Object);
-        var tab = new ObjectPropertyTabViewModel(context.Object);
-        tab.NavigateCore(new RectShape(), false, null);
-        tab.NavigateCore(new RectShape(), false, null);
+            tab.NavigateCore(new RectShape(), false, null);
+            editors.AddRange(tab.ChildContext.Value!.Contexts.OfType<PropertyEditorViewModel>());
+        }
+
+        Assert.That(editors, Is.Not.Empty.And.All.Matches<PropertyEditorViewModel>(context => !context.IsDisposed));
 
         tab.Dispose();
 
         Assert.Multiple(() =>
         {
-            Assert.That(created, Has.Count.EqualTo(2));
             Assert.That(tab.ChildContext.Value, Is.Null);
-            foreach (Mock<IPropertiesEditorViewModel> editor in created)
-                editor.Verify(x => x.Dispose(), Times.Once);
+            Assert.That(editors, Has.All.Matches<PropertyEditorViewModel>(context => context.IsDisposed));
         });
     }
 }

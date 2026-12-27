@@ -9,12 +9,17 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
+using Beutl.Editor.Components.ObjectPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Serialization;
@@ -480,6 +485,40 @@ public sealed partial class ElementPanelTests
         {
             File.Delete(picture);
         }
+    }
+
+    // Also once the editor that opened the tab is gone, as when another element is selected.
+    [AvaloniaTest]
+    public async Task What_a_brush_draws_is_edited_in_a_tab_with_the_fields_of_an_element()
+    {
+        var ellipse = new EllipseShape();
+        using Panel_ panel = await Panel_.OpenAsync(() => Filled(new DrawableBrush { Drawable = { Value = ellipse } }));
+        new BrushWindow(panel).Click("editButton");
+        ObjectPropertyTabViewModel tab = panel.EditorContext.FindToolTab<ObjectPropertyTabViewModel>()!;
+        ObjectFieldsViewModel fields = tab.ChildContext.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(fields.Target, Is.SameAs(ellipse));
+            Assert.That(tab.Title.Value, Is.EqualTo(GraphicsStrings.EllipseShape));
+            Assert.That(fields.Sections.Select(section => section.Title), Is.EqualTo(panel.Sections.Select(section => section.Title)));
+            Assert.That(fields.Contexts.OfType<IServiceProvider>().Select(PropertiesEditorViewModel.SurfaceOf), Is.All.EqualTo(PropertyEditorSurface.Field));
+        });
+
+        panel.Tab.Element.Value = null;
+        var view = new ObjectPropertyTabView { DataContext = tab };
+        panel.Window.Content = view;
+        HeadlessTestHelpers.Render(4);
+        int steps = panel.History.UndoCount;
+        IPropertyEditorContext x = fields.Sections.OfType<PlacementSectionViewModel>().Single().Fields[0];
+        panel.Type(view.GetVisualDescendants().OfType<PropertyEditor>().First(field => field.DataContext == x), "40");
+        Assert.Multiple(() =>
+        {
+            Assert.That(((TransformGroup)ellipse.Transform.Value!).Children.OfType<TranslateTransform>().Single().X.Value, Is.EqualTo(40));
+            Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+
+        panel.History.Undo();
+        Assert.That(ellipse.Transform.Value, Is.Null.Or.InstanceOf<TransformGroup>().With.Property(nameof(TransformGroup.Children)).Empty);
     }
 
     // A photo covers its place, and of a shape nothing is cut off, also once one takes the place of the other.
