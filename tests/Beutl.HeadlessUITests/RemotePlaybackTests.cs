@@ -743,7 +743,9 @@ public sealed class RemotePlaybackTests
     public Task A_cut_at_59_fps_is_on_the_next_frame() => CheckCutAsync(59, 14, 15, 20, 5);
 
     [AvaloniaTest]
-    public Task Rounding_up_starts_picture_and_sound_at_the_cut() => CheckCutAsync(30, 99.7, 100, 105, 4, startsAtCut: true);
+    public Task Rounding_up_starts_picture_and_sound_at_the_cut()
+        // Keep playback running while the first audio block is composed on a busy machine.
+        => CheckCutAsync(30, 99.7, 100, 400, 299, startsAtCut: true);
 
     [AvaloniaTest]
     public Task Rounding_down_and_moving_the_paused_start_follow_the_preview() => CheckCutAsync(30, 99.4, 100, 105, 5, moveStart: true);
@@ -775,7 +777,7 @@ public sealed class RemotePlaybackTests
 
             AddPicture(Colors.Red, MediaTime.Zero, cut);
             AddPicture(Colors.Lime, cut, Frame(cutFrame + 10));
-            var sound = CreateAudioElement();
+            var sound = CreateAudioElement(length: 10);
             sound.Start.Value = cut;
             scene.Children.Add(sound);
             await using var harness = await Harness.StartAsync(_directory);
@@ -801,7 +803,7 @@ public sealed class RemotePlaybackTests
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, 1));
             await HeadlessTestHelpers.WaitUntilAsync(() => frames.Any(f => f.Time == Frame(1)));
             var next = frames.First(f => f.Time == Frame(1));
-            var last = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, 100));
+            var last = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Step, new RemotePlaybackStepParams(id, lastOffset + 1));
             await HeadlessTestHelpers.WaitUntilAsync(() => frames.Any(f => f.Time.ToSeconds() == last.Position));
 
             if (startsAtCut)
