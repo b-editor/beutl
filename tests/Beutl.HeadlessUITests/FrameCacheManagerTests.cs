@@ -42,6 +42,7 @@ public class FrameCacheManagerTests
         var manual = new FrameCacheOptions(FrameCacheScale.Manual);
 
         Assert.That(new FrameCacheOptions(FrameCacheScale.Original).GetSize(original), Is.EqualTo(original));
+        Assert.That(new FrameCacheOptions((FrameCacheScale)999).GetSize(original), Is.EqualTo(original));
         Assert.That(manual.GetSize(original), Is.EqualTo(original));
         Assert.That((manual with { Size = preview }).GetSize(original), Is.EqualTo(preview));
         Assert.That(new FrameCacheOptions(FrameCacheScale.Half).GetSize(original),
