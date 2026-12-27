@@ -320,13 +320,16 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             if (section._followed is not null) return new LinkedEditorServices(section.Transform, target);
             if (section.Transform.Mirror is not { } mirror) return new ChildVisitor(section.Transform);
 
-            return mirror.WithCounterparts(target, section._property, FindCounterpart) is { } own ? new FieldServices(section.Transform, own) : null;
+            return mirror.WithCounterparts(target, section._property, FindCounterpart) is { } own
+                ? new FieldServices(section.Transform, own)
+                : null;
         }
 
         private List<IPropertyEditorContext> CreateEditors(T target, IPropertyEditorContextVisitor services)
         {
             var editors = new List<IPropertyEditorContext>();
-            // Not only those for what is at the place of target in the other elements, which can be another transform.
+            // CoreObjectPropertyEditorBuilder leaves out what the transform at the same place in another element lacks. The
+            // fields edit the one that places that element, wherever it is.
             PropertyEditorResolver.CreateContexts(
                 [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
                 section._extensionProvider.GetExtensions<PropertyEditorExtension>(),

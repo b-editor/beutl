@@ -8,7 +8,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
-// What stands for one object of the copy in each element where its place does not tell. Neither the copy nor the element has to
+// What stands in each element for an object of the copy whose place does not tell it. Neither the copy nor the element has to
 // hold it yet, as one that joins them with the first edit.
 internal sealed record MultiElementCounterparts(CoreObject Object, Func<Element, CoreObject?> Find);
 
@@ -34,8 +34,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // Forgets what was found, after a change of what objects the copy or an element holds.
     public void Invalidate() => _found.Clear();
 
-    // The object of target at the place of obj, an object under the copy, or null when target holds none there. Of what given is
-    // about, and of what that holds, it is the one given tells instead.
+    // The object of target at the place of obj, an object under the copy, or null when target holds none there. For the object
+    // that given is about, and for what it holds, given tells instead.
     public CoreObject? Find(CoreObject obj, Element target, MultiElementCounterparts? given = null)
     {
         if (ReferenceEquals(obj, copy)) return target;
