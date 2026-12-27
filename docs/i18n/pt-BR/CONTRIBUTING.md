@@ -159,6 +159,9 @@ Arquivos XAML
 
 - O [guia da estrutura do projeto](../../development/project-structure.md) descreve
   as responsabilidades dos módulos e as fronteiras de dependência.
+- As [regras de design da interface](../../development/ui-design.md) e as
+  [convenções de texto da interface](../../development/ui-text-conventions.md) valem
+  para qualquer alteração na interface do usuário.
 - Os [guias de criação de extensões](../../extension-authoring/README.md) abordam
   renderização, abas de ferramentas, ferramentas MCP e migrações para alterações
   incompatíveis. Leia o guia correspondente antes de implementar ou atualizar uma extensão.

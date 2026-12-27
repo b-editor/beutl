@@ -102,5 +102,6 @@ XAML 파일
 ### 추가 문서
 
 - [프로젝트 구조 가이드](../../development/project-structure.md)에서는 각 모듈의 책임과 의존성 경계를 설명합니다.
+- 화면을 변경할 때는 [UI 디자인 규칙](../../development/ui-design.md)과 [UI 텍스트 규칙](../../development/ui-text-conventions.md)을 따라 주세요.
 - [확장 기능 작성 가이드](../../extension-authoring/README.md)에서는 렌더링, 도구 탭, MCP 도구, 호환성을 깨는 변경에 대한 마이그레이션을 다룹니다. 확장 기능을 구현하거나 업데이트하기 전에 해당하는 가이드를 읽어 주세요.
 - 스토어용 소재나 오브젝트 템플릿을 패키징하는 방법은 [데이터 패키지](../../data-packages.md)에서 설명합니다.

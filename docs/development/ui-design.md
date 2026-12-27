@@ -1,0 +1,129 @@
+# UI design rules
+
+These rules apply to every screen that Beutl draws: the editor, its windows and dialogs, the settings, and the package tools. They describe new views, and the part of an existing view that a change lays out anew. An existing view that differs is not a bug by itself, and no pull request has to bring it in line.
+
+Where rules meet, the first of these that has an answer counts:
+
+1. This document.
+2. The shared control or style that Beutl has for the job (see [Shared parts](#shared-parts)).
+3. [Fluent 2](https://fluent2.microsoft.design/), the design system behind FluentAvalonia.
+
+Values are given with the key or file that holds them. If the two differ, the code is right, and this document needs the update.
+
+## What a screen says
+
+- Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name.
+- Use the terms of video editing, such as **Linear**, **Ease Out**, and **Group**, and the word that Beutl's resources already have. Do not replace a term with a casual phrase. Headings are short and plain, such as **Details** or **Other**. Items on the timeline are elements, not clips. [UI text conventions](ui-text-conventions.md) covers menus.
+- Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
+- Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.
+- A text that is cut off shows in full in its tooltip.
+
+## Spacing
+
+New margins, paddings, and gaps take a step of Fluent 2's [spacing ramp](https://fluent2.microsoft.design/layout): 2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 36, 40, 48, 52, or 56 px. Prefer the multiples of 4. 2, 6, and 10 are for the room inside a control.
+
+These are fixed:
+
+| What | Value | Where it is set |
+| --- | --- | --- |
+| Contents of a tool tab, from its left and right edge | 8 px | `PropertySectionStyles.axaml`, or the tab itself |
+| Bar at the top of a tool tab | 38 px high, with a line below | `ToolTabBar` |
+| Field, and heading of a row that opens | 32 px high | `PropertyFieldHeight` |
+| Between two fields, beside and below each other | 8 px | `PropertyFieldsPanel` |
+| Popup with fields | 8 px on all sides | `PropertyFieldFlyoutPresenter` |
+| Popup with a list | 4 px on all sides | `CompactFlyoutPresenterTheme` |
+| Head of a popup, with its title, tabs, or close button | 40 px high | `DraggablePickerFlyoutPresenter` and the other presenters beside it |
+
+## Alignment
+
+Decide on a few vertical lines first. Put the start of every text, the end of every value, and the middle of every icon and color swatch on one of them. The fills are faint, so the eye follows texts and icons, and a miss of 2 px already shows.
+
+Panels with fields, such as the property panel and the scene settings, use these lines:
+
+| From the left edge of a field | px |
+| --- | --- |
+| A title that is not in a box | 0 |
+| The name in a field | 11 |
+| The middle of a grip | 13 |
+| The middle of an arrow, alone or after a grip | 15 or 31 |
+| The name after a grip or an arrow, or after both | 27 or 43 |
+
+| From the right edge of a field | px |
+| --- | --- |
+| The end of a value, or of one before an icon | 12.5 or 34.5 |
+| The middle of the last icon or swatch | 18, and 28 more for each one before it |
+
+These are not steps of the spacing ramp, because they line up shapes of different widths. The fields of a row inside another start 11 px further in, and their second column stays in its place.
+
+## Text
+
+| Size | For |
+| --- | --- |
+| 14 px (`ControlContentThemeFontSize`) | Names, values, buttons, menu items, and the title in the bar of a tab |
+| 12 px | Titles of sections, descriptions, and errors below a field |
+| 10 px | `StatusLabel` |
+| 16 px | The title of an `EmptyState` |
+| 20 px (`SubtitleTextBlockStyle`) and 28 px (`TitleTextBlockStyle`) | Titles of dialogs and pages |
+
+- Do not add sizes between these, such as 11, 13, or 15 px.
+- In the panels of the editor every text has the normal weight, titles too. A title stands out by its place, size, and color. Dialogs, pages, and Markdown keep the semibold titles of Fluent.
+- Values and headings take `TextFillColorPrimaryBrush`, names in fields `PropertyFieldNameForeground`, titles of sections and descriptions `TextFillColorSecondaryBrush`. `TextFillColorTertiaryBrush` is only for marks that one can do without, such as the letters above the numbers of a vector.
+- A number that changes while it is dragged or played has a fixed format and a fixed width. A layout follows the size of its tab, never the value.
+
+## Fills and lines
+
+- A field that holds a value has a faint fill and no border. Only the one whose text is being edited has an outline.
+- The heading of a row that opens, such as an effect, has a fill one step stronger, open or shut. What it opens lies on the bare panel below, at the same left edge, without a card around it.
+- Never put a filled box on another filled box.
+- A row that only names something is plain text. It has a fill while the pointer is over it or while it is selected.
+- Lines divide sections and nothing else: 1 px in `DividerStrokeColorDefaultBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
+- Corners take `ControlCornerRadius` (8 px), or `OverlayCornerRadius` (12 px) on popups and dialogs. Write a number only for a circle, for some corners of a box, or inside a stroke, with a comment.
+
+## Colors
+
+- Take every color from a key of the theme, with `DynamicResource`. A literal color is only for what lies on a picture or a video, which does not follow the theme.
+- `ControlFills.axaml` holds the fills: `PropertyFieldBackground` for fields, `PropertyHeadingBackground` for headings and buttons, `SwitchOffBackground` for what is switched off, and `SliderTrackBackground`. `ControlFillResources` gives them to FluentAvalonia's controls, so a plain `TextBox`, `ComboBox`, or `Button` has them already.
+- The accent color marks the focus, what is switched on, and the main action of a screen. The background of a selected row has no color.
+- Amber (`SystemFillColorCautionBrush`) marks a value that changes over time, and warnings. Green (`SystemFillColorSuccessBrush`) marks what succeeded, red (`SystemFillColorCriticalBrush`) what failed or destroys something.
+- High contrast has no fills: every box has a border there. The keys above take care of that, a literal color does not.
+
+## Shared parts
+
+| For | Use |
+| --- | --- |
+| Fields in one or two columns | `PropertyFieldsPanel` |
+| A number | `NumberSliderEditor` with the theme `NumberSliderFieldEditorTheme`, so that a drag anywhere on the field changes it |
+| Two to four numbers | `Vector2Editor`, `Vector3Editor`, or `Vector4Editor` with `EditorStyle="Field"` |
+| Text or a choice, in a view without a property editor | `PropertyFieldNamedTextBox`, `PropertyFieldComboBox`, or `PropertyFieldEditableComboBox` |
+| A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
+| Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
+| A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup |
+| A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
+| An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
+| A list or tab with nothing in it | `EmptyState` |
+| The state of something, in a word | `StatusLabel` |
+
+## Interaction
+
+- Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
+- A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
+- The settings of an effect, or of another item in a list, open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field.
+- A drag that changes a value by the movement of the pointer hides the pointer (`PointerLockHelper`). Before the drag, the pointer is the arrow, not the hand.
+- What has just been pressed or opened stays under the pointer.
+
+## Motion
+
+- `UiMotion.Fast` (83 ms) is for feedback and small fades, `UiMotion.Normal` (167 ms) for what appears, and `UiMotion.Slow` (250 ms) for what an expander opens. A change of height takes `MotionSpring`, as in `RevealHost`, `SmoothHeight`, and `SwapPanel`.
+- What a change displaces moves in the same frames and on the same curve (`ImplicitMotion`, `RevealHost`). Where that is not possible, the change shows at once: one part that glides while its neighbors jump looks worse than no motion.
+- With Reduce motion on (`UiMotion.IsReduced`), nothing travels or changes its size over time. What appears still fades in, in place.
+
+## Before a pull request
+
+Design every state, and look at each in a capture from a headless test (`tests/Beutl.HeadlessUITests`):
+
+- nothing there, loading, failed, disabled or locked, and several things selected;
+- a long name, a long number, and the language with the longest text;
+- the narrowest and the widest size, with every heading open;
+- the dark, light, and high contrast themes. The default is `BeutlDarkBorder.axaml`.
+
+`ElementPanelTests.Lines.cs` opens every heading of the property panel and lists the texts and icons that stand on none of its lines, and `ControlFillTests.cs` checks the fills. Extend them when you add an editor or a control.

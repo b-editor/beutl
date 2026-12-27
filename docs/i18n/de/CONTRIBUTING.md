@@ -168,6 +168,9 @@ XAML-Dateien
 
 - Die [Anleitung zur Projektstruktur](../../development/project-structure.md)
   beschreibt die Zuständigkeiten der Module und die Abhängigkeitsgrenzen.
+- Die [Gestaltungsregeln für die Oberfläche](../../development/ui-design.md) und die
+  [Textkonventionen der Oberfläche](../../development/ui-text-conventions.md) gelten
+  für jede Änderung an der Benutzeroberfläche.
 - Die [Anleitungen für Erweiterungsautoren](../../extension-authoring/README.md)
   behandeln Rendering, Werkzeug-Tabs, MCP-Werkzeuge und Migrationen bei
   inkompatiblen Änderungen. Lesen Sie die passende Anleitung, bevor Sie eine

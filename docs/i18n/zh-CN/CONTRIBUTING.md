@@ -102,5 +102,6 @@ XAML 文件
 ### 更多文档
 
 - [项目结构指南](../../development/project-structure.md)介绍了各模块的职责和依赖边界。
+- 修改界面时，请遵循[界面设计规则](../../development/ui-design.md)和[界面文本约定](../../development/ui-text-conventions.md)。
 - [扩展开发指南](../../extension-authoring/README.md)涵盖渲染、工具标签页、MCP 工具以及针对破坏性变更的迁移。在实现或更新扩展之前，请先阅读相应的指南。
 - 如何为商店打包素材或对象模板，请参阅[数据包](../../data-packages.md)。

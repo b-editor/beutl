@@ -168,6 +168,9 @@ Fichiers XAML
 
 - Le [guide de structure du projet](../../development/project-structure.md)
   décrit les responsabilités des modules et les limites de dépendances.
+- Les [règles de conception de l'interface](../../development/ui-design.md) et les
+  [conventions de texte de l'interface](../../development/ui-text-conventions.md)
+  s'appliquent à toute modification de l'interface utilisateur.
 - Les [guides pour les auteurs d'extensions](../../extension-authoring/README.md)
   couvrent le rendu, les onglets d'outils, les outils MCP et les migrations en
   cas de modifications incompatibles. Lisez le guide correspondant avant
