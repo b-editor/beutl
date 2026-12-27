@@ -724,6 +724,8 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         _schedule.IsEnabled = !_closed && HasScheduledMessages;
         Notify(nameof(QueuedMessages));
+        // A schedule begins or ends with the queue, which changes whether the project is at work; no tab's state changed.
+        _project.NotifyRunningChanged();
     }
 
     private void PublishState()

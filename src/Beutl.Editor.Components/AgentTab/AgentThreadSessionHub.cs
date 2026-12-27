@@ -21,7 +21,8 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     private readonly BehaviorSubject<int> _runningCount = new(0);
     private readonly Dictionary<string, AgentProjectThreadSessions> _projects = new(PathComparer);
 
-    // The leases keeping busy the session of each project whose threads work, by project path.
+    // The leases keeping busy the session of each project whose threads run, have background work, or have a message
+    // waiting for its time, by project path.
     private readonly Dictionary<string, IDisposable> _projectActivities = new(PathComparer);
 
     // The notices on usage limits that the user has closed, by AgentUsageNotice.Key. A limit is the same in every tab.
@@ -31,8 +32,9 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
     public IObservable<int> RunningCount => _runningCount.DistinctUntilChanged();
 
-    // Keeps the session of the project at a path busy until the returned lease is disposed, which happens once no
-    // thread of that project runs or has a command in the background any more. Null leaves sessions alone.
+    // Keeps the session of the project at a path busy until the returned lease is disposed, which happens once no thread
+    // of that project runs, has a command in the background, or has a message waiting for its time any more. Null leaves
+    // sessions alone.
     internal Func<string, IDisposable?>? BeginProjectActivity { get; set; }
 
     public AgentProjectThreadSessions ForProject(string projectPath)
@@ -130,7 +132,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 internal enum AgentThreadNotificationKind { Approval, Question, Completed, Failed }
 
 internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore drafts, CancellationToken lifetime,
-    IAgentNotificationSoundPlayer? soundPlayer, Action? onRunningChanged = null)
+    IAgentNotificationSoundPlayer? soundPlayer, Action onRunningChanged)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
@@ -151,7 +153,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public string ProjectPath => path;
     public CancellationToken Lifetime => lifetime;
     public int RunningCount => _controllers.Values.Count(controller => controller.IsRunning);
-    public bool HasWork => _controllers.Values.Any(controller => controller.IsRunning || controller.HasBackgroundWork);
+    public bool HasWork => _controllers.Values.Any(controller =>
+        controller.IsRunning || controller.HasBackgroundWork || controller.HasScheduledMessages);
     public event Action<Guid>? StateChanged;
     public event Action<Guid, AgentThreadMetadata?>? MetadataChanged;
     public event Action<Guid, DateTimeOffset?, DateTimeOffset?>? ActivityChanged;
@@ -244,9 +247,12 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             controller.ResolveQueuedEditors();
     }
 
+    // Lets the hub recompute whether the project is at work, without telling the tabs that a thread changed.
+    public void NotifyRunningChanged() => onRunningChanged();
+
     public void PublishState(Guid threadId)
     {
-        onRunningChanged?.Invoke();
+        NotifyRunningChanged();
         StateChanged?.Invoke(threadId);
     }
 
@@ -418,7 +424,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         if (_controllers.Remove(threadId, out var controller))
         {
             await controller.ShutdownAsync();
-            onRunningChanged?.Invoke();
+            NotifyRunningChanged();
         }
         _liveDrafts.Remove(AgentDraftStore.Key(threadId));
         MetadataChanged?.Invoke(threadId, null);
