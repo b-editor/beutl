@@ -4,6 +4,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
 using Beutl.Media.Encoding;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.ViewModels.Tools;
@@ -309,7 +310,7 @@ internal sealed partial class ExportPanelViewModel
             canExport = false;
         }
 
-        TimeRange range = ExportedRange;
+        TimeRange range = ExportRange.From(Scene, ExportedRange);
         IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
             Scene, range, controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
         double? bytes = EstimateBytes(controller);

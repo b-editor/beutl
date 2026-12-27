@@ -1,10 +1,13 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Audio;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
+using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
 
 namespace Beutl.HeadlessUITests;
@@ -90,6 +93,101 @@ public sealed class ExportPanelNoticesTests
         harness.Panel.RangeEnd.Value = 0.4;
         await harness.SettleAsync();
         Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((true, false)));
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_media_ending_on_the_rounded_up_start_frame_does_not_block_export()
+    {
+        var rate = new Rational(30);
+        MediaTime start = Frames(1.7, rate);
+        MediaTime duration = MediaTime.FromSeconds(5);
+        using ExportPanelHarness harness = await OpenSceneAtAsync("notice-missing-round-up", rate, start, duration);
+        await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone-before.mov")),
+            MediaTime.Zero, MediaTime.FromFrames(2, rate), layer: 1);
+        await harness.OpenPanelAsync();
+
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((true, false)));
+
+        await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone-at-start.mov")),
+            MediaTime.FromFrames(2, rate), MediaTime.FromFrames(2, rate), layer: 2);
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TimeSpan.FromSeconds(5));
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_media_ending_on_the_rounded_up_subrange_start_does_not_block_export()
+    {
+        var rate = new Rational(30);
+        MediaTime start = Frames(0.7, rate);
+        MediaTime duration = MediaTime.FromFrames(30, rate);
+        using ExportPanelHarness harness = await OpenSceneAtAsync("notice-missing-subrange-up", rate, start, duration);
+        await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone.mov")),
+            MediaTime.Zero, MediaTime.FromFrames(2, rate), layer: 1);
+        await harness.OpenPanelAsync();
+
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
+
+        harness.Panel.RangeStart.Value = 1.0 / 30.0;
+        await harness.SettleAsync();
+        Assert.That(harness.Panel.Draft.Value.Range.Value?.Start, Is.EqualTo(Frames(1.7, rate)));
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((true, false)));
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_media_on_the_rounded_down_start_frame_blocks_export()
+    {
+        var rate = new Rational(30);
+        MediaTime start = Frames(1.4, rate);
+        MediaTime duration = MediaTime.FromSeconds(5);
+        using ExportPanelHarness harness = await OpenSceneAtAsync("notice-missing-round-down", rate, start, duration);
+        await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone.mov")),
+            MediaTime.Zero, Frames(1.3, rate), layer: 1);
+        await harness.OpenPanelAsync();
+
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_audio_follows_the_rounded_export_start()
+    {
+        var rate = new Rational(30);
+        MediaTime start = Frames(1.7, rate);
+        MediaTime duration = MediaTime.FromSeconds(5);
+        using ExportPanelHarness harness = await OpenSceneAtAsync("notice-missing-audio-round", rate, start, duration);
+        await TestShell.AddElementAsync(harness.Editor, () => MissingSound(harness.PathOf("gone.wav")),
+            MediaTime.Zero, MediaTime.FromFrames(2, rate), layer: 1);
+        await harness.OpenPanelAsync();
+        await harness.SelectAsync(ExportPurpose.Audio);
+
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((true, false)));
+
+        int version = harness.Panel.SceneVersion.Value;
+        Element soundElement = harness.Scene.Children.Single(element => element.Objects.OfType<SourceSound>().Any());
+        soundElement.Length.Value = Frames(1.3, rate);
+        harness.Scene.Start.Value = Frames(1.4, rate);
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TimeSpan.FromSeconds(5));
+        await harness.SettleAsync();
+
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_scene_shorter_than_a_frame_keeps_its_raw_start_for_missing_media()
+    {
+        var rate = new Rational(30);
+        MediaTime start = Frames(0.5, rate);
+        MediaTime duration = Frames(0.6, rate);
+        using ExportPanelHarness harness = await OpenSceneAtAsync("notice-missing-short-scene", rate, start, duration);
+        await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone.mov")),
+            Frames(0.5, rate), Frames(0.4, rate), layer: 1);
+        await harness.OpenPanelAsync();
+
+        string text = string.Format(ExportStrings.MissingMedia, 1);
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
     }
 
     [AvaloniaTest]
@@ -248,6 +346,33 @@ public sealed class ExportPanelNoticesTests
             TestShell.Components.Unregister(component);
         }
     }
+
+    private static async Task<ExportPanelHarness> OpenSceneAtAsync(string name, Rational rate, MediaTime start, MediaTime duration)
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
+            name, 1920, 1080, (int)rate.Numerator, 48000, duration);
+        scene.Start.Value = start;
+        await TestShell.AddElementAsync(
+            editor, () => new RectShape { Width = { Value = 200 }, Height = { Value = 100 } }, MediaTime.Zero, start + duration);
+        return ExportPanelHarness.Attach(editor);
+    }
+
+    private static Graphics.SourceVideo MissingVideo(string path)
+    {
+        var source = new VideoSource();
+        source.ReadFrom(new Uri(path));
+        return new Graphics.SourceVideo { Source = { Value = source } };
+    }
+
+    private static SourceSound MissingSound(string path)
+    {
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(path));
+        return new SourceSound { Source = { Value = source } };
+    }
+
+    private static MediaTime Frames(double frames, Rational rate)
+        => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
 
     // Stands for FFmpeg on a machine that does not have it.
     private sealed class MissingFFmpeg(Task installation) : RuntimeComponent
