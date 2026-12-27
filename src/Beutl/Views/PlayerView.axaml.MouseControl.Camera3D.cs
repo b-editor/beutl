@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
@@ -141,89 +142,40 @@ public partial class PlayerView
             KeyFrameState<Vector3>? keyFrames,
             Vector3 delta,
             Vector3 newValue)
-        {
-            if (property is null)
-                return false;
-            if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical))
-                return false;
-            if (!SetKeyFrameValue(keyFrames, delta))
-                property.Value = newValue;
-            InvalidateUncommittedFrames(property);
-            return true;
-        }
+            => WriteValue(property, keyFrames, value => value + delta, newValue);
 
-        private bool WriteScalar(
-            IProperty<float>? property,
-            KeyFrameState<float>? keyFrames,
-            float delta,
-            float newValue)
+        private bool WriteValue<T>(
+            IProperty<T>? property,
+            KeyFrameState<T>? keyFrames,
+            Func<T, T> add,
+            T newValue)
         {
             if (property is null)
                 return false;
             if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical))
                 return false;
-            if (!SetScalarKeyFrameValue(keyFrames, delta))
+            if (!SetKeyFrameValue(keyFrames, add))
                 property.Value = newValue;
             InvalidateUncommittedFrames(property);
             return true;
         }
 
         // キーフレームがない場合はfalseを返す
-        private static bool SetKeyFrameValue(KeyFrameState<Vector3>? keyframes, Vector3 delta)
+        private static bool SetKeyFrameValue<T>(KeyFrameState<T>? keyframes, Func<T, T> add)
         {
             if (keyframes?.Components is { } components)
             {
-                components.TransformValues(value => value + delta, keyframes.Time);
+                components.TransformValues(add, keyframes.Time);
                 return true;
             }
-            switch ((keyframes?.Previous, keyframes?.Next))
-            {
-                case (null, null):
-                    return false;
 
-                case ({ } prev, { } next):
-                    prev.Value.Value += delta;
-                    next.Value.Value += delta;
-                    break;
+            KeyFrame<T>? previous = keyframes?.Previous;
+            KeyFrame<T>? next = keyframes?.Next;
+            if (previous is null && next is null)
+                return false;
 
-                case ({ } prev, null):
-                    prev.Value.Value += delta;
-                    break;
-
-                case (null, { } next):
-                    next.Value.Value += delta;
-                    break;
-            }
-
-            return true;
-        }
-
-        private static bool SetScalarKeyFrameValue(KeyFrameState<float>? keyframes, float delta)
-        {
-            if (keyframes?.Components is { } components)
-            {
-                components.TransformValues(value => value + delta, keyframes.Time);
-                return true;
-            }
-            switch ((keyframes?.Previous, keyframes?.Next))
-            {
-                case (null, null):
-                    return false;
-
-                case ({ } prev, { } next):
-                    prev.Value.Value += delta;
-                    next.Value.Value += delta;
-                    break;
-
-                case ({ } prev, null):
-                    prev.Value.Value += delta;
-                    break;
-
-                case (null, { } next):
-                    next.Value.Value += delta;
-                    break;
-            }
-
+            if (previous is not null) previous.Value.Value = add(previous.Value.Value!);
+            if (next is not null) next.Value.Value = add(next.Value.Value!);
             return true;
         }
 
@@ -324,10 +276,10 @@ public partial class PlayerView
                 }
                 else if (existingSelection.Count > 0 && currentGizmoMode != GizmoMode.None)
                 {
-                    (Vector3 pivot, Quaternion orientation, bool hasTarget) = RenderThread.Dispatcher.Invoke(() =>
-                        ResolveGizmoPivotAndOrientation(sceneResource, existingSelection, currentGizmoTarget), RenderThreadWait);
+                    (List<Object3D.Resource> topmost, Vector3 pivot, Quaternion orientation) = RenderThread.Dispatcher.Invoke(() =>
+                        ResolveTopmostSelection(sceneResource, existingSelection, currentGizmoTarget), RenderThreadWait);
 
-                    if (hasTarget)
+                    if (topmost.Count > 0)
                     {
                         GizmoAxis gizmoAxis = RenderThread.Dispatcher.Invoke(() =>
                             sceneResource.Renderer.GizmoHitTest(screenPoint, pivot, orientation, currentGizmoMode, currentGizmoSpace),
@@ -463,7 +415,8 @@ public partial class PlayerView
             return null;
         }
 
-        private static (Vector3 Pivot, Quaternion Orientation, bool HasTarget) ResolveGizmoPivotAndOrientation(
+        // Topmost is empty when nothing of the selection is drawn.
+        private static (List<Object3D.Resource> Topmost, Vector3 Pivot, Quaternion Orientation) ResolveTopmostSelection(
             Scene3D.Resource sceneResource,
             IReadOnlyList<Object3D> selection,
             Guid? primaryId)
@@ -472,7 +425,7 @@ public partial class PlayerView
             Object3D.Resource? primaryRes = null;
             foreach (Object3D obj in selection)
             {
-                if (FindObjectResource(sceneResource.Objects, obj.Id.Value) is { } res)
+                if (PlayerViewModel.FindObjectResourceById(sceneResource.Objects, obj.Id.Value) is { } res)
                 {
                     resources.Add(res);
                     if (primaryId.HasValue && obj.Id.Value == primaryId.Value)
@@ -481,7 +434,7 @@ public partial class PlayerView
             }
 
             if (resources.Count == 0)
-                return (Vector3.Zero, Quaternion.Identity, false);
+                return ([], Vector3.Zero, Quaternion.Identity);
 
             List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(sceneResource.Objects, resources);
             if (topmost.Count == 0)
@@ -494,7 +447,7 @@ public partial class PlayerView
             Quaternion orientation = Renderer3D.GetWorldOrientation(
                 sceneResource.Objects,
                 topmost.Count == 1 ? topmost[0] : primaryRes);
-            return (pivot, orientation, true);
+            return (topmost, pivot, orientation);
         }
 
         private void CaptureDragTargets(
@@ -508,33 +461,8 @@ public partial class PlayerView
 
             var captured = RenderThread.Dispatcher.Invoke(() =>
             {
-                var matched = new List<Object3D.Resource>(selection.Count);
-                Object3D.Resource? primaryRes = null;
-                foreach (Object3D obj in selection)
-                {
-                    if (FindObjectResource(sceneResource.Objects, obj.Id.Value) is { } res)
-                    {
-                        matched.Add(res);
-                        if (primaryId.HasValue && obj.Id.Value == primaryId.Value)
-                            primaryRes = res;
-                    }
-                }
-
-                if (matched.Count == 0)
-                    return (Pivot: Vector3.Zero, Orientation: Quaternion.Identity, Items: new List<(Object3D Obj, Vector3 WorldPos, Quaternion WorldRot, Matrix4x4 InvParent, Quaternion InvParentRot)>());
-
-                List<Object3D.Resource> topmost = Renderer3D.FilterTopmostSelected(sceneResource.Objects, matched);
-                if (topmost.Count == 0)
-                    topmost = matched;
-
-                primaryRes ??= topmost[^1];
-                Vector3 pivot = topmost.Count > 1
-                    ? Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost)
-                    : Renderer3D.GetWorldPosition(sceneResource.Objects, topmost[0]);
-                Quaternion orientation = Renderer3D.GetWorldOrientation(
-                    sceneResource.Objects,
-                    topmost.Count == 1 ? topmost[0] : primaryRes);
-
+                (List<Object3D.Resource> topmost, Vector3 pivot, Quaternion orientation) =
+                    ResolveTopmostSelection(sceneResource, selection, primaryId);
                 var items = new List<(Object3D Obj, Vector3 WorldPos, Quaternion WorldRot, Matrix4x4 InvParent, Quaternion InvParentRot)>(topmost.Count);
                 foreach (Object3D.Resource res in topmost)
                 {
@@ -941,10 +869,7 @@ public partial class PlayerView
                 hudRotationDelta = new Vector3(pitchDeg, yawDeg, 0f);
                 Quaternion localQ = Viewport3DTransformMath.EulerDegreesToQuaternion(hudRotationDelta);
                 worldDeltaRotation = _currentGizmoSpace == GizmoSpace.Local
-                    ? Quaternion.Normalize(
-                        Quaternion.Concatenate(
-                            Quaternion.Concatenate(Quaternion.Inverse(_dragGizmoOrientation), localQ),
-                            _dragGizmoOrientation))
+                    ? Viewport3DTransformMath.ToWorldRotation(localQ, _dragGizmoOrientation)
                     : localQ;
             }
 
@@ -1346,7 +1271,7 @@ public partial class PlayerView
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
-                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth) && step is null)
+                        if (WriteValue(editedWidth, widthKf, value => value + widthDelta, newWidth) && step is null)
                             CommitEdit();
                     }
                 }
@@ -1560,13 +1485,6 @@ public partial class PlayerView
             };
         }
 
-        // Searches nested objects too: a hit test can select an object inside a group. Disabled objects are
-        // not drawn, so they are not found.
-        private static Object3D.Resource? FindObjectResource(IReadOnlyList<Object3D.Resource> objects, Guid id)
-        {
-            return PlayerViewModel.FindObjectResourceById(objects, id);
-        }
-
         private void FindScene3DAndCamera()
         {
             _scene3D = null;
@@ -1654,28 +1572,6 @@ public partial class PlayerView
         }
 
         private Scene3D.Resource? FindScene3DResource()
-        {
-            var renderer = EditViewModel.Renderer.Value;
-
-            var node = renderer.FindRenderNode(_scene3D!);
-            return node == null ? null : FindScene3DRenderNode(node)?.Scene?.Resource;
-
-            Scene3DRenderNode? FindScene3DRenderNode(RenderNode rn)
-            {
-                if (rn is Scene3DRenderNode sceneNode)
-                {
-                    return sceneNode;
-                }
-                else if (rn is ContainerRenderNode container)
-                {
-                    return container.Children
-                        .Select(FindScene3DRenderNode)
-                        .OfType<Scene3DRenderNode>()
-                        .FirstOrDefault();
-                }
-
-                return null;
-            }
-        }
+            => ViewModel.FindScene3DResourceOnRenderThread(_scene3D!);
     }
 }

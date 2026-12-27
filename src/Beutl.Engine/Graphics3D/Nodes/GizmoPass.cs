@@ -25,33 +25,13 @@ public sealed class GizmoPass : GraphicsNode3D
     private IBuffer? _uniformBuffer;
 
     // Gizmo geometry buffers
-    private IBuffer? _translateVertexBuffer;
-    private IBuffer? _translateIndexBuffer;
-    private int _translateIndexCount;
-
-    private IBuffer? _rotateVertexBuffer;
-    private IBuffer? _rotateIndexBuffer;
-    private int _rotateIndexCount;
-
-    private IBuffer? _scaleVertexBuffer;
-    private IBuffer? _scaleIndexBuffer;
-    private int _scaleIndexCount;
-
-    private IBuffer? _markerVertexBuffer;
-    private IBuffer? _markerIndexBuffer;
-    private int _markerIndexCount;
-
-    private IBuffer? _pointLightVertexBuffer;
-    private IBuffer? _pointLightIndexBuffer;
-    private int _pointLightIndexCount;
-
-    private IBuffer? _spotLightVertexBuffer;
-    private IBuffer? _spotLightIndexBuffer;
-    private int _spotLightIndexCount;
-
-    private IBuffer? _directionalLightVertexBuffer;
-    private IBuffer? _directionalLightIndexBuffer;
-    private int _directionalLightIndexCount;
+    private GizmoGeometry? _translate;
+    private GizmoGeometry? _rotate;
+    private GizmoGeometry? _scale;
+    private GizmoGeometry? _marker;
+    private GizmoGeometry? _pointLight;
+    private GizmoGeometry? _spotLight;
+    private GizmoGeometry? _directionalLight;
 
     private bool _geometryInitialized;
 
@@ -137,71 +117,68 @@ public sealed class GizmoPass : GraphicsNode3D
 
         _uniformBuffer = MaterialGpuResources.CreateUniformBuffer<GizmoUBO>(Context);
 
+        _pipeline = CreateGizmoPipeline(RenderPass!);
+        _descriptorSet = CreateGizmoDescriptorSet(_pipeline);
+        _descriptorSet.UpdateBuffer(0, _uniformBuffer);
+    }
+
+    private IPipeline3D CreateGizmoPipeline(IRenderPass3D renderPass)
+    {
         var vertexSpirv = ShaderCompiler.CompileToSpirv(GizmoVertexShader, ShaderStage.Vertex);
         var fragmentSpirv = ShaderCompiler.CompileToSpirv(GizmoFragmentShader, ShaderStage.Fragment);
 
-        var descriptorBindings = new DescriptorBinding[]
-        {
-            new(0, DescriptorType.UniformBuffer, 1, ShaderStage.Vertex)
-        };
-
-        _pipeline = Context.CreatePipeline3D(
-            RenderPass!,
+        return Context.CreatePipeline3D(
+            renderPass,
             vertexSpirv,
             fragmentSpirv,
-            descriptorBindings,
+            [new DescriptorBinding(0, DescriptorType.UniformBuffer, 1, ShaderStage.Vertex)],
             GizmoVertex.GetVertexInputDescription());
-
-        var poolSizes = new DescriptorPoolSize[]
-        {
-            new(DescriptorType.UniformBuffer, 1)
-        };
-
-        _descriptorSet = Context.CreateDescriptorSet(_pipeline, poolSizes);
-        _descriptorSet.UpdateBuffer(0, _uniformBuffer);
     }
+
+    private IDescriptorSet CreateGizmoDescriptorSet(IPipeline3D pipeline)
+        => Context.CreateDescriptorSet(pipeline, [new DescriptorPoolSize(DescriptorType.UniformBuffer, 1)]);
 
     private void InitializeGeometry()
     {
         if (_geometryInitialized)
             return;
 
-        GizmoMesh.CreateTranslateGizmo(out var translateVertices, out var translateIndices);
-        _translateVertexBuffer = CreateVertexBuffer(translateVertices);
-        _translateIndexBuffer = CreateIndexBuffer(translateIndices);
-        _translateIndexCount = translateIndices.Length;
+        GizmoMesh.CreateTranslateGizmo(out var vertices, out var indices);
+        _translate = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreateRotateGizmo(out var rotateVertices, out var rotateIndices);
-        _rotateVertexBuffer = CreateVertexBuffer(rotateVertices);
-        _rotateIndexBuffer = CreateIndexBuffer(rotateIndices);
-        _rotateIndexCount = rotateIndices.Length;
+        GizmoMesh.CreateRotateGizmo(out vertices, out indices);
+        _rotate = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreateScaleGizmo(out var scaleVertices, out var scaleIndices);
-        _scaleVertexBuffer = CreateVertexBuffer(scaleVertices);
-        _scaleIndexBuffer = CreateIndexBuffer(scaleIndices);
-        _scaleIndexCount = scaleIndices.Length;
+        GizmoMesh.CreateScaleGizmo(out vertices, out indices);
+        _scale = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreateSelectionMarker(out var markerVertices, out var markerIndices);
-        _markerVertexBuffer = CreateVertexBuffer(markerVertices);
-        _markerIndexBuffer = CreateIndexBuffer(markerIndices);
-        _markerIndexCount = markerIndices.Length;
+        GizmoMesh.CreateSelectionMarker(out vertices, out indices);
+        _marker = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreatePointLightMarker(out var pointLightVertices, out var pointLightIndices);
-        _pointLightVertexBuffer = CreateVertexBuffer(pointLightVertices);
-        _pointLightIndexBuffer = CreateIndexBuffer(pointLightIndices);
-        _pointLightIndexCount = pointLightIndices.Length;
+        GizmoMesh.CreatePointLightMarker(out vertices, out indices);
+        _pointLight = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreateSpotLightMarker(out var spotLightVertices, out var spotLightIndices);
-        _spotLightVertexBuffer = CreateVertexBuffer(spotLightVertices);
-        _spotLightIndexBuffer = CreateIndexBuffer(spotLightIndices);
-        _spotLightIndexCount = spotLightIndices.Length;
+        GizmoMesh.CreateSpotLightMarker(out vertices, out indices);
+        _spotLight = CreateGeometry(vertices, indices);
 
-        GizmoMesh.CreateDirectionalLightMarker(out var directionalLightVertices, out var directionalLightIndices);
-        _directionalLightVertexBuffer = CreateVertexBuffer(directionalLightVertices);
-        _directionalLightIndexBuffer = CreateIndexBuffer(directionalLightIndices);
-        _directionalLightIndexCount = directionalLightIndices.Length;
+        GizmoMesh.CreateDirectionalLightMarker(out vertices, out indices);
+        _directionalLight = CreateGeometry(vertices, indices);
 
         _geometryInitialized = true;
+    }
+
+    private GizmoGeometry CreateGeometry(GizmoVertex[] vertices, uint[] indices)
+    {
+        IBuffer vertexBuffer = CreateVertexBuffer(vertices);
+        try
+        {
+            return new GizmoGeometry(vertexBuffer, CreateIndexBuffer(indices), indices.Length);
+        }
+        catch
+        {
+            vertexBuffer.Dispose();
+            throw;
+        }
     }
 
     private IBuffer CreateVertexBuffer(GizmoVertex[] vertices)
@@ -290,41 +267,24 @@ public sealed class GizmoPass : GraphicsNode3D
         if (!hasGizmo && !hasMarkers)
             return;
 
-        IBuffer? vertexBuffer = null;
-        IBuffer? indexBuffer = null;
-        int indexCount = 0;
-
-        if (hasGizmo)
+        GizmoGeometry? geometry = !hasGizmo ? null : gizmoMode switch
         {
-            switch (gizmoMode)
-            {
-                case GizmoMode.Translate:
-                    vertexBuffer = _translateVertexBuffer;
-                    indexBuffer = _translateIndexBuffer;
-                    indexCount = _translateIndexCount;
-                    break;
-                case GizmoMode.Rotate:
-                    vertexBuffer = _rotateVertexBuffer;
-                    indexBuffer = _rotateIndexBuffer;
-                    indexCount = LightGizmo.HasRollRing(hasSelectedLight, gizmoMode, gizmoSpace)
-                        ? _rotateIndexCount
-                        : _rotateIndexCount / 3 * 2; // The Z ring is the last of the three.
-                    break;
-                case GizmoMode.Scale:
-                    vertexBuffer = _scaleVertexBuffer;
-                    indexBuffer = _scaleIndexBuffer;
-                    indexCount = _scaleIndexCount;
-                    break;
-            }
-        }
-
-        bool drawGizmo = hasGizmo && vertexBuffer != null && indexBuffer != null && indexCount > 0;
-        if (!drawGizmo && !hasMarkers)
+            GizmoMode.Translate => _translate,
+            GizmoMode.Rotate => _rotate,
+            GizmoMode.Scale => _scale,
+            _ => null,
+        };
+        if (geometry == null && !hasMarkers)
             return;
+
+        int indexCount = geometry?.IndexCount ?? 0;
+        // The Z ring is the last of the three.
+        if (!LightGizmo.HasRollRing(hasSelectedLight, gizmoMode, gizmoSpace))
+            indexCount = indexCount / 3 * 2;
 
         var scaleMatrix = Matrix4x4.CreateScale(GizmoHitTester.GetWorldScale(camera, position, aspectRatio));
         Matrix4x4 modelMatrix = Matrix4x4.Identity;
-        if (drawGizmo)
+        if (geometry != null)
         {
             if (GizmoHitTester.ShouldUseLocalOrientation(gizmoMode, gizmoSpace))
             {
@@ -351,19 +311,7 @@ public sealed class GizmoPass : GraphicsNode3D
             _clearRenderPass!.Begin(_clearFramebuffer!, clearColors, 1.0f);
             try
             {
-                DrawGizmoGeometry(
-                    _clearRenderPass,
-                    _clearPipeline!,
-                    _clearDescriptorSet!,
-                    camera,
-                    aspectRatio,
-                    drawGizmo ? vertexBuffer : null,
-                    drawGizmo ? indexBuffer : null,
-                    drawGizmo ? indexCount : 0,
-                    modelMatrix,
-                    secondaryMarkerPositions,
-                    lightMarkers,
-                    selectedLightId);
+                Draw(_clearRenderPass, _clearPipeline!, _clearDescriptorSet!);
             }
             finally
             {
@@ -375,20 +323,22 @@ public sealed class GizmoPass : GraphicsNode3D
         // Begin pass (loadOp is set to Load in CreateGizmoResources, so content is preserved)
         using (UsePass(clearColors, 1.0f))
         {
-            DrawGizmoGeometry(
-                RenderPass,
-                _pipeline,
-                _descriptorSet,
+            Draw(RenderPass, _pipeline, _descriptorSet);
+        }
+
+        void Draw(IRenderPass3D pass, IPipeline3D pipeline, IDescriptorSet descriptorSet)
+            => DrawGizmoGeometry(
+                pass,
+                pipeline,
+                descriptorSet,
                 camera,
                 aspectRatio,
-                drawGizmo ? vertexBuffer : null,
-                drawGizmo ? indexBuffer : null,
-                drawGizmo ? indexCount : 0,
+                geometry,
+                indexCount,
                 modelMatrix,
                 secondaryMarkerPositions,
                 lightMarkers,
                 selectedLightId);
-        }
     }
 
     private void DrawGizmoGeometry(
@@ -397,8 +347,7 @@ public sealed class GizmoPass : GraphicsNode3D
         IDescriptorSet descriptorSet,
         Camera.Camera3D.Resource camera,
         float aspectRatio,
-        IBuffer? vertexBuffer,
-        IBuffer? indexBuffer,
+        GizmoGeometry? geometry,
         int indexCount,
         Matrix4x4 mainModelMatrix,
         IReadOnlyList<Vector3>? secondaryMarkerPositions,
@@ -411,13 +360,9 @@ public sealed class GizmoPass : GraphicsNode3D
         if (lightMarkers is { Count: > 0 })
             DrawLightMarkers(pass, camera, aspectRatio, lightMarkers, selectedLightId);
 
-        if (secondaryMarkerPositions is { Count: > 0 }
-            && _markerVertexBuffer is not null
-            && _markerIndexBuffer is not null
-            && _markerIndexCount > 0)
+        if (secondaryMarkerPositions is { Count: > 0 } && _marker is { } selectionMarker)
         {
-            pass.BindVertexBuffer(_markerVertexBuffer);
-            pass.BindIndexBuffer(_markerIndexBuffer);
+            selectionMarker.Bind(pass);
             for (int i = 0; i < secondaryMarkerPositions.Count; i++)
             {
                 Vector3 markerPos = secondaryMarkerPositions[i];
@@ -428,17 +373,16 @@ public sealed class GizmoPass : GraphicsNode3D
                     Tint = Vector4.One,
                 };
                 pass.SetPushConstants(markerPush);
-                pass.DrawIndexed((uint)_markerIndexCount);
+                pass.DrawIndexed((uint)selectionMarker.IndexCount);
             }
         }
 
-        if (vertexBuffer == null || indexBuffer == null || indexCount <= 0)
+        if (geometry == null)
             return;
 
         var mainPush = new GizmoPushConstants { Model = mainModelMatrix, Tint = Vector4.One };
         pass.SetPushConstants(mainPush);
-        pass.BindVertexBuffer(vertexBuffer);
-        pass.BindIndexBuffer(indexBuffer);
+        geometry.Bind(pass);
         pass.DrawIndexed((uint)indexCount);
     }
 
@@ -451,31 +395,14 @@ public sealed class GizmoPass : GraphicsNode3D
     {
         foreach (LightMarker marker in markers)
         {
-            IBuffer? vertexBuffer;
-            IBuffer? indexBuffer;
-            int indexCount;
-            switch (marker.Shape)
+            GizmoGeometry? geometry = marker.Shape switch
             {
-                case LightMarkerShape.Point:
-                    vertexBuffer = _pointLightVertexBuffer;
-                    indexBuffer = _pointLightIndexBuffer;
-                    indexCount = _pointLightIndexCount;
-                    break;
-                case LightMarkerShape.Spot:
-                    vertexBuffer = _spotLightVertexBuffer;
-                    indexBuffer = _spotLightIndexBuffer;
-                    indexCount = _spotLightIndexCount;
-                    break;
-                case LightMarkerShape.Directional:
-                    vertexBuffer = _directionalLightVertexBuffer;
-                    indexBuffer = _directionalLightIndexBuffer;
-                    indexCount = _directionalLightIndexCount;
-                    break;
-                default:
-                    continue;
-            }
-
-            if (vertexBuffer == null || indexBuffer == null || indexCount <= 0)
+                LightMarkerShape.Point => _pointLight,
+                LightMarkerShape.Spot => _spotLight,
+                LightMarkerShape.Directional => _directionalLight,
+                _ => null,
+            };
+            if (geometry == null)
                 continue;
 
             bool selected = selectedLightId is { } id && marker.Light.GetOriginal()?.Id.Value == id;
@@ -490,9 +417,8 @@ public sealed class GizmoPass : GraphicsNode3D
                 Tint = new Vector4(tint, 1f),
             };
             pass.SetPushConstants(push);
-            pass.BindVertexBuffer(vertexBuffer);
-            pass.BindIndexBuffer(indexBuffer);
-            pass.DrawIndexed((uint)indexCount);
+            geometry.Bind(pass);
+            pass.DrawIndexed((uint)geometry.IndexCount);
         }
     }
 
@@ -508,40 +434,34 @@ public sealed class GizmoPass : GraphicsNode3D
             AttachmentLoadOp.Clear,
             AttachmentLoadOp.Clear);
         _clearFramebuffer ??= Context.CreateFramebuffer3D(_clearRenderPass, [_colorTexture!], _depthTexture);
-        if (_clearPipeline == null)
-        {
-            var vertexSpirv = ShaderCompiler.CompileToSpirv(GizmoVertexShader, ShaderStage.Vertex);
-            var fragmentSpirv = ShaderCompiler.CompileToSpirv(GizmoFragmentShader, ShaderStage.Fragment);
-            var descriptorBindings = new DescriptorBinding[]
-            {
-                new(0, DescriptorType.UniformBuffer, 1, ShaderStage.Vertex)
-            };
-            _clearPipeline = Context.CreatePipeline3D(
-                _clearRenderPass,
-                vertexSpirv,
-                fragmentSpirv,
-                descriptorBindings,
-                GizmoVertex.GetVertexInputDescription());
-        }
+        _clearPipeline ??= CreateGizmoPipeline(_clearRenderPass);
         if (_clearDescriptorSet == null)
         {
-            var poolSizes = new DescriptorPoolSize[]
-            {
-                new(DescriptorType.UniformBuffer, 1)
-            };
-            _clearDescriptorSet = Context.CreateDescriptorSet(_clearPipeline, poolSizes);
+            _clearDescriptorSet = CreateGizmoDescriptorSet(_clearPipeline);
             _clearDescriptorSet.UpdateBuffer(0, _uniformBuffer!);
         }
     }
 
     protected override void OnDispose()
     {
+        GizmoGeometry?[] geometries =
+            [_translate, _rotate, _scale, _marker, _pointLight, _spotLight, _directionalLight];
         DisposeResources([_descriptorSet, _pipeline, _clearDescriptorSet, _clearPipeline, _uniformBuffer,
-            _translateVertexBuffer, _translateIndexBuffer, _rotateVertexBuffer, _rotateIndexBuffer,
-            _scaleVertexBuffer, _scaleIndexBuffer, _markerVertexBuffer, _markerIndexBuffer,
-            _pointLightVertexBuffer, _pointLightIndexBuffer, _spotLightVertexBuffer, _spotLightIndexBuffer,
-            _directionalLightVertexBuffer, _directionalLightIndexBuffer,
+            .. geometries.SelectMany(static geometry => geometry?.Buffers ?? []),
             _clearFramebuffer, _clearRenderPass, Framebuffer, RenderPass]);
+    }
+
+    private sealed class GizmoGeometry(IBuffer vertices, IBuffer indices, int indexCount)
+    {
+        public int IndexCount { get; } = indexCount;
+
+        public IBuffer[] Buffers => [vertices, indices];
+
+        public void Bind(IRenderPass3D pass)
+        {
+            pass.BindVertexBuffer(vertices);
+            pass.BindIndexBuffer(indices);
+        }
     }
 
     private static string GizmoVertexShader => """

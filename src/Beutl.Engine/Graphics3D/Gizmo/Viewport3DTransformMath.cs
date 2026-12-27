@@ -161,6 +161,13 @@ public static class Viewport3DTransformMath
             MathUtilities.Deg2Rad(eulerDegrees.Z));
     }
 
+    // The world-space rotation that turns by the given one about the axes of the orientation.
+    internal static Quaternion ToWorldRotation(Quaternion localRotation, Quaternion orientation)
+        => Quaternion.Normalize(
+            Quaternion.Concatenate(
+                Quaternion.Concatenate(Quaternion.Inverse(orientation), localRotation),
+                orientation));
+
     /// <summary>
     /// Decomposes a rotation quaternion into Euler degrees (X=Pitch, Y=Yaw, Z=Roll) matching
     /// <see cref="Matrix4x4.CreateFromYawPitchRoll(float, float, float)"/> (Rz * Rx * Ry in row-vector form),

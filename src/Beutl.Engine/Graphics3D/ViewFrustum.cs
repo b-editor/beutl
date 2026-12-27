@@ -39,11 +39,7 @@ internal readonly struct ViewFrustum
         Span<Vector4> corners = stackalloc Vector4[8];
         for (int i = 0; i < 8; i++)
         {
-            var local = new Vector3(
-                (i & 1) == 0 ? localBox.Min.X : localBox.Max.X,
-                (i & 2) == 0 ? localBox.Min.Y : localBox.Max.Y,
-                (i & 4) == 0 ? localBox.Min.Z : localBox.Max.Z);
-            Vector3 transformed = Vector3.Transform(local, world);
+            Vector3 transformed = Vector3.Transform(localBox.GetCorner(i), world);
             if (!float.IsFinite(transformed.X) || !float.IsFinite(transformed.Y) || !float.IsFinite(transformed.Z))
                 return true;
 

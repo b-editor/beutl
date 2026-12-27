@@ -151,26 +151,10 @@ internal sealed class Scene3DTabViewModel : IToolContext
             if (!ReferenceEquals(old.Scene, next.Scene)
                 || !ReferenceEquals(old.Element, next.Element)
                 || old.IsHidden != next.IsHidden
-                || old.Lights.Count != next.Lights.Count
-                || old.Objects.Count != next.Objects.Count)
+                || !old.Lights.SequenceEqual(next.Lights)
+                || !old.Objects.SequenceEqual(next.Objects))
             {
                 return false;
-            }
-
-            for (int j = 0; j < next.Lights.Count; j++)
-            {
-                Scene3DContentItem a = old.Lights[j];
-                Scene3DContentItem b = next.Lights[j];
-                if (!ReferenceEquals(a.Object, b.Object) || !ReferenceEquals(a.Element, b.Element) || a.IsHidden != b.IsHidden)
-                    return false;
-            }
-
-            for (int j = 0; j < next.Objects.Count; j++)
-            {
-                Scene3DContentItem a = old.Objects[j];
-                Scene3DContentItem b = next.Objects[j];
-                if (!ReferenceEquals(a.Object, b.Object) || !ReferenceEquals(a.Element, b.Element) || a.IsHidden != b.IsHidden)
-                    return false;
             }
         }
 
@@ -188,50 +172,46 @@ internal sealed class Scene3DTabViewModel : IToolContext
             foreach (Scene3DContent content in contents)
             {
                 var root = GetRow(content.Scene);
-                UpdateRow(root, content.Scene, Scene3DItemKind.Scene, content.Element, content.Element,
-                    content.Element, null, false, content.IsHidden || !content.Scene.IsEnabled.Value, null, content.Scene);
+                UpdateRow(root, content.Scene, content.Element, content.Element,
+                    content.Element, null, false, content.IsHidden, null, content.Scene);
                 var children = new List<Scene3DItemViewModel>();
                 if (content.Scene.Camera.Value is { } camera)
                 {
                     Scene3DItemViewModel row = GetRow(camera);
-                    UpdateRow(row, camera, Scene3DItemKind.Camera, null, content.Element,
-                        camera.FindHierarchicalParent<Element>() ?? content.Element, null, false,
-                        !camera.IsEnabled.Value, root, content.Scene);
+                    UpdateRow(row, camera, null, content.Element,
+                        camera.FindHierarchicalParent<Element>() ?? content.Element, null, isModelPart: false,
+                        hidden: false, root, content.Scene);
                     children.Add(row);
                 }
 
                 if (content.Scene.Skybox.Value is { } skybox)
                 {
                     Scene3DItemViewModel row = GetRow(skybox);
-                    UpdateRow(row, skybox, Scene3DItemKind.Skybox, null, content.Element,
-                        skybox.FindHierarchicalParent<Element>() ?? content.Element, null, false,
-                        !skybox.IsEnabled.Value, root, content.Scene);
+                    UpdateRow(row, skybox, null, content.Element,
+                        skybox.FindHierarchicalParent<Element>() ?? content.Element, null, isModelPart: false,
+                        hidden: false, root, content.Scene);
                     children.Add(row);
                 }
 
-                foreach (Scene3DContentItem item in content.Lights)
-                {
-                    Scene3DItemViewModel row = GetRow(item.Object);
-                    IList? parentListOwner = item.Element is null ? content.Scene.Lights : null;
-                    UpdateRow(row, item.Object, Scene3DItemKind.Light, item.Element, item.Element ?? content.Element,
-                        item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
-                        parentListOwner, false, item.IsHidden || !item.Object.IsEnabled.Value, root, content.Scene);
-                    children.Add(row);
-                }
-
-                foreach (Scene3DContentItem item in content.Objects)
-                {
-                    Scene3DItemViewModel row = GetRow(item.Object);
-                    IList? parentListOwner = item.Element is null ? content.Scene.Objects : null;
-                    UpdateRow(row, item.Object, Scene3DItemKind.Object, item.Element, item.Element ?? content.Element,
-                        item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
-                        parentListOwner, false, item.IsHidden || !item.Object.IsEnabled.Value, root, content.Scene);
-                    children.Add(row);
-                    UpdateObjectChildren(row, item.Object, item.Element ?? content.Element, content.Scene, isModelPart: false);
-                }
+                AddItems(content.Lights, content.Scene.Lights);
+                AddItems(content.Objects, content.Scene.Objects);
 
                 Synchronize(root.Children, children);
                 roots.Add(root);
+
+                void AddItems(List<Scene3DContentItem> items, IList parentList)
+                {
+                    foreach (Scene3DContentItem item in items)
+                    {
+                        Scene3DItemViewModel row = GetRow(item.Object);
+                        Element ownerElement = item.Element ?? content.Element;
+                        UpdateRow(row, item.Object, item.Element, ownerElement,
+                            item.Element ?? item.Object.FindHierarchicalParent<Element>() ?? content.Element,
+                            item.Element is null ? parentList : null, false, item.IsHidden, root, content.Scene);
+                        children.Add(row);
+                        UpdateObjectChildren(row, item.Object, ownerElement, content.Scene, isModelPart: false);
+                    }
+                }
             }
 
             Synchronize(Roots, roots);
@@ -267,10 +247,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
         if (obj is not Group3D group)
         {
             if (parent.Children.Count > 0)
-            {
-                var empty = new List<Scene3DItemViewModel>();
-                Synchronize(parent.Children, empty);
-            }
+                Synchronize(parent.Children, []);
 
             return;
         }
@@ -280,9 +257,9 @@ internal sealed class Scene3DTabViewModel : IToolContext
         {
             Scene3DItemViewModel row = GetRow(child);
             bool childIsModelPart = isModelPart || group is Model3D;
-            UpdateRow(row, child, Scene3DItemKind.Object, null, ownerElement,
+            UpdateRow(row, child, null, ownerElement,
                 child.FindHierarchicalParent<Element>() ?? ownerElement, group.Children, childIsModelPart,
-                !child.IsEnabled.Value, parent, scene3D);
+                hidden: false, parent, scene3D);
             children.Add(row);
             UpdateObjectChildren(row, child, ownerElement, scene3D, childIsModelPart);
         }
@@ -315,7 +292,6 @@ internal sealed class Scene3DTabViewModel : IToolContext
     private void UpdateRow(
         Scene3DItemViewModel row,
         EngineObject obj,
-        Scene3DItemKind kind,
         Element? element,
         Element? selectionElement,
         Element? editElement,
@@ -333,12 +309,12 @@ internal sealed class Scene3DTabViewModel : IToolContext
         row.ParentList = parentList;
         row.IsModelPart = isModelPart;
 
-        string name = ResolveName(obj, kind, element);
+        string name = ResolveName(obj, row.Kind, element);
         if (row.Name.Value != name) row.Name.Value = name;
         row.SetLayer(element?.ZIndex.Value);
         bool isHidden = hidden || !obj.IsEnabled.Value;
         if (row.IsHidden.Value != isHidden) row.IsHidden.Value = isHidden;
-        row.HasEye.Value = kind != Scene3DItemKind.Camera;
+        row.HasEye.Value = row.Kind != Scene3DItemKind.Camera;
         bool canEdit = ElementEditability.IsEditable(editElement, _scene);
         if (row.CanEdit.Value != canEdit) row.CanEdit.Value = canEdit;
     }

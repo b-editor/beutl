@@ -40,7 +40,7 @@ public partial class PlayerView
                 if (!_editingGizmoHud && vm.IsCameraMode.Value && vm.HasSelected3DObject.Value)
                 {
                     vm.RefreshGizmoHud();
-                    SyncGizmoHudEditorForce(vm);
+                    SyncGizmoHudEditor(vm, force: true);
                 }
             }
 
@@ -54,40 +54,34 @@ public partial class PlayerView
         vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
         vm.Viewport3DScaleSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
 
-        SyncGizmoHudEditorForce(vm);
+        SyncGizmoHudEditor(vm, force: true);
         SyncSnapStepTextBoxes(vm);
     }
 
-    private void SyncGizmoHudEditor(PlayerViewModel vm)
+    // Force also overwrites the box that has the focus.
+    private void SyncGizmoHudEditor(PlayerViewModel vm, bool force = false)
     {
-        if (_editingGizmoHud)
+        if (!force && _editingGizmoHud)
             return;
 
-        if (!gizmoHudEditor.Classes.Contains(":focus-1st-textbox"))
+        if (force || !gizmoHudEditor.Classes.Contains(":focus-1st-textbox"))
             gizmoHudEditor.FirstValue = vm.GizmoHudX.Value;
-        if (!gizmoHudEditor.Classes.Contains(":focus-2nd-textbox"))
+        if (force || !gizmoHudEditor.Classes.Contains(":focus-2nd-textbox"))
             gizmoHudEditor.SecondValue = vm.GizmoHudY.Value;
-        if (!gizmoHudEditor.Classes.Contains(":focus-3rd-textbox"))
+        if (force || !gizmoHudEditor.Classes.Contains(":focus-3rd-textbox"))
             gizmoHudEditor.ThirdValue = vm.GizmoHudZ.Value;
     }
 
-    private void SyncGizmoHudEditorForce(PlayerViewModel vm)
-    {
-        gizmoHudEditor.FirstValue = vm.GizmoHudX.Value;
-        gizmoHudEditor.SecondValue = vm.GizmoHudY.Value;
-        gizmoHudEditor.ThirdValue = vm.GizmoHudZ.Value;
-    }
-
-    private void SyncSnapStepTextBoxes(PlayerViewModel vm)
+    private void SyncSnapStepTextBoxes(PlayerViewModel vm, bool force = false)
     {
         _updatingCamera3DTextBoxes = true;
         try
         {
-            if (!snapTranslateStepBox.IsFocused)
+            if (force || !snapTranslateStepBox.IsFocused)
                 snapTranslateStepBox.Text = FormatHudNumber(vm.Viewport3DTranslateSnapStep.Value);
-            if (!snapRotateStepBox.IsFocused)
+            if (force || !snapRotateStepBox.IsFocused)
                 snapRotateStepBox.Text = FormatHudNumber(vm.Viewport3DRotateSnapStep.Value);
-            if (!snapScaleStepBox.IsFocused)
+            if (force || !snapScaleStepBox.IsFocused)
                 snapScaleStepBox.Text = FormatHudNumber(vm.Viewport3DScaleSnapStep.Value);
         }
         finally
@@ -185,7 +179,7 @@ public partial class PlayerView
             _editingGizmoHud = false;
         }
 
-        SyncGizmoHudEditorForce(vm);
+        SyncGizmoHudEditor(vm, force: true);
     }
 
     private void OnSnapStepKeyDown(object? sender, KeyEventArgs e)
@@ -200,7 +194,7 @@ public partial class PlayerView
         }
         else if (e.Key == Key.Escape)
         {
-            SyncSnapStepTextBoxesForce(vm);
+            SyncSnapStepTextBoxes(vm, force: true);
             e.Handled = true;
         }
     }
@@ -224,21 +218,6 @@ public partial class PlayerView
         if (TryParseHudNumber(snapScaleStepBox.Text, out float s) && s > 0f)
             vm.Viewport3DScaleSnapStep.Value = Math.Clamp(s, 0.001f, 100f);
 
-        SyncSnapStepTextBoxesForce(vm);
-    }
-
-    private void SyncSnapStepTextBoxesForce(PlayerViewModel vm)
-    {
-        _updatingCamera3DTextBoxes = true;
-        try
-        {
-            snapTranslateStepBox.Text = FormatHudNumber(vm.Viewport3DTranslateSnapStep.Value);
-            snapRotateStepBox.Text = FormatHudNumber(vm.Viewport3DRotateSnapStep.Value);
-            snapScaleStepBox.Text = FormatHudNumber(vm.Viewport3DScaleSnapStep.Value);
-        }
-        finally
-        {
-            _updatingCamera3DTextBoxes = false;
-        }
+        SyncSnapStepTextBoxes(vm, force: true);
     }
 }

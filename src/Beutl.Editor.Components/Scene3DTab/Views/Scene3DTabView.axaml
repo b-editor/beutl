@@ -65,7 +65,7 @@
                   Background="Transparent"
                   BorderThickness="0"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  SelectionChanged="TreeSelectionChanged">
+                  SelectionChanged="RowSelectionChanged">
             <TreeView.Styles>
                 <Style Selector="TreeViewItem" x:DataType="vm:Scene3DItemViewModel">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded.Value, Mode=TwoWay}" />
@@ -150,7 +150,7 @@
                  Background="Transparent"
                  BorderThickness="0"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 SelectionChanged="SearchListSelectionChanged">
+                 SelectionChanged="RowSelectionChanged">
             <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="MinHeight" Value="{DynamicResource LayerHeight}" />

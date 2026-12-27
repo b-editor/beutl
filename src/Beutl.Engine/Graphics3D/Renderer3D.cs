@@ -217,10 +217,7 @@ internal sealed class Renderer3D : IRenderer3D
         if (releaseExistingFirst && _viewport is { } existingViewport)
         {
             _viewport = null;
-            _hasRenderedDepth = false;
-            _hasResolvedDepth = false;
-            _hasExportedDepth = false;
-            _hasGizmoOverlay = false;
+            ResetFrameFlags();
             _pendingDepthResolveFallback = null;
             Width = 0;
             Height = 0;
@@ -278,13 +275,18 @@ internal sealed class Renderer3D : IRenderer3D
         RequestedSampleCount = requested;
         SampleCount = sampleCount;
         LastSampleAllocationFailure = sampleAllocationFailure;
+        ResetFrameFlags();
+        _pendingDepthResolveFallback = null;
+
+        RenderNode3D.DisposeResources([oldViewport, oldShadows]);
+    }
+
+    private void ResetFrameFlags()
+    {
         _hasRenderedDepth = false;
         _hasResolvedDepth = false;
         _hasExportedDepth = false;
         _hasGizmoOverlay = false;
-        _pendingDepthResolveFallback = null;
-
-        RenderNode3D.DisposeResources([oldViewport, oldShadows]);
     }
 
     // Rebuilds the viewport with a depth resolve pass and at most maxSampleCount samples, after a resolve failed.
@@ -382,10 +384,7 @@ internal sealed class Renderer3D : IRenderer3D
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        _hasRenderedDepth = false;
-        _hasResolvedDepth = false;
-        _hasExportedDepth = false;
-        _hasGizmoOverlay = false;
+        ResetFrameFlags();
         TransparentEntryCount = 0;
         if (_viewport is not { } viewport || _shadowManager == null)
             return;
@@ -469,23 +468,7 @@ internal sealed class Renderer3D : IRenderer3D
             catch (Exception failure) when (SampleCount > 1 && viewport.DepthExport == null)
             {
                 StepDownForDepthResolve(SampleCount / 2, LastSampleAllocationFailure ?? failure);
-                Render(
-                    compositionContext,
-                    camera,
-                    objects,
-                    lights,
-                    backgroundColor,
-                    ambientColor,
-                    ambientIntensity,
-                    gizmoTarget,
-                    gizmoMode,
-                    skybox,
-                    exportDepth,
-                    separateGizmoOverlay,
-                    gizmoSpace,
-                    gizmoTargets,
-                    showLightMarkers,
-                    selectedLightId);
+                RenderAgain();
                 return;
             }
         }
@@ -564,41 +547,12 @@ internal sealed class Renderer3D : IRenderer3D
             catch (Exception failure) when (SampleCount > 1 && viewport.DepthResolve == null)
             {
                 StepDownForDepthResolve(SampleCount / 2, LastSampleAllocationFailure ?? failure);
-                Render(
-                    compositionContext,
-                    camera,
-                    objects,
-                    lights,
-                    backgroundColor,
-                    ambientColor,
-                    ambientIntensity,
-                    gizmoTarget,
-                    gizmoMode,
-                    skybox,
-                    exportDepth,
-                    separateGizmoOverlay,
-                    gizmoSpace,
-                    gizmoTargets,
-                    showLightMarkers,
-                    selectedLightId);
+                RenderAgain();
                 return;
             }
 
             if (!separateGizmoOverlay)
-            {
-                viewport.Gizmo.Execute(
-                    camera,
-                    gizmoTarget,
-                    gizmoPosition,
-                    gizmoOrientation,
-                    gizmoMode,
-                    effectiveGizmoSpace,
-                    aspectRatio,
-                    clearColor: false,
-                    secondaryMarkerPositions: secondaryMarkerPositions,
-                    lightMarkers: markersToDraw,
-                    selectedLightId: gizmoLightId);
-            }
+                DrawGizmo(clearColor: false);
         }
 
         viewport.Lighting.OutputTexture!.PrepareForSampling();
@@ -609,18 +563,7 @@ internal sealed class Renderer3D : IRenderer3D
 
         if (hasGizmoOrMarkers && separateGizmoOverlay)
         {
-            viewport.Gizmo.Execute(
-                camera,
-                gizmoTarget,
-                gizmoPosition,
-                gizmoOrientation,
-                gizmoMode,
-                effectiveGizmoSpace,
-                aspectRatio,
-                clearColor: true,
-                secondaryMarkerPositions: secondaryMarkerPositions,
-                lightMarkers: markersToDraw,
-                selectedLightId: gizmoLightId);
+            DrawGizmo(clearColor: true);
             viewport.Lighting.OutputTexture!.PrepareForSampling();
             viewport.Flip.Execute();
             viewport.Flip.PrepareForSampling();
@@ -629,6 +572,39 @@ internal sealed class Renderer3D : IRenderer3D
         }
 
         _hasRenderedDepth = true;
+
+        void RenderAgain()
+            => Render(
+                compositionContext,
+                camera,
+                objects,
+                lights,
+                backgroundColor,
+                ambientColor,
+                ambientIntensity,
+                gizmoTarget,
+                gizmoMode,
+                skybox,
+                exportDepth,
+                separateGizmoOverlay,
+                gizmoSpace,
+                gizmoTargets,
+                showLightMarkers,
+                selectedLightId);
+
+        void DrawGizmo(bool clearColor)
+            => viewport.Gizmo.Execute(
+                camera,
+                gizmoTarget,
+                gizmoPosition,
+                gizmoOrientation,
+                gizmoMode,
+                effectiveGizmoSpace,
+                aspectRatio,
+                clearColor,
+                secondaryMarkerPositions: secondaryMarkerPositions,
+                lightMarkers: markersToDraw,
+                selectedLightId: gizmoLightId);
     }
 
     /// <summary>Remembers, also when a pass throws, the submission that covers what the frame recorded.</summary>
@@ -739,17 +715,7 @@ internal sealed class Renderer3D : IRenderer3D
                     || (obj.ReceiveShadows && obj.GetPartMaterial(part)?.IsTransparent != true);
                 if (takesPartInShadows && obj.GetPartMesh(part) is { VertexCount: > 0 } mesh)
                 {
-                    BoundingBox box = mesh.GetBoundingBox();
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var corner = new Vector3(
-                            (i & 1) == 0 ? box.Min.X : box.Max.X,
-                            (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                            (i & 4) == 0 ? box.Min.Z : box.Max.Z);
-                        Vector3 transformed = Vector3.Transform(corner, world);
-                        min = Vector3.Min(min, transformed);
-                        max = Vector3.Max(max, transformed);
-                    }
+                    mesh.GetBoundingBox().Include(world, ref min, ref max);
                 }
             }
         });
@@ -948,19 +914,9 @@ internal sealed class Renderer3D : IRenderer3D
                     {
                         if (obj.GetPartMesh(part) is { VertexCount: > 0 } mesh)
                         {
-                            BoundingBox box = mesh.GetBoundingBox();
-                            for (int i = 0; i < 8; i++)
-                            {
-                                var corner = new Vector3(
-                                    (i & 1) == 0 ? box.Min.X : box.Max.X,
-                                    (i & 2) == 0 ? box.Min.Y : box.Max.Y,
-                                    (i & 4) == 0 ? box.Min.Z : box.Max.Z);
-                                Vector3 transformed = Vector3.Transform(corner, world);
-                                min = Vector3.Min(min, transformed);
-                                max = Vector3.Max(max, transformed);
-                                hasAnyPoint = true;
-                                addedMesh = true;
-                            }
+                            mesh.GetBoundingBox().Include(world, ref min, ref max);
+                            hasAnyPoint = true;
+                            addedMesh = true;
                         }
                     }
 
@@ -1216,25 +1172,25 @@ internal sealed class Renderer3D : IRenderer3D
                 EnsureDepthResolve();
         }
 
-        private DepthResolvePass EnsureDepthResolve()
-        {
-            if (DepthResolve != null)
-                return DepthResolve;
+        private T Initialized<T>(T pass) where T : RenderNode3D
+            => Initialized(pass, Output.Width, Output.Height);
 
-            var pass = new DepthResolvePass(context, compiler, Geometry.DepthTexture!);
+        private static T Initialized<T>(T pass, int width, int height) where T : RenderNode3D
+        {
             try
             {
-                pass.Initialize(Output.Width, Output.Height);
+                pass.Initialize(width, height);
+                return pass;
             }
             catch
             {
                 pass.Dispose();
                 throw;
             }
-
-            DepthResolve = pass;
-            return pass;
         }
+
+        private DepthResolvePass EnsureDepthResolve()
+            => DepthResolve ??= Initialized(new DepthResolvePass(context, compiler, Geometry.DepthTexture!));
 
         public ITexture2D ResolveDepth()
         {
@@ -1244,24 +1200,7 @@ internal sealed class Renderer3D : IRenderer3D
         }
 
         private DepthExportPass EnsureDepthExport()
-        {
-            if (DepthExport != null)
-                return DepthExport;
-
-            var pass = new DepthExportPass(context, compiler, Geometry.DepthTexture!);
-            try
-            {
-                pass.Initialize(Output.Width, Output.Height);
-            }
-            catch
-            {
-                pass.Dispose();
-                throw;
-            }
-
-            DepthExport = pass;
-            return pass;
-        }
+            => DepthExport ??= Initialized(new DepthExportPass(context, compiler, Geometry.DepthTexture!));
 
         public ITexture2D ExportDepth(
             Camera3D.Resource camera,
@@ -1285,63 +1224,14 @@ internal sealed class Renderer3D : IRenderer3D
         public int EnvironmentCaptureCount => _environment?.CaptureCount ?? 0;
 
         public void EnsureAmbientOcclusionTarget()
-        {
-            if (_ambientOcclusion != null)
-                return;
-
-            var pass = new AmbientOcclusionPass(
-                context, compiler, Geometry.PositionTexture!, Geometry.NormalMetallicTexture!);
-            try
-            {
-                pass.Initialize(Output.Width, Output.Height);
-            }
-            catch
-            {
-                pass.Dispose();
-                throw;
-            }
-
-            _ambientOcclusion = pass;
-        }
+            => _ambientOcclusion ??= Initialized(new AmbientOcclusionPass(
+                context, compiler, Geometry.PositionTexture!, Geometry.NormalMetallicTexture!));
 
         public BackgroundCapturePass EnsureBackgroundCaptureTarget()
-        {
-            if (_backgroundCapture != null)
-                return _backgroundCapture;
-
-            var pass = new BackgroundCapturePass(context, compiler);
-            try
-            {
-                pass.Initialize(Output.Width, Output.Height);
-            }
-            catch
-            {
-                pass.Dispose();
-                throw;
-            }
-
-            _backgroundCapture = pass;
-            return pass;
-        }
+            => _backgroundCapture ??= Initialized(new BackgroundCapturePass(context, compiler));
 
         public void EnsureSkyboxTarget()
-        {
-            if (_skybox != null)
-                return;
-
-            var pass = new SkyboxPass(context, compiler);
-            try
-            {
-                pass.Initialize(Output.Width, Output.Height);
-            }
-            catch
-            {
-                pass.Dispose();
-                throw;
-            }
-
-            _skybox = pass;
-        }
+            => _skybox ??= Initialized(new SkyboxPass(context, compiler));
 
         public void EnsureEnvironmentTarget()
         {
@@ -1351,18 +1241,10 @@ internal sealed class Renderer3D : IRenderer3D
             if (_skybox?.RenderPass is not { } captureRenderPass)
                 throw new InvalidOperationException("The skybox target must exist before the environment target.");
 
-            var pass = new EnvironmentLightingPass(context, compiler, captureRenderPass);
-            try
-            {
-                pass.Initialize(EnvironmentLightingPass.CaptureSize, EnvironmentLightingPass.CaptureSize);
-            }
-            catch
-            {
-                pass.Dispose();
-                throw;
-            }
-
-            _environment = pass;
+            _environment = Initialized(
+                new EnvironmentLightingPass(context, compiler, captureRenderPass),
+                EnvironmentLightingPass.CaptureSize,
+                EnvironmentLightingPass.CaptureSize);
         }
 
         public ITexture2D? RenderSkybox(Camera3D.Resource camera, Skybox3D.Resource skybox, float surfaceDensity)
