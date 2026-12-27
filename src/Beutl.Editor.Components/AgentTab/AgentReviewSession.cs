@@ -42,7 +42,7 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
         return new AgentReviewNote(Guid.NewGuid(), Seconds(start), text, end is { } last ? Seconds(last) : null,
             scene.Id.Value.ToString("D"), scene.Name.Value, region, elements is { Count: > 0 } ? elements : null);
 
-        double Seconds(MediaTime time) => Math.Round((time - scene.Start.Value).ToSeconds(), 3);
+        double Seconds(MediaTime time) => (time - scene.Start.Value).ToSeconds();
     }
 
     // The scene time of a note, or null for one of another scene.

@@ -17,8 +17,8 @@ public sealed record AgentReviewNote(
 {
     // As an excerpt of the conversation tells it to an agent that has not seen the message.
     internal string Describe()
-        => FormattableString.Invariant($"{StartSeconds:0.###}")
-            + (EndSeconds is { } end ? FormattableString.Invariant($"-{end:0.###}") : "") + " s"
+        => FormattableString.Invariant($"{StartSeconds:R}")
+            + (EndSeconds is { } end ? FormattableString.Invariant($"-{end:R}") : "") + " s"
             + (Region is { } region ? FormattableString.Invariant($" at {region.X}, {region.Y}, {region.Width} x {region.Height}") : "")
             + (Elements is { Count: > 0 } elements ? $" ({string.Join(", ", elements.Select(element => $"{element.Name} {element.Id}"))})" : "")
             + (string.IsNullOrWhiteSpace(Text) ? "" : $": {Text}");
