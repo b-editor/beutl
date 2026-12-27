@@ -844,8 +844,21 @@ internal sealed partial class HtmlCompositionSync
             {
                 if (pictures.TryGetValue(t.ClipId, out Element? current))
                 {
-                    bool hasRead = TryGetRead(t.ClipId, out ClipRaw read);
+                    ClipRaw? held = deferred.GetValueOrDefault(t.Element.Id.Value)?.Raw;
+                    ClipRaw read = held.GetValueOrDefault();
+                    bool hasRead = held.HasValue || TryGetRead(t.ClipId, out read);
                     bool playsAsRead = !hasRead || PlaysAs(t.Element, read);
+
+                    bool spansPicture = SameTime(t.Element.Start.Value, current.Start.Value)
+                        && SameTime(t.Element.Length.Value, current.Length.Value);
+
+                    // The picture may already have taken the new duration when its place is remembered.
+                    // Keep the sound held at the previous reading ahead of copies matching the new one.
+                    if (isInitial && held.HasValue && playsAsRead
+                        && (followed.Contains(t.Element.Id.Value) || (spansPicture && PlaysSamePart(t, current, read))))
+                    {
+                        return -1;
+                    }
 
                     // On the first read or write, prefer a sound that spans an unlocked picture over one at file time,
                     // and prefer one that plays the same part and matches the last reading over an edited copy.
@@ -853,8 +866,6 @@ internal sealed partial class HtmlCompositionSync
                     if (isInitial && !deferred.ContainsKey(current.Id.Value)
                         && (placement.Raw.ContainsKey(t.ClipId) || !_scene.IsElementLocked(current)))
                     {
-                        bool spansPicture = SameTime(t.Element.Start.Value, current.Start.Value)
-                            && SameTime(t.Element.Length.Value, current.Length.Value);
                         if (spansPicture)
                         {
                             bool samePart = PlaysSamePart(t, current, hasRead ? read : null);

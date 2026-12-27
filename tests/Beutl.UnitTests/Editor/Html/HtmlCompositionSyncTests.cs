@@ -7193,6 +7193,47 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Reopening_keeps_the_locked_original_sound([Values] bool copyFirst, [Values] bool trimmed)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        sound.IsLocked.Value = true;
+        string quieter = MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
+        File.WriteAllText(_media, quieter);
+        sync.Reconcile(_media);
+
+        Element copy = Paste(sound, 0, trimmed ? 3 : 4, layer: 9);
+        copy.IsLocked.Value = false;
+        SetCopyOrder(copy, sound, copyFirst);
+        copy.Uri = _host.GetElementUri(copy);
+        copy.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        var before = SoundState(copy);
+        Guid soundId = sound.Id.Value, copyId = copy.Id.Value;
+        SaveAndReload();
+
+        string louder = MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.8\"");
+        if (trimmed)
+        {
+            File.WriteAllText(_media, Edit(louder, DemoTimes, Timing(0, 3)));
+        }
+
+        sync = Follow();
+        sound = _scene.Children.Single(e => e.Id.Value == soundId);
+        copy = _scene.Children.Single(e => e.Id.Value == copyId);
+        Assert.That(SoundState(copy), Is.EqualTo(before));
+        sound.IsLocked.Value = false;
+        if (!trimmed)
+        {
+            File.WriteAllText(_media, louder);
+        }
+
+        sync.Reconcile(_media);
+        Assert.That(SoundState(copy), Is.EqualTo(before));
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, trimmed ? 3d : 4d))));
+    }
+
+    [Test]
     public void Reopening_a_trimmed_original_sound_preserves_an_edited_full_length_copy([Values] bool copyFirst)
     {
         HtmlCompositionSync sync = PlaceMedia();
