@@ -15,6 +15,8 @@ class FormatTests(unittest.TestCase):
         self._directory = tempfile.TemporaryDirectory()
         self.root = Path(self._directory.name).resolve()
         shutil.copyfile(EDITORCONFIG, self.root / ".editorconfig")
+        # dotnet looks for the SDK to use from the working directory up.
+        shutil.copyfile(ROOT / "global.json", self.root / "global.json")
         (self.root / ".gitignore").write_text("Ignored/\n", encoding="utf-8")
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         subprocess.run(["git", "add", ".editorconfig", ".gitignore"], cwd=self.root, check=True)
@@ -63,10 +65,11 @@ class FormatTests(unittest.TestCase):
 
         usings = (self.root / "Usings.cs").read_text(encoding="utf-8-sig")
         self.assertLess(usings.index("using System;"), usings.index("using System.Text;"))
-        self.assertIn("    void M()", usings)
         conditional = (self.root / "Conditional.cs").read_text(encoding="utf-8-sig")
         self.assertIn("#if FFMPEG_BUILD_IN", conditional)
-        self.assertIn("    void M()", conditional)
+        for text in (usings, conditional):
+            self.assertIn("    void M()", text.splitlines())
+            self.assertIn("        int x = 1;", text.splitlines())
 
         # A second run finds nothing to do.
         fixed = {name: (self.root / name).read_bytes() for name in before}
@@ -101,6 +104,10 @@ class FormatTests(unittest.TestCase):
         result = self.run_format("--check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("0 of 2 files need formatting.", result.stdout)
+
+        result = self.run_format()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Formatted 0 of 2 files.", result.stdout)
         for path, original in snapshots.items():
             self.assertEqual(path.read_bytes(), original, str(path))
 

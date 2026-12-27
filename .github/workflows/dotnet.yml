@@ -101,6 +101,9 @@ jobs:
       - name: Test the build checks
         id: build-checks
         background: true
+        env:
+          # The test of build/format.cs restores packages while the cache is still being unpacked into the default folder.
+          NUGET_PACKAGES: ${{ runner.temp }}/build-checks-packages
         run: python3 -m unittest discover -s build -p 'test_*.py'
 
       - name: Verify test sharding
