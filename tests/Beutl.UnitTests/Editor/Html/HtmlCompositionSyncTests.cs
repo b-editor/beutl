@@ -7220,6 +7220,145 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Reopening_a_video_keeps_its_own_sound_beside_an_edited_copy_at_the_same_range(
+        [Values] bool copyFirst,
+        [Values("gain", "offset", "speed", "shorter", "longer")] string edit,
+        [Values("none", "move", "volume")] string externalEdit)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element copy = Paste(sound, 0, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        copy.Uri = _host.GetElementUri(copy);
+        SourceSound audio = copy.Objects.OfType<SourceSound>().Single();
+        switch (edit)
+        {
+            case "gain": audio.Gain.Value = 30; break;
+            case "offset": SetOffset(copy, 7); break;
+            case "speed": audio.Speed.Value = 150; break;
+            case "shorter": copy.Length.Value = MediaTime.FromSeconds(2); break;
+            case "longer": copy.Length.Value = MediaTime.FromSeconds(6); break;
+        }
+
+        sync.Flush();
+        var before = SoundState(copy);
+        Guid pictureId = picture.Id.Value, soundId = sound.Id.Value, copyId = copy.Id.Value;
+        SaveAndReload();
+
+        string reopenedHtml = externalEdit switch
+        {
+            "move" => Edit(MediaComposition, DemoTimes, Timing(2, 4)),
+            "volume" => MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.2\""),
+            _ => MediaComposition,
+        };
+        File.WriteAllText(_media, reopenedHtml);
+
+        sync = Follow();
+        picture = _scene.Children.Single(e => e.Id.Value == pictureId);
+        sound = _scene.Children.Single(e => e.Id.Value == soundId);
+        copy = _scene.Children.Single(e => e.Id.Value == copyId);
+        string context = $"copyFirst={copyFirst}, {edit}, externalEdit={externalEdit}";
+        double expectedStart = externalEdit == "move" ? 2d : 0d;
+        float expectedGain = externalEdit == "volume" ? 20f : 50f;
+        Assert.That(SoundState(copy), Is.EqualTo(before), $"{context}, reopen");
+        Assert.That(TimeOf(picture), Is.EqualTo((expectedStart, 4d)), $"{context}, reopen");
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, expectedGain, (expectedStart, 4d))), $"{context}, reopen");
+
+        // A subsequent edit after reopening keeps moving the original sound and leaves the copy alone.
+        picture.Start.Value = MediaTime.FromSeconds(5);
+        sync.Flush();
+        Assert.That(SoundState(copy), Is.EqualTo(before), $"{context}, move picture");
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, expectedGain, (5d, 4d))), $"{context}, move picture");
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(reopenedHtml, Timing(expectedStart, 4), Timing(5, 4))), $"{context}, move picture");
+
+        string afterHtml = Edit(File.ReadAllText(_media), Timing(5, 4), Timing(8, 4))
+            .Replace(externalEdit == "volume" ? "data-volume=\"0.2\"" : "data-volume=\"0.5\"", "data-volume=\"0.8\"");
+        File.WriteAllText(_media, afterHtml);
+        sync.Reconcile(_media);
+        Assert.That(SoundState(copy), Is.EqualTo(before), $"{context}, reconcile");
+        Assert.That(TimeOf(picture), Is.EqualTo((8d, 4d)), $"{context}, reconcile");
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (8d, 4d))), $"{context}, reconcile");
+    }
+
+    [Test]
+    public void A_takeover_after_an_unchanged_flush_before_first_read_preserves_an_independent_sound(
+        [Values("cut", "duplicate")] string takeover, [Values(0, 1, 5)] int start, [Values] bool copyFirst,
+        [Values("gain", "offset", "speed", "shorter", "longer")] string edit)
+    {
+        bool duplicate = takeover == "duplicate";
+        bool anotherLayer = duplicate && start < 4;
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, anotherLayer
+            ? Edit(MediaComposition, "data-track-index=\"1\"", "data-track-index=\"1\" style=\"z-index: 0\"")
+            : MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        _scene.Groups.Clear();
+        // Flush while unchanged before the first read populates _places/_followers with LastText still null and Raw empty.
+        _sync!.Flush();
+
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element? next = null;
+        if (duplicate)
+        {
+            next = Paste(picture, start, layer: anotherLayer ? picture.ZIndex.Value + 3 : null);
+        }
+        else
+        {
+            _scene.RemoveChild(picture);
+        }
+
+        _sync.Flush();
+        Element copy = Paste(sound, 0, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        SourceSound audio = copy.Objects.OfType<SourceSound>().Single();
+        switch (edit)
+        {
+            case "gain": audio.Gain.Value = 30; break;
+            case "offset": SetOffset(copy, 7); break;
+            case "speed": audio.Speed.Value = 150; break;
+            case "shorter": copy.Length.Value = MediaTime.FromSeconds(2); break;
+            case "longer": copy.Length.Value = MediaTime.FromSeconds(6); break;
+        }
+
+        _sync.Flush();
+        var before = SoundState(copy);
+        var media = (OffsetOf(next ?? picture), (next ?? picture).Objects.OfType<SourceVideo>().Single().Speed.Value);
+        string after = Edit(File.ReadAllText(_media), Timing(0, 4), Timing(start, 4));
+        if (anotherLayer)
+        {
+            after = Edit(after, "data-track-index=\"1\" style=\"z-index: 0\"", "data-track-index=\"4\" style=\"z-index: 1\"");
+        }
+
+        if (takeover == "cut")
+        {
+            next = Paste(picture, start);
+        }
+        else
+        {
+            _scene.RemoveChild(picture);
+        }
+
+        _sync.Flush();
+        string context = $"{takeover}, start={start}, copyFirst={copyFirst}, {edit}";
+        Assert.That(SoundState(copy), Is.EqualTo(before), context);
+        Assert.That((OffsetOf(next!), next!.Objects.OfType<SourceVideo>().Single().Speed.Value), Is.EqualTo(media), context);
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(after), context);
+
+        if (start == 0)
+        {
+            string moved = Edit(after, Timing(0, 4), Timing(6, 4)).Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
+            File.WriteAllText(_media, moved);
+            _sync.Reconcile(_media);
+            Assert.That(SoundState(copy), Is.EqualTo(before), $"{context}, follow");
+            Assert.That(TimeOf(next), Is.EqualTo((6d, 4d)), $"{context}, follow");
+            Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 20f, (6d, 4d))), $"{context}, follow");
+        }
+    }
+
+    [Test]
     public void A_sound_pasted_at_file_time_follows_a_locked_picture_unless_it_starts_with_another(
         [Values] bool layerLock, [Values] bool flush, [Values] bool anotherPicture)
     {
@@ -7337,7 +7476,7 @@ public sealed class HtmlCompositionSyncTests
     [Test]
     public void A_takeover_preserves_an_independent_sound(
         [ValueSource(nameof(TakeoverTimes))] (string, int) scenario, [Values] bool copyFirst,
-        [Values("gain", "offset", "speed")] string edit, [Values("none", "element", "layer")] string locked,
+        [Values("gain", "offset", "speed", "shorter", "longer")] string edit, [Values("none", "element", "layer")] string locked,
         [Values] bool replay)
     {
         (string takeover, int start) = scenario;
@@ -7369,6 +7508,8 @@ public sealed class HtmlCompositionSyncTests
             case "gain": audio.Gain.Value = 30; break;
             case "offset": SetOffset(copy, 7); break;
             case "speed": audio.Speed.Value = 150; break;
+            case "shorter": copy.Length.Value = MediaTime.FromSeconds(TimeOf(copy).Length / 2); break;
+            case "longer": copy.Length.Value = MediaTime.FromSeconds(TimeOf(copy).Length + 2); break;
         }
 
         if (locked == "layer")
@@ -7411,6 +7552,18 @@ public sealed class HtmlCompositionSyncTests
             Check("undo");
             history.History.Redo();
             Check("redo");
+        }
+
+        if (start == 0)
+        {
+            double length = TimeOf(picture).Length;
+            string moved = Edit(after, Timing(0, length), Timing(6, length)).Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
+            File.WriteAllText(_media, moved);
+            sync.Reconcile(_media);
+            string context = $"{scenario}, copyFirst={copyFirst}, {edit}, {locked}, replay={replay}, follow";
+            Assert.That(SoundState(copy), Is.EqualTo(before), context);
+            Assert.That(TimeOf(next!), Is.EqualTo((6d, length)), context);
+            Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 20f, (6d, length))), context);
         }
 
         void Check(string step)

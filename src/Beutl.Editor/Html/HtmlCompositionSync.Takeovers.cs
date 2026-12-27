@@ -250,6 +250,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         _places[placement.Path] = places;
+        placement.HasRememberedPlaces = true;
     }
 
     // The writes for elements which took clips over and which undo has taken out of the scene again, with the last one first.
