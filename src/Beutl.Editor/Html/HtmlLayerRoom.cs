@@ -9,7 +9,7 @@
 /// <param name="IsHeld">Whether it stays there whatever is in the way: it is locked, or a person has just put it there.</param>
 internal readonly record struct HtmlClipMove(HtmlClipLayerInput Clip, bool IsSound, int? From, int To, bool Stays, bool IsHeld = false);
 
-/// <summary>An element of the scene that is not of the composition, or whose clip has left the file.</summary>
+/// <summary>An element outside the clips being arranged, including the page itself.</summary>
 /// <param name="Start">The start in seconds.</param>
 /// <param name="End">The end in seconds.</param>
 /// <param name="Layer">The layer that it is on.</param>
@@ -60,7 +60,7 @@ internal sealed record HtmlLayerRoom(
     /// </param>
     /// <param name="locked">The layers that are locked, on which no clip goes.</param>
     /// <param name="held">The layers whose content cannot go to another one, as they are locked or hold a locked element.</param>
-    /// <param name="pageLayer">The layer of the page, which every clip is above.</param>
+    /// <param name="pageLayer">The floor for new clips and clips at or above the page.</param>
     public static HtmlLayerRoom Make(
         IReadOnlyList<HtmlClipMove> clips,
         IReadOnlyList<HtmlClipNeighbor> leaving,
@@ -179,7 +179,8 @@ internal sealed record HtmlLayerRoom(
             }
 
             Place[] pictures = [.. _places.Where(other => other.IsSet && !other.Move.IsSound && place.PlaysWith(other))];
-            int low = pictures.Where(place.PaintsOver).Select(other => other.Layer).Append(pageLayer).Max();
+            int floor = place.Move.From is { } from && from < pageLayer ? -1 : _now.GetValueOrDefault(pageLayer, pageLayer);
+            int low = pictures.Where(place.PaintsOver).Select(other => other.Layer).Append(floor).Max();
             int high = pictures.Where(other => !place.PaintsOver(other)).Select(other => other.Layer).Where(layer => layer > low).DefaultIfEmpty(int.MaxValue).Min();
             foreach (HtmlClipNeighbor neighbor in neighbors.Where(n => !n.IsSound && place.PlaysWith(n)).OrderBy(n => n.Layer))
             {

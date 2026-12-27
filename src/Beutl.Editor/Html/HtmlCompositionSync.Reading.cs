@@ -405,7 +405,6 @@ internal sealed partial class HtmlCompositionSync
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
             int pageLayer = FindPageLayer(placement, tied);
-            placement.PageLayer = pageLayer;
             KeyValuePair<DirtyKey, DirtyKinds>[] touched;
             lock (_gate)
             {
@@ -569,6 +568,8 @@ internal sealed partial class HtmlCompositionSync
                 room.Shifts,
                 new HashSet<Element>(
                     clips.Where(clip => room.Clips.ContainsKey(clip.Key)).Select(clip => clip.Element).OfType<Element>(), ReferenceEqualityComparer.Instance));
+            pageLayer = room.Shifts.GetValueOrDefault(pageLayer, pageLayer);
+            placement.PageLayer = pageLayer;
             foreach (ReadClip clip in clips)
             {
                 if (clip.Element is not { } element)

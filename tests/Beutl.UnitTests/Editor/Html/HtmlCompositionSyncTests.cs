@@ -3252,6 +3252,80 @@ public sealed class HtmlCompositionSyncTests
         return element;
     }
 
+    private HtmlCompositionSync PlaceUnderPage(string name)
+    {
+        Put("user", 2, new EllipseShape());
+        HtmlCompositionSync sync = Place();
+        At(name).ZIndex.Value = 1;
+        sync.Flush();
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(3));
+        return sync;
+    }
+
+    [Test]
+    public void A_retimed_title_stays_under_the_user_element_and_page([Values] bool deletePage)
+    {
+        HtmlCompositionSync sync = PlaceUnderPage("title");
+        if (deletePage)
+        {
+            Delete("film");
+            sync.Flush();
+        }
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"1\"", "data-start=\"2\""));
+        sync.Reconcile(_file);
+
+        Assert.That(TimeOf(At("title")).Start, Is.EqualTo(2));
+        Assert.That((At("title").ZIndex.Value, At("user").ZIndex.Value), Is.EqualTo((1, 2)));
+        Assert.That(Names().Contains("film"), Is.EqualTo(!deletePage));
+    }
+
+    [Test]
+    public void Trimming_the_intro_keeps_the_following_element_under_the_page()
+    {
+        HtmlCompositionSync sync = PlaceUnderPage("next");
+        At("intro").Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        Assert.That(TimeOf(At("next")).Start, Is.EqualTo(2.5));
+        Assert.That((At("next").ZIndex.Value, At("user").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((1, 2, 3)));
+    }
+
+    [Test]
+    public void Retrying_a_locked_edit_keeps_the_title_under_the_page()
+    {
+        HtmlCompositionSync sync = PlaceUnderPage("title");
+        At("intro").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(Text, "data-start=\"0\"   data-duration=\"3\"", "data-start=\"0\"   data-duration=\"2\""));
+        sync.Reconcile(_file);
+        Assert.That(TimeOf(At("intro")).Length, Is.EqualTo(3));
+
+        At("intro").IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(TimeOf(At("intro")).Length, Is.EqualTo(2));
+        Assert.That((At("title").ZIndex.Value, At("user").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((1, 2, 3)));
+    }
+
+    [Test]
+    public void Making_room_below_the_page_moves_it_with_the_user_elements_and_undo_restores_them()
+    {
+        PlaceUnderPage("title");
+        Put("base", 0, new EllipseShape());
+        Element late = Put("late", 1, new EllipseShape());
+        late.Start.Value = MediaTime.FromSeconds(7);
+        late.Length.Value = MediaTime.FromSeconds(1);
+        Dictionary<string, int> before = Layers();
+        using var history = new HistoryHarness(_scene);
+
+        WriteAndRead("data-start=\"1\"", "data-start=\"4\"", history);
+
+        Assert.That((At("title").ZIndex.Value, late.ZIndex.Value, At("user").ZIndex.Value, At("film").ZIndex.Value),
+            Is.EqualTo((1, 2, 3, 4)));
+        Assert.That(_scene.SourceParts.ReadingOf(_file)!["PageLayer"]!.GetValue<int>(), Is.EqualTo(4));
+        history.History.Undo();
+        Assert.That(Layers(), Is.EqualTo(before));
+    }
+
     private static string Gain(string composition, string clip) => Edit(composition, "\n</div>", clip + "\n</div>");
 
     private static string Clip(string id, int lane, double start = 1, double duration = 2)

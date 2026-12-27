@@ -17,14 +17,104 @@ public sealed class HtmlLayerRoomTests
     private static HtmlClipNeighbor Other(int layer, double start = 0, double end = 10, bool sound = false) => new(start, end, layer, sound);
 
     private static HtmlLayerRoom Make(
-        HtmlClipMove[] clips, HtmlClipNeighbor[] others, HtmlClipNeighbor[]? leaving = null, int[]? taken = null, int[]? locked = null, int[]? held = null)
+        HtmlClipMove[] clips, HtmlClipNeighbor[] others, HtmlClipNeighbor[]? leaving = null, int[]? taken = null, int[]? locked = null, int[]? held = null, int pageLayer = 0)
         => HtmlLayerRoom.Make(
-            clips, leaving ?? [], others, taken ?? [], new HashSet<int>(locked ?? []), new HashSet<int>([.. locked ?? [], .. held ?? []]), pageLayer: 0);
+            clips, leaving ?? [], others, taken ?? [], new HashSet<int>(locked ?? []), new HashSet<int>([.. locked ?? [], .. held ?? []]), pageLayer);
 
     private static string Describe(HtmlLayerRoom room)
         => string.Join(", ", room.Clips.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key} on {entry.Value}")
             .Concat(room.Shifts.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key} to {entry.Value}"))
             .Concat(room.Blocked.Order().Select(key => $"{key} blocked")));
+
+    [Test]
+    public void A_retimed_picture_keeps_its_side_of_the_page()
+    {
+        Assert.That(Describe(Make([To(1, 0, 1)], [Other(2), Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 1"));
+        Assert.That(Describe(Make([To(9, 0, 1)], [Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 2"));
+        Assert.That(Describe(Make([To(0, 0, 0)], [Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 0"));
+        Assert.That(Describe(Make([To(0, 0, 0)], [Other(0), Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 0, 0 to 1"));
+        Assert.That(Describe(Make([To(0, 0, 3)], [Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 4"));
+    }
+
+    [Test]
+    public void Pictures_make_room_below_the_page_before_new_and_higher_pictures_take_their_layers()
+    {
+        HtmlClipNeighbor[] others = [Other(0, end: 1), Other(1), Other(2), Other(3)];
+        HtmlClipMove[] clips = [To(0, 0, 0), To(1, 1), To(2, 2, 5, start: 1)];
+        Assert.That(Describe(Make(clips, others, pageLayer: 3)),
+            Is.EqualTo("clip 0 on 0, clip 1 on 5, clip 2 on 6, 0 to 1, 1 to 2, 2 to 3, 3 to 4"));
+        Assert.That(Describe(Make([clips[0]], others, held: [3], pageLayer: 3)), Is.EqualTo("clip 0 blocked"));
+    }
+
+    [TestCase(1)]
+    [TestCase(0.9995)]
+    public void Pictures_touching_at_an_edge_can_share_layer_zero(double start)
+    {
+        Assert.That(Describe(Make([To(0, 0, 0, start)], [Other(0, end: 1), Other(3)], pageLayer: 3)), Is.EqualTo("clip 0 on 0"));
+    }
+
+    [Test]
+    public void Sounds_take_free_layers_and_overlapping_pictures_keep_paint_order_below_the_page()
+    {
+        HtmlLayerRoom room = Make([To(1, 0, 1), To(1, 1, 2), To(0, 2, 0, sound: true), To(3, 3, 3, sound: true)], [Other(3)], pageLayer: 3);
+        Assert.That(Describe(room), Is.EqualTo("clip 0 on 1, clip 1 on 2, clip 2 on 0, clip 3 on 4"));
+    }
+
+    [Test]
+    public void Mixed_layers_keep_picture_order_and_respect_locks_on_both_sides_of_the_page()
+    {
+        var random = new Random(6242);
+        for (int round = 0; round < 500; round++)
+        {
+            int page = random.Next(10);
+            var others = new List<HtmlClipNeighbor> { Other(page) };
+            var clips = new List<HtmlClipMove>();
+            for (int layer = 0; layer < 12; layer++)
+            {
+                if (layer == page)
+                    continue;
+
+                int start = random.Next(5);
+                if (random.Next(3) == 0)
+                    others.Add(Other(layer, start, start + 4));
+                else
+                    clips.Add(To(random.Next(2) == 0 ? layer : random.Next(12), layer, layer, start, start + 4));
+            }
+
+            clips.Add(To(random.Next(12), 12));
+            int[] locked = [.. others.Where(_ => random.Next(5) == 0).Select(o => o.Layer)];
+            HtmlLayerRoom room = Make([.. clips], [.. others], locked: locked, pageLayer: page);
+            string state = $"round {round}, page {page}, locked {string.Join(",", locked)}: {Describe(room)}";
+            int Shift(int layer) => room.Shifts.GetValueOrDefault(layer, layer);
+            Assert.That(locked.Where(room.Shifts.ContainsKey), Is.Empty, state);
+            Assert.That(others.Select(o => Shift(o.Layer)), Is.Unique, state);
+            foreach (HtmlClipMove a in clips.Where(c => room.Clips.ContainsKey(c.Clip.Key)))
+            {
+                int layer = room.Clips[a.Clip.Key];
+                Assert.That(layer, Is.GreaterThanOrEqualTo(0), state);
+                if (a.From is null)
+                    Assert.That(layer, Is.GreaterThan(Shift(page)), state);
+
+                foreach (HtmlClipMove b in clips.Where(b => HtmlClipLayers.PaintOrder.Compare(a.Clip, b.Clip) < 0 && HtmlClipLayers.Overlaps(a.Clip, b.Clip)))
+                {
+                    if (room.Clips.TryGetValue(b.Clip.Key, out int above))
+                        Assert.That(layer, Is.LessThan(above), state);
+                }
+
+                foreach (HtmlClipNeighbor other in others.Where(o => HtmlClipLayers.Overlaps(a.Clip.Start, a.Clip.End, o.Start, o.End)))
+                {
+                    Assert.That(layer, Is.Not.EqualTo(Shift(other.Layer)), state);
+                    if (a.From is { } from && (layer < Shift(other.Layer)) != (from < other.Layer))
+                    {
+                        // A picture that plays past the element can force another across it to preserve paint order.
+                        Assert.That(clips.Any(b => HtmlClipLayers.Overlaps(a.Clip, b.Clip)
+                            && room.Clips.TryGetValue(b.Clip.Key, out int between)
+                            && (layer > Shift(other.Layer) ? between >= Shift(other.Layer) && between < layer : between <= Shift(other.Layer) && between > layer)), Is.True, state);
+                    }
+                }
+            }
+        }
+    }
 
     [Test]
     public void A_new_clip_goes_under_a_logo_which_moves_up_with_what_is_right_above_it()
