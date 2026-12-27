@@ -725,6 +725,27 @@ public sealed class ElementSplitSpeedTests
     [TestCase("effect other")]
     [TestCase("text fill")]
     [TestCase("text effect")]
+    [TestCase("deep:fill/direct")]
+    [TestCase("deep:fill/group")]
+    [TestCase("deep:fill/decorator")]
+    [TestCase("deep:fill/controller")]
+    [TestCase("deep:fill/controller group")]
+    [TestCase("deep:fill/3D card")]
+    [TestCase("deep:pen/direct")]
+    [TestCase("deep:pen/group")]
+    [TestCase("deep:pen/decorator")]
+    [TestCase("deep:pen/controller")]
+    [TestCase("deep:pen/controller group")]
+    [TestCase("deep:pen/3D card")]
+    [TestCase("deep:effect brush/direct")]
+    [TestCase("deep:effect brush/group")]
+    [TestCase("deep:effect brush/decorator")]
+    [TestCase("deep:effect brush/controller")]
+    [TestCase("deep:effect brush/controller group")]
+    [TestCase("deep:effect brush/3D card")]
+    [TestCase("deep:text fill/group")]
+    [TestCase("deep:text pen/group")]
+    [TestCase("deep:text effect/group")]
     public void PresenterEdits_MatchTheSameElementWithoutPresenter(string kind)
     {
         PutSceneInAProject();
@@ -743,7 +764,7 @@ public sealed class ElementSplitSpeedTests
                         EditOutcome candidate = RunPresenterEdit(source, kind, withPresenter: true, useExpression,
                             controllerOff, op, direction);
                         Assert.That(candidate with { ForeignOffset = default }, Is.EqualTo(baseline with { ForeignOffset = default }), label);
-                        if (kind is "fill other" or "effect other")
+                        if (kind is "fill other" or "effect other" || kind.StartsWith("deep:", StringComparison.Ordinal))
                             Assert.That(candidate.ForeignOffset, Is.EqualTo(MediaTime.FromSeconds(2)), label);
                     }
                 }
@@ -855,8 +876,12 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
-    [Test]
-    public void SlipReadout_FirstTargetIsTheElementVideoNotItsBrushVideo()
+    [TestCase("video with effect brush")]
+    [TestCase("shape then video")]
+    [TestCase("video then shape")]
+    [TestCase("group shape then video")]
+    [TestCase("group video then shape")]
+    public void SlipReadout_FirstTargetIsTheElementVideoNotItsBrushVideo(string kind)
     {
         var source = TrimTestMedia.CreateVideoSource(30);
         var host = new SourceVideo
@@ -869,16 +894,38 @@ public sealed class ElementSplitSpeedTests
             Source = { Value = source },
             OffsetPosition = { Value = MediaTime.FromSeconds(2) }
         };
-        host.FilterEffect.Value = new BlendEffect { Brush = { Value = new DrawableBrush(painted) } };
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), host);
+        var shape = new RectShape { Fill = { Value = new DrawableBrush(painted) } };
+        EngineObject[] objects;
+        switch (kind)
+        {
+            case "video with effect brush":
+                host.FilterEffect.Value = new BlendEffect { Brush = { Value = new DrawableBrush(painted) } };
+                objects = [host];
+                break;
+            case "shape then video":
+                objects = [shape, host];
+                break;
+            case "video then shape":
+                objects = [host, shape];
+                break;
+            case "group shape then video":
+                objects = [new DrawableGroup { Children = { shape, host } }];
+                break;
+            case "group video then shape":
+                objects = [new DrawableGroup { Children = { host, shape } }];
+                break;
+            default:
+                throw new ArgumentException(kind);
+        }
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), objects);
 
         List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
 
         Assert.Multiple(() =>
         {
-            Assert.That(targets, Has.Count.EqualTo(2));
-            Assert.That(targets[0].Offset, Is.SameAs(host.OffsetPosition));
-            Assert.That(targets[1].Offset, Is.SameAs(painted.OffsetPosition));
+            Assert.That(targets, Has.Count.EqualTo(2), kind);
+            Assert.That(targets[0].Offset, Is.SameAs(host.OffsetPosition), kind);
+            Assert.That(targets[1].Offset, Is.SameAs(painted.OffsetPosition), kind);
         });
     }
 
@@ -1013,42 +1060,61 @@ public sealed class ElementSplitSpeedTests
         var providerShape = new RectShape();
         SourceVideo? foreign = null;
         EngineObject? target = null;
+        bool deep = kind.StartsWith("deep:", StringComparison.Ordinal);
+        string deepSlot = string.Empty;
+        string deepDepth = string.Empty;
+        if (deep)
+        {
+            string spec = kind["deep:".Length..];
+            int slash = spec.IndexOf('/');
+            deepSlot = spec[..slash];
+            deepDepth = spec[(slash + 1)..];
+        }
         if (withPresenter)
         {
-            switch (kind)
+            if (deep)
             {
-                case "effect":
-                case "effect group":
-                case "text effect":
-                    target = new Blur();
-                    providerShape.FilterEffect.Value = (FilterEffect)target;
-                    provider.AddObject(providerShape);
-                    break;
-                case "fill":
-                case "pen":
-                case "text fill":
-                    target = new SolidColorBrush(Colors.Red);
-                    providerShape.Fill.Value = (Brush)target;
-                    provider.AddObject(providerShape);
-                    break;
-                case "drawable":
-                    target = new RectShape();
-                    provider.AddObject(target);
-                    break;
-                case "fill other":
-                    foreign = NewVideo(source, 2);
-                    target = new DrawableBrush(foreign);
-                    providerShape.Fill.Value = (Brush)target;
-                    provider.AddObject(providerShape);
-                    break;
-                case "effect other":
-                    foreign = NewVideo(source, 2);
-                    target = new BlendEffect { Brush = { Value = new DrawableBrush(foreign) } };
-                    providerShape.FilterEffect.Value = (FilterEffect)target;
-                    provider.AddObject(providerShape);
-                    break;
-                default:
-                    throw new ArgumentException(kind);
+                foreign = NewVideo(source, 2);
+                provider.AddObject(foreign);
+                target = foreign;
+            }
+            else
+            {
+                switch (kind)
+                {
+                    case "effect":
+                    case "effect group":
+                    case "text effect":
+                        target = new Blur();
+                        providerShape.FilterEffect.Value = (FilterEffect)target;
+                        provider.AddObject(providerShape);
+                        break;
+                    case "fill":
+                    case "pen":
+                    case "text fill":
+                        target = new SolidColorBrush(Colors.Red);
+                        providerShape.Fill.Value = (Brush)target;
+                        provider.AddObject(providerShape);
+                        break;
+                    case "drawable":
+                        target = new RectShape();
+                        provider.AddObject(target);
+                        break;
+                    case "fill other":
+                        foreign = NewVideo(source, 2);
+                        target = new DrawableBrush(foreign);
+                        providerShape.Fill.Value = (Brush)target;
+                        provider.AddObject(providerShape);
+                        break;
+                    case "effect other":
+                        foreign = NewVideo(source, 2);
+                        target = new BlendEffect { Brush = { Value = new DrawableBrush(foreign) } };
+                        providerShape.FilterEffect.Value = (FilterEffect)target;
+                        provider.AddObject(providerShape);
+                        break;
+                    default:
+                        throw new ArgumentException(kind);
+                }
             }
         }
 
@@ -1082,8 +1148,54 @@ public sealed class ElementSplitSpeedTests
             return presenter;
         }
 
+        Drawable MakeRetimer(Drawable drawable)
+        {
+            var controller = new DrawableTimeController { Speed = { Value = 100f } };
+            if (useExpression)
+                controller.Target.Expression = Expression.CreateReference<Drawable>(drawable.Id.Value);
+            else
+                controller.Target.Value = drawable;
+            return controller;
+        }
+
+        Drawable MakeDeepPaint(string depth, Drawable drawable)
+        {
+            return depth switch
+            {
+                "direct" => MakeDrawablePresenter(drawable),
+                "group" => new DrawableGroup { Children = { MakeDrawablePresenter(drawable) } },
+                "decorator" => new DrawableDecorator { Children = { MakeDrawablePresenter(drawable) } },
+                "controller" => MakeRetimer(drawable),
+                "controller group" => new DrawableGroup { Children = { MakeRetimer(drawable) } },
+                "3D card" => new Scene3D
+                {
+                    Objects = { new DrawableObject3D { Children = { MakeDrawablePresenter(drawable) } } }
+                },
+                _ => throw new ArgumentException(depth)
+            };
+        }
+
         var objects = new List<EngineObject>();
-        if (kind is "text fill" or "text effect")
+        if (deep && deepSlot.StartsWith("text ", StringComparison.Ordinal))
+        {
+            if (!withPresenter)
+            {
+                objects.Add(new TextBlock());
+            }
+            else
+            {
+                Drawable paint = MakeDeepPaint(deepDepth, (Drawable)target!);
+                var brush = new DrawableBrush(paint);
+                objects.Add(deepSlot switch
+                {
+                    "text fill" => new TextBlock { Fill = { Value = brush } },
+                    "text pen" => new TextBlock { Pen = { Value = new Pen { Brush = { Value = brush } } } },
+                    "text effect" => new TextBlock { FilterEffect = { Value = new BlendEffect { Brush = { Value = brush } } } },
+                    _ => throw new ArgumentException(kind)
+                });
+            }
+        }
+        else if (kind is "text fill" or "text effect")
         {
             if (kind == "text fill")
             {
@@ -1101,40 +1213,70 @@ public sealed class ElementSplitSpeedTests
         else
         {
             SourceVideo direct = NewVideo(source, 3);
-            switch (kind)
+            if (deep)
             {
-                case "effect":
-                case "effect other":
-                    if (withPresenter)
-                        direct.FilterEffect.Value = MakeEffectPresenter((FilterEffect)target!);
-                    break;
-                case "effect group":
-                    if (withPresenter)
+                if (!withPresenter)
+                {
+                    if (deepSlot is "fill" or "pen")
+                        objects.Add(new RectShape());
+                }
+                else
+                {
+                    Drawable paint = MakeDeepPaint(deepDepth, (Drawable)target!);
+                    var brush = new DrawableBrush(paint);
+                    switch (deepSlot)
                     {
-                        direct.FilterEffect.Value = new FilterEffectGroup
-                        {
-                            Children = { new Blur(), MakeEffectPresenter((FilterEffect)target!) }
-                        };
+                        case "fill":
+                            objects.Add(new RectShape { Fill = { Value = brush } });
+                            break;
+                        case "pen":
+                            objects.Add(new RectShape { Pen = { Value = new Pen { Brush = { Value = brush } } } });
+                            break;
+                        case "effect brush":
+                            direct.FilterEffect.Value = new BlendEffect { Brush = { Value = brush } };
+                            break;
+                        default:
+                            throw new ArgumentException(kind);
                     }
-                    break;
-                case "fill":
-                case "fill other":
-                    objects.Add(withPresenter
-                        ? new RectShape { Fill = { Value = MakeBrushPresenter((Brush)target!) } }
-                        : new RectShape());
-                    break;
-                case "pen":
-                    objects.Add(withPresenter
-                        ? new RectShape { Pen = { Value = new Pen { Brush = { Value = MakeBrushPresenter((Brush)target!) } } } }
-                        : new RectShape());
-                    break;
-                case "drawable":
-                    objects.Add(withPresenter
-                        ? new RectShape { Fill = { Value = new DrawableBrush(MakeDrawablePresenter((Drawable)target!)) } }
-                        : new RectShape());
-                    break;
-                default:
-                    throw new ArgumentException(kind);
+                }
+            }
+            else
+            {
+                switch (kind)
+                {
+                    case "effect":
+                    case "effect other":
+                        if (withPresenter)
+                            direct.FilterEffect.Value = MakeEffectPresenter((FilterEffect)target!);
+                        break;
+                    case "effect group":
+                        if (withPresenter)
+                        {
+                            direct.FilterEffect.Value = new FilterEffectGroup
+                            {
+                                Children = { new Blur(), MakeEffectPresenter((FilterEffect)target!) }
+                            };
+                        }
+                        break;
+                    case "fill":
+                    case "fill other":
+                        objects.Add(withPresenter
+                            ? new RectShape { Fill = { Value = MakeBrushPresenter((Brush)target!) } }
+                            : new RectShape());
+                        break;
+                    case "pen":
+                        objects.Add(withPresenter
+                            ? new RectShape { Pen = { Value = new Pen { Brush = { Value = MakeBrushPresenter((Brush)target!) } } } }
+                            : new RectShape());
+                        break;
+                    case "drawable":
+                        objects.Add(withPresenter
+                            ? new RectShape { Fill = { Value = new DrawableBrush(MakeDrawablePresenter((Drawable)target!)) } }
+                            : new RectShape());
+                        break;
+                    default:
+                        throw new ArgumentException(kind);
+                }
             }
             objects.Insert(0, direct);
         }
