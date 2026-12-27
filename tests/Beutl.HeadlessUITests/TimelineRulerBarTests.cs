@@ -294,7 +294,7 @@ public class TimelineRulerBarTests
         host.Scene.Markers.Add(first);
         HeadlessTestHelpers.Render();
         Assert.That(ruler.TimesMiddle, Is.GreaterThan(9), "They move there.");
-        await WaitForTimes(9);
+        await WaitForTimesAsync(ruler, 9);
 
         host.Scene.Markers.Add(second);
         host.Scene.Markers.Remove(first);
@@ -302,14 +302,14 @@ public class TimelineRulerBarTests
         Assert.That(ruler.TimesMiddle, Is.EqualTo(9), "One marker is left.");
 
         host.Scene.Markers.Remove(second);
-        await WaitForTimes(19);
-
-        Task WaitForTimes(double middle) => HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return ruler.TimesMiddle == middle;
-        });
+        await WaitForTimesAsync(ruler, 19);
     }
+
+    private static Task WaitForTimesAsync(TimelineScale ruler, double middle) => HeadlessTestHelpers.WaitUntilAsync(() =>
+    {
+        HeadlessTestHelpers.Render();
+        return ruler.TimesMiddle == middle;
+    });
 
     [AvaloniaTest]
     public async Task A_timeline_that_opens_with_markers_has_the_times_above_them_at_once()
@@ -378,8 +378,8 @@ public class TimelineRulerBarTests
         host.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(0.8), name: "Cue"));
         host.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(1.6), name: "Cue"));
         IEditorClock clock = ((EditViewModel)host.Model.EditorContext).GetRequiredService<IEditorClock>();
-        HeadlessTestHelpers.Render(3);
         TimelineScale ruler = host.Ruler;
+        await WaitForTimesAsync(ruler, 9);
         int made = ruler.LabelLayoutsMade;
         byte[] before = HeadlessTestHelpers.CaptureFramePixels(host.Window).Pixels;
 
