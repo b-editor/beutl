@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>升序</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>流动</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>流动长度</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>边缘处排序后的像素沿排序方向流向透明部分的距离。0 禁用流动。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>流动侧</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>长度变化 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>各行长度的差异程度。0% 时所有行都以完整长度流动。</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>条带厚度</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>以相同长度流动的连续行的大致数量。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>平滑度 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% 时条带界限分明，数值越高，条带之间的长度变化越平缓。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>随机种子</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>衰减 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>使流动部分向末端逐渐变淡。0% 保持均匀强度，100% 时在末端完全消失。</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>右 / 下</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>左 / 上</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>两侧</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>装饰器</value>
   </data>

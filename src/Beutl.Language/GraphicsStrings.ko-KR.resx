@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>오름차순</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>흐름</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>흐름 길이</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>가장자리에서 정렬된 픽셀이 정렬 방향을 따라 투명한 부분으로 흘러나가는 길이입니다. 0이면 흐름을 사용하지 않습니다.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>흐르는 쪽</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>길이 변화 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>줄마다 길이가 달라지는 정도입니다. 0%에서는 모든 줄이 전체 길이만큼 흐릅니다.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>띠 두께</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>같은 길이로 흐르는 연속된 줄의 대략적인 두께입니다.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>부드러움 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0%에서는 띠가 뚜렷하게 나뉘며, 값이 클수록 띠 사이의 길이가 점차적으로 바뀝니다.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>시드</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>감쇠 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>흘러나간 부분이 끝으로 갈수록 흐려집니다. 0%는 일정한 강도이며, 100%에서는 끝에서 완전히 사라집니다.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>오른쪽 / 아래</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>왼쪽 / 위</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>양쪽</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>데코레이터</value>
   </data>

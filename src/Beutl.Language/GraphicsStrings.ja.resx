@@ -541,6 +541,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>昇順</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>流れ出し</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>流れ出す長さ</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>端で並べ替えたピクセルが、ソート方向に沿って透明な部分へ流れ出る長さです。0 で無効にします。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>流れ出す側</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>長さのばらつき (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>行ごとの長さの差です。0% ではすべての行が同じ長さで流れ出ます。</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>帯の太さ</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>同じ長さで流れ出る行のまとまりの、おおよその太さです。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>なめらかさ (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% では帯がはっきり分かれ、上げるほど隣の帯との長さの差がなだらかになります。</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>シード</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>減衰 (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>流れ出した部分を先端に向かって薄くします。0% は均一な強さで、100% では先端で完全に消えます。</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>右 / 下</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>左 / 上</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>両側</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>デコレーター</value>
   </data>

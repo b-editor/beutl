@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Tăng dần</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Dòng chảy</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Độ dài chảy</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>Khoảng cách các pixel đã sắp xếp ở cạnh chảy ra phần trong suốt, dọc theo hướng sắp xếp. 0 tắt dòng chảy.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Phía chảy</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Biến thiên độ dài (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>Mức chênh lệch độ dài giữa các dòng pixel. Ở 0%, mọi dòng đều chảy hết độ dài.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Độ dày dải</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>Số dòng pixel liên tiếp gần đúng chảy cùng một độ dài.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Độ mượt (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% tách các dải rõ nét. Giá trị càng cao, độ dài giữa các dải thay đổi càng từ từ.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Suy giảm (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Làm dòng chảy mờ dần về phía đầu xa. 0% giữ cường độ đều; ở 100% dòng chảy mờ hẳn.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Phải / Xuống</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Trái / Lên</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Cả hai phía</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decorator</value>
   </data>

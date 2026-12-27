@@ -546,6 +546,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Ascending</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Flow</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Flow Length</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>How far the sorted pixels at the edges flow out over transparent parts, along the sort direction. 0 turns the flow off.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Flow Side</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Length Variation (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>How much the length differs from line to line. At 0%, every line flows by the full length.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Band Thickness</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>About how many lines in a row flow by the same length.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Smoothness (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% separates the bands sharply. The higher the value, the more gradually the length changes between them.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Decay (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Fades the flow toward its far end. 0% keeps an even strength; at 100% it fades out completely.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Right / Down</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Left / Up</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Both Sides</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decorator</value>
   </data>

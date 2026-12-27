@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Artan</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Akış</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Akış uzunluğu</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>Kenarlardaki sıralanmış piksellerin sıralama yönü boyunca saydam bölümlerin üzerine ne kadar akacağı. 0 akışı devre dışı bırakır.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Akış tarafı</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Uzunluk değişimi (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>Uzunluğun satırdan satıra ne kadar değiştiği. %0 olduğunda tüm satırlar tam uzunlukta akar.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Bant kalınlığı</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>Aynı uzunlukta akan art arda satırların yaklaşık sayısı.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Yumuşaklık (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>%0 bantları keskin biçimde ayırır. Değer arttıkça bantlar arasındaki uzunluk daha kademeli değişir.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Tohum (seed)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Sönme (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Akışı ucuna doğru soldurur. %0 eşit gücü korur; %100 olduğunda uçta tamamen kaybolur.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Sağ / aşağı</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Sol / yukarı</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Her iki taraf</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Dekoratör</value>
   </data>

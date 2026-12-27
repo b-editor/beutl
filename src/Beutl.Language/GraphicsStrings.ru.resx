@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>По возрастанию</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Растекание</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Длина растекания</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>Насколько далеко отсортированные пиксели краёв растекаются на прозрачные участки вдоль направления сортировки. 0 отключает растекание.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Сторона растекания</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Разброс длины (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>Насколько длина различается от строки к строке. При 0% все строки растекаются на полную длину.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Толщина полос</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>Примерное число соседних строк, растекающихся на одинаковую длину.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Плавность (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% резко разделяет полосы. Чем выше значение, тем плавнее меняется длина между ними.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Зерно</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Затухание (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Ослабляет растекание к его концу. 0% сохраняет ровную силу; при 100% оно полностью исчезает.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Вправо / вниз</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Влево / вверх</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Обе стороны</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Декоратор</value>
   </data>

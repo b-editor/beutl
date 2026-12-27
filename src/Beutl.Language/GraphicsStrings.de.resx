@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Aufsteigend</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Fluss</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Flusslänge</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>Wie weit die sortierten Pixel an den Rändern entlang der Sortierrichtung über transparente Bereiche fließen. 0 deaktiviert den Fluss.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Seite des Flusses</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Längenvariation (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>Wie stark sich die Länge von Zeile zu Zeile unterscheidet. Bei 0 % fließen alle Zeilen über die volle Länge.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Bandstärke</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>Ungefähre Anzahl aufeinanderfolgender Zeilen, die gleich weit fließen.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Glätte (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0 % trennt die Bänder scharf. Je höher der Wert, desto allmählicher ändert sich die Länge zwischen ihnen.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Abklingen (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Blendet den Fluss zu seinem Ende hin aus. 0 % behält eine gleichmäßige Stärke bei; bei 100 % wird er vollständig ausgeblendet.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Rechts / unten</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Links / oben</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Beide Seiten</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decorator</value>
   </data>

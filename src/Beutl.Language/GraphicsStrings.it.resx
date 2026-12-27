@@ -545,6 +545,54 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Crescente</value>
   </data>
+  <data name="PixelSortEffect_Flow" xml:space="preserve">
+    <value>Flusso</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength" xml:space="preserve">
+    <value>Lunghezza del flusso</value>
+  </data>
+  <data name="PixelSortEffect_FlowLength_Description" xml:space="preserve">
+    <value>Distanza per cui i pixel ordinati dei bordi fluiscono sulle parti trasparenti, lungo la direzione di ordinamento. 0 disattiva il flusso.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSide" xml:space="preserve">
+    <value>Lato del flusso</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation" xml:space="preserve">
+    <value>Variazione della lunghezza (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowVariation_Description" xml:space="preserve">
+    <value>Quanto varia la lunghezza da una riga all'altra. Con 0% tutte le righe fluiscono per l'intera lunghezza.</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness" xml:space="preserve">
+    <value>Spessore delle bande</value>
+  </data>
+  <data name="PixelSortEffect_FlowBandThickness_Description" xml:space="preserve">
+    <value>Numero approssimativo di righe consecutive che fluiscono per la stessa lunghezza.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness" xml:space="preserve">
+    <value>Morbidezza (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowSmoothness_Description" xml:space="preserve">
+    <value>0% separa nettamente le bande. Più alto è il valore, più gradualmente cambia la lunghezza tra una e l'altra.</value>
+  </data>
+  <data name="PixelSortEffect_FlowSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay" xml:space="preserve">
+    <value>Attenuazione (%)</value>
+  </data>
+  <data name="PixelSortEffect_FlowDecay_Description" xml:space="preserve">
+    <value>Fa sfumare il flusso verso la sua estremità. Con 0% l'intensità resta uniforme; con 100% svanisce completamente.</value>
+  </data>
+  <data name="PixelSortFlowSide_End" xml:space="preserve">
+    <value>Destra / basso</value>
+  </data>
+  <data name="PixelSortFlowSide_Start" xml:space="preserve">
+    <value>Sinistra / alto</value>
+  </data>
+  <data name="PixelSortFlowSide_Both" xml:space="preserve">
+    <value>Entrambi i lati</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decoratore</value>
   </data>
