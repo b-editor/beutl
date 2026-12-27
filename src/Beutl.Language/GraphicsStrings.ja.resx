@@ -541,6 +541,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>昇順</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>引き延ばしの長さ</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>端の色を、ソート方向に沿って透明な部分へ引き延ばす長さです。0 で引き延ばしを無効にします。</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>引き延ばす側</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>引き延ばしの減衰 (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>引き延ばした部分を先端に向かって薄くします。0% は均一な強さで、100% では先端で完全に消えます。</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>右 / 下</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>左 / 上</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>両側</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>デコレーター</value>
   </data>

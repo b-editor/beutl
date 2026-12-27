@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>По возрастанию</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>Длина вытягивания</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>Насколько далеко цвета краёв вытягиваются на прозрачные участки вдоль направления сортировки. 0 отключает вытягивание.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>Сторона вытягивания</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>Затухание вытягивания (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>Ослабляет вытянутую часть к её концу. 0% сохраняет ровную силу; при 100% она полностью исчезает.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>Вправо / вниз</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>Влево / вверх</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>Обе стороны</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Декоратор</value>
   </data>

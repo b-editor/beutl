@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Crescente</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>Comprimento da extensão</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>Até onde as cores das bordas são estendidas sobre as partes transparentes, na direção da ordenação. 0 desativa a extensão.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>Lado da extensão</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>Decaimento da extensão (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>Atenua a extensão em direção à ponta. 0% mantém uma intensidade uniforme; com 100% ela desaparece por completo.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>Direita / baixo</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>Esquerda / cima</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>Ambos os lados</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decorador</value>
   </data>

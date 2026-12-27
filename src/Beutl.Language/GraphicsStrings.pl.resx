@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Rosnąco</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>Długość przedłużenia</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>Jak daleko kolory z krawędzi są rozciągane na przezroczyste części wzdłuż kierunku sortowania. 0 wyłącza przedłużenie.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>Strona przedłużenia</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>Zanikanie przedłużenia (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>Wygasza przedłużenie w stronę jego końca. 0% zachowuje równą siłę; przy 100% zanika całkowicie.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>Prawo / dół</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>Lewo / góra</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>Obie strony</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Dekorator</value>
   </data>

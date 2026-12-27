@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Tăng dần</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>Độ dài kéo giãn</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>Khoảng cách màu ở các cạnh được kéo ra trên phần trong suốt, dọc theo hướng sắp xếp. 0 tắt kéo giãn.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>Phía kéo giãn</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>Suy giảm kéo giãn (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>Làm phần kéo giãn mờ dần về phía đầu xa. 0% giữ cường độ đều; ở 100% phần này mờ hẳn.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>Phải / Xuống</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>Trái / Lên</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>Cả hai phía</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Decorator</value>
   </data>

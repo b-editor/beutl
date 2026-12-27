@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>오름차순</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>늘이기 길이</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>가장자리의 색을 정렬 방향을 따라 투명한 부분으로 늘이는 길이입니다. 0이면 늘이기를 사용하지 않습니다.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>늘이는 쪽</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>늘이기 감쇠 (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>늘어난 부분이 끝으로 갈수록 흐려집니다. 0%는 일정한 강도이며, 100%에서는 끝에서 완전히 사라집니다.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>오른쪽 / 아래</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>왼쪽 / 위</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>양쪽</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>데코레이터</value>
   </data>

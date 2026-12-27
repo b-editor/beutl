@@ -545,6 +545,30 @@
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>Artan</value>
   </data>
+  <data name="PixelSortEffect_ExtensionLength" xml:space="preserve">
+    <value>Uzatma uzunluğu</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionLength_Description" xml:space="preserve">
+    <value>Kenarlardaki renklerin sıralama yönü boyunca saydam bölümlerin üzerine ne kadar uzatılacağı. 0 uzatmayı devre dışı bırakır.</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionSide" xml:space="preserve">
+    <value>Uzatma tarafı</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay" xml:space="preserve">
+    <value>Uzatma sönmesi (%)</value>
+  </data>
+  <data name="PixelSortEffect_ExtensionDecay_Description" xml:space="preserve">
+    <value>Uzatmayı ucuna doğru soldurur. %0 eşit gücü korur; %100 olduğunda uçta tamamen kaybolur.</value>
+  </data>
+  <data name="PixelSortExtensionSide_End" xml:space="preserve">
+    <value>Sağ / aşağı</value>
+  </data>
+  <data name="PixelSortExtensionSide_Start" xml:space="preserve">
+    <value>Sol / yukarı</value>
+  </data>
+  <data name="PixelSortExtensionSide_Both" xml:space="preserve">
+    <value>Her iki taraf</value>
+  </data>
   <data name="DrawableDecorator" xml:space="preserve">
     <value>Dekoratör</value>
   </data>

@@ -604,7 +604,7 @@ Beutl.Utilities
   keys: Animations, Expressions, FollowRotation, Geometry, Id, IsEnabled, Name, Progress
 [Beutl.Engine]Beutl.Graphics.Effects:PixelSortEffect
   sealed
-  keys: Animations, Ascending, Direction, Expressions, Id, IsEnabled, Name, SortKey, ThresholdMax, ThresholdMin
+  keys: Animations, Ascending, Direction, Expressions, ExtensionDecay, ExtensionLength, ExtensionSide, Id, IsEnabled, Name, SortKey, ThresholdMax, ThresholdMin
 [Beutl.Engine]Beutl.Graphics.Effects:PolarCoordinates
   sealed
   keys: Amount, Angle, Animations, Center, ClipToBounds, Direction, EdgeMode, Expressions, Id, InnerRadius, InvertRadius, IsEnabled, Mirror, Name, Repeat, ReverseAngle, Scale, SweepAngle, Swirl
@@ -2094,6 +2094,11 @@ Beutl.Utilities
   numbers
   Horizontal = 0
   Vertical = 1
+[Beutl.Engine]Beutl.Graphics.Effects:PixelSortExtensionSide
+  numbers
+  End = 0
+  Start = 1
+  Both = 2
 [Beutl.Engine]Beutl.Graphics.Effects:PixelSortKey
   numbers
   Luminance = 0
