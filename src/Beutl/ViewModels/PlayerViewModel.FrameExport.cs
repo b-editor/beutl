@@ -61,7 +61,8 @@ public partial class PlayerViewModel
             if (Scene == null) throw new Exception("Scene is null.");
             SceneRenderer sceneRenderer = EditViewModel.Renderer.Value;
             PixelSize frameSize = sceneRenderer.FrameSize;
-            var compositionContext = new CompositionContext(CurrentFrame.Value)
+            MediaTime time = CurrentFrame.Value.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero);
+            var compositionContext = new CompositionContext(time)
             {
                 Fonts = sceneRenderer.Compositor.Fonts,
                 Decoders = sceneRenderer.Compositor.Decoders,

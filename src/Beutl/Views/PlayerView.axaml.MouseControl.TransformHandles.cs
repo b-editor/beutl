@@ -232,6 +232,7 @@ public partial class PlayerView
             }
 
             AvaPoint scaledStartPosition = viewport.ToFrame(imagePos);
+            MediaTime displayedTime = Clock.CurrentTime.Value.RoundToFrame(ViewModel.GetFrameRate(), MidpointRounding.AwayFromZero);
 
             Drawable? drawable;
             BtlMatrix? drawingMatrix;
@@ -240,7 +241,7 @@ public partial class PlayerView
                 (drawable, drawingMatrix) = RenderThread.Dispatcher.Invoke(() =>
                 {
                     SceneRenderer renderer = EditViewModel.Renderer.Value;
-                    var compositionFrame = renderer.Compositor.EvaluateGraphics(Clock.CurrentTime.Value);
+                    var compositionFrame = renderer.Compositor.EvaluateGraphics(displayedTime);
                     Drawable? hit = renderer.HitTest(compositionFrame,
                         new((float)scaledStartPosition.X, (float)scaledStartPosition.Y));
                     // The hit-test has just put the renderer on this frame, so it draws the drawable as shown.
@@ -286,8 +287,7 @@ public partial class PlayerView
             if (element == null || !scene.Children.Contains(element))
             {
                 int zindex = drawable.ZIndex.Value;
-                MediaTime time = Clock.CurrentTime.Value;
-                element = FindEnabledElementAt(scene, zindex, time);
+                element = FindEnabledElementAt(scene, zindex, displayedTime);
             }
 
             if (element != null)
