@@ -811,9 +811,8 @@ internal sealed partial class HtmlCompositionSync
         bool IsOfVideo(HtmlCompositionElements.TiedElement t)
             => t.Content == HtmlElementContent.Sound && planned[t.ClipId].Any(item => item.Role == HtmlElementRole.Audio);
 
-        // Each piece of a video has a sound of its own. The one that has followed the file with the picture that does so now comes first, or with the one that
-        // did it last where none is left; where there is a picture, the sound of another one comes last. Of equals, the order above says which, as it does of
-        // pictures.
+        // Prefer the sound that followed the file with this picture, or with the last picture if none is left.
+        // Of equals, the order above says which, as it does of pictures.
         Dictionary<string, ClipPlace>? places = _places.GetValueOrDefault(placement.Path);
         int RankOfSound(HtmlCompositionElements.TiedElement t)
         {
@@ -822,7 +821,8 @@ internal sealed partial class HtmlCompositionSync
                 return 0;
             }
 
-            if (FollowerOf(t)?.Picture is not { } own)
+            Follower? follower = FollowerOf(t);
+            if (follower?.Picture is not { } own)
             {
                 // On the first read or write, prefer the sound that spans the picture over a copy at file time.
                 // A lock can leave the picture behind while its sound keeps following the file.
@@ -831,6 +831,14 @@ internal sealed partial class HtmlCompositionSync
                     && SameTime(t.Element.Start.Value, initial.Start.Value) && SameTime(t.Element.Length.Value, initial.Length.Value))
                 {
                     return 0;
+                }
+
+                // A pasted pair stays together if its sound still plays what the file said. An independently
+                // edited copy comes after the previous picture's sound when that sound fits the new picture.
+                if (follower is null && pictures.ContainsKey(t.ClipId)
+                    && placement.Raw.TryGetValue(t.ClipId, out ClipRaw read) && !PlaysAs(t.Element, read))
+                {
+                    return 3;
                 }
 
                 return 1;
@@ -859,7 +867,7 @@ internal sealed partial class HtmlCompositionSync
     //    with the sound and plays the same part of the media. Otherwise it belongs to another.
     // 2. Nothing says with which. It belongs to this one
     //    a. if it starts with it, and lasts as long as it where another picture of the clip starts there too;
-    //    b. if it has never followed the file, is at file time and starts with no other picture. This applies only on the first
+    //    b. if it has never followed the file, is at file time and shares no other picture's range. This applies only on the first
     //       read, while the pair matched then awaits its first write, or while a lock holds this picture behind the file.
     //       When reading back a write, use the position before
     //       the write only if no element of this clip in the scene has followed the file;
@@ -884,8 +892,9 @@ internal sealed partial class HtmlCompositionSync
             return own != picture.Id.Value && !(StartsWith(picture) && PlaysSamePart(sound, picture, placement));
         }
 
-        bool StartsWithAnotherPicture()
-            => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element));
+        bool StartsWithAnotherPicture(bool requireSameLength = false)
+            => tied.Any(t => t.ClipId == sound.ClipId && IsPicture(t) && t.Element != picture && StartsWith(t.Element)
+                             && (!requireSameLength || SameTime(sound.Element.Length.Value, t.Element.Length.Value)));
         bool CanUseFileTime()
             => placement.LastText is null || deferred.ContainsKey(picture.Id.Value)
                || (placement.Followed.Contains(picture.Id.Value) && placement.Followed.Contains(sound.Element.Id.Value));
@@ -900,7 +909,7 @@ internal sealed partial class HtmlCompositionSync
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && atFileTime && CanUseFileTime()
-                    && !StartsWithAnotherPicture())
+                    && !StartsWithAnotherPicture(requireSameLength: true))
                && !(deferred.ContainsKey(sound.Element.Id.Value) && !stoodForClip)
                && !(IsHeldBehind() && !StartsWithAnotherPicture());
     }
