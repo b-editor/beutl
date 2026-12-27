@@ -289,15 +289,8 @@ internal sealed partial class RenderRequestExecutor
                     if (_depthRequiredFragments.Contains(fragment) && input.Depth is { } sourceDepth)
                     {
                         Matrix transform = description.ResolvedTransform ?? Matrix.Identity;
-                        var dstFrame = new Shaders.ShaderImageFrame(
-                            output.CompleteBounds,
-                            output.RasterBounds,
-                            output.DeviceBounds.Size,
-                            output.EffectiveScale.Value);
-                        if (transform.IsIdentity
-                            && sourceDepth.Frame.PixelSize == dstFrame.PixelSize
-                            && sourceDepth.Frame.RasterBounds == dstFrame.RasterBounds
-                            && sourceDepth.Frame.Scale == dstFrame.Scale)
+                        ShaderImageFrame dstFrame = output.ImageFrame;
+                        if (transform.IsIdentity && sourceDepth.Frame.HasSameRaster(dstFrame))
                         {
                             output.AttachDepthCopy(sourceDepth);
                         }
@@ -601,11 +594,7 @@ internal sealed partial class RenderRequestExecutor
             bool trackCoverage = collectDepth && ContainsDstOverBlend(fragment);
             RenderDepthSnapshot? accumulatedDepth = null;
             Backend.ITexture2D? accumulatedCoverage = null;
-            ShaderImageFrame dstFrame = new(
-                value.CompleteBounds,
-                value.RasterBounds,
-                value.DeviceBounds.Size,
-                value.EffectiveScale.Value);
+            ShaderImageFrame dstFrame = value.ImageFrame;
             bool succeeded = false;
             try
             {
@@ -628,31 +617,24 @@ internal sealed partial class RenderRequestExecutor
                         int backdropSourceCount = _backdropSources?.Count ?? 0;
                         if (backdropSourceCount != 0)
                             _backdropSources!.Add(currentTarget);
-                        SKCanvas? previousDepthCanvas = _activeLayerDepthCanvas;
-                        Action<MaterializedRenderValue, ImmediateCanvas>? previousDepthCollector = _activeLayerDepthCollector;
-                        Action? previousDepthClear = _activeLayerDepthClear;
-                        float previousLayerOpacity = _activeLayerOpacity;
-                        bool previousAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
-                        bool previousDstOver = _activeLayerDstOver;
+                        LayerDepthState savedLayerDepth = _layerDepth;
                         try
                         {
+                            _layerDepth = LayerDepthState.Inactive;
                             Backend.IGraphicsContext? gfx = collectDepth ? Backend.GraphicsContextFactory.SharedContext : null;
                             if (gfx is not null)
                             {
                                 Matrix baseLayerTransform = canvas.Transform;
                                 bool hasInverseBase = baseLayerTransform.TryInvert(out Matrix invBaseLayerTransform);
-                                _activeLayerDepthCanvas = canvas.Canvas;
-                                _activeLayerOpacity = 1f;
-                                _activeLayerAllowsDepthlessCoverage = true;
-                                _activeLayerDstOver = false;
-                                _activeLayerDepthClear = () =>
+                                _layerDepth.Canvas = canvas.Canvas;
+                                _layerDepth.Clear = () =>
                                 {
                                     accumulatedDepth?.Dispose();
                                     accumulatedDepth = null;
                                     accumulatedCoverage?.Dispose();
                                     accumulatedCoverage = null;
                                 };
-                                _activeLayerDepthCollector = (inputVal, drawDestination) =>
+                                _layerDepth.Collector = (inputVal, drawDestination) =>
                                 {
                                     Matrix relativeTransform = hasInverseBase
                                         ? drawDestination.Transform * invBaseLayerTransform
@@ -660,11 +642,7 @@ internal sealed partial class RenderRequestExecutor
                                     RenderDepthSnapshot? inputDepth = inputVal.Depth;
                                     Backend.ITexture2D? colorTex = inputVal.Target.Texture;
                                     bool preparedColor = false;
-                                    ShaderImageFrame colorFrame = new(
-                                        inputVal.CompleteBounds,
-                                        inputVal.RasterBounds,
-                                        inputVal.DeviceBounds.Size,
-                                        inputVal.EffectiveScale.Value);
+                                    ShaderImageFrame colorFrame = inputVal.ImageFrame;
 
                                     void EnsureColorPrepared()
                                     {
@@ -679,7 +657,7 @@ internal sealed partial class RenderRequestExecutor
                                     {
                                         if (inputDepth is not null)
                                         {
-                                            if (_activeLayerDstOver && accumulatedCoverage is not null)
+                                            if (_layerDepth.DstOver && accumulatedCoverage is not null)
                                             {
                                                 EnsureColorPrepared();
                                                 accumulatedDepth = DepthTransformPasses.CompositeOver(
@@ -690,15 +668,13 @@ internal sealed partial class RenderRequestExecutor
                                                     colorFrame,
                                                     relativeTransform,
                                                     dstFrame,
-                                                    _activeLayerOpacity,
+                                                    _layerDepth.Opacity,
                                                     dstOver: true,
                                                     underCoverage: accumulatedCoverage);
                                             }
                                             else if (relativeTransform.IsIdentity
                                                 && fragment.Inputs.Length == 1
-                                                && inputDepth.Frame.PixelSize == dstFrame.PixelSize
-                                                && inputDepth.Frame.RasterBounds == dstFrame.RasterBounds
-                                                && inputDepth.Frame.Scale == dstFrame.Scale)
+                                                && inputDepth.Frame.HasSameRaster(dstFrame))
                                             {
                                                 accumulatedDepth = inputDepth.AddRef();
                                             }
@@ -709,7 +685,7 @@ internal sealed partial class RenderRequestExecutor
                                             }
                                         }
                                     }
-                                    else if (inputDepth is not null || (_activeLayerAllowsDepthlessCoverage && _activeLayerOpacity >= 0.5f && colorTex is not null))
+                                    else if (inputDepth is not null || (_layerDepth.AllowsDepthlessCoverage && _layerDepth.Opacity >= 0.5f && colorTex is not null))
                                     {
                                         EnsureColorPrepared();
                                         RenderDepthSnapshot? composited = DepthTransformPasses.CompositeOver(
@@ -720,8 +696,8 @@ internal sealed partial class RenderRequestExecutor
                                             colorFrame,
                                             relativeTransform,
                                             dstFrame,
-                                            _activeLayerOpacity,
-                                            _activeLayerDstOver,
+                                            _layerDepth.Opacity,
+                                            _layerDepth.DstOver,
                                             underCoverage: accumulatedCoverage);
                                         if (composited is not null)
                                         {
@@ -730,7 +706,7 @@ internal sealed partial class RenderRequestExecutor
                                         }
                                     }
 
-                                    if (trackCoverage && colorTex is not null && _activeLayerOpacity > 1e-4f)
+                                    if (trackCoverage && colorTex is not null && _layerDepth.Opacity > 1e-4f)
                                     {
                                         EnsureColorPrepared();
                                         Backend.ITexture2D? updatedCoverage = DepthTransformPasses.CompositeCoverage(
@@ -740,7 +716,7 @@ internal sealed partial class RenderRequestExecutor
                                             colorFrame,
                                             relativeTransform,
                                             dstFrame,
-                                            _activeLayerOpacity);
+                                            _layerDepth.Opacity);
                                         if (updatedCoverage is not null)
                                         {
                                             accumulatedCoverage?.Dispose();
@@ -748,15 +724,6 @@ internal sealed partial class RenderRequestExecutor
                                         }
                                     }
                                 };
-                            }
-                            else
-                            {
-                                _activeLayerDepthCanvas = null;
-                                _activeLayerDepthCollector = null;
-                                _activeLayerDepthClear = null;
-                                _activeLayerOpacity = 1f;
-                                _activeLayerAllowsDepthlessCoverage = true;
-                                _activeLayerDstOver = false;
                             }
 
                             foreach (RenderFragmentReference input in fragment.Inputs)
@@ -766,12 +733,7 @@ internal sealed partial class RenderRequestExecutor
                         }
                         finally
                         {
-                            _activeLayerDepthCanvas = previousDepthCanvas;
-                            _activeLayerDepthCollector = previousDepthCollector;
-                            _activeLayerDepthClear = previousDepthClear;
-                            _activeLayerOpacity = previousLayerOpacity;
-                            _activeLayerAllowsDepthlessCoverage = previousAllowsDepthless;
-                            _activeLayerDstOver = previousDstOver;
+                            _layerDepth = savedLayerDepth;
                             RemoveBackdropSources(backdropSourceCount);
                         }
                     }

@@ -25,10 +25,6 @@ internal readonly record struct DepthOfFieldParameters(
 /// </summary>
 internal static class DepthOfFieldGraph
 {
-    private static readonly SamplerState s_nearestTransparent = new(
-        SamplerFilter.Nearest, SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
-
     public static ShaderGraphDescription Build(DepthOfFieldParameters parameters)
         => ShaderGraphBuilder.Build(parameters, static (graph, values) =>
         {
@@ -47,7 +43,7 @@ internal static class DepthOfFieldGraph
 
             float padding = values.ClampToBounds ? 0f : values.Radius;
             SamplerState colorSampler = values.ClampToBounds ? SamplerState.LinearClamp : SamplerState.LinearTransparent;
-            SamplerState depthSampler = values.ClampToBounds ? SamplerState.NearestClamp : s_nearestTransparent;
+            SamplerState depthSampler = values.ClampToBounds ? SamplerState.NearestClamp : SamplerState.NearestTransparent;
 
             ShaderImage preparedColor = graph.Image2D("dof-prepared", graph.Source, TextureFormat.RGBA16Float, padding: padding);
             ShaderImage cocMap = graph.Image2D("dof-coc", preparedColor, TextureFormat.R16Float);

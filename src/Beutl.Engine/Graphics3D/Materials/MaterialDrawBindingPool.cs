@@ -1,6 +1,5 @@
 ﻿using Beutl.Graphics.Backend;
-using Beutl.Graphics.Backend.Composite;
-using Beutl.Graphics.Backend.Vulkan;
+using Beutl.Graphics.Rendering;
 
 namespace Beutl.Graphics3D.Materials;
 
@@ -54,16 +53,9 @@ internal sealed class MaterialDrawBindingPool : IDisposable
     public static MaterialDrawBindingPool Create<TUbo>(IGraphicsContext context, IPipeline3D pipeline, uint textureCount)
         where TUbo : struct
     {
-        Action<Action>? deferRelease = context switch
-        {
-            VulkanContext vulkan => vulkan.DeferRelease,
-            CompositeContext composite => composite.Vulkan.DeferRelease,
-            _ => null,
-        };
-
         return new MaterialDrawBindingPool(
             () => MaterialGpuResources.CreateDrawBindings<TUbo>(context, pipeline, textureCount),
-            deferRelease);
+            DepthTransformPasses.GetDeferRelease(context));
     }
 
     /// <summary>

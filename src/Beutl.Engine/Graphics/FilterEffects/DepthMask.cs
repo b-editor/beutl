@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
 using Beutl.Engine;
-using Beutl.Graphics.Backend;
 using Beutl.Graphics.Shaders;
 using Beutl.Graphics3D.Camera;
 using Beutl.Language;
@@ -15,10 +14,6 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.DepthMask), ResourceType = typeof(GraphicsStrings))]
 public sealed partial class DepthMask : FilterEffect
 {
-    private static readonly SamplerState s_nearestTransparent = new(
-        SamplerFilter.Nearest, SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToBorder, SamplerAddressMode.ClampToBorder);
-
     public DepthMask() => ScanProperties<DepthMask>();
 
     [Display(Name = nameof(GraphicsStrings.DepthMask_NearDistance), ResourceType = typeof(GraphicsStrings))]
@@ -73,7 +68,7 @@ public sealed partial class DepthMask : FilterEffect
                 graph.Fullscreen("depth-mask", s_program, pass =>
                 {
                     pass.SampledImage(0, graph.Source, SamplerState.LinearTransparent);
-                    pass.SampledImage(1, sceneDepth, s_nearestTransparent);
+                    pass.SampledImage(1, sceneDepth, SamplerState.NearestTransparent);
                     pass.ImageParameters(2, graph.Source);
                     pass.ImageParameters(3, sceneDepth);
                     pass.ImageParameters(4, output);

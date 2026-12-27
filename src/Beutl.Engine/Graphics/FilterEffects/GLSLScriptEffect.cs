@@ -83,12 +83,6 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
         }
     }
 
-    private static readonly SamplerState s_nearestTransparent = new(
-        SamplerFilter.Nearest,
-        SamplerFilter.Nearest,
-        SamplerAddressMode.ClampToBorder,
-        SamplerAddressMode.ClampToBorder);
-
     private static readonly ShaderProgram s_alignDepthProgram = ShaderProgram.Fullscreen(new ShaderSource("""
         #version 450
         layout(binding = 0) uniform sampler2D sceneDepth;
@@ -132,7 +126,7 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
                 alignedDepth.RasterSource = graph.Source;
                 graph.Fullscreen("align-depth", s_alignDepthProgram, pass =>
                 {
-                    pass.SampledImage(0, sceneDepth, s_nearestTransparent);
+                    pass.SampledImage(0, sceneDepth, SamplerState.NearestTransparent);
                     pass.ImageParameters(1, sceneDepth);
                     pass.ImageParameters(2, alignedDepth);
                     pass.ColorAttachment(0, alignedDepth);

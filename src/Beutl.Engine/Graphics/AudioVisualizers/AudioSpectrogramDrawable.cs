@@ -98,7 +98,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             return _cellBitmap;
         }
 
-        protected override unsafe void RenderForeground(ImmediateCanvas canvas, Rect bounds)
+        protected override void RenderForeground(ImmediateCanvas canvas, Rect bounds)
         {
             if (CachedSampleLength == 0 || CachedSampleRate <= 0 || Fill is null) return;
 
@@ -111,22 +111,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             float height = (float)bounds.Height;
             if (width <= 0f || height <= 0f) return;
 
-            float reference = fftSize * 0.5f;
-            float gain = Math.Max(0f, Gain);
-            // FloorDb は Range(-200, 0) だが、0 に設定されると (0 - floorDb) が 0 除算になるため -0.001 以下にクランプする
-            float floorDb = MathF.Min(FloorDb, -0.001f);
-            float invNegFloorDb = 1f / (0f - floorDb);
             FrequencyScale freqScale = FrequencyScale;
-
-            if (_fftReal.Length < fftSize) _fftReal = new float[fftSize];
-            if (_fftImag.Length < fftSize) _fftImag = new float[fftSize];
-            if (_fftMagnitudes.Length < bins) _fftMagnitudes = new float[bins];
-            Span<float> real = _fftReal.AsSpan(0, fftSize);
-            Span<float> imag = _fftImag.AsSpan(0, fftSize);
-            Span<float> mags = _fftMagnitudes.AsSpan(0, bins);
-
-            ReadOnlySpan<float> samples = CachedSampleSpan;
-            int sampleCount = samples.Length;
 
             // 高強度 (normalized=1) 相当の Fill を 1 度構築する。
             _paint ??= new SKPaint();
@@ -164,37 +149,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
                 }
 
                 SKBitmap bitmap = EnsureCellBitmap(columns, pixelRows, SKColorType.Bgra8888);
-                byte* dstBase = (byte*)bitmap.GetPixels();
-                int rowBytes = bitmap.RowBytes;
-                new Span<byte>(dstBase, rowBytes * pixelRows).Clear();
-
-                for (int col = 0; col < columns; col++)
-                {
-                    float normalizedT = (col + 0.5f) / columns;
-                    int centerSample = (int)(normalizedT * sampleCount);
-
-                    imag.Clear();
-                    SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
-                    Fft.ApplyHann(real);
-                    Fft.Forward(real, imag);
-                    Fft.Magnitudes(real, imag, mags);
-
-                    byte* colPtr = dstBase + (col * 4);
-                    for (int row = 0; row < pixelRows; row++)
-                    {
-                        float peak = PeakMagnitude(mags, _rowBinLo[row], _rowBinHi[row]);
-                        float db = Fft.MagnitudeToDb(peak * gain, reference);
-                        float normalized = (db - floorDb) * invNegFloorDb;
-                        if (normalized <= 0f) continue;
-                        if (normalized > 1f) normalized = 1f;
-
-                        byte alpha = (byte)(baseAlpha * normalized);
-                        if (alpha == 0) continue;
-                        *(uint*)(colPtr + (long)row * rowBytes) = colorLut[alpha];
-                    }
-                }
-
-                bitmap.NotifyPixelsChanged();
+                FillCells(bitmap, fftSize, baseAlpha, colorLut);
                 using SKImage image = SKImage.FromBitmap(bitmap);
                 canvas.Canvas.DrawImage(image, bounds.ToSKRect(),
                     new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None));
@@ -203,37 +158,7 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             {
                 // Shader/gradient/image brush: rasterize intensities into an Alpha8 mask and draw once.
                 SKBitmap maskBitmap = EnsureCellBitmap(columns, pixelRows, SKColorType.Alpha8);
-                byte* dstBase = (byte*)maskBitmap.GetPixels();
-                int rowBytes = maskBitmap.RowBytes;
-                new Span<byte>(dstBase, rowBytes * pixelRows).Clear();
-
-                for (int col = 0; col < columns; col++)
-                {
-                    float normalizedT = (col + 0.5f) / columns;
-                    int centerSample = (int)(normalizedT * sampleCount);
-
-                    imag.Clear();
-                    SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
-                    Fft.ApplyHann(real);
-                    Fft.Forward(real, imag);
-                    Fft.Magnitudes(real, imag, mags);
-
-                    byte* colPtr = dstBase + col;
-                    for (int row = 0; row < pixelRows; row++)
-                    {
-                        float peak = PeakMagnitude(mags, _rowBinLo[row], _rowBinHi[row]);
-                        float db = Fft.MagnitudeToDb(peak * gain, reference);
-                        float normalized = (db - floorDb) * invNegFloorDb;
-                        if (normalized <= 0f) continue;
-                        if (normalized > 1f) normalized = 1f;
-
-                        byte alpha = (byte)(baseAlpha * normalized);
-                        if (alpha == 0) continue;
-                        *(colPtr + (long)row * rowBytes) = alpha;
-                    }
-                }
-
-                maskBitmap.NotifyPixelsChanged();
+                FillCells(maskBitmap, fftSize, baseAlpha, colorLut: default);
                 var maskMatrix = SKMatrix.CreateScaleTranslation(
                     width / columns, height / pixelRows, (float)bounds.X, (float)bounds.Y);
                 using SKImage maskImage = SKImage.FromBitmap(maskBitmap);
@@ -255,7 +180,68 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
             }
         }
 
-        /// <summary>Precomputes the FFT bin range <c>[lo, hi)</c> each pixel row of the spectrogram covers.</summary>
+        // Writes one cell per time column and row: its color from colorLut, or only its alpha when colorLut is empty.
+        private unsafe void FillCells(SKBitmap bitmap, int fftSize, byte baseAlpha, ReadOnlySpan<uint> colorLut)
+        {
+            int columns = bitmap.Width;
+            int pixelRows = bitmap.Height;
+            int bins = fftSize / 2;
+            float reference = fftSize * 0.5f;
+            float gain = Math.Max(0f, Gain);
+            // FloorDb は Range(-200, 0) だが、0 に設定されると (0 - floorDb) が 0 除算になるため -0.001 以下にクランプする
+            float floorDb = MathF.Min(FloorDb, -0.001f);
+            float invNegFloorDb = 1f / (0f - floorDb);
+
+            if (_fftReal.Length < fftSize) _fftReal = new float[fftSize];
+            if (_fftImag.Length < fftSize) _fftImag = new float[fftSize];
+            if (_fftMagnitudes.Length < bins) _fftMagnitudes = new float[bins];
+            Span<float> real = _fftReal.AsSpan(0, fftSize);
+            Span<float> imag = _fftImag.AsSpan(0, fftSize);
+            Span<float> mags = _fftMagnitudes.AsSpan(0, bins);
+
+            ReadOnlySpan<float> samples = CachedSampleSpan;
+            int sampleCount = samples.Length;
+
+            byte* dstBase = (byte*)bitmap.GetPixels();
+            int rowBytes = bitmap.RowBytes;
+            new Span<byte>(dstBase, rowBytes * pixelRows).Clear();
+
+            bool writesColor = !colorLut.IsEmpty;
+            int cellBytes = writesColor ? sizeof(uint) : sizeof(byte);
+            for (int col = 0; col < columns; col++)
+            {
+                float normalizedT = (col + 0.5f) / columns;
+                int centerSample = (int)(normalizedT * sampleCount);
+
+                imag.Clear();
+                SoundSamplingHelper.ExtractWindow(samples, centerSample, real);
+                Fft.ApplyHann(real);
+                Fft.Forward(real, imag);
+                Fft.Magnitudes(real, imag, mags);
+
+                byte* colPtr = dstBase + (col * cellBytes);
+                for (int row = 0; row < pixelRows; row++)
+                {
+                    float peak = PeakMagnitude(mags, _rowBinLo[row], _rowBinHi[row]);
+                    float db = Fft.MagnitudeToDb(peak * gain, reference);
+                    float normalized = (db - floorDb) * invNegFloorDb;
+                    if (normalized <= 0f) continue;
+                    if (normalized > 1f) normalized = 1f;
+
+                    byte alpha = (byte)(baseAlpha * normalized);
+                    if (alpha == 0) continue;
+                    byte* cell = colPtr + (long)row * rowBytes;
+                    if (writesColor)
+                        *(uint*)cell = colorLut[alpha];
+                    else
+                        *cell = alpha;
+                }
+            }
+
+            bitmap.NotifyPixelsChanged();
+        }
+
+        /// <summary>Precomputes the FFT bin range<c>[lo, hi)</c> each pixel row of the spectrogram covers.</summary>
         private void PrepareRowBins(int pixelRows, int bins, FrequencyScale freqScale, in FrequencyAxis axis)
         {
             // 各行がカバーする FFT bin 範囲 [lo, hi) を事前計算。

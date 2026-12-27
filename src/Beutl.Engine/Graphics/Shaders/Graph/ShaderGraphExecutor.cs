@@ -28,6 +28,10 @@ internal readonly record struct ShaderImageFrame(Rect Bounds, Rect RasterBounds,
 
     public Point GroupOrigin(RelativePoint origin) => ResolveOrigin(origin, ReferenceBounds ?? Bounds);
 
+    // Whether both rasters have the same pixels in the same place, whatever logical bounds they stand for.
+    public bool HasSameRaster(in ShaderImageFrame other)
+        => PixelSize == other.PixelSize && RasterBounds == other.RasterBounds && Scale == other.Scale;
+
     public Vector4[] GetParameters() =>
     [
         new(Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height),

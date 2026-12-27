@@ -19,8 +19,8 @@ internal sealed partial class RenderRequestExecutor
             if (fragment.Inputs.Length != 1)
                 throw new InvalidOperationException("An opacity mask requires exactly one input.");
 
-            if (_activeLayerDepthCollector is not null
-                && ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas)
+            if (_layerDepth.Collector is not null
+                && ReferenceEquals(destination.Canvas, _layerDepth.Canvas)
                 && fragment.Inputs[0].CanBeUsedAsValueInput
                 && fragment.Bounds.Width > 0
                 && fragment.Bounds.Height > 0)
@@ -49,9 +49,9 @@ internal sealed partial class RenderRequestExecutor
             }
 
             var payload = (OpacityMaskRenderFragmentPayload)fragment.Payload!;
-            bool savedAllowsDepthless = _activeLayerAllowsDepthlessCoverage;
-            if (ReferenceEquals(destination.Canvas, _activeLayerDepthCanvas))
-                _activeLayerAllowsDepthlessCoverage = false;
+            LayerDepthState savedLayerDepth = _layerDepth;
+            if (ReferenceEquals(destination.Canvas, _layerDepth.Canvas))
+                _layerDepth.AllowsDepthlessCoverage = false;
             try
             {
                 _ = payload.Mask.Registry.Use(
@@ -65,7 +65,7 @@ internal sealed partial class RenderRequestExecutor
             }
             finally
             {
-                _activeLayerAllowsDepthlessCoverage = savedAllowsDepthless;
+                _layerDepth = savedLayerDepth;
             }
         }
 
@@ -153,11 +153,7 @@ internal sealed partial class RenderRequestExecutor
                             if (gfx is not null && maskedColor is not null)
                             {
                                 value.Target.PrepareForSampling(RenderTargetSamplingIntent.BackendInterop);
-                                ShaderImageFrame maskedFrame = new(
-                                    value.CompleteBounds,
-                                    value.RasterBounds,
-                                    value.DeviceBounds.Size,
-                                    value.EffectiveScale.Value);
+                                ShaderImageFrame maskedFrame = value.ImageFrame;
                                 RenderDepthSnapshot? maskedDepth = DepthTransformPasses.CompositeOver(
                                     gfx,
                                     underDepth: null,

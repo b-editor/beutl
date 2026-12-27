@@ -108,7 +108,7 @@ public static class ContourTracer
                 if (bgLeft)
                 {
                     int contourIdx = contours.Count;
-                    using var contour = TraceBorder(fgSpan, width, height, x, y, startDir: 4);
+                    using var contour = TraceBorder(fgSpan, true, width, height, x, y, startDir: 4);
                     foreach (PixelPoint point in contour)
                         outerContourMapSpan[point.Y * width + point.X] = contourIdx;
 
@@ -171,7 +171,7 @@ public static class ContourTracer
                     if (y > 0 && fgSpan[(y - 1) * width + x])
                     {
                         int parentIdx = outerContourMapSpan[(y - 1) * width + x];
-                        using var rawContour = TraceBorderStamped(adjFgSpan, holeGen, width, height, x, y - 1, startDir: 2);
+                        using var rawContour = TraceBorder(adjFgSpan, holeGen, width, height, x, y - 1, startDir: 2);
                         contours.Add(ApproxSimple(rawContour));
                         parentIndices.Add(parentIdx);
                     }
@@ -290,10 +290,12 @@ public static class ContourTracer
 
     /// <summary>
     /// Traces a contour border starting from (startX, startY) using Moore neighborhood tracing.
+    /// The foreground is the pixels whose <paramref name="mask"/> value is <paramref name="inside"/>.
     /// </summary>
-    private static PooledList<PixelPoint> TraceBorder(
-        Span<bool> fg, int width, int height,
+    private static PooledList<PixelPoint> TraceBorder<T>(
+        Span<T> mask, T inside, int width, int height,
         int startX, int startY, int startDir)
+        where T : struct, IEquatable<T>
     {
         // Find the first foreground neighbor by scanning clockwise from startDir
         int firstDir = -1;
@@ -305,7 +307,7 @@ public static class ContourTracer
             int nx = startX + s_dx[dir];
             int ny = startY + s_dy[dir];
 
-            if (nx >= 0 && nx < width && ny >= 0 && ny < height && fg[ny * width + nx])
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height && mask[ny * width + nx].Equals(inside))
             {
                 firstDir = dir;
                 firstX = nx;
@@ -341,7 +343,7 @@ public static class ContourTracer
                     int dir = (checkStart + i) % 8;
                     int nx = curX + s_dx[dir];
                     int ny = curY + s_dy[dir];
-                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && fg[ny * width + nx])
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && mask[ny * width + nx].Equals(inside))
                     {
                         if (nx == firstX && ny == firstY)
                         {
@@ -366,7 +368,7 @@ public static class ContourTracer
                 int nx = curX + s_dx[dir];
                 int ny = curY + s_dy[dir];
 
-                if (nx >= 0 && nx < width && ny >= 0 && ny < height && fg[ny * width + nx])
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height && mask[ny * width + nx].Equals(inside))
                 {
                     nextDir = dir;
                     nextX = nx;
@@ -379,92 +381,6 @@ public static class ContourTracer
             {
                 break;
             }
-
-            prevDir = nextDir;
-            curX = nextX;
-            curY = nextY;
-        }
-
-        return contour;
-    }
-
-    /// <summary>
-    /// Traces a hole contour border over a generation-stamped adjacency mask without per-hole array clears.
-    /// </summary>
-    private static PooledList<PixelPoint> TraceBorderStamped(
-        Span<int> stamped, int stamp, int width, int height,
-        int startX, int startY, int startDir)
-    {
-        int firstDir = -1;
-        int firstX = -1, firstY = -1;
-
-        for (int i = 0; i < 8; i++)
-        {
-            int dir = (startDir + i) & 7;
-            int nx = startX + s_dx[dir];
-            int ny = startY + s_dy[dir];
-
-            if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
-            {
-                firstDir = dir;
-                firstX = nx;
-                firstY = ny;
-                break;
-            }
-        }
-
-        if (firstDir == -1)
-            return [new PixelPoint(startX, startY)];
-
-        PooledList<PixelPoint> contour = [new PixelPoint(startX, startY)];
-        int curX = firstX, curY = firstY;
-        int prevDir = firstDir;
-        int maxIter = width * height * 2;
-        int iter = 0;
-
-        while (iter++ < maxIter)
-        {
-            if (curX == startX && curY == startY)
-            {
-                int checkStart = (prevDir + 5) & 7;
-                for (int i = 0; i < 8; i++)
-                {
-                    int dir = (checkStart + i) & 7;
-                    int nx = curX + s_dx[dir];
-                    int ny = curY + s_dy[dir];
-                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
-                    {
-                        if (nx == firstX && ny == firstY)
-                            return contour;
-
-                        break;
-                    }
-                }
-            }
-
-            contour.Add(new PixelPoint(curX, curY));
-
-            int searchStart = (prevDir + 5) & 7;
-            int nextDir = -1;
-            int nextX = -1, nextY = -1;
-
-            for (int i = 0; i < 8; i++)
-            {
-                int dir = (searchStart + i) & 7;
-                int nx = curX + s_dx[dir];
-                int ny = curY + s_dy[dir];
-
-                if (nx >= 0 && nx < width && ny >= 0 && ny < height && stamped[ny * width + nx] == stamp)
-                {
-                    nextDir = dir;
-                    nextX = nx;
-                    nextY = ny;
-                    break;
-                }
-            }
-
-            if (nextDir == -1)
-                break;
 
             prevDir = nextDir;
             curX = nextX;

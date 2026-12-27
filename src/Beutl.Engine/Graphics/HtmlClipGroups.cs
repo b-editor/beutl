@@ -127,10 +127,7 @@ internal sealed class HtmlGroupRegistry
             }
         }
 
-        if (run.Count > 0)
-        {
-            Flush(run, runBelow, ref assignments);
-        }
+        Flush(run, runBelow, ref assignments);
 
         foreach (HtmlClip.Resource clip in clips)
         {
@@ -334,7 +331,7 @@ internal sealed class HtmlGroupRegistry
             else
             {
                 bool ranked = !hasClip || (known && !unknown && !closed && (rank == 0 || lastRank < rank));
-                above = reads ? ranked && inLastResort : ranked && !(part.Count > 0 && reads);
+                above = ranked && (!reads || inLastResort);
             }
 
             if (!above)
