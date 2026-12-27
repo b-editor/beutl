@@ -7235,6 +7235,459 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void The_first_write_keeps_the_sound_moved_with_the_picture_when_only_its_gain_changed(
+        [Values] bool readFirst, [Values] bool copyFirst)
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        _scene.Groups.Clear();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element copy = Paste(sound, 0, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        var before = SoundState(copy);
+        picture.Start.Value = MediaTime.FromSeconds(3);
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        if (readFirst)
+        {
+            _sync!.ReadAdded();
+        }
+
+        _sync!.Flush();
+
+        string context = $"readFirst={readFirst}, copyFirst={copyFirst}";
+        Assert.That(SoundState(copy), Is.EqualTo(before), context);
+        Assert.That(TimeOf(sound), Is.EqualTo((3d, 4d)), context);
+        Assert.That(TimeOf(picture), Is.EqualTo((3d, 4d)), context);
+        Assert.That(File.ReadAllText(_media), Does.Contain("""<video id="demo" src="a.mp4" data-start="3" """)
+            .And.Contain("data-volume=\"0.2\""), context);
+
+        string moved = Edit(File.ReadAllText(_media), Timing(3, 4), Timing(5, 4)).Replace("data-volume=\"0.2\"", "data-volume=\"0.8\"");
+        File.WriteAllText(_media, moved);
+        _sync.Reconcile(_media);
+
+        Assert.That(SoundState(copy), Is.EqualTo(before), context);
+        Assert.That(TimeOf(picture), Is.EqualTo((5d, 4d)), context);
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (5d, 4d))), context);
+    }
+
+    [Test]
+    public void The_first_write_keeps_a_pending_gain_edit_on_the_original_sound_beside_an_unchanged_copy(
+        [Values] bool readFirst)
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        Element copy = Paste(sound, 0, layer: 9);
+        copy.Name.Value = "copy";
+        SetCopyOrder(copy, sound, copyFirst: true);
+        var before = SoundState(copy);
+        sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        if (readFirst)
+        {
+            _sync!.ReadAdded();
+        }
+
+        _sync!.Flush();
+
+        string context = $"readFirst={readFirst}";
+        Assert.That(SoundState(copy), Is.EqualTo(before), context);
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""), context);
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.2\"", "data-volume=\"0.8\""));
+        _sync.Reconcile(_media);
+        Assert.That(SoundState(copy), Is.EqualTo(before), context);
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 4d))), context);
+    }
+
+    [Test]
+    public void Reopening_keeps_a_replacement_pair_beside_a_deferred_sound_of_the_old_picture()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        sound.IsLocked.Value = true;
+        string changed = Edit(MediaComposition, "data-media-start=\"1\"", "data-media-start=\"2\"")
+            .Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        Assert.That((OffsetOf(picture), TimeOf(picture)), Is.EqualTo((2d, (0d, 4d))));
+        Assert.That((OffsetOf(sound), sound.Objects.OfType<SourceSound>().Single().Gain.Value, TimeOf(sound)), Is.EqualTo((1d, 50f, (0d, 4d))));
+
+        Element replacement = Paste(picture, 0);
+        Element replacementSound = Paste(sound, 0);
+        replacementSound.IsLocked.Value = false;
+        SetOffset(replacementSound, 2);
+        replacementSound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+        replacement.Uri = _host.GetElementUri(replacement);
+        replacementSound.Uri = _host.GetElementUri(replacementSound);
+        _scene.RemoveChild(picture);
+
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed), "flushing the replacement changes nothing in the file");
+
+        Guid replacementId = replacement.Id.Value, replacementSoundId = replacementSound.Id.Value, oldSoundId = sound.Id.Value;
+        SaveAndReload();
+        sync = Follow();
+        replacement = _scene.Children.Single(e => e.Id.Value == replacementId);
+        replacementSound = _scene.Children.Single(e => e.Id.Value == replacementSoundId);
+        Element oldSound = _scene.Children.Single(e => e.Id.Value == oldSoundId);
+        Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 20f, (0d, 4d))));
+        Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))));
+
+        oldSound.IsLocked.Value = false;
+        string louder = changed.Replace("data-volume=\"0.2\"", "data-volume=\"0.8\"");
+        File.WriteAllText(_media, louder);
+        sync.Reconcile(_media);
+
+        string context = File.ReadAllText(_media);
+        Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))), context);
+        Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+        Assert.That((OffsetOf(replacement), TimeOf(replacement)), Is.EqualTo((2d, (0d, 4d))), context);
+    }
+
+    // One rule for every state a video's sound can be in: the sound that belongs to the picture follows the file,
+    // and a copy that does not keeps what the person gave it.
+    [Test]
+    public void Every_state_chooses_the_sound_of_the_picture_and_leaves_its_copy_alone()
+    {
+        string root = _folder;
+        int cases = 0;
+        void NewCase()
+        {
+            _sync?.Dispose();
+            _sync = null;
+            string dir = Path.Combine(root, $"case-{++cases}");
+            Directory.CreateDirectory(dir);
+            _folder = dir;
+            _file = Path.Combine(dir, "film.html");
+            File.WriteAllText(_file, Composition);
+            _media = Path.Combine(dir, "media.html");
+            _scene = new Scene(1920, 1080, "s");
+            _host = new TestHost(dir);
+        }
+
+        try
+        {
+            // First write or first read: the pair moved together, with only its gain changed.
+            foreach (bool readFirst in new[] { false, true })
+                foreach (bool copyFirst in new[] { false, true })
+                {
+                    NewCase();
+                    WriteMediaFiles();
+                    File.WriteAllText(_media, MediaComposition);
+                    using HistoryHarness history = FollowAnEmptyScene();
+                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                    _scene.Groups.Clear();
+                    Element picture = At("demo"), sound = At("demo (audio)");
+                    Element copy = Paste(sound, 0, layer: 9);
+                    SetCopyOrder(copy, sound, copyFirst);
+                    var before = SoundState(copy);
+                    picture.Start.Value = MediaTime.FromSeconds(3);
+                    sound.Start.Value = MediaTime.FromSeconds(3);
+                    sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+                    if (readFirst)
+                    {
+                        _sync!.ReadAdded();
+                    }
+
+                    _sync!.Flush();
+                    string context = $"first moved pair, readFirst={readFirst}, copyFirst={copyFirst}";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 20f, (3d, 4d))), context);
+                    Assert.That(TimeOf(picture), Is.EqualTo((3d, 4d)), context);
+
+                    File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(3, 4), Timing(5, 4)).Replace("data-volume=\"0.2\"", "data-volume=\"0.8\""));
+                    _sync.Reconcile(_media);
+                    context += ", follows";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(TimeOf(picture), Is.EqualTo((5d, 4d)), context);
+                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (5d, 4d))), context);
+                }
+
+            // First write or first read: the original sound's gain changed, beside an unchanged copy at the same range.
+            foreach (bool readFirst in new[] { false, true })
+                foreach (bool copyFirst in new[] { false, true })
+                {
+                    NewCase();
+                    WriteMediaFiles();
+                    File.WriteAllText(_media, MediaComposition);
+                    using HistoryHarness history = FollowAnEmptyScene();
+                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                    _scene.Groups.Clear();
+                    Element sound = At("demo (audio)");
+                    Element copy = Paste(sound, 0, layer: 9);
+                    copy.Name.Value = "copy";
+                    SetCopyOrder(copy, sound, copyFirst);
+                    var before = SoundState(copy);
+                    sound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+                    if (readFirst)
+                    {
+                        _sync!.ReadAdded();
+                    }
+
+                    _sync!.Flush();
+                    string context = $"first gain edit, readFirst={readFirst}, copyFirst={copyFirst}";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.2\""), context);
+
+                    File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.2\"", "data-volume=\"0.8\""));
+                    _sync.Reconcile(_media);
+                    context += ", follows";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 4d))), context);
+                }
+
+            // First write or first read: the picture alone trimmed, with an edited copy spanning the picture.
+            foreach (bool readFirst in new[] { false, true })
+            {
+                NewCase();
+                WriteMediaFiles();
+                File.WriteAllText(_media, MediaComposition);
+                using HistoryHarness history = FollowAnEmptyScene();
+                AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                _scene.Groups.Clear();
+                Element picture = At("demo"), sound = At("demo (audio)");
+                Element copy = Paste(sound, 0, 2, layer: 9);
+                SetCopyOrder(copy, sound, copyFirst: readFirst);
+                copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+
+                var before = SoundState(copy);
+                picture.Length.Value = MediaTime.FromSeconds(2);
+                if (readFirst)
+                {
+                    _sync!.ReadAdded();
+                }
+
+                _sync!.Flush();
+                string context = $"first trimmed picture, readFirst={readFirst}";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\""), context);
+
+                File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.5\"", "data-volume=\"0.8\""));
+                _sync.Reconcile(_media);
+                context += ", follows";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 2d))), context);
+            }
+
+            // First write or first read: picture and sound trimmed together, beside an untouched copy at file time.
+            foreach (bool readFirst in new[] { false, true })
+                foreach (bool copyFirst in new[] { false, true })
+                {
+                    NewCase();
+                    WriteMediaFiles();
+                    File.WriteAllText(_media, MediaComposition);
+                    using HistoryHarness history = FollowAnEmptyScene();
+                    AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+                    _scene.Groups.Clear();
+                    Element picture = At("demo"), sound = At("demo (audio)");
+                    Element copy = Paste(sound, 0, layer: 9);
+                    SetCopyOrder(copy, sound, copyFirst);
+                    var before = SoundState(copy);
+                    picture.Length.Value = MediaTime.FromSeconds(2);
+                    sound.Length.Value = MediaTime.FromSeconds(2);
+                    if (readFirst)
+                    {
+                        _sync!.ReadAdded();
+                    }
+
+                    _sync!.Flush();
+                    string context = $"first trimmed pair, readFirst={readFirst}, copyFirst={copyFirst}";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 50f, (0d, 2d))), context);
+                    Assert.That(TimeOf(picture), Is.EqualTo((0d, 2d)), context);
+
+                    File.WriteAllText(_media, Edit(File.ReadAllText(_media), "data-volume=\"0.5\"", "data-volume=\"0.8\""));
+                    _sync.Reconcile(_media);
+                    context += ", follows";
+                    Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                    Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, 2d))), context);
+                }
+
+            // Reopened: the original sound beside an edited copy at the same range.
+            foreach ((bool copyFirst, string edit, string external) in new[]
+            {
+                (false, "gain", "none"), (true, "gain", "move"), (false, "offset", "none"), (true, "shorter", "move"),
+            })
+            {
+                NewCase();
+                HtmlCompositionSync sync = PlaceMedia();
+                _scene.Groups.Clear();
+                Element sound = At("demo (audio)");
+                Element copy = Paste(sound, 0, layer: 9);
+                SetCopyOrder(copy, sound, copyFirst);
+                copy.Uri = _host.GetElementUri(copy);
+                SourceSound audio = copy.Objects.OfType<SourceSound>().Single();
+                switch (edit)
+                {
+                    case "gain": audio.Gain.Value = 30; break;
+                    case "offset": SetOffset(copy, 7); break;
+                    default: copy.Length.Value = MediaTime.FromSeconds(2); break;
+                }
+
+                sync.Flush();
+                var before = SoundState(copy);
+                Guid soundId = sound.Id.Value, copyId = copy.Id.Value;
+                SaveAndReload();
+                string reopenedHtml = external switch
+                {
+                    "move" => Edit(MediaComposition, DemoTimes, Timing(2, 4)),
+                    "volume" => MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.2\""),
+                    _ => MediaComposition,
+                };
+                File.WriteAllText(_media, reopenedHtml);
+                sync = Follow();
+                sound = _scene.Children.Single(e => e.Id.Value == soundId);
+                copy = _scene.Children.Single(e => e.Id.Value == copyId);
+                string context = $"reopened, copyFirst={copyFirst}, edit={edit}, external={external}";
+                double expectedStart = external == "move" ? 2d : 0d;
+                float expectedGain = external == "volume" ? 20f : 50f;
+                string baseVolume = external == "volume" ? "0.2" : "0.5";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, expectedGain, (expectedStart, 4d))), context);
+
+                File.WriteAllText(_media, Edit(reopenedHtml, Timing(expectedStart, 4), Timing(expectedStart + 3, 4))
+                    .Replace($"data-volume=\"{baseVolume}\"", "data-volume=\"0.8\""));
+                sync.Reconcile(_media);
+                context += ", follows";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (expectedStart + 3, 4d))), context);
+            }
+
+            // Reopened: a trimmed original sound beside an edited full-length copy.
+            foreach ((bool copyFirst, bool changeOffset) in new[] { (false, false), (true, true) })
+            {
+                NewCase();
+                HtmlCompositionSync sync = PlaceMedia();
+                _scene.Groups.Clear();
+                Element sound = At("demo (audio)");
+                Element copy = Paste(sound, 0, layer: 9);
+                SetCopyOrder(copy, sound, copyFirst);
+                copy.Uri = _host.GetElementUri(copy);
+                if (changeOffset)
+                {
+                    SetOffset(copy, 7);
+                }
+
+                copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+                sound.Length.Value = MediaTime.FromSeconds(3);
+                sync.Flush();
+                var before = SoundState(copy);
+                Guid soundId = sound.Id.Value, copyId = copy.Id.Value;
+                SaveAndReload();
+                File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3))
+                    .Replace("data-volume=\"0.5\"", "data-volume=\"0.2\""));
+                Follow();
+
+                string context = $"reopened trimmed, copyFirst={copyFirst}, changeOffset={changeOffset}";
+                Assert.That(SoundState(_scene.Children.Single(e => e.Id.Value == copyId)), Is.EqualTo(before), context);
+                Assert.That(SoundState(_scene.Children.Single(e => e.Id.Value == soundId)), Is.EqualTo((1d, 100f, 20f, (0d, 3d))), context);
+            }
+
+            // Reopened: a locked original sound with a deferred reading beside an edited copy.
+            foreach ((bool copyFirst, bool trimmed) in new[] { (true, false), (false, true) })
+            {
+                NewCase();
+                HtmlCompositionSync sync = PlaceMedia();
+                _scene.Groups.Clear();
+                Element sound = At("demo (audio)");
+                sound.IsLocked.Value = true;
+                File.WriteAllText(_media, MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.2\""));
+                sync.Reconcile(_media);
+                Element copy = Paste(sound, 0, trimmed ? 3 : 4, layer: 9);
+                copy.IsLocked.Value = false;
+                SetCopyOrder(copy, sound, copyFirst);
+                copy.Uri = _host.GetElementUri(copy);
+                copy.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+                var before = SoundState(copy);
+                Guid soundId = sound.Id.Value, copyId = copy.Id.Value;
+                SaveAndReload();
+
+                string louder = MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.8\"");
+                if (trimmed)
+                {
+                    File.WriteAllText(_media, Edit(louder, DemoTimes, Timing(0, 3)));
+                }
+                else
+                {
+                    File.WriteAllText(_media, louder);
+                }
+
+                sync = Follow();
+                sound = _scene.Children.Single(e => e.Id.Value == soundId);
+                copy = _scene.Children.Single(e => e.Id.Value == copyId);
+                string context = $"locked deferred, copyFirst={copyFirst}, trimmed={trimmed}";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                sound.IsLocked.Value = false;
+                if (!trimmed)
+                {
+                    File.WriteAllText(_media, louder);
+                }
+
+                sync.Reconcile(_media);
+                context += ", unlocked";
+                Assert.That(SoundState(copy), Is.EqualTo(before), context);
+                Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 80f, (0d, trimmed ? 3d : 4d))), context);
+            }
+
+            // Reopened: a replacement picture and its sound beside the deferred sound of the old picture.
+            {
+                NewCase();
+                HtmlCompositionSync sync = PlaceMedia();
+                Element picture = At("demo"), sound = At("demo (audio)");
+                _scene.Groups.Clear();
+                sound.IsLocked.Value = true;
+                string changed = Edit(MediaComposition, "data-media-start=\"1\"", "data-media-start=\"2\"")
+                    .Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
+                File.WriteAllText(_media, changed);
+                sync.Reconcile(_media);
+                Element replacement = Paste(picture, 0);
+                Element replacementSound = Paste(sound, 0);
+                replacementSound.IsLocked.Value = false;
+                SetOffset(replacementSound, 2);
+                replacementSound.Objects.OfType<SourceSound>().Single().Gain.Value = 20;
+                replacement.Uri = _host.GetElementUri(replacement);
+                replacementSound.Uri = _host.GetElementUri(replacementSound);
+                _scene.RemoveChild(picture);
+                sync.Flush();
+                Assert.That(File.ReadAllText(_media), Is.EqualTo(changed), "the replacement changes nothing in the file");
+
+                Guid replacementId = replacement.Id.Value, replacementSoundId = replacementSound.Id.Value, oldSoundId = sound.Id.Value;
+                SaveAndReload();
+                sync = Follow();
+                replacement = _scene.Children.Single(e => e.Id.Value == replacementId);
+                replacementSound = _scene.Children.Single(e => e.Id.Value == replacementSoundId);
+                Element oldSound = _scene.Children.Single(e => e.Id.Value == oldSoundId);
+                string context = "replaced picture";
+                Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))), context);
+                Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 20f, (0d, 4d))), context);
+
+                oldSound.IsLocked.Value = false;
+                File.WriteAllText(_media, changed.Replace("data-volume=\"0.2\"", "data-volume=\"0.8\""));
+                sync.Reconcile(_media);
+                context += ", unlocked";
+                Assert.That(SoundState(oldSound), Is.EqualTo((1d, 100f, 50f, (0d, 4d))), context);
+                Assert.That(SoundState(replacementSound), Is.EqualTo((2d, 100f, 80f, (0d, 4d))), context);
+                Assert.That((OffsetOf(replacement), TimeOf(replacement)), Is.EqualTo((2d, (0d, 4d))), context);
+            }
+        }
+        finally
+        {
+            _sync?.Dispose();
+            _sync = null;
+            _folder = root;
+        }
+    }
+
+    [Test]
     public void Reopening_keeps_the_locked_original_sound([Values] bool copyFirst, [Values] bool trimmed, [Values] bool trimOriginal)
     {
         HtmlCompositionSync sync = PlaceMedia();

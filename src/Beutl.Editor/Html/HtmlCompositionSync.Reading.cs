@@ -350,6 +350,8 @@ internal sealed partial class HtmlCompositionSync
         var lost = new List<HtmlRemovedClip>();
         var skipped = new HashSet<string>(StringComparer.Ordinal);
         var deferred = new Dictionary<Guid, DeferredEdit>();
+        // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
+        var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
         var missingMedia = new HashSet<string>(StringComparer.Ordinal);
         var unremembered = new HashSet<string>(StringComparer.Ordinal);
         // The clips whose pictures are given another file here, those whose pictures are laid out, and those whose pictures a lock keeps as they
@@ -382,6 +384,11 @@ internal sealed partial class HtmlCompositionSync
             Skip(item.ClipId);
         }
 
+        Guid? PictureOf(string id, Element element)
+            => element.Objects.Any(obj => obj is Sound) && pictures.TryGetValue(id, out Element? picture)
+                ? picture.Id.Value
+                : null;
+
         // Something locked keeps the clip on its layer. What the file says of its media it has been given, and is not given again later.
         void SkipLayer(ReadClip clip, Element element)
         {
@@ -390,16 +397,22 @@ internal sealed partial class HtmlCompositionSync
             if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, element, clip.Item.Clip!, out ClipRaw previous))
             {
                 // Where its media was held back too, it stays compared with all that it was last given.
+                DeferredEdit? existing = placement.Deferred.GetValueOrDefault(id);
                 deferred.TryAdd(id, new DeferredEdit(
                     ToRaw(clip.Item) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
-                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults));
+                    existing?.Defaults ?? placement.Defaults,
+                    existing?.Picture ?? PictureOf(clip.Item.ClipId, element)));
             }
         }
 
         // The element is compared with what it was last given when the file is read the next time.
         void Defer(string id, Element element)
-            => deferred[element.Id.Value] = placement.Deferred.GetValueOrDefault(element.Id.Value)
-                ?? new DeferredEdit(placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : null, placement.Defaults);
+            => deferred[element.Id.Value] = placement.Deferred.GetValueOrDefault(element.Id.Value) is { } existing
+                ? existing with { Picture = existing.Picture ?? PictureOf(id, element) }
+                : new DeferredEdit(
+                    placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : null,
+                    placement.Defaults,
+                    PictureOf(id, element));
 
         var copies = new List<HtmlCompositionElements.TiedElement>();
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
@@ -437,8 +450,6 @@ internal sealed partial class HtmlCompositionSync
 
             // The clips of the file, with the elements that they have.
             var clips = new List<ReadClip>();
-            // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
-            var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
             // The videos whose picture was deleted: their sound, which would play without it, is not made either.
             var deletedPictures = new HashSet<string>(StringComparer.Ordinal);
             foreach (HtmlPlannedElement item in plan.Elements)
@@ -844,41 +855,76 @@ internal sealed partial class HtmlCompositionSync
             {
                 if (pictures.TryGetValue(t.ClipId, out Element? current))
                 {
-                    ClipRaw? held = deferred.GetValueOrDefault(t.Element.Id.Value)?.Raw;
+                    DeferredEdit? heldEdit = deferred.GetValueOrDefault(t.Element.Id.Value);
+                    ClipRaw? held = heldEdit?.Raw;
                     ClipRaw read = held.GetValueOrDefault();
                     bool hasRead = held.HasValue || TryGetRead(t.ClipId, out read);
                     bool playsAsRead = !hasRead || PlaysAs(t.Element, read);
+                    bool playsHeld = held.HasValue && PlaysAs(t.Element, held.Value);
+                    ClipRaw saved = default;
+                    bool hasSaved = beforeWrite is null && placement.Raw.TryGetValue(t.ClipId, out saved);
 
                     bool startsWithPicture = SameTime(t.Element.Start.Value, current.Start.Value);
                     bool spansPicture = startsWithPicture
                         && SameTime(t.Element.Length.Value, current.Length.Value);
+                    bool samePart = PlaysSamePart(t, current, hasRead ? read : null);
 
-                    // The picture may already have taken the new duration when its place is remembered.
-                    // Keep the sound held at the previous reading ahead of copies matching the new one.
-                    if (isInitial && held.HasValue && playsAsRead
-                        && (followed.Contains(t.Element.Id.Value) || AtFileTime(t) || startsWithPicture))
+                    // A locked sound that was held behind the file keeps following the picture it belongs to while it plays
+                    // what the file last gave it, also where the picture took another time or length meanwhile.
+                    bool heldWithPicture = heldEdit?.Picture is { } heldPicture
+                        ? heldPicture == current.Id.Value
+                        : samePart;
+                    if (isInitial && held.HasValue && playsHeld && heldWithPicture)
                     {
                         return -1;
                     }
 
-                    // On the first read or write, prefer a sound that spans an unlocked picture over one at file time,
-                    // and prefer one that plays the same part and matches the last reading over an edited copy.
-                    // A lock can leave the picture behind while its sound keeps following the file.
+                    // On the first read or write, prefer the sound that goes with the unlocked picture. Once the file has been
+                    // read before, its reading says which sound followed it, and a sound that differs from it is a copy. Before
+                    // there is a reading, the sound that starts with the picture and plays its part is the picture's, whether a
+                    // person changed its gain or not; a copy that only matches the old time or part comes after it.
                     if (isInitial && !deferred.ContainsKey(current.Id.Value)
-                        && (placement.Raw.ContainsKey(t.ClipId) || !_scene.IsElementLocked(current)))
+                        && (hasSaved || !_scene.IsElementLocked(current)))
                     {
-                        bool samePart = PlaysSamePart(t, current, hasRead ? read : null);
-                        if (spansPicture)
+                        if (hasSaved)
                         {
-                            return samePart && playsAsRead ? 0 : samePart ? 2 : 4;
+                            if (held.HasValue && !heldWithPicture)
+                            {
+                                return 4;
+                            }
+
+                            bool playsSaved = PlaysAs(t.Element, saved);
+                            if (playsSaved)
+                            {
+                                return spansPicture && samePart ? 0 : samePart ? 1 : 3;
+                            }
+
+                            if (spansPicture && samePart)
+                            {
+                                return 2;
+                            }
+
+                            return AtFileTime(t) ? 4 : 6;
                         }
 
-                        // The picture alone may have been trimmed before the first write, or the sound alone
-                        // before reopening. Prefer file playback at file time over an edited spanning copy,
-                        // while keeping a sound edited with the picture ahead of an unedited copy at file time.
-                        if (playsAsRead && AtFileTime(t))
+                        if (startsWithPicture && samePart)
                         {
-                            return samePart ? 1 : 3;
+                            return AtFileTime(t) ? 0 : 1;
+                        }
+
+                        if (samePart && AtFileTime(t))
+                        {
+                            return 2;
+                        }
+
+                        if (startsWithPicture)
+                        {
+                            return 3;
+                        }
+
+                        if (AtFileTime(t))
+                        {
+                            return 4;
                         }
 
                         return playsAsRead ? 5 : 6;
