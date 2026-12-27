@@ -39,20 +39,21 @@
     <DataTemplate x:Key="EasingEditorItemTemplate"
                   x:CompileBindings="True"
                   x:DataType="local:EasingItem">
-        <StackPanel Background="Transparent"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    ToolTip.Tip="{Binding Description}">
+        <Grid Background="Transparent"
+              ColumnDefinitions="Auto,*"
+              ColumnSpacing="8"
+              ToolTip.Tip="{Binding Description}">
             <controls:EasingGraph Width="16"
                                   Height="16"
                                   VerticalAlignment="Center"
-                                  BorderBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                  BorderBrush="{Binding $self.Foreground}"
                                   Easing="{Binding Preview}"
                                   StrokeThickness="1.5" />
-            <TextBlock VerticalAlignment="Center"
-                       Text="{Binding DisplayName}"
-                       TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+            <controls:TrimmedTextBlock Grid.Column="1"
+                                       VerticalAlignment="Center"
+                                       Description="{Binding Description}"
+                                       Text="{Binding DisplayName}" />
+        </Grid>
     </DataTemplate>
 
     <ControlTheme x:Key="{x:Type local:EasingCurveEditor}" TargetType="local:EasingCurveEditor">
@@ -337,6 +338,72 @@
                             </StackPanel>
                         </OptionsDisplayItem.ActionButton>
                     </OptionsDisplayItem>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!--  A field for the kind, and below it the curve, or the settings of a spring too, as wide as the field.  -->
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel Spacing="8">
+                        <Border Name="FieldBorder"
+                                Theme="{StaticResource PropertyFieldBorder}"
+                                ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ComboBox x:Name="PART_InnerComboBox"
+                                          IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                          ItemTemplate="{StaticResource EasingEditorItemTemplate}"
+                                          Tag="{TemplateBinding Header}"
+                                          Theme="{StaticResource PropertyFieldComboBox}" />
+
+                                <ContentPresenter Name="PART_MenuContentPresenter"
+                                                  Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding MenuContent}"
+                                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                            </Grid>
+                        </Border>
+                        <Border Background="{DynamicResource PropertyFieldBackground}"
+                                BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
+                                BorderThickness="1"
+                                ClipToBounds="True"
+                                CornerRadius="{DynamicResource ControlCornerRadius}">
+                            <local:EasingCurveEditor Name="PART_CurveEditor"
+                                                     HorizontalAlignment="Stretch"
+                                                     Background="Transparent"
+                                                     Easing="{TemplateBinding Value}"
+                                                     IsReadOnly="{TemplateBinding IsReadOnly}" />
+                        </Border>
+                        <UniformGrid Name="PART_SpringPanel"
+                                     ColumnSpacing="8"
+                                     Columns="2"
+                                     IsVisible="False"
+                                     RowSpacing="8">
+                            <local:NumberEditor Name="PART_SpringMassEditor"
+                                                x:TypeArguments="x:Single"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Mass}"
+                                                SmallChange="0.1" />
+                            <local:NumberEditor Name="PART_SpringStiffnessEditor"
+                                                x:TypeArguments="x:Single"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Stiffness}"
+                                                SmallChange="1" />
+                            <local:NumberEditor Name="PART_SpringDampingEditor"
+                                                x:TypeArguments="x:Single"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_Damping}"
+                                                SmallChange="0.1" />
+                            <local:NumberEditor Name="PART_SpringInitialVelocityEditor"
+                                                x:TypeArguments="x:Single"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:GraphicsStrings.SpringEasing_InitialVelocity}"
+                                                SmallChange="0.1" />
+                        </UniformGrid>
+                    </StackPanel>
                 </ControlTemplate>
             </Setter>
         </Style>

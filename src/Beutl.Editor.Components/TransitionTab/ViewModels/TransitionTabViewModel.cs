@@ -1,6 +1,7 @@
 ﻿using System.Collections.Specialized;
 using System.Reactive;
 using System.Text.Json.Nodes;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Transitions;
@@ -21,7 +22,6 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     private readonly CompositeDisposable _disposables = [];
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
-    private readonly IPropertiesEditorFactory _propertiesFactory;
     private readonly ToolTabPin _pin;
     private readonly ReactivePropertySlim<Element?> _shownElement = new();
     private Element? _element;
@@ -32,7 +32,6 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     public TransitionTabViewModel(IEditorContext editorContext)
     {
         _editorContext = editorContext;
-        _propertiesFactory = editorContext.GetRequiredService<IPropertiesEditorFactory>();
         Scene scene = _scene = editorContext.GetRequiredService<Scene>();
         _disposables.Add((IDisposable)IsSelected);
         _disposables.Add(HasTarget);
@@ -40,7 +39,7 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
         _disposables.Add(EdgeName);
         _disposables.Add(Transition);
         _disposables.Add(CanEdit);
-        _disposables.Add(Properties);
+        _disposables.Add(Fields);
 
         _pin = new ToolTabPin(HasTarget).DisposeWith(_disposables);
         // A pinned tab names its edge, since both edges of one element can be pinned side by side.
@@ -97,7 +96,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
 
     public ReadOnlyReactivePropertySlim<bool> CanDelete { get; }
 
-    public ReactivePropertySlim<IPropertiesEditorViewModel?> Properties { get; } = new();
+    // The settings of the transition itself.
+    internal ReactivePropertySlim<ObjectFieldsViewModel?> Fields { get; } = new();
 
     /// <summary>
     /// Finds the tab to show an edge in: the one already showing it, else an idle or unpinned one.
@@ -166,14 +166,9 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
         if (!ReferenceEquals(transition, Transition.Value))
         {
             Transition.Value = transition;
-            Properties.Value?.Dispose();
-            Properties.Value = null;
-            if (transition != null)
-            {
-                IPropertiesEditorViewModel properties = _propertiesFactory.Create(transition);
-                NestedEditorContextHelper.AcceptChildren(new ChildVisitor(this), null, properties);
-                Properties.Value = properties;
-            }
+            ObjectFieldsViewModel? previous = Fields.Value;
+            Fields.Value = transition == null ? null : new ObjectFieldsViewModel(transition, this);
+            previous?.Dispose();
         }
 
         UpdateEditability();
@@ -244,8 +239,8 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     public void Dispose()
     {
         _editability?.Dispose();
-        Properties.Value?.Dispose();
-        Properties.Value = null;
+        Fields.Value?.Dispose();
+        Fields.Value = null;
         _disposables.Dispose();
     }
 }

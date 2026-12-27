@@ -14,6 +14,7 @@ public sealed partial class LightLeakTransition : ClipTransition
     }
 
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     [Display(Name = nameof(GraphicsStrings.ClipTransition_Strength), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Strength { get; } = Property.CreateExpression(70f);
 

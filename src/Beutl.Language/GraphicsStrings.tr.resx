@@ -2280,7 +2280,7 @@
     <value>Işık sızıntısı</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Güç (%)</value>
+    <value>Güç</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Yönelim</value>

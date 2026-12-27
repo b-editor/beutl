@@ -2280,7 +2280,7 @@
     <value>Засветка плёнки</value>
   </data>
   <data name="ClipTransition_Strength" xml:space="preserve">
-    <value>Сила (%)</value>
+    <value>Сила</value>
   </data>
   <data name="ClipTransition_Orientation" xml:space="preserve">
     <value>Ориентация</value>
