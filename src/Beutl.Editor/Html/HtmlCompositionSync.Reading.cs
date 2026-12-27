@@ -849,13 +849,14 @@ internal sealed partial class HtmlCompositionSync
                     bool hasRead = held.HasValue || TryGetRead(t.ClipId, out read);
                     bool playsAsRead = !hasRead || PlaysAs(t.Element, read);
 
-                    bool spansPicture = SameTime(t.Element.Start.Value, current.Start.Value)
+                    bool startsWithPicture = SameTime(t.Element.Start.Value, current.Start.Value);
+                    bool spansPicture = startsWithPicture
                         && SameTime(t.Element.Length.Value, current.Length.Value);
 
                     // The picture may already have taken the new duration when its place is remembered.
                     // Keep the sound held at the previous reading ahead of copies matching the new one.
                     if (isInitial && held.HasValue && playsAsRead
-                        && (followed.Contains(t.Element.Id.Value) || (spansPicture && PlaysSamePart(t, current, read))))
+                        && (followed.Contains(t.Element.Id.Value) || AtFileTime(t) || startsWithPicture))
                     {
                         return -1;
                     }
@@ -866,20 +867,21 @@ internal sealed partial class HtmlCompositionSync
                     if (isInitial && !deferred.ContainsKey(current.Id.Value)
                         && (placement.Raw.ContainsKey(t.ClipId) || !_scene.IsElementLocked(current)))
                     {
+                        bool samePart = PlaysSamePart(t, current, hasRead ? read : null);
                         if (spansPicture)
                         {
-                            bool samePart = PlaysSamePart(t, current, hasRead ? read : null);
-                            return samePart && playsAsRead ? 0 : samePart ? 1 : 2;
+                            return samePart && playsAsRead ? 0 : samePart ? 2 : 4;
                         }
 
-                        // On reopening, a trimmed sound can already match the incoming range while an edited
-                        // copy still spans the saved picture.
-                        if (placement.Raw.ContainsKey(t.ClipId) && playsAsRead && AtFileTime(t))
+                        // The picture alone may have been trimmed before the first write, or the sound alone
+                        // before reopening. Prefer file playback at file time over an edited spanning copy,
+                        // while keeping a sound edited with the picture ahead of an unedited copy at file time.
+                        if (playsAsRead && AtFileTime(t))
                         {
-                            return 1;
+                            return samePart ? 1 : 3;
                         }
 
-                        return playsAsRead ? 3 : 4;
+                        return playsAsRead ? 5 : 6;
                     }
 
                     // A pasted pair stays together if its sound spans the picture and plays what the file said.

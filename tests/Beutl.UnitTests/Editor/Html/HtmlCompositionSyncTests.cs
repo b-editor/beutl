@@ -7153,7 +7153,8 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void The_first_write_uses_the_sound_edited_with_the_picture([Values] bool trim, [Values] bool readFirst)
+    public void The_first_write_uses_the_sound_edited_with_the_picture(
+        [Values] bool trim, [Values] bool readFirst, [Values] bool editCopy)
     {
         WriteMediaFiles();
         _media = Path.Combine(_folder, "media.html");
@@ -7164,8 +7165,13 @@ public sealed class HtmlCompositionSyncTests
         Element picture = At("demo"), sound = At("demo (audio)");
         Element second = Paste(sound, 0, layer: 9);
         SourceSound audio = second.Objects.OfType<SourceSound>().Single();
-        audio.Gain.Value = 30;
-        SetOffset(second, 7);
+        if (editCopy)
+        {
+            audio.Gain.Value = 30;
+            SetOffset(second, 7);
+        }
+
+        var copyBefore = SoundState(second);
         if (trim)
         {
             picture.Length.Value = sound.Length.Value = MediaTime.FromSeconds(2);
@@ -7185,25 +7191,66 @@ public sealed class HtmlCompositionSyncTests
 
         _sync!.Flush();
 
-        Assert.That(TimeOf(second), Is.EqualTo((0d, 4d)));
+        Assert.That(SoundState(second), Is.EqualTo(copyBefore));
         Assert.That(TimeOf(sound), Is.EqualTo(trim ? (0d, 2d) : (3d, 4d)));
         Assert.That(TimeOf(picture), Is.EqualTo(TimeOf(sound)));
-        Assert.That((OffsetOf(second), audio.Speed.Value, audio.Gain.Value), Is.EqualTo((7d, 100f, 30f)));
         Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\"").And.Contain("data-media-start=\"2\"").And.Contain("data-playback-rate=\"1.5\""));
     }
 
     [Test]
-    public void Reopening_keeps_the_locked_original_sound([Values] bool copyFirst, [Values] bool trimmed)
+    public void The_first_write_keeps_the_original_sound_when_only_the_picture_is_trimmed(
+        [Values] bool copyFirst, [Values] bool changeOffset, [Values] bool readFirst)
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition);
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services));
+        _scene.Groups.Clear();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element copy = Paste(sound, 0, 2, layer: 9);
+        SetCopyOrder(copy, sound, copyFirst);
+        copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+        if (changeOffset)
+        {
+            SetOffset(copy, 7);
+        }
+
+        var before = SoundState(copy);
+        picture.Length.Value = MediaTime.FromSeconds(2);
+        if (readFirst)
+        {
+            _sync!.ReadAdded();
+        }
+
+        _sync!.Flush();
+
+        Assert.That(SoundState(copy), Is.EqualTo(before));
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-volume=\"0.5\""));
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(0, 3)));
+        _sync.Reconcile(_media);
+
+        Assert.That(SoundState(copy), Is.EqualTo(before));
+        Assert.That(SoundState(sound), Is.EqualTo((1d, 100f, 50f, (0d, 3d))));
+    }
+
+    [Test]
+    public void Reopening_keeps_the_locked_original_sound([Values] bool copyFirst, [Values] bool trimmed, [Values] bool trimOriginal)
     {
         HtmlCompositionSync sync = PlaceMedia();
         _scene.Groups.Clear();
         Element sound = At("demo (audio)");
+        if (trimOriginal)
+        {
+            sound.Length.Value = MediaTime.FromSeconds(3);
+        }
+
         sound.IsLocked.Value = true;
         string quieter = MediaComposition.Replace("data-volume=\"0.5\"", "data-volume=\"0.2\"");
         File.WriteAllText(_media, quieter);
         sync.Reconcile(_media);
 
-        Element copy = Paste(sound, 0, trimmed ? 3 : 4, layer: 9);
+        Element copy = Paste(sound, 0, trimmed && !trimOriginal ? 3 : 4, layer: 9);
         copy.IsLocked.Value = false;
         SetCopyOrder(copy, sound, copyFirst);
         copy.Uri = _host.GetElementUri(copy);
@@ -7234,7 +7281,8 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void Reopening_a_trimmed_original_sound_preserves_an_edited_full_length_copy([Values] bool copyFirst)
+    public void Reopening_a_trimmed_original_sound_preserves_an_edited_full_length_copy(
+        [Values] bool copyFirst, [Values] bool changeOffset)
     {
         HtmlCompositionSync sync = PlaceMedia();
         _scene.Groups.Clear();
@@ -7242,7 +7290,11 @@ public sealed class HtmlCompositionSyncTests
         Element copy = Paste(sound, 0, layer: 9);
         SetCopyOrder(copy, sound, copyFirst);
         copy.Uri = _host.GetElementUri(copy);
-        SetOffset(copy, 7);
+        if (changeOffset)
+        {
+            SetOffset(copy, 7);
+        }
+
         copy.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
         sound.Length.Value = MediaTime.FromSeconds(3);
         sync.Flush();
