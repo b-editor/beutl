@@ -348,6 +348,42 @@ public sealed class RemotePlaybackTests
     }
 
     [AvaloniaTest]
+    public async Task Moving_the_scene_start_during_playback_replaces_audio_ahead_of_the_playhead()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-start", 320, 180, duration: MediaTime.FromSeconds(60));
+        scene.Children.Add(CreateAudioElement(start: 30, length: 60));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            var audio = new ConcurrentQueue<AudioFrameSnapshot>();
+            playback.AudioPublished += block => audio.Enqueue(block);
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
+            await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= 3, TimeSpan.FromSeconds(10),
+                "The initial audio lookahead was published.");
+            MediaTime ahead = audio.Max(block => block.StartTime);
+            Assert.That(audio.First().Interleaved[0], Is.Zero);
+
+            scene.Start.Value = MediaTime.FromSeconds(30);
+
+            await WaitForAudioAsync(audio, block => block.Interleaved[0] > 0.1f);
+            var audible = audio.First(block => block.Interleaved[0] > 0.1f);
+            Assert.That(audible.StartTime, Is.LessThan(ahead),
+                "Sound from the new scene start must replace the queued silence.");
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Quick_background_and_full_switch_keeps_audio_at_the_playhead()
     {
         var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-audio-quick-quality", 320, 180, duration: MediaTime.FromSeconds(10));

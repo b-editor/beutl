@@ -376,6 +376,12 @@ internal sealed class RemotePlayback : IAsyncDisposable
         lock (_gate)
         {
             if (!_playing) _anchor = PositionLocked();
+            else
+            {
+                // Queued and in-flight blocks were composed for the old scene range.
+                _audioEpoch++;
+                _server?.ClearAudio();
+            }
         }
         Changed();
     }
