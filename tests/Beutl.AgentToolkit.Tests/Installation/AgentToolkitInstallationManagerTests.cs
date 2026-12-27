@@ -60,6 +60,34 @@ public sealed class AgentToolkitInstallationManagerTests
             OptionalGroups = groups ?? AgentToolkitOptionalGroups.None,
         };
 
+    [Test]
+    public async Task Removing_subagents_after_the_old_config_disappears_keeps_the_pending_replacement()
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        string project = Project();
+        await manager.InstallAsync(Request("claude-code", project));
+        string custom = Path.Combine(project, "custom.json");
+        File.WriteAllText(custom, "{ // keep this comment\n}");
+        var overrides = new AgentToolkitOverrides(McpConfigFileName: "custom.json");
+        var report = await manager.InstallAsync(Request("claude-code", project, overrides: overrides));
+        Assert.That(report.ManualMcpEdit, Is.Not.Null);
+        File.Delete(Path.Combine(project, ".mcp.json"));
+        await manager.UninstallAsync(manager.List(groups).Single().Installation, destinations =>
+        {
+            Assert.That(destinations.Mcp, Is.Null);
+            Assert.That(destinations.Subagents, Is.Not.Null);
+            return Task.FromResult<AgentToolkitDestinations?>(destinations with { Skills = null });
+        });
+
+        var remaining = manager.List(groups).Single();
+        Assert.That(remaining.Installation.McpLocation, Is.Null);
+        Assert.That(remaining.Installation.McpPending, Is.True);
+        File.WriteAllText(custom, "{}");
+        await manager.UpdateAsync(remaining, s_server, groups);
+        Assert.That(manager.List(groups).Single().Installation.McpLocation, Is.EqualTo(custom));
+    }
+
     private string Project(string name = "project") => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 
     private static AgentToolkitInstallationStatus Of(IEnumerable<AgentToolkitInstallationStatus> list, string agentId)

@@ -43,7 +43,8 @@ internal sealed record AgentToolkitInstallReport(
     IReadOnlyList<string> RemovedFiles,
     ManualMcpEdit? ManualMcpEdit,
     IReadOnlyList<string> CliErrors,
-    bool McpServerMissing);
+    bool McpServerMissing,
+    bool McpBlockedByRelativeCodexHome);
 
 // The places of an installation, null where it has nothing.
 internal sealed record AgentToolkitDestinations(string? Skills, string? Subagents, string? Mcp)
@@ -382,7 +383,8 @@ internal sealed class AgentToolkitInstallationManager
         IReadOnlyList<string> removed = Record(request, installSubagents, result, mcp);
         return new AgentToolkitInstallReport(
             result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors,
-            McpServerMissing: request.InstallMcp && server is null && target.CanRegisterMcp);
+            McpServerMissing: request.InstallMcp && server is null && target.CanRegisterMcp,
+            McpBlockedByRelativeCodexHome: request.InstallMcp && target.HasRelativeCodexHome);
     }
 
     // Records the install, and removes the files of an earlier one that this build no longer ships, but only among the
@@ -679,14 +681,16 @@ internal sealed class AgentToolkitInstallationManager
 
         AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced)
         {
-            bool gaveUpMcp = reduced.McpLocation is not null && IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp);
+            string? location = FindMcpTarget(updated, reduced)?.Location;
+            bool shared = location is not null && selected.Shared.Contains(location);
+            bool gaveUpMcp = shared || (selected.Mcp is not null && location is null);
             return reduced with
             {
                 Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
                     ? null : reduced.Skills,
                 Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
                     ? null : reduced.Subagents,
-                McpLocation = gaveUpMcp ? null : reduced.McpLocation,
+                McpLocation = location is null || shared ? null : reduced.McpLocation,
                 McpPending = !gaveUpMcp && reduced.McpPending,
             };
         }
