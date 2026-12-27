@@ -65,6 +65,9 @@ internal readonly struct TimeRulerTicks
     /// <summary>The number of ticks from one text to the next.</summary>
     public int TicksPerText => (int)(_textStep / _tickStep);
 
+    /// <summary>Whether the tick is halfway from one text to the next.</summary>
+    public bool IsHalfway(long index) => index % TicksPerText * 2 == TicksPerText;
+
     /// <summary>A tick at or a little before <paramref name="time"/>, and never before the start.</summary>
     public long GetIndexBefore(MediaTime time)
         => Math.Max(0, (long)Math.Floor(time.ToSeconds() * UnitsPerSecond / _tickStep) - 1);

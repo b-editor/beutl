@@ -53,6 +53,21 @@ public class TimeRulerTicksTests
         }
     }
 
+    [TestCase(111, 6, "3 9")]
+    [TestCase(300, 10, "5 15")]
+    [TestCase(55.5, 12, "6 18")]
+    [TestCase(30, 15, "")]
+    public void The_tick_in_the_middle_between_two_texts_is_the_halfway_one(double pixelsPerSecond, int ticksPerText, string expected)
+    {
+        var ticks = TimeRulerTicks.Create(pixelsPerSecond, s_30, TimeDisplayFormat.Timecode);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ticks.TicksPerText, Is.EqualTo(ticksPerText));
+            Assert.That(string.Join(' ', Enumerable.Range(0, 2 * ticksPerText).Where(i => ticks.IsHalfway(i))), Is.EqualTo(expected));
+        }
+    }
+
     [Test]
     public void The_ticks_divide_a_second_as_the_frame_rate_does()
     {

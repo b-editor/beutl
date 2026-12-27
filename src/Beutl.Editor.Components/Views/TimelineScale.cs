@@ -19,14 +19,20 @@ using Beutl.ProjectSystem;
 namespace Beutl.Editor.Components.Views;
 
 /// <summary>
-/// The ruler of a timeline. Its upper line has the times and the handles of the start and the end, its lower line the
-/// tags of the scene's markers, and its bottom edge the small ticks and the cached frames.
+/// The ruler of a timeline. The times and their ticks are on its middle line. While the scene has markers they are on
+/// its upper line, above the tags of the markers. The cached frames are along its bottom edge.
 /// </summary>
 public sealed partial class TimelineScale : TimelineBarsControl
 {
-    private const double TextOffset = 6;
-    private const double TextTickTop = 4;
+    private const double TextOffset = 7;
+    // The room between a time and the next tick. A tick that is nearer, or under the time, is left out.
+    private const double TextGap = 4;
+    // The ticks at a time, halfway to the next, and in between.
+    private const double TextTickHeight = 15;
+    private const double HalfTickHeight = 9;
     private const double TickHeight = 5;
+    // The middle of the times above the tags of the markers.
+    private const double UpperLine = 9;
     private const double MarkerTop = 18;
     private const double MarkerHeight = 16;
     // The line at the time of a marker, and the tag of one without a name or without the room for it.
@@ -40,9 +46,11 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private const double MinMarkerNameWidth = 20;
 
     private static readonly Typeface s_typeface = new(FontFamily.Default);
-    private static readonly Geometry s_rangeMarker = Geometry.Parse("M 0,0 L 4,0 L 4,8 L 0,16 Z");
-    private static readonly Geometry s_playhead =
-        Geometry.Parse("M -4.5,0 L 4.5,0 A 1.5,1.5 0 0 1 6,1.5 L 6,8 L 0,14 L -6,8 L -6,1.5 A 1.5,1.5 0 0 1 -4.5,0 Z");
+    // The handle of the start is the right half of the one at the present time, and that of the end the left half.
+    internal static readonly Geometry StartHandle =
+        Geometry.Parse("M 0,0 L 3.5,0 A 1.5,1.5 0 0 1 5,1.5 L 5,8.5 L 0,14 Z");
+    internal static readonly Geometry Playhead =
+        Geometry.Parse("M -3.5,0 L 3.5,0 A 1.5,1.5 0 0 1 5,1.5 L 5,8.5 L 0,14 L -5,8.5 L -5,1.5 A 1.5,1.5 0 0 1 -3.5,0 Z");
     private ImmutablePen? _tickPen;
     private TimeRulerTicks? _ticks;
     private static readonly ImmutablePen s_notePen = new(new ImmutableSolidColorBrush(AgentReviewSession.MarkColor), 2);
@@ -60,6 +68,9 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private SceneMarker[]? _sortedMarkers;
     private readonly List<MarkerTag> _markerTags = [];
     private SceneMarker? _hoveredMarker;
+    // How far the times have made room for the tags of the markers: 0 on the middle line, 1 on the upper line.
+    private double _markerRoom;
+    private bool _hasMarkers;
 
     static TimelineScale()
     {
@@ -150,6 +161,16 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     internal IReadOnlyList<MarkerTag> MarkerTags => _markerTags;
 
+    /// <summary>Gets the middle of the times, from the top of the ruler.</summary>
+    internal double TimesMiddle
+    {
+        get
+        {
+            double middle = Bounds.Height / 2;
+            return middle + ((UpperLine - middle) * _markerRoom);
+        }
+    }
+
     internal void SetFrameSelection(FrameSelectionRange? selection)
     {
         _frameSelection = selection;
@@ -192,6 +213,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
             DetachMarkers();
             if (this.IsAttachedToVisualTree())
                 AttachMarkers(change.NewValue as IEnumerable);
+            UpdateMarkerRoom(animate: false);
         }
     }
 
@@ -202,6 +224,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         base.OnAttachedToVisualTree(e);
         DetachMarkers();
         AttachMarkers(Markers);
+        UpdateMarkerRoom(animate: false);
         InvalidateVisual();
     }
 
@@ -288,7 +311,24 @@ public sealed partial class TimelineScale : TimelineBarsControl
             _markerSubscriptions.Clear();
         }
 
+        UpdateMarkerRoom(animate: true);
         InvalidateVisual();
+    }
+
+    // The first marker moves the times up to make room for its tag, and without the last one they come back.
+    private void UpdateMarkerRoom(bool animate)
+    {
+        bool hasMarkers = Markers?.OfType<SceneMarker>().Any() == true;
+        if (animate && hasMarkers == _hasMarkers) return;
+
+        _hasMarkers = hasMarkers;
+        double from = _markerRoom;
+        double to = hasMarkers ? 1 : 0;
+        UiMotion.Run(this, animate && UiMotion.CanMove(this) ? UiMotion.Normal : TimeSpan.Zero, progress =>
+        {
+            _markerRoom = from + ((to - from) * progress);
+            InvalidateVisual();
+        });
     }
 
     private void SubscribeMarker(SceneMarker marker)
@@ -327,8 +367,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
             DrawTicks(context, viewport);
             DrawBufferAndCacheBlocks(context, viewport);
             DrawBars(context, height);
-            DrawRangeMarkers(context);
-            DrawMarkers(context, viewport);
+            DrawRangeHandles(context);
+            // The tags of the first markers appear while the times make room for them.
+            using (context.PushOpacity(_markerRoom))
+                DrawMarkers(context, viewport);
             DrawNoteRanges(context, height);
             DrawPlayhead(context);
         }
@@ -364,7 +406,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
     {
         _tickPen ??= new ImmutablePen(TickBrush?.ToImmutable(), 1);
         TimeRulerTicks ticks = _ticks ??= TimeRulerTicks.Create(FrameNumberHelper.SecondWidth * Scale, FrameRate, TimeDisplayFormat);
-        double height = viewport.Height;
+        double middle = TimesMiddle;
+        double textEnd = double.NegativeInfinity;
         // A text that begins before the view reaches into it.
         long index = ticks.GetIndexBefore(Math.Max(0, viewport.X - TimeRulerTicks.MinTextDistance).PixelToTime(Scale));
         for (; ; index++)
@@ -372,16 +415,26 @@ public sealed partial class TimelineScale : TimelineBarsControl
             double x = ticks.GetTime(index).TimeToPixel(Scale);
             if (x >= viewport.Right) break;
 
-            string? label = ticks.GetText(index, out bool isPart);
-            if (x >= viewport.X)
+            double tick = ticks.IsHalfway(index) ? HalfTickHeight : TickHeight;
+            if (ticks.GetText(index, out bool isPart) is { } label)
             {
-                // On whole pixels of the view, so that all ticks look alike.
-                double line = Math.Floor(x - viewport.X) + viewport.X + 0.5;
-                context.DrawLine(_tickPen, new(line, label is null ? height - TickHeight : TextTickTop), new(line, height));
+                TextLayout text = _tickLabels.Get(label, isPart ? PartScaleBrush ?? ScaleBrush : ScaleBrush);
+                text.Draw(context, new(x + TextOffset, middle - (text.Height / 2)));
+                textEnd = x + TextOffset + text.Width + TextGap;
+                tick = TextTickHeight;
+            }
+            else if (x < textEnd)
+            {
+                continue;
             }
 
-            if (label is not null)
-                _tickLabels.Get(label, isPart ? PartScaleBrush ?? ScaleBrush : ScaleBrush).Draw(context, new(x + TextOffset, 1));
+            if (x < viewport.X) continue;
+
+            // On whole pixels of the view, so that all ticks look alike. The middle of a digit is half a pixel below that of
+            // its line.
+            double line = Math.Floor(x - viewport.X) + viewport.X + 0.5;
+            double top = middle + 0.5 - (tick / 2);
+            context.DrawLine(_tickPen, new(line, top), new(line, top + tick));
         }
     }
 
@@ -391,7 +444,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         if (SeekBarBrush?.ToImmutable() is not { } brush) return;
 
         using (context.PushTransform(Matrix.CreateTranslation(SeekBarMargin.Left, 0)))
-            context.DrawGeometry(brush, null, s_playhead);
+            context.DrawGeometry(brush, null, Playhead);
     }
 
     private void DrawBufferAndCacheBlocks(DrawingContext context, Rect viewport)
@@ -431,15 +484,15 @@ public sealed partial class TimelineScale : TimelineBarsControl
         }
     }
 
-    private void DrawRangeMarkers(DrawingContext context)
+    // The handles that drag the start and the end.
+    private void DrawRangeHandles(DrawingContext context)
     {
-        // 開始・終了バーのドラッグ用マーカーを描画
         if (EndingBarBrush?.ToImmutable() is { } brush)
         {
             using (context.PushTransform(Matrix.CreateTranslation(EndingBarMargin.Left, 0)))
             using (context.PushTransform(Matrix.CreateScale(-1, 1)))
             {
-                context.DrawGeometry(brush, null, s_rangeMarker);
+                context.DrawGeometry(brush, null, StartHandle);
             }
         }
 
@@ -447,7 +500,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         {
             using (context.PushTransform(Matrix.CreateTranslation(StartingBarMargin.Left, 0)))
             {
-                context.DrawGeometry(brush2, null, s_rangeMarker);
+                context.DrawGeometry(brush2, null, StartHandle);
             }
         }
     }

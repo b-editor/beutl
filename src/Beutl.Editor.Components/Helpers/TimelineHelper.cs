@@ -274,8 +274,9 @@ public static class TimelineHelper
         MarkerPressed
     }
 
+    // The handles of the start and the end, with a little room below them.
     private const int MarkerHeight = 18;
-    private const int MarkerWidth = 4;
+    private const int MarkerWidth = 5;
 
     public static bool IsPointInTimelineScaleMarker(double x, double y, double startingBarX, double endingBarX)
     {

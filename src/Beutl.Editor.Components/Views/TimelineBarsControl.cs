@@ -5,7 +5,7 @@ using Avalonia.Media.Immutable;
 
 namespace Beutl.Editor.Components.Views;
 
-// The seek, starting and ending bars that the timeline scale and overlay both draw.
+// The seek, starting and ending bars that the timeline scale and overlay both draw. The seek bar is over the other two.
 public abstract partial class TimelineBarsControl : Control
 {
     public static readonly DirectProperty<TimelineBarsControl, Thickness> StartingBarMarginProperty
@@ -93,8 +93,8 @@ public abstract partial class TimelineBarsControl : Control
         var endingbar = new Point(_endingBarMargin.Left, 0);
         var bottom = new Point(0, height);
 
-        context.DrawLine(_seekBarPen, seekbar, seekbar + bottom);
         context.DrawLine(_startingBarPen, startingbar, startingbar + bottom);
         context.DrawLine(_endingBarPen, endingbar, endingbar + bottom);
+        context.DrawLine(_seekBarPen, seekbar, seekbar + bottom);
     }
 }
