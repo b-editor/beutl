@@ -25,12 +25,8 @@ internal static class AgentThreadRemoteControl
     // in the newest open Agent tab of the project, else in editor, else with no editor. Returns the started turn's ID,
     // null when the message was queued.
     public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
-        AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken)
-        => await SendAsync(host, projectPath, thread, provider, text, editor, cancellationToken, null);
-
-    public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
         AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken,
-        IReadOnlyList<AgentUserAttachment>? attachments)
+        IReadOnlyList<AgentUserAttachment>? attachments = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);

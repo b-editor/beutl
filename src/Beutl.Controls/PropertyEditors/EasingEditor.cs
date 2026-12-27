@@ -196,9 +196,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         {
             // The edit ended where it began: put the original instance back and confirm that, so
             // the pipeline drops the pending previews instead of recording them.
+            spring = origin;
             Value = origin;
-            RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(origin, origin, ValueConfirmedEvent));
-            return;
         }
 
         RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(spring, origin, ValueConfirmedEvent));
@@ -332,36 +331,17 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             {
                 for (int i = 0; i < items.Count; i++)
                 {
-                    if (ReferenceEquals(items[i], _selectedItem)
-                        && ReferenceEquals(Value, _selectedValue)
-                        && items[i].Type == type)
-                    {
-                        index = i;
-                        break;
-                    }
-                }
+                    if (items[i].Type != type) continue;
 
-                if (index < 0)
-                {
-                    for (int i = 0; i < items.Count; i++)
-                    {
-                        if (items[i].Type == type)
-                        {
-                            index = i;
-                            break;
-                        }
-                    }
-
-                    _selectedItem = index >= 0 ? items[index] : null;
-                    _selectedValue = index >= 0 ? Value : null;
+                    // The item that was picked wins over the first one of its type.
+                    bool isPicked = ReferenceEquals(items[i], _selectedItem) && ReferenceEquals(Value, _selectedValue);
+                    if (index < 0 || isPicked) index = i;
+                    if (isPicked) break;
                 }
             }
-            else
-            {
-                _selectedItem = null;
-                _selectedValue = null;
-            }
 
+            _selectedItem = index >= 0 ? items![index] : null;
+            _selectedValue = index >= 0 ? Value : null;
             _comboBox.SelectedIndex = index;
             // An easing outside the offered items (e.g. from an unloaded extension) is still named.
             _comboBox.PlaceholderText = index < 0 && type != null ? TypeDisplayHelpers.GetLocalizedName(type) : null;

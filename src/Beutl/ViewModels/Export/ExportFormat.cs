@@ -1,9 +1,10 @@
 ﻿using Beutl.Editor.Components.OutputTab;
+using Beutl.Media;
 using Beutl.Media.Encoding;
 
 namespace Beutl.ViewModels.Export;
 
-// How the export panel writes times and sizes.
+// How the export panel writes times, sizes and rates.
 internal static class ExportFormat
 {
     // Between the facts of a line.
@@ -64,6 +65,12 @@ internal static class ExportFormat
         < 9.95e6 => $"{bitsPerSecond / 1e6:0.#} Mbps",
         _ => $"{bitsPerSecond / 1e6:0} Mbps",
     };
+
+    public static string FrameSize(PixelSize size) => $"{size.Width} × {size.Height}";
+
+    public static string FrameRate(Rational rate) => $"{rate.ToDouble():0.##} fps";
+
+    public static string SampleRate(int rate) => $"{rate / 1000d:0.###} kHz";
 
     public static string Color(VideoDynamicRange range) => range switch
     {

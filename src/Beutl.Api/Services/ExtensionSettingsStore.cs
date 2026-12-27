@@ -103,6 +103,28 @@ public sealed class ExtensionSettingsStore
         }
     }
 
+    // Restores the extension's settings and saves them from then on when they change. False when it has none.
+    internal bool Attach(Extension extension)
+    {
+        if (extension.Settings is not { } settings)
+            return false;
+
+        Restore(extension, settings);
+        EventHandler handler = (_, _) => Save(extension, settings);
+        extension.SettingsChangedHandler = handler;
+        settings.ConfigurationChanged += handler;
+        return true;
+    }
+
+    internal static void Detach(Extension extension)
+    {
+        if (extension.Settings is { } settings && extension.SettingsChangedHandler is { } handler)
+        {
+            settings.ConfigurationChanged -= handler;
+            extension.SettingsChangedHandler = null;
+        }
+    }
+
     // The settings saved under the extension type's full name or, when there are none, under one of its former
     // names (FormerPersistedNameAttribute), so a renamed or moved extension keeps its settings. Saving writes the
     // current name.

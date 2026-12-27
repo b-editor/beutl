@@ -1,5 +1,6 @@
 ﻿using Beutl.Animation;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -24,8 +25,7 @@ internal sealed class ElementHeadViewModel : IDisposable
         _services = services;
         IObservable<EngineObject?> mainObject = ElementKind.ObserveMainObject(element);
         IObservable<string> kind = mainObject.Select(ElementKind.GetName);
-        Name = element.Name.GetObservable()
-            .CombineLatest(kind, ElementKind.GetLabel)
+        Name = ToolTabHeaderHelper.ObserveObjectName(element)
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
         IsLocked = element.IsLocked.GetObservable()

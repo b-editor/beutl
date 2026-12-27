@@ -198,8 +198,7 @@ internal sealed class GroupMemberViewModel : IDisposable
     public GroupMemberViewModel(Element element, Scene scene)
     {
         Element = element;
-        Name = element.Name.GetObservable()
-            .CombineLatest(ElementKind.ObserveMainObject(element).Select(ElementKind.GetName), ElementKind.GetLabel)
+        Name = ToolTabHeaderHelper.ObserveObjectName(element)
             .ToReadOnlyReactivePropertySlim("")
             .AddTo(_disposables);
         Color = element.AccentColor.GetObservable()

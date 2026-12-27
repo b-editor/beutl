@@ -278,9 +278,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         Dictionary<string, AgentProviderProbeResult> byId = probes.ToDictionary(probe => probe.Provider.Id, StringComparer.Ordinal);
         _ = DefaultModel.SetProvidersAsync(
             [
-                .. _providers.Where(provider => byId.ContainsKey(provider.Id)).Select(provider => new AgentProviderChoice(
-                    provider, byId[provider.Id].IsAvailable, byId[provider.Id].CliVersion,
-                    AgentDiagnosticClassifier.FromProbe(byId[provider.Id])))
+                .. _providers.Where(provider => byId.ContainsKey(provider.Id))
+                    .Select(provider => AgentProviderChoice.FromProbe(byId[provider.Id]) with { Descriptor = provider })
             ],
             isProbed: true);
     }
@@ -360,39 +359,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     }
 
     private static void SyncProviderRows(ObservableCollection<AgentProviderRow> target, IReadOnlyList<AgentProviderRow> rows)
-    {
-        for (int i = target.Count - 1; i >= 0; i--)
-        {
-            if (!rows.Any(row => row.Kind == target[i].Kind && row.Id == target[i].Id))
-                target.RemoveAt(i);
-        }
-
-        for (int i = 0; i < rows.Count; i++)
-        {
-            AgentProviderRow row = rows[i];
-            int existing = IndexOfProviderRow(target, row.Kind, row.Id);
-            if (existing < 0)
-            {
-                target.Insert(i, row);
-            }
-            else
-            {
-                if (existing != i)
-                    target.Move(existing, i);
-                target[i].Update(row);
-            }
-        }
-    }
-
-    private static int IndexOfProviderRow(ObservableCollection<AgentProviderRow> target, AgentProviderRowKind kind, string id)
-    {
-        for (int i = 0; i < target.Count; i++)
-        {
-            if (target[i].Kind == kind && target[i].Id == id)
-                return i;
-        }
-        return -1;
-    }
+        => SettingsRows.Sync(target, rows,
+            static (row, shown) => row.Kind == shown.Kind && row.Id == shown.Id, static (shown, row) => shown.Update(row));
 
     private string Status(string id) => ProviderStatus(id).Text;
 

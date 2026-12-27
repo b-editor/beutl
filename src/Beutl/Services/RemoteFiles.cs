@@ -155,19 +155,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             LastActivity = DateTimeOffset.UtcNow,
             TempPath = direct ? Path.Combine(_directory, $".upload-{id}") : null,
         };
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            long pendingUploadBytes = _transfers.Values
-                .Where(item => item.IsUpload)
-                .Sum(item => item.Size);
-            if (_transfers.Count >= MaxPendingTransfers
-                || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession
-                || pendingUploadBytes + parameters.Size > MaxPendingUploadBytes)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                    "Too many file transfers are open. Finish or cancel one before starting another.");
-            _transfers.Add(id, transfer);
-        }
+        Admit(transfer);
         try
         {
             if (direct)
@@ -184,24 +172,48 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         catch
         {
             lock (_gate) _transfers.Remove(id);
-            DeleteTemp(transfer.TempPath);
-            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+            Discard(transfer);
             throw;
         }
-        bool retained;
-        lock (_gate)
-        {
-            retained = _transfers.ContainsKey(id) && !session.IsClosed;
-            if (!retained) _transfers.Remove(id);
-        }
-        if (!retained)
-        {
-            DeleteTemp(transfer.TempPath);
-            if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
-            throw new RemoteSessionClosedException("The session ended.");
-        }
+        EnsureRetained(transfer);
         TrackSession(session);
         return Describe(transfer);
+    }
+
+    // Lists a new transfer unless too many are open.
+    private void Admit(Transfer transfer)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_transfers.Count >= MaxPendingTransfers
+                || _transfers.Values.Count(item => ReferenceEquals(item.Session, transfer.Session)) >= MaxPendingTransfersPerSession
+                || (transfer.IsUpload
+                    && _transfers.Values.Where(item => item.IsUpload).Sum(item => item.Size) + transfer.Size > MaxPendingUploadBytes))
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
+                    "Too many file transfers are open. Finish or cancel one before starting another.");
+            _transfers.Add(transfer.Id, transfer);
+        }
+    }
+
+    // Discards a transfer whose session ended while it was prepared.
+    private void EnsureRetained(Transfer transfer)
+    {
+        lock (_gate)
+        {
+            if (_transfers.ContainsKey(transfer.Id) && !transfer.Session.IsClosed) return;
+            _transfers.Remove(transfer.Id);
+        }
+        Discard(transfer);
+        throw new RemoteSessionClosedException("The session ended.");
+    }
+
+    // Cleans up after a transfer that is no longer listed.
+    private void Discard(Transfer transfer)
+    {
+        DeleteTemp(transfer.TempPath);
+        if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
+        ReleaseOffer(transfer);
     }
 
     private void UploadChunk(RemoteSession session, RemoteFileChunkParams parameters)
@@ -352,15 +364,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
                 User = expectedUser,
                 LastActivity = DateTimeOffset.UtcNow,
             };
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                if (_transfers.Count >= MaxPendingTransfers
-                    || _transfers.Values.Count(item => ReferenceEquals(item.Session, session)) >= MaxPendingTransfersPerSession)
-                    throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
-                        "Too many file transfers are open. Finish or cancel one before starting another.");
-                _transfers.Add(id, transfer);
-            }
+            Admit(transfer);
             try
             {
                 if (!direct)
@@ -376,20 +380,10 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             catch
             {
                 lock (_gate) _transfers.Remove(id);
-                if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
+                Discard(transfer);
                 throw;
             }
-            bool retained;
-            lock (_gate)
-            {
-                retained = _transfers.ContainsKey(id) && !session.IsClosed;
-                if (!retained) _transfers.Remove(id);
-            }
-            if (!retained)
-            {
-                if (transfer.Url is not null) QueueWebDelete(transfer.Url, transfer.User);
-                throw new RemoteSessionClosedException("The session ended.");
-            }
+            EnsureRetained(transfer);
             TrackSession(session);
             return Describe(transfer);
         }
@@ -466,9 +460,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
         Transfer transfer;
         lock (_gate)
         {
-            if (!_transfers.TryGetValue(id, out transfer!) || !ReferenceEquals(transfer.Session, session)
-                || transfer.IsUpload != isUpload)
-                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The file transfer is not available.");
+            transfer = GetTransfer(session, id, isUpload);
             _transfers.Remove(id);
         }
         ReleaseOffer(transfer);
@@ -501,11 +493,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             _tracked.Remove(session);
         }
         foreach (Transfer transfer in removed)
-        {
-            DeleteTemp(transfer.TempPath);
-            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
-            ReleaseOffer(transfer);
-        }
+            Discard(transfer);
     }
 
     private void EnsureSignedIn(AuthenticatedUser? expectedUser)
@@ -630,11 +618,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
                 _transfers.Remove(transfer.Id);
         }
         foreach (Transfer transfer in expired)
-        {
-            DeleteTemp(transfer.TempPath);
-            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
-            ReleaseOffer(transfer);
-        }
+            Discard(transfer);
     }
 
     private async Task RunPendingDeletesAsync()
@@ -730,17 +714,15 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     {
         try
         {
-            DirectoryInfo[] folders = [.. new DirectoryInfo(root).EnumerateDirectories()
-                .OrderBy(folder => folder.LastWriteTimeUtc)];
-            long total = 0;
-            foreach (DirectoryInfo folder in folders)
-                total += DirectorySize(folder);
+            (DirectoryInfo Folder, long Size)[] folders = [.. new DirectoryInfo(root).EnumerateDirectories()
+                .OrderBy(folder => folder.LastWriteTimeUtc)
+                .Select(folder => (folder, DirectorySize(folder)))];
+            long total = folders.Sum(entry => entry.Size);
             int count = folders.Length;
-            foreach (DirectoryInfo folder in folders)
+            foreach ((DirectoryInfo folder, long size) in folders)
             {
                 if (folder.Name == keepTransferId) continue;
                 if (total <= MaxReceivedBytes && count <= MaxReceivedFolders) break;
-                long size = DirectorySize(folder);
                 try
                 {
                     folder.Delete(recursive: true);
@@ -788,13 +770,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     }
 
     private static string SafeFileName(string name)
-    {
-        string file = Path.GetFileName(name);
-        char[] invalid = Path.GetInvalidFileNameChars();
-        string sanitized = new string(file.Where(character => !char.IsControl(character) && !invalid.Contains(character)).ToArray())
-            .Trim().TrimEnd('.');
-        return sanitized.Length == 0 ? "file" : sanitized;
-    }
+        => RemoteFilePaths.RemoveInvalidCharacters(Path.GetFileName(name), "file");
 
     private static string NewTransferId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
@@ -846,11 +822,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             _tracked.Clear();
         }
         foreach (Transfer transfer in removed)
-        {
-            DeleteTemp(transfer.TempPath);
-            if (transfer.Url is { } url) QueueWebDelete(url, transfer.User);
-            ReleaseOffer(transfer);
-        }
+            Discard(transfer);
         try
         {
             Task drain = AttemptPendingDeletesAsync();
@@ -893,15 +865,18 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
     {
         lock (_gate)
         {
-            if (_received.TryGetValue(fileId, out var entry)
-                && (accountId is null || string.Equals(entry.Account, accountId, StringComparison.Ordinal))
-                && File.Exists(entry.File.Path))
+            if (_received.TryGetValue(fileId, out var entry))
             {
-                file = entry.File;
-                return true;
+                if (!File.Exists(entry.File.Path))
+                {
+                    _received.Remove(fileId);
+                }
+                else if (accountId is null || string.Equals(entry.Account, accountId, StringComparison.Ordinal))
+                {
+                    file = entry.File;
+                    return true;
+                }
             }
-            if (_received.TryGetValue(fileId, out var stale) && !File.Exists(stale.File.Path))
-                _received.Remove(fileId);
             file = null!;
             return false;
         }

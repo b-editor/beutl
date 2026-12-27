@@ -289,9 +289,9 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         var items = new List<LibraryItem>();
         foreach (Assembly assembly in assemblies)
         {
-            foreach (Type type in FindLibraryTypes(assembly, package))
+            foreach ((Type type, string[] formats) in FindLibraryTypes(assembly, package))
             {
-                foreach (string format in FindLibraryFormats(type))
+                foreach (string format in formats)
                 {
                     items.Add(new SingleTypeLibraryItem(format, type, type.Name));
                 }
@@ -316,29 +316,20 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
 
     // A type whose assembly could not load, or that needs what this host lacks, is skipped while the rest of the
     // assembly is still inspected.
-    private IEnumerable<Type> FindLibraryTypes(Assembly assembly, LocalPackage package)
+    private IEnumerable<(Type Type, string[] Formats)> FindLibraryTypes(Assembly assembly, LocalPackage package)
     {
-        Type[] types;
-        try
+        foreach (Type type in PackageAssemblyLoader.GetLoadableTypes(assembly))
         {
-            types = assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            types = [.. ex.Types.OfType<Type>()];
-        }
-
-        foreach (Type type in types)
-        {
-            bool isLibraryType;
+            string[] formats;
             try
             {
-                isLibraryType = type.IsVisible
-                                && type.IsClass
-                                && !type.IsAbstract
-                                && !type.ContainsGenericParameters
-                                && type.GetConstructor(Type.EmptyTypes) is not null
-                                && FindLibraryFormats(type).Length > 0;
+                formats = type.IsVisible
+                          && type.IsClass
+                          && !type.IsAbstract
+                          && !type.ContainsGenericParameters
+                          && type.GetConstructor(Type.EmptyTypes) is not null
+                    ? FindLibraryFormats(type)
+                    : [];
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -348,8 +339,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
                 continue;
             }
 
-            if (isLibraryType)
-                yield return type;
+            if (formats.Length > 0)
+                yield return (type, formats);
         }
     }
 
@@ -388,7 +379,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         try
         {
             extension = (Extension)Activator.CreateInstance(type)!;
-            SetUpSettings(extension);
+            // As PackageManager does for an extension of the editor, so that the settings of one are those the editor saved.
+            _settings.Attach(extension);
             loadStarted = true;
             extension.Load(_context);
             return extension;
@@ -400,18 +392,6 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
                 RollBack(extension, loadStarted);
             return null;
         }
-    }
-
-    // As PackageManager does for an extension of the editor, so that the settings of one are those the editor saved.
-    private void SetUpSettings(Extension extension)
-    {
-        if (extension.Settings is not { } settings)
-            return;
-
-        _settings.Restore(extension, settings);
-        EventHandler handler = (_, _) => _settings.Save(extension, settings);
-        extension.SettingsChangedHandler = handler;
-        settings.ConfigurationChanged += handler;
     }
 
     private void RollBack(Extension extension, bool unload)
@@ -434,11 +414,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     {
         try
         {
-            if (extension.Settings is { } settings && extension.SettingsChangedHandler is { } handler)
-            {
-                settings.ConfigurationChanged -= handler;
-                extension.SettingsChangedHandler = null;
-            }
+            ExtensionSettingsStore.Detach(extension);
         }
         catch (Exception ex)
         {

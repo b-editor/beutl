@@ -234,9 +234,8 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
 
     private AgentModelRow CreateModelRow(AgentProviderChoice provider, AgentModelDescriptor model)
     {
-        string? modelId = EffectiveModel.Id;
         bool isSelected = provider.Descriptor.Id == SelectedProvider?.Descriptor.Id
-            && (model.Id == (modelId ?? "") || (modelId is not null && modelId == model.ResolvedModelId));
+            && AgentModelPickerRows.IsModel(model, EffectiveModel.Id);
         return new AgentModelRow(provider, model, isSelected, provider.IsAvailable);
     }
 }

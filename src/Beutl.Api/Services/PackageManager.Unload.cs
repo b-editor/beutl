@@ -176,7 +176,7 @@ public sealed partial class PackageManager
             {
                 // Configuration notifications can call package code and therefore belong to the
                 // synchronous retirement phase, not post-unload cleanup.
-                CleanupExtensionSettings(ext);
+                ExtensionSettingsStore.Detach(ext);
             }
             catch (Exception ex)
             {

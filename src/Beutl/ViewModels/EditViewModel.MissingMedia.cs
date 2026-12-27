@@ -356,15 +356,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
             }
         }
 
-        IReadOnlyList<IStorageFolder> folders;
+        string? picked;
         try
         {
-            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, name),
-                AllowMultiple = false,
-                SuggestedStartLocation = start,
-            });
+            picked = await FolderPicker.PickAsync(
+                storage, string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, name), start);
         }
         catch (Exception ex)
         {
@@ -372,7 +368,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
             return;
         }
 
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked
+        if (picked is null
             || EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
         {
             return;
@@ -397,14 +393,10 @@ public sealed partial class EditViewModel : IMediaRepairHost
     private async Task ChooseSharedMediaFolderAsync(string name)
     {
         if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
-        IReadOnlyList<IStorageFolder> folders;
+        string? path;
         try
         {
-            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = MissingMediaStrings.ChooseFolder,
-                AllowMultiple = false,
-            });
+            path = await FolderPicker.PickAsync(storage, MissingMediaStrings.ChooseFolder);
         }
         catch (Exception ex)
         {
@@ -412,7 +404,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
             return;
         }
 
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path
+        if (path is not null
             && EditorService.AppServices.GetService<SharedMediaFolderService>() is { } host)
         {
             try

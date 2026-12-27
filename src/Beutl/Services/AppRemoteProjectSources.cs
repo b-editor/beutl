@@ -223,10 +223,6 @@ internal sealed class AppRemoteProjectSources
         {
             repositories = await service.ListAsync(cancellationToken, user).ConfigureAwait(false);
         }
-        catch (HostedGitApiException ex)
-        {
-            throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
-        }
         catch (OperationCanceledException)
         {
             throw;
@@ -301,11 +297,11 @@ internal sealed class AppRemoteProjectSources
                     Guid.TryParseExact(item.Id, "D", out Guid itemId) && itemId == id)
                 ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The hosted repository is not available.");
 
+            var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
+            var locator = new LocalRepositoryLocator(installation, _api);
             if (TryGetHostedClone(id, out string remembered))
             {
-                var rememberedInstallation = new GitInstallationLocator(_configuration.VersionControlConfig);
-                var rememberedLocator = new LocalRepositoryLocator(rememberedInstallation, _api);
-                if (await rememberedLocator.FindProjectAsync([remembered], id, cancellationToken).ConfigureAwait(false)
+                if (await locator.FindProjectAsync([remembered], id, cancellationToken).ConfigureAwait(false)
                     is { } verified)
                 {
                     return verified;
@@ -314,8 +310,6 @@ internal sealed class AppRemoteProjectSources
             }
 
             string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
-            var installation = new GitInstallationLocator(_configuration.VersionControlConfig);
-            var locator = new LocalRepositoryLocator(installation, _api);
             if (await locator.FindProjectAsync(paths, id, cancellationToken).ConfigureAwait(false) is { } existing)
             {
                 return existing;
@@ -344,32 +338,6 @@ internal sealed class AppRemoteProjectSources
             await Task.Run(() => GitRepositoryCloner.CheckDestination(destination), cancellationToken).ConfigureAwait(false);
             var cloner = new GitRepositoryCloner(installation);
             bool cloned = false;
-            void Cleanup()
-            {
-                if (!cloned)
-                    return;
-                try
-                {
-                    // Git marks object files read-only on Windows, which blocks deleting the checkout first.
-                    var options = new EnumerationOptions
-                    {
-                        RecurseSubdirectories = true,
-                        AttributesToSkip = FileAttributes.ReparsePoint,
-                    };
-                    foreach (string file in Directory.EnumerateFiles(destination, "*", options))
-                    {
-                        FileAttributes attributes = File.GetAttributes(file);
-                        if (attributes.HasFlag(FileAttributes.ReadOnly))
-                            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
-                    }
-                    Directory.Delete(destination, recursive: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    s_logger.LogWarning(ex, "Could not remove a failed hosted clone at {Directory}.", destination);
-                }
-            }
-
             try
             {
                 return await HostedGitRepositoryConnection.ConfigureAsync(service, user, repository,
@@ -395,30 +363,32 @@ internal sealed class AppRemoteProjectSources
                         return projectFile;
                     }, cancellationToken).ConfigureAwait(false);
             }
-            catch (HostedGitApiException ex)
+            catch (Exception ex)
             {
-                Cleanup();
-                throw HostedCloneError(ex);
-            }
-            catch (GitOperationException ex)
-            {
-                Cleanup();
-                throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                Cleanup();
-                throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
-            }
-            catch
-            {
-                Cleanup();
+                if (cloned)
+                    DeleteFailedClone(destination);
+                if (ex is HostedGitApiException apiError)
+                    throw HostedCloneError(apiError);
+                if (ex is GitOperationException or InvalidOperationException)
+                    throw new RemoteRpcException(RemoteErrorCodes.InternalError, ex.Message);
                 throw;
             }
         }
         finally
         {
             _hostedClone.Release();
+        }
+    }
+
+    private static void DeleteFailedClone(string directory)
+    {
+        try
+        {
+            GitRepositoryCloner.DeleteCheckout(directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not remove a failed hosted clone at {Directory}.", directory);
         }
     }
 
@@ -521,7 +491,8 @@ internal sealed class AppRemoteProjectSources
         cancellationToken.ThrowIfCancellationRequested();
         string directory = ExportDirectoryPath;
         Directory.CreateDirectory(directory);
-        string stem = TruncateUtf8(SafeFileName(Path.GetFileNameWithoutExtension(projectFile)),
+        string stem = RemoteFilePaths.TruncateUtf8(
+            RemoteFilePaths.RemoveInvalidCharacters(Path.GetFileNameWithoutExtension(projectFile), "export"),
             255 - 1 - 32 - 4);
         string fileName = $"{stem}-{exportId}.mp4";
         string outputPath = Path.Combine(directory, fileName);
@@ -726,29 +697,6 @@ internal sealed class AppRemoteProjectSources
         }
         try { entry.Stop.Dispose(); }
         catch (ObjectDisposedException) { }
-    }
-
-    private static string SafeFileName(string name)
-    {
-        char[] invalid = Path.GetInvalidFileNameChars();
-        string sanitized = new string(name.Where(character =>
-            !char.IsControl(character) && !invalid.Contains(character)).ToArray()).Trim().TrimEnd('.');
-        return sanitized.Length == 0 ? "export" : sanitized;
-    }
-
-    private static string TruncateUtf8(string value, int maxBytes)
-    {
-        var builder = new System.Text.StringBuilder();
-        int used = 0;
-        foreach (System.Text.Rune rune in value.EnumerateRunes())
-        {
-            int length = rune.Utf8SequenceLength;
-            if (used + length > maxBytes)
-                break;
-            builder.Append(rune.ToString());
-            used += length;
-        }
-        return builder.ToString();
     }
 
     private static string ExportDirectoryPath

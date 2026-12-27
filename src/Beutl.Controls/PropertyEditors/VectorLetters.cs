@@ -58,10 +58,12 @@ internal sealed partial class VectorLetters : Control
     internal static double CenterInLine(double height) => (LineHeight - 2 - height) / 2;
 
     // How wide the letters of an editor are.
-    internal static double[] Measure(VectorEditorBase editor)
-        => [.. editor.Letters.Select((_, i) =>
+    internal static double[] Measure(VectorEditorBase editor) => Measure(editor, editor.Letters);
+
+    private static double[] Measure(VectorEditorBase editor, string?[] letters)
+        => [.. letters.Select(letter =>
         {
-            using TextLayout? text = editor.MarksCorners ? null : Layout(editor, i, null);
+            using TextLayout? text = editor.MarksCorners ? null : Layout(editor, letter, null);
             return text is null ? MarkSize : Math.Ceiling(text.Width);
         })];
 
@@ -71,15 +73,16 @@ internal sealed partial class VectorLetters : Control
     {
         if (Foreground is not { } foreground || this.FindAncestorOfType<VectorEditorBase>() is not { } editor) return;
 
+        string?[] letters = editor.Letters;
         double[]? ends = null;
         if (Starts is null)
         {
             if (!HasLine || editor.FieldRow is not { IsNarrow: false } row) return;
 
-            ends = VectorFieldPanel.Ends(Bounds.Width, editor.Letters.Length, row);
+            ends = VectorFieldPanel.Ends(Bounds.Width, letters.Length, row);
         }
 
-        double[] widths = Measure(editor);
+        double[] widths = Measure(editor, letters);
         for (int i = 0; i < widths.Length; i++)
         {
             double x = ends is null ? Starts![i] : ends[i] - widths[i];
@@ -93,11 +96,11 @@ internal sealed partial class VectorLetters : Control
                 continue;
             }
 
-            using TextLayout text = Layout(editor, i, foreground);
+            using TextLayout text = Layout(editor, letters[i], foreground);
             text.Draw(context, new Point(x, Top(text.Height)));
         }
     }
 
-    private static TextLayout Layout(VectorEditorBase editor, int index, IBrush? foreground)
-        => new(editor.Letters[index] ?? string.Empty, new Typeface(TextElement.GetFontFamily(editor)), FontSize, foreground);
+    private static TextLayout Layout(VectorEditorBase editor, string? letter, IBrush? foreground)
+        => new(letter ?? string.Empty, new Typeface(TextElement.GetFontFamily(editor)), FontSize, foreground);
 }

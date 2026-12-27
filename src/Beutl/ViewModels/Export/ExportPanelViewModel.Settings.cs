@@ -73,7 +73,7 @@ internal sealed partial class ExportPanelViewModel
     private bool HasCustomLimit => Choices.Any(choice => choice is { IsCustom.Value: true } && choice.Custom == CustomLimitField);
 
     private ExportTextFieldViewModel CustomSizeField => field ??= new ExportTextFieldViewModel(
-        ExportStrings.CustomSize, null, null, () => $"{CustomWidth} × {CustomHeight}",
+        ExportStrings.CustomSize, null, null, () => ExportFormat.FrameSize(new PixelSize(CustomWidth, CustomHeight)),
         text =>
         {
             if (!ExportFieldText.TryReadSize(text, out PixelSize size)) return;
@@ -410,12 +410,12 @@ internal sealed partial class ExportPanelViewModel
             Rational[] rates = FrameRates(Scene.GetFrameRate());
             int same = Array.IndexOf(rates, Scene.GetFrameRate());
             return Choice(RateChoice, ExportStrings.FrameRate,
-                [.. rates.Select((rate, i) => ($"{rate.ToDouble():0.##} fps", i == same ? ExportStrings.FrameRate_Same_Tip : null))], same);
+                [.. rates.Select((rate, i) => (ExportFormat.FrameRate(rate), i == same ? ExportStrings.FrameRate_Same_Tip : null))], same);
         }
 
         ExportChoiceViewModel Aspect()
             => Choice(AspectChoice, ExportStrings.AspectRatio,
-                [.. new[] { "9:16", "4:5", "1:1" }.Zip(s_verticalSizes, (name, size) => (name, (string?)$"{size.Width} × {size.Height}"))], 0);
+                [.. new[] { "9:16", "4:5", "1:1" }.Zip(s_verticalSizes, (name, size) => (name, (string?)ExportFormat.FrameSize(size)))], 0);
 
         ExportChoiceViewModel Fit() => Choice(FitChoice, ExportStrings.SizeAdjustment,
             [(ExportStrings.Crop, ExportStrings.Crop_Tip), (ExportStrings.ShowAll, ExportStrings.ShowAll_Tip)], 0);
@@ -447,7 +447,7 @@ internal sealed partial class ExportPanelViewModel
         string DescribeSize(PixelSize size) => string.Format(
             size == scene ? ExportStrings.Size_Same_Tip
             : (long)size.Width * size.Height > (long)scene.Width * scene.Height ? ExportStrings.Size_Larger_Tip
-            : ExportStrings.Size_Smaller_Tip, $"{size.Width} × {size.Height}");
+            : ExportStrings.Size_Smaller_Tip, ExportFormat.FrameSize(size));
     }
 
     // 30 and 60 frames a second. The one of the scene stands in for the one that it is close to, and beside them otherwise.

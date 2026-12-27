@@ -150,9 +150,7 @@ internal sealed partial class AgentTabViewModel
             await LoadThreadAsync(fork, ct);
             if (!includeTurn && item is AgentUserItem user)
             {
-                var files = (user.Entry.Attachments ?? [])
-                    .Select(attachment => new AgentAttachedFile(
-                        attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail));
+                var files = (user.Entry.Attachments ?? []).Select(attachment => attachment.ToFile());
                 await ApplyComposerDraftAsync(AgentReviewNoteItem.PromptOf(user.Text, user.Entry.Notes), user.Entry.Mentions,
                     user.Entry.IncludeSceneContext ?? true, files, user.Entry.Notes, ct);
                 await SaveDraftAsync();

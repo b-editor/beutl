@@ -214,7 +214,6 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _turnHeaders.Clear();
         _replyCandidates.Clear();
         _unaskedTurns.Clear();
-        _inBackground.Clear();
         _sending = null;
         ContextUsage = null;
         LimitedTurnId = null;

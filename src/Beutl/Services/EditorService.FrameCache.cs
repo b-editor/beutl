@@ -1,5 +1,4 @@
-﻿using System.Reactive.Linq;
-using Beutl.Configuration;
+﻿using Beutl.Configuration;
 using Beutl.Models;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,12 +35,8 @@ public sealed partial class EditorService
 
     private FrameCacheBudget CreateFallbackFrameCacheBudget()
     {
-        if (AppServices.GetService<GlobalConfiguration>() is { } configuration)
-        {
-            return new FrameCacheBudget(configuration.EditorConfig.FrameCacheMaxSize.GetObservable()
-                .Select(value => (long)(value * 1024 * 1024)));
-        }
-
-        return new FrameCacheBudget(long.MaxValue);
+        return AppServices.GetService<GlobalConfiguration>() is { } configuration
+            ? new FrameCacheBudget(configuration.EditorConfig)
+            : new FrameCacheBudget(long.MaxValue);
     }
 }

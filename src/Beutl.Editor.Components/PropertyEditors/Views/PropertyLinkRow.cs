@@ -53,6 +53,10 @@ internal sealed class PropertyLinkRow : Panel
 
     public event EventHandler? PresentedControlChanged;
 
+    // Whether links can lead from all of properties, the ones of a row, to others.
+    public static bool CanFollowLinks(IReadOnlyList<IProperty> properties)
+        => properties.Count > 0 && properties.All(property => property is IExpressionProperty { IsReference: false });
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -66,8 +70,7 @@ internal sealed class PropertyLinkRow : Panel
             });
         }
 
-        if (!_viewModel.IsDisposed && _viewModel.EngineProperties is { Count: > 0 } ownProperties
-            && ownProperties.All(property => property is IExpressionProperty { IsReference: false }))
+        if (!_viewModel.IsDisposed && _viewModel.EngineProperties is { } ownProperties && CanFollowLinks(ownProperties))
         {
             _linkSubscription ??= _viewModel.HasLink
                 .Select(linked => linked
@@ -147,17 +150,11 @@ internal sealed class PropertyLinkRow : Panel
         _linkedEditor = null;
         _linkedControl = null;
         if (control is not null)
-        {
             Children.Remove(control);
-            Editor.IsVisible = true;
-            UpdateFade();
+        Editor.IsVisible = true;
+        UpdateFade();
+        if (control is not null)
             PresentedControlChanged?.Invoke(this, EventArgs.Empty);
-        }
-        else
-        {
-            Editor.IsVisible = true;
-            UpdateFade();
-        }
         linked?.Dispose();
     }
 

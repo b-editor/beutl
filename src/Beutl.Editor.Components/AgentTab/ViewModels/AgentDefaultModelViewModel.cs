@@ -246,5 +246,5 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
 
     private bool IsChosen(AgentProviderChoice provider, AgentModelDescriptor model)
         => !IsAutomatic && provider.Descriptor.Id == CurrentProvider?.Descriptor.Id
-           && (model.Id == (ModelId ?? "") || (ModelId is { } id && id == model.ResolvedModelId));
+           && AgentModelPickerRows.IsModel(model, ModelId);
 }

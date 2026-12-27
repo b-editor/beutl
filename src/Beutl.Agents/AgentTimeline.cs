@@ -62,7 +62,10 @@ public sealed record AgentToolOutput(
 
 public sealed record AgentSubagent(string? Role = null, string? Description = null);
 
-public sealed record AgentUserAttachment(string Path, string Label, string? MediaType, string? Detail, bool IsImage);
+public sealed record AgentUserAttachment(string Path, string Label, string? MediaType, string? Detail, bool IsImage)
+{
+    public AgentAttachedFile ToFile() => new(Path, MediaType, Label, Detail);
+}
 
 // How thread events are written in transcripts, and to other readers such as the remote control's phones.
 public static class AgentTimelineJson

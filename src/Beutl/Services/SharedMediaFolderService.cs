@@ -269,20 +269,18 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         }
         catch (Exception ex)
         {
-            string reason = ex is GitOperationException { Stderr.Length: 0 }
-                ? Strings.HostedGit_CloneFailed : ex.Message;
-            SetDownloadFailure(name, reason);
-            result = new SharedMediaCloneResult.Failed(reason);
+            result = new SharedMediaCloneResult.Failed(ex is GitOperationException { Stderr.Length: 0 }
+                ? Strings.HostedGit_CloneFailed : ex.Message);
         }
-        finally
+
+        lock (_downloadsLock)
         {
-            lock (_downloadsLock)
+            if (result is SharedMediaCloneResult.Failed failed)
+                _downloadFailures[name] = failed.Reason;
+            if (_downloads.TryGetValue(name, out ActiveDownload? current)
+                && ReferenceEquals(current, active))
             {
-                if (_downloads.TryGetValue(name, out ActiveDownload? current)
-                    && ReferenceEquals(current, active))
-                {
-                    _downloads.Remove(name);
-                }
+                _downloads.Remove(name);
             }
         }
 
@@ -304,103 +302,62 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         if (await IsSameRepositoryTopAsync(destination, remote, token).ConfigureAwait(false))
         {
             await RegisterAndRaiseAsync(name, destination).ConfigureAwait(false);
-            ClearDownloadFailure(name);
             return new SharedMediaCloneResult.FoundExisting(destination);
         }
 
         if (IsDestinationOccupied(destination))
         {
-            string reason = string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination);
-            SetDownloadFailure(name, reason);
-            return new SharedMediaCloneResult.Failed(reason);
+            return new SharedMediaCloneResult.Failed(
+                string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination));
         }
 
+        var progress = new DownloadProgress(download);
         if (cloneOverride is not null)
         {
-            try
+            SharedMediaCloneResult overrideResult = await cloneOverride(
+                    name, remote, destination, progress, api, token)
+                .ConfigureAwait(false);
+            switch (overrideResult)
             {
-                var overrideProgress = new DownloadProgress(download);
-                SharedMediaCloneResult overrideResult = await cloneOverride(
-                        name, remote, destination, overrideProgress, api, token)
-                    .ConfigureAwait(false);
-                switch (overrideResult)
-                {
-                    case SharedMediaCloneResult.Cloned cloned:
-                        string clonedLocation = SharedMediaFolderNaming.Normalize(cloned.Location);
-                        await RegisterAndRaiseAsync(name, clonedLocation).ConfigureAwait(false);
-                        ClearDownloadFailure(name);
-                        return new SharedMediaCloneResult.Cloned(clonedLocation);
-                    case SharedMediaCloneResult.FoundExisting found:
-                        string foundLocation = SharedMediaFolderNaming.Normalize(found.Location);
-                        await RegisterAndRaiseAsync(name, foundLocation).ConfigureAwait(false);
-                        ClearDownloadFailure(name);
-                        return new SharedMediaCloneResult.FoundExisting(foundLocation);
-                    case SharedMediaCloneResult.Failed failed:
-                        SetDownloadFailure(name, failed.Reason);
-                        return failed;
-                    default:
-                        return overrideResult;
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return new SharedMediaCloneResult.Canceled();
-            }
-            catch (Exception ex)
-            {
-                string reason = ex is GitOperationException { Stderr.Length: 0 }
-                    ? Strings.HostedGit_CloneFailed : ex.Message;
-                SetDownloadFailure(name, reason);
-                return new SharedMediaCloneResult.Failed(reason);
+                case SharedMediaCloneResult.Cloned cloned:
+                    string clonedLocation = SharedMediaFolderNaming.Normalize(cloned.Location);
+                    await RegisterAndRaiseAsync(name, clonedLocation).ConfigureAwait(false);
+                    return new SharedMediaCloneResult.Cloned(clonedLocation);
+                case SharedMediaCloneResult.FoundExisting found:
+                    string foundLocation = SharedMediaFolderNaming.Normalize(found.Location);
+                    await RegisterAndRaiseAsync(name, foundLocation).ConfigureAwait(false);
+                    return new SharedMediaCloneResult.FoundExisting(foundLocation);
+                default:
+                    return overrideResult;
             }
         }
 
         if (_cloner is null)
-        {
-            string reason = Strings.VersionControl_GitNotInstalled;
-            SetDownloadFailure(name, reason);
-            return new SharedMediaCloneResult.Failed(reason);
-        }
+            return new SharedMediaCloneResult.Failed(Strings.VersionControl_GitNotInstalled);
 
         GitRepositoryCloner cloner = CloneRunnerForTesting is { } runnerFactory
             ? new GitRepositoryCloner(_installation!, runnerFactory)
             : _cloner;
-        try
+        if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
         {
-            var progress = new DownloadProgress(download);
-            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
-            {
-                if (api?.AuthenticatedUser.Value is not { } owner)
-                    return new SharedMediaCloneResult.SignInRequired();
+            if (api?.AuthenticatedUser.Value is not { } owner)
+                return new SharedMediaCloneResult.SignInRequired();
 
-                HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
-                GitRepositorySummary repository = await service.GetAsync(id, token, owner)
-                    .ConfigureAwait(false);
-                await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
-                    (hostedRemote, ct) => cloner.CloneAsync(
-                        hostedRemote, destination, revision: null, progress, ct),
-                    token).ConfigureAwait(false);
-            }
-            else
-            {
-                await cloner.CloneAsync(remote, destination, progress: progress,
-                    cancellationToken: token).ConfigureAwait(false);
-            }
+            HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
+            GitRepositorySummary repository = await service.GetAsync(id, token, owner)
+                .ConfigureAwait(false);
+            await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
+                (hostedRemote, ct) => cloner.CloneAsync(
+                    hostedRemote, destination, revision: null, progress, ct),
+                token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        else
         {
-            return new SharedMediaCloneResult.Canceled();
-        }
-        catch (Exception ex)
-        {
-            string reason = ex is GitOperationException { Stderr.Length: 0 }
-                ? Strings.HostedGit_CloneFailed : ex.Message;
-            SetDownloadFailure(name, reason);
-            return new SharedMediaCloneResult.Failed(reason);
+            await cloner.CloneAsync(remote, destination, progress: progress,
+                cancellationToken: token).ConfigureAwait(false);
         }
 
         await RegisterAndRaiseAsync(name, destination).ConfigureAwait(false);
-        ClearDownloadFailure(name);
         return new SharedMediaCloneResult.Cloned(destination);
     }
 
@@ -450,7 +407,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         }
     }
 
-    private static bool IsDestinationOccupied(string destination)
+    // Git clones only into a missing or empty folder. One that cannot be read counts as occupied, so nothing is put there.
+    internal static bool IsDestinationOccupied(string destination)
     {
         try
         {
@@ -478,22 +436,6 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
         await RefreshRemotesAsync(CancellationToken.None).ConfigureAwait(false);
         FolderArrived?.Invoke(this, new SharedMediaFolderArrivedEventArgs(name, destination));
-    }
-
-    private void SetDownloadFailure(string name, string reason)
-    {
-        lock (_downloadsLock)
-        {
-            _downloadFailures[name] = reason;
-        }
-    }
-
-    private void ClearDownloadFailure(string name)
-    {
-        lock (_downloadsLock)
-        {
-            _downloadFailures.Remove(name);
-        }
     }
 
     private sealed class ActiveDownload(SharedMediaDownload download, TaskCompletionSource<SharedMediaCloneResult> completion)
@@ -896,8 +838,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             }
         }
 
-        SharedMediaFolders? changedFrom = null;
-        SharedMediaFolders? changedTo = null;
+        SharedMediaFolders changed;
         lock (_refreshLock)
         {
             if (_disposed || !ReferenceEquals(_current, folders))
@@ -911,15 +852,11 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 return;
             }
 
-            changedFrom = folders;
-            changedTo = folders.WithRemotes(found, unpublishedHostedFolders);
-            _current = changedTo;
+            changed = folders.WithRemotes(found, unpublishedHostedFolders);
+            _current = changed;
         }
 
-        if (changedFrom is not null && changedTo is not null)
-        {
-            Changed?.Invoke(this, new SharedMediaFoldersChangedEventArgs(changedFrom, changedTo));
-        }
+        Changed?.Invoke(this, new SharedMediaFoldersChangedEventArgs(folders, changed));
     }
 
     private static bool RemotesDiffer(

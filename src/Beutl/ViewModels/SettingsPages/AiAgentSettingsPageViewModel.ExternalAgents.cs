@@ -72,31 +72,7 @@ public sealed partial class AiAgentSettingsPageViewModel
         ];
 
         // Keep the instances, so that a row shows how its action went, and is not built again.
-        for (int i = ExternalAgents.Count - 1; i >= 0; i--)
-        {
-            if (!rows.Exists(row => row.IsSame(ExternalAgents[i])))
-                ExternalAgents.RemoveAt(i);
-        }
-
-        for (int i = 0; i < rows.Count; i++)
-        {
-            int existing = -1;
-            for (int j = i; j < ExternalAgents.Count && existing < 0; j++)
-            {
-                if (rows[i].IsSame(ExternalAgents[j]))
-                    existing = j;
-            }
-
-            if (existing < 0)
-            {
-                ExternalAgents.Insert(i, rows[i]);
-                continue;
-            }
-
-            if (existing != i)
-                ExternalAgents.Move(existing, i);
-            ExternalAgents[i].Update(rows[i]);
-        }
+        SettingsRows.Sync(ExternalAgents, rows, static (row, shown) => row.IsSame(shown), static (shown, row) => shown.Update(row));
 
         HasSeveralUpdates.Value = ExternalAgents.Count(row => row.CanUpdate) > 1;
 

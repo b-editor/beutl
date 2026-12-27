@@ -61,6 +61,10 @@ internal static class AgentModelPickerRows
         => id is null ? models.FirstOrDefault(model => model.IsProviderDefault)
             : models.FirstOrDefault(model => model.Id == id) ?? models.FirstOrDefault(model => model.ResolvedModelId == id);
 
+    // Whether the row of model stands for id, where the provider's default has an empty ID.
+    public static bool IsModel(AgentModelDescriptor model, string? id)
+        => model.Id == (id ?? "") || (id is not null && id == model.ResolvedModelId);
+
     public static string EffortLabel(string level) => level switch
     {
         "none" => AgentStrings.EffortNone,

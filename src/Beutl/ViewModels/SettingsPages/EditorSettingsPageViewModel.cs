@@ -98,6 +98,17 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
 
     public string DownloadNamedText => string.Format(SettingsStrings.SharedMediaFolder_DownloadNamed, Name);
 
+    // While the folder downloads, the row says where to and how far.
+    public string Description => IsDownloading && DownloadDestination is { } destination
+        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
+        : IdleDescription;
+
+    public object? DescriptionLine => IsDownloading ? ProgressText : IdleLine;
+
+    protected abstract string IdleDescription { get; }
+
+    protected abstract object? IdleLine { get; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Cancel()
@@ -133,6 +144,8 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
 
     protected virtual void OnDownloadStateChanged()
     {
+        RaisePropertyChanged(nameof(Description));
+        RaisePropertyChanged(nameof(DescriptionLine));
     }
 
     // A second line in a theme color; OptionsDisplayItem shows a string line in the secondary color only.
@@ -370,18 +383,9 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
 
     public bool ShowStateLabel => IsMissing && !CanDownload && !IsDownloading;
 
-    // While the folder downloads, the row says where to and how far, as a hosted row does.
-    public string Description => IsDownloading && DownloadDestination is { } destination
-        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
-        : Location;
+    protected override string IdleDescription => Location;
 
-    public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine ?? _idleLine;
-
-    protected override void OnDownloadStateChanged()
-    {
-        RaisePropertyChanged(nameof(Description));
-        RaisePropertyChanged(nameof(DescriptionLine));
-    }
+    protected override object? IdleLine => _failureLine ?? _idleLine;
 }
 
 public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
@@ -403,11 +407,9 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
 
     public string? Remote => Repository?.Url;
 
-    public string Description => IsDownloading && DownloadDestination is { } destination
-        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
-        : SettingsStrings.SharedMediaFolder_OnHostedGit;
+    protected override string IdleDescription => SettingsStrings.SharedMediaFolder_OnHostedGit;
 
-    public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine;
+    protected override object? IdleLine => _failureLine;
 
     public FluentIcon Icon => HasFailure
         ? FluentIcon.CloudError
@@ -417,8 +419,7 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
 
     protected override void OnDownloadStateChanged()
     {
-        RaisePropertyChanged(nameof(Description));
-        RaisePropertyChanged(nameof(DescriptionLine));
+        base.OnDownloadStateChanged();
         RaisePropertyChanged(nameof(Icon));
         RaisePropertyChanged(nameof(HasFailure));
     }
@@ -534,7 +535,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         if (_sharedMediaFolderService is not null)
         {
             _sharedMediaFolderService.Changed += OnSharedMediaFolderServiceChanged;
-            _sharedMediaFolderService.DownloadsChanged += OnDownloadsChanged;
+            _sharedMediaFolderService.DownloadsChanged += OnSharedMediaFolderServiceChanged;
         }
         else
         {
@@ -621,7 +622,6 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         if (_disposed)
             return;
         CancelHostedListRequest();
-        CancelLoadingRowDelay();
         var cancellation = new CancellationTokenSource();
         // Read once: canceling a request also disposes its source.
         CancellationToken token = cancellation.Token;
@@ -699,7 +699,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                 || !SharedMediaFolders.IsValidName(repository.Name)
                 || (Guid.TryParseExact(repository.Id, "D", out Guid repositoryId)
                     && remoteIds.Contains(repositoryId))
-                || IsOccupied(folders.GetLocation(repository.Name)))
+                || SharedMediaFolderService.IsDestinationOccupied(folders.GetLocation(repository.Name)))
             {
                 continue;
             }
@@ -710,20 +710,6 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         candidates.Sort(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
         return new HostedMediaFolderListResult.Loaded(candidates);
-    }
-
-    // An empty folder can still take a download, as the cloner fills it; anything else at the location cannot.
-    private static bool IsOccupied(string location)
-    {
-        try
-        {
-            return File.Exists(location)
-                || (Directory.Exists(location) && Directory.EnumerateFileSystemEntries(location).Any());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
     }
 
     internal IReadOnlyList<string> GetDownloadDestinations(SharedMediaRowViewModel row)
@@ -880,7 +866,6 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             cancellation.Dispose();
         }
 
-        CancelLoadingRowDelay();
         switch (result)
         {
             case HostedMediaFolderListResult.Loaded loaded:
@@ -918,10 +903,14 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         _ = ShowLoadingRowAfterDelayAsync(version, cancellation.Token);
     }
 
-    private void CancelLoadingRowDelay()
+    private void CancelLoadingRowDelay() => CancelAndDispose(ref _loadingRowDelayCancellation);
+
+    private void CancelHostedListRequest() => CancelAndDispose(ref _hostedListCancellation);
+
+    private static void CancelAndDispose(ref CancellationTokenSource? source)
     {
-        CancellationTokenSource? cancellation = _loadingRowDelayCancellation;
-        _loadingRowDelayCancellation = null;
+        CancellationTokenSource? cancellation = source;
+        source = null;
         if (cancellation is null)
             return;
         cancellation.Cancel();
@@ -953,16 +942,6 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         });
     }
 
-    private void CancelHostedListRequest()
-    {
-        CancellationTokenSource? cancellation = _hostedListCancellation;
-        _hostedListCancellation = null;
-        if (cancellation is null)
-            return;
-        cancellation.Cancel();
-        cancellation.Dispose();
-    }
-
     private void OnAuthenticatedUserChanged(AuthenticatedUser? user)
     {
         if (!_authenticatedUserSubscriptionInitialized)
@@ -990,7 +969,6 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         _hostedLoadVersion++;
         CancelHostedListRequest();
-        CancelLoadingRowDelay();
         _listedHostedRepositories = [];
         SetHostedListState(new HostedListStateType.Idle());
         RefreshSharedMediaFolders();
@@ -999,23 +977,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     private void OnSharedMediaFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => RefreshSharedMediaFolders();
 
-    private void OnSharedMediaFolderServiceChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
+    // For its folders and its downloads alike.
+    private void OnSharedMediaFolderServiceChanged(object? sender, EventArgs e)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
             Dispatcher.UIThread.Post(() => OnSharedMediaFolderServiceChanged(sender, e));
-            return;
-        }
-
-        if (!_disposed)
-            RefreshSharedMediaFolders();
-    }
-
-    private void OnDownloadsChanged(object? sender, EventArgs e)
-    {
-        if (!Dispatcher.UIThread.CheckAccess())
-        {
-            Dispatcher.UIThread.Post(() => OnDownloadsChanged(sender, e));
             return;
         }
 
@@ -1083,7 +1050,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         if (_sharedMediaFolderService is not null)
         {
             _sharedMediaFolderService.Changed -= OnSharedMediaFolderServiceChanged;
-            _sharedMediaFolderService.DownloadsChanged -= OnDownloadsChanged;
+            _sharedMediaFolderService.DownloadsChanged -= OnSharedMediaFolderServiceChanged;
         }
         else
         {

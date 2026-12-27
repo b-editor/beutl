@@ -327,14 +327,13 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             .DisposeWith(_disposables);
     }
 
+    // Those of the scene that is edited. None once it has been let go of.
+    private IEnumerable<Graphics3D.Scene3D> Scenes3D
+        => Scene?.Children.SelectMany(static element => element.Objects).OfType<Graphics3D.Scene3D>() ?? [];
+
     private void SetLightMarkersVisible(bool visible)
     {
-        if (Scene == null)
-            return;
-
-        foreach (var scene3D in Scene.Children
-                     .SelectMany(static e => e.Objects)
-                     .OfType<Graphics3D.Scene3D>())
+        foreach (Graphics3D.Scene3D scene3D in Scenes3D)
         {
             SetPreviewState(scene3D.ShowLightMarkers, visible);
         }
@@ -342,23 +341,14 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void ClearAllGizmoTargets()
     {
-        if (Scene != null)
+        foreach (Graphics3D.Scene3D scene3D in Scenes3D)
         {
-            foreach (var element in Scene.Children)
-            {
-                foreach (var obj in element.Objects)
-                {
-                    if (obj is Graphics3D.Scene3D scene3D)
-                    {
-                        SetPreviewState(scene3D.GizmoTarget, null);
-                        SetPreviewState(scene3D.GizmoTargets, null);
-                        SetPreviewState(scene3D.GizmoLight, null);
-                        SetPreviewState(scene3D.ShowLightMarkers, false);
-                        SetPreviewState(scene3D.GizmoMode, GizmoMode.None);
-                        SetPreviewState(scene3D.PreviewCameraOverride, null);
-                    }
-                }
-            }
+            SetPreviewState(scene3D.GizmoTarget, null);
+            SetPreviewState(scene3D.GizmoTargets, null);
+            SetPreviewState(scene3D.GizmoLight, null);
+            SetPreviewState(scene3D.ShowLightMarkers, false);
+            SetPreviewState(scene3D.GizmoMode, GizmoMode.None);
+            SetPreviewState(scene3D.PreviewCameraOverride, null);
         }
 
         ClearAllCamera3DEditorState();
@@ -366,12 +356,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     private void UpdateAllGizmoModes(GizmoMode mode)
     {
-        if (Scene == null) return;
-
-        foreach (var scene3D in Scene.Children
-                     .SelectMany(e => e.Objects)
-                     .OfType<Graphics3D.Scene3D>()
-                     .Where(s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
+        foreach (Graphics3D.Scene3D scene3D in Scenes3D
+                     .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
             SetPreviewState(scene3D.GizmoMode, scene3D.GizmoLight.Value.HasValue ? ActiveGizmoMode : mode);
         }

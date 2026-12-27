@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -140,36 +141,114 @@ internal abstract partial class VectorValues
     }
 }
 
-// The values of Vector2Editor<T>, Vector3Editor<T> and Vector4Editor<T>.
-internal sealed class NumberVectorValues<TElement> : VectorValues
-    where TElement : INumber<TElement>
+// The components, their texts and the typing of a list, which are the same with and without a unit.
+internal abstract class VectorValues<T> : VectorValues
+    where T : INumber<T>
 {
-    private readonly VectorEditorBase _editor;
-    private readonly DirectPropertyBase<TElement>[] _properties;
-    private readonly Func<TElement[], TElement[], RoutedEvent, RoutedEventArgs> _createEventArgs;
-    private readonly TElement[] _values;
-    private readonly TElement[] _oldValues;
-    private bool _hasUnderlyingComponentEdit;
+    protected readonly VectorEditorBase _editor;
+    protected readonly T[] _values;
+    protected readonly T[] _oldValues;
     // The values before a list in the box being edited went on into others, and the components that the last one filled. These get
     // their value back when the text becomes a shorter list or one number, as every key that is typed edits them.
-    private (TElement[] Before, int Filled)? _list;
+    protected (T[] Before, int Filled)? _list;
+    private readonly DirectPropertyBase<T>[] _properties;
+
+    protected VectorValues(VectorEditorBase editor, DirectPropertyBase<T>[] properties)
+    {
+        _editor = editor;
+        _properties = properties;
+        _values = new T[properties.Length];
+        _oldValues = new T[properties.Length];
+        Array.Fill(_values, T.Zero);
+        Array.Fill(_oldValues, T.Zero);
+    }
+
+    public T this[int index] => _values[index];
+
+    public abstract void Set(int index, T value);
+
+    public override void FormatTexts()
+    {
+        for (int i = 0; i < _values.Length; i++)
+            FormatText(i, _editor.IsTextBoxFocused(i));
+    }
+
+    public override bool IsValid(string? text) => IsNumber(text) || SeveralNumbers(text) is not null;
+
+    public override void Edit(int index, string? newText, string? oldText)
+    {
+        if (SeveralNumbers(newText) is { } numbers)
+        {
+            EditSeveral(index, numbers);
+            return;
+        }
+
+        if (_list is not null && !_editor.IsUniformValue && IsNumber(newText))
+        {
+            EditSeveral(index, [newText!]);
+            return;
+        }
+
+        EditOne(index, newText, oldText);
+    }
+
+    protected abstract bool TryParse(string? text, [MaybeNullWhen(false)] out T value);
+
+    protected abstract void EditOne(int index, string? newText, string? oldText);
+
+    // Puts numbers in the components from index on. The rest has what it had before the first of these edits.
+    protected abstract void EditSeveral(int index, string[] numbers);
+
+    protected virtual string[]? SeveralNumbers(string? text) => _editor.TakesSeveralNumbers ? SplitNumbers(text, IsNumber) : null;
+
+    // Does that to values, and returns the components that it edits, by their bits.
+    protected int PutSeveral(T[] values, int index, string[] numbers)
+    {
+        (T[] before, int filled) = _list ?? ([.. values], 0);
+        int edited = TakeBack(values, before, filled);
+        filled = 0;
+        foreach ((int i, string number) in numbers.Index())
+        {
+            int component = FirstOf(index) + i;
+            if (component >= values.Length || !TryParse(number, out T? value)) break;
+
+            values[component] = value;
+            filled |= 1 << component;
+        }
+
+        _list = (before, filled);
+        return edited | filled;
+    }
+
+    // Changes the component without its text.
+    protected bool SetComponent(int index, T value) => _editor.SetComponent(_properties[index], ref _values[index], value);
+
+    // From the last component to the first, the order of FirstValue = SecondValue = value.
+    protected void SetAll(T value)
+    {
+        for (int i = _values.Length - 1; i >= 0; i--)
+            Set(i, value);
+    }
+
+    private bool IsNumber(string? text) => TryParse(text, out _);
+}
+
+// The values of Vector2Editor<T>, Vector3Editor<T> and Vector4Editor<T>.
+internal sealed class NumberVectorValues<TElement> : VectorValues<TElement>
+    where TElement : INumber<TElement>
+{
+    private readonly Func<TElement[], TElement[], RoutedEvent, RoutedEventArgs> _createEventArgs;
+    private bool _hasUnderlyingComponentEdit;
 
     // createEventArgs builds the event's tuple from the new and the old values.
     public NumberVectorValues(
         VectorEditorBase editor,
         DirectPropertyBase<TElement>[] properties,
         Func<TElement[], TElement[], RoutedEvent, RoutedEventArgs> createEventArgs)
+        : base(editor, properties)
     {
-        _editor = editor;
-        _properties = properties;
         _createEventArgs = createEventArgs;
-        _values = new TElement[properties.Length];
-        _oldValues = new TElement[properties.Length];
-        Array.Fill(_values, TElement.Zero);
-        Array.Fill(_oldValues, TElement.Zero);
     }
-
-    public TElement this[int index] => _values[index];
 
     public Func<TElement[]>? ReadIncrementValues { get; set; }
 
@@ -192,18 +271,12 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
 
     private TElement SmallChange => _editor.GetValue(Vector4Editor<TElement>.SmallChangeProperty);
 
-    public void Set(int index, TElement value)
+    public override void Set(int index, TElement value)
     {
-        if (_editor.SetComponent(_properties[index], ref _values[index], value))
+        if (SetComponent(index, value))
         {
             FormatText(index, _editor.IsTextBoxFocused(index));
         }
-    }
-
-    public override void FormatTexts()
-    {
-        for (int i = 0; i < _values.Length; i++)
-            FormatText(i, _editor.IsTextBoxFocused(i));
     }
 
     public override void FormatText(int index, bool focused)
@@ -240,31 +313,14 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         }
     }
 
-    public override bool IsValid(string? text) => IsNumber(text) || SeveralNumbers(text) is not null;
+    protected override bool TryParse(string? text, [MaybeNullWhen(false)] out TElement value)
+        => NumberEditorHelper.TryParse(text, out value);
 
-    private static bool IsNumber(string? text) => NumberEditorHelper.TryParse<TElement>(text, out _);
-
-    private string[]? SeveralNumbers(string? text) => _editor.TakesSeveralNumbers ? SplitNumbers(text, IsNumber) : null;
-
-    // Puts numbers in the components from index on. The rest has what it had before the first of these edits.
-    private void EditSeveral(int index, string[] numbers)
+    protected override void EditSeveral(int index, string[] numbers)
     {
         TElement[]? focused = ReadFocusedValues?.Invoke();
         TElement[] newValues = [.. focused ?? _values];
-        (TElement[] before, int filled) = _list ?? ([.. newValues], 0);
-        int edited = TakeBack(newValues, before, filled);
-        filled = 0;
-        foreach ((int i, string number) in numbers.Index())
-        {
-            int component = FirstOf(index) + i;
-            if (component >= newValues.Length || !NumberEditorHelper.TryParse(number, out TElement? value) || value is null) break;
-
-            newValues[component] = value;
-            filled |= 1 << component;
-        }
-
-        _list = (before, filled);
-        edited |= filled;
+        int edited = PutSeveral(newValues, index, numbers);
         TElement[] oldValues = [.. _values];
         if (focused is null)
         {
@@ -276,20 +332,8 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
             _createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent), edited, isUnderlyingEdit: focused is not null);
     }
 
-    public override void Edit(int index, string? newText, string? oldText)
+    protected override void EditOne(int index, string? newText, string? oldText)
     {
-        if (SeveralNumbers(newText) is { } numbers)
-        {
-            EditSeveral(index, numbers);
-            return;
-        }
-
-        if (_list is not null && !_editor.IsUniformValue && IsNumber(newText))
-        {
-            EditSeveral(index, [newText!]);
-            return;
-        }
-
         if (!NumberEditorHelper.TryParseEdit(newText, oldText, out TElement? newValue, out TElement? oldValue,
                 allowSameValue: _editor.IsUniformValue))
             return;
@@ -404,28 +448,15 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
 
         _editor.RaiseValueChanged(_createEventArgs(newValues, oldValues, PropertyEditor.ValueChangedEvent), editedComponents);
     }
-
-    // From the last component to the first, the order of FirstValue = SecondValue = value.
-    private void SetAll(TElement value)
-    {
-        for (int i = _values.Length - 1; i >= 0; i--)
-            Set(i, value);
-    }
 }
 
 // The values of RelativePointEditor and RelativeRectEditor, which share one RelativeUnit.
-internal sealed class RelativeVectorValues : VectorValues
+internal sealed class RelativeVectorValues : VectorValues<float>
 {
-    private readonly VectorEditorBase _editor;
-    private readonly DirectPropertyBase<float>[] _properties;
     private readonly DirectPropertyBase<RelativeUnit> _unitProperty;
     private readonly Func<float[], RelativeUnit, float[], RelativeUnit, RoutedEvent, RoutedEventArgs> _createEventArgs;
-    private readonly float[] _values;
-    private readonly float[] _oldValues;
     private RelativeUnit _unit;
     private RelativeUnit _oldUnit;
-    // As in NumberVectorValues.
-    private (float[] Before, int Filled)? _list;
 
     // createEventArgs builds the event's value from the new values and unit and the old ones.
     public RelativeVectorValues(
@@ -433,16 +464,11 @@ internal sealed class RelativeVectorValues : VectorValues
         DirectPropertyBase<float>[] properties,
         DirectPropertyBase<RelativeUnit> unitProperty,
         Func<float[], RelativeUnit, float[], RelativeUnit, RoutedEvent, RoutedEventArgs> createEventArgs)
+        : base(editor, properties)
     {
-        _editor = editor;
-        _properties = properties;
         _unitProperty = unitProperty;
         _createEventArgs = createEventArgs;
-        _values = new float[properties.Length];
-        _oldValues = new float[properties.Length];
     }
-
-    public float this[int index] => _values[index];
 
     public RelativeUnit Unit => _unit;
 
@@ -460,9 +486,9 @@ internal sealed class RelativeVectorValues : VectorValues
         ReadFocusedValues = () => context.TryGetFocusedEditValue(out TEdit? focused) ? toComponents(focused) : null;
     }
 
-    public void Set(int index, float value)
+    public override void Set(int index, float value)
     {
-        if (_editor.SetComponent(_properties[index], ref _values[index], value))
+        if (SetComponent(index, value))
         {
             FormatTexts();
         }
@@ -483,12 +509,6 @@ internal sealed class RelativeVectorValues : VectorValues
         => _unit == RelativeUnit.Relative
             ? NumberEditorHelper.FormatShort(Math.Round(_values[index] * 100d, 3), null, decimals) + "%"
             : NumberEditorHelper.FormatShort(_values[index], null, decimals);
-
-    public override void FormatTexts()
-    {
-        for (int i = 0; i < _values.Length; i++)
-            FormatText(i, _editor.IsTextBoxFocused(i));
-    }
 
     public override void FormatText(int index, bool focused)
     {
@@ -524,13 +544,11 @@ internal sealed class RelativeVectorValues : VectorValues
         }
     }
 
-    public override bool IsValid(string? text) => IsNumber(text) || SeveralNumbers(text) is not null;
-
-    private static bool IsNumber(string? text) => RelativeUnitParser.TryParse(text, out _, out _);
+    protected override bool TryParse(string? text, out float value) => RelativeUnitParser.TryParse(text, out value, out _);
 
     // A value has one unit, so a list with two is none.
-    private string[]? SeveralNumbers(string? text)
-        => _editor.TakesSeveralNumbers && SplitNumbers(text, IsNumber) is { } numbers
+    protected override string[]? SeveralNumbers(string? text)
+        => base.SeveralNumbers(text) is { } numbers
            && numbers.Where(number => number.Length > 0).Select(UnitOf).Distinct().Count() == 1
             ? numbers
             : null;
@@ -541,27 +559,13 @@ internal sealed class RelativeVectorValues : VectorValues
         return unit;
     }
 
-    // Puts numbers in the components from index on. The rest has what it had before the first of these edits.
-    private void EditSeveral(int index, string[] numbers)
+    protected override void EditSeveral(int index, string[] numbers)
     {
         (float[] Values, RelativeUnit Unit)? focused = ReadFocusedValues?.Invoke();
         float[] newValues = [.. focused?.Values ?? _values];
-        RelativeUnit unit = focused?.Unit ?? _unit;
-        (float[] before, int filled) = _list ?? ([.. newValues], 0);
-        int edited = TakeBack(newValues, before, filled);
-        filled = 0;
-        foreach ((int i, string number) in numbers.Index())
-        {
-            int component = FirstOf(index) + i;
-            if (component >= newValues.Length || !RelativeUnitParser.TryParse(number, out float value, out RelativeUnit partUnit)) break;
-
-            unit = partUnit;
-            newValues[component] = value;
-            filled |= 1 << component;
-        }
-
-        _list = (before, filled);
-        edited |= filled;
+        int edited = PutSeveral(newValues, index, numbers);
+        // The first is always a number, and the others have the same unit.
+        RelativeUnit unit = UnitOf(numbers[0]);
         float[] oldValues = [.. _values];
         RelativeUnit oldUnit = _unit;
         if (focused is null)
@@ -576,20 +580,8 @@ internal sealed class RelativeVectorValues : VectorValues
             edited, isUnderlyingEdit: focused is not null);
     }
 
-    public override void Edit(int index, string? newText, string? oldText)
+    protected override void EditOne(int index, string? newText, string? oldText)
     {
-        if (SeveralNumbers(newText) is { } numbers)
-        {
-            EditSeveral(index, numbers);
-            return;
-        }
-
-        if (_list is not null && !_editor.IsUniformValue && IsNumber(newText))
-        {
-            EditSeveral(index, [newText!]);
-            return;
-        }
-
         if (!RelativeUnitParser.TryParseEdit(
             newText, oldText,
             out float newValue, out RelativeUnit newUnit,
@@ -691,12 +683,5 @@ internal sealed class RelativeVectorValues : VectorValues
 
         _editor.RaiseValueChanged(_createEventArgs(newValues, unit, oldValues, oldUnit, PropertyEditor.ValueChangedEvent),
             EditedComponents(index, _values.Length, uniform));
-    }
-
-    // From the last component to the first, the order of FirstValue = SecondValue = value.
-    private void SetAll(float value)
-    {
-        for (int i = _values.Length - 1; i >= 0; i--)
-            Set(i, value);
     }
 }

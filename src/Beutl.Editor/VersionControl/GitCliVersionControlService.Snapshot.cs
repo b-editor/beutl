@@ -97,63 +97,17 @@ internal sealed partial class GitCliVersionControlService
                 pathspecOptions,
                 cancellationToken)
             .ConfigureAwait(false);
-        var stagedOptions = new GitCommandOptions(GitCommandExecutionKind.Local);
-        GitCommandResult selectedStaged = await runner.RunAsync(
+        string? commit = await CommitStagedAsync(
                 repository,
-                ["diff", "--cached", "--name-only", "--no-renames", "-z", "--", .. repositoryRelativePaths],
-                stagedOptions,
+                runner,
+                repositoryRelativePaths,
+                pathspecOptions,
+                message,
+                SnapshotKind.Save,
+                allowSigning: false,
                 cancellationToken)
             .ConfigureAwait(false);
-        int selectedStagedCount = GitCliRunner.SplitNullSeparated(selectedStaged.Stdout).Count;
-        if (selectedStagedCount == 0)
-        {
-            return new CommitResult.NoChanges();
-        }
-
-        GitCommandResult allStaged = await runner.RunAsync(
-                repository,
-                ["diff", "--cached", "--name-only", "--no-renames", "-z"],
-                stagedOptions,
-                cancellationToken)
-            .ConfigureAwait(false);
-        bool stagedOutsideSelected = GitCliRunner.SplitNullSeparated(allStaged.Stdout).Count != selectedStagedCount;
-
-        var arguments = new List<string>
-        {
-            "commit",
-            "--quiet",
-            "-m",
-            message.Trim(),
-            "-m",
-            $"Beutl-Snapshot: {SnapshotKind.Save.ToString().ToLowerInvariant()}",
-            "--no-gpg-sign",
-        };
-        if (stagedOutsideSelected)
-        {
-            arguments.Add("--only");
-            arguments.Add("--");
-            arguments.AddRange(repositoryRelativePaths);
-        }
-
-        await runner.RunAsync(
-                repository,
-                arguments,
-                pathspecOptions with
-                {
-                    ExecutionKind = GitCommandExecutionKind.LocalUnbounded,
-                    EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_EDITOR"] = ":" },
-                },
-                cancellationToken)
-            .ConfigureAwait(false);
-        GitCommandResult head = await runner.RunAsync(
-                repository,
-                ["rev-parse", "--verify", "HEAD"],
-                GitCommandOptions.Local,
-                CancellationToken.None)
-            .ConfigureAwait(false);
-        string commit = head.Stdout.Trim();
-        GitRevisionValidator.ValidateCommitId(commit, nameof(commit));
-        return new CommitResult.Committed(commit);
+        return commit is null ? new CommitResult.NoChanges() : new CommitResult.Committed(commit);
     }
 
     private async Task<CommitResult> CommitAllCoreAsync(
@@ -268,15 +222,38 @@ internal sealed partial class GitCliVersionControlService
                 pathspecOptions,
                 cancellationToken)
             .ConfigureAwait(false);
+        return await CommitStagedAsync(
+                repository,
+                runner,
+                pathspecs,
+                pathspecOptions,
+                message,
+                kind,
+                allowSigning,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    // Commits what is staged under pathspecs, which pathspecOptions says how to read. Null when nothing is.
+    private static async Task<string?> CommitStagedAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        IReadOnlyList<string> pathspecs,
+        GitCommandOptions pathspecOptions,
+        string message,
+        SnapshotKind kind,
+        bool allowSigning,
+        CancellationToken cancellationToken)
+    {
         GitCommandOptions stagedOptions = pathspecOptions with { ExecutionKind = GitCommandExecutionKind.Local };
-        GitCommandResult projectStaged = await runner.RunAsync(
+        GitCommandResult selectedStaged = await runner.RunAsync(
                 repository,
                 ["diff", "--cached", "--name-only", "--no-renames", "-z", "--", .. pathspecs],
                 stagedOptions,
                 cancellationToken)
             .ConfigureAwait(false);
-        int projectStagedCount = GitCliRunner.SplitNullSeparated(projectStaged.Stdout).Count;
-        if (projectStagedCount == 0)
+        int selectedStagedCount = GitCliRunner.SplitNullSeparated(selectedStaged.Stdout).Count;
+        if (selectedStagedCount == 0)
         {
             return null;
         }
@@ -287,10 +264,10 @@ internal sealed partial class GitCliVersionControlService
                 stagedOptions,
                 cancellationToken)
             .ConfigureAwait(false);
-        // git commit --only reads the project's changed files from the worktree again, through their
+        // git commit --only reads the selected changed files from the worktree again, through their
         // clean filters, which for Git LFS media means reading whole files once more. It is needed only
-        // to leave something the user staged outside the project out of the snapshot.
-        bool stagedOutsideProject = GitCliRunner.SplitNullSeparated(allStaged.Stdout).Count != projectStagedCount;
+        // to leave something the user staged outside the pathspecs out of the snapshot.
+        bool stagedOutsideSelected = GitCliRunner.SplitNullSeparated(allStaged.Stdout).Count != selectedStagedCount;
 
         var arguments = new List<string>
         {
@@ -308,7 +285,7 @@ internal sealed partial class GitCliVersionControlService
             arguments.Add("--no-gpg-sign");
         }
 
-        if (stagedOutsideProject)
+        if (stagedOutsideSelected)
         {
             arguments.Add("--only");
             arguments.Add("--");

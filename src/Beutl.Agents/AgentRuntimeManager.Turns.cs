@@ -267,7 +267,7 @@ public sealed partial class AgentRuntimeManager
     // turn resumes the session.
     public Task CloseSessionsAsync(string projectPath, CancellationToken cancellationToken = default)
     {
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        string path = NormalizePath(projectPath);
         return Task.WhenAll(_sessions.ToArray().Where(pair => IsSamePath(pair.Value.ProjectPath, path))
             .Select(pair => TryCloseIdleSessionAsync(pair.Key, pair.Value, withWork: true, cancellationToken)));
     }
@@ -275,7 +275,7 @@ public sealed partial class AgentRuntimeManager
     // Closes one thread's session so, once its running turn has ended.
     public async Task CloseSessionAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
     {
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        string path = NormalizePath(projectPath);
         // The thread may already go on where its project moved to.
         if (!_sessions.TryGetValue(threadId, out var session) || !IsSamePath(session.ProjectPath, path))
             return;

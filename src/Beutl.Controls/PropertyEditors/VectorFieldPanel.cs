@@ -48,6 +48,7 @@ internal sealed partial class VectorFieldPanel : Panel
     private const double LightRadius = 5;
     // Of four digits and a sign, or two decimals.
     private const double NumberWidth = 43;
+    private const int MostWidths = 64;
 
     // How long after the last change the numbers give back room that they need no more.
     internal static int SettleMilliseconds = 1000;
@@ -56,6 +57,8 @@ internal sealed partial class VectorFieldPanel : Panel
     private readonly List<Border> _lights = [];
     private readonly List<TextBlock> _separators = [];
     private readonly List<TextBlock> _mixedTexts = [];
+    // Of the last texts, as each layout asks for the same ones in both of its passes.
+    private readonly Dictionary<(string Text, Typeface Typeface, double Size), double> _widths = [];
     private TextBlock? _label;
     private VectorLetters? _letters;
     private NumberPlace[] _places = [];
@@ -347,12 +350,18 @@ internal sealed partial class VectorFieldPanel : Panel
         return cells;
     }
 
-    private static double Width(string? text, TextBox box)
+    private double Width(string? text, TextBox box)
     {
         if (string.IsNullOrEmpty(text)) return 0;
 
-        using var layout = new TextLayout(text, new Typeface(box.FontFamily, box.FontStyle, box.FontWeight), box.FontSize, null);
-        return Math.Ceiling(layout.Width);
+        var typeface = new Typeface(box.FontFamily, box.FontStyle, box.FontWeight);
+        if (_widths.TryGetValue((text, typeface, box.FontSize), out double width)) return width;
+
+        if (_widths.Count >= MostWidths) _widths.Clear();
+        using var layout = new TextLayout(text, typeface, box.FontSize, null);
+        width = Math.Ceiling(layout.Width);
+        _widths.Add((text, typeface, box.FontSize), width);
+        return width;
     }
 
     // The room that the numbers leave for the name.

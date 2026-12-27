@@ -25,13 +25,16 @@ internal enum StoreProjectFailure
 // A failure the Store answered with, or one found before asking it. The message is the Store's when it gave one; a
 // failure of no kind of its own states the HTTP status in it.
 internal sealed class StoreProjectException(
-    StoreProjectFailure failure, string message, string? field = null, Exception? inner = null)
+    StoreProjectFailure failure, string message, string? field = null, Exception? inner = null, string? storeMessage = null)
     : Exception(message, inner)
 {
     public StoreProjectFailure Failure { get; } = failure;
 
     // The request field the Store refused, when it names one.
     public string? Field { get; } = field;
+
+    // The Store's own words, when it gave any.
+    public string? StoreMessage { get; } = storeMessage;
 }
 
 // An image read for the Store. It keeps the bytes, so that what was checked is what is sent, even when the file changes
@@ -222,15 +225,16 @@ internal static class StoreProjects
             _ => StoreProjectFailure.Failed,
         };
 
-        string? message = string.IsNullOrWhiteSpace(error?.Message) ? null : error.Message;
+        string? storeMessage = string.IsNullOrWhiteSpace(error?.Message) ? null : error.Message;
+        string? message = storeMessage;
         if (failure == StoreProjectFailure.Failed)
         {
-            message = message is null
+            message = storeMessage is null
                 ? $"The Store refused the request ({(int)exception.StatusCode})."
-                : $"The Store refused the request ({(int)exception.StatusCode}): {message}";
+                : $"The Store refused the request ({(int)exception.StatusCode}): {storeMessage}";
         }
 
-        return new StoreProjectException(failure, message ?? DefaultMessage(failure), error?.Field, exception);
+        return new StoreProjectException(failure, message ?? DefaultMessage(failure), error?.Field, exception, storeMessage);
     }
 
     private static string DefaultMessage(StoreProjectFailure failure) => failure switch

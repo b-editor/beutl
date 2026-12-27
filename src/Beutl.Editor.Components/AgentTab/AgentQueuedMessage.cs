@@ -21,8 +21,7 @@ internal sealed class AgentQueuedMessage(
     public string Preview { get; } = text.Split(['\r', '\n'], 2)[0];
     public bool IncludeSceneContext { get; } = includeSceneContext;
     public IReadOnlyList<AgentAttachedFile> Attachments { get; } =
-        attachments.Select(attachment => new AgentAttachedFile(
-            attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
+        attachments.Select(attachment => attachment.ToFile()).ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
     public IReadOnlyList<AgentReviewNote>? Notes { get; } = notes;
     // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.

@@ -15,6 +15,9 @@ internal sealed partial class ElementTimeLine : Control
     private const double KeyReach = 5;
 
     private bool _isScrubbing;
+    // The diamonds of Times and of PointedTimes, kept because each move of the playhead draws them again.
+    private StreamGeometry[]? _keys;
+    private StreamGeometry[]? _pointedKeys;
 
     static ElementTimeLine()
     {
@@ -68,14 +71,14 @@ internal sealed partial class ElementTimeLine : Control
         if (colored.Count > 1)
             FillBar(MovementBrush, ToX(colored[0]), ToX(colored[^1]));
 
-        if (PointedTimes is not null)
+        StreamGeometry[] keys = _keys ??= CreateKeys(times);
+        if (PointedTimes is { } pointed)
         {
-            foreach (MediaTime time in times)
-                DrawKey(context, RestBrush, ToX(time), middle);
+            DrawKeys(context, RestBrush, keys);
+            keys = _pointedKeys ??= CreateKeys(pointed);
         }
 
-        foreach (MediaTime time in colored)
-            DrawKey(context, MovementBrush, ToX(time), middle);
+        DrawKeys(context, MovementBrush, keys);
 
         if (Position is { } position && position >= MediaTime.Zero && position <= Length)
         {
@@ -87,6 +90,16 @@ internal sealed partial class ElementTimeLine : Control
         {
             if (brush is not null && to > from)
                 context.FillRectangle(brush, new Rect(from, middle - height / 2, to - from, height), (float)(height / 2));
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TimesProperty || change.Property == PointedTimesProperty
+            || change.Property == LengthProperty || change.Property == BoundsProperty)
+        {
+            _keys = _pointedKeys = null;
         }
     }
 
@@ -143,10 +156,22 @@ internal sealed partial class ElementTimeLine : Control
         }
     }
 
-    private static void DrawKey(DrawingContext context, IBrush? brush, double x, double y)
+    private static void DrawKeys(DrawingContext context, IBrush? brush, StreamGeometry[] keys)
     {
         if (brush is null) return;
 
+        foreach (StreamGeometry key in keys)
+            context.DrawGeometry(brush, null, key);
+    }
+
+    private StreamGeometry[] CreateKeys(IReadOnlyList<MediaTime> times)
+    {
+        double middle = Bounds.Height / 2;
+        return [.. times.Select(time => CreateKey(ToX(time), middle))];
+    }
+
+    private static StreamGeometry CreateKey(double x, double y)
+    {
         var diamond = new StreamGeometry();
         using (StreamGeometryContext figure = diamond.Open())
         {
@@ -157,7 +182,7 @@ internal sealed partial class ElementTimeLine : Control
             figure.EndFigure(true);
         }
 
-        context.DrawGeometry(brush, null, diamond);
+        return diamond;
     }
 
     private void EndScrub()

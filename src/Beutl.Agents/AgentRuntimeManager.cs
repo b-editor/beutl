@@ -169,6 +169,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         }
     }
 
+    private static string NormalizePath(string projectPath) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+
     internal static bool IsSamePath(string path, string other)
         => string.Equals(path, other, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
@@ -178,7 +180,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         CancellationToken cancellationToken, bool cancelActive = false)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        string path = NormalizePath(projectPath);
         var session = GetSession(path, threadId);
         bool otherPath = !IsSamePath(session.ProjectPath, path);
         if (cancelActive && !otherPath)

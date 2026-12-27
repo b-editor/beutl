@@ -596,67 +596,8 @@
         </Style>
     </ControlTheme>
 
-    <!--  The heading of a row that opens in place, such as an effect: a grip to move it by, the arrow, and its name, which a
-          row that shows more than that puts over it within PropertyHeadingContentMargin, as every row does its buttons.
-          The fill is the same open and shut, and what opens lies on the plain panel below.  -->
-    <ControlTheme x:Key="PropertyHeadingToggleButton" TargetType="ToggleButton">
-        <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-        <Setter Property="Padding" Value="42,0,5,0" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border Name="Root"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}">
-                    <Panel>
-                        <icons:FluentIcon Margin="5,0,0,0"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          FontSize="14"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                          Icon="ReOrderDotsVertical" />
-                        <icons:FluentIcon Name="Chevron"
-                                          Margin="24,0,0,0"
-                                          HorizontalAlignment="Left"
-                                          VerticalAlignment="Center"
-                                          FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                          Icon="ChevronRight"
-                                          RenderTransform="none">
-                            <icons:FluentIcon.Transitions>
-                                <Transitions>
-                                    <TransformOperationsTransition Property="RenderTransform" Duration="00:00:00.167" />
-                                </Transitions>
-                            </icons:FluentIcon.Transitions>
-                        </icons:FluentIcon>
-                        <ContentPresenter Name="ContentPresenter"
-                                          Margin="{TemplateBinding Padding}"
-                                          HorizontalContentAlignment="Left"
-                                          VerticalContentAlignment="Center"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          TextBlock.TextTrimming="CharacterEllipsis" />
-                    </Panel>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-        <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
-        </Style>
-        <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
-            <Setter Property="RenderTransform" Value="rotate(90deg)" />
-        </Style>
-    </ControlTheme>
-
-    <!--  The same heading for the editors that open below their name, which have no grip. ObjectFieldsView gives it to them.  -->
+    <!--  The heading of the editors that open below their name. The fill is the same open and shut, and what opens lies on the
+          plain panel below. ObjectFieldsView gives it to them.  -->
     <ControlTheme x:Key="PropertyFieldExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
         <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
@@ -710,6 +651,54 @@
         <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
             <Setter Property="RenderTransform" Value="rotate(90deg)" />
         </Style>
+    </ControlTheme>
+
+    <!--  The same heading for a row that opens in place, such as an effect: a grip to move it by, the arrow, and its name, which a
+          row that shows more than that puts over it within PropertyHeadingContentMargin, as every row does its buttons.  -->
+    <ControlTheme x:Key="PropertyHeadingToggleButton"
+                  BasedOn="{StaticResource PropertyFieldExpanderToggleButton}"
+                  TargetType="ToggleButton">
+        <Setter Property="Padding" Value="42,0,5,0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Root"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Panel>
+                        <icons:FluentIcon Margin="5,0,0,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          FontSize="14"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ReOrderDotsVertical" />
+                        <icons:FluentIcon Name="Chevron"
+                                          Margin="24,0,0,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronRight"
+                                          RenderTransform="none">
+                            <icons:FluentIcon.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="00:00:00.167" />
+                                </Transitions>
+                            </icons:FluentIcon.Transitions>
+                        </icons:FluentIcon>
+                        <ContentPresenter Name="ContentPresenter"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="Left"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          TextBlock.TextTrimming="CharacterEllipsis" />
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </ControlTheme>
 
     <!--  One of a few choices with a picture and a name.  -->

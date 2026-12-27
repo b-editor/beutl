@@ -1,7 +1,7 @@
 import { getSessionInfo, query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage, type SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk/core";
 import { isAbsolute, normalize } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
+import { ClaudeConnection, type ClaudeConnectionOwner, failureText } from "./claudeConnection.js";
 import { fallbackContextWindow } from "./claudeEvents.js";
 import { ClaudeTodos, todoTools } from "./claudeTodos.js";
 import { ProviderProcess } from "./process.js";
@@ -133,12 +133,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             if (!abortController.signal.aborted)
                 await new Promise<void>(resolve => abortController.signal.addEventListener("abort", () => resolve(), { once: true }));
         }
-        let child: ProviderProcess | undefined;
-        const messages = query({ prompt: idlePrompt(), options: { ...this.baseOptions(started => { child = started; }), abortController } });
-        this.stopDiscovery = async () => {
-            messages.close();
-            await child?.stop();
-        };
+        const messages = this.startAlone(idlePrompt(), options => ({ ...options, abortController }));
         try {
             return await withTimeout(read(messages), 5000, timeoutMessage);
         } finally {
@@ -150,9 +145,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
 
     async answer(prompt: string, instructions: string): Promise<string> {
         await this.open();
-        let child: ProviderProcess | undefined;
-        const options = this.baseOptions(started => { child = started; });
-        const messages = query({ prompt, options: {
+        const messages = this.startAlone(prompt, options => ({
             ...options,
             // The user's settings can hold how to reach the model. Their hooks and instructions are for their work.
             env: { ...options.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" },
@@ -160,17 +153,24 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             model: "haiku", effort: "low", systemPrompt: instructions, tools: [], maxTurns: 1, persistSession: false,
             // Or it would ask for one itself.
             title: "Beutl",
-        } });
+        }));
+        for await (const message of messages) {
+            if (message.type !== "result") continue;
+            if (message.subtype === "success" && !message.is_error) return message.result;
+            throw new Error(failureText(message) || message.subtype);
+        }
+        throw new Error("Claude Code ended without a result.");
+    }
+
+    // Starts a CLI beside the session's connection. It runs until it is closed, or the adapter is.
+    private startAlone(prompt: Parameters<typeof query>[0]["prompt"], configure: (options: Options) => Options): Query {
+        let child: ProviderProcess | undefined;
+        const messages = query({ prompt, options: configure(this.baseOptions(started => { child = started; })) });
         this.stopDiscovery = async () => {
             messages.close();
             await child?.stop();
         };
-        for await (const message of messages) {
-            if (message.type !== "result") continue;
-            if (message.subtype === "success" && !message.is_error) return message.result;
-            throw new Error((message.subtype === "success" ? message.result : message.errors.join("\n")) || message.subtype);
-        }
-        throw new Error("Claude Code ended without a result.");
+        return messages;
     }
 
     async run(turn: Turn): Promise<TurnResult> {

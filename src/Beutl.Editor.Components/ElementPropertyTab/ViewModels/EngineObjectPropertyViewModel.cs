@@ -184,13 +184,14 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                 IsExpanded.Value = isExpanded;
             }
 
+            JsonObject? kept = _properties is null || _fields is null ? obj.DeepClone().AsObject() : null;
             if (_properties is null)
-                _pendingState = obj.DeepClone().AsObject();
+                _pendingState = kept;
             else
                 NestedEditorContextHelper.ReadEditorArray(obj, PropertiesJsonKey, _properties);
 
             if (_fields is null)
-                _pendingFieldsState = obj.DeepClone().AsObject();
+                _pendingFieldsState = kept;
             else
                 NestedEditorContextHelper.ReadEditorArray(obj, FieldsJsonKey, _fields.Contexts);
         }

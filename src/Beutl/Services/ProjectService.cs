@@ -74,24 +74,9 @@ public sealed partial class ProjectService : IDisposable
                 continue;
             }
 
-            EditViewModel[] editors = EditorsOf(session, project);
-            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
-            try
-            {
-                SharedMediaFolderRelocation.Relocate(project, e.Previous, e.Current, history);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Could not move the media references of the project at {File}.", project.Uri);
-            }
-
-            foreach (EditViewModel editor in editors)
-            {
-                if (editor.IsDisposingOrDisposed) continue;
-                ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
-                editor.NotifyMissingMedia();
-            }
-
+            UpdateLoadedMedia(
+                session, history => SharedMediaFolderRelocation.Relocate(project, e.Previous, e.Current, history),
+                "Could not move the media references of the project at {File}.");
             CheckSharedMediaFolderRemoteMismatches(project);
         }
     }
@@ -110,23 +95,32 @@ public sealed partial class ProjectService : IDisposable
         foreach (ProjectSession session in Sessions.Sessions.ToArray())
         {
             Project project = session.Project;
-            EditViewModel[] editors = EditorsOf(session, project);
-            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
-            try
-            {
-                SharedMediaFolderRelocation.Reload(project, e.Location, history);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Could not reload the media references of the project at {File}.", project.Uri);
-            }
+            UpdateLoadedMedia(
+                session, history => SharedMediaFolderRelocation.Reload(project, e.Location, history),
+                "Could not reload the media references of the project at {File}.");
+        }
+    }
 
-            foreach (EditViewModel editor in editors)
-            {
-                if (editor.IsDisposingOrDisposed) continue;
-                ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
-                editor.NotifyMissingMedia();
-            }
+    // Runs update with the history of the project's open editors, which then read their media again.
+    private void UpdateLoadedMedia(ProjectSession session, Action<HistoryManager?> update, string failureMessage)
+    {
+        Project project = session.Project;
+        EditViewModel[] editors = EditorsOf(session, project);
+        HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
+        try
+        {
+            update(history);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, failureMessage, project.Uri);
+        }
+
+        foreach (EditViewModel editor in editors)
+        {
+            if (editor.IsDisposingOrDisposed) continue;
+            ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
+            editor.NotifyMissingMedia();
         }
     }
 
