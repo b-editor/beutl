@@ -275,6 +275,78 @@ public sealed class HtmlCompositionReloadTests
         }
     }
 
+    private void WriteFilm(string[] clips)
+        => File.WriteAllText(_file, $"""
+            <!doctype html>
+            <html><body>
+            <div data-composition-id="film" data-width="640" data-height="360" data-duration="4">
+              {string.Concat(clips)}
+            </div>
+            </body></html>
+            """);
+
+    [Test]
+    public void Undo_of_an_unread_reload_keeps_the_deletion_before_the_scene_was_emptied()
+    {
+        WriteFilm(SavedClips[..2]);
+        Add();
+        _session.Save(skipConflictCheck: false);
+        WriteFilm(SavedClips);
+        Reopen();
+
+        HtmlCompositionSync sync = HtmlCompositionSync.For(_session.Scene)!;
+        _session.Invoke(() =>
+        {
+            _session.Scene.RemoveChild(Named("old"));
+            _session.History.Commit();
+            foreach (Element element in _session.Scene.Children.ToArray())
+            {
+                _session.Scene.RemoveChild(element);
+            }
+
+            _session.History.Commit();
+        });
+
+        SceneReload.FromDisk(_session, _session.Scene.Uri!, honorLocks: false);
+        _session.Invoke(() =>
+        {
+            Assert.That(_session.History.Undo(), Is.True);
+            Assert.That(_session.Scene.Children, Is.Empty);
+            Assert.That(_session.History.Undo(), Is.True);
+            sync.ReconcileAll();
+        });
+
+        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "one", "three" }));
+    }
+
+    [Test]
+    public void Reload_without_saved_parts_forgets_the_unsaved_deletion_of_a_new_clip()
+    {
+        WriteFilm(SavedClips[..2]);
+        Add();
+        _session.Save(skipConflictCheck: false);
+        string path = _session.Scene.Uri!.LocalPath;
+        JsonObject scene = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.That(scene.Remove("SourceParts"), Is.True);
+        File.WriteAllText(path, scene.ToJsonString());
+        WriteFilm(SavedClips);
+        Reopen();
+        Assert.That(Holds("old"), Is.True);
+
+        _session.Invoke(() =>
+        {
+            _session.Scene.RemoveChild(Named("old"));
+            foreach (Element element in _session.Scene.Children.ToArray())
+            {
+                _session.Scene.RemoveChild(element);
+            }
+        });
+
+        Reload();
+
+        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "one", "three", "old" }));
+    }
+
     [Test]
     public void A_clip_that_was_deleted_and_saved_stays_deleted_through_reload_from_disk()
     {
