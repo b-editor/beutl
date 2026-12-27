@@ -55,6 +55,7 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
 
         GeometryResource = PathGeometry
             .SwitchToEngineVersionedResource(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
+            .HandlePathPreviewFailure()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 

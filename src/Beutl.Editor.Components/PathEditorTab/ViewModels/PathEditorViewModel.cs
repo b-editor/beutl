@@ -46,6 +46,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
 
         var drawableResource = Drawable
             .SwitchToEngineVersionedResource(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
+            .HandlePathPreviewFailure()
             .Publish(null).RefCount();
 
         GeometryResource = drawableResource.CombineLatest(Geometry, (handle, geometry) => handle?.Project(resource => resource switch

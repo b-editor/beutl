@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Disposables;
+using Beutl.Collections;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -75,7 +76,7 @@ public static class EngineObjectHelper
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
-        return Observable.Create<(EngineResourceHandle<TResource> Handle, int Edits)>(observer =>
+        return Observable.Create<(EngineResourceHandle<TResource> Handle, int Edits, long Recovery)>(observer =>
             {
                 var renderContext = new CompositionContext(MediaTime.Zero) { Fonts = fonts, Decoders = decoders };
                 var cts = new CancellationTokenSource();
@@ -84,6 +85,8 @@ public static class EngineObjectHelper
                 var resourceGate = new EngineResourceGate();
                 resourceGate.SetRelease(DisposeResource);
                 var gate = new object();
+                long latestRequest = 0;
+                long recovery = 0;
                 int runningUpdates = 0;
                 bool workCancelled = false;
                 bool releaseRequested = false;
@@ -94,7 +97,8 @@ public static class EngineObjectHelper
                         if (token.IsCancellationRequested)
                             return;
 
-                        renderDispatcher.Dispatch(() => UpdateAndPublish(t.Edits, t.Time), DispatchPriority.Low);
+                        long requestId = Interlocked.Increment(ref latestRequest);
+                        renderDispatcher.Dispatch(() => UpdateAndPublish(requestId, t.Edits, t.Time), DispatchPriority.Low);
                     },
                     // Without an explicit handler Rx throws the trigger's failure on the source thread,
                     // leaving this subscription uninformed and still holding its resource.
@@ -112,16 +116,17 @@ public static class EngineObjectHelper
                 });
 
                 // Runs on the render dispatcher, which owns the resource.
-                void UpdateAndPublish(int edits, MediaTime currentTime)
+                void UpdateAndPublish(long requestId, int edits, MediaTime currentTime, int retryCount = 0)
                 {
                     lock (gate)
                     {
                         runningUpdates++;
                     }
 
+                    long? listVersion = null;
                     try
                     {
-                        if (token.IsCancellationRequested)
+                        if (token.IsCancellationRequested || Volatile.Read(ref latestRequest) != requestId)
                             return;
 
                         EngineResourceHandle<TResource> handle;
@@ -131,6 +136,7 @@ public static class EngineObjectHelper
                                 return;
 
                             renderContext.Time = currentTime;
+                            listVersion = CoreListMutation.Version;
                             if (resource is null)
                             {
                                 resource = createResource(obj, renderContext);
@@ -141,6 +147,7 @@ public static class EngineObjectHelper
                                 resource.Reconcile(obj, renderContext, ref versionBumped);
                             }
 
+                            listVersion = null;
                             handle = new EngineResourceHandle<TResource>(
                                 resourceGate, resource, resource.Version);
                         }
@@ -148,10 +155,34 @@ public static class EngineObjectHelper
                         // The subscriber chain runs inline from here, and a reader reached through
                         // it takes the same gate; publishing while still holding it would turn one
                         // reader's read into a hold for the length of the whole chain.
-                        observer.OnNext((handle, edits));
+                        if (!token.IsCancellationRequested && Volatile.Read(ref latestRequest) == requestId)
+                            observer.OnNext((handle, edits, recovery));
                     }
                     catch (Exception ex)
                     {
+                        if (token.IsCancellationRequested)
+                            return;
+
+                        if (listVersion.HasValue)
+                        {
+                            // A partial reconciliation can write a value before bumping Version.
+                            // A time-only retry may then see no difference. Publish its completion once.
+                            recovery++;
+                            if (Volatile.Read(ref latestRequest) != requestId)
+                                return;
+
+                            // Edited follows the list write. Unrelated lists also advance this
+                            // counter, so bound retries even when writes never stop.
+                            const int maxRetries = 8;
+                            if (retryCount < maxRetries && CoreListMutation.Version != listVersion.Value)
+                            {
+                                renderDispatcher.Dispatch(
+                                    () => UpdateAndPublish(requestId, edits, currentTime, retryCount + 1),
+                                    DispatchPriority.Low);
+                                return;
+                            }
+                        }
+
                         ReportUpdateFailure(ex);
                     }
                     finally
@@ -271,8 +302,18 @@ public static class EngineObjectHelper
             })
             // An edit that is taken back before the update leaves the version as it was, though a control that previews the edit
             // already shows it. So each edit is told, while a move of the playhead that changes nothing is not.
-            .DistinctUntilChanged(t => (t.Handle.Version, t.Edits))
+            .DistinctUntilChanged(t => (t.Handle.Version, t.Edits, t.Recovery))
             .Select(t => t.Handle);
+    }
+
+    internal static IObservable<EngineResourceHandle<T>?> HandlePathPreviewFailure<T>(
+        this IObservable<EngineResourceHandle<T>?> source) where T : EngineObject.Resource
+    {
+        return source.Catch((Exception ex) =>
+        {
+            s_logger.LogError(ex, "Updating the path preview failed.");
+            return Observable.Return<EngineResourceHandle<T>?>(null);
+        });
     }
 
     /// <summary>

@@ -4,8 +4,10 @@ using Beutl.Controls;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ImageBrush = Avalonia.Media.ImageBrush;
@@ -14,6 +16,8 @@ namespace Beutl.Editor.Components.Helpers;
 
 public static partial class AvaloniaTypeConverter
 {
+    private static readonly ILogger s_logger = Log.CreateLogger(typeof(AvaloniaTypeConverter));
+
     public static Media.GradientStop ToBtlGradientStop(this Avalonia.Media.IGradientStop obj)
     {
         return new Media.GradientStop(obj.Color.ToBtlColor(), (float)obj.Offset);
@@ -24,11 +28,19 @@ public static partial class AvaloniaTypeConverter
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
-        return obj.SubscribeEngineVersionedResource(time, createResource, fonts, decoders)
-            .ObserveOnUIDispatcher()
-            // The notification is marshalled to the UI thread, but the resource stays owned by the render
-            // dispatcher; only Read holds that owner off for the length of the projection.
-            .Subscribe(h => h.Read(onUpdated));
+        return SubscribePreview(
+            obj.SubscribeEngineVersionedResource(time, createResource, fonts, decoders).ObserveOnUIDispatcher(),
+            onUpdated);
+    }
+
+    internal static IDisposable SubscribePreview<TResource>(
+        IObservable<EngineResourceHandle<TResource>> source, Action<TResource> onUpdated)
+        where TResource : EngineObject.Resource
+    {
+        // The render dispatcher still owns the resource. Handle errors here too, since
+        // ObserveOn delivers them after the render dispatcher's callback has returned.
+        return source.Subscribe(h => h.Read(onUpdated),
+            ex => s_logger.LogError(ex, "Updating the preview for {ResourceType} failed.", typeof(TResource)));
     }
 
     public static (Avalonia.Media.GradientStop, IDisposable) ToAvaGradientStopSync(
