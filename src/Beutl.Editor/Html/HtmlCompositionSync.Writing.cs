@@ -215,7 +215,7 @@ internal sealed partial class HtmlCompositionSync
 
         CopyVariables(written.Following, written.Variables);
         // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
-        ApplyMediaFollows(written.Follows);
+        bool deferredMedia = ApplyMediaFollows(placement, written.Follows);
 
         lock (_gate)
         {
@@ -248,6 +248,10 @@ internal sealed partial class HtmlCompositionSync
         {
             // There is nothing to read, but a clip can have another element than when the file was read.
             RememberPlaces(placement, written.Plan, unsettled: []);
+            if (deferredMedia)
+            {
+                RememberReading(placement);
+            }
         }
     }
 
@@ -272,10 +276,11 @@ internal sealed partial class HtmlCompositionSync
         HashSet<Element> following = FindFollowingElements(plan, tied);
         // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
-        Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
+        var primaries = FindPrimaries(plan.Composition, tied);
+        Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following, primaries);
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
 
-        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
+        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, primaries, dirty, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, src => GetMediaLength(placement, src));
         string result = written.Text;
         var problems = new List<string>(written.Problems);
@@ -317,18 +322,18 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // What an element is to be given because another element of the same clip was changed.
-    private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
+    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate);
 
     private List<HtmlClipEdit> BuildEdits(
         Placement placement,
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
         Dictionary<string, DirtyKinds> dirty,
         out List<MediaFollow> follows)
     {
         follows = [];
         HtmlComposition composition = plan.Composition;
-        Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(composition, tied);
 
         var edits = new Dictionary<string, HtmlClipEdit>(StringComparer.Ordinal);
         HtmlClipEdit Edit(string id) => edits.TryGetValue(id, out HtmlClipEdit? e) ? e : edits[id] = new HtmlClipEdit(id);
@@ -406,10 +411,13 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    private HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
     {
-        SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
-        Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
+        SourceVideo? video = _scene.IsElementLocked(picture) ? null : picture.Objects.OfType<SourceVideo>().FirstOrDefault();
+        // A sound taking over a deleted picture represents the clip itself, even on a locked layer.
+        Sound? sound = soundElement is null || (soundElement != picture && _scene.IsElementLocked(soundElement))
+            ? null
+            : soundElement.Objects.OfType<Sound>().FirstOrDefault();
         double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
@@ -421,10 +429,10 @@ internal sealed partial class HtmlCompositionSync
             edit = edit with { Volume = sound.Gain.Value / 100d };
         }
 
-        follows.Add(new MediaFollow(picture, start, rate));
-        if (soundElement is not null)
+        follows.Add(new MediaFollow(clip.Id, picture, start, rate));
+        if (soundElement is not null && soundElement != picture)
         {
-            follows.Add(new MediaFollow(soundElement, start, rate));
+            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate));
         }
 
         return edit;
@@ -445,18 +453,33 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private void ApplyMediaFollows(List<MediaFollow> follows)
+    private bool ApplyMediaFollows(Placement placement, List<MediaFollow> follows)
     {
         if (follows.Count == 0)
         {
-            return;
+            return false;
         }
+
+        bool deferred = false;
 
         using (HistoryReplay.Enter())
         using (Suppress())
         {
             foreach (MediaFollow follow in follows)
             {
+                if (_scene.IsElementLocked(follow.Element))
+                {
+                    // Keep the element's last reading before UpdateRaw advances the shared clip.
+                    lock (_gate)
+                    {
+                        deferred |= placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(
+                            placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw) ? raw : null, placement.Defaults));
+                        placement.HasSkippedEdits = true;
+                    }
+
+                    continue;
+                }
+
                 foreach (EngineObject obj in follow.Element.Objects)
                 {
                     switch (obj)
@@ -471,6 +494,8 @@ internal sealed partial class HtmlCompositionSync
                 }
             }
         }
+
+        return deferred;
     }
 
     // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip, or of a video whose picture was deleted.

@@ -415,7 +415,7 @@ internal sealed partial class HtmlCompositionSync
             // What was done to a copy of an element is the copy's own: it does not keep the element that follows the file from being read.
             Dictionary<string, DirtyKinds> dirty = touched.Length == 0
                 ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
-                : FoldDirty(touched, FindFollowingElements(plan, tied));
+                : FoldDirty(touched, FindFollowingElements(plan, tied), FindPrimaries(plan.Composition, tied));
             // What an element that takes a clip over has of its own does, as it is still to be written.
             AddTakeovers(placement, plan, tied, dirty);
 
@@ -941,14 +941,23 @@ internal sealed partial class HtmlCompositionSync
         => new(Match(plan, tied).Select(match => match.Element).OfType<Element>(), ReferenceEqualityComparer.Instance);
 
     // What was done to the elements that follow the file, by clip. What was done to a copy of an element is the copy's own, and is not the clip's.
-    private static Dictionary<string, DirtyKinds> FoldDirty(KeyValuePair<DirtyKey, DirtyKinds>[] touched, HashSet<Element> following)
+    private static Dictionary<string, DirtyKinds> FoldDirty(
+        KeyValuePair<DirtyKey, DirtyKinds>[] touched, HashSet<Element> following,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries)
     {
         var folded = new Dictionary<string, DirtyKinds>(StringComparer.Ordinal);
         foreach ((DirtyKey key, DirtyKinds kinds) in touched)
         {
             if (following.Contains(key.Owner))
             {
-                folded[key.ClipId] = folded.GetValueOrDefault(key.ClipId) | kinds;
+                // A video's sound shares media settings, but owns placement only while its picture is gone.
+                DirtyKinds owned = primaries.GetValueOrDefault(key.ClipId)?.Element == key.Owner
+                    ? kinds
+                    : kinds & DirtyKinds.Media;
+                if (owned != DirtyKinds.None)
+                {
+                    folded[key.ClipId] = folded.GetValueOrDefault(key.ClipId) | owned;
+                }
             }
         }
 

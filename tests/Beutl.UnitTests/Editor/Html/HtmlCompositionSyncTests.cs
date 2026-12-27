@@ -4958,6 +4958,183 @@ public sealed class HtmlCompositionSyncTests
     // ---------------------------------------------------------------- a video's sound without its picture, and the sounds of its pieces
 
     // What MediaComposition says of when the video and the logo play.
+
+    [Test]
+    public void Pending_sound_move_does_not_block_reading_picture_time()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        At("demo (audio)").Start.Value = MediaTime.FromSeconds(3);
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(At("demo")), Is.EqualTo((2d, 4d)));
+    }
+
+    private void LockVideoPart(Element element, bool layer)
+    {
+        _scene.Groups.Clear();
+        if (layer)
+        {
+            LockLayer(element.ZIndex.Value);
+        }
+        else
+        {
+            element.IsLocked.Value = true;
+        }
+    }
+
+    [Test]
+    public void Moving_video_sound_keeps_file_time_through_undo([Values] bool layer)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockVideoPart(picture, layer);
+        string changed = Edit(MediaComposition, DemoTimes, Timing(2, 4));
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(sound), Is.EqualTo((2d, 4d)));
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        history.History.Commit();
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        Assert.That(TimeOf(picture), Is.EqualTo((0d, 4d)));
+        history.History.Undo();
+        sync.Flush();
+        Assert.That(TimeOf(sound), Is.EqualTo((2d, 4d)));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(changed));
+        Assert.That(TimeOf(picture), Is.EqualTo((0d, 4d)));
+    }
+
+
+    [Test]
+    public void Trimming_video_sound_keeps_implicit_duration_and_follows_next_file_move([Values] bool layer)
+    {
+        string text = Edit(MediaComposition, DemoTimes, "data-start=\"0\"");
+        HtmlCompositionSync sync = PlaceMediaWith(text);
+        Element sound = At("demo (audio)");
+        LockVideoPart(At("demo"), layer);
+        sound.Length.Value = MediaTime.FromSeconds(2);
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(text));
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        Assert.That(sound.Start.Value.ToSeconds(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Locked_picture_takes_sound_edits_after_unlock([Values] bool layer, [Values] bool reopen)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        LockVideoPart(picture, layer);
+        SetOffset(sound, 3);
+        sound.Objects.OfType<SourceSound>().Single().Speed.Value = 150;
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-media-start=\"3\"").And.Contain("data-playback-rate=\"1.5\""));
+        if (reopen)
+        {
+            SaveAndReload();
+            sync = Follow();
+            picture = At("demo");
+            sync.Reconcile(_media);
+        }
+
+        SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+        Assert.That((OffsetOf(picture), video.Speed.Value), Is.EqualTo((1d, 100f)));
+        _scene.Layers.Clear();
+        picture.IsLocked.Value = false;
+        sync.Reconcile(_media);
+        Assert.That((OffsetOf(picture), video.Speed.Value), Is.EqualTo((3d, 150f)));
+    }
+
+    private static IEnumerable<TestCaseData> LockedVideoCases()
+    {
+        foreach (bool layer in new[] { false, true })
+            foreach (bool lockPicture in new[] { false, true })
+                foreach (bool diverged in new[] { false, true })
+                    foreach (string edit in new[] { "start", "length", "layer", "offset", "speed", "gain" })
+                    {
+                        if (lockPicture || edit != "gain")
+                        {
+                            yield return new TestCaseData(layer, lockPicture, diverged, edit);
+                        }
+                    }
+    }
+
+    [TestCaseSource(nameof(LockedVideoCases))]
+    public void Editing_video_keeps_locked_partner_and_unedited_file_values(bool layer, bool lockPicture, bool diverged, string edit)
+    {
+        string context = $"layer={layer}, lockPicture={lockPicture}, diverged={diverged}, edit={edit}";
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        Element locked = lockPicture ? picture : sound;
+        Element other = lockPicture ? sound : picture;
+        SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+        SourceSound audio = sound.Objects.OfType<SourceSound>().Single();
+        LockVideoPart(locked, layer);
+        object Snapshot() => (TimeOf(locked), locked.ZIndex.Value, OffsetOf(locked),
+            lockPicture ? video.Speed.Value : audio.Speed.Value, lockPicture ? null : (float?)audio.Gain.Value);
+        object before = Snapshot();
+        string text = MediaComposition;
+        if (diverged)
+        {
+            text = Edit(MediaComposition, DemoTimes, Timing(2, 3))
+                .Replace("data-track-index=\"1\"", "data-track-index=\"4\" style=\"z-index: 5\"")
+                .Replace("data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"2\" data-playback-rate=\"1.5\" data-volume=\"0.25\"");
+            File.WriteAllText(_media, text);
+            sync.Reconcile(_media);
+        }
+
+        switch (edit)
+        {
+            case "start": other.Start.Value = MediaTime.FromSeconds(3); break;
+            case "length": other.Length.Value = MediaTime.FromSeconds(2); break;
+            case "layer": other.ZIndex.Value += 8; break;
+            case "offset": SetOffset(other, 3); break;
+            case "speed":
+                if (lockPicture)
+                    audio.Speed.Value = 200;
+                else
+                    video.Speed.Value = 200;
+                break;
+            case "gain": audio.Gain.Value = 20; break;
+        }
+
+        sync.Flush();
+        string written = File.ReadAllText(_media);
+        Assert.That(Snapshot(), Is.EqualTo(before), context);
+        if (lockPicture && edit is "start" or "length" or "layer")
+        {
+            Assert.That(written, Is.EqualTo(text), context);
+        }
+
+
+        HtmlClipInfo original = HtmlCompositionReader.Read(text).Clips.Single(c => c.Id == "demo");
+        HtmlClipInfo result = HtmlCompositionReader.Read(written).Clips.Single(c => c.Id == "demo");
+        Assert.That(result.Start, Is.EqualTo(!lockPicture && edit == "start" ? 3 : original.Start), context);
+        Assert.That(result.Duration, Is.EqualTo(!lockPicture && edit == "length" ? 2 : original.Duration), context);
+        if (edit != "layer")
+        {
+            Assert.That((result.TrackIndex, result.ZIndex), Is.EqualTo((original.TrackIndex, original.ZIndex)), context);
+        }
+
+        double offset = edit == "offset" ? 3 : original.MediaStart!.Value;
+        double rate = edit == "speed" ? 2 : original.PlaybackRate ?? 1;
+        double volume = edit == "gain" ? 0.2 : original.Volume!.Value;
+        Assert.That((result.MediaStart, result.PlaybackRate ?? 1, result.Volume), Is.EqualTo((offset, rate, volume)), context);
+        if (edit is "offset" or "speed" or "gain")
+        {
+            _scene.Layers.Clear();
+            locked.IsLocked.Value = false;
+            sync.Reconcile(_media);
+            Assert.That((OffsetOf(locked), lockPicture ? video.Speed.Value : audio.Speed.Value, audio.Gain.Value),
+                Is.EqualTo((offset, rate * 100, volume * 100)), context);
+        }
+    }
+
     private const string DemoTimes = "data-start=\"0\" data-duration=\"4\"";
     private const string LogoTimes = "data-start=\"1\" data-duration=\"3\"";
 
