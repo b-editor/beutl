@@ -72,7 +72,7 @@ internal sealed class ControlFillResources : ResourceProvider
 
             foreach (string button in (string[])["Button", "RepeatButton", "ToggleButton", "SplitButton"])
             {
-                brushes[$"{button}Background{state}"] = state == "Disabled" ? Field : Heading + state;
+                brushes[$"{button}Background{state}"] = Heading + state;
                 brushes[$"{button}BorderBrush{state}"] = NoBorder;
             }
 

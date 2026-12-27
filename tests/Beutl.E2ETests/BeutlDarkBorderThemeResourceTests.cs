@@ -82,4 +82,52 @@ public class BeutlDarkBorderThemeResourceTests
             merged.Remove(graphEditorResources);
         }
     }
+
+    // Each of these has one job in the whole theme, and docs/development/ui-design.md lists them. A gray beside them is one that
+    // nobody chose, and does not follow when a role changes.
+    private static readonly string[] s_roles =
+    [
+        "SolidBackgroundFillColorSecondary", "SolidBackgroundFillColorBase", "SolidBackgroundFillColorTertiary",
+        "ControlFillColorDefault", "ControlFillColorSecondary", "ControlFillColorTertiary",
+        "DividerStrokeColorDefault", "ControlStrokeColorDefault",
+        "TextFillColorPrimary", "PropertyFieldNameForeground", "TextFillColorSecondary", "TextFillColorTertiary", "TextFillColorDisabled",
+        "TextOnAccentFillColorPrimary", "TextOnAccentFillColorSecondary",
+        "SystemFillColorSuccess", "SystemFillColorCaution", "SystemFillColorCritical",
+        "SystemFillColorSuccessBackground", "SystemFillColorCautionBackground", "SystemFillColorCriticalBackground",
+    ];
+
+    private static readonly string[] s_colorsOfTheirOwn =
+    [
+        // A selected item under the pointer and while it is pressed, 3 points above and 2 below the fill that it has.
+        "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed",
+        "ToggleButtonBackgroundIndeterminatePointerOver", "ToggleButtonBackgroundIndeterminatePressed",
+        "TreeViewItemBackgroundSelectedPointerOver", "TreeViewItemBackgroundSelectedPressed",
+        // FluentAvalonia draws these with an opacity of its own.
+        "DataGridRowSelectedUnfocusedBackgroundBrush", "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
+        "DataGridRowSelectedBackgroundBrush", "DataGridRowSelectedHoveredBackgroundBrush",
+        // On a picture, around what has the focus, and behind a dialog.
+        "ControlOnImageFillColorDefault", "ControlOnImageFillColorDefaultBrush",
+        "FocusStrokeColorOuter", "FocusStrokeColorInner", "FocusStrokeColorInnerBrush", "DataGridCellFocusVisualSecondaryBrush",
+        "ContentDialogSmokeFill",
+    ];
+
+    [AvaloniaTest]
+    public void Every_color_of_the_theme_is_that_of_a_role()
+    {
+        var resources = (IResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
+        Color[] roles = [.. s_roles.Select(key => Find(key) ?? throw new AssertionException($"{key} has no color."))];
+        string[] others = [.. resources.Keys.OfType<string>().Except(s_colorsOfTheirOwn)
+            .Where(key => Find(key) is { A: > 0 } color && !roles.Contains(color))
+            .Select(key => $"{key} {Find(key)}")];
+        Assert.Multiple(() =>
+        {
+            Assert.That(roles, Is.Unique, "Two roles with one color are one role.");
+            Assert.That(others, Is.Empty);
+        });
+
+        // Brushes that follow the accent color have none before they are in an app.
+        Color? Find(string key) => resources.TryGetResource(key, ThemeVariant.Dark, out object? value)
+            ? value switch { Color color => color, ISolidColorBrush brush => brush.Color, _ => null }
+            : null;
+    }
 }

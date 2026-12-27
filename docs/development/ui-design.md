@@ -67,13 +67,13 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 
 - Do not add sizes between these, such as 11, 13, or 15 px.
 - In the panels of the editor every text has the normal weight, titles too. A title stands out by its place, size, and color. Dialogs, pages, and Markdown keep the semibold titles of Fluent.
-- Values and headings take `TextFillColorPrimaryBrush`, names in fields `PropertyFieldNameForeground`, titles of sections and descriptions `TextFillColorSecondaryBrush`. `TextFillColorTertiaryBrush` is only for marks that one can do without, such as the letters above the numbers of a vector.
+- A text has the color of its [role](#colors). `TextFillColorTertiaryBrush` is only for marks that one can do without, such as the letters above the numbers of a vector.
 - A number that changes while it is dragged or played has a fixed format and a fixed width. A layout follows the size of its tab, never the value.
 
 ## Fills and lines
 
 - A field that holds a value has a faint fill and no border. Only the one whose text is being edited has an outline.
-- The heading of a row that opens, such as an effect, has a fill one step stronger, open or shut. What it opens lies on the bare panel below, at the same left edge, without a card around it.
+- The heading of a row that opens, such as an effect, has a fill as well, open or shut. What it opens lies on the bare panel below, at the same left edge, without a card around it.
 - Never put a filled box on another filled box.
 - A row that only names something is plain text. It has a fill while the pointer is over it or while it is selected.
 - Lines divide sections and nothing else: 1 px in `DividerStrokeColorDefaultBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
@@ -81,10 +81,36 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 
 ## Colors
 
-- Take every color from a key of the theme, with `DynamicResource`. A literal color is only for what lies on a picture or a video, which does not follow the theme.
-- `ControlFills.axaml` holds the fills: `PropertyFieldBackground` for fields, `PropertyHeadingBackground` for headings and buttons, `SwitchOffBackground` for what is switched off, and `SliderTrackBackground`. `ControlFillResources` gives them to FluentAvalonia's controls, so a plain `TextBox`, `ComboBox`, or `Button` has them already.
-- The accent color marks the focus, what is switched on, and the main action of a screen. The background of a selected row has no color.
-- Amber (`SystemFillColorCautionBrush`) marks a value that changes over time, and warnings. Green (`SystemFillColorSuccessBrush`) marks what succeeded, red (`SystemFillColorCriticalBrush`) what failed or destroys something.
+Take every color from a key of the theme, with `DynamicResource`. A literal color is only for what lies on a picture or a video, which does not follow the theme.
+
+The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and every other key in it refers to one of these. Change a color there, and do not add one beside them: `BeutlDarkBorderThemeResourceTests` finds it.
+
+| Role | Key | Color |
+| --- | --- | --- |
+| Surface behind a list or the preview | `SolidBackgroundFillColorSecondary` | #09090A |
+| Surface of windows, panels, and dialogs | `SolidBackgroundFillColorBase` | #0E0E0F |
+| Surface of menus and popups | `SolidBackgroundFillColorTertiary` | #17181A |
+| Fill of a field, a button, the heading of a row that opens, and an item under the pointer | `ControlFillColorDefault`, `PropertyFieldBackground`, `PropertyHeadingBackground` | 5% white |
+| Fill of the first three under the pointer, and of a selected item | `ControlFillColorSecondary` | 8% white |
+| Fill of a button that is pressed, and of a disabled field or button | `ControlFillColorTertiary` | 3% white |
+| Fill of a switch that is off, and the track of a slider | `SwitchOffBackground`, `SliderTrackBackground` | 10% white |
+| Line between sections | `DividerStrokeColorDefault` | #222327 |
+| Line around a popup or a group of settings | `ControlStrokeColorDefault` | #333437 |
+| Values and headings | `TextFillColorPrimary` | #EAEBED |
+| Names in fields | `PropertyFieldNameForeground` | #D1D2D5 |
+| Descriptions and titles of sections | `TextFillColorSecondary` | #9FA0A4 |
+| Marks that one can do without | `TextFillColorTertiary` | #63656A |
+| Disabled texts, and strong lines | `TextFillColorDisabled` | #4F5054 |
+| The focus, what is switched on, and the main action of a screen | `SystemAccentColor`, with the brush `AccentFillColorDefaultBrush` | #2563EB, or the one chosen in the settings |
+| Text on the accent color | `TextOnAccentFillColorPrimary` | #FFFFFF, or black on a light accent color |
+| A value that changes over time, and a warning | `SystemFillColorCaution` | #E8A33D |
+| What succeeded | `SystemFillColorSuccess` | #3FB76B |
+| What failed or destroys something | `SystemFillColorCritical` | #F0555C |
+
+- In a view, use the brush of a role. The keys with `Color` in them are colors, and the brush has the same key with `Brush` at its end, as in `TextFillColorSecondaryBrush`. The others, such as `PropertyFieldBackground`, are brushes already.
+- Fills are white over the surface, so they look alike on a window and on a popup. Under the pointer a fill is 3 points stronger, and pressed 2 points weaker.
+- `ControlFills.axaml` holds the fills of fields, buttons, and switches, and `ControlFillResources` gives them to FluentAvalonia's controls, so a plain `TextBox`, `ComboBox`, or `Button` has them already.
+- The light theme has the same roles in FluentAvalonia's colors. A button is one step stronger than a field there.
 - High contrast has no fills: every box has a border there. The keys above take care of that, a literal color does not.
 
 ## Shared parts
