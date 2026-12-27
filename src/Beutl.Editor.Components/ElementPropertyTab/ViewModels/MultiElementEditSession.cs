@@ -382,7 +382,7 @@ public sealed class MultiElementEditSession : IDisposable
                                                || shared.GetPropertyAnimation() is IComponentAnimation));
 
         public bool Shows(CoreObject obj)
-            => obj is IKeyFrame or IPropertyAnimation || _compared.All(element => _correspondence.Find(obj, element) != null);
+            => obj is IKeyFrame or IPropertyAnimation || _compared.All(element => _correspondence.FindHeld(obj, element) != null);
 
         // A search by Id from an object of the copy goes on from here into the elements' own hierarchy, as one from the
         // elements does: an expression or a reference of the copy names objects of other elements and scenes there. The

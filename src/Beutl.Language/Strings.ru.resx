@@ -1331,6 +1331,9 @@
   <data name="Brush_ReferToAnother" xml:space="preserve">
     <value>Сослаться на другую кисть</value>
   </data>
+  <data name="Transform_ReferToAnother" xml:space="preserve">
+    <value>Сослаться на другую трансформацию</value>
+  </data>
   <data name="Brush_Reference" xml:space="preserve">
     <value>Ссылка</value>
   </data>

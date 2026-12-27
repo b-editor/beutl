@@ -90,6 +90,10 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
         if (commit)
         {
+            // An element that lacked what the editor edits holds it from now on, as the copy does.
+            if (_targets.GetValueOrDefault(editor)?.Any(other => other.JoinsWithEdit) == true)
+                _replicator.TellStructureChanged();
+
             // An edit that is set can change what the elements hold, which the next edit's editors follow.
             Forget();
             editor.Commit(commitName);
@@ -99,6 +103,17 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     }
 
     public object? CopyValue(object? value) => _replicator.CopyValue(value, exact: false);
+
+    public bool SetCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
+    {
+        _correspondence.SetCounterparts(obj, element =>
+            property.GetOwnerObject() is { } owner
+            && _correspondence.Find(owner, element) is { } counterpart
+            && MultiElementCorrespondence.FindProperty(counterpart, property) is { } own
+                ? find(own)
+                : null);
+        return _compared.All(element => _correspondence.Find(obj, element) is not null);
+    }
 
     public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
         => _valuesChanged
@@ -282,12 +297,13 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         private readonly ShiftedClock _clock;
 
         private TargetEditor(
-            Element target, PropertyEditorViewModel editor, MediaTime shift, IReadOnlyList<IPropertyEditorContext?> contexts,
-            ShiftedClock clock)
+            Element target, PropertyEditorViewModel editor, MediaTime shift, bool joinsWithEdit,
+            IReadOnlyList<IPropertyEditorContext?> contexts, ShiftedClock clock)
         {
             Target = target;
             Editor = editor;
             Shift = shift;
+            JoinsWithEdit = joinsWithEdit;
             _contexts = contexts;
             _clock = clock;
         }
@@ -298,12 +314,16 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
         public MediaTime Shift { get; }
 
+        // Whether the element does not hold what the editor edits until an edit adds it.
+        public bool JoinsWithEdit { get; }
+
         public static TargetEditor? Create(
             PropertyEditorViewModel editor, Element target, MultiElementCorrespondence correspondence, Element copy,
             IServiceProvider services)
         {
             var adapters = new List<IPropertyAdapter>(editor.EditedProperties.Count);
             IKeyFrameAnimation? targetAnimation = null;
+            bool joinsWithEdit = false;
             foreach (IPropertyAdapter source in editor.EditedProperties)
             {
                 if (source.GetEngineProperty() is not { } property
@@ -317,6 +337,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 IPropertyAdapter adapter = PropertyAdapterFactory.CreateAdapter(targetProperty, targetOwner);
                 adapters.Add(source is IAdapterForOthers special ? special.CreateFor(targetOwner, adapter) : adapter);
                 targetAnimation ??= targetProperty.GetPropertyAnimation() as IKeyFrameAnimation;
+                joinsWithEdit |= correspondence.FindHeld(owner, target) is null;
             }
 
             // The target's own clock decides, which a joined row's properties share: the scene's needs no shift.
@@ -342,7 +363,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             // A default the host gave the editor shown, such as a pin's rest position, reads the property it is the
             // default of, so the target's editor takes it too and finds the target's own.
             found.DefaultValueOverride = editor.DefaultValueOverride;
-            return new TargetEditor(target, found, shift, contexts, clock);
+            return new TargetEditor(target, found, shift, joinsWithEdit, contexts, clock);
         }
 
         public void Dispose()

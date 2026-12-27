@@ -25,13 +25,24 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // The items of lists that were paired, an item of the copy first, kept for as long as the copy is.
     private readonly HashSet<(CoreObject, CoreObject)> _paired = new(PairComparer.Instance);
 
+    // What stands for an object of the copy in an element that holds none at its place.
+    private readonly Dictionary<CoreObject, Func<Element, CoreObject?>> _counterparts = new(ReferenceEqualityComparer.Instance);
+
     public Element Copy => copy;
 
     // Forgets what was found, after a change of what objects the copy or an element holds.
     public void Invalidate() => _found.Clear();
 
-    // The object of target at the place of obj, an object under the copy, or null when target holds none there.
+    // From now on find gives what stands for obj in an element that holds none at its place, as one that joins the element
+    // with the first edit does. The copy can lack obj in the same way.
+    public void SetCounterparts(CoreObject obj, Func<Element, CoreObject?> find) => _counterparts[obj] = find;
+
+    // What stands in target for obj, an object under the copy, or null when nothing does.
     public CoreObject? Find(CoreObject obj, Element target)
+        => FindHeld(obj, target) ?? _counterparts.GetValueOrDefault(obj)?.Invoke(target);
+
+    // The object of target at the place of obj, or null when target holds none there.
+    public CoreObject? FindHeld(CoreObject obj, Element target)
     {
         if (ReferenceEquals(obj, copy)) return target;
         if (_found.TryGetValue((obj, target), out CoreObject? found)

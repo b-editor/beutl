@@ -26,7 +26,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private Transform? _followed;
     private bool _scalesSeparately;
 
-    public PlacementSectionViewModel(string title, TransformEditorViewModel transform, IEnumerable<IPropertyEditorContext> others)
+    public PlacementSectionViewModel(string? title, TransformEditorViewModel transform, IEnumerable<IPropertyEditorContext> others)
         : base(title)
     {
         Transform = transform;
@@ -216,7 +216,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         where T : Transform, new()
     {
         private readonly List<IPropertyEditorContext> _replaced = [];
-        private bool _isDetached;
+        // The transforms that objects lack, by the property each joins with the first edit: this object's, and those of the
+        // objects of other elements that are edited with it.
+        private readonly Dictionary<IProperty, T> _waiting = new(ReferenceEqualityComparer.Instance);
 
         public T? Target { get; private set; }
 
@@ -225,17 +227,16 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         // Edits target from now on, and says whether that is another transform than before.
         public bool Follow(T? target)
         {
-            // Of the copy that stands for several elements, and of a transform that belongs elsewhere, only what is there is shown.
-            bool canAdd = !section.Transform.EditsSeveralElements && !section.Transform.HasExpression.Value;
-            if (target is null && _isDetached && canAdd) return false;
-
-            _isDetached = target is null && canAdd;
-            if (_isDetached) target = CreateDetached();
+            // Of a transform that belongs elsewhere only what is there is shown.
+            bool isOwn = !section.Transform.HasExpression.Value;
+            if (isOwn) target = HeldOrWaiting(section._property, target);
             if (ReferenceEquals(Target, target)) return false;
 
             _replaced.AddRange(Editors);
             Target = target;
-            Editors = target is null ? [] : CreateEditors(target);
+            bool isShown = target is not null
+                           && (!isOwn || section.Transform.Mirror?.SetCounterparts(target, section._property, FindCounterpart) != false);
+            Editors = isShown ? CreateEditors(target!) : [];
             return true;
         }
 
@@ -258,21 +259,43 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             Editors = [];
             DisposeReplaced();
             Target = null;
+            _waiting.Clear();
         }
 
-        // Objects of older projects can lack one of the transforms. Its fields then edit one that joins the object's with
-        // the first edit, so that showing an object does not change it.
-        private T CreateDetached()
+        // What an edit of the fields changes in the like property of another element.
+        private T? FindCounterpart(IProperty property)
         {
+            if (property is not IProperty<Transform?> transform || property is IExpressionProperty { HasExpression: true }) return null;
+
+            (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
+                = CanonicalTransformLayout.FindCanonicalTransforms(transform.Value);
+            return HeldOrWaiting(transform, new Transform?[] { rotation, scale, translate }.OfType<T>().FirstOrDefault());
+        }
+
+        // Objects of older projects can lack one of the transforms, and brushes and effects have none at first. The fields
+        // then edit one that joins the object's with the first edit, so that showing an object does not change it.
+        private T HeldOrWaiting(IProperty<Transform?> property, T? held)
+        {
+            if (held is not null)
+            {
+                _waiting.Remove(property);
+                return held;
+            }
+
+            if (_waiting.TryGetValue(property, out T? waiting)) return waiting;
+
             var item = new T();
             item.Edited += Join;
+            _waiting.Add(property, item);
             return item;
 
             void Join(object? sender, EventArgs e)
             {
                 item.Edited -= Join;
-                if (ReferenceEquals(Target, item) && _isDetached)
-                    CanonicalTransformLayout.Insert(section._property, item);
+                if (!_waiting.TryGetValue(property, out T? expected) || !ReferenceEquals(expected, item)) return;
+
+                CanonicalTransformLayout.Insert(property, item);
+                _waiting.Remove(property);
             }
         }
 

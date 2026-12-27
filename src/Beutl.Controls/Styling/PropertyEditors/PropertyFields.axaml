@@ -400,6 +400,20 @@
                                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                                           Foreground="{TemplateBinding Foreground}"
                                                           TextElement.FontWeight="{TemplateBinding FontWeight}" />
+                                        <TextBlock Name="PlaceholderTextBlock"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{TemplateBinding PlaceholderForeground}"
+                                                   Text="{TemplateBinding PlaceholderText}">
+                                            <TextBlock.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Converter="{x:Static ObjectConverters.IsNull}"
+                                                             Path="SelectionBoxItem"
+                                                             RelativeSource="{RelativeSource TemplatedParent}" />
+                                                    <Binding Path="!IsEditable" RelativeSource="{RelativeSource TemplatedParent}" />
+                                                </MultiBinding>
+                                            </TextBlock.IsVisible>
+                                        </TextBlock>
                                         <TextBox Name="PART_EditableTextBox"
                                                  IsVisible="{TemplateBinding IsEditable}"
                                                  PlaceholderText="{TemplateBinding PlaceholderText}"

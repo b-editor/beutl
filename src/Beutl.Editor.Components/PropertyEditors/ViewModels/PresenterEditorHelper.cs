@@ -32,7 +32,7 @@ internal static class PresenterEditorHelper
             .Select(t => t.Item2 is ReferenceExpression<T>
                 ? t.Item1?.Target.Evaluate(CompositionContext.Default)
                 : null)
-            .Select(obj => obj != null ? CoreObjectHelper.GetDisplayName(obj) : MessageStrings.PropertyUnset)
+            .Select(obj => obj != null ? CoreObjectHelper.GetDisplayName(obj) : StatusStrings.None)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(disposables);
 

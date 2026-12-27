@@ -45,15 +45,15 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
                 break;
             case LinearGradientBrush linear:
                 Fields = [.. new[] { angle, Opacity }.OfType<IPropertyEditorContext>()];
-                Details = [.. FindAll(linear.StartPoint, linear.EndPoint), .. MixingOf(linear), .. PlacementOf(brush)];
+                Details = [.. FindAll(linear.StartPoint, linear.EndPoint), .. MixingOf(linear), .. Placement];
                 break;
             case RadialGradientBrush radial:
                 Fields = FindAll(radial.Radius, brush.Opacity);
-                Details = [.. FindAll(radial.Center, radial.GradientOrigin), .. MixingOf(radial), .. PlacementOf(brush)];
+                Details = [.. FindAll(radial.Center, radial.GradientOrigin), .. MixingOf(radial), .. Placement];
                 break;
             case ConicGradientBrush conic:
                 Fields = FindAll(conic.Angle, brush.Opacity);
-                Details = [.. FindAll(conic.Center), .. MixingOf(conic), .. PlacementOf(brush)];
+                Details = [.. FindAll(conic.Center), .. MixingOf(conic), .. Placement];
                 break;
             case DrawableBrush drawable:
                 Drawable = drawable;
@@ -61,12 +61,12 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
                 AlignmentX = Find(drawable.AlignmentX);
                 AlignmentY = Find(drawable.AlignmentY);
                 LastFields = FindAll(brush.Opacity);
-                Details = [.. FindAll(drawable.SourceRect, drawable.DestinationRect, drawable.BitmapInterpolationMode), .. PlacementOf(brush)];
+                Details = [.. FindAll(drawable.SourceRect, drawable.DestinationRect, drawable.BitmapInterpolationMode), .. Placement];
                 break;
             case PerlinNoiseBrush noise:
                 Fields = FindAll(
                     noise.PerlinNoiseType, noise.BaseFrequencyX, noise.BaseFrequencyY, noise.Octaves, noise.Seed, brush.Opacity);
-                Details = [.. PlacementOf(brush)];
+                Details = [.. Placement];
                 break;
             // It shows the other brush as that is, so none of its own settings does anything.
             case BrushPresenter:
@@ -141,7 +141,7 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
 
     public bool IsReference { get; }
 
-    public IReadOnlyReactiveProperty<string?> ReferenceName => _owner.ReferenceName;
+    public IReadOnlyReactiveProperty<string?> ReferenceName => _owner.CurrentTargetName;
 
     public bool IsFallback => Brush is FallbackBrush;
 
@@ -196,7 +196,7 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
     private IReadOnlyList<IPropertyEditorContext> MixingOf(GradientBrush brush)
         => FindAll(brush.SpreadMethod, brush.InterpolationSpace, brush.InterpolatePremultiplied);
 
-    private IReadOnlyList<IPropertyEditorContext> PlacementOf(Brush brush) => FindAll(brush.Transform, brush.TransformOrigin);
+    private IEnumerable<IPropertyEditorContext> Placement => _contexts.OfType<TransformFieldsViewModel>();
 
     // Again at each edit of it, as when its file is chosen.
     private IObservable<Drawable?> ObserveDrawable()

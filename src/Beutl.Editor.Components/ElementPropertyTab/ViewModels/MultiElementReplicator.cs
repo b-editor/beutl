@@ -148,7 +148,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
                 // The elements' editors follow their own keyframes, and one that is previewing an edit goes on with it when
                 // the edit adds one.
                 if (collection.Object is IPropertyAnimation) _correspondence.Invalidate();
-                else OnStructureChanged();
+                else TellStructureChanged();
                 break;
             case IUpdatePropertyValueOperation update:
                 ReplicateUpdate(update);
@@ -159,7 +159,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         }
     }
 
-    private void OnStructureChanged()
+    // After a change of what objects the elements hold.
+    public void TellStructureChanged()
     {
         _correspondence.Invalidate();
         StructureChanged?.Invoke();
@@ -228,7 +229,7 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
 
         // A new object, a new chain, a moved keyframe, or a renamed HTML variable changes what stands where.
         if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame || renamesHtmlVariable)
-            OnStructureChanged();
+            TellStructureChanged();
 
         Invalidate(written);
     }

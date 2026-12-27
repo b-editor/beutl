@@ -869,7 +869,7 @@
     <value>矩形</value>
   </data>
   <data name="Rotation3DTransform" xml:space="preserve">
-    <value>回転3D</value>
+    <value>3D回転</value>
   </data>
   <data name="Rotation3DTransform_CenterZ" xml:space="preserve">
     <value>中心Z</value>

@@ -43,7 +43,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        ObjectName = Value.Select(v => v is null ? null : TypeDisplayHelpers.GetLocalizedName(v.GetType()))
+        ObjectName = Value.Select(v => v is null ? null : GetObjectName(v))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -118,7 +118,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
 
     public IReadOnlyReactiveProperty<bool> HoldsOwnObject { get; }
 
-    // The name of the object's type, for its row.
+    // What the object's row calls it.
     public ReadOnlyReactivePropertySlim<string?> ObjectName { get; }
 
     // Made for the first row that shows it. An open row says nothing, as its properties do.
@@ -303,6 +303,16 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         // An expression decides the value: what is added would not show, and the value it gives belongs elsewhere.
         if (HasExpression.Value) return;
 
+        // Where the elements hold values of different kinds, as when some hold none, each adds to what it holds itself.
+        if (ValueDifference.Value is not null
+            && Mirrors(
+                (editor, _) => ((GroupableEditorViewModel<T, TGroup, TFallback>)editor).AddItem(
+                    ReferenceEquals(editor, this) ? instance : (T)Mirror!.CopyValue(instance)!),
+                commitName: commandName))
+        {
+            return;
+        }
+
         if (!IsElementEditable)
         {
             // Nothing can be added while the element is under repair, but a value that is no group can be replaced.
@@ -367,6 +377,8 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     }
 
     protected abstract IListProperty<T> ChildrenOf(TGroup group);
+
+    protected virtual string GetObjectName(T value) => TypeDisplayHelpers.GetLocalizedName(value.GetType());
 
     protected override void Dispose(bool disposing)
     {

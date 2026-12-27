@@ -35,18 +35,6 @@
             <Setter Property="Padding" Value="8,5,8,8" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="Button.iconButton">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-        <Style Selector="Button.iconButton.on">
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-        </Style>
     </UserControl.Styles>
     <StackPanel x:Name="root" IsVisible="{Binding Owner.IsInPanel.Value}">
         <!--  The objects of an element are told apart once there are several. Each can be turned off alone.  -->

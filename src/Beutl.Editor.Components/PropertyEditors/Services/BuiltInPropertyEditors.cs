@@ -43,6 +43,16 @@ internal static class BuiltInPropertyEditors
             Owner = registry.Owner,
         });
 
+        registry.Add(new PropertyEditorRegistration
+        {
+            Tier = PropertyEditorTier.Match,
+            Match = MatchTransform,
+            CreateContext = properties => new TransformFieldsViewModel(properties),
+            CreateControl = (_, _) => new TransformFields(),
+            ShowsOn = surface => surface == PropertyEditorSurface.Field,
+            Owner = registry.Owner,
+        });
+
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
         Combined<float, Graphics.Point, (float, float)>(registry,
@@ -126,7 +136,9 @@ internal static class BuiltInPropertyEditors
                 ? new DuckingSourceLayersEditorViewModel(p, sources)
                 : null,
             _ => new DuckingSourceLayersEditor());
-        Add<DisplacementMapTransform?>(registry, p => new DisplacementMapTransformEditorViewModel(p), () => new DisplacementMapTransformEditor());
+        AddWithField<DisplacementMapTransform?>(
+            registry, p => new DisplacementMapTransformEditorViewModel(p),
+            () => new DisplacementMapTransformEditor(), () => new DisplacementMapTransformField(), sharesRow: false);
         Add(registry, typeof(IList), CreateListEditor, _ => new ListEditor());
         Add<GraphModel?>(registry, p => new GraphModelEditorViewModel(p), () => new GraphModelEditor());
         Add(registry, typeof(CoreObject), p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p), _ => new CoreObjectEditor());
@@ -173,6 +185,26 @@ internal static class BuiltInPropertyEditors
             ShowsOn = surface => surface == PropertyEditorSurface.Panel,
             Owner = registry.Owner,
         });
+    }
+
+    // Waits until the panel reaches the transform, so that its fields take its place. The panel shows where a drawable is in a
+    // section of its own, together with how that is aligned.
+    private static IReadOnlyList<IPropertyAdapter> MatchTransform(IReadOnlyList<IPropertyAdapter> properties)
+    {
+        if (properties.FirstOrDefault() is not IPropertyAdapter<Transform?> transform
+            || transform.GetEngineProperty() is not IExpressionProperty { IsReference: false } property
+            || property.GetOwnerObject() is not { } owner || owner is Drawable)
+        {
+            return [];
+        }
+
+        return
+        [
+            transform,
+            .. properties.Where(origin => origin is IPropertyAdapter<RelativePoint>
+                && origin.GetEngineProperty() is { Name: nameof(Drawable.TransformOrigin) } point
+                && ReferenceEquals(point.GetOwnerObject(), owner)).Take(1),
+        ];
     }
 
     // Waits until the panel reaches the first property, so that the row takes its place. The row is a view of the
@@ -229,10 +261,10 @@ internal static class BuiltInPropertyEditors
     private static void Add<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
         => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl());
 
-    // For an editor that has a control of its own in the element panel, which shows a swatch.
+    // For an editor that has a control of its own in the element panel, which shares a row with another if it is a swatch.
     private static void AddWithField<T>(
         PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
-        Func<Control> createControl, Func<Control> createField)
+        Func<Control> createControl, Func<Control> createField, bool sharesRow = true)
     {
         registry.Add(new PropertyEditorRegistration
         {
@@ -243,8 +275,12 @@ internal static class BuiltInPropertyEditors
                 if (surface != PropertyEditorSurface.Field) return createControl();
 
                 Control field = createField();
-                PropertyFieldsPanel.SetSharedRow(
-                    field, new SharedRowField((context as PropertyEditorViewModel)?.HeaderWithoutUnit, ValueWidth: 60));
+                if (sharesRow)
+                {
+                    PropertyFieldsPanel.SetSharedRow(
+                        field, new SharedRowField((context as PropertyEditorViewModel)?.HeaderWithoutUnit, ValueWidth: 60));
+                }
+
                 return field;
             },
             Connect = Connect,

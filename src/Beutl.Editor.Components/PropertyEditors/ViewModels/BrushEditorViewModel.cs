@@ -30,7 +30,6 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     private readonly ReactivePropertySlim<FontManager?> _fonts = new();
     private JsonObject? _pendingChildJson;
     private ReadOnlyReactivePropertySlim<string?>? _fieldText;
-    private ReadOnlyReactivePropertySlim<string?>? _referenceName;
 
     public BrushEditorViewModel(IPropertyAdapter<Brush?> property)
         : base(property)
@@ -241,13 +240,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     // What the field says in place of a picture: that there is no brush, or which one it refers to.
     internal IReadOnlyReactiveProperty<string?> FieldText => _fieldText ??= Value
-        .CombineLatest(ReferenceName, (value, reference) => value is null ? StatusStrings.None : value is BrushPresenter ? reference : null)
-        .ToReadOnlyReactivePropertySlim()
-        .DisposeWith(Disposables);
-
-    // The brush that a reference leads to.
-    internal IReadOnlyReactiveProperty<string?> ReferenceName => _referenceName ??= CurrentTargetName
-        .Select(name => name == MessageStrings.PropertyUnset ? StatusStrings.None : name)
+        .CombineLatest(CurrentTargetName, (value, reference) => value is null ? StatusStrings.None : value is BrushPresenter ? reference : null)
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);
 
