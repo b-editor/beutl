@@ -1,4 +1,5 @@
-﻿using Beutl.Animation;
+﻿using Beutl;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
@@ -388,7 +389,7 @@ public sealed class ElementSplitSpeedTests
     }
 
     private static SourceVideo BrushVideo(Element element)
-        => ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>().Single();
+        => ChildObjects.Walk(element).OfType<SourceVideo>().Single();
 
     [TestCase("fill")]
     [TestCase("text")]
@@ -474,8 +475,9 @@ public sealed class ElementSplitSpeedTests
         var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), host);
         _harness.History.Commit();
         var slip = new ElementSlipService(_harness.History, decoders: _decoders);
-        Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.True);
-        Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders), Is.EqualTo(MediaTime.FromSeconds(5)));
+        Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.EqualTo(direct));
+        Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders),
+            Is.EqualTo(direct ? MediaTime.FromSeconds(8) : null));
         Assert.That(slip.Slip(_harness.Scene, [element], MediaTime.FromSeconds(3)), Is.True);
         foreach (var stream in ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>())
             Assert.That(PlaybackPosition(stream, MediaTime.Zero), Is.EqualTo(MediaTime.FromSeconds(1)));
@@ -487,7 +489,7 @@ public sealed class ElementSplitSpeedTests
         var config = new Beutl.Configuration.EditorConfig { ClampResizeToOriginalLength = { Value = true } };
         new ElementResizeService(_harness.History, config, _decoders).Resize(_harness.Scene,
             [new(element, MediaTime.Zero, MediaTime.FromSeconds(9), 0)]);
-        Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+        Assert.That(element.Length.Value, Is.EqualTo(direct ? MediaTime.FromSeconds(8) : MediaTime.FromSeconds(9)));
 
         var cut = MediaTime.FromSeconds(2);
         var before = ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>()
@@ -497,6 +499,36 @@ public sealed class ElementSplitSpeedTests
         var after = ElementStructureService.OwnedSplittables(back).OfType<SourceVideo>()
             .Select(stream => PlaybackPosition(stream, cut)).ToArray();
         Assert.That(after, Is.EqualTo(before));
+    }
+
+    [TestCase("text")]
+    [TestCase("stroke")]
+    public void Resize_TextOrShapeWithABrushVideo_IsNotClampedByTheBrush(string kind)
+    {
+        PutSceneInAProject();
+        var video = TrimTestMedia.CreateVideo(5);
+        Drawable host = kind == "text"
+            ? new TextBlock { Fill = { Value = new DrawableBrush(video) } }
+            : new RectShape
+            {
+                FilterEffect =
+                {
+                    Value = new StrokeEffect
+                    {
+                        Pen = { Value = new Pen { Brush = { Value = new DrawableBrush(video) } } }
+                    }
+                }
+            };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), host);
+        Assert.Multiple(() =>
+        {
+            Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
+            Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders), Is.Null);
+        });
+        var config = new Beutl.Configuration.EditorConfig { ClampResizeToOriginalLength = { Value = true } };
+        new ElementResizeService(_harness.History, config, _decoders).Resize(_harness.Scene,
+            [new(element, MediaTime.Zero, MediaTime.FromSeconds(10), 0)]);
+        Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
     }
 
     [Test]
@@ -635,7 +667,7 @@ public sealed class ElementSplitSpeedTests
     }
 
     [Test]
-    public void BrushPresenter_VisitsEachPathAndStopsAtCycles()
+    public void BrushPresenter_IsIgnoredAndCyclesDoNotHang()
     {
         PutSceneInAProject();
         var video = TrimTestMedia.CreateVideo(8, 200);
@@ -646,7 +678,7 @@ public sealed class ElementSplitSpeedTests
             Fill = { Value = brush },
             Pen = { Value = new Pen { Brush = { Value = presenter } } }
         });
-        Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(2));
+        Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(1));
         Assert.That(BrushVideo(element), Is.SameAs(video));
         Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.True);
         var cut = MediaTime.FromSeconds(1);
@@ -656,17 +688,263 @@ public sealed class ElementSplitSpeedTests
         Assert.That(PlaybackPosition(BrushVideo(back), cut), Is.EqualTo(before));
         _harness.History.Undo();
 
-        // A second path through a different controller clock still reports a conflict.
-        var controller = new DrawableTimeController { Speed = { Value = 50f } };
-        var uncontrolled = new RectShape { Fill = { Value = presenter } };
-        element.AddObject(controller);
-        element.AddObject(uncontrolled);
-        Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.False);
-        element.RemoveObject(uncontrolled);
-        element.RemoveObject(controller);
-
         presenter.Target.Value = presenter;
         Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void BrushDuplicatePaths_AllowSameClockAndRejectDifferent()
+    {
+        PutSceneInAProject();
+        var video = TrimTestMedia.CreateVideo(8, 200);
+        var shape = new RectShape
+        {
+            Fill = { Value = new DrawableBrush(video) },
+            Pen = { Value = new Pen { Brush = { Value = new DrawableBrush(video) } } }
+        };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), shape);
+        Assert.Multiple(() =>
+        {
+            Assert.That(SlippableMedia.Collect(element, _decoders), Has.Count.EqualTo(2));
+            Assert.That(ElementStructureService.OwnedSplittables(element).OfType<SourceVideo>().Count(), Is.EqualTo(1));
+            Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.True);
+        });
+
+        // A second path through a different controller clock still reports a conflict.
+        element.AddObject(new DrawableTimeController { Speed = { Value = 50f } });
+        element.AddObject(new RectShape { Fill = { Value = new DrawableBrush(video) } });
+        Assert.That(ElementStructureService.CollectSplitTargets(element, [video], null, _decoders).ContainsKey(video), Is.False);
+    }
+
+    [TestCase("effect")]
+    [TestCase("effect group")]
+    [TestCase("fill")]
+    [TestCase("pen")]
+    [TestCase("drawable")]
+    [TestCase("fill other")]
+    [TestCase("effect other")]
+    [TestCase("text fill")]
+    [TestCase("text effect")]
+    public void PresenterEdits_MatchTheSameElementWithoutPresenter(string kind)
+    {
+        PutSceneInAProject();
+        var source = TrimTestMedia.CreateVideoSource(30);
+        foreach (bool controllerOff in new[] { false, true })
+        {
+            foreach (string op in new[] { "slip", "roll front", "roll back", "slide" })
+            {
+                foreach (int direction in new[] { 1, -1 })
+                {
+                    EditOutcome baseline = RunPresenterEdit(source, kind, withPresenter: false, useExpression: false,
+                        controllerOff, op, direction);
+                    foreach (bool useExpression in new[] { false, true })
+                    {
+                        string label = $"{kind}, expression={useExpression}, controllerOff={controllerOff}, {op}, {direction:+0;-0} s";
+                        EditOutcome candidate = RunPresenterEdit(source, kind, withPresenter: true, useExpression,
+                            controllerOff, op, direction);
+                        Assert.That(candidate with { ForeignOffset = default }, Is.EqualTo(baseline with { ForeignOffset = default }), label);
+                        if (kind is "fill other" or "effect other")
+                            Assert.That(candidate.ForeignOffset, Is.EqualTo(MediaTime.FromSeconds(2)), label);
+                    }
+                }
+            }
+        }
+    }
+
+    [TestCase("video", "none")]
+    [TestCase("video", "speed")]
+    [TestCase("video", "reverse")]
+    [TestCase("video", "frameRate")]
+    [TestCase("scene", "none")]
+    [TestCase("scene", "speed")]
+    [TestCase("scene", "reverse")]
+    [TestCase("scene", "frameRate")]
+    public void Split_NestedTimeBearingPaint_KeepsSampledFrames(string media, string controller)
+    {
+        PutSceneInAProject();
+        var source = TrimTestMedia.CreateVideoSource(30);
+        var host = new SourceVideo
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.5) }
+        };
+        host.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        bool scenePaint = media == "scene";
+        Drawable paint;
+        if (scenePaint)
+        {
+            Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+            var scene = new SceneDrawable
+            {
+                OffsetPosition = { Value = MediaTime.FromSeconds(0.5) }
+            };
+            scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+            paint = scene;
+        }
+        else
+        {
+            var inner = new SourceVideo
+            {
+                Source = { Value = source },
+                OffsetPosition = { Value = MediaTime.FromSeconds(1.5) }
+            };
+            inner.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+            paint = inner;
+        }
+
+        host.FilterEffect.Value = new BlendEffect { Brush = { Value = new DrawableBrush(paint) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), host);
+        if (controller == "speed")
+            element.Objects.Add(new DrawableTimeController { Speed = { Value = 150f } });
+        else if (controller == "reverse")
+            element.Objects.Add(new DrawableTimeController { Reverse = { Value = true } });
+        else if (controller == "frameRate")
+            element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+
+        var rate = new Rational(30);
+        MediaTime[] times = [.. new[] { 62, 75, 90, 105, 118 }.Select(frame => MediaTime.FromFrames(frame, rate))];
+        // A frame-counting controller keeps its frame grid when the cut falls on one of its frames.
+        MediaTime cut = controller == "frameRate" ? MediaTime.FromSeconds(2) : MediaTime.FromSeconds(61 / 30d);
+        string label = $"{media} in a brush effect, controller {controller}";
+        NestedSamples before = SampleNestedPaint(times, scenePaint);
+        _service.Split(_harness.Scene, [element], cut);
+        NestedSamples after = SampleNestedPaint(times, scenePaint);
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Host, Is.EqualTo(before.Host).Within(1e-4), $"{label}: host video");
+            if (scenePaint)
+            {
+                Assert.That(after.PaintedSceneStart, Is.EqualTo(before.PaintedSceneStart).Within(1e-6), $"{label}: brush scene start");
+                Assert.That(after.PaintedSceneDrawn, Is.EqualTo(before.PaintedSceneDrawn), $"{label}: brush scene drawn");
+            }
+            else
+            {
+                Assert.That(after.PaintedVideo, Is.EqualTo(before.PaintedVideo).Within(1e-4), $"{label}: brush video");
+            }
+        });
+    }
+
+    [Test]
+    public void ShiftLocalKeyFrames_AppliesOnlyTheDeltaLeftAfterAnAncestorShift()
+    {
+        var source = TrimTestMedia.CreateVideoSource(30);
+        var host = NewVideo(source, 0.5);
+        host.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        var inner = NewVideo(source, 1.5);
+        inner.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        host.FilterEffect.Value = new BlendEffect { Brush = { Value = new DrawableBrush(inner) } };
+        (double Outer, double Inner)[] cases = [(1, 1), (1, 3), (1, 0), (-2, -1)];
+        foreach ((double outerSeconds, double innerSeconds) in cases)
+        {
+            var outerAnimation = TrimTestMedia.CreateSpeedRamp(false);
+            var innerAnimation = TrimTestMedia.CreateSpeedRamp(false);
+            host.Speed.SetKeyFrameAnimation(outerAnimation);
+            inner.Speed.SetKeyFrameAnimation(innerAnimation);
+            var applied = new Dictionary<IKeyFrameAnimation, MediaTime>(ReferenceEqualityComparer.Instance);
+            MediaTime outerDelta = MediaTime.FromSeconds(outerSeconds);
+            MediaTime innerDelta = MediaTime.FromSeconds(innerSeconds);
+            string label = $"outer {outerSeconds} s, inner {innerSeconds} s";
+
+            ElementStructureService.ShiftLocalKeyFrames(host, outerDelta, applied);
+            ElementStructureService.ShiftLocalKeyFrames(inner, innerDelta, applied);
+
+            Assert.That(outerAnimation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+                Is.EqualTo(new[] { outerSeconds, 10 + outerSeconds }).Within(1e-9), $"{label}: host keys");
+            Assert.That(innerAnimation.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()),
+                Is.EqualTo(new[] { innerSeconds, 10 + innerSeconds }).Within(1e-9), $"{label}: brush keys");
+        }
+    }
+
+    [Test]
+    public void SlipReadout_FirstTargetIsTheElementVideoNotItsBrushVideo()
+    {
+        var source = TrimTestMedia.CreateVideoSource(30);
+        var host = new SourceVideo
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(10) }
+        };
+        var painted = new SourceVideo
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(2) }
+        };
+        host.FilterEffect.Value = new BlendEffect { Brush = { Value = new DrawableBrush(painted) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), host);
+
+        List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(targets, Has.Count.EqualTo(2));
+            Assert.That(targets[0].Offset, Is.SameAs(host.OffsetPosition));
+            Assert.That(targets[1].Offset, Is.SameAs(painted.OffsetPosition));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_AnchoredSoundInSoundGroup_KeepsItsKeyFrames(bool silenceSplit)
+    {
+        PutSceneInAProject();
+        var sound = new SourceSound();
+        sound.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        sound.Gain.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        sound.IsTimeAnchor.Value = true;
+        var ownRange = TimeRange.FromSeconds(2, 6);
+        sound.TimeRange.Value = ownRange;
+        sound.ZIndex.Value = 5;
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), new SoundGroup { Children = { sound } });
+        MediaTime[] speedBefore = [.. sound.Speed.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)];
+        MediaTime[] gainBefore = [.. sound.Gain.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)];
+
+        if (silenceSplit)
+            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+                _harness.Scene, element, [new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1))],
+                SilenceSplitMode.SplitOnly, false);
+        else
+            _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(3));
+
+        Element[] pieces = [.. _harness.Scene.Children.OrderBy(piece => piece.Start.Value)];
+        Assert.That(pieces, Has.Length.EqualTo(silenceSplit ? 3 : 2));
+        foreach (Element piece in pieces)
+        {
+            var copy = (SourceSound)((SoundGroup)piece.Objects.OfType<SoundGroup>().Single()).Children.Single();
+            string label = $"{(silenceSplit ? "silence split" : "split")}, piece at {piece.Start.Value.ToSeconds()} s";
+            Assert.Multiple(() =>
+            {
+                Assert.That(copy.TimeRange.Value, Is.EqualTo(ownRange), label);
+                Assert.That(copy.ZIndex.Value, Is.EqualTo(5), label);
+                Assert.That(copy.Speed.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+                    Is.EqualTo(speedBefore), $"{label}: speed");
+                Assert.That(copy.Gain.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value),
+                    Is.EqualTo(gainBefore), $"{label}: gain");
+            });
+        }
+    }
+
+    [Test]
+    public void Split_AnchoredSteppedMotion_KeepsItsGridOffsetAndOwnTiming()
+    {
+        PutSceneInAProject();
+        var step = new SteppedMotion { FrameRate = { Value = 2f }, IsTimeAnchor = { Value = true } };
+        var ownRange = TimeRange.FromSeconds(2, 6);
+        step.TimeRange.Value = ownRange;
+        step.ZIndex.Value = 4;
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(10), new RectShape { FilterEffect = { Value = step } });
+        Assert.That(step.GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(3));
+
+        Element back = _harness.Scene.Children.Single(piece => piece != element);
+        var copy = (SteppedMotion)BackObject<RectShape>(back).FilterEffect.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(step.GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(copy.GridOffset.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(copy.TimeRange.Value, Is.EqualTo(ownRange));
+            Assert.That(copy.ZIndex.Value, Is.EqualTo(4));
+        });
     }
 
     [TestCase(150f, false, false, 0f)]
@@ -711,6 +989,254 @@ public sealed class ElementSplitSpeedTests
         if (!loop) Assert.That(after[30..], Is.EqualTo(before[30..]));
     }
 
+
+    private sealed record EditOutcome(bool Applied, int UndoEntries, string Elements, MediaTime ForeignOffset);
+
+    private sealed record NestedSamples(double[] Host, double[] PaintedVideo, double[] PaintedSceneStart, bool[] PaintedSceneDrawn);
+
+    private static SourceVideo NewVideo(VideoSource source, double offsetSeconds)
+        => new()
+        {
+            Source = { Value = source },
+            OffsetPosition = { Value = MediaTime.FromSeconds(offsetSeconds) }
+        };
+
+    private static string ElementState(Element element)
+        => $"{element.Start.Value.Flicks}:{element.Length.Value.Flicks}:{string.Join(",", ChildObjects.Walk(element)
+            .OfType<SourceVideo>()
+            .Select(video => video.OffsetPosition.Value.Flicks))}";
+
+    private EditOutcome RunPresenterEdit(VideoSource source, string kind, bool withPresenter, bool useExpression,
+        bool controllerOff, string op, int direction)
+    {
+        var provider = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(30), zIndex: 50);
+        var providerShape = new RectShape();
+        SourceVideo? foreign = null;
+        EngineObject? target = null;
+        if (withPresenter)
+        {
+            switch (kind)
+            {
+                case "effect":
+                case "effect group":
+                case "text effect":
+                    target = new Blur();
+                    providerShape.FilterEffect.Value = (FilterEffect)target;
+                    provider.AddObject(providerShape);
+                    break;
+                case "fill":
+                case "pen":
+                case "text fill":
+                    target = new SolidColorBrush(Colors.Red);
+                    providerShape.Fill.Value = (Brush)target;
+                    provider.AddObject(providerShape);
+                    break;
+                case "drawable":
+                    target = new RectShape();
+                    provider.AddObject(target);
+                    break;
+                case "fill other":
+                    foreign = NewVideo(source, 2);
+                    target = new DrawableBrush(foreign);
+                    providerShape.Fill.Value = (Brush)target;
+                    provider.AddObject(providerShape);
+                    break;
+                case "effect other":
+                    foreign = NewVideo(source, 2);
+                    target = new BlendEffect { Brush = { Value = new DrawableBrush(foreign) } };
+                    providerShape.FilterEffect.Value = (FilterEffect)target;
+                    provider.AddObject(providerShape);
+                    break;
+                default:
+                    throw new ArgumentException(kind);
+            }
+        }
+
+        BrushPresenter MakeBrushPresenter(Brush brush)
+        {
+            var presenter = new BrushPresenter();
+            if (useExpression)
+                presenter.Target.Expression = Expression.CreateReference<Brush>(brush.Id.Value);
+            else
+                presenter.Target.Value = brush;
+            return presenter;
+        }
+
+        FilterEffectPresenter MakeEffectPresenter(FilterEffect effect)
+        {
+            var presenter = new FilterEffectPresenter();
+            if (useExpression)
+                presenter.Target.Expression = Expression.CreateReference<FilterEffect>(effect.Id.Value);
+            else
+                presenter.Target.Value = effect;
+            return presenter;
+        }
+
+        DrawablePresenter MakeDrawablePresenter(Drawable drawable)
+        {
+            var presenter = new DrawablePresenter();
+            if (useExpression)
+                presenter.Target.Expression = Expression.CreateReference<Drawable>(drawable.Id.Value);
+            else
+                presenter.Target.Value = drawable;
+            return presenter;
+        }
+
+        var objects = new List<EngineObject>();
+        if (kind is "text fill" or "text effect")
+        {
+            if (kind == "text fill")
+            {
+                objects.Add(withPresenter
+                    ? new TextBlock { Fill = { Value = MakeBrushPresenter((Brush)target!) } }
+                    : new TextBlock());
+            }
+            else
+            {
+                objects.Add(withPresenter
+                    ? new TextBlock { FilterEffect = { Value = MakeEffectPresenter((FilterEffect)target!) } }
+                    : new TextBlock());
+            }
+        }
+        else
+        {
+            SourceVideo direct = NewVideo(source, 3);
+            switch (kind)
+            {
+                case "effect":
+                case "effect other":
+                    if (withPresenter)
+                        direct.FilterEffect.Value = MakeEffectPresenter((FilterEffect)target!);
+                    break;
+                case "effect group":
+                    if (withPresenter)
+                    {
+                        direct.FilterEffect.Value = new FilterEffectGroup
+                        {
+                            Children = { new Blur(), MakeEffectPresenter((FilterEffect)target!) }
+                        };
+                    }
+                    break;
+                case "fill":
+                case "fill other":
+                    objects.Add(withPresenter
+                        ? new RectShape { Fill = { Value = MakeBrushPresenter((Brush)target!) } }
+                        : new RectShape());
+                    break;
+                case "pen":
+                    objects.Add(withPresenter
+                        ? new RectShape { Pen = { Value = new Pen { Brush = { Value = MakeBrushPresenter((Brush)target!) } } } }
+                        : new RectShape());
+                    break;
+                case "drawable":
+                    objects.Add(withPresenter
+                        ? new RectShape { Fill = { Value = new DrawableBrush(MakeDrawablePresenter((Drawable)target!)) } }
+                        : new RectShape());
+                    break;
+                default:
+                    throw new ArgumentException(kind);
+            }
+            objects.Insert(0, direct);
+        }
+
+        var created = new List<Element>();
+        Element AddScenario(Element element)
+        {
+            created.Add(element);
+            foreach (EngineObject obj in objects) element.AddObject(obj);
+            if (controllerOff)
+                element.Objects.Add(new DrawableTimeController { IsEnabled = { Value = false }, Speed = { Value = 100f } });
+            return element;
+        }
+
+        Element front = null!, middle = null!, back = null!;
+        switch (op)
+        {
+            case "slip":
+                AddScenario(_harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), zIndex: 1));
+                break;
+            case "roll front":
+                front = AddScenario(_harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), zIndex: 1));
+                back = _harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(4), zIndex: 1);
+                created.Add(back);
+                back.AddObject(NewVideo(source, 3));
+                break;
+            case "roll back":
+                front = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), zIndex: 1);
+                created.Add(front);
+                front.AddObject(NewVideo(source, 3));
+                back = AddScenario(_harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(4), zIndex: 1));
+                break;
+            case "slide":
+                front = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), zIndex: 1);
+                created.Add(front);
+                front.AddObject(NewVideo(source, 3));
+                middle = AddScenario(_harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(4), zIndex: 1));
+                back = _harness.AddElement(MediaTime.FromSeconds(8), MediaTime.FromSeconds(4), zIndex: 1);
+                created.Add(back);
+                back.AddObject(NewVideo(source, 3));
+                break;
+            default:
+                throw new ArgumentException(op);
+        }
+
+        _harness.History.Commit();
+        int undoBefore = _harness.History.UndoCount;
+        MediaTime delta = MediaTime.FromSeconds(direction);
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        bool applied = op switch
+        {
+            "slip" => new ElementSlipService(_harness.History, decoders: _decoders).Slip(_harness.Scene, [created[0]], delta),
+            "roll front" or "roll back" => resize.Roll(_harness.Scene, [new ElementTrimPair(front, back)], delta),
+            "slide" => resize.Slide(_harness.Scene, [new ElementSlideLane(front, [middle], back)], delta),
+            _ => throw new ArgumentException(op)
+        };
+        int undoEntries = _harness.History.UndoCount - undoBefore;
+        var outcome = new EditOutcome(applied, undoEntries,
+            string.Join("|", created.Select(ElementState)), foreign?.OffsetPosition.Value ?? MediaTime.Zero);
+
+        for (int i = 0; i < undoEntries; i++) _harness.History.Undo();
+        foreach (Element element in created) _harness.Scene.Children.Remove(element);
+        _harness.Scene.Children.Remove(provider);
+        return outcome;
+    }
+
+    private NestedSamples SampleNestedPaint(MediaTime[] times, bool scenePaint)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var host = new List<double>();
+        var paintedVideo = new List<double>();
+        var paintedSceneStart = new List<double>();
+        var paintedSceneDrawn = new List<bool>();
+        foreach (MediaTime time in times)
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            var root = (SourceVideo.Resource)UnwrapDrawable(frame.Objects.OfType<Drawable.Resource>().Single());
+            host.Add((root.RequestedPosition + root.OffsetPosition).ToSeconds());
+            var blend = (BlendEffect.Resource)root.FilterEffect!;
+            var brush = (DrawableBrush.Resource)blend.Brush!;
+            Drawable.Resource painted = UnwrapDrawable(brush.Drawable!);
+            if (scenePaint)
+            {
+                var scene = (SceneDrawable.Resource)painted;
+                paintedSceneStart.Add(scene.Frame is { } shown ? shown.Time.Start.ToSeconds() : double.NaN);
+                paintedSceneDrawn.Add(scene.Frame is { Objects.Length: > 0 });
+            }
+            else
+            {
+                var video = (SourceVideo.Resource)painted;
+                paintedVideo.Add((video.RequestedPosition + video.OffsetPosition).ToSeconds());
+            }
+        }
+        return new NestedSamples([.. host], [.. paintedVideo], [.. paintedSceneStart], [.. paintedSceneDrawn]);
+    }
+
+    private static Drawable.Resource UnwrapDrawable(EngineObject.Resource resource)
+    {
+        while (resource is DrawableTimeController.Resource controller && controller.Target is { } target)
+            resource = target;
+        return (Drawable.Resource)resource;
+    }
 
     private static MediaTime PlaybackPosition(SourceVideo video, MediaTime time)
     {

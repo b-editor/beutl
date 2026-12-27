@@ -3,7 +3,6 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
-using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -250,8 +249,6 @@ internal static partial class SlippableMedia
             {
                 foreach (Node child in inputs) CollectNode(child);
             }
-            foreach (var child in PaintInputs.Children(obj, _forResize))
-                CollectFrom(child, referenced: referenced, portalInput: portalInput);
 
             switch (obj)
             {
@@ -302,12 +299,14 @@ internal static partial class SlippableMedia
                 case IPresenter<Drawable> presenter:
                     Follow(presenter.Target);
                     break;
-                case BrushPresenter brush:
-                    Follow(brush.Target);
-                    break;
-                case FilterEffectPresenter effect:
-                    Follow(effect.Target);
-                    break;
+            }
+
+            // Collect the object itself before its paint, so the first target of an
+            // element stays its own media rather than a brush's.
+            if (!_forResize)
+            {
+                foreach (var child in PaintInputs.Children(obj))
+                    CollectFrom(child, referenced: referenced, portalInput: portalInput);
             }
 
             void Follow<T>(IExpressionProperty<T?> target) where T : EngineObject

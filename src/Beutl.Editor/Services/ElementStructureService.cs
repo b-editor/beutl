@@ -119,9 +119,10 @@ internal sealed class ElementStructureService : IElementStructureService
         backward.Length.Value = backwardDuration;
         backward.EnterTransition.Value = null;
         // Detached copies do not subscribe to inherited timing until publication.
+        // Anchored children keep their own range and layer.
         WalkOwned(backward, static (obj, parent) =>
         {
-            if (parent == null) return;
+            if (parent == null || obj.IsTimeAnchor.Value) return;
             obj.TimeRange.Value = parent.TimeRange.Value;
             obj.ZIndex.Value = parent.ZIndex.Value;
         });
@@ -301,16 +302,25 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
-    internal static bool ShiftLocalKeyFrames(object root, MediaTime delta)
+    internal static bool ShiftLocalKeyFrames(object root, MediaTime delta,
+        Dictionary<IKeyFrameAnimation, MediaTime>? applied = null)
     {
         bool shifted = false;
         foreach (IKeyFrameAnimation anim in ChildObjects.Walk(root, static obj => obj is ProjectItem)
                      .OfType<IKeyFrameAnimation>()
                      .Where(anim => !anim.UseGlobalClock.Value))
         {
+            MediaTime change = delta;
+            if (applied != null)
+            {
+                applied.TryGetValue(anim, out MediaTime previous);
+                change = delta - previous;
+                applied[anim] = delta;
+            }
+            if (change == MediaTime.Zero) continue;
             foreach (IKeyFrame keyframe in anim.KeyFrames.ToArray())
             {
-                keyframe.KeyTime.Value += delta;
+                keyframe.KeyTime.Value += change;
                 shifted = true;
             }
         }
@@ -345,19 +355,36 @@ internal sealed class ElementStructureService : IElementStructureService
     private static void WalkOwned(Element element, Action<EngineObject, EngineObject?> visit)
     {
         var visited = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
-        foreach (var root in element.Objects) Walk(root, null);
+        foreach (var root in element.Objects) Walk(root, null, keepAnchored: false, blockPaint: false);
 
-        void Walk(EngineObject obj, EngineObject? parent)
+        void Walk(EngineObject obj, EngineObject? parent, bool keepAnchored, bool blockPaint)
         {
-            if (parent != null && obj.IsTimeAnchor.Value || !visited.Add(obj)) return;
+            // Sound group children and effects keep their pre-change ownership even
+            // when anchored; anchored brush and pen paint stays isolated.
+            if (parent != null && obj.IsTimeAnchor.Value && !keepAnchored || !visited.Add(obj)) return;
             visit(obj, parent);
-            foreach (var child in PaintInputs.Children(obj)) Walk(child, obj);
+            if (obj is FilterEffect)
+            {
+                bool blocked = blockPaint || obj.IsTimeAnchor.Value;
+                foreach (var child in PaintInputs.Children(obj))
+                {
+                    if (child is FilterEffect)
+                        Walk(child, obj, keepAnchored: true, blockPaint: blocked);
+                    else if (!blocked)
+                        Walk(child, obj, keepAnchored: false, blockPaint: false);
+                }
+            }
+            else
+            {
+                foreach (var child in PaintInputs.Children(obj))
+                    Walk(child, obj, keepAnchored: child is FilterEffect, blockPaint: false);
+            }
             if (obj is SoundGroup group)
-                foreach (Sound child in group.Children) Walk(child, obj);
+                foreach (Sound child in group.Children) Walk(child, obj, keepAnchored: true, blockPaint: false);
             if (obj is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
-                Walk(sound, obj);
+                Walk(sound, obj, keepAnchored: false, blockPaint: false);
             if (obj is Drawable drawable)
-                foreach (Drawable child in DrawableChildren(drawable)) Walk(child, obj);
+                foreach (Drawable child in DrawableChildren(drawable)) Walk(child, obj, keepAnchored: false, blockPaint: false);
         }
     }
 
@@ -440,6 +467,7 @@ internal sealed class ElementStructureService : IElementStructureService
         if (ContinueControllerFrames(copies, sources, backTargets, forwardDuration))
             backTargets = CollectSplitTargets(backward, copies, batch, decoders);
         var durations = new Dictionary<IContinuedInput, MediaTime>(ReferenceEqualityComparer.Instance);
+        var applied = new Dictionary<IKeyFrameAnimation, MediaTime>(ReferenceEqualityComparer.Instance);
         var supported = new bool[copies.Count];
         bool shifted = false;
         for (int i = 0; i < copies.Count; i++)
@@ -450,8 +478,9 @@ internal sealed class ElementStructureService : IElementStructureService
                 continue;
 
             MediaTime additional = atStart.ContextTime(MediaTime.Zero) - source.ContextAtCut + forwardDuration;
-            if (additional != MediaTime.Zero)
-                shifted |= ShiftLocalKeyFrames(copies[i], additional);
+            // An outer copy already shifted the key frames under it; apply only the
+            // difference so a nested copy ends at its own net shift.
+            shifted |= ShiftLocalKeyFrames(copies[i], additional, applied);
             if (copies[i] is Drawable drawable)
                 RecordDuration(drawable.FilterEffect.Value, forwardDuration - additional);
             supported[i] = true;
