@@ -13,6 +13,7 @@ using Beutl.Media;
 using Beutl.Threading;
 using Beutl.UnitTests.TestInfrastructure;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
 
 namespace Beutl.UnitTests.Helpers;
 
@@ -937,7 +938,8 @@ public class EngineObjectHelperTests
             Assert.That(result.Wait(TimeSpan.FromSeconds(30)), Is.True, step);
             RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low);
             Assert.That(error, Is.Null, step);
-            Assert.That(publications, Is.EqualTo(1), step);
+            // The paused first build still publishes what it read, then one waiting update publishes the edits.
+            Assert.That(publications, Is.EqualTo(2), step);
             using var fresh = brush.ToResource(new CompositionContext(_time.Value));
             Assert.That(matrix, Is.EqualTo(fresh.Transform?.Matrix), step);
             Assert.That(values, Is.EqualTo(fresh.GradientStops.Select(s => (s.Color, s.Offset)).ToArray()), step);
@@ -1084,6 +1086,104 @@ public class EngineObjectHelperTests
             Assert.That(error, Is.Null, operation);
             Assert.That(attempts, Is.EqualTo(2), operation);
             Assert.That(values, Is.EqualTo(list), operation);
+        }
+    }
+
+    // A clock ticking faster than a resource builds overtakes every build before it finishes. A preview that only
+    // showed a build nothing had overtaken would stand still for as long as playback runs.
+    [Test]
+    public void A_build_the_clock_overtakes_is_still_published()
+    {
+        using var building = new SemaphoreSlim(0);
+        using var finish = new SemaphoreSlim(0);
+        using var published = new SemaphoreSlim(0);
+        Dispatcher dispatcher = Dispatcher.Spawn();
+        try
+        {
+            using var preview = new BehaviorSubject<ProbeObject?>(_probe)
+                .SwitchToEngineVersionedResource(_time, (_, _) => new SlowResource(building, finish), dispatcher)
+                .ToReadOnlyReactivePropertySlim();
+            using var counting = preview.Subscribe(h =>
+            {
+                if (h.HasValue)
+                    published.Release();
+            });
+            Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
+
+            try
+            {
+                _time.OnNext(MediaTime.FromSeconds(1));
+                for (int tick = 2; tick <= 4; tick++)
+                {
+                    Assert.That(building.Wait(TimeSpan.FromSeconds(30)), Is.True, "the build never started");
+                    // The clock moves on while this build is still running.
+                    _time.OnNext(MediaTime.FromSeconds(tick));
+                    finish.Release();
+                    Assert.That(
+                        published.Wait(TimeSpan.FromSeconds(30)), Is.True,
+                        $"the build of tick {tick - 1} was never published");
+                }
+            }
+            finally
+            {
+                finish.Release(8);
+            }
+        }
+        finally
+        {
+            ShutDownAndJoin(dispatcher);
+        }
+    }
+
+    // Every preview builds on the render thread, so an update can be overtaken while it waits behind another
+    // preview's build. Dropping it then would starve that preview for as long as the other one is slow.
+    [Test]
+    public void A_slow_preview_does_not_starve_one_queued_behind_it()
+    {
+        using var building = new SemaphoreSlim(0);
+        using var finish = new SemaphoreSlim(0);
+        Dispatcher dispatcher = Dispatcher.Spawn();
+        int behindPublications = 0;
+        try
+        {
+            using var slow = new BehaviorSubject<ProbeObject?>(_probe)
+                .SwitchToEngineVersionedResource(_time, (_, _) => new SlowResource(building, finish), dispatcher)
+                .ToReadOnlyReactivePropertySlim();
+            using var behind = new BehaviorSubject<ProbeObject?>(new ProbeObject())
+                .SwitchToEngineVersionedResource(_time, (_, _) => new SteppingResource(), dispatcher)
+                .ToReadOnlyReactivePropertySlim();
+            using var counting = behind.Subscribe(h =>
+            {
+                if (h.HasValue)
+                    Interlocked.Increment(ref behindPublications);
+            });
+            dispatcher.Invoke(static () => { }, DispatchPriority.Low);
+            Assert.That(Volatile.Read(ref behindPublications), Is.EqualTo(1), "the preview was never built");
+
+            try
+            {
+                _time.OnNext(MediaTime.FromSeconds(1));
+                for (int tick = 2; tick <= 4; tick++)
+                {
+                    Assert.That(building.Wait(TimeSpan.FromSeconds(30)), Is.True, "the build never started");
+                    _time.OnNext(MediaTime.FromSeconds(tick));
+                    finish.Release();
+                }
+
+                // The fourth slow build is running, and the clock never stopped while the earlier ones ran.
+                Assert.That(building.Wait(TimeSpan.FromSeconds(30)), Is.True, "the build never started");
+                Assert.That(
+                    Volatile.Read(ref behindPublications), Is.GreaterThan(1),
+                    "the preview queued behind the slow one was never rebuilt");
+            }
+            finally
+            {
+                finish.Release(8);
+            }
+        }
+        finally
+        {
+            ShutDownAndJoin(dispatcher);
         }
     }
 
@@ -1248,6 +1348,23 @@ public class EngineObjectHelperTests
 
             base.Dispose(disposing);
         }
+    }
+
+    // A rebuild that runs until the test lets it finish, moving the version as a changed value does.
+    private sealed class SlowResource(SemaphoreSlim building, SemaphoreSlim finish) : EngineObject.Resource
+    {
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            building.Release();
+            if (!finish.Wait(TimeSpan.FromSeconds(30))) throw new TimeoutException();
+            Version++;
+        }
+    }
+
+    private sealed class SteppingResource : EngineObject.Resource
+    {
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+            => Version++;
     }
 
     // The other half of that contract: a rebuild that moves the parent's version while the child it owns

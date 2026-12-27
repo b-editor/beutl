@@ -85,7 +85,10 @@ public static class EngineObjectHelper
                 var resourceGate = new EngineResourceGate();
                 resourceGate.SetRelease(DisposeResource);
                 var gate = new object();
-                long latestRequest = 0;
+                // The newest request, and whether an update is already waiting to build it. Guarded by gate.
+                (int Edits, MediaTime Time) newest = default;
+                long newestRequest = 0;
+                bool updateQueued = false;
                 long recovery = 0;
                 int runningUpdates = 0;
                 bool workCancelled = false;
@@ -97,8 +100,19 @@ public static class EngineObjectHelper
                         if (token.IsCancellationRequested)
                             return;
 
-                        long requestId = Interlocked.Increment(ref latestRequest);
-                        renderDispatcher.Dispatch(() => UpdateAndPublish(requestId, t.Edits, t.Time), DispatchPriority.Low);
+                        lock (gate)
+                        {
+                            newest = t;
+                            newestRequest++;
+                            // The waiting update takes the newest request when it starts, so one is enough. Queuing
+                            // one per request and dropping the overtaken ones can starve a preview behind a slow one.
+                            if (updateQueued)
+                                return;
+
+                            updateQueued = true;
+                        }
+
+                        renderDispatcher.Dispatch(() => UpdateAndPublish(), DispatchPriority.Low);
                     },
                     // Without an explicit handler Rx throws the trigger's failure on the source thread,
                     // leaving this subscription uninformed and still holding its resource.
@@ -115,18 +129,26 @@ public static class EngineObjectHelper
                     RequestRelease();
                 });
 
-                // Runs on the render dispatcher, which owns the resource.
-                void UpdateAndPublish(long requestId, int edits, MediaTime currentTime, int retryCount = 0)
+                // Runs on the render dispatcher, which owns the resource. A retry names the request it failed to build.
+                void UpdateAndPublish(long failedRequest = 0, int failedAttempts = 0)
                 {
+                    long requestId;
+                    int edits;
+                    MediaTime currentTime;
                     lock (gate)
                     {
                         runningUpdates++;
+                        updateQueued = false;
+                        requestId = newestRequest;
+                        (edits, currentTime) = newest;
                     }
 
+                    // A request that arrived since the failure starts with its own retries.
+                    int attempts = requestId == failedRequest ? failedAttempts : 0;
                     long? completedBeforeRead = null;
                     try
                     {
-                        if (token.IsCancellationRequested || Volatile.Read(ref latestRequest) != requestId)
+                        if (token.IsCancellationRequested)
                             return;
 
                         EngineResourceHandle<TResource> handle;
@@ -155,7 +177,9 @@ public static class EngineObjectHelper
                         // The subscriber chain runs inline from here, and a reader reached through
                         // it takes the same gate; publishing while still holding it would turn one
                         // reader's read into a hold for the length of the whole chain.
-                        if (!token.IsCancellationRequested && Volatile.Read(ref latestRequest) == requestId)
+                        // A finished build is published even when a newer request waits. Builds run one at a time,
+                        // so it is never older than the last, and holding it back freezes the preview during playback.
+                        if (!token.IsCancellationRequested)
                             observer.OnNext((handle, edits, recovery));
                     }
                     catch (Exception ex)
@@ -168,17 +192,27 @@ public static class EngineObjectHelper
                             // A partial reconciliation can write a value before bumping Version.
                             // A time-only retry may then see no difference. Publish its completion once.
                             recovery++;
-                            if (Volatile.Read(ref latestRequest) != requestId)
-                                return;
 
                             // Edited follows the list write. Unrelated lists also advance this
                             // counter, so bound retries even when writes never stop.
                             const int maxRetries = 8;
-                            if (retryCount < maxRetries && CoreListMutation.Overlapped(completedBeforeRead.Value))
+                            bool retry;
+                            lock (gate)
+                            {
+                                // A newer request already has its update waiting, which builds from here.
+                                if (updateQueued)
+                                    return;
+
+                                retry = attempts < maxRetries
+                                        && CoreListMutation.Overlapped(completedBeforeRead.Value);
+                                // A request arriving before the retry runs is built by the retry.
+                                updateQueued = retry;
+                            }
+
+                            if (retry)
                             {
                                 renderDispatcher.Dispatch(
-                                    () => UpdateAndPublish(requestId, edits, currentTime, retryCount + 1),
-                                    DispatchPriority.Low);
+                                    () => UpdateAndPublish(requestId, attempts + 1), DispatchPriority.Low);
                                 return;
                             }
                         }
