@@ -18,7 +18,7 @@
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0D000000" />
             <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#05000000" />
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
-            <!--  The heading of a row that opens, and a button, one step stronger than a field.  -->
+            <!--  The heading of a row that opens, and a button, one step stronger than a field in the light mode.  -->
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14000000" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#0A000000" />
@@ -33,19 +33,21 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
-            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07FFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0CFFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#05FFFFFF" />
+            <!--  A field, a button and the heading of a row that opens have the same fill here: 5% white, 8% under the pointer
+                  and 3% pressed or off. BeutlDarkBorder.axaml has the same steps for the rest of the theme.  -->
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundDisabled" Color="#08FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
             <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14FFFFFF" />
-            <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#0AFFFFFF" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPressed" Color="#08FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
-            <SolidColorBrush x:Key="SwitchOffBackground" Color="#17FFFFFF" />
-            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="SwitchOffBackground" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#21FFFFFF" />
             <SolidColorBrush x:Key="SwitchOffBackgroundDisabled" Color="#0FFFFFFF" />
-            <SolidColorBrush x:Key="SliderTrackBackground" Color="#1CFFFFFF" />
+            <SolidColorBrush x:Key="SliderTrackBackground" Color="#1AFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />

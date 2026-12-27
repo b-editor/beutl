@@ -60,8 +60,7 @@ public class DarkBorderThemeColorTests
         }
     }
 
-    // The Indeterminate brushes mirror the list/tree selected surface — the theme holds
-    // no shared token layer, so nothing but this test keeps the copies equal.
+    // A toggle that is neither on nor off looks like a selected item of a list or a tree.
     [AvaloniaTest]
     public void Indeterminate_toggle_fill_mirrors_the_list_and_tree_selected_surface()
     {

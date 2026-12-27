@@ -18,7 +18,7 @@
             <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1F000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#05FFFFFF" />
+            <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#07FFFFFF" />
             <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#12FFFFFF" />
             <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#28FFFFFF" />
         </ResourceDictionary>

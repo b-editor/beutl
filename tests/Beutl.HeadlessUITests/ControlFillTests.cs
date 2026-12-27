@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Beutl.Configuration;
 using Beutl.Controls.Styling;
@@ -30,6 +31,40 @@ public sealed class ControlFillTests
                 Assert.That(actual, Is.SameAs(expected), key);
             }
         });
+    }
+
+    // The rest of the theme has the same steps, so a field beside a list or in a menu has the fill of what is around it.
+    [AvaloniaTest]
+    public void In_the_dark_mode_a_field_and_a_button_have_one_fill()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (string box in new[] { "PropertyField", "PropertyHeading" })
+            {
+                Assert.That(Dark($"{box}Background"), Is.EqualTo(Dark("ControlFillColorDefaultBrush")));
+                Assert.That(Dark($"{box}BackgroundPointerOver"), Is.EqualTo(Dark("ControlFillColorSecondaryBrush")));
+            }
+
+            Assert.That(Dark("PropertyFieldBackgroundDisabled"), Is.EqualTo(Dark("ControlFillColorTertiaryBrush")));
+            Assert.That(Dark("PropertyHeadingBackgroundPressed"), Is.EqualTo(Dark("ControlFillColorTertiaryBrush")));
+            Assert.That(Dark("SwitchOffBackground").A, Is.GreaterThan(Dark("PropertyHeadingBackgroundPointerOver").A),
+                "What is switched off shows on a field and beside a button.");
+        });
+    }
+
+    // The slider in a field lies over the fill of the field and adds what is missing to that under the pointer.
+    [AvaloniaTest]
+    public void In_the_dark_mode_a_slider_makes_its_field_as_strong_as_any_other_under_the_pointer()
+    {
+        double rest = Dark("PropertyFieldBackground").A / 255d;
+        double added = Dark("ValueSliderFieldPointerOver").A / 255d;
+        Assert.That(1 - ((1 - rest) * (1 - added)), Is.EqualTo(Dark("PropertyFieldBackgroundPointerOver").A / 255d).Within(0.003));
+    }
+
+    private static Color Dark(string key)
+    {
+        Assert.That(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out object? value), Is.True, key);
+        return ((ISolidColorBrush)value!).Color;
     }
 
     // It draws borders, which are all that shows a box there. Only the outline of the box being edited is not its own.
