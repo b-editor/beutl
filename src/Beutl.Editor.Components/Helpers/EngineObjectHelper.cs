@@ -123,7 +123,7 @@ public static class EngineObjectHelper
                         runningUpdates++;
                     }
 
-                    long? listVersion = null;
+                    long? completedBeforeRead = null;
                     try
                     {
                         if (token.IsCancellationRequested || Volatile.Read(ref latestRequest) != requestId)
@@ -136,7 +136,7 @@ public static class EngineObjectHelper
                                 return;
 
                             renderContext.Time = currentTime;
-                            listVersion = CoreListMutation.Version;
+                            completedBeforeRead = CoreListMutation.Completed;
                             if (resource is null)
                             {
                                 resource = createResource(obj, renderContext);
@@ -147,7 +147,7 @@ public static class EngineObjectHelper
                                 resource.Reconcile(obj, renderContext, ref versionBumped);
                             }
 
-                            listVersion = null;
+                            completedBeforeRead = null;
                             handle = new EngineResourceHandle<TResource>(
                                 resourceGate, resource, resource.Version);
                         }
@@ -163,7 +163,7 @@ public static class EngineObjectHelper
                         if (token.IsCancellationRequested)
                             return;
 
-                        if (listVersion.HasValue)
+                        if (completedBeforeRead.HasValue)
                         {
                             // A partial reconciliation can write a value before bumping Version.
                             // A time-only retry may then see no difference. Publish its completion once.
@@ -174,7 +174,7 @@ public static class EngineObjectHelper
                             // Edited follows the list write. Unrelated lists also advance this
                             // counter, so bound retries even when writes never stop.
                             const int maxRetries = 8;
-                            if (retryCount < maxRetries && CoreListMutation.Version != listVersion.Value)
+                            if (retryCount < maxRetries && CoreListMutation.Overlapped(completedBeforeRead.Value))
                             {
                                 renderDispatcher.Dispatch(
                                     () => UpdateAndPublish(requestId, edits, currentTime, retryCount + 1),
@@ -306,14 +306,16 @@ public static class EngineObjectHelper
             .Select(t => t.Handle);
     }
 
-    internal static IObservable<EngineResourceHandle<T>?> HandlePathPreviewFailure<T>(
-        this IObservable<EngineResourceHandle<T>?> source) where T : EngineObject.Resource
+    internal static IObservable<EngineResourceHandle<TResource>?> SwitchToPathPreview<T, TResource>(
+        this IObservable<T?> source,
+        IObservable<MediaTime> time,
+        Func<T, CompositionContext, TResource> createResource,
+        Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        where T : EngineObject
+        where TResource : EngineObject.Resource
     {
-        return source.Catch((Exception ex) =>
-        {
-            s_logger.LogError(ex, "Updating the path preview failed.");
-            return Observable.Return<EngineResourceHandle<T>?>(null);
-        });
+        return source.SwitchToEngineVersionedResource(time, createResource, RenderThread.Dispatcher, fonts, decoders,
+            onObjectError: static ex => s_logger.LogError(ex, "Updating the path preview failed."));
     }
 
     /// <summary>
@@ -337,7 +339,8 @@ public static class EngineObjectHelper
         this IObservable<T?> source,
         IObservable<MediaTime> time,
         Func<T, CompositionContext, TResource> createResource,
-        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null)
+        Dispatcher renderDispatcher, Beutl.Media.FontManager? fonts = null, DecoderRegistry? decoders = null,
+        Action<Exception>? onObjectError = null)
         where T : EngineObject
         where TResource : EngineObject.Resource
     {
@@ -348,8 +351,18 @@ public static class EngineObjectHelper
             if (obj is null)
                 return Observable.ReturnThenNever<EngineResourceHandle<TResource>?>(null);
 
-            return obj.SubscribeEngineVersionedResource(time, createResource, renderDispatcher, fonts, decoders)
+            var resource = obj.SubscribeEngineVersionedResource(time, createResource, renderDispatcher, fonts, decoders)
                 .Select(handle => (EngineResourceHandle<TResource>?)handle);
+
+            // End only the failed object's preview. Switch must keep listening for the next selection.
+            if (onObjectError is null)
+                return resource;
+
+            return resource.Catch((Exception ex) =>
+            {
+                onObjectError(ex);
+                return Observable.Return<EngineResourceHandle<TResource>?>(null);
+            });
         }
     }
 }

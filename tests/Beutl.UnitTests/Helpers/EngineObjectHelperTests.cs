@@ -944,6 +944,149 @@ public class EngineObjectHelperTests
         }
     }
 
+    [Test]
+    public void A_failed_path_preview_does_not_end_selection_tracking()
+    {
+        using var selection = new Subject<ProbeObject?>();
+        var results = new List<EngineResourceHandle<CountingResource>?>();
+        using var subscription = selection
+            .SwitchToPathPreview(_time, (obj, _) => obj == _probe
+                ? throw new InvalidOperationException("invalid path")
+                : new CountingResource())
+            .Subscribe(results.Add);
+
+        selection.OnNext(_probe);
+        RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low);
+        Assert.That(results, Is.EqualTo(new object?[] { null }));
+
+        selection.OnNext(new ProbeObject());
+        RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low);
+        Assert.That(results, Has.Count.EqualTo(2));
+        Assert.That(results[1].HasValue, Is.True);
+    }
+
+    // List.InsertRange calls CopyTo after shifting the tail but before publishing the new count.
+    private sealed class PausingSource(Action pause) : List<int>, ICollection<int>
+    {
+        void ICollection<int>.CopyTo(int[] array, int index)
+        {
+            pause();
+            CopyTo(array, index);
+        }
+    }
+
+    [Test]
+    public void A_build_starting_inside_an_insert_retries_before_the_write_finishes()
+    {
+        var list = new CoreList<int> { 1 };
+        using var time = new Subject<MediaTime>();
+        using var retriedOrFailed = new ManualResetEventSlim();
+        using var inserted = new ManualResetEventSlim();
+        using var result = new ManualResetEventSlim();
+        Exception? error = null;
+        int attempts = 0;
+        int value = 0;
+        using var subscription = _probe.SubscribeEngineVersionedResource(time, (obj, context) =>
+        {
+            if (++attempts > 1)
+            {
+                retriedOrFailed.Set();
+                if (!inserted.Wait(TimeSpan.FromSeconds(30))) throw new TimeoutException();
+            }
+
+            value = list[1];
+            return obj.ToResource(context);
+        }).Subscribe(_ => result.Set(), ex =>
+        {
+            error = ex;
+            retriedOrFailed.Set();
+            result.Set();
+        });
+
+        try
+        {
+            list.InsertRange(0, new PausingSource(() =>
+            {
+                time.OnNext(MediaTime.Zero);
+                Assert.That(retriedOrFailed.Wait(TimeSpan.FromSeconds(30)), Is.True);
+            }) { 2 });
+        }
+        finally
+        {
+            inserted.Set();
+        }
+
+        Assert.That(result.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(error, Is.Null);
+        Assert.That(attempts, Is.EqualTo(2));
+        Assert.That(value, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Every_list_write_invalidating_an_active_enumerator_retries_the_build()
+    {
+        Check("indexer", list => list[1] = 9);
+        Check("Add", list => list.Add(4));
+        Check("AddRange collection", list => list.AddRange(new List<int> { 4 }));
+        Check("AddRange iterator", list => list.AddRange(Enumerable.Repeat(4, 1)));
+        Check("AddRange array", list => list.AddRange(new[] { 4 }));
+        Check("AddRange span", list => list.AddRange(new ReadOnlySpan<int>([4])));
+        Check("Clear", list => list.Clear());
+        Check("Replace", list => list.Replace([4, 5]));
+        Check("Insert", list => list.Insert(1, 4));
+        Check("InsertRange collection", list => list.InsertRange(1, new List<int> { 4 }));
+        Check("InsertRange iterator", list => list.InsertRange(1, Enumerable.Repeat(4, 1)));
+        Check("InsertRange array", list => list.InsertRange(1, new[] { 4 }));
+        Check("InsertRange span", list => list.InsertRange(1, new ReadOnlySpan<int>([4])));
+        Check("Move", list => list.Move(0, 1));
+        Check("MoveRange", list => list.MoveRange(0, 2, 3));
+        Check("Remove", list => list.Remove(1));
+        Check("RemoveAll", list => list.RemoveAll([1, 3]));
+        Check("RemoveAt", list => list.RemoveAt(1));
+        Check("RemoveRange", list => list.RemoveRange(0, 2));
+
+        void Check(string operation, Action<CoreList<int>> mutate)
+        {
+            var list = new CoreList<int> { 1, 2, 3 };
+            using var entered = new ManualResetEventSlim();
+            using var resume = new ManualResetEventSlim();
+            using var result = new ManualResetEventSlim();
+            int attempts = 0;
+            Exception? error = null;
+            var values = new List<int>();
+            using var subscription = _probe.SubscribeEngineVersionedResource(_time, (obj, context) =>
+            {
+                attempts++;
+                values.Clear();
+                foreach (int item in list)
+                {
+                    values.Add(item);
+                    if (attempts == 1 && values.Count == 1)
+                    {
+                        entered.Set();
+                        if (!resume.Wait(TimeSpan.FromSeconds(30))) throw new TimeoutException();
+                    }
+                }
+
+                return obj.ToResource(context);
+            }).Subscribe(_ => result.Set(), ex => { error = ex; result.Set(); });
+            try
+            {
+                Assert.That(entered.Wait(TimeSpan.FromSeconds(30)), Is.True, operation);
+                mutate(list);
+            }
+            finally
+            {
+                resume.Set();
+            }
+
+            Assert.That(result.Wait(TimeSpan.FromSeconds(30)), Is.True, operation);
+            Assert.That(error, Is.Null, operation);
+            Assert.That(attempts, Is.EqualTo(2), operation);
+            Assert.That(values, Is.EqualTo(list), operation);
+        }
+    }
+
     private static void ShutDownAndJoin(Dispatcher dispatcher)
     {
         if (!dispatcher.HasShutdownStarted)
