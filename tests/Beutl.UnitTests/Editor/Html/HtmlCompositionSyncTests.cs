@@ -9156,6 +9156,19 @@ public sealed class HtmlCompositionSyncTests
                         lockedElement.IsLocked.Value = !lockedElement.IsLocked.Value;
                         Commit();
                         break;
+                    case "llock" when E(w[1]) is { } layerLocked:
+                        LockLayer(layerLocked.ZIndex.Value);
+                        Commit();
+                        break;
+                    case "touch" when p is not null:
+                        {
+                            Element extra = DuplicateAs(p, 8, NewId(false), layer: p.ZIndex.Value + 4);
+                            _sync!.Flush();
+                            _scene.RemoveChild(extra);
+                            _sync.Flush();
+                            Commit();
+                            break;
+                        }
                     case "repl" when Free(p):
                         {
                             Guid id = NewId(w[2] == "f");
@@ -9345,6 +9358,8 @@ public sealed class HtmlCompositionSyncTests
                     case "back":
                         if (away is not null) File.WriteAllText(_media, away);
                         away = null;
+                        if (w[1] == "put")
+                            break;
                         if (w[1] == "read")
                         {
                             _sync!.Reconcile(_media);
@@ -9374,7 +9389,8 @@ public sealed class HtmlCompositionSyncTests
             }
 
             run.Text = File.Exists(_media) ? File.ReadAllText(_media) : string.Empty;
-            if (ops.Last().StartsWith("file.move", StringComparison.Ordinal) && (ops.Contains("lock.S") || ops.Contains("back.read") || ops.Contains("back.flush"))
+            if (ops.Last().StartsWith("file.move", StringComparison.Ordinal)
+                && (ops.Contains("lock.S") || ops.Contains("lock.P") || ops.Contains("llock.P") || ops.Contains("back.read") || ops.Contains("back.flush") || ops.Contains("touch") || ops.Contains("flush"))
                 && E("S") is { } original && TimeOf(original).Start != FileValues().Start)
                 run.Failure ??= "the original did not follow the file move";
 
@@ -9468,6 +9484,27 @@ public sealed class HtmlCompositionSyncTests
 
                 sequences.Add(($"read|{order}|lock.S file.{edit} dup.0 C.match open.same lock.S file.move", []));
             }
+
+            foreach (string lockOp in new[] { "lock.P", "llock.P" })
+                foreach (string edit in new[] { "offset2", "speed150" })
+                {
+                    foreach (string copyEdit in new[] { "C.gain", "C.short", "C.short C.gain" })
+                        sequences.Add(($"read|{order}|dup.0 {copyEdit} {lockOp} file.{edit} open.same file.move.vol", []));
+
+                    sequences.Add(($"read|{order}|dup.2 C.gain {lockOp} file.move.{edit} open.same file.move.vol", []));
+                }
+
+            // A lock holds the picture behind the file also when the project remembers no reading.
+            foreach (string lockOp in new[] { "lock.P", "llock.P" })
+                foreach (string edit in new[] { "file.off open.old.rate", "file.rate open.old.off" })
+                    sequences.Add(($"read|{order}|dup.0 C.short {lockOp} {edit} file.move.vol", []));
+
+            foreach (string takeover in new[] { "repl.0.l", "cut.0.l" })
+                foreach (string edit in new[] { "gain", "off", "rate" })
+                {
+                    sequences.Add(($"read|{order}|dup.0 C.gain open.away back.put touch C.{edit} {takeover} flush file.move", ["data-volume=\"0.5\"", "data-media-start=\"1\""]));
+                    sequences.Add(($"unread|{order}|flush dup.0 C.{edit} {takeover} flush file.move", ["data-volume=\"0.5\"", "data-media-start=\"1\""]));
+                }
         }
 
         foreach ((string line, string[] fileContains) in sequences)

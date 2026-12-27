@@ -859,12 +859,15 @@ internal sealed partial class HtmlCompositionSync
             // last had the clip while a lock keeps the picture behind it.
             ClipRaw? held = deferred.GetValueOrDefault(t.Element.Id.Value)?.Raw;
             ClipRaw? given = held ?? (TryGetRead(t.ClipId, out ClipRaw read) ? read : null);
-            bool isBehind = deferred.ContainsKey(picture.Id.Value) && given?.Start is not null;
-            MediaTime start = isBehind ? new MediaTime(given!.Value.Start!.Value) : picture.Start.Value;
+            // A lock holds the picture behind the file, also on the first reading of a project that remembers no reading.
+            bool isBehind = (deferred.ContainsKey(picture.Id.Value) || _scene.IsElementLocked(picture)) && given is not null;
+            MediaTime start = isBehind && given!.Value.Start is { } startFlicks ? new MediaTime(startFlicks) : picture.Start.Value;
             MediaTime length = isBehind && given!.Value.Length is { } flicks ? new MediaTime(flicks) : picture.Length.Value;
-            bool PendingMedia(Element element) => placement.LastText is null
+            bool PendingMedia(Element element) => isInitial
                 && placement.Dirty.GetValueOrDefault(new DirtyKey(t.ClipId, element)).HasFlag(DirtyKinds.Media);
-            bool samePart = PlaysSamePart(t, picture, given);
+            bool samePart = isBehind
+                ? t.Element.Objects.OfType<Sound>().FirstOrDefault() is { } heard && PlaysSamePart(heard, given!.Value)
+                : PlaysSamePart(t, picture, given);
             bool playsGiven = given is not { } g || PlaysAs(t.Element, g)
                 || (!isBehind && samePart && t.Element.Objects.OfType<Sound>().FirstOrDefault() is { } sound
                     && Math.Abs(sound.Gain.Value - ((g.Volume ?? 1) * 100)) < 0.001);
