@@ -3,7 +3,7 @@ using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Reactive.Bindings;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // The properties that follow an input, as they are when the popup opens and after it unlinks one.
 internal sealed class SceneInputConnectionsViewModel : IDisposable

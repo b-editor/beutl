@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab;
+using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -206,7 +206,7 @@ public sealed class FloatingToolWindowTests
         Assert.That(home.VisibleDockables, Is.EqualTo(new IDockable[] { scene.Library, empty, last }));
 
         scene.Float(last);
-        Assert.That(scene.Factory.ReplaceNewToolTab(empty, SceneSettingsTabExtension.Instance), Is.True);
+        Assert.That(scene.Factory.ReplaceNewToolTab(empty, PreviewSettingsTabExtension.Instance), Is.True);
         IDockable picked = home.VisibleDockables[1];
         scene.Factory.DockBack(last);
 

@@ -9,6 +9,7 @@ using Beutl.Extensibility;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
+using Dock.Model.Core;
 
 namespace Beutl.HeadlessUITests;
 
@@ -52,12 +53,40 @@ public sealed class MovedToolTabNameTests
             }
         });
 
-        static JsonArray? FirstToolList(JsonNode? node) => node switch
-        {
-            JsonObject obj when obj["tools"] is JsonArray found => found,
-            JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
-            JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
-            _ => null
-        };
     }
+
+    // As the scene settings, which became a part of the property tab.
+    [AvaloniaTest]
+    public async Task A_tool_that_is_gone_is_left_out_of_a_layout_and_the_one_in_front_stays_in_front()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("gone-tool-tab");
+        JsonObject layout = editor.DockHost.CaptureLayout();
+        JsonArray tools = FirstToolList(layout)!;
+        tools.Clear();
+        tools.Add(Tool("[Beutl.Editor.Components].HistoryTab:HistoryTabExtension"));
+        tools.Add(Tool("[Beutl.Editor.Components].SceneSettingsTab:SceneSettingsTabExtension"));
+        tools.Add(Tool("[Beutl.Editor.Components].DockLayoutTab:DockLayoutTabExtension"));
+        tools.Add(Tool("[Beutl.Editor.Components].VersionControlTab:VersionControlTabExtension"));
+        tools.Parent!["activeDockableIndex"] = 2;
+
+        Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
+        BeutlToolDockable history = editor.DockHost.Factory.EnumerateTools().Single(tool => tool.ToolContext.Extension is HistoryTabExtension);
+        var dock = (IDock)history.Owner!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(dock.VisibleDockables, Has.Count.EqualTo(3));
+            Assert.That((dock.ActiveDockable as BeutlToolDockable)?.ToolContext.Extension, Is.InstanceOf<DockLayoutTabExtension>());
+        });
+
+        static JsonObject Tool(string name) => new() { ["$type"] = "tool", ["extension"] = new JsonObject { ["$type"] = name } };
+    }
+
+    private static JsonArray? FirstToolList(JsonNode? node) => node switch
+    {
+        JsonObject obj when obj["tools"] is JsonArray found => found,
+        JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
+        JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
+        _ => null
+    };
 }

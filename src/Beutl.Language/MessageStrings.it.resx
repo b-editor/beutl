@@ -421,8 +421,8 @@ Riavviare l'applicazione?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Collegato all'input della scena "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Per aggiungere un input, premi + e fai clic su una proprietà, oppure scegli "Collega all'input della scena" nel menu di una proprietà.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Aggiungi un input facendo clic sulla proprietà da collegare. Puoi usare anche "Collega all'input della scena" nel menu di una proprietà.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Selezionare un elemento e fare clic sulle proprietà da trasformare in input. Premere Esc per terminare.</value>
@@ -513,9 +513,6 @@ Riavviare l'applicazione?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>L'elemento selezionato non renderizza nulla (0 × 0 px), quindi non può essere salvato come immagine.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Applicazione annullata perché le impostazioni della scena sono diventate non valide durante la pausa della riproduzione.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La convalida non è disponibile qui; lo script non è stato controllato.</value>

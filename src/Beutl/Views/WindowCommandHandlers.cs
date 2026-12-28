@@ -5,9 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Editor;
-using Beutl.Editor.Components;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.VersionControl.Views;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
@@ -262,33 +260,10 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     private async Task OnImportMedia()
     {
-        if (TopLevel.GetTopLevel(_view) is not Window window
-            || _commands.EnabledSceneEditor is not { } editor) // Suspended editors take no edits, as with drag and drop.
+        if (TopLevel.GetTopLevel(_view) is Window window && _commands.EnabledSceneEditor is { } editor)
         {
-            return;
-        }
-
-        try
-        {
-            IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(
-                new FilePickerOpenOptions { AllowMultiple = true });
-            using IDisposable fileOwnership = SharedFilePickerOptions.OwnStorageFiles(files);
-            // A scene can be closed or switched, or its editor suspended by a pull, while the picker is open.
-            if (_disposables.IsDisposed || TopLevel.GetTopLevel(_view) != window
-                || _commands.EnabledSceneEditor != editor
-                || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths)
-            {
-                return;
-            }
-
-            Scene scene = editor.Scene;
-            (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
-            await SceneFileDrop.AddAsync(editor, scene, paths, start, layer, _view, _captionTemplateChooser,
-                editor.FindToolTab<TimelineTabViewModel>());
-        }
-        catch (Exception ex)
-        {
-            await ex.Handle(Notifications);
+            await MediaImport.PickAndAddAsync(editor, editor.Scene, _view, _captionTemplateChooser,
+                () => !_disposables.IsDisposed && TopLevel.GetTopLevel(_view) == window && _commands.EnabledSceneEditor == editor);
         }
     }
 

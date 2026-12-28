@@ -16,9 +16,9 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -106,7 +106,7 @@ public sealed class WindowCommandsTests
         {
             PaletteId = "timeline.selectAll"
         },
-        new("Scene Settings", Nothing, editor => editor.FindToolTab<SceneSettingsTabViewModel>() is not null)
+        new("Scene Settings", AddSelectedClip, editor => editor.FindToolTab<ElementPropertyTabViewModel>()?.ScenePanel.Value is not null)
         {
             Entry = () => [Strings.Scene, Strings.SceneSettings], PaletteId = "MenuBar.ShowSceneSettings"
         },

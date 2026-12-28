@@ -421,8 +421,8 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Đã liên kết với đầu vào của cảnh "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Để thêm đầu vào, hãy nhấn + và nhấp vào một thuộc tính, hoặc chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Thêm đầu vào bằng cách nhấp vào thuộc tính cần liên kết. Bạn cũng có thể chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Chọn một phần tử và nhấp vào các thuộc tính để tạo thành đầu vào. Nhấn Esc để hoàn tất.</value>
@@ -513,9 +513,6 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Phần tử đã chọn không kết xuất gì (0 × 0 px) nên không thể lưu thành ảnh.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Đã hủy áp dụng vì cài đặt cảnh trở nên không hợp lệ trong khi tạm dừng phát.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Không thể xác thực ở đây; script chưa được kiểm tra.</value>

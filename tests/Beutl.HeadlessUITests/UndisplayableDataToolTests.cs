@@ -14,7 +14,6 @@ using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.TransitionTab.ViewModels;
@@ -337,7 +336,7 @@ public sealed class UndisplayableDataToolTests
         try
         {
             tool.Locate(tool.Rows.Value.Single(row => row.Entry.TargetObject == scene));
-            Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.Not.Null);
+            Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.ScenePanel.Value, Is.Not.Null);
             var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
             (TimeRange Range, int Layer)? scroll = null;
             using var subscription = timeline.ScrollTo.Subscribe(value => scroll = value);

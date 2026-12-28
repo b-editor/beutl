@@ -5,7 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.Editor.Components.SceneSettingsTab;
+using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Extensibility;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -87,12 +87,12 @@ public class FloatingToolWindowTextTests
                 main.Show();
                 Assert.That(
                     editor.DockHost.OpenToolTabFromExtension(
-                        SceneSettingsTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
+                        PreviewSettingsTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
                     Is.True);
                 HeadlessTestHelpers.Render(2);
                 BeutlToolDockable tool = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value)
                     .OfType<BeutlToolDockable>()
-                    .Single(dockable => dockable.ToolContext.Extension == SceneSettingsTabExtension.Instance);
+                    .Single(dockable => dockable.ToolContext.Extension == PreviewSettingsTabExtension.Instance);
                 Text docked = Text.Of(ViewOf(main, tool));
                 HeadlessCapture.SaveIfRequested(main, nameof(FloatingToolWindowTextTests), name + "-docked");
 

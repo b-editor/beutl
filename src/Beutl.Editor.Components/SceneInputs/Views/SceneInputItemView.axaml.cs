@@ -13,11 +13,11 @@ using Beutl.Controls.Behaviors;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using FluentIcons.Avalonia.Fluent;
 using Icon = FluentIcons.Common.Icon;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.Views;
+namespace Beutl.Editor.Components.SceneInputs.Views;
 
 internal sealed partial class SceneInputItemView : UserControl
 {
@@ -145,7 +145,7 @@ internal sealed partial class SceneInputItemView : UserControl
     {
         protected override void OnMoveDraggedItem(ItemsControl? itemsControl, int oldIndex, int newIndex)
         {
-            if (itemsControl?.DataContext is SceneSettingsTabViewModel { Inputs: { } inputs })
+            if (itemsControl?.DataContext is SceneInputListViewModel inputs)
                 inputs.Move(oldIndex, newIndex);
         }
     }

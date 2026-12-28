@@ -38,7 +38,7 @@ These are fixed:
 
 Decide on a few vertical lines first. Put the start of every text, the end of every value, and the middle of every icon and color swatch on one of them. The fills are faint, so the eye follows texts and icons, and a miss of 2 px already shows.
 
-Panels with fields, such as the property panel and the scene settings, use these lines:
+Panels with fields, such as the property panel, use these lines:
 
 | From the left edge of a field | px |
 | --- | --- |
@@ -137,6 +137,11 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+
+## The property panel
+
+- While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
+- What is typed or chosen applies at once and is one step of the history. There is no button to apply it, and an input that is not possible goes back to the value before.
 
 ## The timeline
 

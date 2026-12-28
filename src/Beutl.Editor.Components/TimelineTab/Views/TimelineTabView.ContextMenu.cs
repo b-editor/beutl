@@ -164,7 +164,7 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel is { } viewModel)
         {
-            SceneSettingsTabHelper.Show(viewModel.EditorContext);
+            ScenePanelHelper.Show(viewModel.EditorContext);
         }
     }
 

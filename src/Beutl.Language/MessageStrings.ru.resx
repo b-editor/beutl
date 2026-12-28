@@ -421,8 +421,8 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Связано с входом сцены «{0}»</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Чтобы добавить вход, нажмите + и щёлкните свойство или выберите «Связать с входом сцены» в меню свойства.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Добавьте вход, щёлкнув свойство, которое нужно с ним связать. Можно также выбрать «Связать с входом сцены» в меню свойства.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Выберите элемент и щёлкните свойства, которые должны стать входами. Esc завершает выбор.</value>
@@ -513,9 +513,6 @@
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Выбранный элемент ничего не рендерит (0 × 0 px), поэтому его нельзя сохранить как изображение.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Применение отменено, так как настройки сцены стали недопустимыми во время паузы воспроизведения.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Проверка здесь недоступна; скрипт не проверялся.</value>
