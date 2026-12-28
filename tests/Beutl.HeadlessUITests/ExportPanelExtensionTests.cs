@@ -1,10 +1,12 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Headless.NUnit;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
+using Beutl.Media.Encoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -202,6 +204,96 @@ public sealed class ExportPanelExtensionTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Details_bind_the_extension_control_to_the_current_editor()
+    {
+        var extension = new TextEditor();
+        TestShell.Extensions.AddExtensions(PackageId, [extension]);
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("extension-editor");
+        harness.Panel.Draft.Value.SelectedEncoder.Value = new TextEncoder();
+        var settings = (TextEncoder.TextSettings)harness.Video;
+        harness.Panel.ShowDetails();
+        using PanelWindow window = new(harness.Panel);
+        ExportEditorHost host = window.Editors.Single(item => item.Editor is TextEditor.Context { Value: "first" });
+        IPropertyEditorContext second = window.Editors.Single(item => item.Editor is TextEditor.Context { Value: "second" }).Editor!;
+        IPropertyEditorContext first = host.Editor!;
+
+        var box = (TextBox)host.Child!;
+        Assert.That(box.Text, Is.EqualTo(settings.First.Value));
+        box.SetCurrentValue(TextBox.TextProperty, "edited");
+        Assert.That(settings.First.Value, Is.EqualTo("edited"));
+
+        host.Editor = second;
+        var replacement = (TextBox)host.Child!;
+        Assert.That(replacement.Text, Is.EqualTo(settings.Second.Value));
+        replacement.SetCurrentValue(TextBox.TextProperty, "changed");
+        Assert.That((settings.First.Value, settings.Second.Value), Is.EqualTo(("edited", "changed")));
+
+        extension.LocalContext = new object();
+        host.Editor = first;
+        Assert.That(host.Child!.DataContext, Is.SameAs(extension.LocalContext));
+        host.Editor = null;
+        Assert.That(host.Child, Is.Null);
+    }
+
+    private sealed class TextEncoder : ControllableEncodingExtension
+    {
+        public override IEnumerable<string> SupportExtensions() => [".mp4"];
+
+        public override EncodingController CreateController(string file) => new Controller(file);
+
+        public sealed class TextSettings : VideoEncoderSettings
+        {
+            public TextSettings() => ScanProperties<TextSettings>();
+
+            public IProperty<string> First { get; } = Property.CreateValue("first");
+
+            public IProperty<string> Second { get; } = Property.CreateValue("second");
+        }
+
+        private sealed class Controller(string file) : EncodingController(file)
+        {
+            public override VideoEncoderSettings VideoSettings { get; } = new TextSettings();
+
+            public override AudioEncoderSettings AudioSettings { get; } = new();
+
+            public override ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token) => ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class TextEditor : PropertyEditorExtension
+    {
+        public object? LocalContext { get; set; }
+
+        protected internal override void RegisterEditors(PropertyEditorRegistry registry)
+            => registry.Register<string, Context>(property => new Context(this, property), _ =>
+            {
+                if (LocalContext is not null) return new Border { DataContext = LocalContext };
+                var box = new TextBox();
+                box.Bind(TextBox.TextProperty, new Binding(nameof(Context.Value)) { Mode = BindingMode.TwoWay });
+                return box;
+            }, new PropertyEditorOptions { Match = property => property.ImplementedType == typeof(TextEncoder.TextSettings) });
+
+        public sealed class Context(TextEditor extension, IPropertyAdapter<string> property) : IPropertyEditorContext
+        {
+            public PropertyEditorExtension Extension => extension;
+
+            public string? Value
+            {
+                get => property.GetValue();
+                set => property.SetValue(value);
+            }
+
+            public void Accept(IPropertyEditorContextVisitor visitor) => visitor.Visit(this);
+
+            public void ReadFromJson(JsonObject json) { }
+
+            public void WriteToJson(JsonObject json) { }
+
+            public void Dispose() { }
+        }
+    }
+
     private static async Task SelectAsync(ExportPanelHarness harness, OutputExtension extension)
     {
         harness.Panel.ShowExport();
@@ -222,6 +314,9 @@ public sealed class ExportPanelExtensionTests
             _window.Show();
             HeadlessTestHelpers.Render();
         }
+
+        public IEnumerable<ExportEditorHost> Editors
+            => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(_view).OfType<ExportEditorHost>();
 
         public Control? ExtensionControl
             => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(_view).OfType<ExportExtensionHost>().Single().Child;
