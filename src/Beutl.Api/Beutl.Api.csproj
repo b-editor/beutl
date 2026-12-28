@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\index.html" />
+    <EmbeddedResource Include="Resources\logo.svg" />
     <!-- Beutl's libraries, which CoreLibraries resolves to the host and never downloads (build/BeutlLibraries.proj). -->
     <EmbeddedResource Include="$(IntermediateOutputPath)BeutlLibraries.txt" LogicalName="BeutlLibraries.txt" />
     <_BeutlLibraryInput Include="$(RootDirectory)src/*/*.csproj;$(RootDirectory)build/BeutlLibraries.proj;$(RootDirectory)Directory.Build.targets" />

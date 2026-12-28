@@ -263,6 +263,21 @@ Vous pourrez continuer à modifier à la fin.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>La connexion n'est plus valide. Veuillez vous reconnecter.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Connexion réussie</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Connexion annulée</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Échec de la connexion</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Fermez cet onglet et revenez à Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Revenez à Beutl et connectez-vous à nouveau.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Aucun fichier sélectionné</value>
   </data>
