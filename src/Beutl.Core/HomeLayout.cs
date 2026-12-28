@@ -146,7 +146,8 @@ internal static class HomeLayout
             if (JsonNode.Parse(json)?["entries"] is JsonArray entries)
                 return entries.Select(entry => entry?.GetValue<string>()).OfType<string>().ToFrozenSet(StringComparer.Ordinal);
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        // A JsonObject reads its properties on first use, which throws ArgumentException for a repeated key.
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
         }
 
