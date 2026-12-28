@@ -337,22 +337,24 @@ public sealed partial class RemoteDesktopHost
             {
                 if (_run is null || _tookForPhone.Contains(computer) || _asking.Contains(computer) || _telling.ContainsKey(computer))
                     continue;
-                _telling[computer] = Task.Run(() => TellUnlinkedAsync(computer));
+                CancellationToken stopping = _run.Token;
+                _telling[computer] = Task.Run(() => TellUnlinkedAsync(computer, stopping), CancellationToken.None);
             }
         }
     }
 
-    private async Task TellUnlinkedAsync(RemotePublicKey computer)
+    private async Task TellUnlinkedAsync(RemotePublicKey computer, CancellationToken stopping)
     {
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         try
         {
-            using var timeout = new CancellationTokenSource(_options.PeerTimeout);
+            ending.CancelAfter(_options.PeerTimeout);
             // Told, and then asked: a session can end for other reasons than the end of the link, and the computer may
             // have failed to save it. Only one that is not linked any more stops offering what linked computers use.
             for (int i = 0; i < 2; i++)
             {
                 await using RemoteClient client = CreateClient(computer);
-                RemoteSession session = (await client.ConnectAsync(OpenTransport(computer), timeout.Token).ConfigureAwait(false)).Session;
+                RemoteSession session = (await client.ConnectAsync(OpenTransport(computer), ending.Token).ConfigureAwait(false)).Session;
                 // The user may have linked the two again meanwhile.
                 if (!_store.UnlinkedComputers.Contains(computer.Value)) return;
                 if (!session.Supports(RemoteComputerMethods.Capability))
@@ -360,7 +362,10 @@ public sealed partial class RemoteDesktopHost
                     _store.ForgetUnlinked(computer.Value);
                     return;
                 }
-                try { await session.RequestAsync(RemoteComputerMethods.Unlink, null, timeout.Token).ConfigureAwait(false); }
+                // The session outlives its connection, but nobody resumes this one.
+                session.Disconnected += (_, _) => ending.Cancel();
+                if (!session.IsConnected) ending.Cancel();
+                try { await session.RequestAsync(RemoteComputerMethods.Unlink, null, ending.Token).ConfigureAwait(false); }
                 catch (RemoteSessionClosedException)
                 {
                     // It ends the session together with the link.
@@ -372,6 +377,10 @@ public sealed partial class RemoteDesktopHost
             // It runs a Beutl from before there were links, and would ask its user each time.
             lock (_gate) _tookForPhone.Add(computer);
         }
+        catch (OperationCanceledException) when (ending.IsCancellationRequested)
+        {
+            // This computer has left the relay, or the connection dropped.
+        }
         catch (Exception ex)
         {
             // Tried again when the computers on the relay next change. That goes for a refusal too: it is not
@@ -382,6 +391,10 @@ public sealed partial class RemoteDesktopHost
         {
             lock (_gate) _telling.Remove(computer);
         }
+        if (!ending.IsCancellationRequested) return;
+        // Both may be back already, and a computer is passed over while it is being told.
+        await Task.Delay(_options.MinRetryDelay, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        TellUnlinkedComputers();
     }
 
     internal bool IsTelling { get { lock (_gate) return _telling.Count > 0; } }

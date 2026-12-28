@@ -62,6 +62,7 @@ public sealed class RemoteClient : IAsyncDisposable
         }
         RemoteLink? link = null;
         bool attached = false;
+        bool dropped = false;
         RemoteSession? previous = null;
         try
         {
@@ -118,8 +119,16 @@ public sealed class RemoteClient : IAsyncDisposable
                 throw;
             }
             Session = session;
+            // The session outlives its transport, but nobody resumes it before it has been initialized.
+            EventHandler onDropped = (_, _) =>
+            {
+                dropped = true;
+                timeout.Cancel();
+            };
+            session.Disconnected += onDropped;
             try
             {
+                if (!session.IsConnected) onDropped(session, EventArgs.Empty);
                 await session.InitializeClientAsync(new RemoteInitializeParams(_options.ProtocolVersion, _options.MinProtocolVersion,
                     _options.Capabilities, _options.Info), timeout.Token).ConfigureAwait(false);
             }
@@ -128,13 +137,14 @@ public sealed class RemoteClient : IAsyncDisposable
                 await session.CloseAsync("initialize failed").ConfigureAwait(false);
                 throw;
             }
+            finally { session.Disconnected -= onDropped; }
             return new RemoteConnection(session, Resumed: false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Once attached, the session owns the link and has closed or will close it.
             if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
-            throw new RemoteProtocolException("The handshake timed out.");
+            throw new RemoteProtocolException(dropped ? "The transport closed during the handshake." : "The handshake timed out.");
         }
         catch
         {

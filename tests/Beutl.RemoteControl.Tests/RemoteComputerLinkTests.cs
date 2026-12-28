@@ -735,6 +735,29 @@ public sealed class RemoteComputerLinkTests
         await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
     }
 
+    [Test]
+    public async Task ToldToAComputerThatIsCutOffIsRepeatedAndHoldsUpNothing()
+    {
+        // Longer than the test takes, so nothing here comes from the end of that time.
+        Computer laptop = await StartAsync("MacBook Air", peerTimeout: TimeSpan.FromHours(1));
+        await using var studio = new StandIn(_relay, RemoteTrust.Trusted) { Answers = false };
+        await studio.ConnectAsync();
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+        laptop.Store.Link(studio.Device);
+        await laptop.Host.UnlinkAsync(studio.Key);
+        await WaitUntilAsync(() => studio.Calls == 1);
+
+        // First one computer connects to the relay anew, then the other.
+        await laptop.Host.SetControlAllowedAsync(true);
+        await WaitUntilAsync(() => studio.Calls == 2);
+        await studio.DisconnectAsync();
+        await studio.ConnectAsync();
+        await WaitUntilAsync(() => studio.Calls == 3);
+
+        await laptop.Host.DisposeAsync().AsTask().WaitAsync(s_timeout);
+        Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { studio.Key.Value }));
+    }
+
     // Another computer whose answers are in the test's hands, such as one that refuses.
     private sealed class StandIn : IAsyncDisposable
     {
@@ -743,6 +766,7 @@ public sealed class RemoteComputerLinkTests
         private readonly RemoteHost _host;
         private RemoteRelayClient? _client;
         private int _refused;
+        private int _calls;
 
         public StandIn(FakeRelay relay, RemoteTrust trust)
         {
@@ -757,12 +781,14 @@ public sealed class RemoteComputerLinkTests
                 },
                 Info = new RemotePeerInfo("Beutl", "test"),
                 Capabilities = [RemoteComputerMethods.Capability],
-                SessionInitialized = session => session.RequestHandler = (_, method, _, _) =>
+                SessionInitialized = session => session.RequestHandler = async (_, method, _, cancellationToken) =>
                 {
+                    Interlocked.Increment(ref _calls);
+                    Called.TrySetResult(method);
+                    if (!Answers) await Task.Delay(Timeout.Infinite, cancellationToken);
                     // It is not linked from here on.
                     Trust = RemoteTrust.LinkOnly;
-                    Called.TrySetResult(method);
-                    return Task.FromResult<JsonElement?>(null);
+                    return null;
                 },
                 LinkRequestHandler = (_, _, _, _) => Task.FromResult<JsonElement?>(null),
             });
@@ -775,6 +801,10 @@ public sealed class RemoteComputerLinkTests
         public RemoteTrust Trust { get; set; }
 
         public int Refused => Volatile.Read(ref _refused);
+
+        public bool Answers { get; init; } = true;
+
+        public int Calls => Volatile.Read(ref _calls);
 
         // The first method that was called.
         public TaskCompletionSource<string> Called { get; } = RemotePair.NewSource<string>();
