@@ -46,7 +46,7 @@ public sealed class RemoteComputerContentTests
     }
 
     private async Task<Computer> StartAsync(string name, bool canDial = true, TimeSpan? listenTimeout = null, bool takesContents = true,
-        Action<RemoteSession>? sessionInitialized = null)
+        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null)
     {
         Computer computer = null!;
         var store = new RemoteDeviceStore(Path.Combine(_directory, name));
@@ -79,6 +79,7 @@ public sealed class RemoteComputerContentTests
                 MinRetryDelay = TimeSpan.FromMilliseconds(20),
                 MaxRetryDelay = TimeSpan.FromMilliseconds(100),
                 PeerTimeout = TestLimits.Hang,
+                HandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(10),
             }),
         };
         _computers.Add(computer);
@@ -324,6 +325,26 @@ public sealed class RemoteComputerContentTests
         goOn.Set();
 
         Assert.That((await asking.WaitAsync(TestLimits.Hang)).Missing, Is.EqualTo(new long?[] { 1000 }));
+    }
+
+    // The relay sees its old socket close only when the new one is there. So this computer does not see it leave, and
+    // connects to nobody first.
+    [Test]
+    public async Task ItGoesOnAfterARestartThatTheRelayMissed()
+    {
+        Computer laptop = await StartAsync("MacBook Air", handshakeTimeout: TimeSpan.FromSeconds(1)), studio = await StartAsync("Studio PC");
+        await LinkAsync(laptop, studio);
+        RemoteContentFile video = CreateFile("video.mp4", 1000);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+        RemoteSession before = connection.Session;
+
+        _relay.MissesClosedSockets = true;
+        await studio.Host.DisposeAsync();
+        await WaitUntilAsync(() => before.IsClosed && _relay.Lost > 0);
+        await StartAsync("Studio PC");
+
+        Assert.That((await connection.CheckAsync([video.Content]).WaitAsync(TestLimits.Hang)).Missing, Is.EqualTo(new long?[] { 1000 }));
+        Assert.That(connection.Session, Is.Not.SameAs(before));
     }
 
     // It is not encrypted, so anyone on the way can have sent it.

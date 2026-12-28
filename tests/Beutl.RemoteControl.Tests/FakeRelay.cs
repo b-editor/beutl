@@ -27,6 +27,9 @@ internal sealed class FakeRelay : IAsyncDisposable
     // the socket close. The other devices do not see it leave then.
     public bool MissesClosedSockets { get; set; }
 
+    // What was sent to a device whose socket had closed.
+    public int Lost;
+
     public async Task<WebSocket> ConnectAsync(string role, RemotePublicKey key, string name, string platform = "iOS",
         string version = "1.0")
     {
@@ -100,9 +103,10 @@ internal sealed class FakeRelay : IAsyncDisposable
                     lock (_gate) target = _devices.Find(d => d.Fingerprint == to);
                     if (target is not null)
                     {
-                        await target.SendAsync(type == "frame"
+                        if (!await target.SendAsync(type == "frame"
                             ? new { type = "frame", from = device.Fingerprint, connection, frame = envelope["frame"]!.GetValue<string>() }
-                            : (object)new { type = "close", from = device.Fingerprint, connection });
+                            : (object)new { type = "close", from = device.Fingerprint, connection }))
+                            Interlocked.Increment(ref Lost);
                     }
                     else if (type == "frame") await device.SendAsync(new { type = "unreachable", to, connection });
                 }
@@ -167,11 +171,12 @@ internal sealed class FakeRelay : IAsyncDisposable
         string Version)
     {
         // Within a turn of the relay, as a socket takes one message at a time.
-        public async Task SendAsync(object message)
+        public async Task<bool> SendAsync(object message)
         {
-            if (Socket.State != WebSocketState.Open) return;
+            if (Socket.State != WebSocketState.Open) return false;
             try { await Socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, true, default); }
-            catch (Exception) { }
+            catch (Exception) { return false; }
+            return true;
         }
     }
 

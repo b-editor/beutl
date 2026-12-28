@@ -39,6 +39,10 @@ public sealed class RemoteDesktopHostOptions
     // How long a connection to another computer waits for it to come back to the relay before it is given up.
     public TimeSpan PeerTimeout { get; init; } = TimeSpan.FromMinutes(1);
 
+    // How long another computer may take to answer when this one connects to it. The relay does not notice at once that a
+    // computer has gone, and what is sent to it until then is lost.
+    public TimeSpan HandshakeTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     // Where the contents of files from linked computers are kept. Without it this computer takes none.
     public RemoteContentStore? Contents { get; init; }
 

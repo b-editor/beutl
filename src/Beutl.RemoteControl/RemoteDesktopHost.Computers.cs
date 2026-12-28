@@ -470,6 +470,7 @@ public sealed partial class RemoteDesktopHost
             {
                 Info = _options.Info,
                 Capabilities = [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability, .. capabilities ?? []],
+                HandshakeTimeout = _options.HandshakeTimeout,
             });
     }
 
