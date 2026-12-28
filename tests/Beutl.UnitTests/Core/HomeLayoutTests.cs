@@ -58,6 +58,7 @@ public class HomeLayoutTests
     [TestCase("[]")]
     [TestCase("{ \"entries\": 5 }")]
     [TestCase("{ \"entries\": [5] }")]
+    [TestCase("{ \"entries\": [], \"entries\": [] }")]
     public void A_damaged_record_still_says_that_the_home_has_the_layout(string content)
     {
         HomeLayout.WriteMarker(_home, HomeLayout.Entries);
