@@ -5,6 +5,7 @@ using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.PreviewSettingsTab.Views;
@@ -160,6 +161,86 @@ public sealed class AutoHiddenToolTabTests
         Host.Factory.HidePreviewingDockables(root);
         SwitchTo(tab);
         Check("Switcher", true);
+    }
+
+    [AvaloniaTest]
+    public void New_tool_survives_dismissing_the_preview(
+        [Values(DockAnchor.Left, DockAnchor.Right, DockAnchor.Bottom)] DockAnchor anchor,
+        [Values] bool empty,
+        [Values("Selection", "PreviewSettings", "ExplicitTarget", "Switcher")] string trigger)
+    {
+        _fixture.Select(_fixture.Near);
+        var properties = _fixture.PropertyTabs.Single();
+        properties.IsPinned.Value = true;
+        var tab = Host.FindDockable(properties)!;
+        var owner = _fixture.DockOf(anchor);
+        var right = _fixture.DockOf(DockAnchor.Right);
+        if (owner != right)
+            Host.Factory.MoveDockable(right, owner, tab, null);
+        if (empty)
+        {
+            foreach (var other in owner.VisibleDockables!.OfType<BeutlToolDockable>().Where(t => t != tab).ToArray())
+                Host.CloseToolTab(other.ToolContext);
+        }
+        else if (owner.VisibleDockables!.Count == 1)
+        {
+            var timeline = Host.FindDockable(_fixture.Timeline)!;
+            Host.Factory.MoveDockable(_fixture.DockOf(DockAnchor.Bottom), owner, timeline, null);
+        }
+
+        Host.Factory.PinDockable(tab);
+        Assert.That(owner.VisibleDockables!.Count == 0, Is.EqualTo(empty));
+        Assert.That(Host.OpenToolTab(properties), Is.True);
+        var root = Host.Layout.Value;
+        var preview = root.PinnedDock;
+        Assert.That(preview?.ActiveDockable, Is.SameAs(tab));
+        Assert.That(root.FocusedDockable, Is.SameAs(tab));
+        var before = Host.Factory.EnumerateTools().ToArray();
+
+        switch (trigger)
+        {
+            case "Selection":
+                _fixture.Select(_fixture.Far);
+                break;
+            case "PreviewSettings":
+                _fixture.Editor.Player.OpenPreviewSettings.Execute();
+                break;
+            case "ExplicitTarget":
+                Assert.That(Host.OpenToolTab(new PreviewSettingsTabViewModel(_fixture.Editor), preview), Is.True);
+                break;
+            case "Switcher":
+                var switcher = TestShell.MainViewModel.TabSwitcher;
+                Assert.That(switcher.Begin(TabSwitcherGroup.NewTools, 1, KeyModifiers.None), Is.True);
+                int index = switcher.NewTools.ToList().FindIndex(item => item.Extension == HistoryTabExtension.Instance);
+                Assert.That(index, Is.GreaterThanOrEqualTo(0));
+                switcher.Select(TabSwitcherGroup.NewTools, index);
+                Assert.That(switcher.Commit(), Is.Not.Null);
+                break;
+        }
+
+        var added = Host.Factory.EnumerateTools().Except(before).SingleOrDefault();
+        Assert.That(added, Is.Not.Null);
+        Assert.That(added!.Owner, Is.Not.SameAs(preview));
+        Host.Factory.HidePreviewingDockables(root);
+        Assert.That(added.Owner, Is.SameAs(owner));
+        Assert.That(owner.VisibleDockables, Does.Contain(added));
+        Assert.That(Host.Factory.EnumerateTools(), Does.Contain(added));
+    }
+
+    [AvaloniaTest]
+    public void Reload_does_not_reserve_a_place_in_the_preview()
+    {
+        var properties = _fixture.PropertyTabs.Single();
+        var tab = Host.FindDockable(properties)!;
+        var owner = tab.Owner;
+        Host.Factory.PinDockable(tab);
+        Assert.That(Host.OpenToolTab(properties), Is.True);
+        var held = Host.HoldToolTabs(type => type == properties.Extension.GetType());
+        Assert.That(held.Single().Dock, Is.SameAs(owner));
+        Assert.That(held.Single().Place, Is.Null);
+        Assert.That(Host.RestoreToolTabs(held), Is.Empty);
+        Host.Factory.HidePreviewingDockables(Host.Layout.Value);
+        Assert.That(Host.FindDockable(_fixture.PropertyTabs.Single())!.Owner, Is.SameAs(owner));
     }
 
     private static void SwitchTo(BeutlToolDockable tab)

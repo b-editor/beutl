@@ -477,6 +477,17 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         return DockAnchor.None;
     }
 
+    // Dock temporarily reparents an auto-hidden tool to the preview while it slides out.
+    // New tabs belong in its original dock, provided that dock is still in the layout.
+    internal IToolDock? FindToolDock(IDockable? tool)
+    {
+        if (tool is null) return null;
+        if (!IsDockablePinned(tool)) return tool.Owner as IToolDock;
+
+        var dock = (tool.OriginalOwner ?? tool.Owner) as IToolDock;
+        return dock != null && _rootDock != null && Traverse(_rootDock).Contains(dock) ? dock : null;
+    }
+
     /// <summary>
     /// Finds a dock holding a tab of a tool that opens in <paramref name="anchor"/>'s dock by default:
     /// that dock when it holds one, else the dock of the one used last.
@@ -491,7 +502,7 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
         long latestOrder = -1;
         foreach (BeutlToolDockable tool in EnumerateTools())
         {
-            if (tool.Owner is not IToolDock dock || tool.ToolContext.Extension.DefaultAnchor != anchor) continue;
+            if (tool.ToolContext.Extension.DefaultAnchor != anchor || FindToolDock(tool) is not { } dock) continue;
             if (ReferenceEquals(dock, anchored)) return dock;
 
             long order = GetActivationOrder(tool);
@@ -664,7 +675,8 @@ public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
     {
         _anchorCacheDirty = true;
         NewToolTabDockable? place = null;
-        if (tool.Owner is IDock { VisibleDockables: { } siblings } zone && siblings.IndexOf(tool) is >= 0 and var index)
+        if (!IsDockablePinned(tool) && tool.Owner is IDock { VisibleDockables: { } siblings } zone
+            && siblings.IndexOf(tool) is >= 0 and var index)
         {
             bool wasActive = ReferenceEquals(zone.ActiveDockable, tool);
             place = new NewToolTabDockable(editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig);

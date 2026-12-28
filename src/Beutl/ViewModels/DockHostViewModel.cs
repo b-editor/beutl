@@ -112,8 +112,10 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             // Another tab of a tool already open goes into the same dock, e.g. next to a pinned tab.
             // Next comes a tab of a tool that opens in the same dock by default, which the user may
             // have moved elsewhere. With none to join, it goes to its tool's own dock.
-            target ??= Factory.EnumerateTools()
-                    .FirstOrDefault(t => t.ToolContext.Extension == item.Extension)?.Owner as IToolDock
+            if (target?.Owner is IRootDock root && target == root.PinnedDock)
+                target = Factory.FindToolDock(target.ActiveDockable);
+            target ??= Factory.FindToolDock(Factory.EnumerateTools()
+                    .FirstOrDefault(t => t.ToolContext.Extension == item.Extension))
                 ?? Factory.FindDockOfAnchoredTools(item.Extension.DefaultAnchor)
                 ?? Factory.GetAnchoredDock(item.Extension.DefaultAnchor);
 
@@ -178,7 +180,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
 
             string extensionType = TypeFormat.ToString(tool.ToolContext.Extension.GetType());
             string name = tool.ToolContext.Extension.Name;
-            var dock = tool.Owner as IToolDock;
+            var dock = Factory.FindToolDock(tool);
             string id = tool.Id;
             NewToolTabDockable? place = Factory.ReleaseForReload(tool);
             held.Add(new HeldToolTab(extensionType, name, id, state, place, dock));
