@@ -126,14 +126,34 @@ public partial class GraphModel : EngineObject
         return connection;
     }
 
+    internal GraphNode.SavedGroupPort? FindSavedGroupPort(Connection connection, bool input)
+    {
+        var endpoint = input ? connection.Input.Value : connection.Output.Value;
+        if (endpoint.IsNull || endpoint.Value != null || connection.Id.Value == Guid.Empty) return null;
+
+        GraphNode.SavedGroupPort? saved = null;
+        foreach (GraphNode node in Nodes)
+        {
+            foreach (var candidate in node.SavedGroupPorts)
+            {
+                if (!candidate.Owns(connection, input)) continue;
+                if (saved != null) return null;
+                saved = candidate;
+            }
+        }
+        return saved;
+    }
+
     public void Disconnect(Connection connection)
     {
         var input = FindSavedFallbackPort(connection, input: true);
         var output = FindSavedFallbackPort(connection, input: false);
-        if ((input != null || output != null) && AllConnections.Contains(connection))
+        if (AllConnections.Contains(connection))
         {
             input?.RecordDisconnection(connection);
             output?.RecordDisconnection(connection);
+            if (input == null) FindSavedGroupPort(connection, input: true)?.RecordDisconnection(connection);
+            if (output == null) FindSavedGroupPort(connection, input: false)?.RecordDisconnection(connection);
         }
 
         AllConnections.Remove(connection);

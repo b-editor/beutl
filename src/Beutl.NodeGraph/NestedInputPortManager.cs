@@ -104,11 +104,12 @@ internal sealed class NestedInputPortManager(GraphNode node)
         return added;
     }
 
-    private static void KeepUnresolvedPorts(List<UnresolvedSubtree> unresolved, HashSet<INestedInputPort> remaining)
+    private void KeepUnresolvedPorts(List<UnresolvedSubtree> unresolved, HashSet<INestedInputPort> remaining)
     {
         foreach (INestedInputPort port in remaining.ToArray())
         {
-            if (unresolved.Any(subtree => subtree.Root.Id.Value == port.RootMember.Id
+            if (node.SavedGroupPorts.Any(saved => saved.HasId(port.RootMember.Id))
+                || unresolved.Any(subtree => subtree.Root.Id.Value == port.RootMember.Id
                 && GraphNode.IsPathPrefix(subtree.Path, port.PropertyPath)))
             {
                 // A missing plugin cannot tell us which of its properties still exist. Keep

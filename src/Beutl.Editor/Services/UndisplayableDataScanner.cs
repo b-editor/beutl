@@ -182,6 +182,14 @@ internal static class UndisplayableDataScanner
             }
             else if (visit.Value is CoreObject obj)
             {
+                // A missing type used to make the entire boundary a fallback. Count it once, excluding mirrors.
+                if (obj is GraphNode { UnavailablePorts: { Count: > 0 } ports } && FirstReport(ports))
+                {
+                    JsonObject data = ports[0].Port.Data;
+                    data.TryGetDiscriminator(out string? typeName);
+                    report(visit, new(UndisplayableDataKind.TypeNotFound, typeName, Json: data));
+                }
+
                 JsonObject? members = obj.UnknownMembers;
                 JsonObject? animations = (obj as EngineObject)?.UnknownAnimations;
                 JsonObject? expressions = (obj as EngineObject)?.UnknownExpressions;

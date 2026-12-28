@@ -147,6 +147,14 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
     // Severs every connection of the node, then removes it, without committing.
     internal static void RemoveNodeCore(GraphModel graph, GraphNode node)
     {
+        DisconnectSavedPorts(graph, node.SavedGroupPorts);
+        // Removing a boundary also removes its mirrors from the containing graph.
+        if (node.UnavailablePorts != null && graph.FindHierarchicalParent<GraphNode>() is { } group
+            && group.FindHierarchicalParent<GraphModel>() is { } outer)
+        {
+            DisconnectSavedPorts(outer, node.UnavailablePorts.Select(slot => slot.Mirror).OfType<GraphNode.SavedGroupPort>());
+        }
+
         // Snapshot touching connections first so disconnect calls don't
         // invalidate the iteration.
         Connection[] touching = node is FallbackGraphNode fallback
@@ -165,6 +173,18 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         }
 
         graph.Nodes.Remove(node);
+
+        static void DisconnectSavedPorts(GraphModel owner, IEnumerable<GraphNode.SavedGroupPort> ports)
+        {
+            var saved = ports.ToHashSet();
+            if (saved.Count == 0) return;
+            foreach (var connection in owner.AllConnections.ToArray())
+            {
+                if (owner.FindSavedGroupPort(connection, true) is { } input && saved.Contains(input)
+                    || owner.FindSavedGroupPort(connection, false) is { } output && saved.Contains(output))
+                    owner.Disconnect(connection);
+            }
+        }
     }
 
     public void MoveNodes(IReadOnlyList<(GraphNode Node, double X, double Y)> moves)

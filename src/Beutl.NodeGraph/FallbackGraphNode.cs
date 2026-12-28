@@ -47,7 +47,7 @@ public sealed partial class FallbackGraphNode : GraphNode, IFallback
         }
     }
 
-    private static bool MatchesId(JsonNode? node, Guid id)
+    internal static bool MatchesId(JsonNode? node, Guid id)
         => node is JsonValue value
            && (value.TryGetValue(out Guid savedId)
                || value.TryGetValue<string>(out var text) && Guid.TryParse(text, out savedId))
@@ -63,17 +63,22 @@ public sealed partial class FallbackGraphNode : GraphNode, IFallback
             if (serializedNode[Member] is not JsonArray ports || Index >= ports.Count
                 || ports[Index] is not JsonObject port) return;
 
-            if (IsList && port[nameof(IListPort.Connections)] is JsonArray references)
+            RemoveSavedConnection(port, connectionId, IsList);
+        }
+    }
+
+    internal static void RemoveSavedConnection(JsonObject port, Guid connectionId, bool isList)
+    {
+        if (isList && port[nameof(IListPort.Connections)] is JsonArray references)
+        {
+            for (int i = references.Count - 1; i >= 0; i--)
             {
-                for (int i = references.Count - 1; i >= 0; i--)
-                {
-                    if (MatchesId(references[i], connectionId)) references.RemoveAt(i);
-                }
+                if (MatchesId(references[i], connectionId)) references.RemoveAt(i);
             }
-            else if (!IsList && MatchesId(port[nameof(IInputPort.Connection)], connectionId))
-            {
-                port[nameof(IInputPort.Connection)] = Guid.Empty;
-            }
+        }
+        else if (!isList && MatchesId(port[nameof(IInputPort.Connection)], connectionId))
+        {
+            port[nameof(IInputPort.Connection)] = Guid.Empty;
         }
     }
 

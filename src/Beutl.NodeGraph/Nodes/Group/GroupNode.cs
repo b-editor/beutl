@@ -13,7 +13,7 @@ namespace Beutl.NodeGraph.Nodes.Group;
 
 public partial class GroupNode : GraphNode
 {
-    private List<JsonObject>? _unmatchedItems;
+    private List<SavedGroupPort>? _unmatchedItems;
     private readonly CompositeDisposable _disposables = [];
     private readonly Dictionary<INodeMember, IDisposable> _outputPortSubscriptions = [];
     private readonly Dictionary<INodeMember, IDisposable> _inputPortSubscriptions = [];
@@ -345,6 +345,9 @@ public partial class GroupNode : GraphNode
         }
     }
 
+    internal override IEnumerable<SavedGroupPort> SavedGroupPorts
+        => UnavailableMirrors().Select(pair => pair.Port.Mirror).OfType<SavedGroupPort>().Concat(_unmatchedItems ?? []);
+
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
@@ -354,13 +357,13 @@ public partial class GroupNode : GraphNode
             foreach (var (index, port) in UnavailableMirrors())
             {
                 if (port.Mirror != null)
-                    items.Insert(Math.Min(index, items.Count), port.Mirror.DeepClone());
+                    items.Insert(Math.Min(index, items.Count), port.Mirror.Serialize(this));
             }
 
             if (_unmatchedItems != null)
             {
                 foreach (var item in _unmatchedItems)
-                    items.Add(item.DeepClone());
+                    items.Add(item.Serialize(this));
             }
         }
     }
@@ -385,11 +388,11 @@ public partial class GroupNode : GraphNode
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
             {
                 if (missing.TryGetValue(savedIndex++, out var port))
-                    port.Mirror = (JsonObject)itemJson.DeepClone();
+                    port.Mirror = new SavedGroupPort(itemJson);
                 else if (liveIndex < Items.Count)
                     CoreSerializer.PopulateFromJsonObject(Items[liveIndex++], itemJson);
                 else
-                    (_unmatchedItems ??= []).Add((JsonObject)itemJson.DeepClone());
+                    (_unmatchedItems ??= []).Add(new SavedGroupPort(itemJson));
             }
         }
     }

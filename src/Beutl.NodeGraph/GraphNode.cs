@@ -164,14 +164,50 @@ public abstract partial class GraphNode : EngineObject
                    || IsPathPrefix(nested.PropertyPath, child.PropertyPath));
     }
 
+    internal sealed class SavedGroupPort(JsonObject data)
+    {
+        private Dictionary<Guid, WeakReference<Connection>>? _cuts;
+
+        internal JsonObject Data { get; } = (JsonObject)data.DeepClone();
+
+        internal bool HasId(Guid id) => FallbackGraphNode.MatchesId(Data[nameof(Id)], id);
+
+        internal bool Owns(Connection connection, bool input)
+            => HasId(input ? connection.Input.Value.Id : connection.Output.Value.Id)
+               && (input
+                   ? FallbackGraphNode.MatchesId(Data[nameof(IInputPort.Connection)], connection.Id.Value)
+                   : Data[nameof(IOutputPort.Connections)] is JsonArray references
+                     && references.Any(r => FallbackGraphNode.MatchesId(r, connection.Id.Value)));
+
+        internal void RecordDisconnection(Connection connection)
+            => (_cuts ??= [])[connection.Id.Value] = new(connection);
+
+        // Keep the original intact. Undo reattaches the same connection, and live edits can move this slot.
+        internal JsonObject Serialize(GraphNode owner)
+        {
+            var copy = (JsonObject)Data.DeepClone();
+            if (_cuts == null) return copy;
+            var graph = owner.FindHierarchicalParent<GraphModel>();
+            foreach (var (id, reference) in _cuts)
+            {
+                if (!reference.TryGetTarget(out var connection) || graph?.AllConnections.Contains(connection) != true)
+                    FallbackGraphNode.RemoveSavedConnection(copy, id, copy[nameof(IOutputPort.Connections)] is JsonArray);
+            }
+            return copy;
+        }
+    }
+
     internal sealed class UnavailablePort(int index, JsonObject data)
     {
         public int Index { get; } = index;
-        public JsonObject Data { get; } = data;
-        public JsonObject? Mirror { get; set; }
+        public SavedGroupPort Port { get; } = new(data);
+        public SavedGroupPort? Mirror { get; set; }
     }
 
     internal List<UnavailablePort>? UnavailablePorts { get; private set; }
+
+    internal virtual IEnumerable<SavedGroupPort> SavedGroupPorts
+        => UnavailablePorts?.Select(slot => slot.Port) ?? [];
 
     // Re-adds the ports a node creates at run time from its serialized Items.
     internal void RestoreDynamicPorts<TPort>(ICoreSerializationContext context, bool preserveUnavailable = false)
@@ -188,7 +224,7 @@ public abstract partial class GraphNode : EngineObject
                 if (preserveUnavailable && itemJson.TryGetDiscriminator(out string? _)
                     && itemJson.GetDiscriminator() == null)
                 {
-                    (UnavailablePorts ??= []).Add(new UnavailablePort(index, (JsonObject)itemJson.DeepClone()));
+                    (UnavailablePorts ??= []).Add(new UnavailablePort(index, itemJson));
                     continue;
                 }
 
@@ -410,7 +446,7 @@ public abstract partial class GraphNode : EngineObject
             && json.GetNode(nameof(Items)) is JsonArray items)
         {
             foreach (var port in UnavailablePorts)
-                items.Insert(Math.Min(port.Index, items.Count), port.Data.DeepClone());
+                items.Insert(Math.Min(port.Index, items.Count), port.Port.Serialize(this));
         }
         if (_nestedInputPorts.Count > 0)
             context.SetValue(nameof(NestedInputPorts), _nestedInputPorts);

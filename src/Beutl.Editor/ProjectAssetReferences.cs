@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Operations;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -105,6 +106,7 @@ internal sealed class ProjectAssetReferences
     {
         paths.UnionWith(FileSourceFiles.EnumerateReferencedPaths(value));
         if (value is IFallback { Json: not null } or ModelSource { HasUri: true, MeshCount: 0 }
+            or GraphNode { UnavailablePorts.Count: > 0 }
             || value is CoreObject obj && (obj.SuppressedStorageSource != null || SceneRecovery.HoldsUnresolvedDroppedValue(obj)))
         {
             Incomplete = true;
