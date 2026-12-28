@@ -279,7 +279,8 @@ public sealed class RemoteContentChannelTests
     {
         RemoteContentFile[] sources = [CreateFile("small", 1000, 1), CreateFile("video.mp4", 4_000_000, 2), CreateFile("later", 1000, 3)];
         RemoteContentFile[] targets = [.. sources.Select(Target)];
-        var (_, receiver) = await OpenAsync(sources, wrap: stream => new MeddlingStream(stream) { CutAfter = 2_000_000 });
+        // It is cut where the contents arrive: what this end has not read yet when the other one is cut can be lost.
+        var (_, receiver) = await OpenAsync(sources, wrap: stream => new MeddlingStream(stream) { ReadUntil = 2_000_000 });
         var told = new RecordingTarget();
 
         Assert.That(async () => await receiver.GetAsync(targets, told, default).WaitAsync(TestLimits.Hang), Throws.InstanceOf<RemoteContentConnectionException>());
@@ -289,7 +290,7 @@ public sealed class RemoteContentChannelTests
         Assert.That(told.Ended.Select(ended => ended.Path), Is.EquivalentTo(told.Begun));
         Assert.That(told.Ended.Where(ended => ended.IsHere).Select(ended => ended.Path), Is.EqualTo(new[] { targets[0].Path }));
         long there = new FileInfo(RemotePartialContent.GetPath(targets[1].Path, targets[1].Content)).Length;
-        Assert.That(there, Is.GreaterThan(0));
+        Assert.That(there, Is.EqualTo(7 * RemoteContentStream.MaxPayload));
 
         var first = RemotePair.NewSource<long>();
         var (_, second) = await OpenAsync(sources, (hash, sent) =>
