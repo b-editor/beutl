@@ -39,9 +39,11 @@ internal sealed record LoopCurve(
 
     // The times on the scene's clock, in order, at which a loop of the properties finds a keyframe.
     public static MediaTime[] FindKeyTimes(IEnumerable<IProperty> properties)
+        => FindOwnKeyTimes(properties.SelectMany(FindLoopedTogether).Distinct());
+
+    // Without those of the others in the row.
+    public static MediaTime[] FindOwnKeyTimes(IEnumerable<IProperty> properties)
         => [.. properties
-            .SelectMany(FindLoopedTogether)
-            .Distinct()
             .SelectMany(FindAnimations)
             .SelectMany(animation => animation.KeyFrames.Select(key => AnimationOperations.GetTimeOrigin(animation) + key.KeyTime.Value))
             .Distinct()
@@ -55,7 +57,14 @@ internal sealed record LoopCurve(
         long span = (times[^1] - times[0]).Flicks * ShownCycles;
         MediaTime start = new(Math.Max(available.Start.Flicks, times[0].Flicks - span));
         MediaTime end = new(Math.Min(available.End.Flicks, times[^1].Flicks + span));
-        if (end <= start) return null;
+        if (end <= start)
+        {
+            // The element lies further away. What is nearest to the keyframes is shown of it.
+            bool isAfter = available.Start >= times[^1];
+            start = isAfter ? available.Start : new MediaTime(Math.Max(available.Start.Flicks, available.End.Flicks - span));
+            end = isAfter ? new MediaTime(Math.Min(available.End.Flicks, available.Start.Flicks + span)) : available.End;
+            if (end <= start) return null;
+        }
 
         var range = TimeRange.FromRange(start, end);
         return new LoopCurve(

@@ -13,15 +13,22 @@ namespace Beutl.Editor.Components.GraphEditorTab.ViewModels;
 public sealed partial class GraphEditorViewModel
 {
     private IReadOnlyList<IProperty>? _loopedProperties;
-    private Func<MediaTime, object?>[]? _loopReaders;
+    private readonly Dictionary<IProperty, Func<MediaTime, object?>> _loopReaders = new(ReferenceEqualityComparer.Instance);
     private ReadOnlyReactivePropertySlim<bool>? _loopsBefore;
 
     // The property whose keyframes these are, or those that a row joins, in the order of the channels.
     private IReadOnlyList<IProperty> LoopedProperties => _loopedProperties ??= FindLoopedProperties();
 
+    // What has the expression that repeats the keyframes: for a separated component without one, the value that it is part of.
+    private IReadOnlyList<IProperty> RepeatedProperties
+        => LoopedProperties is [IExpressionProperty { HasExpression: false } component]
+           && ComponentAnimations.GetSeparatedProperty(component) is { } whole
+            ? [whole]
+            : LoopedProperties;
+
     // Whether a loop goes on before the first keyframe, whose value is not held there then.
     internal IReadOnlyReactiveProperty<bool> LoopsBefore => _loopsBefore ??= ObserveLoop()
-        .Select(_ => FindLoopedTimes() is not null && KeyFrameLoop.Find(LoopedProperties[0])?.Side is LoopSide.Before or LoopSide.Both)
+        .Select(_ => FindLoopedTimes() is not null && KeyFrameLoop.Find(RepeatedProperties[0])?.Side is LoopSide.Before or LoopSide.Both)
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(_disposables);
 
@@ -29,26 +36,41 @@ public sealed partial class GraphEditorViewModel
     internal IObservable<Unit> ObserveLoop()
         => LoopedProperties.Count == 0
             ? Observable.ReturnThenNever(Unit.Default)
-            : LoopCurve.Observe(LoopedProperties);
+            : LoopCurve.Observe(
+                [.. LoopedProperties, .. LoopedProperties.Select(ComponentAnimations.GetSeparatedProperty).OfType<IProperty>()]);
 
-    // The keyframe times on the scene's clock while a loop repeats them, or null.
+    // The keyframe times on the scene's clock while a loop repeats them, or null. A loop over more than these keyframes
+    // holds the first and the last of them until it goes on.
     internal MediaTime[]? FindLoopedTimes()
-        => LoopedProperties is [var first, ..] && KeyFrameLoop.Find(first) is not null
-           && LoopCurve.FindKeyTimes(LoopedProperties) is { Length: > 1 } times
+        => RepeatedProperties is [var first, ..] repeated && KeyFrameLoop.Find(first) is not null
+           && LoopCurve.FindKeyTimes(repeated).Length > 1
+           && LoopCurve.FindOwnKeyTimes(LoopedProperties) is { Length: > 0 } times
             ? times
             : null;
 
     // What the loop makes of a channel at a time on the scene's clock, as the channel plots it.
     internal double ReadLoop(GraphEditorViewViewModel channel, MediaTime time)
     {
-        _loopReaders ??= [.. LoopedProperties.Select(LoopCurve.CreateReader)];
-        if (_loopReaders.Length == 1) return channel.ConvertToDouble(_loopReaders[0](time));
+        IReadOnlyList<IProperty> repeated = RepeatedProperties;
+        if (repeated.Count == 1)
+        {
+            object? value = Read(repeated[0], time);
+            return channel.ConvertToDouble(
+                ReferenceEquals(repeated[0], LoopedProperties[0]) ? value : ComponentAnimations.GetComponentValue(LoopedProperties[0], value));
+        }
 
         // Properties that a row joins are its channels.
         int index = Array.IndexOf(Views, channel);
-        return index >= 0 && index < _loopReaders.Length
-            ? Convert.ToDouble(_loopReaders[index](time), CultureInfo.InvariantCulture)
+        return index >= 0 && index < repeated.Count
+            ? Convert.ToDouble(Read(repeated[index], time), CultureInfo.InvariantCulture)
             : double.NaN;
+    }
+
+    private object? Read(IProperty property, MediaTime time)
+    {
+        if (!_loopReaders.TryGetValue(property, out Func<MediaTime, object?>? read))
+            _loopReaders.Add(property, read = LoopCurve.CreateReader(property));
+        return read(time);
     }
 
     private IReadOnlyList<IProperty> FindLoopedProperties()

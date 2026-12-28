@@ -129,7 +129,8 @@ internal sealed class LoopViewModel : IDisposable
         OtherExpression.Value = loop is null && !string.IsNullOrWhiteSpace(expression) ? expression : null;
         if (loop is { } found) Side.Value = found.Side;
         Loop.Value = loop;
-        Curve.Value = LoopCurve.Create(_properties, loop, AvailableRange());
+        // No curve is shown beside another expression, which can take long at each of its many times.
+        Curve.Value = OtherExpression.Value is null ? LoopCurve.Create(_properties, loop, AvailableRange()) : null;
         Playhead.Value = Curve.Value?.Position(_time);
     }
 

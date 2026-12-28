@@ -158,6 +158,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(((LoopViewModel)window.DataContext!).OtherExpression.Value, Is.EqualTo("Value * 2"));
             Assert.That(window.GetVisualDescendants().OfType<LoopGraph>().Single().IsEffectivelyVisible, Is.False);
+            Assert.That(((LoopViewModel)window.DataContext!).Curve.Value, Is.Null, "It would run the expression at each of its times.");
         });
 
         HeadlessTestHelpers.Click(window.FindControl<Button>("replaceButton")!);
@@ -166,6 +167,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(KeyFrameLoop.Find(width), Is.EqualTo(new KeyFrameLoop(LoopMode.Cycle, LoopSide.After)));
             Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_Cycle));
+            Assert.That(((LoopViewModel)window.DataContext!).Curve.Value, Is.Not.Null);
         });
     }
 
@@ -251,6 +253,53 @@ public sealed partial class ElementPanelTests
             Assert.That(graph.FindLoopedTimes(), Is.EqualTo(new[] { 0.4, 0.8 }.Select(MediaTime.FromSeconds)));
             Assert.That(graph.LoopsBefore.Value, Is.True);
             Assert.That(graph.ReadLoop(graph.Views[0], MediaTime.FromSeconds(1.2)), Is.EqualTo(0).Within(0.01));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_graph_editor_shows_the_loop_of_a_value_whose_components_are_separated()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        IExpressionProperty<Point> position = ((DropShadow)((RectShape)panel.Object).FilterEffect.Value!).Position;
+        Animate(position, (0.4, new Point(0, 5)), (0.8, new Point(20, 10)));
+        position.Expression = Expression.Create<Point>(new KeyFrameLoop(LoopMode.PingPong, LoopSide.Both).ToExpression());
+        IReadOnlyList<IProperty> components = ((IComponentAnimation)ComponentAnimations.Separate(position)).Components;
+        using var x = new GraphEditorViewModel(panel.EditorContext, components[0].GetKeyFrameAnimation()!, panel.Element);
+        using var y = new GraphEditorViewModel(panel.EditorContext, components[1].GetKeyFrameAnimation()!, panel.Element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(x.FindLoopedTimes(), Is.EqualTo(new[] { 0.4, 0.8 }.Select(MediaTime.FromSeconds)));
+            Assert.That(x.LoopsBefore.Value, Is.True);
+            Assert.That(x.ReadLoop(x.Views[0], MediaTime.FromSeconds(1.2)), Is.EqualTo(0).Within(0.01));
+            Assert.That(x.ReadLoop(x.Views[0], MediaTime.FromSeconds(1.6)), Is.EqualTo(20).Within(0.01));
+            Assert.That(y.ReadLoop(y.Views[0], MediaTime.FromSeconds(1.2)), Is.EqualTo(5).Within(0.01));
+        });
+
+        position.Expression = null;
+        Assert.That((x.FindLoopedTimes(), x.LoopsBefore.Value), Is.EqualTo(((MediaTime[]?)null, false)));
+    }
+
+    [AvaloniaTest]
+    public async Task An_element_far_from_its_keyframes_shows_the_part_of_it_that_is_next_to_them()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (10, 10), (10.4, 60));
+        var loop = new KeyFrameLoop(LoopMode.PingPong, LoopSide.Both);
+        width.Expression = Expression.Create<float>(loop.ToExpression());
+        LoopCurve before = LoopCurve.Create([width], loop, new Media.TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2)))!;
+        LoopCurve after = LoopCurve.Create([width], loop, new Media.TimeRange(MediaTime.FromSeconds(30), MediaTime.FromSeconds(2)))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That((before.Range.Start.ToSeconds(), before.Range.End.ToSeconds()), Is.EqualTo((0.4, 2.0)).Within(1e-6));
+            Assert.That((after.Range.Start.ToSeconds(), after.Range.End.ToSeconds()), Is.EqualTo((30.0, 31.6)).Within(1e-6));
+            Assert.That((before.First, before.Last, after.First, after.Last), Is.EqualTo((1.0, 1.0, 0.0, 0.0)));
+            foreach (LoopCurve curve in new[] { before, after })
+            {
+                Assert.That(curve.Repeats, Has.Count.GreaterThanOrEqualTo(4));
+                double[] values = curve.Lines.Single().Values;
+                Assert.That((values.Min(), values.Max()), Is.EqualTo((10.0, 60.0)).Within(0.5));
+            }
         });
     }
 
