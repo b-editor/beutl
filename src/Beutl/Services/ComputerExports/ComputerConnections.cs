@@ -49,16 +49,19 @@ internal sealed class ComputerConnections(RemoteDesktopHost host) : IAsyncDispos
 
     private async void Release(Entry entry)
     {
+        int release;
         lock (_gate)
         {
             if (--entry.Uses > 0) return;
+
+            release = ++entry.Releases;
         }
 
         if (!entry.HasEnded) await Task.Delay(s_linger, _stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         lock (_gate)
         {
-            // Somebody needs it again, or has closed it.
-            if (entry.Uses > 0 || entry.IsClosing) return;
+            // Somebody needs it again or has needed it since, or has closed it.
+            if (entry.Uses > 0 || entry.Releases != release || entry.IsClosing) return;
 
             entry.IsClosing = true;
             if (_entries.GetValueOrDefault(entry.Computer) == entry) _entries.Remove(entry.Computer);
@@ -112,6 +115,9 @@ internal sealed class ComputerConnections(RemoteDesktopHost host) : IAsyncDispos
         public Task<RemoteComputerConnection> Connecting => connecting;
 
         public int Uses { get; set; }
+
+        // How often the last one who used it has let go of it.
+        public int Releases { get; set; }
 
         public bool IsClosing { get; set; }
 

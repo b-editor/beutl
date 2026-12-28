@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Net;
+using System.Text.Json;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor;
@@ -107,6 +108,70 @@ public sealed class SentExportsTests
         await export.Completion.WaitAsync(TestLimits.Hang);
 
         Assert.That(studio.Contents.Contains(await ContentHashes.ComputeAsync(Media, CancellationToken.None)), Is.True);
+        Assert.That(File.Exists(Path.Combine(Destination, "song.samples")), Is.True);
+    }
+
+    // As a laptop that is taken along. The two still hear each other then, and only the files do not get through.
+    [AvaloniaTest]
+    public async Task Sending_goes_on_once_the_two_are_in_one_network_again()
+    {
+        var gate = new GatedStream(free: 1_000_000);
+        await using AppWithComputers app = await AppWithComputers.StartAsync(gate.CreateRoute());
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "song.samples", seconds: 60));
+        await gate.Reached.WaitAsync(TestLimits.Hang);
+
+        gate.Cut();
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => export.Progress.Value.Elsewhere is { IsCutOff: true } || export.Completion.IsCompleted, TestLimits.Hang);
+        gate.Open();
+
+        await export.Completion.WaitAsync(TestLimits.Hang);
+        Assert.That(File.Exists(Path.Combine(Destination, "song.samples")), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task What_the_next_start_is_to_receive_waits_for_the_network_too()
+    {
+        var gate = new GatedStream(free: int.MaxValue);
+        await using AppWithComputers app = await AppWithComputers.StartAsync(gate.CreateRoute());
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+        await app.Exports.Start(request).Sent.WaitAsync(TestLimits.Hang);
+        await app.StopServiceAsync();
+        gate.Cut();
+
+        await app.StartServiceAsync();
+        SentExport export = app.Exports.Find(request.Output)!;
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => export.Progress.Value.Elsewhere is { Step: OutputStep.Receiving, IsCutOff: true } || export.Completion.IsCompleted, TestLimits.Hang);
+        gate.Open();
+
+        await export.Completion.WaitAsync(TestLimits.Hang);
+        Assert.That(File.Exists(Path.Combine(Destination, "song.samples")), Is.True);
+    }
+
+    // As on a drive that is full. The next start would not know of it, so Beutl asks before it closes.
+    [AvaloniaTest]
+    public async Task One_that_cannot_be_kept_for_the_next_start_needs_this_Beutl()
+    {
+        var gate = new GatedStream();
+        await using AppWithComputers app = await AppWithComputers.StartAsync(LinkedComputers.CreateRoute(gate.Around));
+        var release = new TaskCompletionSource();
+        var encoder = new FrameEncoder { Release = release.Task };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "song.samples"));
+        await gate.Reached.WaitAsync(TestLimits.Hang);
+        // No file can take the place of a folder.
+        Directory.CreateDirectory(Path.Combine(app.SentDirectory, export.Info.Id.ToString("N"), SentExports.RecordFile));
+        gate.Open();
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => export.Progress.Value.Elsewhere is { Step: OutputStep.Exporting }, TestLimits.Hang);
+        Assert.That(export.GoesOnElsewhere, Is.False);
+        release.SetResult();
+        await export.Completion.WaitAsync(TestLimits.Hang);
         Assert.That(File.Exists(Path.Combine(Destination, "song.samples")), Is.True);
     }
 
@@ -358,18 +423,41 @@ public sealed class SentExportsTests
             new ComputerExportSettings(file, ComputerExportFormats.Describe(encoder, controller), null, null, FrameFitMode.Letterbox, 1, null), FileFormat.Floor);
     }
 
-    // Holds back what is written after the first few kilobytes, which are those of a file.
-    private sealed class GatedStream
+    // Holds back what is written after the first bytes, which are those of a file.
+    private sealed class GatedStream(int free = 40_000)
     {
-        private const int Free = 40_000;
         private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool _isCut;
+
+        public int Free => free;
 
         public Task Reached => _reached.Task;
 
-        public void Open() => _open.TrySetResult();
+        // From then on there is no way through, until it opens.
+        public void Cut()
+        {
+            _isCut = true;
+            _open.TrySetException(new IOException("The network is gone."));
+        }
 
-        public Stream Around(Stream stream) => new Gated(stream, this);
+        public void Open()
+        {
+            _isCut = false;
+            _open.TrySetResult();
+        }
+
+        // short wait: nobody gets through to this computer once it is cut off, and until then it can connect to them itself
+        public RemoteContentRoute CreateRoute() => new()
+        {
+            OnlyAddress = IPAddress.Loopback,
+            DialTimeout = TestLimits.Hang,
+            ListenTimeout = TimeSpan.FromMilliseconds(100),
+            Wrap = Around,
+        };
+
+        public Stream Around(Stream stream)
+            => _isCut ? throw new IOException("There is no network.") : _open.Task.IsCompleted ? stream : new Gated(stream, this);
 
         private sealed class Gated(Stream stream, GatedStream gate) : Stream
         {
@@ -388,7 +476,7 @@ public sealed class SentExportsTests
             public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
             {
                 _written += buffer.Length;
-                if (_written > Free)
+                if (_written > gate.Free)
                 {
                     gate._reached.TrySetResult();
                     await gate._open.Task.WaitAsync(cancellationToken);

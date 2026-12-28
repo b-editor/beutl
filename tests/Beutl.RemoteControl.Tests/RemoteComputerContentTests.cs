@@ -233,6 +233,7 @@ public sealed class RemoteComputerContentTests
 
         Assert.That(studio.Contents.GetMissing(video.Content), Is.EqualTo(1000));
         Assert.That(connection.Session.IsClosed, Is.False, "the rest still works over the relay");
+        Assert.That(studio.Host.HasDirectConnections, Is.False);
     }
 
     [Test]
@@ -261,6 +262,7 @@ public sealed class RemoteComputerContentTests
         {
             await connection.SendAsync([CreateFile("video.mp4", 1000)]).WaitAsync(TestLimits.Hang);
             Assert.That((studio.Host.HasDirectConnections, laptop.Host.HasDirectConnections), Is.EqualTo((true, false)));
+            await WaitUntilAsync(() => told.Count == 1);
         }
 
         Assert.That(await TestLimits.UntilAsync(() => !studio.Host.HasDirectConnections && told.Count == 2), Is.True);

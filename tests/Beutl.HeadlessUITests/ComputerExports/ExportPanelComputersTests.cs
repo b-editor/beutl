@@ -18,6 +18,7 @@ using Beutl.Services.ComputerExports;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
+using Beutl.ViewModels.Tools;
 using Beutl.Views;
 
 namespace Beutl.HeadlessUITests.ComputerExports;
@@ -79,7 +80,9 @@ public sealed class ExportPanelComputersTests
             TestAppBuilder.HeadlessOptions.OverlayPopups = overlays;
         }
 
-        MenuItem[] Items() => [.. window.GetVisualDescendants().OfType<MenuItem>().Where(item => item.IsEffectivelyVisible)];
+        // Without those of the menu bar, which is in the window on Windows and Linux.
+        MenuItem[] Items() => [.. window.GetVisualDescendants().OfType<MenuFlyoutPresenter>()
+            .SelectMany(menu => menu.GetVisualDescendants().OfType<MenuItem>()).Where(item => item.IsEffectivelyVisible)];
     }
 
     [AvaloniaTest]
@@ -287,12 +290,14 @@ public sealed class ExportPanelComputersTests
 
             await stage.SelectAsync(StudioName);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That((stage.Panel.CanExport.Value, stage.Has(ExportStrings.NeedsFFmpeg)), Is.EqualTo((true, false)), string.Join(" / ", stage.Harness.Notices));
-                Assert.That(((FFmpegVideoEncoderSettings)stage.Harness.Video).Codec.Value.Name, Is.EqualTo("prores_ks"));
-                Assert.That(((FFmpegAudioEncoderSettings)stage.Harness.Audio).Codec.Value.Name, Is.EqualTo("pcm_s16le"));
-            }
+            Assert.That((stage.Panel.CanExport.Value, stage.Has(ExportStrings.NeedsFFmpeg)), Is.EqualTo((true, false)), string.Join(" / ", stage.Harness.Notices));
+
+            // What the other computer is asked for comes from the entry of the queue, which is a copy of the panel's settings.
+            stage.Panel.AddToQueue();
+            HeadlessTestHelpers.Settle();
+            var entry = (OutputViewModel)stage.Panel.ActiveJobs.Single().Item.Context;
+            RemoteComputerExportFormat format = ComputerExportFormats.Describe(entry.SelectedEncoder.Value!, entry.Controller.Value!);
+            Assert.That((format.Video?.Codec, format.Audio?.Codec), Is.EqualTo(("ProRes 422", "PCM")));
         }
         finally
         {
@@ -507,6 +512,24 @@ public sealed class ExportPanelComputersTests
         await stage.Harness.WaitUntilIdleAsync();
         Assert.That((stage.Panel.PastJobs.Single().IsCompleted.Value, stage.StudioEncoder.Encoded.Count), Is.EqualTo((true, 1)));
         Assert.That(System.IO.File.Exists(stage.Harness.PathOf(File)), Is.True);
+    }
+
+    // The queue that closes has saved its entries by then.
+    [AvaloniaTest]
+    public async Task One_that_ends_while_its_project_closes_is_told_to_the_next_queue()
+    {
+        await using var stage = await Stage.StartAsync("computers-close-end");
+        TaskCompletionSource release = await stage.StartExportAsync();
+        SentExport export = stage.App.Exports.Find(stage.Panel.ActiveJobs.Single().Item.Elsewhere!.Id)!;
+        release.SetResult();
+        // Without giving the queue a chance to hear of it.
+        Assert.That(SpinWait.SpinUntil(() => export.Completion.IsCompleted, TestLimits.Hang), Is.True);
+        stage.Panel.Dispose();
+
+        await TestReset.ResetShellAsync();
+        await stage.ReopenProjectAsync();
+        await stage.UntilAsync(() => stage.Panel.PastJobs.Count == 1);
+        Assert.That(stage.Panel.PastJobs.Single().IsCompleted.Value, Is.True);
     }
 
     [AvaloniaTest]

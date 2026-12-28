@@ -57,6 +57,9 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
 
     internal bool IsClosed { get { lock (_arriving) return _closed; } }
 
+    // Completes once it is closed.
+    internal Task Closed => _run;
+
     internal long? LinkSpeed => _stream.LinkSpeed;
 
     // Gets the contents into their files, and returns those that the other computer does not have, or that are something

@@ -218,8 +218,10 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             }
 
             CaptureCleanupFailure(executionCancellation.Dispose, ref failures);
-            if (elsewhere?.HasLeft != true)
-                Result = DescribeRun(Stopwatch.GetElapsedTime(started), canceled, failures?[0]) with { Computer = elsewhere?.ComputerName };
+            // Nothing has come yet of one that goes on without its editor.
+            Result = elsewhere?.HasLeft == true
+                ? null
+                : DescribeRun(Stopwatch.GetElapsedTime(started), canceled, failures?[0]) with { Computer = elsewhere?.ComputerName };
 
             lock (_outputOperationSync)
             {

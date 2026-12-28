@@ -61,6 +61,8 @@ internal sealed class SentExport : IRunningOutput
     private bool _wasTakenUp;
     // The other computer may have been asked for it, so it has to be told when nobody wants it any more.
     private bool _isThere;
+    // Files have been on their way directly, so the two computers can reach each other.
+    private bool _hasHadRoute;
 
     // request is null for one that an earlier run of Beutl had sent.
     public SentExport(SentExports owner, string folder, Record record, RemotePublicKey computer, SentExportRequest? request)
@@ -191,17 +193,20 @@ internal sealed class SentExport : IRunningOutput
         Save();
     }
 
-    private void Save()
+    // False when the next start will not know of it.
+    private bool Save()
     {
         try
         {
             Directory.CreateDirectory(_folder);
             JsonHelper.WriteAtomically(
                 Path.Combine(_folder, SentExports.RecordFile), writer => JsonSerializer.Serialize(writer, Info, RemoteJson.Options), journal: false);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not keep an export on another computer for the next start.");
+            return false;
         }
     }
 
@@ -242,8 +247,7 @@ internal sealed class SentExport : IRunningOutput
             }
         }
 
-        Save();
-        _sent.TrySetResult();
+        if (Save()) _sent.TrySetResult();
         foreach (string file in (ReadOnlySpan<string>)[ComputerExportPackage.ProjectPath, ComputerExportPackage.JobPath])
             Delete(Path.Combine(_folder, file));
         Show(OutputStep.Waiting, null);
@@ -347,9 +351,18 @@ internal sealed class SentExport : IRunningOutput
         }
 
         string first = staged?.Commit([.. here.Select(file => file.Path)], _token)[0] ?? Info.Destination;
-        await RemoveThereAsync(connection).ConfigureAwait(false);
+        try
+        {
+            await RemoveThereAsync(connection).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is RemoteComputerException or RemoteRpcException or OperationCanceledException)
+        {
+            // The other computer deletes it itself after a day.
+            _logger.LogInformation(ex, "An export on another computer could not be removed there.");
+        }
+
         return (first, here.Sum(file => file.Content.Size));
-    }, waitsForRoute: true);
+    });
 
     private StagedOutputFile Stage()
     {
@@ -370,20 +383,8 @@ internal sealed class SentExport : IRunningOutput
         return [.. files.Zip(names, (file, name) => new RemoteContentFile(file.Content, Path.Combine(folder, name)))];
     }
 
-    private async Task RemoveThereAsync(RemoteComputerConnection connection)
-    {
-        try
-        {
-            await connection.RequestAsync(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Remove,
-                new RemoteComputerExportParams(Info.Id), _owner.Closing).ConfigureAwait(false);
-            _isThere = false;
-        }
-        catch (Exception ex) when (ex is RemoteComputerException or RemoteRpcException or OperationCanceledException)
-        {
-            // The other computer deletes it itself after a day.
-            _logger.LogInformation(ex, "An export on another computer could not be removed there.");
-        }
-    }
+    private Task RemoveThereAsync(RemoteComputerConnection connection) => connection.RequestAsync(
+        RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Remove, new RemoteComputerExportParams(Info.Id), _owner.Closing);
 
     // For one that nobody wants any more. The other computer can be away, and is told once it is back.
     public async Task RemoveAsync()
@@ -399,7 +400,8 @@ internal sealed class SentExport : IRunningOutput
                     await RemoveThereAsync(lease.Connection).ConfigureAwait(false);
                     break;
                 }
-                catch (RemoteComputerException ex) when (ex.Error != RemoteComputerError.Offline)
+                // It has answered, or there is no link any more, and asking again changes nothing.
+                catch (Exception ex) when (ex is RemoteRpcException or RemoteComputerException { Error: not RemoteComputerError.Offline })
                 {
                     break;
                 }
@@ -429,9 +431,9 @@ internal sealed class SentExport : IRunningOutput
 
     // ---- the connection
 
-    // Does something over a connection with the other computer, and does it again on the next one when that computer goes away.
-    // waitsForRoute: also when the two do not reach each other directly, as in different networks.
-    private async Task<T> UseAsync<T>(Func<RemoteComputerConnection, Task<T>> use, bool waitsForRoute = false)
+    // Does something over a connection with the other computer, and does it again on the next one when that computer goes away. Also
+    // when the two do not reach each other directly any more, as when one of them is in another network for a while.
+    private async Task<T> UseAsync<T>(Func<RemoteComputerConnection, Task<T>> use)
     {
         for (int failures = 1; ; failures++)
         {
@@ -442,7 +444,7 @@ internal sealed class SentExport : IRunningOutput
                 return await use(lease.Connection).ConfigureAwait(false);
             }
             catch (RemoteComputerException ex) when (
-                ex.Error == RemoteComputerError.Offline || (waitsForRoute && ex.Error == RemoteComputerError.NoDirectConnection))
+                ex.Error == RemoteComputerError.Offline || (ex.Error == RemoteComputerError.NoDirectConnection && (_isThere || _hasHadRoute)))
             {
                 _logger.LogInformation(ex, "Another computer that exports is away.");
             }
@@ -518,6 +520,7 @@ internal sealed class SentExport : IRunningOutput
             {
                 if (_begun == 0) _begun = Stopwatch.GetTimestamp();
                 (Done, Total) = (value.Done, value.Total);
+                if (Done > 0) export._hasHadRoute = true;
                 if (value.Done == value.Total || _shownAt == 0 || Stopwatch.GetElapsedTime(_shownAt) >= OutputProgressTracker.PublishInterval) Show();
             }
         }

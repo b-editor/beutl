@@ -18,7 +18,7 @@ public sealed partial class RemoteDesktopHost
 
     // Whether linked computers have a direct connection to this one, on which they send and get files. Theirs would break off if this
     // computer went to sleep.
-    public bool HasDirectConnections { get { lock (_gate) return _connections.Count > 0; } }
+    public bool HasDirectConnections { get { lock (_gate) return _connections.Values.Any(connection => connection.IsOpen); } }
 
     // Raised on any thread.
     public event EventHandler? DirectConnectionsChanged;
@@ -104,7 +104,7 @@ public sealed partial class RemoteDesktopHost
             _connections.Remove(session, out previous);
             _connections[session] = connection;
         }
-        DirectConnectionsChanged?.Invoke(this, EventArgs.Empty);
+        _ = TellAsync(connection);
         if (previous is null) session.Closed += (_, _) => _ = DisconnectAsync(session);
         else await previous.DisposeAsync().ConfigureAwait(false);
         if (session.IsClosed) await DisconnectAsync(session).ConfigureAwait(false);
@@ -122,7 +122,15 @@ public sealed partial class RemoteDesktopHost
         {
             if (_connections.GetValueOrDefault(session) == connection) _connections.Remove(session);
         }
+    }
 
+    // Tells when the connection is there and when it has ended, or nothing when the two computers do not reach each other.
+    private async Task TellAsync(DirectConnection connection)
+    {
+        await ((Task)connection.Channel).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (connection.Channel is not { IsCompletedSuccessfully: true, Result: { } channel }) return;
+        DirectConnectionsChanged?.Invoke(this, EventArgs.Empty);
+        await channel.Closed.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         DirectConnectionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -171,6 +179,8 @@ public sealed partial class RemoteDesktopHost
 
         // Null when the two computers do not reach each other this way.
         public Task<RemoteContentChannel?> Channel { get; private set; } = Task.FromResult<RemoteContentChannel?>(null);
+
+        public bool IsOpen => Channel is { IsCompletedSuccessfully: true, Result.IsClosed: false };
 
         public void Open(Func<CancellationToken, Task<RemoteContentChannel?>> open) => Channel = Task.Run(() => open(_stop.Token));
 

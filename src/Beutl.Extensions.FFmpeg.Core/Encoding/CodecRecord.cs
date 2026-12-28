@@ -12,6 +12,15 @@ public class CodecRecord(string name, string longName) : IEquatable<CodecRecord?
 
     public string LongName => longName;
 
+    // The codec of that name, or the default one when FFmpeg does not have it. Without FFmpeg nothing is known of any codec. The name
+    // stays then, for another computer that exports and for when FFmpeg is there.
+    public static CodecRecord Find(IEnumerable<object> choices, string name)
+    {
+        CodecRecord[] codecs = [.. choices.OfType<CodecRecord>()];
+        return codecs.FirstOrDefault(codec => codec.Name == name)
+               ?? (codecs.All(Default.Equals) ? new CodecRecord(name, name) : Default);
+    }
+
     public override bool Equals(object? obj)
     {
         return obj is CodecRecord codec && Equals(codec);

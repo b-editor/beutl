@@ -35,6 +35,12 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
             if (!_running.Contains(item) && !_waiting.Contains(item)) _waiting.Add(item);
         }
 
+        StartComputers();
+    }
+
+    // Has every computer that something waits for go to work.
+    private void StartComputers()
+    {
         foreach (string computer in _waiting.Select(ComputerOf).Distinct().ToArray())
         {
             if (_computers.Add(computer)) _ = RunAsync(computer);
@@ -63,14 +69,15 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
         else if (_running.Contains(item)) item.Cancel();
     }
 
-    // Gives the turn of an output that waits to another one.
+    // Gives the turn of an output that waits to another one, which can be for another computer.
     internal void Replace(OutputProfileItem item, OutputProfileItem other)
     {
         int index = _waiting.IndexOf(item);
-        if (index < 0 || _waiting.Contains(other)) return;
+        if (index < 0 || _waiting.Contains(other) || _running.Contains(other)) return;
 
         _waiting[index] = other;
         Complete(item, null, stopped: true);
+        if (!_stopsAfterCurrent) StartComputers();
     }
 
     internal void StopAll()

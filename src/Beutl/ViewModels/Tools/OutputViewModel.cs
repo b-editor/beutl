@@ -297,8 +297,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             export = exports.Find(Id) ?? exports.Start(await CreateRequestAsync(computer, cancellationToken));
             _ = FollowSentAsync(export.Sent, _sent);
             using IDisposable progress = export.Progress.ObserveOnUIDispatcher().Subscribe(_progress.Follow);
-            // Its editor closes, and the export goes on without it.
-            if (await Task.WhenAny(export.Completion, _left.Task).WaitAsync(cancellationToken) == _left.Task) return;
+            await Task.WhenAny(export.Completion, _left.Task).WaitAsync(cancellationToken);
+            // Its editor closes, and the export goes on without it. The next editor hears what comes of it, also when it has just ended.
+            if (_left.Task.IsCompleted) return;
 
             try
             {

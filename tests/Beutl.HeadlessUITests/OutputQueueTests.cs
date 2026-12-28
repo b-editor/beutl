@@ -443,6 +443,36 @@ public sealed class OutputQueueTests
         Assert.That(items.Select(item => item.Result?.Computer), Is.EqualTo(new[] { "studio", "studio", null, null, "living" }));
     }
 
+    // As when an output that waits is set to another computer.
+    [AvaloniaTest]
+    public async Task One_that_takes_the_place_of_another_starts_when_its_computer_is_free()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-replace-computer");
+        FakeOutputContext[] contexts =
+            [new("a") { Computer = "studio" }, new("b") { Computer = "studio" }, new("c") { Computer = "living" }, new("d") { Computer = "studio" }, new("e")];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+        queue.Add([items[0], items[1]]);
+        try
+        {
+            queue.Replace(items[1], items[2]);
+            Assert.That(queue.Running, Is.EqualTo(new[] { items[0], items[2] }));
+
+            queue.Add([items[3]]);
+            queue.Replace(items[3], items[2]);
+            Assert.That(queue.Waiting, Is.EqualTo(new[] { items[3] }), "One that runs is not exported again.");
+
+            queue.StopAfterCurrent();
+            queue.Replace(items[3], items[4]);
+            Assert.That(queue.Waiting, Is.EqualTo(new[] { items[4] }), "Nothing starts after the ones that run.");
+        }
+        finally
+        {
+            await EndAsync(queue, contexts);
+        }
+    }
+
     [AvaloniaTest]
     public async Task An_output_of_another_computer_holds_the_workspace_until_everything_was_sent()
     {
@@ -492,6 +522,8 @@ public sealed class OutputQueueTests
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-leave");
         FakeOutputContext[] contexts = [new("a") { Computer = "studio" }, new("b")];
         OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        // From an earlier run.
+        items[0].Result = new OutputResult(OutputEnd.Failed, DateTimeOffset.Now, TimeSpan.Zero);
         OutputQueue queue = CreateQueue();
         var ended = new List<OutputProfileItem>();
         queue.Ended += ended.Add;

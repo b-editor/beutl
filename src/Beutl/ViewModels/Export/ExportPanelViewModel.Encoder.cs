@@ -191,10 +191,10 @@ internal sealed partial class ExportPanelViewModel
         if (Purpose.Value == ExportPurpose.Editing)
         {
             bool keepsAlpha = Option(BackgroundChoice) == 1;
-            Give(video.Codec, Find(VideoCodecChoicesProvider.GetChoices(), "prores_ks"));
+            Give(video.Codec, CodecRecord.Find(VideoCodecChoicesProvider.GetChoices(), "prores_ks"));
             Give(video.Format, keepsAlpha ? FFPixelFormat.YUVA444P10LE : FFPixelFormat.None);
             GiveOptions(("profile", keepsAlpha ? "4" : "2"), ("vendor", "apl0"));
-            Give(audio.Codec, Find(AudioCodecChoicesProvider.GetChoices(), "pcm_s16le"));
+            Give(audio.Codec, CodecRecord.Find(AudioCodecChoicesProvider.GetChoices(), "pcm_s16le"));
             Give(audio.Format, FFmpegAudioEncoderSettings.AudioFormat.S16);
         }
         else if (Draft.Value.Controller.Value is { IsVideoEnabled: false })
@@ -218,14 +218,6 @@ internal sealed partial class ExportPanelViewModel
             CoreList<AdditionalOption> list = [.. options.Select(option => new AdditionalOption(option.Name, option.Value))];
             bool isNew = !_given.ContainsKey(KeyOf(video.Options)) || ToText(list) != ToText(video.Options.Value);
             if (isNew && !IsOwn(video.Codec)) Give(video.Options, list);
-        }
-
-        // Without FFmpeg here there is no codec to choose from, and the computer that exports has them.
-        static CodecRecord Find(IEnumerable<object> choices, string name)
-        {
-            CodecRecord[] codecs = [.. choices.OfType<CodecRecord>().Where(codec => !codec.Equals(CodecRecord.Default))];
-            return codecs.FirstOrDefault(codec => codec.Name == name)
-                   ?? (codecs.Length == 0 ? new CodecRecord(name, name) : CodecRecord.Default);
         }
     }
 }

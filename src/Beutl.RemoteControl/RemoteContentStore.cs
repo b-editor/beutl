@@ -189,8 +189,16 @@ internal sealed class RemotePartialContent : IAsyncDisposable
         bool matches = Missing == 0 && Convert.ToHexStringLower(_hash.GetHashAndReset()) == _content.Sha256;
         string partial = _file.Name;
         await DisposeAsync().ConfigureAwait(false);
-        if (matches) File.Move(partial, _path, overwrite: true);
-        else File.Delete(partial);
+        if (matches)
+        {
+            // Who may read a file does not change with its contents.
+            if (!OperatingSystem.IsWindows() && File.Exists(_path)) File.SetUnixFileMode(partial, File.GetUnixFileMode(_path));
+            File.Move(partial, _path, overwrite: true);
+        }
+        else
+        {
+            File.Delete(partial);
+        }
         return matches;
     }
 
