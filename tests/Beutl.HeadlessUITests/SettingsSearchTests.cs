@@ -198,6 +198,10 @@ public sealed class SettingsSearchTests
         Assert.That(host.Titles, Does.Contain(Strings.BrowserSearchEngine));
         host.Type("deutsch");
         Assert.That(host.Titles, Does.Contain(SettingsStrings.Language));
+        host.Type(OperatingSystem.IsMacOS() ? "⌘+enter" : "ctrl+enter");
+        Assert.That(host.Titles, Does.Contain(SettingsStrings.AiAgents_RuntimeComposerSendKey));
+        host.Type(Strings.ProxyPresetEighth);
+        Assert.That(host.Titles, Does.Contain(SettingsStrings.ProxyDefaultPreset));
     }
 
     [AvaloniaTest]

@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 
 namespace Beutl.ViewModels.SettingsPages;
 
@@ -151,7 +152,10 @@ internal static class SettingsSearchIndex
                 new(Strings.PreviewGuide_Opacity),
                 new(Strings.PreviewGuide_GridColumns),
                 new(Strings.PreviewGuide_GridRows),
-                new(Strings.PreviewGuide_AspectRatios, Strings.PreviewGuide_AspectRatios_Tip)),
+                new(Strings.PreviewGuide_AspectRatios, Strings.PreviewGuide_AspectRatios_Tip)
+                {
+                    Choices = [.. PreviewGuideAspectRatioPreset.All.Select(preset => preset.ToString()!)],
+                }),
         ]),
         new(typeof(PerformanceSettingsPageViewModel),
         [
@@ -178,7 +182,10 @@ internal static class SettingsSearchIndex
             .. Section(SettingsStrings.ProxyMedia,
                 new(SettingsStrings.ProxyStoreRootPath, SettingsStrings.ProxyStoreRootPath_Description) { ThisEnvironmentOnly = true },
                 new(SettingsStrings.ProxyStoreMaxTotalGiB, SettingsStrings.ProxyStoreMaxTotalGiB_Description),
-                new(SettingsStrings.ProxyDefaultPreset, SettingsStrings.ProxyDefaultPreset_Description)),
+                new(SettingsStrings.ProxyDefaultPreset, SettingsStrings.ProxyDefaultPreset_Description)
+                {
+                    Choices = [Strings.ProxyPresetHalf, Strings.ProxyPresetQuarter, Strings.ProxyPresetEighth],
+                }),
         ]),
         new(typeof(VersionControlSettingsPageViewModel),
         [
@@ -229,7 +236,16 @@ internal static class SettingsSearchIndex
                 new(AgentStrings.Model),
                 new(AgentStrings.PermissionMode) { Choices = [.. AgentPermissionChoiceItem.CreateAll().Select(choice => choice.Label)] }),
             .. Section(SettingsStrings.AiAgents_Messages,
-                new(SettingsStrings.AiAgents_RuntimeComposerSendKey) { Choices = [SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter] },
+                new(SettingsStrings.AiAgents_RuntimeComposerSendKey)
+                {
+                    Choices =
+                    [
+                        SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter,
+                        OperatingSystem.IsMacOS()
+                            ? SettingsStrings.AiAgents_RuntimeComposerSendKeyCommandEnter
+                            : SettingsStrings.AiAgents_RuntimeComposerSendKeyCtrlEnter,
+                    ],
+                },
                 new(AgentStrings.ActiveRunSendAction) { Choices = [AgentStrings.QueueMessage, AgentStrings.SteerNow] },
                 new(SettingsStrings.AiAgents_SuggestNextMessage, SettingsStrings.AiAgents_SuggestNextMessage_Description),
                 new(SettingsStrings.AiAgents_EnableNotifications, SettingsStrings.AiAgents_EnableNotifications_Description),
