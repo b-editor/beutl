@@ -250,6 +250,35 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
+    public async Task A_list_that_was_asked_for_before_a_new_name_does_not_undo_it()
+    {
+        Stage stage = await OpenAsync();
+        AddOfflineComputer("Living room PC", linkedTo: stage);
+        await stage.Section.RetryAsync();
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanRename.Value: true }]);
+        OtherComputerViewModel row = stage.Section.Computers.Single();
+
+        // The server has read the names, and its answer is on the way while the name is saved.
+        var gate = new TaskCompletionSource();
+        _list.AnswerGate = gate.Task;
+        Task loading = stage.Section.RetryAsync();
+        await stage.SettleAsync(() => _list.Waiting == 1);
+        row.BeginRename();
+        row.EditingName.Value = "Living room";
+        await row.CommitRenameAsync();
+        _list.AnswerGate = Task.CompletedTask;
+        gate.SetResult();
+        var names = new List<string>();
+        using (row.Name.Subscribe(names.Add))
+        {
+            await loading.WaitAsync(TestLimits.Hang);
+            HeadlessTestHelpers.Render(3);
+        }
+
+        Assert.That(names, Is.EqualTo(new[] { "Living room" }));
+    }
+
+    [AvaloniaTest]
     public async Task This_computer_gets_a_name_when_its_box_is_left()
     {
         Stage stage = await OpenAsync();
@@ -648,8 +677,15 @@ public sealed class OtherComputersSectionTests
 
         public bool Fails { get; set; }
 
-        // What the list waits for before it is answered.
+        // What the list waits for before it is read, and before what was read is sent.
         public Task Gate { get; set; } = Task.CompletedTask;
+
+        public Task AnswerGate { get; set; } = Task.CompletedTask;
+
+        // How many answers wait for AnswerGate.
+        public int Waiting { get { lock (_gate) return _waiting; } }
+
+        private int _waiting;
 
         public string[] Names
         {
@@ -688,10 +724,20 @@ public sealed class OtherComputersSectionTests
             string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             if (request.Method == HttpMethod.Get) await Gate.WaitAsync(cancellationToken);
             if (Fails) return AccountTestSupport.JsonResponse(HttpStatusCode.ServiceUnavailable, "{}");
+            if (request.Method == HttpMethod.Get)
+            {
+                string list;
+                Task answer = AnswerGate;
+                lock (_gate)
+                {
+                    list = JsonSerializer.Serialize(new { devices = _devices });
+                    if (!answer.IsCompleted) _waiting++;
+                }
+                await answer.WaitAsync(cancellationToken);
+                return AccountTestSupport.JsonResponse(HttpStatusCode.OK, list);
+            }
             lock (_gate)
             {
-                if (request.Method == HttpMethod.Get)
-                    return AccountTestSupport.JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(new { devices = _devices }));
                 JsonObject? device = _devices.Find(device => $"{path}/{device["fingerprint"]!.GetValue<string>()}" == requested);
                 if (device is null) return AccountTestSupport.JsonResponse(HttpStatusCode.NotFound, "{}");
                 if (request.Method == HttpMethod.Delete)

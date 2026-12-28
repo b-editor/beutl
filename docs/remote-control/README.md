@@ -134,8 +134,9 @@ asking anyone, though, and A cannot tell that from a real answer. A therefore sh
 made, which says to end the link again if the user did not allow it on B.
 
 Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
-the other computer, or does so as soon as that one is online. Only an answer inside an encrypted session counts: a
-`reject` is not encrypted, so a computer that gets one keeps the task and tells the other one later.
+the other computer, or does so as soon as that one is online. The task is done once an encrypted session with the
+other computer does not offer `computers` any more. A `reject` is not encrypted and says nothing about that, and a
+session can end for other reasons, so after either the other computer is told again later.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.
@@ -670,8 +671,8 @@ playhead is not part of it; `playback/changed` carries the phone's own.
 - **Asking:** the host answers `computers/link` once its user has, however long that takes, or at once when the two are
   linked already. `-32020` says that the user refused; the client may ask again. `$/cancelRequest` takes the question
   back, and so does the end of the session. A second question of the same computer takes the place of the first.
-- **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client. The client takes
-  the end of its session for the answer.
+- **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client, this one
+  included. The client connects once more to see that the host does not offer `computers` any longer.
 
 ## Changing the protocol
 

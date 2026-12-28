@@ -271,19 +271,25 @@ public sealed partial class RemoteDesktopHost
         try
         {
             using var timeout = new CancellationTokenSource(_options.PeerTimeout);
-            await using RemoteClient client = CreateClient(computer);
-            RemoteSession session = (await client.ConnectAsync(OpenTransport(computer), timeout.Token).ConfigureAwait(false)).Session;
-            // The user may have linked the two again meanwhile.
-            if (!_store.UnlinkedComputers.Contains(computer.Value)) return;
-            if (session.Supports(RemoteComputerMethods.Capability))
+            // Told, and then asked: a session can end for other reasons than the end of the link, and the computer may
+            // have failed to save it. Only one that is not linked any more stops offering what linked computers use.
+            for (int i = 0; i < 2; i++)
             {
+                await using RemoteClient client = CreateClient(computer);
+                RemoteSession session = (await client.ConnectAsync(OpenTransport(computer), timeout.Token).ConfigureAwait(false)).Session;
+                // The user may have linked the two again meanwhile.
+                if (!_store.UnlinkedComputers.Contains(computer.Value)) return;
+                if (!session.Supports(RemoteComputerMethods.Capability))
+                {
+                    _store.ForgetUnlinked(computer.Value);
+                    return;
+                }
                 try { await session.RequestAsync(RemoteComputerMethods.Unlink, null, timeout.Token).ConfigureAwait(false); }
                 catch (RemoteSessionClosedException)
                 {
-                    // It ended the session together with the link.
+                    // It ends the session together with the link.
                 }
             }
-            _store.ForgetUnlinked(computer.Value);
         }
         catch (RemoteRejectedException ex) when (ex.Reason == RemoteRejectReason.ApprovalRequired)
         {

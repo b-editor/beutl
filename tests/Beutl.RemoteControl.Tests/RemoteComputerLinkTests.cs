@@ -442,6 +442,29 @@ public sealed class RemoteComputerLinkTests
         await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
     }
 
+    [Test]
+    public async Task AComputerThatCannotSaveTheEndOfTheLinkIsToldAgain()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
+        var (laptop, studio) = await StartLinkedAsync();
+        string folder = Path.Combine(_directory, "Studio PC");
+        UnixFileMode mode = File.GetUnixFileMode(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            await laptop.Host.UnlinkAsync(studio.Key);
+            await WaitUntilAsync(() => !laptop.Host.IsTelling);
+
+            Assert.That(new RemoteDeviceStore(folder).IsLinked(laptop.Key), Is.True, "it will count on the link when it starts again");
+            Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { studio.Key.Value }));
+        }
+        finally { File.SetUnixFileMode(folder, mode); }
+
+        await studio.Host.DisposeAsync();
+        Computer restarted = await StartAsync("Studio PC");
+        await WaitUntilAsync(() => restarted.Store.Computers.Count == 0 && laptop.Store.UnlinkedComputers.Count == 0);
+    }
+
     [TestCase(RemoteTrust.ControlOff, false)] // a computer that is just stopping refuses everyone
     [TestCase(RemoteTrust.ApprovalRequired, true)] // a Beutl from before there were links asks its user about a phone
     public async Task ARefusalDoesNotCountAsTold(RemoteTrust refusal, bool isAskedOnce)
@@ -513,16 +536,19 @@ public sealed class RemoteComputerLinkTests
             {
                 Trust = _ =>
                 {
-                    if (Trust != RemoteTrust.Trusted) Interlocked.Increment(ref _refused);
+                    if (Trust is not (RemoteTrust.Trusted or RemoteTrust.LinkOnly)) Interlocked.Increment(ref _refused);
                     return Trust;
                 },
                 Info = new RemotePeerInfo("Beutl", "test"),
                 Capabilities = [RemoteComputerMethods.Capability],
                 SessionInitialized = session => session.RequestHandler = (_, method, _, _) =>
                 {
+                    // It is not linked from here on.
+                    Trust = RemoteTrust.LinkOnly;
                     Called.TrySetResult(method);
                     return Task.FromResult<JsonElement?>(null);
                 },
+                LinkRequestHandler = (_, _, _, _) => Task.FromResult<JsonElement?>(null),
             });
         }
 

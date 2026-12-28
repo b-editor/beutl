@@ -56,6 +56,8 @@ internal sealed class RemoteComputers : IDisposable
     private Task _loading = Task.CompletedTask;
     private bool _isLoading;
     private bool _loadAgain;
+    // Counts the names and removals that were saved, so that a list from before one does not undo it here.
+    private int _changes;
     private bool _disposed;
 
     public RemoteComputers(BeutlApiApplication api, RemoteDesktopHost host, RemoteDeviceStore store,
@@ -172,9 +174,11 @@ internal sealed class RemoteComputers : IDisposable
         while (true)
         {
             string? account;
+            int changes;
             lock (_gate)
             {
                 account = _account;
+                changes = _changes;
                 _loadAgain = false;
             }
             IReadOnlyList<RemoteDeviceResponse>? devices = null;
@@ -191,7 +195,8 @@ internal sealed class RemoteComputers : IDisposable
             lock (_gate)
             {
                 // The list of an account that has signed out meanwhile is not this one's.
-                if (account == _account && account is not null)
+                if (changes != _changes) _loadAgain = true;
+                else if (account == _account && account is not null)
                 {
                     _loadFailed = devices is null;
                     _published = devices ?? _published;
@@ -339,6 +344,7 @@ internal sealed class RemoteComputers : IDisposable
             var apply = await change(_stop.Token).ConfigureAwait(false);
             lock (_gate)
             {
+                _changes++;
                 if (account == _account && _published is not null) _published = apply(_published);
             }
             Changed?.Invoke(this, EventArgs.Empty);
