@@ -8,6 +8,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Controls.NativeContextMenu;
 using Beutl.Graphics.Shapes;
 using Beutl.Testing.Headless;
@@ -234,6 +235,52 @@ public class NativeContextMenuEntryTests
         var presenter = new ItemsControl { Items = { new MenuItem { Header = "Item" } } };
 
         Assert.That(ContextMenuEntry.TryRead(presenter), Is.Null);
+    }
+
+    // The native menu has other heights than the unseen Avalonia menu, whose items may already be turned around.
+    [AvaloniaTest]
+    public void A_menu_around_a_row_of_icons_is_laid_out_for_the_heights_of_a_native_menu()
+    {
+        var icon = new MenuIconRowItem { Text = "Icon", Description = "What it does", IconSource = new FAPathIconSource(), IsEnabled = false };
+        var flyout = new IconRowMenuFlyout
+        {
+            Items =
+            {
+                new MenuIconRow { Items = { icon } }, new FAMenuFlyoutSeparator(),
+                new FAMenuFlyoutItem { Text = "A1" }, new FAMenuFlyoutItem { Text = "A2" }, new FAMenuFlyoutSeparator(),
+                new FAMenuFlyoutItem { Text = "B1" }
+            }
+        };
+        var metrics = new NativeMenuMetrics(Edge: 5, Item: 24, Separator: 11, IconRow: 31);
+
+        WithOpenFlyout(flyout, entries =>
+        {
+            IconRowEntries around = IconRowEntries.TryRead(entries!)!;
+            (IReadOnlyList<ContextMenuEntry> below, double noneAbove) = around.Arrange(new PointerRoom(0, 135), metrics);
+            (IReadOnlyList<ContextMenuEntry> above, double allAbove) = IconRowEntries.TryRead(below)!.Arrange(new PointerRoom(135, 134), metrics);
+            (IReadOnlyList<ContextMenuEntry> both, double someAbove) = IconRowEntries.TryRead(above)!.Arrange(new PointerRoom(100, 100), metrics);
+
+            using var assertions = Assert.EnterMultipleScope();
+            Assert.That(Texts(below), Is.EqualTo(new[] { "row", "-", "A1", "A2", "-", "B1" }));
+            Assert.That(noneAbove, Is.Zero);
+            Assert.That(Texts(above), Is.EqualTo(new[] { "B1", "-", "A1", "A2", "-", "row" }));
+            Assert.That(allAbove, Is.EqualTo(135));
+            Assert.That(Texts(both), Is.EqualTo(new[] { "A1", "A2", "-", "row", "-", "B1" }));
+            Assert.That(someAbove, Is.EqualTo(95));
+
+            ContextMenuEntry entry = around.Row.Children.Single();
+            Assert.That(entry.Title, Is.EqualTo("Icon"));
+            Assert.That(entry.ToolTip, Is.EqualTo("What it does"));
+            Assert.That(entry.Icon, Is.SameAs(icon.IconSource));
+            Assert.That(entry.IsEnabled, Is.False);
+        });
+
+        static IEnumerable<string?> Texts(IEnumerable<ContextMenuEntry> entries) => entries.Select(entry => entry.Kind switch
+        {
+            ContextMenuEntryKind.IconRow => "row",
+            ContextMenuEntryKind.Separator => "-",
+            _ => entry.Title
+        });
     }
 
     [AvaloniaTest]

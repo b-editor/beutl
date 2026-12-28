@@ -17,7 +17,8 @@ internal enum ContextMenuEntryKind
 {
     Item,
     SubMenu,
-    Separator
+    Separator,
+    IconRow
 }
 
 // One menu item as a native menu sees it. Its values are read from the item on demand, so that a binding
@@ -77,6 +78,11 @@ internal sealed class ContextMenuEntry
         _ => null
     };
 
+    // Only an icon without its name beside it needs one.
+    public string? ToolTip => Source is MenuIconRowItem ? Avalonia.Controls.ToolTip.GetTip(Source) as string : null;
+
+    public static ContextMenuEntry CreateSeparator() => new(new Separator(), ContextMenuEntryKind.Separator, []);
+
     public static bool IsTracked(AvaloniaProperty property) =>
         property == Visual.IsVisibleProperty
         || property == InputElement.IsEffectivelyEnabledProperty
@@ -117,7 +123,7 @@ internal sealed class ContextMenuEntry
         }
 
         if (entries.Count > 0 && flyout.SecondaryCommands.Count > 0)
-            entries.Add(new ContextMenuEntry(new Separator(), ContextMenuEntryKind.Separator, []));
+            entries.Add(CreateSeparator());
 
         foreach (IFACommandBarElement command in flyout.SecondaryCommands)
         {
@@ -169,6 +175,10 @@ internal sealed class ContextMenuEntry
 
             case FAMenuFlyoutSubItem subItem:
                 return TryReadSubMenu(subItem);
+
+            case MenuIconRow row:
+                return new ContextMenuEntry(row, ContextMenuEntryKind.IconRow,
+                    [.. row.Items.Select(item => new ContextMenuEntry(item, ContextMenuEntryKind.Item, []))]);
 
             case FAMenuFlyoutItem:
                 return new ContextMenuEntry(control, ContextMenuEntryKind.Item, []);

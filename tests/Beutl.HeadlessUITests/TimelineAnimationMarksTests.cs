@@ -244,7 +244,7 @@ public class TimelineAnimationMarksTests
         var widthAdapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape);
         var opacityAdapter = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)fill.Opacity, fill);
 
-        (FAMenuFlyoutItem ShowAll, FAToggleMenuFlyoutItem[] Toggles) Open()
+        (FAMenuFlyoutItem? ShowAll, FAToggleMenuFlyoutItem[] Toggles) Open()
         {
             var flyout = (FAMenuFlyout)view.FindControl<Border>("border")!.ContextFlyout!;
             flyout.Hide();
@@ -252,7 +252,8 @@ public class TimelineAnimationMarksTests
             HeadlessTestHelpers.Render(3);
             var menu = view.FindControl<FAMenuFlyoutSubItem>("animationMenu")!;
             Assert.That(menu.Items.OfType<FAMenuFlyoutSubItem>(), Is.Empty);
-            return (menu.Items.OfType<FAMenuFlyoutItem>().First(), menu.Items.OfType<FAToggleMenuFlyoutItem>().ToArray());
+            return (menu.Items.OfType<FAMenuFlyoutItem>().SingleOrDefault(item => item.Text == Strings.ShowAllAnimations),
+                menu.Items.OfType<FAToggleMenuFlyoutItem>().ToArray());
         }
 
         void Click(FAMenuFlyoutItem item)
@@ -261,17 +262,15 @@ public class TimelineAnimationMarksTests
             HeadlessTestHelpers.Settle();
         }
 
-        string rect = TypeDisplayHelpers.GetLocalizedName(typeof(RectShape));
-        string width = $"{rect} › {PropertyPair.Find(shape.Width)!.DisplayName} › {widthAdapter.DisplayName}";
-        string fillPath = $"{rect} › {Property.GetLocalizedName(shape.Fill)}";
-        string transformPath = $"{rect} › {Property.GetLocalizedName(shape.Transform)}";
+        string width = $"{PropertyPair.Find(shape.Width)!.DisplayName} › {widthAdapter.DisplayName}";
+        string fillPath = Property.GetLocalizedName(shape.Fill);
+        string transformPath = Property.GetLocalizedName(shape.Transform);
         try
         {
-            (FAMenuFlyoutItem showAll, FAToggleMenuFlyoutItem[] toggles) = Open();
+            (FAMenuFlyoutItem? showAll, FAToggleMenuFlyoutItem[] toggles) = Open();
             Assert.Multiple(() =>
             {
-                Assert.That(showAll.Text, Is.EqualTo(Strings.ShowAllAnimations));
-                Assert.That(showAll.IsEnabled, Is.True);
+                Assert.That(showAll, Is.Not.Null);
                 Assert.That(toggles.Select(item => item.Text), Is.EqualTo(new[]
                 {
                     width,
@@ -290,7 +289,7 @@ public class TimelineAnimationMarksTests
 
             (showAll, toggles) = Open();
             Assert.That(toggles.Select(item => item.IsChecked), Is.EqualTo(new[] { true, false, false }));
-            Click(showAll);
+            Click(showAll!);
             Assert.Multiple(() =>
             {
                 Assert.That(host.Model.Inlines, Has.Count.EqualTo(3));
@@ -305,7 +304,7 @@ public class TimelineAnimationMarksTests
             (showAll, toggles) = Open();
             Assert.Multiple(() =>
             {
-                Assert.That(showAll.IsEnabled, Is.False, "every layer is open");
+                Assert.That(showAll, Is.Null, "every layer is open");
                 Assert.That(toggles.Select(item => item.IsChecked), Is.All.True);
             });
             Click(toggles[0]);
@@ -328,15 +327,16 @@ public class TimelineAnimationMarksTests
                 Assert.That(toggles.Select(item => item.IsChecked), Is.EqualTo(new[] { false, true, true, true }));
             });
 
-            // A locked clip lists them, but opens none.
+            // An element that has several objects names them.
+            shape.Name.Value = "Box";
+            element.Objects.Add(new RectShape());
+            (_, toggles) = Open();
+            Assert.That(toggles[0].Text, Is.EqualTo($"Box › {width}"));
+
             History(host).ExecuteInTransaction(() => element.IsLocked.Value = true, "lock");
             HeadlessTestHelpers.Settle();
-            (showAll, toggles) = Open();
-            Assert.Multiple(() =>
-            {
-                Assert.That(showAll.IsEnabled, Is.False);
-                Assert.That(toggles.Select(item => item.IsEnabled), Is.All.False);
-            });
+            Open();
+            Assert.That(view.FindControl<FAMenuFlyoutSubItem>("animationMenu")!.IsVisible, Is.False, "a locked element opens none");
         }
         finally
         {
@@ -347,38 +347,49 @@ public class TimelineAnimationMarksTests
     }
 
     [AvaloniaTest]
-    public async Task A_clip_without_keys_says_so_in_its_animation_menu()
+    public async Task The_items_for_open_inline_layers_come_and_go_with_them()
     {
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-none", MediaTime.FromSeconds(10), [Clip(() => new RectShape())]);
+            "animation-marks-inline-items", MediaTime.FromSeconds(10), [Clip(CreateAnimatedShape), Clip(() => new RectShape(), layer: 1)]);
         HeadlessTestHelpers.Render(5);
-        ElementView view = ViewOf(host, host.Scene.Children.Single());
-        var flyout = (FAMenuFlyout)view.FindControl<Border>("border")!.ContextFlyout!;
-        flyout.ShowAt(view);
-        HeadlessTestHelpers.Render(3);
-        try
+        ElementView view = ViewOf(host, host.Scene.Children[0]);
+        var model = (ElementViewModel)view.DataContext!;
+        string?[] inlineItems = [Strings.InlineView_Close, Strings.InlineView_MoveToTop];
+
+        (FAMenuFlyout Menu, FAMenuFlyoutSubItem Animation) Open(ElementView target)
         {
-            var menu = view.FindControl<FAMenuFlyoutSubItem>("animationMenu")!;
-            FAMenuFlyoutItem first = menu.Items.OfType<FAMenuFlyoutItem>().First();
-            Assert.Multiple(() =>
-            {
-                Assert.That(first.Text, Is.EqualTo(Strings.NoAnimations));
-                Assert.That(first.IsEnabled, Is.False);
-                Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>(), Is.Empty);
-                // The two items the menu had before stay, once each, however often it opens.
-                Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                    Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop }));
-            });
-            flyout.Hide();
-            flyout.ShowAt(view);
+            var flyout = (FAMenuFlyout)target.FindControl<Border>("border")!.ContextFlyout!;
+            flyout.ShowAt(target);
             HeadlessTestHelpers.Render(3);
-            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
-                Is.EqualTo(new[] { Strings.NoAnimations, Strings.FinishEditing, Strings.BringToTop }));
-        }
-        finally
-        {
             flyout.Hide();
+            return (flyout, target.FindControl<FAMenuFlyoutSubItem>("animationMenu")!);
         }
+
+        static IEnumerable<string?> TextsOf(System.Collections.IEnumerable items) => items.OfType<FAMenuFlyoutItem>().Select(item => item.Text);
+
+        (FAMenuFlyout menu, FAMenuFlyoutSubItem animation) = Open(view);
+        Assert.Multiple(() =>
+        {
+            Assert.That(menu.Items, Does.Contain(animation));
+            Assert.That(TextsOf(menu.Items).Concat(TextsOf(animation.Items)).Intersect(inlineItems), Is.Empty);
+        });
+
+        model.ShowAllInlines(model.GetAnimationMenu().Select(row => row.Adapter));
+        HeadlessTestHelpers.Settle();
+        Open(view);
+        Assert.Multiple(() =>
+        {
+            Assert.That(TextsOf(menu.Items).First(), Is.EqualTo(Strings.InlineView_Close), "right beside the icons");
+            Assert.That(TextsOf(animation.Items).TakeLast(2), Is.EqualTo(inlineItems));
+        });
+
+        menu.ShowAt(view);
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click(menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.InlineView_Close), move: true);
+        Assert.That(host.Model.Inlines, Is.Empty);
+
+        (menu, animation) = Open(ViewOf(host, host.Scene.Children[1]));
+        Assert.That(menu.Items, Does.Not.Contain(animation), "there is nothing to open without a keyframe");
     }
 
     [Test]

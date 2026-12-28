@@ -20,6 +20,7 @@ using Beutl.Configuration;
 using Beutl.Controls.NativeContextMenu;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -495,19 +496,25 @@ internal static partial class NativeContextMenuTestHost
 
         // Items of the real menu that act on the clip.
         var border = clip.FindControl<Border>("border")!;
-        var clipFlyout = (FAMenuFlyout)border.ContextFlyout!;
         var clipModel = (Beutl.Editor.Components.TimelineTab.ViewModels.ElementViewModel)clip.DataContext!;
         bool wasEnabled = clipModel.Model.IsEnabled.Value;
         MacOSContextMenu menu = await RightClickAsync(window, clip, clipPoint);
-        await ChooseAsync(menu, clipFlyout.Items.IndexOf(clip.FindControl<FAToggleMenuFlyoutItem>("enableElement")));
+        Check(IsAsHighAsItsParts(menu), "The heights of the parts of the clip's menu add up to its own.");
+        await ChooseAsync(menu, IndexOf(menu.Handle, Strings.Element_Enabled));
         await WaitAsync(100);
         Check(clipModel.Model.IsEnabled.Value != wasEnabled, "The clip's toggle turned the clip off.");
         menu = await RightClickAsync(window, clip, clipPoint);
-        await ChooseAsync(menu, clipFlyout.Items.IndexOf(clip.FindControl<FAToggleMenuFlyoutItem>("enableElement")));
+        await ChooseAsync(menu, IndexOf(menu.Handle, Strings.Element_Enabled));
         await WaitAsync(100);
         Check(clipModel.Model.IsEnabled.Value == wasEnabled, "The clip's toggle turned the clip back on.");
         menu = await RightClickAsync(window, clip, clipPoint);
-        await ChooseAsync(menu, clipFlyout.Items.IndexOf(clip.FindControl<FAMenuFlyoutItem>("rename")));
+        nint icons = FindIconRow(menu.Handle);
+        SendVoid(icons, Selector("performActionForItemAtIndex:"), IndexOf(icons, Strings.Duplicate));
+        await DismissAsync(menu);
+        await WaitAsync(100);
+        Check(editor.Scene.Children.Count == 2, "An icon of the clip's menu duplicated the clip.");
+        menu = await RightClickAsync(window, clip, clipPoint);
+        await ChooseAsync(menu, IndexOf(menu.Handle, Strings.RenameMenu));
         await WaitAsync(200);
         TextBox renameBox = clip.FindControl<TextBox>("textBox")!;
         Check(renameBox.IsFocused, "Rename puts the focus in the clip's name box.");
@@ -598,6 +605,28 @@ internal static partial class NativeContextMenuTestHost
     private static nint Open(MacOSContextMenu menu) => ReferenceEquals(MacOSContextMenu.Current, menu)
         ? menu.Handle
         : throw new InvalidOperationException("The native menu closed by itself.");
+
+    // The place of a menu around a row of icons is computed from them.
+    private static bool IsAsHighAsItsParts(MacOSContextMenu menu)
+    {
+        NativeMenuMetrics metrics = MacOSContextMenu.Metrics;
+        int items = (int)Send(menu.Handle, Selector("numberOfItems"));
+        int separators = Enumerable.Range(0, items).Count(i => SendBool(Send(menu.Handle, Selector("itemAtIndex:"), i), Selector("isSeparatorItem")));
+        return menu.Size.Height
+            == (2 * metrics.Edge) + metrics.IconRow + (separators * metrics.Separator) + ((items - separators - 1) * metrics.Item);
+    }
+
+    private static int IndexOf(nint menu, string title) => IndexOf(menu, item => ToManagedString(Send(item, Selector("title"))) == title);
+
+    // The row is an item whose sub menu AppKit shows in its place.
+    private static nint FindIconRow(nint menu)
+    {
+        int index = IndexOf(menu, item => Send(item, Selector("submenu")) is not 0 and var sub && Send(sub, Selector("presentationStyle")) == 1);
+        return Send(Send(menu, Selector("itemAtIndex:"), index), Selector("submenu"));
+    }
+
+    private static int IndexOf(nint menu, Func<nint, bool> matches)
+        => Enumerable.Range(0, (int)Send(menu, Selector("numberOfItems"))).First(i => matches(Send(menu, Selector("itemAtIndex:"), i)));
 
     private static async Task ChooseAsync(MacOSContextMenu menu, int index)
     {
@@ -765,7 +794,7 @@ public class NativeContextMenuIntegrationTests
     [AvaloniaTest]
     public void The_pointer_position_of_a_window_is_readable()
     {
-        Assert.That(() => NativeContextMenus.GetLastPointerPosition(new Window()), Throws.Nothing);
+        Assert.That(() => Beutl.Controls.PointerRoom.GetLastPointerPosition(new Window()), Throws.Nothing);
     }
 
     [Test]

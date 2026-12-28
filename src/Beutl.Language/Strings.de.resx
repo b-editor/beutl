@@ -323,6 +323,9 @@
   <data name="Split" xml:space="preserve">
     <value>Teilen</value>
   </data>
+  <data name="Split_AtPointer" xml:space="preserve">
+    <value>An der angeklickten Stelle teilen</value>
+  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>Duplizieren</value>
   </data>
@@ -330,7 +333,7 @@
     <value>Bearbeitungsmodus</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Mehrfachauswahl</value>
+    <value>Auswählen</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Nachfolgende Elemente</value>
@@ -833,14 +836,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Bearbeitung beenden</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>In den Vordergrund</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Alle anzeigen</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Keine Animationen</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Noch keine Projekte.</value>
@@ -1064,11 +1061,14 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Animation in Inline-Ansicht bearbeiten</value>
   </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Inline-Ansicht schließen</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Inline-Ansicht nach oben verschieben</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Live-Vorschau aktivieren</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Miniaturansichten deaktivieren</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Nicht unterstützt</value>
@@ -1199,8 +1199,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Ausgewählte Elemente verknüpfen</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Verknüpfung der ausgewählten Elemente aufheben</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Verknüpfen</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Verknüpfung aufheben</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Elemente hierher ziehen</value>
@@ -1564,6 +1567,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Element aktivieren</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Aktiviert</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Miniaturansichten</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Sichtbar</value>

@@ -1,55 +1,43 @@
-﻿using Beutl.Editor.Components.TimelineTab.ViewModels;
+﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
 public sealed partial class ElementView
 {
-    // What PopulateAnimationMenu put before the items the XAML holds, which the next opening replaces.
-    private readonly List<object> _animationMenuItems = [];
-
-    // Each property with keyframes opens or closes its inline layer under the clip. Show all opens every one.
+    // Each property with keyframes opens or closes its inline layer under the element.
     private void PopulateAnimationMenu(ElementViewModel viewModel, bool editable)
     {
-        foreach (object item in _animationMenuItems)
-        {
-            animationMenu.Items.Remove(item);
-        }
+        animationMenu.Items.Clear();
+        AnimationMenuItem[] rows = editable ? [.. viewModel.GetAnimationMenu().Where(row => !row.Adapter.IsReadOnly)] : [];
+        animationMenu.IsVisible = rows.Length > 0;
+        if (rows.Length == 0) return;
 
-        _animationMenuItems.Clear();
-        List<AnimationMenuItem> rows = viewModel.GetAnimationMenu();
-        if (rows.Count == 0)
+        if (rows.Any(row => !viewModel.IsInlineShown(row.Adapter)))
         {
-            _animationMenuItems.Add(new FAMenuFlyoutItem { Text = Strings.NoAnimations, IsEnabled = false });
-        }
-        else
-        {
-            var showAll = new FAMenuFlyoutItem
-            {
-                Text = Strings.ShowAllAnimations,
-                IsEnabled = editable && rows.Any(row => !viewModel.IsInlineShown(row.Adapter))
-            };
+            var showAll = new FAMenuFlyoutItem { Text = Strings.ShowAllAnimations };
             showAll.Click += (_, _) => (DataContext as ElementViewModel)?.ShowAllInlines(rows.Select(row => row.Adapter));
-            _animationMenuItems.Add(showAll);
-            _animationMenuItems.Add(new FAMenuFlyoutSeparator());
-
-            foreach (AnimationMenuItem row in rows)
-            {
-                var item = new FAToggleMenuFlyoutItem
-                {
-                    Text = row.Label,
-                    IsChecked = viewModel.IsInlineShown(row.Adapter),
-                    IsEnabled = editable && !row.Adapter.IsReadOnly
-                };
-                item.Click += (_, _) => (DataContext as ElementViewModel)?.ToggleInline(row.Adapter);
-                _animationMenuItems.Add(item);
-            }
+            animationMenu.Items.Add(showAll);
+            animationMenu.Items.Add(new FAMenuFlyoutSeparator());
         }
 
-        _animationMenuItems.Add(new FAMenuFlyoutSeparator());
-        for (int i = 0; i < _animationMenuItems.Count; i++)
+        foreach (AnimationMenuItem row in rows)
         {
-            animationMenu.Items.Insert(i, _animationMenuItems[i]);
+            var item = new FAToggleMenuFlyoutItem { Text = row.Label, IsChecked = viewModel.IsInlineShown(row.Adapter) };
+            item.Click += (_, _) => (DataContext as ElementViewModel)?.ToggleInline(row.Adapter);
+            animationMenu.Items.Add(item);
+        }
+
+        if (viewModel.HasInlines)
+        {
+            animationMenu.Items.Add(new FAMenuFlyoutSeparator());
+            var close = new FAMenuFlyoutItem { Text = Strings.InlineView_Close, Command = viewModel.FinishEditingAnimation };
+            UsageTracking.SetFeature(close, "Timeline.FinishEditingAnimation");
+            animationMenu.Items.Add(close);
+            var moveToTop = new FAMenuFlyoutItem { Text = Strings.InlineView_MoveToTop, Command = viewModel.BringAnimationToTop };
+            UsageTracking.SetFeature(moveToTop, "Timeline.BringAnimationToTop");
+            animationMenu.Items.Add(moveToTop);
         }
     }
 }
