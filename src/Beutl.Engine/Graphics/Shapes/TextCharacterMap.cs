@@ -38,10 +38,11 @@ internal sealed class TextCharacterMap
     private readonly Row[] _rows;
 
     private TextCharacterMap(
-        TextPartLayout parts, bool isVertical, Size size, Cell?[] cells, (int Line, float Along)[] places, int[] ends, Row[] rows)
+        TextPartLayout parts, bool isVertical, Size size, Size editedSize, Cell?[] cells, (int Line, float Along)[] places, int[] ends, Row[] rows)
     {
         IsVertical = isVertical;
         Size = size;
+        EditedSize = editedSize;
         Outlines = [JoinPaths(parts, text => text.GetFillPath()), JoinPaths(parts, text => text.GetStrokeCover())];
         Pictures = [.. parts.Runs.SelectMany(run => run.Text.GetNonOutlineBounds().Select(box => box.TransformToAABB(run.Transform)))];
         _cells = cells;
@@ -54,6 +55,9 @@ internal sealed class TextCharacterMap
 
     // What the text takes. An empty one is as large as its caret.
     public Size Size { get; }
+
+    // The same with a row after the last line break, which is not drawn.
+    public Size EditedSize { get; }
 
     // The data of the paths that the letters and their strokes cover, each of which is filled on its own. Readings are in them too.
     public IReadOnlyList<string> Outlines { get; }
@@ -184,10 +188,11 @@ internal sealed class TextCharacterMap
     private Rect ToRect(float start, float end, float from, float to)
         => IsVertical ? new Rect(from, start, to - from, end - start) : new Rect(start, from, end - start, to - from);
 
-    // source is the text without its tags, and map leads from the characters that are laid out to those of source, or is null when
-    // they are the same. font is that of the end of the text, and nextRow where the baseline of a row after the last one is.
+    // source is the text without its tags, and map leads from the characters of elements, which are laid out, to those of source, or
+    // is null when they are the same. font is that of the end of the text, and nextRow where the baseline of a row after the last one is.
     public static TextCharacterMap Create(
-        TextPartLayout parts, IReadOnlyList<TextElement> elements, string source, int[]? map, FormattedText font, float nextRow, Size size)
+        TextPartLayout parts, IReadOnlyList<TextElement> elements, IReadOnlyList<TextElement> source, int[]? map, FormattedText font,
+        float nextRow, Size size)
     {
         bool isVertical = parts.WritingMode == WritingMode.VerticalRl;
         int[] indexes = IndexCharacters(source);
@@ -198,7 +203,7 @@ internal sealed class TextCharacterMap
         var ends = new List<int>();
         var isPlaced = new bool[length + 1];
         string laidOut = string.Concat(elements.Select(element => element.Text));
-        bool[] breaks = FindBreaks(elements, laidOut.Length);
+        int[] breaks = FindBreaks(elements, laidOut.Length);
 
         int next = 0;
         for (int line = 0; line < parts.Lines.Count; line++)
@@ -213,7 +218,7 @@ internal sealed class TextCharacterMap
                 if (run.IsReading) continue;
 
                 // Line breaks that are ignored, as in <single-line>, are not in a run.
-                while (next < laidOut.Length && laidOut[next] is '\n' or '\r' && !breaks[next]) next++;
+                while (next < laidOut.Length && laidOut[next] is '\n' or '\r' && breaks[next] == 0) next++;
                 end = AddRun(run, line, next, place.Base);
                 next += run.Text.Text.Length;
                 last = ToSource(next - 1);
@@ -221,15 +226,13 @@ internal sealed class TextCharacterMap
 
             // The last letter ends to the left in a text that is written from right to left.
             if (last >= 0 && cells[last] is { } letter) end = letter.After;
-            while (next < laidOut.Length && laidOut[next] is '\n' or '\r' && !breaks[next]) next++;
+            while (next < laidOut.Length && laidOut[next] is '\n' or '\r' && breaks[next] == 0) next++;
             (float from, float to) = place.To > place.From ? (place.From, place.To) : MeasureBlank(place, font, isVertical);
             rows.Add(new Row(place.Offset, end, from, to));
             if (next < laidOut.Length)
             {
-                // The line break of the text itself, with both characters of a pair.
                 int lineBreak = ToSource(next);
-                bool isPair = laidOut[next] == '\r' && next + 1 < laidOut.Length && laidOut[next + 1] == '\n';
-                next += isPair ? 2 : 1;
+                next += breaks[next];
                 if (lineBreak >= 0)
                 {
                     Place(lineBreak, line, end);
@@ -242,7 +245,7 @@ internal sealed class TextCharacterMap
         }
 
         // A row after the last line break is not laid out, but it is where the next letter goes.
-        bool endsWithBreak = source.Length > 0 && source[^1] is '\n' or '\r' && (breaks.Length == 0 || breaks[^1]);
+        bool endsWithBreak = source is [.., { IgnoreLineBreaks: false, Text: [.., '\n' or '\r'] }];
         if (rows.Count == 0 || (endsWithBreak && !isVertical))
         {
             float top = nextRow + font.Metrics.Ascent;
@@ -267,7 +270,8 @@ internal sealed class TextCharacterMap
         }
 
         if (length == 0) size = isVertical ? size.WithWidth(rows[0].To) : size.WithHeight(rows[0].To);
-        return new TextCharacterMap(parts, isVertical, size, cells, places, [.. ends], [.. rows]);
+        Size editedSize = isVertical ? size : size.WithHeight(MathF.Max(size.Height, rows[^1].To));
+        return new TextCharacterMap(parts, isVertical, size, editedSize, cells, places, [.. ends], [.. rows]);
 
         int ToSource(int index) => (map is null ? index : map[index]) is >= 0 and var character ? indexes[character] : -1;
 
@@ -334,13 +338,24 @@ internal sealed class TextCharacterMap
     }
 
     // The index of each character, and of the end. Both characters of a pair have that of their line break.
-    private static int[] IndexCharacters(string source)
+    private static int[] IndexCharacters(IReadOnlyList<TextElement> source)
     {
-        var indexes = new int[source.Length + 1];
-        for (int i = 1; i <= source.Length; i++)
-            indexes[i] = i < source.Length && source[i - 1] == '\r' && source[i] == '\n' ? indexes[i - 1] : indexes[i - 1] + 1;
-        return indexes;
+        var indexes = new List<int>();
+        int index = 0;
+        foreach (TextElement element in source)
+        {
+            for (int i = 0; i < element.Text.Length; i++)
+            {
+                indexes.Add(index);
+                if (!IsPair(element.Text, i)) index++;
+            }
+        }
+
+        return [.. indexes, index];
     }
+
+    // Whether a line break of two characters starts there. Those of two elements are two line breaks.
+    private static bool IsPair(string text, int index) => text.AsSpan(index).StartsWith("\r\n");
 
     private static string JoinPaths(TextPartLayout parts, Func<FormattedText, SKPath?> find)
     {
@@ -357,15 +372,23 @@ internal sealed class TextCharacterMap
         return data.ToString();
     }
 
-    // Which line breaks of the laid out text start a new line.
-    private static bool[] FindBreaks(IReadOnlyList<TextElement> elements, int length)
+    // How many characters of the laid out text the line break that starts there has, or 0 where no new line starts.
+    private static int[] FindBreaks(IReadOnlyList<TextElement> elements, int length)
     {
-        var breaks = new bool[length];
+        var breaks = new int[length];
         int offset = 0;
         foreach (TextElement element in elements)
         {
-            breaks.AsSpan(offset, element.Text.Length).Fill(!element.IgnoreLineBreaks);
-            offset += element.Text.Length;
+            string text = element.Text;
+            for (int i = 0; i < text.Length && !element.IgnoreLineBreaks; i++)
+            {
+                if (text[i] is not ('\n' or '\r')) continue;
+
+                breaks[offset + i] = IsPair(text, i) ? 2 : 1;
+                i += breaks[offset + i] - 1;
+            }
+
+            offset += text.Length;
         }
 
         return breaks;

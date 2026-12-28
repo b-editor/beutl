@@ -36,7 +36,8 @@ public class StyledTextTests
     [TestCase("<b>a", "<b>a</b>")]
     [TestCase("a</b>b", "ab")]
     [TestCase("a\r\nb\rc", "a\nb\nc")]
-    [TestCase("a\r<b>\nb</b>", "a<b>\nb</b>")]
+    // As they are drawn, these are two line breaks.
+    [TestCase("a\r<b>\nb</b>", "a\n<b>\nb</b>")]
     [TestCase("<#f00>a<size=9>b</size></#><size=9>c</size>", "<#f00>a<size=9>b</#>c</size>")]
     [TestCase("<ruby=a>x<ruby=b>y</ruby>z</ruby>", "<ruby=a>xyz</ruby>")]
     [TestCase("<ruby=a>x\ny</ruby>", "x\ny")]
@@ -113,7 +114,7 @@ public class StyledTextTests
         var random = new Random(20261228);
         string[] parts =
         [
-            "a", "bc", "日本", "\n", "\r\n", " ", "<", ">", "<b>", "</b>", "<bold>", "</bold>", "<weight=300>", "</weight>", "<#ff0000>", "<#0f0>", "</#>",
+            "a", "bc", "日本", "\n", "\r\n", "\r", " ", "<", ">", "<b>", "</b>", "<bold>", "</bold>", "<weight=300>", "</weight>", "<#ff0000>", "<#0f0>", "</#>",
             "<color=blue>", "</color>", "<size=20>", "<size=48.5>", "<size=x>", "</size>", "<i>", "</i>", "<style=normal>", "</style>",
             "<font=Roboto>", "<font=Unknown>", "</font>", "<cspace=3>", "<cspace=10%>", "</cspace>", "<stroke=red,2>", "</stroke>",
             "<ruby=よみ>", "<ruby=a>", "</ruby>", "</ruby>", "<ruby>",
@@ -200,7 +201,7 @@ public class StyledTextTests
             string color = element.Brush is SolidColorBrush.Resource solid ? solid.Color.ToString() : "";
             string look = $"{element.FontFamily.Name} {element.FontWeight} {element.FontStyle} {element.Size} {element.Spacing} {color} {element.Pen?.Thickness} {element.IgnoreLineBreaks} {element.Ruby?.Reading} {(element.Ruby is null ? 0 : readings.IndexOf(element.Ruby) + 1)}";
             // A line break is one letter, however it is written.
-            letters.AddRange(element.Text.Replace("\r\n", "\n").Select(letter => (letter, look)));
+            letters.AddRange(element.Text.Replace("\r\n", "\n").Replace('\r', '\n').Select(letter => (letter, look)));
         }
 
         return letters;

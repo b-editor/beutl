@@ -359,7 +359,12 @@ public partial class TextBlock : Drawable
             {
                 if (run.IsReading || (ofStroke ? !ReferenceEquals(run.Text.Pen, Pen) : run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill)))
                     continue;
-                if (!SplitByCharacters) return (run.Text.ActualBounds, run.Transform);
+                if (!SplitByCharacters)
+                {
+                    // Spaces before the first letter have no box.
+                    if (run.Text.ActualBounds is { Width: > 0, Height: > 0 } letters) return (letters, run.Transform);
+                    continue;
+                }
 
                 foreach (Geometry.Resource letter in run.Text.ToGeometries())
                 {
@@ -455,7 +460,7 @@ public partial class TextBlock : Drawable
             using FormattedText font = end.CreateFormattedText(fonts, 0, 0);
             FontExtent extent = FontExtent.Of(font.Metrics);
             return TextCharacterMap.Create(
-                parts, elements, string.Concat(source.Select(element => element.Text)),
+                parts, elements, source,
                 _flowLayout is { } layout ? _flow!.MapToSource(layout) : null, font,
                 GetLayout().GetNextPosition(new LineExtent(-extent.Ascent, extent.Height, 0)), MeasureCore(Graphics.Size.Infinity));
         }

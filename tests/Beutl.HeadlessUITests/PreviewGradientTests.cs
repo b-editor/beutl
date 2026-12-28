@@ -7,7 +7,9 @@ using Avalonia.Input;
 using Avalonia.Media.Immutable;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
@@ -97,6 +99,43 @@ public sealed class PreviewGradientTests
         ["text by letters"] = () => Letters(true, WritingMode.HorizontalTb),
         ["vertical text"] = () => Letters(false, WritingMode.VerticalRl),
     };
+
+    // Spaces are drawn apart from the letters after a tag, and have no box.
+    [AvaloniaTest]
+    public async Task A_text_that_starts_with_a_space_has_a_line([Values] bool split)
+    {
+        TestGpu.RequireAnyDevice();
+        TextBlock text = PreviewEditingHost.Text(" <b>AVIVA</b>", 160);
+        text.Fill.Value = Linear(0, 0.5f, 1, 0.5f);
+        text.SplitByCharacters.Value = split;
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => text);
+        host.Player.SelectHere(() => host.Selection.SelectOnly([host.Elements[0]]));
+        await host.RenderAsync();
+        await host.PressBarAsync(PreviewAction.Fill);
+        await host.RenderAsync();
+        Assert.That(host.View.gradientOverlay.Shown, Is.Not.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task The_cursor_over_a_color_goes_and_that_of_a_tool_stays()
+    {
+        TestGpu.RequireAnyDevice();
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => Shape(Linear(0, 0.5f, 1, 0.5f)));
+        await OpenFillAsync(host);
+        double beside = 20 / host.View.transformHandlesOverlay.FrameScale;
+        Point color = host.ToWindow(new Point(340 + 300, 360 - beside)), away = host.ToWindow(new Point(100, 100));
+        host.Window.MouseMove(color);
+        Assert.That(host.View.framePanel.Cursor, Is.SameAs(Cursors.Hand));
+        host.Window.MouseMove(away);
+        Assert.That(host.View.framePanel.Cursor, Is.Null);
+
+        host.Window.MouseMove(color);
+        host.Player.SelectPreviewTool(PreviewTool.Crop);
+        HeadlessTestHelpers.Render(2);
+        host.Window.MouseMove(away);
+        host.Window.MouseMove(color);
+        Assert.That(host.View.framePanel.Cursor, Is.SameAs(Cursors.Cross));
+    }
 
     // Letters that are full boxes. The line starts in the first one, and goes over the one in the middle to the last one.
     private static TextBlock Letters(bool split, WritingMode mode)
@@ -473,7 +512,9 @@ public sealed class PreviewGradientTests
         text.Fill.Value = Linear(0, 0.5f, 1, 0.5f);
         using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => text);
         await OpenFillAsync(host);
-        Assert.That(host.View.gradientOverlay.Shown, Is.Null, "The fill of the text is not seen.");
+        Assert.That(
+            (host.View.gradientOverlay.Shown, host.View.transformHandlesOverlay.HidesHandles, host.ShowsBar), Is.EqualTo(((object?)null, false, true)),
+            "The fill of the text is not seen, so that it leaves the handles.");
 
         using var brush = new BrushEditorViewModel((IPropertyAdapter<Brush?>)PropertyAdapterFactory.CreateAdapter(pen.Brush, pen));
         brush.Accept(new Visitor(host));

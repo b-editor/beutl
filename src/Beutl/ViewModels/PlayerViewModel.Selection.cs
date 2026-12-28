@@ -95,6 +95,11 @@ public partial class PlayerViewModel
         Element[] sources = [.. _editorSelection.GetTargetElements(scene)
             .Where(element => ElementDuplicateService.IsEligibleSource(scene, element))];
         if (sources.Length == 0) return;
+        if (ElementPlacementHelper.FindFreeLayer(scene, sources, sources.Max(element => element.ZIndex.Value) + 1) is not { } layer)
+        {
+            notifications.ShowError(Strings.Duplicate_Failed, string.Empty);
+            return;
+        }
 
         // What a group holds moves with the group. What is linked with one of the elements does not move by itself.
         HashSet<Element> held = [.. sources.SelectMany(source => GroupElement.Of(source)?.GetMembers(scene) ?? [])];
@@ -105,8 +110,7 @@ public partial class PlayerViewModel
             () =>
             {
                 DuplicateOutcome outcome = EditViewModel.GetRequiredService<IElementDuplicateService>().DuplicateAtClickedPosition(
-                    scene, sources, sources.Min(element => element.Start.Value),
-                    ElementPlacementHelper.FindFreeLayer(scene, sources, sources.Max(element => element.ZIndex.Value) + 1), sourceGroups: null);
+                    scene, sources, sources.Min(element => element.Start.Value), layer, sourceGroups: null);
                 copies = [.. outcome.Copies.Where(pair => selected.Contains(pair.Source)).Select(pair => pair.Copy)];
                 foreach (Drawable drawable in outcome.Copies.Where(pair => !held.Contains(pair.Source)).SelectMany(pair => pair.Copy.Objects.OfType<Drawable>()))
                     PlacementEdits.Shift(drawable, new Vector(offset, offset), context);

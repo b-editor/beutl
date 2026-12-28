@@ -204,12 +204,14 @@ internal sealed class TextEditViewModel : IDisposable
 
         _isEnded = true;
         Composition = null;
+        // What someone else has written meanwhile stays.
+        bool isOwn = Target.Text.Value == _written;
         if (string.IsNullOrWhiteSpace(Content.Text)) Content = _original;
-        if (Element.HierarchicalParent is not null && Target.Text.Value == _written) WriteContent();
+        if (isOwn && Element.HierarchicalParent is not null) WriteContent();
         if (_session is { IsOpen: true } session)
         {
             session.CancelRequested = null;
-            if (_sessionStart is { } start && start.Content.Equals(Content) && start.Look.IsOf(Target)) session.Cancel();
+            if (isOwn && _sessionStart is { } start && start.Content.Equals(Content) && start.Look.IsOf(Target)) session.Cancel();
             else session.Complete();
         }
 

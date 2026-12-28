@@ -78,7 +78,7 @@ internal sealed partial class TextEditOverlay : Control
     internal Point[] GetBox(Content content)
     {
         double margin = BoxMargin / Zoom;
-        Point[] corners = ToPoints(content, new BtlRect(content.Map.Size));
+        Point[] corners = ToPoints(content, new BtlRect(content.Map.EditedSize));
         // Out along the sides of the text, also where it is turned, stretched or empty.
         Point[] unit = ToPoints(content, new BtlRect(0, 0, 1, 1));
         Vector across = Direction(unit[0], unit[1]) * margin, down = Direction(unit[0], unit[3]) * margin;

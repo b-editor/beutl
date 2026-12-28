@@ -144,6 +144,7 @@ public partial class PlayerView
         Interlocked.Increment(ref _textGeneration);
         textStyleBar.Reset();
         textInput.IsVisible = false;
+        ShowEditCursor(null);
         if (hadFocus) framePanel.Focus();
         ShowTextEdit();
         UpdateTransformHandles();
@@ -405,7 +406,7 @@ public partial class PlayerView
     }
 
     private void ShowTextCursor(PointerEventArgs e)
-        => framePanel.Cursor = textEditOverlay.Contains(e.GetPosition(image)) ? s_textCursor : null;
+        => ShowEditCursor(textEditOverlay.Contains(e.GetPosition(image)) ? s_textCursor : null);
 
     // Null for a press beside the text, which ends the editing.
     private MouseControlTextEdit? CreateTextHandler(Avalonia.Point point)
@@ -422,6 +423,8 @@ public partial class PlayerView
             e.Handled = true;
             view.textInput.Focus();
             if (HitTest(e) is not var (index, isAtLineEnd)) return;
+
+            view._textAlong = null;
 
             switch (e.ClickCount)
             {
