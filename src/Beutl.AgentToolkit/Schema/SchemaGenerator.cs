@@ -457,9 +457,22 @@ public sealed partial class SchemaGenerator
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
 
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontVariations))
+        {
+            hints.Add("One FontVariation for each axis of a variable font that the text moves away from its default, other than the weight, which is FontWeight: {\"Axis\": \"wdth\", \"Value\": 75}. Value takes keyframes, so letters can stretch, slant or change their optical size smoothly. Call list_fonts with a nameFilter for the axes of a font and their ends. An axis that the font lacks changes nothing, and a value past an end stops there.");
+        }
+        else if (ownerType == typeof(FontVariation) && propertyName == nameof(FontVariation.Axis))
+        {
+            hints.Add("The four-character tag of the axis, exactly as list_fonts gives it: common ones are wdth (width in percent), slnt (slant in degrees, negative to the right), ital (0 to 1) and opsz (optical size); a font's own are in capitals, such as GRAD.");
+        }
+
         if (type == typeof(FontWeight))
         {
-            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis.");
+            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any whole number along its wght axis, such as 437, and keyframes move it smoothly; a font that is not variable steps between its typefaces.");
+        }
+        else if (type == typeof(FontFeatures))
+        {
+            hints.Add("An object of OpenType feature tags and whole numbers, 1 for on and 0 for off, such as {\"tnum\": 1, \"liga\": 0}; it replaces the whole set. Use tnum for a counter or a timer, so that its digits do not shake, palt to set Japanese text closer (in vertical text too), and smcp for small capitals. Ligatures (liga), contextual alternates (calt) and kerning (kern) are on without it. list_fonts with a nameFilter gives the features of a font, which ignores any other.");
         }
         else if (type == typeof(MediaTime))
         {

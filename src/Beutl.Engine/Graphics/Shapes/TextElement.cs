@@ -13,6 +13,12 @@ public class TextElement
 
     public FontFamily FontFamily { get; set; } = FontFamily.Default;
 
+    /// <summary>Gets or sets the places on the axes of a variable font, other than the weight.</summary>
+    public FontAxisValues FontAxes { get; set; } = FontAxisValues.Empty;
+
+    /// <summary>Gets or sets the OpenType features.</summary>
+    public FontFeatures FontFeatures { get; set; } = FontFeatures.Empty;
+
     public float Size { get; set; }
 
     public float Spacing { get; set; }
@@ -98,6 +104,8 @@ public class TextElement
         text.Weight = FontWeight;
         text.Style = FontStyle;
         text.Font = FontFamily;
+        text.Axes = FontAxes;
+        text.Features = FontFeatures;
         text.Size = Size;
         text.Spacing = Spacing;
         text.Text = s;

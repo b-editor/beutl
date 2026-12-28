@@ -1075,6 +1075,294 @@
   <data name="TextBlock" xml:space="preserve">
     <value>テキスト</value>
   </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>フォントの軸</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>OpenType 機能</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>フォントの軸</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>軸</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>値</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>幅</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>傾き</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>イタリック</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>オプティカルサイズ</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>その他の軸</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>字詰め</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>数字</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>大文字と小文字</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>合字</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>字形</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>デザインのセット</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>文字の別デザイン</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>その他</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>セット {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>別デザイン {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>プロポーショナルメトリクス</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>かなや漢字を、字の形に合わせて詰めます。</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>約物半角</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>括弧や句読点のまわりの空きをなくします。</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>カーニング</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>A と V のような文字の組み合わせごとに、間隔を調整します。</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>大文字の字間</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>大文字だけの文字列に合わせて、字間を広げます。</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>プロポーショナルかな</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>字の形に合わせた幅のかなを使います。</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>等幅数字</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>どの数字も同じ幅にします。カウンターの数字が揺れません。</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>プロポーショナル数字</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>数字の幅を、それぞれの形に合わせます。</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>ライニング数字</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>数字の高さを大文字にそろえます。</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>オールドスタイル数字</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>小文字のように高さの違う数字を使います。</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>スラッシュ付きゼロ</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>ゼロに斜線や点を入れて、英字の O と区別します。</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>分数</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>1/2 のようなスラッシュの前後の数字を、分数にします。</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>上付き序数表記</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>1st の st のような、数字に続く文字を上付きにします。</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>上付き文字</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>x² のような、上に付く小さい字形を使います。</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>下付き文字</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>H₂O のような、下に付く小さい字形を使います。</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>科学式の下付き文字</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>化学式や数式に向いた、より低い位置の小さい字形を使います。</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>スモールキャップス</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>小文字を、小さい大文字の形にします。</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>大文字をスモールキャップスに</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>大文字を、小さい大文字の形にします。</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>大文字用の記号</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>ハイフンや括弧などを、大文字に合う高さにします。</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>標準合字</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>f と i のような文字の並びを、1つの形につなげます。</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>任意の合字</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>c と t など、装飾のための合字も使います。</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>前後関係に依存する字形</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>隣の文字に合わせて、字形を変えます。</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>スタイル別字形</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>フォントが持つ、一部の文字の別の字形を使います。</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>スワッシュ字形</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>長い飾りの付いた字形を使います。</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>タイトル用字形</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>大きく表示するための大文字を使います。</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>歴史的字形</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>長い s のような、昔の字形を使います。</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>欧文イタリック</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>欧文の文字をイタリックにします。</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>横または縦組み用かな</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>書字方向に合わせてデザインされたかなを使います。</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>ルビ用字形</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>小さくても読みやすいかなを使います。</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>全角字形</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>英数字を、漢字と同じ幅にします。</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>半角字形</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>文字を、漢字の半分の幅にします。</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>プロポーショナル字形</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>文字の幅を、それぞれの形に合わせます。</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>旧字体</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>国を國にするように、漢字を旧字体にします。</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>エキスパート字形</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>一般的でない漢字の字形を使います。</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>印刷標準字体</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>国語審議会が2000年に定めた、印刷用の標準の字体にします。</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>JIS78 字形</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>漢字を、1978年の JIS 規格の字形にします。</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>JIS83 字形</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>漢字を、1983年の JIS 規格の字形にします。</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>JIS90 字形</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>漢字を、1990年の JIS 規格の字形にします。</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>JIS2004 字形</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>漢字を、2004年の JIS 規格の字形にします。</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>フォントファミリー</value>
   </data>

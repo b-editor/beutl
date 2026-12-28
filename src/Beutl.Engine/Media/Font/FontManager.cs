@@ -297,17 +297,34 @@ public sealed partial class FontManager
         return _fonts[typeface.FontFamily].Get(typeface);
     }
 
-    internal bool TryResolveSkia(Typeface typeface, out SKTypeface face)
+    internal bool TryResolveSkia(Typeface typeface, out SKTypeface face, FontAxisValues? axes = null)
     {
         lock (_gate)
         {
             if (TryResolveTypeface(typeface, out face!))
             {
-                face = _root._faces.Get(face, typeface.Weight);
+                face = _root._faces.Get(face, typeface.Weight, axes);
                 return true;
             }
             return false;
         }
+    }
+
+    // What the font that text in typeface is drawn with has to choose from.
+    internal FontCapabilities GetCapabilities(Typeface typeface)
+    {
+        SKTypeface? face;
+        lock (_gate)
+        {
+            if (!TryResolveTypeface(typeface, out face)
+                && !TryResolveTypeface(new Typeface(DefaultTypeface.FontFamily, typeface.Style, typeface.Weight), out face))
+            {
+                return FontCapabilities.None;
+            }
+        }
+
+        // The face is held here, so its tables are read outside the gate.
+        return FontCapabilities.Of(_root._faces.GetRenderFace(face));
     }
 
     // The face a typeface resolves to as a standalone font, for UI that draws it through another font stack;
@@ -574,7 +591,7 @@ public sealed partial class FontManager
         }
     }
 
-    internal SKTypeface ResolveSkia(Typeface typeface)
+    internal SKTypeface ResolveSkia(Typeface typeface, FontAxisValues? axes = null)
     {
         lock (_gate)
         {
@@ -582,7 +599,7 @@ public sealed partial class FontManager
             // as "Inter 28pt"), so this runs inside the render pass and must not throw.
             if (TryResolveTypeface(typeface, out SKTypeface? face))
             {
-                return _root._faces.Get(face, typeface.Weight);
+                return _root._faces.Get(face, typeface.Weight, axes);
             }
 
             // ToSkia() runs per text layout, so an unregistered family in a multi-frame render
@@ -596,7 +613,7 @@ public sealed partial class FontManager
             }
 
             return TryResolveTypeface(new Typeface(DefaultTypeface.FontFamily, typeface.Style, typeface.Weight), out var fallback)
-                ? _root._faces.Get(fallback, typeface.Weight)
+                ? _root._faces.Get(fallback, typeface.Weight, axes)
                 : _root._faces.GetRenderFace(SKTypeface.Default);
         }
     }
@@ -655,11 +672,12 @@ internal sealed class FaceCache(SKFontManager? manager)
 {
     private readonly Lock _gate = new();
     private readonly ConditionalWeakTable<SKTypeface, SKTypeface> _renderFaces = new();
-    private readonly ConditionalWeakTable<SKTypeface, WeightInstances> _weights = new();
+    private readonly ConditionalWeakTable<SKTypeface, FontInstances> _instances = new();
 
-    public SKTypeface Get(SKTypeface typeface, FontWeight weight)
+    public SKTypeface Get(SKTypeface typeface, FontWeight weight, FontAxisValues? axes = null)
     {
-        lock (_gate) return InstantiateWeight(GetRenderFaceCore(typeface), weight);
+        lock (_gate)
+            return _instances.GetValue(GetRenderFaceCore(typeface), static face => new FontInstances(face)).Get(weight, axes);
     }
 
     // On Windows the face is FreeType's, created from the same font data (see FreeTypeFonts); without a manager it is
@@ -686,72 +704,6 @@ internal sealed class FaceCache(SKFontManager? manager)
 
         return face;
     }
-
-    // A variable font registers once, as its default instance, so every weight resolves to that instance.
-    // Move the matched typeface along its wght axis to the requested weight instead; a typeface without the
-    // axis, or already at that weight, is returned as is.
-    private SKTypeface InstantiateWeight(SKTypeface typeface, FontWeight weight)
-    {
-        WeightInstances instances = _weights.GetValue(typeface, static face => new WeightInstances(WeightAxis.Find(face)));
-        if (instances.Axis is not { } weightAxis)
-        {
-            return typeface;
-        }
-
-        // Skia clamps to the axis as well; clamping first keeps a single instance per rendered weight.
-        float value = Math.Clamp((float)weight, weightAxis.Min, weightAxis.Max);
-        if (value == weightAxis.Position)
-        {
-            return typeface;
-        }
-
-        if (!instances.Faces.TryGetValue(value, out SKTypeface? instance))
-        {
-            ReadOnlySpan<SKFontVariationPositionCoordinate> position = [new() { Axis = WeightAxis.Tag, Value = value }];
-            instance = typeface.Clone(position) ?? typeface;
-            instances.Faces.Add(value, instance);
-        }
-
-        return instance;
-    }
-
-    // Axis is null when the typeface has no wght axis; Faces holds its instances by wght value.
-    private sealed class WeightInstances(WeightAxis? axis)
-    {
-        public WeightAxis? Axis { get; } = axis;
-
-        public Dictionary<float, SKTypeface> Faces { get; } = [];
-    }
-
-    private readonly record struct WeightAxis(float Min, float Max, float Position)
-    {
-        public static readonly SKFourByteTag Tag = new('w', 'g', 'h', 't');
-
-        public static WeightAxis? Find(SKTypeface typeface)
-        {
-            foreach (SKFontVariationAxis axis in typeface.VariationDesignParameters)
-            {
-                if (!axis.Tag.Equals(Tag))
-                {
-                    continue;
-                }
-
-                // A typeface created at a named instance sits at that instance rather than the axis default.
-                float position = axis.Default;
-                foreach (SKFontVariationPositionCoordinate coordinate in typeface.VariationDesignPosition)
-                {
-                    if (coordinate.Axis.Equals(Tag))
-                    {
-                        position = coordinate.Value;
-                    }
-                }
-
-                return new WeightAxis(axis.Min, axis.Max, position);
-            }
-
-            return null;
-        }
-    }
 }
 
 internal static class TypefaceCollection
@@ -777,32 +729,23 @@ internal static class TypefaceCollection
             return typeface;
         }
 
-        int initialWeight = (int)key.Weight;
+        // Faces have full weights, and one asked for between two of them is nearer to what lies on its own side.
+        int weight = ((int)key.Weight + 25) / 50 * 50;
+        int nearSide = (int)key.Weight > weight ? 1 : -1;
 
-        int weight = (int)key.Weight;
-
-        weight -= weight % 50; // make sure we start at a full weight
-
-        for (int i = 0; i < 2; i++)
+        // Any weight in the style asked for comes before another style. A weight that moves passes those the family lacks,
+        // and italic text would turn upright there.
+        foreach (FontStyle style in (ReadOnlySpan<FontStyle>)[key.Style, FontStyle.Normal, FontStyle.Italic])
         {
-            for (int j = 0; j < initialWeight; j += 50)
+            for (int j = 0; j <= 900; j += 50)
             {
-                if (weight - j >= 100)
+                foreach (int candidate in (ReadOnlySpan<int>)[weight + (nearSide * j), weight - (nearSide * j)])
                 {
-                    if (typefaces.TryGetValue(new Typeface(key.FontFamily, (FontStyle)i, (FontWeight)(weight - j)), out typeface))
+                    if (candidate >= 100
+                        && typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)candidate), out typeface))
                     {
                         return typeface;
                     }
-                }
-
-                if (weight + j > 900)
-                {
-                    continue;
-                }
-
-                if (typefaces.TryGetValue(new Typeface(key.FontFamily, (FontStyle)i, (FontWeight)(weight + j)), out typeface))
-                {
-                    return typeface;
                 }
             }
         }

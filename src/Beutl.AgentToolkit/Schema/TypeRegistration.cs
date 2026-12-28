@@ -157,6 +157,7 @@ public static class TypeRegistration
     private static void RegisterEngineObjects()
     {
         Register<GradientStop>(KnownLibraryItemFormats.EngineObject);
+        Register<FontVariation>(KnownLibraryItemFormats.EngineObject);
         Register<NumberScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<ColorScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<PointScriptParameter>(KnownLibraryItemFormats.EngineObject);

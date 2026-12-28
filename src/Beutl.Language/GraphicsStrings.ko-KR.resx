@@ -1097,6 +1097,294 @@
   <data name="TextBlock" xml:space="preserve">
     <value>텍스트</value>
   </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>글꼴 축</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>OpenType 기능</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>글꼴 축</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>축</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>값</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>폭</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>기울기</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>기울임꼴</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>광학 크기</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>기타 축</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>간격</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>숫자</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>대소문자</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>합자</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>글자 모양</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>스타일 세트</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>문자 변형</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>기타</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>세트 {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>변형 {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>비례 메트릭</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>일본어 문자를 글자 모양이 허용하는 만큼 좁혀 배치합니다.</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>반각 문장 부호</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>괄호와 문장 부호 주위의 여백을 없앱니다.</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>커닝</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>A와 V 같은 글자 쌍 사이의 간격을 조정합니다.</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>대문자 간격</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>대문자로만 이루어진 텍스트의 글자 사이를 넓힙니다.</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>비례 가나</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>글자 모양에 맞는 폭의 가나를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>고정 폭 숫자</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>모든 숫자의 폭을 같게 하여 카운터가 흔들리지 않게 합니다.</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>비례 폭 숫자</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>각 숫자의 폭을 글자 모양에 맞춥니다.</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>라이닝 숫자</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>모든 숫자의 높이를 대문자에 맞춥니다.</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>올드 스타일 숫자</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>숫자의 높이를 소문자처럼 서로 다르게 합니다.</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>슬래시 0</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>0에 빗금이나 점을 넣어 알파벳 O와 구별합니다.</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>분수</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>1/2처럼 슬래시 앞뒤의 숫자를 분수로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>서수</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>1st처럼 숫자 뒤의 문자를 위로 올립니다.</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>위 첨자</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>x²처럼 줄 위쪽의 작은 문자를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>아래 첨자</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>H₂O처럼 줄 아래쪽의 작은 문자를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>과학용 아래 첨자</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>화학식과 수식에 맞게 더 낮고 작은 문자를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>작은 대문자</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>소문자를 작은 대문자로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>대문자를 작은 대문자로</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>대문자를 작은 대문자로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>대소문자 구분 형태</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>하이픈과 괄호 같은 기호를 대문자 높이에 맞춥니다.</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>표준 합자</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>f와 i 같은 글자를 하나의 모양으로 연결합니다.</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>임의 합자</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>c와 t처럼 더 많은 글자를 장식용으로 연결합니다.</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>문맥 대체</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>옆 글자에 어울리도록 글자 모양을 바꿉니다.</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>스타일 대체</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>일부 글자에 대해 글꼴이 제공하는 다른 디자인을 사용합니다.</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>스워시</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>긴 장식 획이 있는 글자를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>제목용 대체</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>큰 크기에 맞게 디자인된 대문자를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>옛 형태</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>긴 s처럼 과거에 쓰던 글자 모양을 사용합니다.</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>로마자 기울임꼴</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>라틴 문자를 기울임꼴로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>가로쓰기 또는 세로쓰기용 가나</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>쓰기 방향에 맞게 디자인된 가나를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>루비 글자 모양</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>작은 크기에서 읽기 좋게 디자인된 가나를 사용합니다.</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>전각 형태</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>글자와 숫자를 한자와 같은 폭으로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>반각 형태</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>문자를 한자 폭의 절반으로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>비례 폭 형태</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>문자의 폭을 글자 모양에 맞춥니다.</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>번체 형태</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>国을 國으로 쓰듯이 한자를 번체로 표시합니다.</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>전문가 형태</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>흔히 쓰이지 않는 한자 모양을 사용합니다.</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>인쇄 표준 자형</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>일본 국어심의회가 2000년에 정한 인쇄용 표준 자형으로 한자를 표시합니다.</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>JIS78 형태</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>1978년 일본 표준의 자형으로 한자를 표시합니다.</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>JIS83 형태</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>1983년 일본 표준의 자형으로 한자를 표시합니다.</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>JIS90 형태</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>1990년 일본 표준의 자형으로 한자를 표시합니다.</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>JIS2004 형태</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>2004년 일본 표준의 자형으로 한자를 표시합니다.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>글꼴 모음</value>
   </data>

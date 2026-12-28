@@ -274,7 +274,7 @@
                     <Border Name="FieldBorder"
                             Theme="{StaticResource PropertyFieldBorder}"
                             ToolTip.Tip="{TemplateBinding HeaderTooltip}">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                             <!--  The slider takes the presses on the whole field, which what lies over it lets through: the name, the
                                   unit, and the number until it is edited.  -->
                             <Panel>
@@ -308,8 +308,12 @@
                                 </Grid>
                             </Panel>
 
+                            <ContentPresenter Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding ValueListContent}" />
+
                             <ContentPresenter Name="PART_MenuContentPresenter"
-                                              Grid.Column="1"
+                                              Grid.Column="2"
                                               VerticalAlignment="Center"
                                               Content="{TemplateBinding MenuContent}"
                                               ContentTemplate="{TemplateBinding MenuContentTemplate}" />

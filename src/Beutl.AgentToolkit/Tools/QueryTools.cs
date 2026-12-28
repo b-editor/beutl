@@ -275,7 +275,7 @@ public sealed partial class QueryTools(
     private FontManager? TryGetSessionFonts() => sessions.PeekSession()?.Fonts ?? openProject?.Fonts;
 
     [McpServerTool(Name = "list_fonts")]
-    [Description("Returns the font families this Beutl runtime has actually registered, with each available weight/style typeface pair. Font family resolution is by typographic family name: a subfamily such as \"Inter 28pt\" is not a family and will not match, and a family that is present may still lack the typeface pair you asked for. Call this before setting FontFamily/FontWeight/FontStyle rather than guessing from what is installed on the machine. If none suits, download a .ttf, .otf or .ttc file into projectFontsDirectory; Beutl registers it without a restart.")]
+    [Description("Returns the font families this Beutl runtime has actually registered, with each available weight/style typeface pair. Font family resolution is by typographic family name: a subfamily such as \"Inter 28pt\" is not a family and will not match, and a family that is present may still lack the typeface pair you asked for. Call this before setting FontFamily/FontWeight/FontStyle rather than guessing from what is installed on the machine. With nameFilter, each family also lists the axes of a variable font and the OpenType features it has, for TextBlock.FontVariations and FontFeatures. If none suits, download a .ttf, .otf or .ttc file into projectFontsDirectory; Beutl registers it without a restart.")]
     public ToolResult<FontListResponse> ListFonts(
         [Description("Optional case-insensitive substring filter on the family name.")]
         string? nameFilter = null,
@@ -299,6 +299,10 @@ public sealed partial class QueryTools(
                     }
 
                     ImmutableArray<Typeface> typefaces = sessionFonts.GetTypefaces(family);
+                    // They are read from the font files, which takes too long for every font of a machine.
+                    FontCapabilities? capabilities = string.IsNullOrWhiteSpace(nameFilter)
+                        ? null
+                        : sessionFonts.GetCapabilities(new Typeface(family));
                     return new FontFamilySummary(
                         family.Name,
                         typefaces
@@ -306,7 +310,12 @@ public sealed partial class QueryTools(
                             .OrderBy(item => item.Weight)
                             .ThenBy(item => item.Style)
                             .Select(item => new FontTypefaceSummary((int)item.Weight, item.Style.ToString()))
-                            .ToArray());
+                            .ToArray(),
+                        capabilities?.Axes
+                            .Where(axis => !axis.IsHidden)
+                            .Select(axis => new FontAxisSummary(axis.Tag, axis.Name, axis.Minimum, axis.Default, axis.Maximum))
+                            .ToArray(),
+                        capabilities?.Features.Select(feature => feature.Tag).ToArray());
                 })
                 .ToArray();
 
@@ -479,7 +488,20 @@ public sealed record DocumentSummaryResponse(
 
 public sealed record FontFamilySummary(
     string Name,
-    IReadOnlyList<FontTypefaceSummary> Typefaces);
+    IReadOnlyList<FontTypefaceSummary> Typefaces,
+    // Null unless the fonts are filtered by name.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<FontAxisSummary>? Axes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? Features = null);
+
+public sealed record FontAxisSummary(
+    string Axis,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Name,
+    float Minimum,
+    float Default,
+    float Maximum);
 
 public sealed record FontTypefaceSummary(
     int Weight,

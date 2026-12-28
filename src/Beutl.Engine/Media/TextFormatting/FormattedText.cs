@@ -23,6 +23,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private FontWeight _weight = FontWeight.Regular;
     private FontStyle _style = FontStyle.Normal;
     private FontFamily _font = FontFamily.Default;
+    private FontAxisValues _axes = FontAxisValues.Empty;
+    private FontFeatures _features = FontFeatures.Empty;
     private float _size = 11;
     private float _spacing = 0;
     private TextRunOrientation _orientation;
@@ -110,6 +112,20 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         get => _font;
         set => SetProperty(ref _font, value, invalidateFontRuns: true);
+    }
+
+    /// <summary>Gets or sets the places on the axes of a variable font, other than the weight.</summary>
+    public FontAxisValues Axes
+    {
+        get => _axes;
+        set => SetProperty(ref _axes, value ?? throw new ArgumentNullException(nameof(value)), invalidateFontRuns: true);
+    }
+
+    /// <summary>Gets or sets the OpenType features the text is shaped with.</summary>
+    public FontFeatures Features
+    {
+        get => _features;
+        set => SetProperty(ref _features, value ?? throw new ArgumentNullException(nameof(value)));
     }
 
     // > 0
@@ -279,7 +295,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         density = NormalizeDensity(density);
         var typeface = new Typeface(Font, Style, Weight);
-        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface), density);
+        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface, Axes), density);
     }
 
     private SKFont CreateSKFont(SKTypeface typeface, float density)
@@ -381,6 +397,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 Font = Font,
                 Style = Style,
                 Weight = Weight,
+                Axes = Axes,
+                Features = Features,
                 Size = Size,
                 Text = Text,
                 Brush = Brush,
@@ -435,7 +453,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         long revision = Fonts.Revision;
         if (_fontRuns is null || _fontRunsRevision != revision || !ReferenceEquals(_fontRunsPrimary, font.Typeface))
         {
-            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight);
+            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight, Axes);
             _fontRunsPrimary = font.Typeface;
             _fontRunsRevision = revision;
         }
@@ -444,7 +462,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         {
             using SKFont runFont = CreateSKFont(runs[0].Typeface, density);
             using var shaper = new TextShaper(runs[0].Typeface);
-            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions))];
+            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions, Features))];
         }
 
         var shapedRuns = new List<ShapedRun>(runs.Count);
@@ -467,7 +485,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 runBuffer.Direction = buffer.Direction;
                 runBuffer.Language = buffer.Language;
                 runBuffer.GuessSegmentProperties();
-                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions)));
+                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions, Features)));
             }
         }
         finally
@@ -866,6 +884,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                && Weight == other?.Weight
                && Style == other?.Style
                && Font.Equals(other?.Font)
+               && Axes.Equals(other?.Axes)
+               && Features.Equals(other?.Features)
                && Size == other?.Size
                && Orientation == other?.Orientation
                && Spacing == other?.Spacing
@@ -883,6 +903,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         hash.Add(Weight);
         hash.Add(Style);
         hash.Add(Font);
+        hash.Add(Axes);
+        hash.Add(Features);
         hash.Add(Size);
         hash.Add(Spacing);
         hash.Add(Orientation);

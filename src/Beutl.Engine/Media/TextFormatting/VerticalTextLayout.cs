@@ -67,6 +67,8 @@ internal sealed class VerticalTextLayout : IDisposable
                         Font = source.Font,
                         Style = source.Style,
                         Weight = source.Weight,
+                        Axes = source.Axes,
+                        Features = source.Features,
                         Size = source.Size,
                         Spacing = source.Spacing,
                         Brush = source.Brush,
@@ -122,7 +124,7 @@ internal sealed class VerticalTextLayout : IDisposable
     private static bool HasVerticalAlternate(FormattedText source, SKFont font, string cluster,
         Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates, Dictionary<SKTypeface, TextShaper> shapers)
     {
-        foreach (TextFontFallback.Run run in TextFontFallback.GetRuns(source.Fonts, cluster.AsSpan(), font, source.Style, source.Weight))
+        foreach (TextFontFallback.Run run in TextFontFallback.GetRuns(source.Fonts, cluster.AsSpan(), font, source.Style, source.Weight, source.Axes))
         {
             var key = (run.Typeface, cluster);
             if (alternates.TryGetValue(key, out bool hasAlternate))

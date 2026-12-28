@@ -5,4 +5,11 @@ public record struct FormattedTextInfo(
     float Size,
     Brush.Resource? Brush,
     float Space,
-    Pen.Resource? Pen);
+    Pen.Resource? Pen)
+{
+    /// <summary>Gets or sets the places on the axes of a variable font, other than the weight.</summary>
+    public FontAxisValues? Axes { get; set; }
+
+    /// <summary>Gets or sets the OpenType features.</summary>
+    public FontFeatures? Features { get; set; }
+}
