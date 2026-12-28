@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -13,6 +14,7 @@ using Avalonia.VisualTree;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
@@ -46,37 +48,18 @@ public sealed class FileBrowserStorageTests
             HeadlessTestHelpers.Render();
             Assert.That(first.Browsers, Is.Empty);
             Assert.That(second.Browsers, Is.Empty);
-            Assert.That(view.FindControl<ItemsControl>("StorageLocations"), Is.Null);
-            var menuButton = view.FindControl<Button>("StorageLocationsButton")!;
-            var menu = (FAMenuFlyout)menuButton.Flyout!;
-            menuButton.Focus();
-            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            HeadlessTestHelpers.Render(3);
-            Assert.That(menu.IsOpen, Is.True);
-            Assert.That(menuButton.Flyout, Is.SameAs(menu));
-            FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
-            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[] { Strings.LocalFiles, first.DisplayName, second.DisplayName }));
-            Assert.That(items[0].Focus(NavigationMethod.Directional), Is.True);
-            TopLevel menuRoot = TopLevel.GetTopLevel(items[0])!;
-            menuRoot.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
-            menuRoot.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
-            Assert.That(items[1].IsFocused, Is.True);
-            menuRoot.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            menuRoot.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            var tabs = view.FindControl<TabStrip>("PageTabs")!;
+            Assert.That(tabs.ItemsSource, Is.EqualTo(new[] { Strings.Project, Strings.LocalFiles, first.DisplayName, second.DisplayName }));
+            Assert.That(tabs.SelectedIndex, Is.Zero);
+            tabs.ContainerFromIndex(0)!.Focus();
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             HeadlessTestHelpers.Render();
-            Assert.That(menu.IsOpen, Is.False);
             Assert.That(vm.ActiveStorageProvider.Value, Is.SameAs(first));
             Assert.That(vm.Header.Value, Is.EqualTo(first.DisplayName));
             Assert.That(first.Browsers, Has.Count.EqualTo(1));
 
-            menuButton.Focus();
-            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            HeadlessTestHelpers.Render(3);
-            Assert.That(menu.IsOpen, Is.True);
-            HeadlessTestHelpers.Click(items[2], move: true);
-            Assert.That(menu.IsOpen, Is.False);
+            HeadlessTestHelpers.Click(tabs.ContainerFromIndex(3)!, move: true);
             Assert.That(first.Browsers[0].Disposed, Is.True);
             Assert.That(vm.ActiveStorageProvider.Value, Is.SameAs(second));
             Assert.That(second.Browsers, Has.Count.EqualTo(1));
@@ -165,7 +148,7 @@ public sealed class FileBrowserStorageTests
     }
 
     [AvaloniaTest]
-    public void NoRegisteredServicesHaveNoLocationMenu()
+    public void NoRegisteredServicesHaveNoTab()
     {
         using var vm = Create();
         var view = new FileBrowserTabView { DataContext = vm };
@@ -174,8 +157,7 @@ public sealed class FileBrowserStorageTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            Assert.That(view.FindControl<ItemsControl>("StorageLocations"), Is.Null);
-            Assert.That(view.FindControl<Button>("StorageLocationsButton")!.IsEffectivelyVisible, Is.False);
+            Assert.That(view.FindControl<TabStrip>("PageTabs")!.ItemsSource, Is.EqualTo(new[] { Strings.Project, Strings.LocalFiles }));
             Assert.That(vm.StorageProviders, Is.Empty);
         }
         finally { window.Close(); }
@@ -227,7 +209,7 @@ public sealed class FileBrowserStorageTests
             Assert.That(view.GetVisualDescendants().OfType<TextBlock>()
                 .Any(x => x.IsEffectivelyVisible && x.Text == "素材"), Is.True,
                 "The existing toolbar must observe breadcrumb collection changes.");
-            var root = view.GetVisualDescendants().OfType<TextBlock>()
+            var root = view.FindControl<ToolTabBar>("ToolBar")!.GetVisualDescendants().OfType<TextBlock>()
                 .Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
             var point = root.TranslatePoint(new Point(root.Bounds.Width / 2, root.Bounds.Height / 2), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
@@ -262,13 +244,9 @@ public sealed class FileBrowserStorageTests
             window.Show();
             HeadlessTestHelpers.Render();
             Assert.That(view.GetVisualDescendants().OfType<CloudStorageView>().Count(), Is.EqualTo(1));
-            foreach (var name in new[] { "StorageRefreshButton", "StorageHomeButton", "StorageLocationsButton" })
-            {
-                var button = view.FindControl<Button>(name)!;
-                Assert.That(button.IsEffectivelyVisible, Is.True);
-                Assert.That(button.TranslatePoint(default, view)!.Value.X + button.Bounds.Width,
-                    Is.LessThanOrEqualTo(width));
-            }
+            var button = view.FindControl<Button>("StorageRefreshButton")!;
+            Assert.That(button.IsEffectivelyVisible, Is.True);
+            Assert.That(button.TranslatePoint(default, view)!.Value.X + button.Bounds.Width, Is.LessThanOrEqualTo(width));
         }
         finally { window.Close(); }
     }
@@ -298,7 +276,7 @@ public sealed class FileBrowserStorageTests
             var storageView = view.GetVisualDescendants().OfType<CloudStorageView>().Single();
             var list = storageView.FindControl<ListBox>("StorageItems")!;
             var itemPoint = list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), window)!.Value;
-            var root = view.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
+            var root = view.FindControl<ToolTabBar>("ToolBar")!.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage);
             var rootPoint = root.TranslatePoint(new Point(root.Bounds.Width / 2, root.Bounds.Height / 2), window)!.Value;
             window.MouseDown(itemPoint, MouseButton.Left);
             var toolbarGap = storageView.TranslatePoint(new Point(storageView.Bounds.Width - 2, -1), window)!.Value;
@@ -353,7 +331,7 @@ public sealed class FileBrowserStorageTests
             var list = storageView.FindControl<ListBox>("StorageItems")!;
             var press = list.ContainerFromIndex(breadcrumb ? 0 : 1)!.TranslatePoint(new Point(20, 20), window)!.Value;
             Control target = breadcrumb
-                ? view.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage)
+                ? view.FindControl<ToolTabBar>("ToolBar")!.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == Strings.CloudStorage)
                 : storageView;
             var dropPoint = breadcrumb ? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2)
                 : list.ContainerFromIndex(0)!.TranslatePoint(new Point(20, 20), target)!.Value;

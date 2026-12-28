@@ -929,6 +929,78 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" was not moved, because a folder with that name already exists here.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>No media</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Drop files here to add them.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>This folder is empty</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Sort By</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Date Added</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Locations</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Choose Folder…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Pictures</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>Moved "{0}" to the trash.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>Moved {0} items to the trash.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>"{0}" cannot be moved to the trash. Delete it permanently?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} items cannot be moved to the trash. Delete them permanently?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}" already exists</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>For All {0} Files</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Keep Both</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Do Not Add</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Open with Default App</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Showing the first {0} files.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Grid View</value>
   </data>
@@ -992,9 +1064,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Remove from Favorites</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>No favorites</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUT library</value>
   </data>
@@ -1009,9 +1078,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>This file could not be read as a LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Delete {0} items?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Group</value>
@@ -2102,17 +2168,8 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Home</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Project Directory</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Media Files</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Searching for media files...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>No media files found</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Tutorials</value>
@@ -3497,7 +3554,7 @@ when history recording is enabled.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} files · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>No files or folders to display.</value>
+    <value>No files</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Could not load Beutl storage. Check your connection and try Refresh.</value>

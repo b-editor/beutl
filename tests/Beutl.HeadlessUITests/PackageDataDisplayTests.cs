@@ -195,15 +195,7 @@ public sealed class PackageDataDisplayTests
             HeadlessCapture.SaveIfRequested(window, nameof(PackageDataDisplayTests), "file-tab-list");
 
             // Renaming works on the directory, so it starts from the name on disk.
-            Border border = view.GetVisualDescendants().OfType<Border>()
-                .Single(x => x.Classes.Contains("file-item") && ReferenceEquals(x.DataContext, item));
-            Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
-            window.MouseDown(point, MouseButton.Right);
-            window.MouseUp(point, MouseButton.Right);
-            HeadlessTestHelpers.Render(3);
-            var menu = (FAMenuFlyout)border.ContextFlyout!;
-            Assert.That(menu.IsOpen, Is.True);
+            FAMenuFlyout menu = view.OpenMenu(view.FindEntry(item));
             menu.Items.OfType<FAMenuFlyoutItem>().Single(x => x.Text == Strings.RenameMenu)
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(5);

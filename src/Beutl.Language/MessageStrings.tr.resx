@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Şablon olarak kaydedildi: "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Bu dosyayı silmek istiyor musunuz?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Bu öğeyi projeden çıkarmak istiyor musunuz?</value>
   </data>

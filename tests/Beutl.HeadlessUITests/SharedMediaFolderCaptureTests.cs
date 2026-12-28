@@ -454,16 +454,10 @@ public sealed class SharedMediaFolderCaptureTests
                 window.Show();
                 HeadlessTestHelpers.Render(3);
                 FileSystemItemViewModel item = viewModel.Items.Single(entry => entry.FullPath == folder);
-                Border border = view.GetVisualDescendants().OfType<Border>()
-                    .Single(entry => entry.Classes.Contains("file-item") && ReferenceEquals(entry.DataContext, item));
-                Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
-                window.MouseMove(point);
-                window.MouseDown(point, MouseButton.Right);
-                window.MouseUp(point, MouseButton.Right);
+                FAMenuFlyout menu = view.OpenMenu(view.FindEntry(item));
                 HeadlessTestHelpers.Render(5);
-                Assert.That(((FAMenuFlyout)border.ContextFlyout!).IsOpen, Is.True);
                 ThemeCaptureTests.Capture(window, "shared-media-folder-file-browser-menu.png");
-                border.ContextFlyout!.Hide();
+                menu.Hide();
             }
             finally
             {

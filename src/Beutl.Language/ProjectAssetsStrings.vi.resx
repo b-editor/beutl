@@ -53,7 +53,7 @@
     <value>{0} tệp · {1}</value>
   </data>
   <data name="NoAssets" xml:space="preserve">
-    <value>Không có tệp nào để hiển thị.</value>
+    <value>Không có tệp nào để hiển thị</value>
   </data>
   <data name="Scanning" xml:space="preserve">
     <value>Đang kiểm tra các tham chiếu của dự án…</value>

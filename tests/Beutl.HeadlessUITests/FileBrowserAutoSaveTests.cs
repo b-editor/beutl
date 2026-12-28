@@ -228,12 +228,10 @@ public class FileBrowserAutoSaveTests
     }
 
     [AvaloniaTest]
-    [TestCase(FileBrowserViewMode.List, false)]
-    [TestCase(FileBrowserViewMode.Icon, false)]
-    [TestCase(FileBrowserViewMode.Tree, false)]
-    [TestCase(FileBrowserViewMode.List, true)]
-    public async Task Opening_or_refreshing_during_an_atomic_save_does_not_leave_temporary_items(
-        FileBrowserViewMode mode, bool home)
+    [TestCase(FileBrowserViewMode.List)]
+    [TestCase(FileBrowserViewMode.Icon)]
+    [TestCase(FileBrowserViewMode.Tree)]
+    public async Task Opening_or_refreshing_during_an_atomic_save_does_not_leave_temporary_items(FileBrowserViewMode mode)
     {
         string root = Path.Combine(Path.GetTempPath(), $"beutl-browser-saving-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
@@ -265,9 +263,8 @@ public class FileBrowserAutoSaveTests
         try
         {
             browser.ViewMode.Value = mode;
-            if (!home) browser.RootPath.Value = root;
-            var items = home ? browser.ProjectDirectoryItems
-                : mode == FileBrowserViewMode.Tree ? browser.TreeRootItems : browser.Items;
+            browser.RootPath.Value = root;
+            var items = mode == FileBrowserViewMode.Tree ? browser.TreeRootItems : browser.Items;
             window.Show();
             HeadlessTestHelpers.Render();
             Assert.That(items.Select(x => x.Name.Value), Is.EquivalentTo(visibleNames));
@@ -353,17 +350,19 @@ public class FileBrowserAutoSaveTests
             File.Delete(added);
             await HeadlessTestHelpers.WaitUntilAsync(() => browser.Items.All(x => x.FullPath != added));
 
-            // The default home view must also retain its project listing across edits.
+            // The default home view must also retain what it lists across edits.
+            File.WriteAllText(Path.Combine(root, "subtitles.srt"), "1\n00:00:00,000 --> 00:00:01,000\nText\n");
             browser.ToggleFavorite(element.Uri!.LocalPath);
             favoriteAdded = true;
             browser.NavigateToHome();
             await SettleWatcherAsync();
-            FileSystemItemViewModel[] homeItems = browser.ProjectDirectoryItems.ToArray();
+            FileSystemItemViewModel[] homeItems = browser.MediaFileItems.ToArray();
+            Assert.That(homeItems, Has.Length.EqualTo(1));
             FileSystemItemViewModel[] favoriteItems = browser.FavoriteItems.ToArray();
             element.ZIndex.Value++;
             autoSave.SaveObjects([element, scene]);
             await SettleWatcherAsync();
-            Assert.That(browser.ProjectDirectoryItems, Is.EqualTo(homeItems));
+            Assert.That(browser.MediaFileItems, Is.EqualTo(homeItems));
             Assert.That(browser.FavoriteItems, Is.EqualTo(favoriteItems));
         }
         finally

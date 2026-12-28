@@ -929,6 +929,78 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" taşınmadı, çünkü burada aynı adlı bir klasör zaten var.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Medya yok</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Eklemek için dosyaları buraya bırakın.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Bu klasör boş</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Sıralama ölçütü</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Eklenme tarihi</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Konumlar</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Klasör seç…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Masaüstü</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>İndirilenler</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Videolar</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Resimler</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Müzik</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Çöp kutusuna taşı</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>"{0}" çöp kutusuna taşındı.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} öğe çöp kutusuna taşındı.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>"{0}" çöp kutusuna taşınamıyor. Kalıcı olarak silinsin mi?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} öğe çöp kutusuna taşınamıyor. Kalıcı olarak silinsin mi?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}" zaten var</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>{0} dosyanın tümü için</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>İkisini de tut</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Değiştir</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Ekleme</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Varsayılan uygulamayla aç</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>İlk {0} dosya gösteriliyor.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Kılavuz görünümü</value>
   </data>
@@ -992,9 +1064,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Sık kullanılanlardan kaldır</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Sık kullanılan yok</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUT kitaplığı</value>
   </data>
@@ -1009,9 +1078,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Bu dosya LUT olarak okunamadı.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>{0} öğe silinsin mi?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Grup</value>
@@ -2101,17 +2167,8 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   <data name="Home" xml:space="preserve">
     <value>Ana klasör</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Proje dizini</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Medya dosyaları</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Medya dosyaları aranıyor...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Medya dosyası bulunamadı</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Eğitimler</value>
@@ -3496,7 +3553,7 @@ indirilen medya burada görünür.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} dosya · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Gösterilecek dosya veya klasör yok.</value>
+    <value>Dosya yok</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Beutl depolama alanı yüklenemedi. Bağlantınızı kontrol edip Yenile'yi deneyin.</value>

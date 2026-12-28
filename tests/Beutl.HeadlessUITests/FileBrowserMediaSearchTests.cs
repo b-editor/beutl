@@ -49,6 +49,8 @@ public class FileBrowserMediaSearchTests
         };
         try
         {
+            // Only the files in view are read.
+            window.Show();
             await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value && decoder.OpenedPaths.Contains(source));
             Assert.Multiple(() =>
             {
@@ -67,9 +69,6 @@ public class FileBrowserMediaSearchTests
                 Assert.That(decoder.OpenedPaths, Does.Not.Contain(partial));
                 Assert.That(decoder.OpenedPaths, Does.Not.Contain(staged));
             });
-
-            window.Show();
-            HeadlessTestHelpers.Render();
         }
         finally
         {

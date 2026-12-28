@@ -20,14 +20,14 @@ internal static class FileSystemEnumerator
 
     public static IEnumerable<FileSystemItemViewModel> EnumerateDirectory(FileThumbnailService thumbnails, string path)
     {
-        foreach (var entry in EnumerateEntries(path))
+        foreach (FileEntry entry in EnumerateEntries(path))
         {
-            yield return new FileSystemItemViewModel(thumbnails, entry.Path, entry.IsDirectory);
+            yield return new FileSystemItemViewModel(thumbnails, entry);
         }
     }
 
     // Ordered by the name each row shows, which for a directory a package installed is the package's name in the store.
-    private static IEnumerable<(string Path, bool IsDirectory)> EnumerateEntries(string path)
+    private static IEnumerable<FileEntry> EnumerateEntries(string path)
         => new DirectoryInfo(path).EnumerateFileSystemInfos().Where(IsVisible)
             .OrderByDescending(entry => entry is DirectoryInfo)
             .ThenBy(
@@ -35,7 +35,7 @@ internal static class FileSystemEnumerator
                     ? PackageInstaller.FindDataPackageDisplayName(entry.FullName) ?? entry.Name
                     : entry.Name,
                 StringComparer.OrdinalIgnoreCase)
-            .Select(entry => (entry.FullName, entry is DirectoryInfo));
+            .Select(FileEntry.From);
 
     internal static void RefreshCollection(FileThumbnailService thumbnails, ObservableCollection<FileSystemItemViewModel> collection, string path,
         bool includeChildren = true)
@@ -43,16 +43,19 @@ internal static class FileSystemEnumerator
 
     // Reuse existing rows in order, including a favorite that shares a path with a fixed folder.
     internal static void RefreshCollection(FileThumbnailService thumbnails, ObservableCollection<FileSystemItemViewModel> collection,
-        IEnumerable<(string Path, bool IsDirectory)> entries, bool includeChildren = true)
+        IEnumerable<FileEntry> entries, bool includeChildren = true)
     {
         var existing = collection.ToLookup(item => (item.FullPath, item.IsDirectory));
         var retained = new HashSet<FileSystemItemViewModel>();
         var desired = entries.Select(entry =>
         {
-            var item = existing[entry].FirstOrDefault(candidate => !retained.Contains(candidate));
+            var item = existing[(entry.Path, entry.IsDirectory)].FirstOrDefault(candidate => !retained.Contains(candidate));
             if (item is not null)
+            {
                 retained.Add(item);
-            return (entry.Path, entry.IsDirectory, Item: item);
+                item.Entry = entry;
+            }
+            return (Entry: entry, Item: item);
         }).ToArray();
         for (int i = collection.Count - 1; i >= 0; i--)
         {
@@ -72,7 +75,7 @@ internal static class FileSystemEnumerator
                 item.RefreshLoadedEntries(includeChildren);
             }
             else
-                collection.Insert(i, new FileSystemItemViewModel(thumbnails, desired[i].Path, desired[i].IsDirectory));
+                collection.Insert(i, new FileSystemItemViewModel(thumbnails, desired[i].Entry));
         }
     }
 

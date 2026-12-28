@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Salvo como o modelo "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Deseja excluir este arquivo?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Deseja excluir este item do projeto?</value>
   </data>

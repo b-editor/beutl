@@ -20,7 +20,7 @@
   <data name="Destination" xml:space="preserve"><value>移動先 {0}</value></data>
   <data name="Selection" xml:space="preserve"><value>{0}/{1} 件を選択 · {2}</value></data>
   <data name="BundleSize" xml:space="preserve"><value>{0} ファイル · {1}</value></data>
-  <data name="NoAssets" xml:space="preserve"><value>対象のファイルはありません。</value></data>
+  <data name="NoAssets" xml:space="preserve"><value>対象のファイルはありません</value></data>
   <data name="Scanning" xml:space="preserve"><value>プロジェクトの参照を確認しています…</value></data>
   <data name="Working" xml:space="preserve"><value>処理を適用しています…</value></data>
   <data name="Finished" xml:space="preserve"><value>処理が完了しました。</value></data>

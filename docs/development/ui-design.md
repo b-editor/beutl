@@ -188,6 +188,18 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - What is added without a drag goes to where one works: an object to the playhead, an effect on the selected elements, a transition to the end that is nearer the playhead, and an easing on the selected keyframes. The tooltip of the button says where, or why it cannot. What was added is selected, or the element that it went on.
 - An element that takes what is dragged over it, such as an effect, has a line in the accent color around it.
 
+## The file tab
+
+- A tab stands for where files are: in the project, on this device, or in a storage. From 600 px on, a column beside the files has these places and the kinds of media in place of the tabs (`FileBrowserTabView`).
+- The project lists its media by kind, whatever folder they are in. Folders are only on the page of this device.
+- A file is a picture with its name, as an entry of the library is, and goes to the playhead in the same ways: its button, a double click, Enter, or its menu. Opening it in another app is in the menu.
+- A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
+- The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
+- A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
+- A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash.
+- What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
+- A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
+
 ## Interaction
 
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.

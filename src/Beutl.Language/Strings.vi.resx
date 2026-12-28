@@ -929,6 +929,78 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" chưa được di chuyển vì ở đây đã có thư mục cùng tên.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Không có phương tiện</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Thả tệp vào đây để thêm.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Thư mục này trống</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Sắp xếp theo</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Ngày thêm</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Chọn thư mục…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Màn hình nền</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Tải xuống</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Nhạc</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Chuyển vào thùng rác</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>Đã chuyển "{0}" vào thùng rác.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>Đã chuyển {0} mục vào thùng rác.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>Không thể chuyển "{0}" vào thùng rác. Xóa vĩnh viễn?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>Không thể chuyển {0} mục vào thùng rác. Xóa vĩnh viễn?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}" đã tồn tại</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Cho cả {0} tệp</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Giữ cả hai</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Thay thế</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Không thêm</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Mở bằng ứng dụng mặc định</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Đang hiển thị {0} tệp đầu tiên.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Dạng lưới</value>
   </data>
@@ -992,9 +1064,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Gỡ khỏi mục yêu thích</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Chưa có mục yêu thích</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Thư viện LUT</value>
   </data>
@@ -1009,9 +1078,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Không thể đọc tệp này như một LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Xóa {0} mục?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Nhóm</value>
@@ -2101,17 +2167,8 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Trang chủ</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Thư mục dự án</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Tệp phương tiện</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Đang tìm tệp phương tiện...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Không tìm thấy tệp phương tiện nào</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Hướng dẫn</value>
@@ -3496,7 +3553,7 @@ khi bật ghi lịch sử.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} tệp · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Không có tệp hoặc thư mục nào để hiển thị.</value>
+    <value>Không có tệp</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Không thể tải bộ nhớ Beutl. Hãy kiểm tra kết nối rồi thử Làm mới.</value>

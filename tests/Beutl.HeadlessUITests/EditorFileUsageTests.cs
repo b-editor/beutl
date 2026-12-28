@@ -80,13 +80,13 @@ public sealed class EditorFileUsageTests
         });
     }
 
-    // Each of the two checks of a delete, before and after the dialog, stands for all the files.
+    // The files that the system has no trash for are checked again after the dialog, all of them together.
     [AvaloniaTest]
     public async Task A_delete_of_several_files_keeps_them_all_if_one_comes_into_use_during_the_dialog()
     {
         string first = Touch("a.txt");
         string second = Touch("b.txt");
-        var usage = new RecordingUsage(false, true);
+        var usage = new RecordingUsage(true);
         using var context = new Context(usage, TestShell.Templates);
         using var browser = new FileBrowserTabViewModel(context);
         browser.ConfirmAsync = _ => Task.FromResult(FAContentDialogResult.Primary);
@@ -94,11 +94,11 @@ public sealed class EditorFileUsageTests
         using var secondItem = new FileSystemItemViewModel(TestShell.Thumbnails, second, isDirectory: false);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        await browser.DeleteItemsAsync([firstItem, secondItem]);
+        await browser.DeletePermanentlyAsync([firstItem, secondItem]);
 
         Assert.Multiple(() =>
         {
-            Assert.That(usage.Asked, Has.Count.EqualTo(2));
+            Assert.That(usage.Asked, Has.Count.EqualTo(1));
             Assert.That(usage.Asked, Is.All.EqualTo(new[] { (first, false), (second, false) }));
             Assert.That(File.Exists(first), Is.True);
             Assert.That(File.Exists(second), Is.True);

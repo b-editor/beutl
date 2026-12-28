@@ -19,6 +19,7 @@ using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 
 namespace Beutl.HeadlessUITests;
@@ -68,9 +69,15 @@ public class ToolTabBarViewTests
             CheckBar(fileView, "files-folder");
             FileBrowserViewMode previousMode = files.ViewMode.Value;
             Click(fileView.FindControl<Button>("ViewModeButton")!);
-            Assert.That(files.ViewMode.Value, Is.Not.EqualTo(previousMode));
-            Click(fileView.FindControl<Button>("HomeButton")!);
+            FAMenuFlyoutItem other = fileView.OpenedMenu!.Items.OfType<FAMenuFlyoutItem>()
+                .First(item => item.Tag is FileBrowserViewMode mode && mode != previousMode);
+            HeadlessTestHelpers.Click(other, move: true);
+            Assert.That(files.ViewMode.Value, Is.EqualTo(other.Tag));
+            // The wide tab has the places beside the files, and no button to go back to them.
+            Assert.That(fileView.FindControl<Button>("HomeButton")!.IsVisible, Is.EqualTo(width < 600));
+            files.ShowPlaces();
             Assert.That(files.IsHomeView.Value, Is.True);
+            CheckBar(fileView, "files-places");
 
             window.Content = layoutView;
             CheckBar(layoutView, "layouts-empty");

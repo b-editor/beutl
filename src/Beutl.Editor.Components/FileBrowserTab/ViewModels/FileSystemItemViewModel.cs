@@ -18,6 +18,9 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
 public class FileSystemItemViewModel : IDisposable
 {
+    // Twice the width of a tile in a pane of the usual width.
+    private const int PictureSize = 256;
+
     private readonly FileThumbnailService _thumbnails;
     private readonly CompositeDisposable _disposables = new();
     private CancellationTokenSource? _thumbnailCts;
@@ -25,16 +28,20 @@ public class FileSystemItemViewModel : IDisposable
     private bool _disposed;
     private bool _childrenLoaded;
     private int _mediaInfoLoad;
+    private bool _showsDetails;
     private (long Length, DateTime LastWriteTime)? _detailsStamp;
     private string? _packageDisplayName;
+    private FileKind? _kind;
 
-    public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
-        : this(thumbnails, fullPath, isDirectory, loadDetails: true)
+    internal FileSystemItemViewModel(FileThumbnailService thumbnails, FileEntry entry)
+        : this(thumbnails, entry.Path, entry.IsDirectory)
     {
+        Entry = entry;
     }
 
-    private FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory, bool loadDetails)
+    public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
     {
+        Entry = new FileEntry(fullPath, isDirectory);
         _thumbnails = thumbnails;
         FullPath = fullPath;
         IsDirectory = isDirectory;
@@ -67,12 +74,13 @@ public class FileSystemItemViewModel : IDisposable
         HasThumbnail = Thumbnail.Select(t => t != null)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-
-        if (!IsDirectory && loadDetails)
-        {
-            ReloadDetailsIfChanged();
-        }
     }
+
+    // What the listing said about it, for the order of the items.
+    internal FileEntry Entry { get; set; }
+
+    // Null for a folder and for a file that cannot be put on the timeline.
+    internal FileKind? Kind => IsDirectory ? null : _kind ??= FileKinds.Find(_thumbnails, FullPath);
 
     public string FullPath { get; }
 
@@ -94,6 +102,9 @@ public class FileSystemItemViewModel : IDisposable
 
     internal string FileName { get; }
 
+    // The name below a picture, which says what kind of file it is.
+    internal string Title => Kind != null ? Path.GetFileNameWithoutExtension(FileName) : Name.Value;
+
     public ReactiveProperty<bool> IsExpanded { get; } = new(false);
 
     public ReactiveProperty<Bitmap?> Thumbnail { get; } = new((Bitmap?)null);
@@ -102,6 +113,30 @@ public class FileSystemItemViewModel : IDisposable
 
     // メディア情報のツールチップテキスト（遅延ロード）
     public ReactiveProperty<string?> MediaInfoText { get; } = new((string?)null);
+
+    // How long a video or a sound plays.
+    internal ReactivePropertySlim<string?> DurationText { get; } = new();
+
+    // Reads the picture and the details of the file, and again whenever it changes. Asked for by what shows the item, as a
+    // folder can hold thousands of videos that are never scrolled to.
+    internal void ShowDetails()
+    {
+        if (_showsDetails || _disposed || IsDirectory) return;
+
+        _showsDetails = true;
+        ReloadDetailsIfChanged();
+    }
+
+    // Lets go of the picture until the item is shown again.
+    internal void HideDetails()
+    {
+        if (!_showsDetails) return;
+
+        _showsDetails = false;
+        _detailsStamp = null;
+        _thumbnailCts?.Cancel();
+        Thumbnail.Value = null;
+    }
 
     // A template's category is read from the file; a .json that is not a loadable template
     // falls back to the file description.
@@ -170,6 +205,7 @@ public class FileSystemItemViewModel : IDisposable
             if (!token.IsCancellationRequested && info != null && load == Volatile.Read(ref _mediaInfoLoad))
             {
                 MediaInfoText.Value = info.ToDisplayString();
+                DurationText.Value = info.DurationText;
             }
         }
         catch
@@ -201,7 +237,7 @@ public class FileSystemItemViewModel : IDisposable
             _thumbnailCts?.Dispose();
             _thumbnailCts = new CancellationTokenSource();
             CancellationToken token = _thumbnailCts.Token;
-            var bitmap = await _thumbnails.GetThumbnailAsync(FullPath, token);
+            var bitmap = await _thumbnails.GetThumbnailAsync(FullPath, PictureSize, token);
             if (!token.IsCancellationRequested)
             {
                 Thumbnail.Value = bitmap;
@@ -361,6 +397,8 @@ public class FileSystemItemViewModel : IDisposable
 
     private void ReloadDetailsIfChanged()
     {
+        if (!_showsDetails) return;
+
         try
         {
             var info = new FileInfo(FullPath);
@@ -385,7 +423,7 @@ public class FileSystemItemViewModel : IDisposable
 
         if (!IsDirectory)
         {
-            if (paths.Any(path => FilePathComparison.IsSameOrDescendantCanonicalPath(path, FullPath)))
+            if (_showsDetails && paths.Any(path => FilePathComparison.IsSameOrDescendantCanonicalPath(path, FullPath)))
                 _ = LoadMediaInfoAsync();
         }
         else if (_childrenLoaded && Children is not null)
@@ -403,7 +441,7 @@ public class FileSystemItemViewModel : IDisposable
             if (dirInfo.EnumerateFileSystemInfos().Any(FileSystemEnumerator.IsVisible))
             {
                 // プレースホルダーを追加して展開矢印を表示させる
-                Children!.Add(new FileSystemItemViewModel(_thumbnails, FullPath, false, loadDetails: false));
+                Children!.Add(new FileSystemItemViewModel(_thumbnails, FullPath, false));
             }
         }
         catch

@@ -75,6 +75,13 @@ public sealed partial class FileBrowserTabViewModel
 
     private bool CanMutateItem(FileSystemItemViewModel item) => CanMutateAll([(item.FullPath, item.IsDirectory)]);
 
+    private bool IsAnyInUse(IReadOnlyCollection<(string Path, bool IsDirectory)> entries)
+        => _editorContext.GetService<IEditorFileUsage>() is { } usage
+            ? usage.IsAnyFileInUse(entries)
+            : _editorContext.Object.Uri is { IsFile: true } own && entries.Any(entry => entry.IsDirectory
+                ? FilePathComparison.IsSameOrDescendant(entry.Path, own.LocalPath)
+                : FilePathComparison.AreSameCanonicalPath(entry.Path, own.LocalPath));
+
     private bool CanMutateAll(IReadOnlyList<FileSystemItemViewModel> items)
     {
         return CanMutateAll([.. items.Select(item => (item.FullPath, item.IsDirectory))]);
@@ -85,12 +92,7 @@ public sealed partial class FileBrowserTabViewModel
         if (_disposed) return false;
         try
         {
-            bool inUse = _editorContext.GetService<IEditorFileUsage>() is { } usage
-                ? usage.IsAnyFileInUse(entries)
-                : _editorContext.Object.Uri is { IsFile: true } own && entries.Any(entry => entry.IsDirectory
-                    ? FilePathComparison.IsSameOrDescendant(entry.Path, own.LocalPath)
-                    : FilePathComparison.AreSameCanonicalPath(entry.Path, own.LocalPath));
-            if (!inUse) return true;
+            if (!IsAnyInUse(entries)) return true;
             _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.File, MessageStrings.FileInUse);
         }
         catch (Exception ex)
@@ -101,19 +103,69 @@ public sealed partial class FileBrowserTabViewModel
         return false;
     }
 
-    public async Task DeleteItemAsync(FileSystemItemViewModel item)
+    public Task DeleteItemAsync(FileSystemItemViewModel item) => DeleteItemsAsync([item]);
+
+    // Moves the items to the trash. What the system has no trash for is deleted once the user agrees to that.
+    public async Task DeleteItemsAsync(IReadOnlyList<FileSystemItemViewModel> items)
     {
-        if (!CanMutateItem(item)) return;
-        var dialog = CreateDeleteConfirmation(string.Format(MessageStrings.ConfirmDeleteFile, item.Name.Value));
+        // What is in a folder that goes too goes with it.
+        items = [.. items.Where(item => !items.Any(folder => folder.IsDirectory && item.FullPath.StartsWith(
+            Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar, PathBoundary.Comparison)))];
+        if (items.Count == 0 || !CanMutateAll(items)) return;
+        if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? trashWrite))
+            return;
 
-        FAContentDialogResult result = await ConfirmAsync(dialog);
-        if (result == FAContentDialogResult.Primary)
+        var left = new List<FileSystemItemViewModel>();
+        var moved = new List<FileSystemItemViewModel>();
+        using (trashWrite)
         {
-            if (!CanMutateItem(item)) return;
-            if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? fileWrite))
-                return;
+            foreach (FileSystemItemViewModel item in items)
+            {
+                try
+                {
+                    FileTrashResult result = await MoveToTrashAsync(item.FullPath);
+                    if (result == FileTrashResult.Moved)
+                        moved.Add(item);
+                    else if (result == FileTrashResult.Unavailable)
+                        left.Add(item);
+                    else if (result == FileTrashResult.Failed)
+                        throw new IOException("The item could not be moved to the trash.");
+                }
+                catch (Exception ex)
+                {
+                    ReportDeleteFailure(ex, item);
+                }
+            }
+        }
 
-            using (fileWrite)
+        if (_disposed) return;
+        SearchFolderAgain();
+        if (moved.Count > 0)
+        {
+            _editorContext.GetRequiredService<INotificationService>().ShowInformation(
+                Strings.FileBrowser_MoveToTrash,
+                moved.Count == 1
+                    ? string.Format(Strings.FileBrowser_MovedToTrash, moved[0].Name.Value)
+                    : string.Format(Strings.FileBrowser_MovedItemsToTrash, moved.Count));
+        }
+
+        if (left.Count > 0)
+            await DeletePermanentlyAsync(left);
+    }
+
+    internal async Task DeletePermanentlyAsync(IReadOnlyList<FileSystemItemViewModel> items)
+    {
+        FAContentDialogResult answer = await ConfirmAsync(CreateDeleteConfirmation(items.Count == 1
+            ? string.Format(Strings.FileBrowser_NoTrash, items[0].Name.Value)
+            : string.Format(Strings.FileBrowser_NoTrashForItems, items.Count)));
+        if (answer != FAContentDialogResult.Primary || !CanMutateAll(items)) return;
+        if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? fileWrite))
+            return;
+
+        using (fileWrite)
+        {
+            foreach (FileSystemItemViewModel item in items)
+            {
                 try
                 {
                     DeleteEntry(item);
@@ -122,43 +174,10 @@ public sealed partial class FileBrowserTabViewModel
                 {
                     ReportDeleteFailure(ex, item);
                 }
-        }
-    }
-
-    public async Task DeleteItemsAsync(IReadOnlyList<FileSystemItemViewModel> items)
-    {
-        if (!CanMutateAll(items)) return;
-        if (items.Count == 0)
-            return;
-
-        if (items.Count == 1)
-        {
-            await DeleteItemAsync(items[0]);
-            return;
+            }
         }
 
-        var dialog = CreateDeleteConfirmation(string.Format(Strings.DeleteSelectedItems, items.Count));
-
-        FAContentDialogResult result = await ConfirmAsync(dialog);
-        if (result == FAContentDialogResult.Primary)
-        {
-            if (!CanMutateAll(items)) return;
-            if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? fileWrite))
-                return;
-
-            using (fileWrite)
-                foreach (var item in items)
-                {
-                    try
-                    {
-                        DeleteEntry(item);
-                    }
-                    catch (Exception ex)
-                    {
-                        ReportDeleteFailure(ex, item);
-                    }
-                }
-        }
+        SearchFolderAgain();
     }
 
     private static FAContentDialog CreateDeleteConfirmation(string content)
@@ -261,6 +280,8 @@ public sealed partial class FileBrowserTabViewModel
                 _logger.LogError(ex, "Failed to rename {OldPath} to {NewPath}", item.FullPath, newPath);
                 _editorContext.GetRequiredService<INotificationService>().ShowError(Strings.Rename, MessageStrings.OperationFailed);
             }
+
+        SearchFolderAgain();
     }
 
     /// <summary>
@@ -280,12 +301,17 @@ public sealed partial class FileBrowserTabViewModel
         return TransferFilesAsync(move, files, targetDir, allowedRoot, () => targetDir);
     }
 
+    // A shared media folder or a location takes copies alone, so that a drag that ends on one by mistake takes no file away.
+    internal Task CopyFilesToPlaceAsync(IEnumerable<(string LocalPath, bool IsDirectory)> files, string place)
+        => TransferFilesAsync(false, files, place, place, () => place);
+
     // Runs on the thread pool. A failure is logged and counted, so the caller reports it on the UI thread.
     private int CopyFilesToDirectoryCore(
         IReadOnlyList<(string LocalPath, bool IsDirectory)> files,
         string targetDir,
         string? allowedRoot,
         IReadOnlySet<string> merging,
+        IReadOnlyDictionary<string, FileDestination> destinations,
         CancellationToken cancellationToken)
     {
         int failures = 0;
@@ -300,10 +326,8 @@ public sealed partial class FileBrowserTabViewModel
             {
                 if (!isDir)
                 {
-                    if (!File.Exists(destPath))
-                    {
-                        CopyFile(localPath, destPath);
-                    }
+                    if (destinations.TryGetValue(localPath, out FileDestination destination))
+                        PutFile(Path.Combine(targetDir, destination.Name), destination.Replaces, path => CopyHere(localPath, path), File.Delete);
                 }
                 else if (Directory.Exists(localPath))
                 {
@@ -351,6 +375,7 @@ public sealed partial class FileBrowserTabViewModel
         IReadOnlyList<(string LocalPath, bool IsDirectory)> files,
         string targetDir,
         List<string> notMoved,
+        IReadOnlyDictionary<string, FileDestination> destinations,
         CancellationToken cancellationToken)
     {
         string normalizedTargetDir = Path.GetFullPath(targetDir);
@@ -394,9 +419,13 @@ public sealed partial class FileBrowserTabViewModel
 
                 if (!isDir)
                 {
-                    if (!File.Exists(destPath))
+                    if (destinations.TryGetValue(localPath, out FileDestination destination))
                     {
-                        File.Move(normalizedSource, destPath);
+                        PutFile(
+                            Path.Combine(normalizedTargetDir, destination.Name),
+                            destination.Replaces,
+                            path => File.Move(normalizedSource, path),
+                            beside => MoveBack(beside, normalizedSource));
                     }
                 }
                 else if (Directory.Exists(normalizedSource))
@@ -435,7 +464,8 @@ public sealed partial class FileBrowserTabViewModel
         IEnumerable<(string LocalPath, bool IsDirectory)> files,
         string plannedTargetDir,
         string? allowedRoot,
-        Func<string> getTargetDirectory)
+        Func<string> getTargetDirectory,
+        bool duplicates = false)
     {
         string operation = move ? Strings.Move : Strings.Copy;
         string runningMessage = move ? Strings.FileBrowser_MovingFiles : Strings.FileBrowser_CopyingFiles;
@@ -462,10 +492,13 @@ public sealed partial class FileBrowserTabViewModel
             }
         }
 
+        if (await PlanFilesAsync(entries, plannedTargetDir, move, duplicates) is not { } destinations)
+            return;
+
         var notMoved = new List<string>();
         Func<IReadOnlyList<(string LocalPath, bool IsDirectory)>, string, CancellationToken, int> transfer = move
-            ? (items, target, token) => MoveFilesToDirectoryCore(items, target, notMoved, token)
-            : (items, target, token) => CopyFilesToDirectoryCore(items, target, allowedRoot, merging, token);
+            ? (items, target, token) => MoveFilesToDirectoryCore(items, target, notMoved, destinations, token)
+            : (items, target, token) => CopyFilesToDirectoryCore(items, target, allowedRoot, merging, destinations, token);
         if (!TryBeginProjectFileWrite(operation, out IProjectFileWriteLease? fileWrite))
             return;
 
@@ -493,7 +526,10 @@ public sealed partial class FileBrowserTabViewModel
         }
 
         if (targetDir is not null && !_disposed)
-            ReloadTransferredItems(entries, targetDir);
+        {
+            ReloadTransferredItems(entries, destinations, targetDir);
+            SearchFolderAgain();
+        }
 
         foreach (string name in notMoved)
             _editorContext.GetRequiredService<INotificationService>().ShowWarning(operation, string.Format(Strings.FileBrowser_FolderNotMoved, name));
@@ -564,16 +600,20 @@ public sealed partial class FileBrowserTabViewModel
     // changed, so the transferred items read theirs again; the rest of the listing stays as it is.
     private void ReloadTransferredItems(
         IEnumerable<(string LocalPath, bool IsDirectory)> entries,
+        IReadOnlyDictionary<string, FileDestination> destinations,
         string targetDir)
     {
-        string[] destinations = entries
-            .Select(entry => Path.GetFullPath(Path.Combine(targetDir, Path.GetFileName(entry.LocalPath))))
+        string[] paths = entries
+            .Select(entry => destinations.TryGetValue(entry.LocalPath, out FileDestination destination)
+                ? destination.Name
+                : Path.GetFileName(entry.LocalPath))
+            .Select(name => Path.GetFullPath(Path.Combine(targetDir, name)))
             .ToArray();
         IEnumerable<FileSystemItemViewModel> items = IsHomeView.Value
-            ? ProjectDirectoryItems.Concat(FavoriteItems)
+            ? MediaFileItems
             : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems : Items;
         foreach (FileSystemItemViewModel item in items)
-            item.ReloadDetailsAtOrBelow(destinations);
+            item.ReloadDetailsAtOrBelow(paths);
     }
 
     private static void CancelTransfer(CancellationTokenSource cancellation)
@@ -588,7 +628,7 @@ public sealed partial class FileBrowserTabViewModel
         }
     }
 
-    private const string ResourcesDirectoryName = "resources";
+    internal const string ResourcesDirectoryName = "resources";
 
     private static string EnsureResourcesDirectory(string projectDirectory)
     {

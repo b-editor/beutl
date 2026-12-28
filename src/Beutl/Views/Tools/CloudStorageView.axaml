@@ -183,7 +183,11 @@
             <ctrls:EmptyState x:Name="EmptyState"
                               Grid.Row="2"
                               Title="{x:Static lang:Strings.CloudStorageEmpty}"
-                              IsVisible="{Binding IsEmpty.Value}" />
+                              IsVisible="{Binding IsEmpty.Value}">
+                <ctrls:EmptyState.Icon>
+                    <icons:FluentIcon Icon="Cloud" />
+                </ctrls:EmptyState.Icon>
+            </ctrls:EmptyState>
             <StackPanel Grid.Row="3" Spacing="4">
                 <TextBlock Margin="8,4"
                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"

@@ -929,6 +929,78 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" non è stata spostata perché esiste già una cartella con questo nome.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Nessun contenuto multimediale</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Trascina qui i file per aggiungerli.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Questa cartella è vuota</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Ordina per</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Data di aggiunta</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Posizioni</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Scegli cartella…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Immagini</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Musica</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Sposta nel cestino</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>"{0}" è stato spostato nel cestino.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} elementi spostati nel cestino.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>Impossibile spostare "{0}" nel cestino. Eliminarlo definitivamente?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>Impossibile spostare {0} elementi nel cestino. Eliminarli definitivamente?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}" esiste già</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Per tutti i {0} file</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Mantieni entrambi</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Sostituisci</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Non aggiungere</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Apri con l’app predefinita</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Sono visualizzati i primi {0} file.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Vista a griglia</value>
   </data>
@@ -992,9 +1064,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Rimuovi dai preferiti</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Nessun preferito</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Libreria LUT</value>
   </data>
@@ -1009,9 +1078,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Impossibile leggere questo file come LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Eliminare {0} elementi?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Gruppo</value>
@@ -2101,17 +2167,8 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Home</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Cartella del progetto</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>File multimediali</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Ricerca dei file multimediali...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Nessun file multimediale trovato</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Tutorial</value>
@@ -3496,7 +3553,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} file · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Nessun file o cartella da visualizzare.</value>
+    <value>Nessun file</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Impossibile caricare l'archivio Beutl. Controllare la connessione e provare ad aggiornare.</value>
