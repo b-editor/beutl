@@ -912,7 +912,7 @@
         </Style>
 
         <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Foreground" Duration="00:00:00.083" />
@@ -923,7 +923,7 @@
         <Style Selector="^:pointerover">
             <Setter Property="Background" Value="{DynamicResource DockTabHoverBackgroundBrush}" />
             <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             </Style>
         </Style>
 
@@ -933,7 +933,7 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0,0,0,2" />
             <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondary}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             </Style>
         </Style>
 
@@ -941,7 +941,7 @@
             <Setter Property="Background" Value="{DynamicResource DockTabHoverBackgroundBrush}" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             </Style>
         </Style>
 
@@ -972,7 +972,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Foreground" Duration="00:00:00.083" />
@@ -984,7 +984,7 @@
         </Style>
         <Style Selector="^ Button#PART_TabCloseButton:pointerover">
             <Setter Property="Background" Value="{DynamicResource DockChromeButtonHoverBackgroundBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         </Style>
         <Style Selector="^ Button#PART_TabCloseButton:pressed">
             <Setter Property="Background" Value="{DynamicResource DockChromeButtonPressedBackgroundBrush}" />
@@ -993,7 +993,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Foreground" Duration="00:00:00.083" />
@@ -1002,7 +1002,7 @@
         </Style>
         <Style Selector="^ Button#PART_TabUnpinButton:pointerover">
             <Setter Property="Background" Value="{DynamicResource DockChromeButtonHoverBackgroundBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         </Style>
         <Style Selector="^ Button#PART_TabUnpinButton:pressed">
             <Setter Property="Background" Value="{DynamicResource DockChromeButtonPressedBackgroundBrush}" />
@@ -1029,7 +1029,7 @@
     <Style
         Selector="ToolControl:focus-within ToolTabStripItem:selected /template/ ContentPresenter#PART_HeaderPresenter,
                   ToolControl:focus-within ToolTabStripItem:selected /template/ ContentPresenter#PART_IconPresenter">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
 
     <Style Selector="ToolTabStrip:singleitem /template/ Border#PART_Border">
