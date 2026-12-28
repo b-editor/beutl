@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Rimbalzo</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Ciclo…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Ciclo di {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Ciclo: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Nessuno</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Il valore resta fermo prima e dopo i fotogrammi chiave.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Ripeti</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Ripete i fotogrammi chiave nella stessa direzione.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Ping-pong</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Riproduce i fotogrammi chiave alternando indietro e avanti.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Somma</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Ripete i fotogrammi chiave e somma la variazione di ogni ciclo.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Continua</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Prosegue alla velocità che il valore ha all’ultimo fotogramma chiave. Se lì si ferma, resta fermo.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Questo tipo di valore non può essere sommato.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Richiede fotogrammi chiave in almeno due istanti.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Intervallo</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Prima</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Prima del primo fotogramma chiave</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Dopo</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Dopo l’ultimo fotogramma chiave</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Entrambi</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Sostituisci con un ciclo</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Misto</value>
   </data>

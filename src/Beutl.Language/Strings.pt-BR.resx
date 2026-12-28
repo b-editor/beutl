@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Quique</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Loop…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Loop de {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Loop: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Nenhum</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>O valor fica parado antes e depois dos quadros-chave.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Ciclo</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Repete os quadros-chave no mesmo sentido.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Vaivém</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Reproduz os quadros-chave alternando para trás e para a frente.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Soma</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Repete os quadros-chave e soma a mudança de cada ciclo.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Continuar</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Continua na velocidade que o valor tem no último quadro-chave. Se ele para ali, fica parado.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Este tipo de valor não pode ser somado.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Precisa de quadros-chave em dois ou mais momentos.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Intervalo</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Antes</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Antes do primeiro quadro-chave</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Depois</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Depois do último quadro-chave</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Ambos</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Substituir por loop</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Misto</value>
   </data>

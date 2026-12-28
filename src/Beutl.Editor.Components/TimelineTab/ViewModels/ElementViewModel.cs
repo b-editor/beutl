@@ -553,6 +553,7 @@ public sealed partial class ElementViewModel : IDisposable
         ShowProxyIndicator.Dispose();
         ProxyIndicatorState.Dispose();
         KeyFrameMarkTimes.Dispose();
+        KeyFrameRepeatTimes.Dispose();
         IsDropTarget.Dispose();
 
         LayerHeader.Value = null!;

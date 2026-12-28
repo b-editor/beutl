@@ -1,0 +1,253 @@
+﻿using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
+using Beutl.Language;
+using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
+using Point = Beutl.Graphics.Point;
+
+namespace Beutl.HeadlessUITests;
+
+// The window that says how a value goes on before and after its keyframes.
+public sealed partial class ElementPanelTests
+{
+    [AvaloniaTest]
+    public async Task The_loop_window_repeats_the_keyframes_with_one_click_which_the_curve_shows()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.4, 10), (0.8, 60));
+        panel.History.Commit("test setup");
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        var loop = (LoopViewModel)window.DataContext!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_None));
+            Assert.That(loop.Curve.Value!.Range, Is.EqualTo(panel.Element.Range), "What is shown ends with the element.");
+            Assert.That(loop.Curve.Value.Repeats, Is.Empty);
+        });
+
+        ClickKind(window, Strings.Loop_PingPong);
+        Assert.Multiple(() =>
+        {
+            Assert.That(width.Expression?.ExpressionString, Is.EqualTo("LoopOut(LoopMode.PingPong)"));
+            Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_PingPong));
+            Assert.That(loop.Curve.Value!.Repeats, Is.EqualTo(new[] { 0.6, 0.8, 1 }).Within(1e-9));
+            // At 1.2 s of the element, one stretch after the last keyframe, the value is back at the first.
+            Assert.That(loop.Curve.Value.Lines.Single().Values[360], Is.EqualTo(10).Within(0.01));
+            Assert.That(panel.History.HasPendingOperations, Is.False);
+        });
+
+        ClickKind(window, Strings.Loop_Offset);
+        Assert.That(width.Expression?.ExpressionString, Is.EqualTo("LoopOut(LoopMode.Offset)"));
+        panel.History.Undo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_PingPong), "Each kind is one step of the history.");
+
+        ClickKind(window, Strings.Loop_None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(width.HasExpression, Is.False);
+            Assert.That(width.GetKeyFrameAnimation()?.KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_None));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_side_of_a_loop_is_chosen_beside_it_and_stays_for_the_next_kind()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.8, 10), (1.2, 60));
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        TabStrip sides = window.GetVisualDescendants().OfType<TabStrip>().Single();
+        Assert.That(sides.IsEffectivelyVisible, Is.False, "Nothing goes on without a loop.");
+
+        ClickKind(window, Strings.Loop_Cycle);
+        HeadlessTestHelpers.Click(sides.ContainerFromIndex(2)!);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(KeyFrameLoop.Find(width), Is.EqualTo(new KeyFrameLoop(LoopMode.Cycle, LoopSide.Both)));
+
+        ClickKind(window, Strings.Loop_None);
+        ClickKind(window, Strings.Loop_PingPong);
+        Assert.Multiple(() =>
+        {
+            Assert.That(KeyFrameLoop.Find(width), Is.EqualTo(new KeyFrameLoop(LoopMode.PingPong, LoopSide.Both)));
+            Assert.That(sides.SelectedIndex, Is.EqualTo(2));
+            // Each side of the keyframes has two stretches of 0.4 s.
+            Assert.That(((LoopViewModel)window.DataContext!).Curve.Value!.Repeats, Is.EqualTo(new[] { 0, 0.2, 0.8, 1 }).Within(1e-9));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_drag_on_the_curve_takes_the_playhead_along()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.4, 10), (0.8, 60));
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        LoopGraph graph = window.GetVisualDescendants().OfType<LoopGraph>().Single();
+        HeadlessTestHelpers.Click(graph);
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(graph.Playhead, Is.EqualTo(0.5).Within(1e-9));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_loop_needs_two_keyframe_times_and_its_window_goes_with_them()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        KeyFrameAnimation<float> animation = Animate(width, (0.4, 10));
+        HeadlessTestHelpers.Render(3);
+        FAMenuFlyoutItem item = OpenMenuItem(panel, width);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.IsVisible, Is.True);
+            Assert.That(item.IsEnabled, Is.False);
+            Assert.That(ToolTip.GetTip(item), Is.EqualTo(Strings.Loop_NeedsKeyFrames));
+        });
+
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 20 } }, out _);
+        OpenLoop(panel, width);
+        Assert.That(panel.Window.OpenedPopups.Count(popup => popup.IsOpen), Is.EqualTo(1));
+        panel.Editor(width).RemoveAnimation();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(panel.Window.OpenedPopups.Where(popup => popup.IsOpen), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task Another_expression_stays_until_it_is_replaced()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.4, 10), (0.8, 60));
+        width.Expression = Expression.Create<float>("Value * 2");
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        Assert.Multiple(() =>
+        {
+            Assert.That(((LoopViewModel)window.DataContext!).OtherExpression.Value, Is.EqualTo("Value * 2"));
+            Assert.That(window.GetVisualDescendants().OfType<LoopGraph>().Single().IsEffectivelyVisible, Is.False);
+        });
+
+        HeadlessTestHelpers.Click(window.FindControl<Button>("replaceButton")!);
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(KeyFrameLoop.Find(width), Is.EqualTo(new KeyFrameLoop(LoopMode.Cycle, LoopSide.After)));
+            Assert.That(Chosen(window), Is.EqualTo(Strings.Loop_Cycle));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_value_of_several_numbers_has_a_line_for_each_and_one_that_is_no_number_does_not_add_up()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        var shadow = (DropShadow)((RectShape)panel.Object).FilterEffect.Value!;
+        Animate(shadow.Position, (0.4, new Point(0, 5)), (0.8, new Point(20, 10)));
+        Animate(shadow.ShadowOnly, (0.4, false), (0.8, true));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        using var position = new LoopViewModel(panel.Editor(shadow.Position));
+        using var only = new LoopViewModel(panel.Editor(shadow.ShadowOnly));
+        position.SetMode(LoopMode.Offset);
+        only.SetMode(LoopMode.Cycle);
+        Assert.Multiple(() =>
+        {
+            Assert.That(position.CanCarryOn, Is.True);
+            Assert.That(position.Curve.Value!.Lines.Select(line => line.Values[^1]), Is.EqualTo(new[] { 80, 25 }).Within(0.01));
+            Assert.That(position.Curve.Value.Lines.Select(line => line.Color).Distinct().Count(), Is.EqualTo(2));
+            Assert.That(only.CanCarryOn, Is.False);
+            Assert.That(KeyFrameLoop.Find(shadow.ShadowOnly), Is.EqualTo(new KeyFrameLoop(LoopMode.Cycle, LoopSide.After)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_loop_shows_behind_the_name_on_the_timeline_and_in_the_graph_editor()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        KeyFrameAnimation<float> animation = Animate(width, (0.4, 10), (0.8, 60));
+        HeadlessTestHelpers.Render(3);
+        MovementButton button = panel.Field(width).GetVisualDescendants().OfType<MovementButton>().Single();
+        Assert.That(button.Content, Is.InstanceOf<Beutl.Controls.EasingGraph>());
+        using var keyTimes = new ElementKeyTimes(panel.Element) { IsShown = true };
+        using var graph = new GraphEditorViewModel(panel.EditorContext, animation, panel.Element);
+        Assert.That(graph.FindLoopedTimes(), Is.Null);
+
+        using var loop = new LoopViewModel(panel.Editor(width));
+        loop.SetMode(LoopMode.PingPong);
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That((button.Content as LoopKindIcon)?.Mode, Is.EqualTo(LoopMode.PingPong));
+            Assert.That(ToolTip.GetTip(button) as string, Does.Contain(Strings.Loop_PingPong));
+            Assert.That(keyTimes.Times.Value, Has.Count.EqualTo(2));
+            Assert.That(keyTimes.Repeats.Value, Is.EqualTo(new[] { 1.2, 1.6, 2 }.Select(MediaTime.FromSeconds)));
+            Assert.That(graph.FindLoopedTimes(), Is.EqualTo(new[] { 1.4, 1.8 }.Select(MediaTime.FromSeconds)));
+            Assert.That(graph.ReadLoop(graph.Views[0], MediaTime.FromSeconds(2.2)), Is.EqualTo(10).Within(0.01));
+        });
+
+        loop.SetMode(null);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((button.Content is LoopKindIcon, keyTimes.Repeats.Value.Count), Is.EqualTo((false, 0)));
+    }
+
+    // The menu as it is once it has opened, which is when the item learns whether it can be used.
+    private static FAMenuFlyoutItem OpenMenuItem(Panel_ panel, IProperty property)
+    {
+        PropertyEditorMenu menu = panel.Field(property).GetVisualDescendants().OfType<PropertyEditorMenu>().Single();
+        FAMenuFlyoutItem item = menu.FindMenuItem("loopItem")!;
+        var flyout = (FAMenuFlyout)menu.FindControl<Button>("menuButton")!.ContextFlyout!;
+        flyout.ShowAt(panel.Field(property));
+        HeadlessTestHelpers.Render(2);
+        flyout.Hide();
+        HeadlessTestHelpers.Render(2);
+        return item;
+    }
+
+    private static LoopView OpenLoop(Panel_ panel, IProperty property)
+    {
+        FAMenuFlyoutItem item = OpenMenuItem(panel, property);
+        Assert.That(item.IsEnabled, Is.True);
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        HeadlessTestHelpers.Render(4);
+        return panel.Window.OpenedPopups.Select(popup => popup.Child).OfType<Control>()
+            .SelectMany(child => child.GetVisualDescendants().OfType<LoopView>()).Single();
+    }
+
+    private static string? Chosen(LoopView window)
+        => Kinds(window).SingleOrDefault(kind => kind.IsChecked == true) is { } chosen ? NameOf(chosen) : null;
+
+    private static void ClickKind(LoopView window, string name)
+    {
+        HeadlessTestHelpers.Click(Kinds(window).Single(kind => NameOf(kind) == name));
+        HeadlessTestHelpers.Render(2);
+    }
+
+    private static IEnumerable<RadioButton> Kinds(LoopView window) => window.GetVisualDescendants().OfType<RadioButton>();
+
+    private static string? NameOf(Control control) => Avalonia.Automation.AutomationProperties.GetName(control);
+}

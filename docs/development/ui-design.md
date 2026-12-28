@@ -145,6 +145,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
+- The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
@@ -152,6 +153,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 - An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.
 - The name stays at the left edge of the view while its element scrolls past it.
+- A keyframe is a filled diamond, and the outline of one is where a loop repeats a keyframe. In a graph, what a loop makes is dashed.
 - The name of a marker is on a tag in the ruler, below the times, and ends before the next marker. The tag is a handle: a drag on it moves the marker.
 - A tag that has no room for more than an ellipsis is left out, or is a plain mark for a marker.
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
