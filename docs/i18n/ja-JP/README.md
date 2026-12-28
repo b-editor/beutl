@@ -18,7 +18,7 @@ Beutl（ビュートル）は、**Windows・macOS・Linux** で使える無料�
 
 [ダウンロード](https://beutl.beditor.net/ja#download) · [公式サイト](https://beutl.beditor.net/ja) · [ドキュメント](https://docs.beutl.beditor.net/ja) · [拡張機能](https://beutl.beditor.net/ja/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/9173335e-d8c4-4046-8c5b-add639db391c
 
 _Beutlの編集画面。制作途中のタイポグラフィにクリッピングによる出現、キーフレーム、対称に連動するスプラインハンドル、イージング付きのズーム、テキストの配置調整を加え、完成したアニメーションを再生するまでの操作。_
 
@@ -68,7 +68,7 @@ VulkanベースのGPU描画に対応し、macOSではMoltenVK経由、GPUのな�
 
 AIエージェントは、開いているプロジェクトの中で、目の前で編集を組み立てます。作ったものはすべて普通のレイヤー、キーフレーム、エフェクトとしてタイムラインに並ぶので、どの時点でも引き継いでそのまま続けられます。AIの編集とあなたの編集は、同じ取り消し履歴に残ります。
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/e6ff856e-7627-494a-a39b-05be80683081
 
 _Beutl のエージェントタブで、記録したエージェントの編集を再生している様子（早送り）。エージェントが自分のレンダリングから欠陥を見つけて直し、同じプロジェクトを人が手直しします。_
 
