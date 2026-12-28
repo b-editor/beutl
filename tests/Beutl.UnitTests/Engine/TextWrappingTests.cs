@@ -90,6 +90,18 @@ public class TextWrappingTests
         });
     }
 
+    [TestCase("WWWWW。", "WWWW|W。")]
+    [TestCase("WWWWWWWW）。", "WWWWW|WWW）。")]
+    [TestCase("「WWWWW", "「WWWW|W")]
+    [TestCase("あーーーーーーーー", "あーーーー|ーーーー")]
+    public void ALongWord_IsSplitWhereNoClosingMarkStartsALine_IfThereIsSuchAPlace(string text, string lines)
+    {
+        // Five letters fit on a line.
+        using TextBlock.Resource wrapped = Create(text, TextWrapping.Wrap, width: 500, size: text.Contains('W') ? 105 : 100);
+
+        Assert.That(string.Join('|', Lines(wrapped)), Is.EqualTo(lines));
+    }
+
     [Test]
     public void LineBreaksAndTags_StayInTheirPlace()
     {
@@ -196,6 +208,22 @@ public class TextWrappingTests
         {
             Assert.That(Lines(row), Is.EqualTo(new[] { "今日は", "東京", "", "発表会" }));
             Assert.That(column.GetVerticalLayout().Columns.Select(item => item.Runs.Count), Is.EqualTo(new[] { 1, 1, 0, 1, 0 }));
+        });
+    }
+
+    [TestCase("<size=200>あ</size><size=20>\n\n</size><size=200>い</size>")]
+    [TestCase("<size=20>あ</size><size=200>\n</size><size=20>い\n</size>")]
+    public void ABlankColumn_KeepsTheSizeOfItsLineBreak(string text)
+    {
+        using TextBlock.Resource natural = Create(text, mode: WritingMode.VerticalRl);
+        using TextBlock.Resource shrunk = Create(text, TextWrapping.ShrinkToBox, width: 100, mode: WritingMode.VerticalRl);
+        float[] widths = [.. natural.GetVerticalLayout().Columns.Select(column => column.Width)];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shrunk.Measure(Size.Infinity).Width, Is.EqualTo(100).Within(0.1f));
+            Assert.That(shrunk.GetVerticalLayout().Columns.Select(column => column.Width),
+                Is.EqualTo(widths.Select(width => width * 100 / widths.Sum())).Within(0.1f));
         });
     }
 

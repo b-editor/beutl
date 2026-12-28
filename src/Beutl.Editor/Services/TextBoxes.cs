@@ -32,11 +32,11 @@ internal static class TextBoxes
     public static float GetLineLength(int frameLength) => MathF.Round(frameLength * LineShare);
 
     // Fits the numbers that wrapping uses to the frame, unless they have been set before.
-    public static void FitToFrame(TextBlock text, TextWrapping wrapping, PixelSize frame)
+    public static void FitToFrame(TextBlock text, TextWrapping wrapping, PixelSize frame, CompositionContext context)
     {
         if (wrapping == TextWrapping.None) return;
 
-        bool vertical = text.WritingMode.Value == WritingMode.VerticalRl;
+        bool vertical = text.WritingMode.Evaluate(context) == WritingMode.VerticalRl;
         Set(vertical ? text.BoxHeight : text.BoxWidth, GetLineLength(vertical ? frame.Height : frame.Width));
         if (wrapping == TextWrapping.ShrinkToBox)
             Set(vertical ? text.BoxWidth : text.BoxHeight, MathF.Round((vertical ? frame.Width : frame.Height) * ExtentShare));

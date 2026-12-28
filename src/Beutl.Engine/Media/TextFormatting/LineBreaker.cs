@@ -30,6 +30,18 @@ internal static class LineBreaker
         return breaks;
     }
 
+    // Whether a word that is too long for a line can be split at index, where the rules have no break: not before what must not
+    // start a line, nor after what must not end one.
+    public static bool CanSplit(string text, int index)
+    {
+        // The characters may be marks, which stand for themselves here.
+        int before = char.IsLowSurrogate(text[index - 1]) && index > 1 ? index - 2 : index - 1;
+        return ClassAt(before) is not (OP or GL or WJ) && ClassAt(index) is not (CL or CP or EX or IS or IN or NS or GL or WJ);
+
+        LineBreakClass ClassAt(int at)
+            => Rune.TryGetRuneAt(text, at, out Rune rune) ? LineBreakClasses.Get(rune) : AL;
+    }
+
     private static List<Unit> Read(ReadOnlySpan<char> text)
     {
         var units = new List<Unit>(text.Length);

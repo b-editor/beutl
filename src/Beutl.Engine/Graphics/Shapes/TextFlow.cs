@@ -15,14 +15,15 @@ internal readonly record struct TextLimits(float LineLength, float Extent, int L
 // so the lines for any length and any smaller size follow from these numbers, without shaping the text again.
 internal sealed class TextFlow
 {
-    // Whether a line can end before a cluster.
-    private enum LineEnd { Never, InLongWord, Always }
+    // Whether a line can end before a cluster: always, or only to split a word that is longer than a line, and there first where
+    // no closing mark or small kana comes to the start of a line.
+    private enum LineEnd { Never, LastResort, InLongWord, Always }
 
     // Characters that are drawn as one, or their part in one element where a tag stands within them. A run is what is shaped,
     // and drawn, as one text.
     private readonly record struct Cluster(int Element, int Run, int Start, int Length, float Advance, FontExtent Extent, LineEnd Before, bool IsSpace);
 
-    // The text between two line breaks. An empty one has the element of its line break.
+    // The text up to a line break, which stands in Element. EmptyExtent is the width that a column has for the line break alone.
     private sealed record Paragraph(Cluster[] Clusters, int Element, float EmptyExtent);
 
     internal readonly record struct Line(int Paragraph, int Start, int End);
@@ -62,10 +63,11 @@ internal sealed class TextFlow
                 {
                     if (text[end] is not ('\n' or '\r')) continue;
 
-                    paragraph.Append(i, start, end - start);
+                    int length = end - start;
+                    paragraph.Append(i, start, length);
                     if (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n') end++;
                     start = end + 1;
-                    if (!element.IgnoreLineBreaks) flow._paragraphs.Add(paragraph.Build(i));
+                    if (!element.IgnoreLineBreaks) flow._paragraphs.Add(paragraph.Build(i, isBreakAlone: length == 0));
                 }
 
                 paragraph.Append(i, start, text.Length - start);
@@ -73,7 +75,7 @@ internal sealed class TextFlow
 
             // A row after the last line break has no height, but a column has its width.
             if (!paragraph.IsEmpty || vertical || flow._paragraphs.Count == 0)
-                flow._paragraphs.Add(paragraph.Build(elements.Length - 1));
+                flow._paragraphs.Add(paragraph.Build(elements.Length - 1, isBreakAlone: paragraph.IsEmpty));
         }
         finally
         {
@@ -120,22 +122,30 @@ internal sealed class TextFlow
         int element = _paragraphs[0].Clusters is [var first, ..] ? first.Element : _paragraphs[0].Element;
         for (int i = 0; i < layout.Lines.Count; i++)
         {
-            if (i > 0) text.Append('\n');
             Line line = layout.Lines[i];
+            if (i > 0)
+            {
+                // A line break of the text keeps its font and size, which a blank column is as wide as.
+                int previous = layout.Lines[i - 1].Paragraph;
+                if (previous != line.Paragraph) Continue(_paragraphs[previous].Element);
+                text.Append('\n');
+            }
+
             foreach (Cluster cluster in _paragraphs[line.Paragraph].Clusters.AsSpan(line.Start..line.End))
             {
-                if (cluster.Element != element)
-                {
-                    Flush();
-                    element = cluster.Element;
-                }
-
+                Continue(cluster.Element);
                 text.Append(_elements[element].Text, cluster.Start, cluster.Length);
             }
         }
 
         Flush();
         return [.. elements];
+
+        void Continue(int next)
+        {
+            if (next != element) Flush();
+            element = next;
+        }
 
         void Flush()
         {
@@ -160,45 +170,36 @@ internal sealed class TextFlow
             Cluster[] clusters = _paragraphs[paragraph].Clusters;
             int start = 0;
             float used = 0;
-            int word = 0;
-            while (word < clusters.Length)
-            {
-                int next = FindEnd(clusters, word, LineEnd.Always);
-                (float letters, float all) = Measure(clusters.AsSpan(word..next));
-                if (used + letters > length && word > start)
-                {
-                    lines.Add(EndLine(paragraph, start, word));
-                    start = word;
-                    used = 0;
-                }
-
-                if (letters > length)
-                {
-                    if (!splitsWords) return false;
-
-                    // Its last part goes on with the words after it.
-                    all = 0;
-                    for (int part = word; part < next;)
-                    {
-                        int end = FindEnd(clusters, part, LineEnd.InLongWord);
-                        (float partLetters, float partAll) = Measure(clusters.AsSpan(part..end));
-                        if (all + partLetters > length && part > start)
-                        {
-                            lines.Add(EndLine(paragraph, start, part));
-                            start = part;
-                            all = 0;
-                        }
-
-                        all += partAll;
-                        part = end;
-                    }
-                }
-
-                used += all;
-                word = next;
-            }
+            if (!Fill(0, clusters.Length, LineEnd.Always)) return false;
 
             lines.Add(new Line(paragraph, start, clusters.Length));
+
+            // What is too long for a line of its own is filled in by smaller parts, and what follows goes on after the last one.
+            bool Fill(int from, int to, LineEnd ends)
+            {
+                for (int part = from; part < to;)
+                {
+                    int next = Math.Min(FindEnd(clusters, part, ends), to);
+                    (float letters, float all) = Measure(clusters.AsSpan(part..next));
+                    if (used + letters > length && part > start)
+                    {
+                        lines.Add(EndLine(paragraph, start, part));
+                        start = part;
+                        used = 0;
+                    }
+
+                    if (letters <= length || ends == LineEnd.LastResort)
+                        used += all;
+                    else if (!splitsWords)
+                        return false;
+                    else
+                        Fill(part, next, ends - 1);
+
+                    part = next;
+                }
+
+                return true;
+            }
         }
 
         return true;
@@ -237,9 +238,7 @@ internal sealed class TextFlow
     private float MeasureExtent(Line line)
     {
         Paragraph paragraph = _paragraphs[line.Paragraph];
-        if (line.Start == line.End) return paragraph.EmptyExtent;
-
-        float result = 0;
+        float result = line.End == paragraph.Clusters.Length ? paragraph.EmptyExtent : 0;
         int run = -1;
         FontExtent extent = default;
         foreach (Cluster cluster in paragraph.Clusters.AsSpan(line.Start..line.End))
@@ -295,7 +294,7 @@ internal sealed class TextFlow
             }
         }
 
-        public Paragraph Build(int element)
+        public Paragraph Build(int element, bool isBreakAlone)
         {
             string text = _text.ToString();
             var clusters = new List<Cluster>(text.Length);
@@ -308,13 +307,13 @@ internal sealed class TextFlow
                 {
                     int next = start + 1;
                     while (next < end && _sources[next].Element == _sources[start].Element) next++;
-                    clusters.Add(CreateCluster(text, start, next, FindLineEnd(breaks, start, start == characters[i])));
+                    clusters.Add(CreateCluster(text, start, next, FindLineEnd(text, breaks, start, start == characters[i])));
                     start = next;
                 }
             }
 
             float emptyExtent = 0;
-            if (IsEmpty && vertical)
+            if (isBreakAlone && vertical)
             {
                 using FormattedText source = elements[element].CreateFormattedText(fonts, 0, 0);
                 emptyExtent = VerticalTextLayout.MeasureEmptyColumn(source);
@@ -342,10 +341,11 @@ internal sealed class TextFlow
         }
 
         // What <single-line> encloses stays on one line.
-        private LineEnd FindLineEnd(bool[] breaks, int index, bool startsCharacter)
+        private LineEnd FindLineEnd(string text, bool[] breaks, int index, bool startsCharacter)
             => index == 0 || !startsCharacter
                 || (elements[_sources[index].Element].IgnoreLineBreaks && elements[_sources[index - 1].Element].IgnoreLineBreaks) ? LineEnd.Never
                 : breaks[index] ? LineEnd.Always
-                : LineEnd.InLongWord;
+                : LineBreaker.CanSplit(text, index) ? LineEnd.InLongWord
+                : LineEnd.LastResort;
     }
 }

@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.PropertyEditors;
+﻿using Beutl.Composition;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -23,7 +24,7 @@ internal sealed class TextWrappingEditorViewModel(IPropertyAdapter<TextWrapping>
         if (!CanEdit.Value) return;
 
         if (PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is TextBlock text && this.GetService<Scene>() is { } scene)
-            TextBoxes.FitToFrame(text, wrapping, scene.FrameSize.Value);
+            TextBoxes.FitToFrame(text, wrapping, scene.FrameSize.Value, new CompositionContext(CurrentTimeValue));
         SetValue(GetEditingValue(), wrapping);
     }
 }

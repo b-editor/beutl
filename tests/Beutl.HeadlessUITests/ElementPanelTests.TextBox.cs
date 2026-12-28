@@ -2,6 +2,7 @@
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Engine.Expressions;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Testing.Headless;
@@ -58,7 +59,8 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(CreateLongText);
         var text = (TextBlock)panel.Object;
-        text.WritingMode.Value = WritingMode.VerticalRl;
+        // As a link to a text that is vertical shows it.
+        text.WritingMode.Expression = Expression.Create<WritingMode>("Beutl.Media.WritingMode.VerticalRl");
 
         ChooseWrapping(panel, TextWrapping.Wrap);
         Assert.Multiple(() =>
@@ -68,7 +70,7 @@ public sealed partial class ElementPanelTests
             Assert.That(text.BoxWidth.Value, Is.EqualTo(text.BoxWidth.DefaultValue));
         });
 
-        text.WritingMode.Value = WritingMode.HorizontalTb;
+        text.WritingMode.Expression = null;
         HeadlessTestHelpers.Render(3);
         Assert.That(BoxNames(panel), Is.EqualTo(new[] { GraphicsStrings.TextBlock_Wrapping, GraphicsStrings.Width }));
     }

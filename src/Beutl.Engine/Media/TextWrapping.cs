@@ -5,7 +5,7 @@ namespace Beutl.Media;
 
 /// <summary>
 /// How a text is kept within a box. Lines end between words, or between characters where the writing system has no spaces, and
-/// never before a character that must not start a line, such as a closing bracket or a small kana.
+/// not before a character that must not start a line, such as a closing bracket or a small kana.
 /// </summary>
 public enum TextWrapping
 {
