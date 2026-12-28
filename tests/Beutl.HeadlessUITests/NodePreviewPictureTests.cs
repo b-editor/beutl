@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -570,6 +571,7 @@ public class NodePreviewPictureTests
         };
         await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
         var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        var playing = editor.Player.IsPlaying;
         var cache = editor.FrameCacheManager.Value;
         cache.IsEnabled = false;
         using var model = new NodeGraphViewModel(graph, editor);
@@ -597,10 +599,42 @@ public class NodePreviewPictureTests
             Assert.That(monitor.Value, Is.Not.Null, "A cached scene frame cannot supply the filter preview.");
             AssertShows(reopened, SKColors.Lime, 200, 150);
             HeadlessCapture.SaveIfRequested(reopened, nameof(NodePreviewPictureTests), "cached-filter");
+
+            playing.Value = true;
+            shape.Fill.Value = new SolidColorBrush(Colors.Blue);
+            HeadlessTestHelpers.Settle();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            editor.Player.QueuePreviewRender();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(cache.TryGet(0, out var paused), Is.True);
+            using var pausedFrame = paused;
+            AssertShows(reopened, SKColors.Lime, 200, 150);
+            playing.Value = false;
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            AssertShows(reopened, SKColors.Blue, 200, 150);
+            shape.Fill.Value = new SolidColorBrush(Colors.Lime);
+            editor.Player.ToggleEffectComparison();
+            Assert.That(((IEffectComparisonSelection)editor.Player).TryChooseComparisonEffect(effect), Is.True);
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
         }
         finally
         {
             reopened.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        Window comparison = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(comparison, nameof(NodePreviewPictureTests), "comparison-filter");
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening during comparison must refresh the live graph.");
+            AssertShows(comparison, SKColors.Lime, 200, 150);
+        }
+        finally
+        {
+            comparison.Close();
         }
     }
 

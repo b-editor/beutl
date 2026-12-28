@@ -354,6 +354,11 @@ public partial class PlayerViewModel
                 : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
             // A cached frame skips filter execution, including its deferred monitor pictures.
             bool refreshNodes = Interlocked.Exchange(ref _nodePreviewPending, 0) != 0;
+            if (refreshNodes && renderScene is not null)
+            {
+                // Comparison draws a copy whose nodes have no viewers. Run the live filters for their monitor readbacks.
+                renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(time));
+            }
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
                 useCache: !refreshNodes && _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
