@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -248,13 +249,20 @@ public class HighContrastTextTests
                 });
 
                 // The fills that tell how an export went are the same in every theme, and so is the white on them.
-                foreach (string state in new[] { "running", "completed", "failed" })
+                button.Transitions = null;
+                foreach ((string state, string fill) in new[] { ("running", "#1D4FBF"), ("completed", "#1F7A48"), ("failed", "#A8323A") })
                 {
                     button.Classes.Set(state, true);
                     HeadlessTestHelpers.Render(1);
-                    Assert.That(ColorOf(text.Foreground), Is.EqualTo(Colors.White), $"{state} in {theme}");
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(ColorOf(button.Background), Is.EqualTo(Color.Parse(fill)), $"the fill of {state} in {theme}");
+                        Assert.That(ColorOf(text.Foreground), Is.EqualTo(Colors.White), $"the text of {state} in {theme}");
+                    });
                     button.Classes.Set(state, false);
                 }
+
+                button.ClearValue(Animatable.TransitionsProperty);
             }
         }
         finally
