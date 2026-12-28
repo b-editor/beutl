@@ -85,7 +85,8 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         if (!File.Exists(path))
             return [];
         await using var stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.StoredOptions, cancellationToken)
+        var entries = await JsonSerializer.DeserializeAsync<Dictionary<string, AgentDraftEntry>>(stream, AgentJson.StoredOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new JsonException("Expected agent drafts.");
+        return entries.ToDictionary(entry => entry.Key, entry => ThreadFilePaths.Resolve(entry.Value));
     }
 }

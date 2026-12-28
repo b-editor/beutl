@@ -21,7 +21,7 @@ namespace Beutl;
 //     of the MCP server and the list of running editors
 //   - log and tmp
 //
-// A home from an earlier version has all of it directly in the home, and is used as it is.
+// A home from an earlier version has all of it directly in the home, and is used like that until HomeLayoutMigration has moved it.
 internal static class HomeLayout
 {
     public const string Settings = "settings.json";
@@ -31,6 +31,8 @@ internal static class HomeLayout
     public const string DockLayoutPresets = "dock-layout-presets.json";
 
     public const string AgentThreads = "agent-threads";
+    // In the folder that the threads are in. Every window of Beutl holds it for reading for as long as it is open.
+    public const string AgentAttachmentsLock = ".agent-attachments.lock";
     public const string RemoteControl = "remote-control";
     public const string Browser = "browser";
     public const string Sync = "sync";
@@ -108,19 +110,20 @@ internal static class HomeLayout
     // Where the entry is in a home that has the layout.
     internal static string GetPlacedPath(string home, string entry) => Path.Combine(home, s_folders[entry], entry);
 
-    // Records that a new home has the layout, so that an earlier version of Beutl that runs on it later, and puts its files
-    // directly in the home, does not make it look like an old one. Called when the application starts.
-    public static void Prepare(string home)
+    // Where a file is that a path from before the move names, such as a transcript's path of a picture that was sent. The path
+    // itself when the file is there, or in neither place.
+    public static string ResolveFormerPath(string path, string entry)
     {
-        try
+        for (string? directory = Path.GetDirectoryName(path); !string.IsNullOrEmpty(directory); directory = Path.GetDirectoryName(directory))
         {
-            if (ReadMarker(home) is null && !HasFormerEntries(home))
-                WriteMarker(home, Entries);
+            if (Path.GetFileName(directory) != entry || Path.GetDirectoryName(directory) is not { } home)
+                continue;
+
+            string placed = Path.Combine(GetPlacedPath(home, entry), Path.GetRelativePath(directory, path));
+            return !File.Exists(path) && File.Exists(placed) ? placed : path;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The next start tries again.
-        }
+
+        return path;
     }
 
     private static IReadOnlySet<string> ReadPlaced(string home)
@@ -128,7 +131,8 @@ internal static class HomeLayout
 
     private static bool HasFormerEntries(string home) => s_folders.Keys.Any(entry => Path.Exists(Path.Combine(home, entry)));
 
-    // The entries that are in their folders, or null for a home without a record of them.
+    // The entries that are in their folders, or null for a home without a record of them. The record keeps a home from being
+    // taken for an old one when an earlier version runs on it later and puts its files directly in it.
     internal static IReadOnlySet<string>? ReadMarker(string home)
     {
         string json;
@@ -157,6 +161,8 @@ internal static class HomeLayout
 
     internal static void WriteMarker(string home, IEnumerable<string> entries)
     {
+        // First, as this process has to look for the entries where they are, whether or not that can be recorded.
+        s_placed[Path.GetFullPath(home)] = entries.ToFrozenSet(StringComparer.Ordinal);
         string path = GetMarkerPath(home);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var json = new JsonObject
@@ -173,9 +179,7 @@ internal static class HomeLayout
         {
             File.Delete(temporary);
         }
-
-        s_placed.TryRemove(Path.GetFullPath(home), out _);
     }
 
-    private static string GetMarkerPath(string home) => Path.Combine(home, StateFolder, MarkerName);
+    internal static string GetMarkerPath(string home) => Path.Combine(home, StateFolder, MarkerName);
 }

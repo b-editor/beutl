@@ -26,4 +26,14 @@ Beutl keeps everything it writes for a user in one folder, `~/.beutl` or the fol
 
 ## The record of the layout
 
-`state/home-layout.json` lists the entries that are in their folders. A home that has entries directly in it and no such file is from an earlier version and is used as it is. A home with neither is new and gets the layout. The file keeps a home from being taken for an old one after an earlier version has run on it.
+`state/home-layout.json` lists the entries that are in their folders. The file keeps a home from being taken for an old one after an earlier version has run on it.
+
+## The home of an earlier version
+
+`HomeLayoutMigration` moves the entries when the application starts, before the settings are read. It only renames, and it moves nothing while another process of Beutl runs or a window is open on the home; what cannot be moved is used where it is, and the next start tries again.
+
+- The files of `config` are copied, so that builds without the layout still start with the user's settings. Neither side sees what the other changes from then on.
+- Such builds do not find the rest: they begin with no agent threads, paired phones or browser profile, and download CEF and Node.js again. What they write directly in the home is not taken over.
+- Paths of sent files in transcripts of agent threads still name the old folder. `HomeLayout.ResolveFormerPath` finds the files.
+
+When builds without the layout are out of use, the entries that such builds share can go into the folders as well: add them to `HomeLayout`, and the next start moves them. The copies of the settings files need a step that deletes them, as `HomeLayout` has their entries already.
