@@ -199,6 +199,25 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
+    public async Task ACodeThatTheOtherComputerNoLongerShowsCannotBeConfirmed()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = false;
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio);
+        studio.Host.AllowLink(await studio.NextRequestAsync());
+        RemoteLinkRequest confirm = await laptop.NextRequestAsync(RemoteLinkStep.Confirm);
+
+        // The other user takes it back.
+        await studio.Host.UnlinkAsync(laptop.Key);
+
+        Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Unreachable));
+        Assert.That(laptop.Host.AllowLink(confirm), Is.False);
+        Assert.That(laptop.Host.LinkRequests, Is.Empty);
+        Assert.That(laptop.Store.Computers.Concat(studio.Store.Computers), Is.Empty);
+        await WaitUntilAsync(() => !laptop.Store.UnlinkedComputers.Concat(studio.Store.UnlinkedComputers).Any());
+    }
+
+    [Test]
     public async Task TheOtherComputerIsToldNothingWhileTheUserComparesTheCode()
     {
         var (laptop, studio) = await StartTwoAsync();

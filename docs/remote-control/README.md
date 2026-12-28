@@ -675,7 +675,8 @@ playhead is not part of it; `playback/changed` carries the phone's own.
   again. `$/cancelRequest` takes the question back, and so does the end of the session. A second question of the same
   computer takes the place of the first.
 - **Confirming:** the answer does not make the link on the client yet, whose user compares the code as well. The client
-  keeps the session until then, and the host shows the code for as long.
+  keeps the session until then, and the host shows the code for as long. When the host ends the session first, the code
+  is on one screen only, so the client's user cannot confirm it any more.
 - **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client, this one
   included. The client connects once more to see that the host does not offer `computers` any longer.
 

@@ -72,13 +72,11 @@ public sealed partial class RemoteDesktopHost
             // Stays open until this user has compared the code, as the other computer shows it for as long.
             await using RemoteClient client = CreateClient(computer);
             RemoteLinkResult result = await RequestLinkAsync(client, computer, self, waiting, cancellationToken).ConfigureAwait(false);
-            if (result == RemoteLinkResult.Linked)
-            {
-                await ConfirmAsync(
-                    new RemoteLinkRequest(computer, name, platform, client.Session!.VerificationCode, RemoteLinkStep.Confirm),
-                    cancellationToken).ConfigureAwait(false);
-            }
-            return result;
+            if (result != RemoteLinkResult.Linked) return result;
+            RemoteSession session = client.Session!;
+            var confirm = new RemoteLinkRequest(computer, name, platform, session.VerificationCode, RemoteLinkStep.Confirm);
+            return await ConfirmAsync(session, confirm, cancellationToken).ConfigureAwait(false)
+                ? RemoteLinkResult.Linked : RemoteLinkResult.Unreachable;
         }
         finally
         {
@@ -88,23 +86,26 @@ public sealed partial class RemoteDesktopHost
     }
 
     // Someone between the two computers could have given the answer, and this one would then trust the wrong key. So it
-    // makes the link only after its own user has compared the code too.
-    private async Task ConfirmAsync(RemoteLinkRequest request, CancellationToken cancellationToken)
+    // makes the link only after its own user has compared the code too. False when the other computer ended the session
+    // first, as when its user took the link back: it does not show the code any more.
+    private async Task<bool> ConfirmAsync(RemoteSession session, RemoteLinkRequest request, CancellationToken cancellationToken)
     {
+        // The other computer counts on the link by now. Unless it is made here, that one is told, even if Beutl is closed
+        // before this user has answered.
+        _store.RememberUnlinked(request.Key.Value);
         var confirm = new PendingLink(request);
         lock (_gate)
         {
             // This user has compared a code of that computer already, as when both users ask at once.
-            if (_store.IsLinked(request.Key)) return;
+            if (_store.IsLinked(request.Key)) return true;
             _links.Add(confirm);
         }
         try
         {
-            // The other computer counts on the link by now. Unless it is made here, that one is told, even if Beutl is
-            // closed before this user has answered.
-            _store.RememberUnlinked(request.Key.Value);
             LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
-            await confirm.Answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            session.Closed += (_, _) => confirm.Answer.TrySetResult(false);
+            if (session.IsClosed) confirm.Answer.TrySetResult(false);
+            return await confirm.Answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally { Withdraw(confirm); }
     }
