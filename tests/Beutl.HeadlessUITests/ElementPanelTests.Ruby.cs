@@ -57,6 +57,15 @@ public sealed partial class ElementPanelTests
         Choose(box, GraphicsStrings.TextBlock_RemoveRuby);
         Assert.That(text.Text.Value, Is.EqualTo("新製品の発表会"));
         Assert.That(box.SelectedText, Is.EqualTo("発表"));
+
+        // A reading of which nothing is left takes the tag away as well.
+        OpenTextMenu(box);
+        Choose(box, GraphicsStrings.TextBlock_AddRuby);
+        EnterReading(panel, "はっぴょう", Key.Enter);
+        OpenTextMenu(box);
+        Choose(box, GraphicsStrings.TextBlock_ChangeRuby);
+        EnterReading(panel, "<>", Key.Enter);
+        Assert.That(text.Text.Value, Is.EqualTo("新製品の発表会"));
     }
 
     [AvaloniaTest]

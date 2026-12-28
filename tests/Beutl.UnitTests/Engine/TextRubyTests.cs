@@ -153,6 +153,12 @@ public class TextRubyTests
         });
     }
 
+    [TestCase("2 > 1の漢字", 6, 8, "2 > 1の<ruby=よみ>漢字</ruby>")]
+    [TestCase("<b>の漢字</b>", 4, 6, "<b>の<ruby=よみ>漢字</ruby></b>")]
+    [TestCase("の漢</b>字", 1, 7, "の<ruby=よみ>漢</b>字</ruby>")]
+    public void ASelectionBetweenTagsAndMarks_CanHaveAReading(string text, int start, int end, string written)
+        => Assert.That(RubyTag.Add(text, start, end, "よみ")?.Text, Is.EqualTo(written));
+
     [TestCase("漢\n字", 0, 3)]
     [TestCase("<b>漢字</b>", 1, 5)]
     [TestCase("<ruby=かん>漢</ruby>字", 9, 18)]
@@ -189,6 +195,23 @@ public class TextRubyTests
 
         static string Join(TextLineLayout.Line line, bool readings)
             => string.Concat(line.Runs.Where(run => run.Scale != 1 == readings).Select(run => run.Text.Text.ToString()));
+    }
+
+    // Between the marks, the reading goes over half of each, which in a column is as high as the letters and not as wide as the mark.
+    [Test]
+    public void InAColumn_AReadingGoesOverTheHeightOfALetter()
+    {
+        using TextBlock.Resource text = Create("‼<ruby=こころざし>志</ruby>の", mode: WritingMode.VerticalRl).ToResource(Context());
+        TextBlock wrapped = Create("‼<ruby=こころざし>志</ruby>の", mode: WritingMode.VerticalRl);
+        wrapped.Wrapping.Value = TextWrapping.ShrinkToLines;
+        wrapped.MaxLines.Value = 1;
+        wrapped.BoxHeight.Value = text.GetLayout().Length + 0.5f;
+        using TextBlock.Resource fitted = wrapped.ToResource(Context());
+
+        Assert.That(fitted.ShrinkScale, Is.EqualTo(1), "Wrapping measures the lines as long as they are drawn.");
+        wrapped.BoxHeight.Value = text.GetLayout().Length - 1;
+        using TextBlock.Resource shrunk = wrapped.ToResource(Context());
+        Assert.That(shrunk.ShrinkScale, Is.LessThan(1).And.GreaterThan(0.99));
     }
 
     // The lines are as long as they are drawn, also where a reading has no kana to go over at an end of the line.

@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using System.Globalization;
+using Beutl.Media;
 using Beutl.Media.TextFormatting;
 using SkiaSharp;
 
@@ -158,9 +159,8 @@ internal sealed class TextLineLayout : IDisposable
 
             float AddRun(FormattedText run)
             {
-                Rect bounds = run.Bounds;
                 runs.Add(new Run(run, offset + run.Spacing / 2 * scale, shift, scale));
-                return offset + ((run.Orientation == TextRunOrientation.Upright ? bounds.Height : bounds.Width) + run.Spacing) * scale;
+                return offset + MeasureLength(run) * scale;
             }
         }
 
@@ -173,8 +173,8 @@ internal sealed class TextLineLayout : IDisposable
             int reading = runs.Count;
             float readingLength = AddRuns(source, 0, TextRuby.GetShift(size, _vertical), TextRuby.Scale);
             float excess = readingLength - (end - start);
-            float before = excess > 0 ? MeasureRoom(excess, previous, size, isBefore: true) : 0;
-            float after = excess > 0 ? MeasureRoom(excess, next, size, isBefore: false) : 0;
+            float before = excess > 0 ? MeasureRoom(excess, previous, size, isBefore: true, shapers) : 0;
+            float after = excess > 0 ? MeasureRoom(excess, next, size, isBefore: false, shapers) : 0;
             Move(first, reading, before);
             Move(reading, runs.Count, start + before - excess / 2);
             return end + before + after;
@@ -188,15 +188,30 @@ internal sealed class TextLineLayout : IDisposable
     }
 
     // The room between a base and the text beside it, or the end of the line.
-    private static float MeasureRoom(float excess, FormattedText? beside, float size, bool isBefore)
+    private float MeasureRoom(float excess, FormattedText? beside, float size, bool isBefore, Dictionary<SKTypeface, TextShaper> shapers)
     {
         if (beside is null || beside.Ruby is not null || beside.Size > size || beside.Text.Length == 0) return excess / 2;
 
-        var advances = new float[beside.Text.Length];
-        beside.MeasureAdvances(advances, new FontExtent[advances.Length]);
-        int letter = isBefore ? Math.Max(Array.FindLastIndex(advances, advance => advance != 0), 0) : 0;
-        return TextRuby.GetRoom(excess, beside.Text.AsSpan()[letter], advances[letter]);
+        string text = beside.Text.ToString();
+        StringSpan letter = isBefore
+            ? beside.Text.Slice(StringInfo.ParseCombiningCharacters(text)[^1])
+            : beside.Text.Slice(0, StringInfo.GetNextTextElementLength(text));
+        using FormattedText source = beside.CopyWith(letter);
+        float length = 0;
+        if (!_vertical) length = MeasureLength(source);
+        else
+        {
+            foreach (FormattedText run in VerticalText.CreateRuns(source, _alternates, shapers))
+            {
+                using (run) length += MeasureLength(run);
+            }
+        }
+
+        return TextRuby.GetRoom(excess, letter.AsSpan()[0], length);
     }
+
+    private static float MeasureLength(FormattedText run)
+        => (run.Orientation == TextRunOrientation.Upright ? run.Bounds.Height : run.Bounds.Width) + run.Spacing;
 
     private LineExtent MeasureExtent(ReadOnlySpan<FormattedText> sources, List<Run> runs, float readings)
     {

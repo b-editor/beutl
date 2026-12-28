@@ -140,10 +140,12 @@ public partial class TextBlock : Drawable
                 keyFrame.Value.Value = ToPercentOfSize(keyFrame.Value.Value);
         }
 
-        // Letters that change their size as well had the same space at each of them, which one percentage cannot give.
+        // Letters that change their size as well had the same space at each size, which one percentage cannot give. It is right for
+        // the size that they stay at after they came in.
         float ToPercentOfSize(float pixels)
         {
-            float size = Size.GetKeyFrameAnimation() is { KeyFrames: [KeyFrame<float> first, ..] } ? first.Value.Value : Size.Value;
+            float size = Size.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>()
+                .LastOrDefault(keyFrame => keyFrame.Value.Value > 0)?.Value.Value ?? Size.Value;
             return size > 0 ? pixels * 100 / size : 0;
         }
     }

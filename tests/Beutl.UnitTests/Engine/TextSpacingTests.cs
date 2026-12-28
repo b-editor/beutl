@@ -55,18 +55,17 @@ public class TextSpacingTests
             => [.. text.LetterSpacing.GetKeyFrameAnimation()!.KeyFrames.Cast<KeyFrame<float>>().Select(key => key.Value.Value)];
     }
 
-    [Test]
-    public void SpacingInPixels_OfAnAnimatedSizeFollowsTheFirstOne()
+    // A text that comes in, and one that also goes out again.
+    [TestCase(0, 50)]
+    [TestCase(300, 50)]
+    [TestCase(0, 50, 50, 0)]
+    public void SpacingInPixels_OfAnAnimatedSizeFollowsTheOneThatItStaysAt(params float[] sizes)
     {
         TextBlock block = Create("見出し", size: 72);
-        block.Size.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
-            {
-                new KeyFrame<float> { Value = { Value = 50 } },
-                new KeyFrame<float> { Value = { Value = 100 }, KeyTime = { Value = MediaTime.FromSeconds(1) } },
-            },
-        });
+        var animation = new KeyFrameAnimation<float>();
+        for (int i = 0; i < sizes.Length; i++)
+            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = sizes[i] }, KeyTime = { Value = MediaTime.FromSeconds(i) } });
+        block.Size.SetKeyFrameAnimation(animation);
 
         Assert.That(Read(InPixels(CoreSerializer.SerializeToJsonObject(block), 5)).LetterSpacing.Value, Is.EqualTo(10).Within(1e-4));
     }

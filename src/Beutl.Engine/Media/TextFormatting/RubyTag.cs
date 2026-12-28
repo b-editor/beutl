@@ -98,8 +98,8 @@ internal readonly record struct RubyTag(int Start, int BaseStart, int BaseEnd, i
     private static string CreateTag(string reading)
         => Clean(reading) is var value && value.IndexOfAny('"', '\'') is -1 ? $"<ruby={value}>" : $"<ruby=\"{value}\">";
 
-    // A tag ends at the first of these characters.
-    private static string Clean(string reading) => string.Concat(reading.Where(c => c is not ('<' or '>' or '\n' or '\r'))).Trim();
+    // The reading that a tag can hold: it ends at the first of these characters.
+    public static string Clean(string reading) => string.Concat(reading.Where(c => c is not ('<' or '>' or '\n' or '\r'))).Trim();
 
     private static Span<Token> Tokenize(string text)
     {

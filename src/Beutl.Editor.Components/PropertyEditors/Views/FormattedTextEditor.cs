@@ -114,11 +114,12 @@ internal sealed class FormattedTextEditor : StringEditor
             // The text can have followed the playhead or an undo.
             if (isCanceled || Text != text) return;
 
-            if (string.IsNullOrWhiteSpace(field.Text))
+            string reading = RubyTag.Clean(field.Text);
+            if (reading.Length == 0)
             {
                 if (ruby is { } removed) Replace(removed.Remove(text), removed.Start, removed.Start + (removed.BaseEnd - removed.BaseStart));
             }
-            else if ((ruby is { } changed ? changed.WithReading(text, field.Text) : RubyTag.Add(text, start, end, field.Text)) is { } result)
+            else if ((ruby is { } changed ? changed.WithReading(text, reading) : RubyTag.Add(text, start, end, reading)) is { } result)
             {
                 Replace(result.Text, result.Tag.BaseStart, result.Tag.BaseEnd);
             }
