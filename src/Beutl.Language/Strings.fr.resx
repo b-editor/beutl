@@ -707,6 +707,12 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Retourner verticalement</value>
   </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Modifier le tracé</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Centrer dans l'image</value>
+  </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Aligner en haut</value>
   </data>
@@ -2079,6 +2085,15 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Paramètres de l'aperçu</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Barre d'actions</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Affiche les actions courantes à côté de ce que vous sélectionnez dans l'aperçu.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Afficher la barre d'actions</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Modèles</value>

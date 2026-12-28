@@ -707,6 +707,12 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Отразить по вертикали</value>
   </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Изменить контур</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Поместить в центр кадра</value>
+  </data>
   <data name="AlignTop" xml:space="preserve">
     <value>По верхнему краю</value>
   </data>
@@ -2079,6 +2085,15 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Настройки предпросмотра</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Панель действий</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Показывает частые действия рядом с тем, что выбрано в предпросмотре.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Показывать панель действий</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Шаблоны</value>

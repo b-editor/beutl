@@ -257,6 +257,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         InitializePuppetPinEditor();
         InitializeFrameOnlyView();
         InitializeNoteTool();
+        InitializeSelection();
 
         IsCameraMode.Subscribe(isCameraMode =>
             {

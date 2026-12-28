@@ -33,14 +33,26 @@ public partial class PlayerView
             null);
     }
 
-    // The center is that of the layout, which is where an object without a position of its own is. What a text draws is not in the
-    // middle of it. The box is what the handles are around.
     private static (Point Center, Rect Box)? FindPlace(SceneRenderer renderer, Drawable drawable, Size frame)
-        => renderer.TryGetRenderedDrawableResource(drawable) is { } resource
-            && PlayerViewModel.MeasureOverlayGeometry(
-                renderer, drawable, resource, renderer.GetBoundary(drawable), frame, allowLayoutFallback: false) is var (box, matrix, _)
-                ? (matrix.Transform(new Rect(resource.Measure(frame)).Center), box.TransformToAABB(matrix))
-                : null;
+        => MeasureDrawn(renderer, drawable, frame) is var (center, box, matrix) ? (center, box.TransformToAABB(matrix)) : null;
+
+    // Of the box that the handles are around.
+    private static Point[]? FindCorners(SceneRenderer renderer, Drawable drawable, Size frame)
+        => MeasureDrawn(renderer, drawable, frame) is var (_, box, matrix)
+            ? [.. new[] { box.TopLeft, box.TopRight, box.BottomRight, box.BottomLeft }.Select(matrix.Transform)]
+            : null;
+
+    // The center is that of the layout, which is where an object without a position of its own is. What a text draws is not in the
+    // middle of it. A group has no layout, and is where what it holds is drawn.
+    private static (Point Center, Rect Box, Matrix Matrix)? MeasureDrawn(SceneRenderer renderer, Drawable drawable, Size frame)
+    {
+        if (renderer.TryGetRenderedDrawableResource(drawable) is not { } resource) return null;
+
+        Rect? drawn = renderer.GetBoundary(drawable);
+        return PlayerViewModel.MeasureOverlayGeometry(renderer, drawable, resource, drawn, frame, allowLayoutFallback: false) is var (box, matrix, _)
+            ? (matrix.Transform(new Rect(resource.Measure(frame)).Center), box, matrix)
+            : drawn is { Width: > 0, Height: > 0 } bounds ? (bounds.Center, bounds, Matrix.Identity) : null;
+    }
 
     private sealed partial class MouseControlTransformHandles
     {
@@ -75,6 +87,27 @@ public partial class PlayerView
             _snapped = (result.X, result.Y);
             View.transformHandlesOverlay.ShowSnapLines(result.X * press.Viewport.FrameScale, result.Y * press.Viewport.FrameScale);
             return result;
+        }
+
+        // Puts the center of the object into the middle of the frame, as a drag to there does.
+        public void MoveToMiddle(Drawable drawable, Element element)
+        {
+            if (View.ViewportTransform is not { } viewport || View.RefusesEdit(element)) return;
+
+            _press = ReferenceEquals(View.transformHandlesOverlay.Drawable, drawable)
+                ? CreatePressOnHandles(View.transformHandlesOverlay.PivotImage)
+                : new PressState(
+                    drawable, element, viewport, default, Matrix.Identity, Matrix.Identity, default, default, default,
+                    drawable.Transform.Value, HasDrawingMatrix: false);
+            EnsureOnFirstMove();
+            if (_press is { } press && _ensured is { } ensured && _snap is { } snap)
+            {
+                MoveBy(press, ensured, snap.ToMiddle);
+                _changed = true;
+                InvalidateFrameCache();
+            }
+
+            EndInteraction();
         }
 
         private void EndSnap()

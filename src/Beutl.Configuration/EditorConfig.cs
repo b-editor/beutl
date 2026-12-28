@@ -260,6 +260,11 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> PreviewGuideAspectRatios { get; } = Property.CreateValue("9:16, 1:1, 4:5, 2.39:1");
 
+    // The bar with common actions beside what is selected in the preview.
+    [Display(Name = nameof(Strings.PreviewBar), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> ShowPreviewBar { get; } = Property.CreateValue(true);
+
     // Shows the preview's transparent parts over a checkerboard instead of black. Only the editor's preview draws it: the
     // presentation window, exports and saved images keep what the frame holds.
     [SyncScope(SettingSyncScope.PerEnvironment)]

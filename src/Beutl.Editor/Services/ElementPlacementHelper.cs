@@ -121,6 +121,20 @@ internal static class ElementPlacementHelper
         return new GroupPlacement(range, minZIndex, rowOffsets, anchor.Start, anchor.ZIndex);
     }
 
+    /// <summary>
+    /// The first layer from <paramref name="layer"/> on where <paramref name="elements"/> have room, kept together, at the time they
+    /// are at.
+    /// </summary>
+    internal static int FindFreeLayer(Scene scene, IReadOnlyList<Element> elements, int layer)
+    {
+        (TimeRange range, int minZIndex, _) = DuplicateHelper.ComputePlacementRange(elements);
+        HashSet<int> rowOffsets = elements.Select(element => element.ZIndex.Value - minZIndex).ToHashSet();
+        HashSet<int> lockedRows = GetLockedRows(scene);
+        // Above everything there is room.
+        while (!IsPlacementFree(scene, range, layer, rowOffsets, lockedRows)) layer++;
+        return layer;
+    }
+
     /// <summary>The place for <paramref name="elements"/> kept together at exactly the given start and layer.</summary>
     internal static GroupPlacement PlaceAt(IReadOnlyList<Element> elements, MediaTime start, int layer)
     {

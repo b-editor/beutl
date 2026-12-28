@@ -677,6 +677,12 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>상하로 뒤집기</value>
   </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>경로 편집</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>프레임 중앙에 배치</value>
+  </data>
   <data name="AlignTop" xml:space="preserve">
     <value>위쪽 맞춤</value>
   </data>
@@ -1972,6 +1978,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>미리 보기 설정</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>작업 바</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>미리 보기에서 선택한 요소 옆에 자주 쓰는 작업을 표시합니다.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>작업 바 표시</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>템플릿</value>

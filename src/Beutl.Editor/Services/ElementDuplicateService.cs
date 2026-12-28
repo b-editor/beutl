@@ -76,7 +76,10 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
         }
 
         _historyManager.CommitUnlessJoined(CommandNames.DuplicateElement);
-        return new DuplicateOutcome(true, new TimeRange(placement.Start, placement.Range.Duration), placement.ZIndex);
+        return new DuplicateOutcome(true, new TimeRange(placement.Start, placement.Range.Duration), placement.ZIndex)
+        {
+            Copies = [.. sourceArray.Zip(regenerated)],
+        };
     }
 
     public bool DuplicateAtPosition(

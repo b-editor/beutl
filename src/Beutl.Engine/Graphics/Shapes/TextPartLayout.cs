@@ -19,7 +19,11 @@ internal sealed class TextPartPositions(TextPartPlacement[] characters, TextAlig
 
 internal sealed class TextPartLayout
 {
-    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs);
+    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs)
+    {
+        // Whether it is drawn over the text, and is no part of it.
+        public bool IsReading { get; init; }
+    }
 
     private TextPartLayout(
         List<Run> runs, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
@@ -130,7 +134,7 @@ internal sealed class TextPartLayout
                     : characters.Skip(firstOfBase).MinBy(character => MathF.Abs(character.Distance - middle)).Indices;
             }
 
-            runs.Add(new Run(run.Text, transform, glyphIndices));
+            runs.Add(new Run(run.Text, transform, glyphIndices) { IsReading = true });
         }
     }
 }

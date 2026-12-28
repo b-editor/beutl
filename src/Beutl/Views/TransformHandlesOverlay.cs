@@ -177,6 +177,7 @@ internal sealed partial class TransformHandlesOverlay : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        RenderSelectionBoxes(context);
         RenderSnapLines(context);
         if (!HasShape) return;
         if (!ShowsTransformHandles)
@@ -185,16 +186,7 @@ internal sealed partial class TransformHandlesOverlay : Control
             return;
         }
 
-        var geom = new StreamGeometry();
-        using (var ctx = geom.Open())
-        {
-            ctx.BeginFigure(_imageCorners[0], isFilled: false);
-            ctx.LineTo(_imageCorners[1]);
-            ctx.LineTo(_imageCorners[2]);
-            ctx.LineTo(_imageCorners[3]);
-            ctx.EndFigure(isClosed: true);
-        }
-        context.DrawGeometry(null, s_boxStroke, geom);
+        DrawBox(context, _imageCorners);
 
         context.DrawEllipse(s_accentFill, null,
             new AvaRect(

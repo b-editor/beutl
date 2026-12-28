@@ -1,0 +1,86 @@
+<UserControl x:Class="Beutl.Views.PreviewSelectionBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:local="using:Beutl.Views"
+             xmlns:vm="using:Beutl.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:PreviewSelectionViewModel">
+    <Border x:Name="card"
+            Height="36"
+            Padding="3,0"
+            Classes="OverlayCard">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button x:Name="fillButton"
+                    Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding HasFill}"
+                    Tag="{x:Static vm:PreviewAction.Fill}">
+                <!--  As in the field of the property panel.  -->
+                <Border Classes="swatch" Classes.none="{Binding Fill.Value.Value, Converter={x:Static ObjectConverters.IsNull}, FallbackValue=True}">
+                    <Border Background="{Binding Fill.SwatchBrush.Value, FallbackValue={x:Null}}" CornerRadius="3" />
+                </Border>
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding HasPath}"
+                    Tag="{x:Static vm:PreviewAction.EditPath}">
+                <icons:FluentIcon Icon="BezierCurveSquare" />
+            </Button>
+            <Button x:Name="fitButton"
+                    Padding="8,0"
+                    Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding HasFit}"
+                    Tag="{x:Static vm:PreviewAction.Fit}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding FitText.Value}" />
+                    <icons:FluentIcon VerticalAlignment="Center" FontSize="12" Icon="ChevronDown" />
+                </StackPanel>
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding HasSource}"
+                    Tag="{x:Static vm:PreviewAction.Replace}">
+                <icons:FluentIcon Icon="ArrowSwap" />
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding CanFlip}"
+                    Tag="{x:Static vm:PreviewAction.FlipHorizontally}">
+                <icons:FluentIcon Icon="FlipHorizontal" />
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding CanCenter}"
+                    Tag="{x:Static vm:PreviewAction.Center}">
+                <Path Width="16"
+                      Height="16"
+                      Data="{x:Static local:PreviewSelectionBar.CenterIcon}"
+                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanGroup.Value}"
+                    IsVisible="{Binding IsSeveral}"
+                    Tag="{x:Static vm:PreviewAction.Group}">
+                <icons:FluentIcon Icon="Group" />
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanDuplicate.Value}"
+                    Tag="{x:Static vm:PreviewAction.Duplicate}">
+                <icons:FluentIcon Icon="Copy" />
+            </Button>
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanDelete.Value}"
+                    Tag="{x:Static vm:PreviewAction.Delete}">
+                <icons:FluentIcon Icon="Delete" />
+            </Button>
+            <Button x:Name="moreButton"
+                    Click="OnActionClick"
+                    Tag="{x:Static vm:PreviewAction.More}">
+                <icons:FluentIcon Icon="MoreHorizontal" />
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

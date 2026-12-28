@@ -46,6 +46,9 @@ public partial class PlayerView
 
     private interface IMouseControlHandler
     {
+        // Whether it does more than a press that ends where it began.
+        bool IsDragging => true;
+
         void OnMoved(PointerEventArgs e);
 
         void OnPressed(PointerPressedEventArgs e);
@@ -244,6 +247,10 @@ public partial class PlayerView
             vm.Clear3DSelection();
             e.Handled = true;
         }
+        else if (DataContext is PlayerViewModel viewModel && HandleSelectionKey(viewModel, e))
+        {
+            e.Handled = true;
+        }
     }
 
     private void OnFrameKeyUp(object? sender, KeyEventArgs e)
@@ -253,7 +260,10 @@ public partial class PlayerView
 
     private void OnFramePointerMoved(object? sender, PointerEventArgs e)
     {
-        _mouseState?.OnMoved(e);
+        if (_mouseState is null) return;
+
+        _mouseState.OnMoved(e);
+        UpdateSelectionBar();
     }
 
     private void OnFramePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
@@ -262,6 +272,7 @@ public partial class PlayerView
         // was taken away externally before Release reached us.
         _mouseState?.OnPointerCaptureLost(e);
         _mouseState = null;
+        UpdateSelectionBar();
         _frameOnlyPressPosition = null;
         EndTemporaryHand();
     }
@@ -270,6 +281,7 @@ public partial class PlayerView
     {
         _mouseState?.OnReleased(e);
         _mouseState = null;
+        UpdateSelectionBar();
 
         if (_temporaryHandPlayer is not null && !e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed)
         {
@@ -392,6 +404,7 @@ public partial class PlayerView
                     // A press with no hit-test answer keeps the drawable the handles follow.
                     if (!handler.TimedOut)
                         _lastSelected.SetTarget(handler.Drawable);
+                    UpdateSelectionBar();
                     return;
                 }
 

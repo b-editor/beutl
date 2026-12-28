@@ -19,6 +19,10 @@ internal sealed class PlacementSnap
         _vertical = CreateStops(center.Y, box.Top, box.Bottom, frame.Height, others.Select(other => other.Y));
     }
 
+    // The movement that puts the center in the middle of the frame.
+    public PlacementSnapResult ToMiddle
+        => new(new Vector(_horizontal[0].Movement, _vertical[0].Movement), _horizontal[0].Line, _vertical[0].Line);
+
     public PlacementSnapResult Apply(Vector movement, float distance)
     {
         Stop? x = FindNearest(_horizontal, movement.X, distance);

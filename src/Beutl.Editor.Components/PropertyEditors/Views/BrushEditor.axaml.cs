@@ -4,6 +4,8 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
@@ -25,6 +27,9 @@ public sealed partial class BrushEditor : UserControl
     private readonly SerialDisposable _shown = new();
     private readonly LazyPresenterEditorParts _parts;
     private readonly bool _isField;
+    private readonly SerialDisposable _windowRequests = new();
+    // Whose brush the open window shows. The field can be given another one while it closes.
+    private BrushEditorViewModel? _windowOwner;
 
     public BrushEditor() : this(isField: false)
     {
@@ -73,6 +78,36 @@ public sealed partial class BrushEditor : UserControl
         // A field shows a reference like any other brush.
         if (!_isField) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
         if (_fields is not null) ShowFields();
+        FollowWindowRequests();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowWindowRequests();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _windowRequests.Disposable = null;
+    }
+
+    // Opens the window for what is not this field. One asked for before the field is on the screen opens once it is there, after
+    // the panel has scrolled to it.
+    private void FollowWindowRequests()
+    {
+        _windowRequests.Disposable = DataContext is not BrushEditorViewModel viewModel || !this.IsAttachedToVisualTree()
+            ? null
+            : viewModel.RequestedWindow.Where(request => request is not null).Subscribe(_ => Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (viewModel.RequestedWindow.Value is not { } opens || DataContext != viewModel || !this.IsAttachedToVisualTree()) return;
+
+                    viewModel.RequestedWindow.Value = null;
+                    if (opens != _flyout is { IsOpen: true }) ToggleWindow();
+                },
+                DispatcherPriority.Background));
     }
 
     private void BuildContent()
@@ -275,7 +310,9 @@ public sealed partial class BrushEditor : UserControl
         return menu;
     }
 
-    private void OpenFlyout_Click(object? sender, RoutedEventArgs e)
+    private void OpenFlyout_Click(object? sender, RoutedEventArgs e) => ToggleWindow();
+
+    private void ToggleWindow()
     {
         if (DataContext is not BrushEditorViewModel viewModel) return;
 
@@ -304,6 +341,7 @@ public sealed partial class BrushEditor : UserControl
             _flyout.Opened += (_, _) =>
             {
                 OpenColorMenuFromField();
+                _windowOwner?.IsWindowOpen.Value = true;
                 // A drag of the number holds the session that its writes to the stop go to.
                 if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter)
                 {
@@ -311,9 +349,15 @@ public sealed partial class BrushEditor : UserControl
                         DataContext is BrushEditorViewModel { IsDisposed: false } edited ? _drag.Open(edited, owner, stop) : null;
                 }
             };
-            _flyout.Closed += (_, _) => HideFields();
+            _flyout.Closed += (_, _) =>
+            {
+                HideFields();
+                _windowOwner?.IsWindowOpen.Value = false;
+                _windowOwner = null;
+            };
         }
 
+        _windowOwner = viewModel;
         ShowFields();
         _flyout.Title = viewModel.Header;
         _flyout.Brush = Brush;
