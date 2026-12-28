@@ -17,7 +17,11 @@ public sealed class RemoteProtocolException(string message, Exception? innerExce
 internal static class RemoteHandshake
 {
     private const int NonceLength = 32;
+    // Without I, L, O and U, which are easily read as another character.
+    private const string CodeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    private const int CodeLength = 16;
     private static readonly byte[] s_info = Encoding.UTF8.GetBytes(RemoteProtocol.KeyLabel + " keys");
+    private static readonly byte[] s_codeLabel = Encoding.UTF8.GetBytes(RemoteProtocol.KeyLabel + " code");
 
     internal sealed class ClientState(RemoteIdentity identity, RemotePublicKey host, ECDiffieHellman ephemeral,
         RemotePublicKey ephemeralKey, byte[] nonce) : IDisposable
@@ -108,6 +112,23 @@ internal static class RemoteHandshake
         return hash.GetHashAndReset();
     }
 
+    // What the users of both devices compare: 80 bits of a hash of the transcript, as "7KQF 2MXA 9RTB C4WE". Someone
+    // between the two has a handshake of its own with each, so the two codes differ; making them equal would take 2^80
+    // attempts while the handshake runs.
+    internal static string VerificationCode(ReadOnlySpan<byte> transcript)
+    {
+        byte[] hash = SHA256.HashData([.. s_codeLabel, 0, .. transcript]);
+        var code = new StringBuilder(CodeLength + CodeLength / 4);
+        for (int i = 0; i < CodeLength; i++)
+        {
+            if (i > 0 && i % 4 == 0) code.Append(' ');
+            int bit = i * 5;
+            int pair = (hash[bit / 8] << 8) | hash[bit / 8 + 1];
+            code.Append(CodeAlphabet[(pair >> (11 - bit % 8)) & 0x1F]);
+        }
+        return code.ToString();
+    }
+
     // HKDF-SHA256 over ee || es || se, salted with the transcript. The first 32 bytes key client-to-host frames and
     // the next 32 host-to-client frames.
     private static RemoteCipher Derive(byte[] transcript, byte[] ee, byte[] es, byte[] se, bool isHost)
@@ -153,6 +174,9 @@ internal sealed class RemoteCipher : IDisposable
         CryptographicOperations.ZeroMemory(send);
         CryptographicOperations.ZeroMemory(receive);
     }
+
+    // See RemoteHandshake.VerificationCode.
+    internal string VerificationCode => RemoteHandshake.VerificationCode(_transcript);
 
     // Not thread-safe: one writer seals and one reader opens.
     internal RemoteSealedFrame Seal(RemoteSessionMessage message)

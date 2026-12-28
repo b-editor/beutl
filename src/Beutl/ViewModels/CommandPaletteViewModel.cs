@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Reactive.Concurrency;
 using Avalonia.Threading;
+using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Logging;
 using Beutl.Services;
@@ -17,10 +18,19 @@ public sealed class CommandPaletteViewModel : IDisposable
     private static readonly TimeSpan s_queryThrottle = TimeSpan.FromMilliseconds(80);
     private static readonly TimeSpan s_stateChangeThrottle = TimeSpan.FromMilliseconds(50);
 
+    // Which text of a command a query matched, the best highest.
+    private const int CategoryMatch = 1;
+    private const int DescriptionMatch = 2;
+    private const int NameMatch = 3;
+    private const int WholeNameMatch = 4;
+
     private readonly CommandPaletteService _service;
+    private readonly ViewConfig _viewConfig;
     internal INotificationService Notifications { get; }
     private readonly ObservableCollection<CommandPaletteItemViewModel> _filteredCommands = [];
     private IReadOnlyList<PaletteCommand> _snapshot = [];
+    // The query that _filteredCommands answers.
+    private string _filteredQuery = string.Empty;
     private readonly IDisposable _querySubscription;
     private readonly IDisposable _activeTabSubscription;
     private CompositeDisposable _stateChangeSubscriptions = [];
@@ -39,6 +49,7 @@ public sealed class CommandPaletteViewModel : IDisposable
     {
         _service = service;
         Notifications = editorService.AppServices.GetRequiredService<INotificationService>();
+        _viewConfig = editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
         FilteredCommands = new ReadOnlyObservableCollection<CommandPaletteItemViewModel>(_filteredCommands);
 
         _promptQuerySubscription = Query.Subscribe(value =>
@@ -249,6 +260,7 @@ public sealed class CommandPaletteViewModel : IDisposable
     {
         var interaction = new CommandPaletteInteractionSession(this, item.DisplayName);
         _interaction = interaction;
+        RememberCommand(item.Command.Id);
         try
         {
             Task operation = item.ExecuteAsync(interaction);
@@ -272,6 +284,19 @@ public sealed class CommandPaletteViewModel : IDisposable
             }
 
             interaction.Dispose();
+        }
+    }
+
+    // A change of the settings saves them, which can fail. The command, which may itself be Save, runs all the same.
+    private void RememberCommand(string commandId)
+    {
+        try
+        {
+            _viewConfig.UpdateRecentCommand(commandId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update the recent commands. Command: {CommandId}", commandId);
         }
     }
 
@@ -405,11 +430,10 @@ public sealed class CommandPaletteViewModel : IDisposable
         if (_interaction is not null) return;
         string query = Query.Value?.Trim() ?? string.Empty;
 
-        var matches = new List<CommandPaletteItemViewModel>();
+        var matches = new List<(CommandPaletteItemViewModel Item, int Position)>();
         foreach (PaletteCommand command in _snapshot)
         {
-            int relevance = ScoreMatch(command, query);
-            if (relevance < 0)
+            if (ScoreMatch(command, query) is not { } match)
             {
                 continue;
             }
@@ -424,30 +448,37 @@ public sealed class CommandPaletteViewModel : IDisposable
                 isEnabled = false;
             }
 
-            matches.Add(new CommandPaletteItemViewModel(command, isEnabled, relevance));
+            matches.Add((new CommandPaletteItemViewModel(command, isEnabled, match.Relevance), match.Position));
         }
 
-        matches.Sort((a, b) =>
-        {
-            int byRelevance = b.Relevance.CompareTo(a.Relevance);
-            if (byRelevance != 0) return byRelevance;
-            int byEnabled = b.IsEnabled.CompareTo(a.IsEnabled);
-            if (byEnabled != 0) return byEnabled;
-            return string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCultureIgnoreCase);
-        });
+        string[] recent = [.. _viewConfig.RecentCommands];
 
-        ApplyFilteredCommands(matches);
+        // What is left equal keeps the order of the snapshot, where each extension's commands stand together in the order
+        // it declares them. Sorted by name, pairs such as previous and next would come apart.
+        CommandPaletteItemViewModel[] ordered =
+        [
+            .. matches
+                .OrderByDescending(match => match.Item.Relevance)
+                .ThenByDescending(match => match.Item.IsEnabled)
+                .ThenBy(match => Array.IndexOf(recent, match.Item.Command.Id) is >= 0 and var index ? index : recent.Length)
+                .ThenByDescending(match => match.Position)
+                .Select(match => match.Item)
+        ];
+
+        // Another query asks for its own best match; the same one, evaluated again, keeps what the user selected.
+        ApplyFilteredCommands(ordered, keepSelection: query == _filteredQuery);
+        _filteredQuery = query;
         HasNoResults.Value = _filteredCommands.Count == 0 && !string.IsNullOrEmpty(query);
     }
 
     // Clear+Add せず、同じ PaletteCommand インスタンスかつ IsEnabled が同一の項目は再利用して
     // リスト更新時のチラつきを抑える。RebuildSnapshot 後は Id が同じでも別インスタンスの
     // デリゲートを保持する PaletteCommand に差し替わるため、参照同一性で比較して必ず置換する。
-    private void ApplyFilteredCommands(List<CommandPaletteItemViewModel> next)
+    private void ApplyFilteredCommands(CommandPaletteItemViewModel[] next, bool keepSelection)
     {
-        string? previousSelectedId = SelectedCommand.Value?.Command.Id;
+        string? previousSelectedId = keepSelection ? SelectedCommand.Value?.Command.Id : null;
 
-        int common = Math.Min(_filteredCommands.Count, next.Count);
+        int common = Math.Min(_filteredCommands.Count, next.Length);
         for (int i = 0; i < common; i++)
         {
             CommandPaletteItemViewModel existing = _filteredCommands[i];
@@ -459,12 +490,12 @@ public sealed class CommandPaletteViewModel : IDisposable
             }
         }
 
-        while (_filteredCommands.Count > next.Count)
+        while (_filteredCommands.Count > next.Length)
         {
             _filteredCommands.RemoveAt(_filteredCommands.Count - 1);
         }
 
-        for (int i = _filteredCommands.Count; i < next.Count; i++)
+        for (int i = _filteredCommands.Count; i < next.Length; i++)
         {
             _filteredCommands.Add(next[i]);
         }
@@ -475,47 +506,44 @@ public sealed class CommandPaletteViewModel : IDisposable
         SelectedCommand.Value = preserved ?? _filteredCommands.FirstOrDefault();
     }
 
-    private static int ScoreMatch(PaletteCommand command, string query)
+    // Relevance says which text matched, and Position how early in it. The list ranks what can run and what was run
+    // recently between the two, so the place in the text only orders commands that are otherwise alike.
+    private static (int Relevance, int Position)? ScoreMatch(PaletteCommand command, string query)
     {
         if (string.IsNullOrEmpty(query))
         {
-            return 0;
+            return (0, 0);
         }
 
         PaletteSearchText english = command.EnglishSearchText;
-        (string Text, int BaseScore)[] texts =
+        (string Text, int Relevance)[] texts =
         [
-            (SearchWords.Fold(command.DisplayName), 100), (SearchWords.Fold(english.DisplayName), 100),
-            (SearchWords.Fold(command.Description), 60), (SearchWords.Fold(english.Description), 60),
-            (SearchWords.Fold(command.CategoryName), 40), (SearchWords.Fold(english.CategoryName), 40),
+            (SearchWords.Fold(command.DisplayName), NameMatch), (SearchWords.Fold(english.DisplayName), NameMatch),
+            (SearchWords.Fold(command.Description), DescriptionMatch), (SearchWords.Fold(english.Description), DescriptionMatch),
+            (SearchWords.Fold(command.CategoryName), CategoryMatch), (SearchWords.Fold(english.CategoryName), CategoryMatch),
         ];
-        int Best(string needle) => texts.Max(text => ScoreText(text.Text, needle, text.BaseScore));
+        (int Relevance, int Position) Best(string needle) => texts.Max(text => ScoreText(text.Text, needle, text.Relevance));
 
-        int phrase = Best(SearchWords.Fold(query));
+        (int Relevance, int Position) phrase = Best(SearchWords.Fold(query));
+        if (phrase.Relevance > 0) return (phrase.Relevance + WholeNameMatch, phrase.Position);
+
         string[] words = SearchWords.Parse(query).Words;
-        if (phrase >= 0 || words.Length < 2) return phrase;
+        if (words.Length < 2) return null;
 
         // The words apart rank below the typed phrase anywhere, and by their weakest.
-        int weakest = words.Min(Best);
-        return weakest < 0 ? -1 : weakest / 4;
+        (int Relevance, int Position) weakest = words.Min(Best);
+        return weakest.Relevance > 0 ? weakest : null;
     }
 
-    private static int ScoreText(string haystack, string needle, int baseScore)
+    // (0, 0) when the text does not have the needle.
+    private static (int Relevance, int Position) ScoreText(string haystack, string needle, int relevance)
     {
         int idx = haystack.IndexOf(needle, StringComparison.Ordinal);
-        if (idx < 0 || haystack.Length == 0) return -1;
+        if (idx < 0 || haystack.Length == 0) return (0, 0);
 
-        int score = baseScore;
-        if (idx == 0)
-        {
-            score += 30;
-        }
-        else if (!char.IsLetterOrDigit(haystack[idx - 1]))
-        {
-            score += 15;
-        }
-
-        return score;
+        if (relevance == NameMatch && haystack.Length == needle.Length) relevance = WholeNameMatch;
+        int position = idx == 0 ? 2 : char.IsLetterOrDigit(haystack[idx - 1]) ? 0 : 1;
+        return (relevance, position);
     }
 
     public void Dispose()

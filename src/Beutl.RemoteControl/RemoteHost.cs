@@ -8,6 +8,8 @@ public enum RemoteTrust
     Untrusted,
     // The desktop is running, but control from a phone is turned off.
     ControlOff,
+    // A computer that this one is not linked with. Its session can only ask for the link.
+    LinkOnly,
 }
 
 public sealed class RemoteHostOptions
@@ -23,6 +25,17 @@ public sealed class RemoteHostOptions
     // Runs once per new session, during initialize and before the result is sent, so handlers set here see every
     // later request. The session's version and capabilities are already set.
     public Action<RemoteSession>? SessionInitialized { get; init; }
+
+    // What this client gets beside Capabilities, as linked computers do. Kept apart, because the application still adds to
+    // its own list while the host starts.
+    internal Func<RemotePublicKey, IReadOnlyList<string>> PeerCapabilities { get; init; } = _ => [];
+
+    // What a client that is LinkOnly gets in place of Capabilities, and what answers its requests. SessionInitialized
+    // never sees its sessions, so an application that sets its handlers there cannot open them to it by mistake.
+    // Without a handler such a client is refused.
+    public IReadOnlyList<string> LinkCapabilities { get; init; } = [];
+
+    public RemoteRequestHandler? LinkRequestHandler { get; init; }
 
     // How long a session whose transport ended waits for its client to resume it.
     public TimeSpan ResumeWindow { get; init; } = TimeSpan.FromMinutes(10);
@@ -41,8 +54,8 @@ public sealed class RemoteHostOptions
     internal TimeSpan AckDelay { get; init; } = TimeSpan.FromMilliseconds(200);
 }
 
-// The desktop's side. Each phone connection arrives as a transport whose first frame is a hello; the host checks the
-// key, runs the key exchange, then starts or resumes that phone's session on it.
+// The desktop's side. Each connection of a phone or of another computer arrives as a transport whose first frame is a
+// hello; the host checks the key, runs the key exchange, then starts or resumes that device's session on it.
 public sealed class RemoteHost : IAsyncDisposable
 {
     private readonly object _gate = new();
@@ -74,7 +87,7 @@ public sealed class RemoteHost : IAsyncDisposable
             if (await RemoteFrames.ReceiveAsync(transport, timeout.Token).ConfigureAwait(false) is not RemoteHelloFrame hello)
                 throw new RemoteProtocolException("The first frame is not a hello.");
 
-            RemoteRejectReason? reason = Check(hello, out RemotePublicKey? client);
+            RemoteRejectReason? reason = Check(hello, out RemotePublicKey? client, out bool linkOnly);
             if (reason is { } refused)
             {
                 await RemoteFrames.SendAsync(transport, new RemoteRejectFrame(refused), timeout.Token).ConfigureAwait(false);
@@ -89,19 +102,20 @@ public sealed class RemoteHost : IAsyncDisposable
                 cipher.Dispose();
                 throw;
             }
+            string code = cipher.VerificationCode;
             link = new RemoteLink(transport, cipher);
 
             if (await link.ReceiveAsync(timeout.Token).ConfigureAwait(false) is not RemoteOpenMessage open)
                 throw new RemoteProtocolException("The first sealed message is not open.");
 
             // Trust can be revoked while the handshake runs.
-            if (!IsTrusted(client!))
+            if (!MayConnect(client!, linkOnly))
                 throw new RemoteProtocolException("The client's key is no longer trusted.");
 
-            RemoteSession session = Resolve(client!, open.Resume, out bool resumed);
+            RemoteSession session = Resolve(client!, open.Resume, linkOnly, code, out bool resumed);
             // Checked again once the session is listed: a revocation either saw it in Sessions and closes it, or
             // removed the key before this check.
-            if (!IsTrusted(client!))
+            if (!MayConnect(client!, session.IsLinkOnly))
             {
                 await session.CloseAsync("The device was revoked.").ConfigureAwait(false);
                 throw new RemoteProtocolException("The client's key is no longer trusted.");
@@ -135,6 +149,12 @@ public sealed class RemoteHost : IAsyncDisposable
         await Task.WhenAll(sessions.Select(session => session.CloseAsync("The device was revoked."))).ConfigureAwait(false);
     }
 
+    // Refuses new connections of a device without ending its sessions yet, which RevokeAsync does.
+    internal void Refuse(RemotePublicKey peer)
+    {
+        lock (_gate) _revoked.Add(peer);
+    }
+
     // Lets a revoked peer connect again once it is trusted again.
     public void Allow(RemotePublicKey peer)
     {
@@ -152,9 +172,10 @@ public sealed class RemoteHost : IAsyncDisposable
         await Task.WhenAll(sessions.Select(session => session.CloseAsync("The host stopped."))).ConfigureAwait(false);
     }
 
-    private RemoteRejectReason? Check(RemoteHelloFrame hello, out RemotePublicKey? client)
+    private RemoteRejectReason? Check(RemoteHelloFrame hello, out RemotePublicKey? client, out bool linkOnly)
     {
         client = null;
+        linkOnly = false;
         if (hello.Version != RemoteProtocol.WireVersion) return RemoteRejectReason.UnsupportedVersion;
         if (hello.To != _identity.PublicKey.Value) return RemoteRejectReason.WrongHost;
         if (!RemotePublicKey.TryParse(hello.From, out client)
@@ -164,33 +185,41 @@ public sealed class RemoteHost : IAsyncDisposable
         RemoteTrust trust = _options.Trust(client);
         if (trust == RemoteTrust.Trusted && IsRevoked(client))
             return RemoteRejectReason.Untrusted;
+        linkOnly = trust == RemoteTrust.LinkOnly && _options.LinkRequestHandler is not null;
         return trust switch
         {
             RemoteTrust.Trusted => null,
+            RemoteTrust.LinkOnly when linkOnly => null,
             RemoteTrust.ApprovalRequired => RemoteRejectReason.ApprovalRequired,
             RemoteTrust.ControlOff => RemoteRejectReason.ControlOff,
             _ => RemoteRejectReason.Untrusted,
         };
     }
 
-    private bool IsTrusted(RemotePublicKey key)
-        => _options.Trust(key) == RemoteTrust.Trusted && !IsRevoked(key);
+    // A session that can only ask for the link needs no trust, and stays open when the client gets it meanwhile.
+    private bool MayConnect(RemotePublicKey key, bool linkOnly)
+    {
+        RemoteTrust trust = _options.Trust(key);
+        return (trust == RemoteTrust.Trusted && !IsRevoked(key)) || (linkOnly && trust == RemoteTrust.LinkOnly);
+    }
 
     private bool IsRevoked(RemotePublicKey key)
     {
         lock (_gate) return _revoked.Contains(key);
     }
 
-    private RemoteSession Resolve(RemotePublicKey client, RemoteResume? resume, out bool resumed)
+    private RemoteSession Resolve(RemotePublicKey client, RemoteResume? resume, bool linkOnly, string code, out bool resumed)
     {
         RemoteSession[] evicted = [];
         RemoteSession session;
         lock (_gate)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(RemoteHost));
-            // A session belongs to the key that started it; another device cannot take it over by naming its ID.
+            // A session belongs to the key that started it; another device cannot take it over by naming its ID. A
+            // client that can only ask for the link cannot go on with a session from when it was linked.
             RemoteSession? existing = resume is null ? null
-                : _sessions.Find(s => s.Id == resume.Session && s.Peer.Equals(client) && !s.IsClosed);
+                : _sessions.Find(s => s.Id == resume.Session && s.Peer.Equals(client) && !s.IsClosed
+                    && (s.IsLinkOnly || !linkOnly));
             if (existing is not null)
             {
                 resumed = true;
@@ -201,6 +230,8 @@ public sealed class RemoteHost : IAsyncDisposable
             session = new RemoteSession(RemoteSession.NewId(), client, isHost: true,
                 new RemoteSessionOptions(_options.ResumeWindow, _options.MaxUnackedMessages, _options.AckDelay))
             {
+                VerificationCode = code,
+                IsLinkOnly = linkOnly,
                 Initialize = Initialize
             };
             session.Closed += (_, _) =>
@@ -225,9 +256,16 @@ public sealed class RemoteHost : IAsyncDisposable
                 "The client and the host have no protocol version in common.",
                 RemoteJson.ToElement(new RemoteVersionRange(_options.MinProtocolVersion, _options.ProtocolVersion)));
         }
-        string[] capabilities = _options.Capabilities.Where(request.Capabilities.Contains).ToArray();
+        IEnumerable<string> supported = session.IsLinkOnly
+            ? _options.LinkCapabilities : _options.Capabilities.Concat(_options.PeerCapabilities(session.Peer));
+        string[] capabilities = supported.Where(request.Capabilities.Contains).ToArray();
         var result = new RemoteInitializeResult(version, capabilities, _options.Info);
         session.Initialized(result, request.Client);
+        if (session.IsLinkOnly)
+        {
+            session.RequestHandler = _options.LinkRequestHandler;
+            return result;
+        }
         try { _options.SessionInitialized?.Invoke(session); }
         catch (RemoteRpcException)
         {

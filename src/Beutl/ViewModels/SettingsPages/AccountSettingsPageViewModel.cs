@@ -65,6 +65,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
 
         SettingsSync = new SettingsSyncSectionViewModel(settingsSync, SignedIn).DisposeWith(_disposables);
         RemoteControl = new RemoteControlSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
+        OtherComputers = new OtherComputersSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
 
         // Switch follows only the signed-in user's profile, so a previous account's updates stop reaching the page.
         ProfileImage = _clients.AuthenticatedUser
@@ -159,6 +160,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     internal SettingsSyncSectionViewModel SettingsSync { get; }
 
     public RemoteControlSectionViewModel RemoteControl { get; }
+
+    internal OtherComputersSectionViewModel OtherComputers { get; }
 
     public ReactivePropertySlim<bool> IsLoading { get; } = new();
 
