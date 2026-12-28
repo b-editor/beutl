@@ -166,7 +166,7 @@ public class RoundedCornerBorderTests
     }
 
     [AvaloniaTest]
-    public void Library_picker_tile_keeps_its_border_visible_at_all_four_corners()
+    public void The_ring_of_a_picker_tile_is_visible_at_all_four_corners()
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
@@ -194,8 +194,8 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            AnimatedThumbnail thumb = presenter.GetVisualDescendants().OfType<AnimatedThumbnail>().First();
-            Border frame = thumb.GetVisualAncestors().OfType<Border>().First(b => b.BorderThickness.Left > 0);
+            presenter.SelectedItem = items[0];
+            Border frame = presenter.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Ring");
             frame.BorderBrush = Brushes.Lime;
             HeadlessTestHelpers.Render(2);
 

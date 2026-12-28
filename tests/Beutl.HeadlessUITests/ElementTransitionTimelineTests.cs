@@ -339,7 +339,7 @@ public class ElementTransitionTimelineTests
     }
 
     [AvaloniaTest]
-    public async Task TheTypePicker_FiltersTransitionsByCategory()
+    public async Task TheTypePicker_ListsTransitionsByCategory()
     {
         (EditViewModel editor, _, ElementViewModel incoming) = await OpenCut();
         incoming.OpenTransition(ElementEdge.Start);
@@ -352,31 +352,18 @@ public class ElementTransitionTimelineTests
             window.Show();
             HeadlessTestHelpers.Render(3);
             LibraryItemPickerFlyoutPresenter picker = await OpenTypePicker(view, window);
-            var categoryPicker = picker.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "CategoryPicker");
             var root = TestShell.Library.Items.OfType<GroupLibraryItem>().Single(group => group.Id == KnownLibraryGroupIds.ClipTransition);
             GroupLibraryItem[] groups = root.Items.OfType<GroupLibraryItem>().ToArray();
-            string[] titles = [Strings.AllEffectCategories, .. groups.Select(group => group.DisplayName)];
-            Assert.Multiple(() =>
-            {
-                Assert.That(categoryPicker.IsEffectivelyVisible, Is.True);
-                Assert.That(categoryPicker.Items, Is.EqualTo(titles));
-                Assert.That(categoryPicker.SelectedItem, Is.EqualTo(Strings.AllEffectCategories));
-            });
+            Assert.That(picker.Groups!.Select(group => group.Title), Is.EqualTo(groups.Select(group => group.DisplayName)));
+            HeadlessCapture.SaveIfRequested(view, nameof(ElementTransitionTimelineTests), "transition-picker-categories");
 
-            if (HeadlessCapture.IsRequested)
-            {
-                categoryPicker.IsDropDownOpen = true;
-                HeadlessTestHelpers.Render(3);
-                HeadlessCapture.SaveIfRequested(view, nameof(ElementTransitionTimelineTests), "transition-picker-categories");
-                categoryPicker.IsDropDownOpen = false;
-            }
-
-            var wipes = groups.Single(group => group.Id == KnownLibraryGroupIds.ClipTransitionWipes);
-            categoryPicker.SetCurrentValue(ComboBox.SelectedItemProperty, wipes.DisplayName);
-            Type[] wipeTypes = [typeof(WipeTransition), typeof(IrisTransition), typeof(SplitTransition), typeof(BlindsTransition), typeof(CheckerboardTransition)];
-            await HeadlessTestHelpers.WaitUntilAsync(() => picker.Items?.Count == wipeTypes.Length);
-            Assert.That(picker.Items!.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
-                Is.EquivalentTo(wipeTypes));
+            PickerItemGroup wipes = picker.Groups![Array.FindIndex(groups, group => group.Id == KnownLibraryGroupIds.ClipTransitionWipes)];
+            Assert.That(
+                picker.ListedItems!.Skip(wipes.Start).Take(wipes.Count).Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+                Is.EquivalentTo(new[]
+                {
+                    typeof(WipeTransition), typeof(IrisTransition), typeof(SplitTransition), typeof(BlindsTransition), typeof(CheckerboardTransition)
+                }));
         }
         finally
         {

@@ -37,6 +37,7 @@
                 <ResourceInclude Source="/Styling/PropertyEditors/PropertyEditorResources.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/PropertyFields.axaml" />
                 <ResourceInclude Source="/Styling/Popups.axaml" />
+                <ResourceInclude Source="/Styling/LibraryParts.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/StringEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/AutoCompleteStringEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/Vector2Editor.axaml" />
@@ -158,11 +159,6 @@
     <!--  Here rather than in a presenter's ControlTheme, whose styles do not reach DataTemplate content.  -->
     <Style Selector="ListBoxItem:pointerover local|MarqueeTextBlock, ListBoxItem:selected local|MarqueeTextBlock">
         <Setter Property="IsMarqueeActive" Value="True" />
-    </Style>
-
-    <!--  A tile's thumbnail plays while the pointer is over it or it is selected, for the same reason.  -->
-    <Style Selector="ListBoxItem:pointerover local|AnimatedThumbnail, ListBoxItem:selected local|AnimatedThumbnail">
-        <Setter Property="IsPlaying" Value="True" />
     </Style>
 
     <!--  A tree node that opens reveals its children as the rows below it move down to make room, and the rows below

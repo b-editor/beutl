@@ -4564,11 +4564,11 @@ when history recording is enabled.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revision {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Category</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Types</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>All categories</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>References</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Start {0}   Length {1}</value>

@@ -4563,11 +4563,11 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revisione {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Categoria</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Tipi</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tutte le categorie</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Riferimenti</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Inizio {0}   Durata {1}</value>

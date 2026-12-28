@@ -5,8 +5,6 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Beutl.Controls;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
-using FluentIcons.Avalonia.Fluent;
-using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 
@@ -135,41 +133,22 @@ internal sealed class LibrarySectionView : Panel
 
     private Control CreateHeading(LibrarySection section, string title)
     {
-        var text = new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            LineHeight = 16,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
         if (!CanJump)
         {
+            var text = new TextBlock
+            {
+                Text = title,
+                FontSize = 12,
+                LineHeight = 16,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
             var plain = new Border { Height = HeadingHeight, Child = text, Classes = { "librarySectionTitle" } };
             ToolTip.SetTip(plain, section.Description);
             return plain;
         }
 
-        var button = new Button
-        {
-            // Its text starts where the entries do.
-            Margin = new Thickness(-5, 0, 0, 0),
-            Padding = new Thickness(5, 0),
-            Height = 22,
-            CornerRadius = new CornerRadius(6),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            Classes = { "librarySectionTitle" },
-            Content = new DockPanel
-            {
-                HorizontalSpacing = 4,
-                Children =
-                {
-                    new FluentIcon { Icon = Icon.ChevronDown, FontSize = 12, [DockPanel.DockProperty] = Dock.Right },
-                    text,
-                },
-            },
-        };
+        var button = new Button { Content = title, Classes = { "librarySectionTitle" } };
         ToolTip.SetTip(button, section.Description);
         button.Click += (_, _) => JumpRequested?.Invoke(this, button);
         return new Panel { Height = HeadingHeight, Children = { button } };

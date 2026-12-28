@@ -4563,11 +4563,11 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Révision {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Catégorie</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Types</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Toutes les catégories</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Références</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Début {0}   Durée {1}</value>

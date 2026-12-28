@@ -4563,11 +4563,11 @@ khi bật ghi lịch sử.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Bản sửa đổi {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Danh mục</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Loại</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tất cả danh mục</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Tham chiếu</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Bắt đầu {0}   Độ dài {1}</value>

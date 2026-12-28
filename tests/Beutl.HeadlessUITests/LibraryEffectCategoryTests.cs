@@ -164,10 +164,9 @@ public sealed class LibraryEffectCategoryTests
         try
         {
             await picker.SearchTask;
-            Assert.That(picker.Categories, Is.EqualTo(new[] { Strings.AllEffectCategories, title, title, Strings.Others }));
-            picker.SelectedCategoryIndex.Value = 2;
-            await picker.SearchTask;
-            Assert.That(((SingleTypeLibraryItem)picker.Items.Single().UserData).ImplementationType, Is.EqualTo(typeof(Sharpen)));
+            Assert.That(picker.Items.OrderBy(item => item.Section!.Order).Select(item => (item.Section!.Title, TypeOf(item))),
+                Is.EqualTo(new[] { (title, typeof(Blur)), (title, typeof(Sharpen)), (Strings.Others, typeof(FilterEffectGroup)) }));
+            Assert.That(picker.Items.Select(item => item.Section).Distinct().Count(), Is.EqualTo(3));
         }
         finally
         {
@@ -262,14 +261,20 @@ public sealed class LibraryEffectCategoryTests
             .Where(button => button.IsEffectivelyVisible && button.Classes.Contains("librarySectionTitle"))
             .Select(HeadingText);
 
+    private static Type TypeOf(PinnableLibraryItem item) => ((SingleTypeLibraryItem)item.UserData).ImplementationType;
+
+    private static string?[] PickerHeadings(LibraryItemPickerFlyoutPresenter presenter)
+        => [.. presenter.Groups?.Select(group => group.Title) ?? []];
+
     [AvaloniaTest, SetUICulture("en-US")]
-    public async Task The_filter_effect_picker_accepts_a_category_and_search_from_the_keyboard()
+    public async Task The_filter_effect_picker_lists_the_categories_until_something_is_searched_for()
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
         var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, library,
             KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
         viewModel.InitializeReferences([new TargetObjectInfo("Existing blur", new Blur())]);
+        using var tab = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
         var host = new Button { Content = "Pick" };
         var window = new Window { Content = host, Width = 540, Height = 640 };
         try
@@ -279,31 +284,19 @@ public sealed class LibraryEffectCategoryTests
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-            var category = presenter.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "CategoryPicker");
+            // The tab has the transforms as well.
+            LibrarySection[] sections = [.. Sections(tab).Where(section => section.Items[0].Type.IsAssignableTo(typeof(FilterEffect)))];
 
-            Assert.That(category.SelectedItem, Is.EqualTo(Strings.AllEffectCategories));
-            Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
-            Assert.That(category.IsFocused, Is.True);
-            Press(Key.Enter, PhysicalKey.Enter);
-            Assert.That(category.IsDropDownOpen, Is.True);
-            Press(Key.Escape, PhysicalKey.Escape);
-            Assert.That(category.IsDropDownOpen, Is.False);
-            Assert.That(category.IsFocused, Is.True);
-            Assert.That(picked.IsCompleted, Is.False);
-            Press(Key.Down, PhysicalKey.ArrowDown);
-            await viewModel.SearchTask;
             Assert.Multiple(() =>
             {
-                Assert.That(category.SelectedItem, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
-                Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
-                    Is.EquivalentTo(new[] { typeof(Blur), typeof(Sharpen), typeof(RadialBlur), typeof(MotionBlur), typeof(Bokeh) }));
+                Assert.That(PickerHeadings(presenter), Is.EqualTo(sections.Select(section => section.Title)));
+                Assert.That(presenter.ListedItems!.Select(TypeOf),
+                    Is.EqualTo(sections.SelectMany(section => section.Items).Select(item => item.Type)));
             });
-            HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "filtered-effect-picker");
 
-            Press(Key.Tab, PhysicalKey.Tab);
-            Press(Key.F, PhysicalKey.F, RawInputModifiers.Control);
             window.KeyTextInput(nameof(RadialBlur));
             Press(Key.Down, PhysicalKey.ArrowDown);
+            Assert.That(PickerHeadings(presenter), Is.Empty);
             Press(Key.Enter, PhysicalKey.Enter);
             Assert.That(await picked.WaitAsync(TestLimits.Hang), Is.EqualTo(typeof(RadialBlur)));
         }
@@ -321,7 +314,7 @@ public sealed class LibraryEffectCategoryTests
     }
 
     [AvaloniaTest]
-    public async Task The_expanded_effect_picker_offers_other_and_returns_to_all_categories_when_collapsed()
+    public async Task The_expanded_effect_picker_lists_the_other_types_last()
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
@@ -337,31 +330,23 @@ public sealed class LibraryEffectCategoryTests
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(3);
             var presenter = (LibraryItemPickerFlyoutPresenter)flyout.Popup.Child!;
-            var picker = presenter.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "CategoryPicker");
-            Assert.That(picker.Items, Does.Not.Contain(Strings.Others));
+            string?[] categories = PickerHeadings(presenter);
+            Assert.That(categories, Does.Not.Contain(Strings.Others));
 
-            picker.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
             presenter.ShowAll = true;
             await viewModel.SearchTask.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
-            Assert.That(picker.Items.Last(), Is.EqualTo(Strings.Others));
-            Assert.That(picker.SelectedItem, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
-
-            picker.SetCurrentValue(ComboBox.SelectedIndexProperty, picker.Items.Count - 1);
-            await viewModel.SearchTask;
-            HeadlessTestHelpers.Render();
+            Assert.That(PickerHeadings(presenter), Is.EqualTo(categories.Append(Strings.Others)));
             IReadOnlySet<Type> registered = library.GetTypesFromFormat(format);
-            Type[] otherTypes = viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType).ToArray();
+            Type[] otherTypes = [.. presenter.ListedItems!.Skip(presenter.Groups![^1].Start).Select(TypeOf)];
             Assert.That(otherTypes, Does.Contain(typeof(FilterEffectGroup)));
             Assert.That(otherTypes.Any(registered.Contains), Is.False);
-            HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "expanded-effect-picker-other");
 
             presenter.ShowAll = false;
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render();
-            Assert.That(picker.Items, Does.Not.Contain(Strings.Others));
-            Assert.That(picker.SelectedItem, Is.EqualTo(Strings.AllEffectCategories));
-            Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType), Is.EquivalentTo(registered));
+            Assert.That(PickerHeadings(presenter), Is.EqualTo(categories));
+            Assert.That(viewModel.Items.Select(TypeOf), Is.EquivalentTo(registered));
         }
         finally
         {
@@ -372,7 +357,7 @@ public sealed class LibraryEffectCategoryTests
     }
 
     [AvaloniaTest]
-    public async Task The_audio_effect_picker_filters_the_audio_catalog()
+    public async Task The_audio_effect_picker_has_the_categories_of_the_audio_catalog()
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
@@ -380,12 +365,7 @@ public sealed class LibraryEffectCategoryTests
             KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect));
         await viewModel.SearchTask;
 
-        int dynamics = viewModel.Categories.ToList().IndexOf(AudioStrings.AudioEffectCategory_Dynamics);
-        Assert.That(dynamics, Is.GreaterThan(0));
-        viewModel.SelectedCategoryIndex.Value = dynamics;
-        await viewModel.SearchTask;
-
-        Assert.That(viewModel.Items.Select(item => ((SingleTypeLibraryItem)item.UserData).ImplementationType),
+        Assert.That(viewModel.Items.Where(item => item.Section!.Title == AudioStrings.AudioEffectCategory_Dynamics).Select(TypeOf),
             Is.EquivalentTo(new[] { typeof(CompressorEffect), typeof(DuckingEffect), typeof(LimiterEffect), typeof(GateEffect), typeof(FadeEffect) }));
     }
 }

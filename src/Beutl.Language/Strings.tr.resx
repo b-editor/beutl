@@ -4563,11 +4563,11 @@ indirilen medya burada görünür.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revizyon {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Kategori</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Türler</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tüm kategoriler</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Başvurular</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Başlangıç {0}   Uzunluk {1}</value>

@@ -134,6 +134,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
 | A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |
+| A popup with many things to pick one from | `SearchablePickerFlyout`, or `LibraryItemPickerHelper` for what is in the library |
 | Any other popup | `Flyout`, whose title has the theme `PopupTitle`, and the titles of its sections `PopupSectionTitle`. One with a list has `CompactFlyoutPresenterTheme` |
 | The frame of a `Popup` | `Border` with the theme `PopupBorder` |
 | A field in a popup that is made in code | `PopupFields` |
@@ -154,6 +155,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - It has the fields of the property panel, with their names in them, and not labels above plain boxes. Its title, its fields, and its buttons have the same left edge.
 - The head has the title on the left, in the normal weight. Its buttons are on the right, over the icons that end the fields. A title that comes from a menu loses the ellipsis, which stood for the popup.
 - What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
+- One with many things to pick one from, such as an effect or a font, looks like the library tab, with the same headings, tiles, and rows (`LibraryItemPickerFlyoutPresenter`). A search field that has the focus takes the place of the title. A click or Enter picks a thing and closes the popup, so it has no foot. Its size stays while one searches.
 
 ## The property panel
 

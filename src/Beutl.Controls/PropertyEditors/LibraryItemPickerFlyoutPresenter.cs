@@ -1,15 +1,23 @@
-﻿using System.Reactive.Disposables;
+﻿using System.Collections.Specialized;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Beutl.Language;
 using Beutl.Reactive;
 using Reactive.Bindings;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Controls.PropertyEditors;
+
+// What some items of a picker are listed under, from the lowest order to the highest.
+public sealed record PickerSection(int Order, string Title, string? Description = null);
 
 public class PinnableLibraryItem(string displayName, bool isPinned, object userData, string? description = null) : IEquatable<PinnableLibraryItem?>
 {
@@ -21,8 +29,14 @@ public class PinnableLibraryItem(string displayName, bool isPinned, object userD
 
     public string? Description { get; } = description;
 
-    // The moving picture a tile of the picker shows, or null for an item without one.
+    // Null while the items are listed without sections, such as what a search finds.
+    public PickerSection? Section { get; init; }
+
+    // The moving picture of the item, or null for one without.
     public IAnimatedThumbnailSource? Thumbnail { get; init; }
+
+    // Stands for an item that has no picture among others that have.
+    public Icon? Icon { get; init; }
 
     public bool Equals(PinnableLibraryItem? other)
     {
@@ -42,23 +56,33 @@ public class PinnableLibraryItem(string displayName, bool isPinned, object userD
     }
 }
 
+// Picks one of the items of the library, or of another list, by a click or by the arrow keys and Enter. It looks like the
+// library tab: a search field, tabs if objects can be referred to as well, and the items under the headings of their sections.
 public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPresenter
 {
     // How many tiles a row of the tile view holds, which the arrow keys move by.
-    public const int TileColumns = 2;
+    public const int TileColumns = 3;
 
-    private const string SearchBoxPseudoClass = ":search-box";
     private const string IsBusyPseudoClass = ":busy";
     private const string ShowReferencesPseudoClass = ":show-references";
-    private const string ShowReferencesTabPseudoClass = ":show-references-tab";
     private const string NoResultsPseudoClass = ":no-results";
     private const string CanShowTilesPseudoClass = ":can-show-tiles";
     private const string TilesPseudoClass = ":tiles";
-    private const string HasCategoriesPseudoClass = ":has-categories";
+    private const string HasSectionsPseudoClass = ":has-sections";
+    private const string GroupedPseudoClass = ":grouped";
 
-    private readonly CompositeDisposable _keyboardDisposables = [];
+    internal static readonly DirectProperty<LibraryItemPickerFlyoutPresenter, IReadOnlyList<PinnableLibraryItem>?> ListedItemsProperty =
+        AvaloniaProperty.RegisterDirect<LibraryItemPickerFlyoutPresenter, IReadOnlyList<PinnableLibraryItem>?>(
+            nameof(ListedItems), o => o.ListedItems);
+
+    internal static readonly DirectProperty<LibraryItemPickerFlyoutPresenter, IReadOnlyList<PickerItemGroup>?> GroupsProperty =
+        AvaloniaProperty.RegisterDirect<LibraryItemPickerFlyoutPresenter, IReadOnlyList<PickerItemGroup>?>(
+            nameof(Groups), o => o.Groups);
+
+    private readonly CompositeDisposable _templateDisposables = [];
     private TextBox? _searchTextBox;
-    private ComboBox? _categoryPicker;
+    private TabStrip? _tabs;
+    private Button? _tilesButton;
     private ListBox? _listBox;
     private ListBox? _tileListBox;
     private ListBox? _referenceListBox;
@@ -66,7 +90,7 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     public LibraryItemPickerFlyoutPresenter()
     {
         // The pin buttons belong to the item template, so the presenter handles their clicks.
-        AddHandler(Button.ClickEvent, OnItemButtonClick, handledEventsToo: true);
+        AddHandler(Button.ClickEvent, OnButtonClick, handledEventsToo: true);
     }
 
     public event Action<PinnableLibraryItem>? Pinned;
@@ -75,17 +99,18 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
     public event Action? AddFolderClicked;
 
+    // Raised after the item that was clicked has been selected.
+    public event Action? ItemClicked;
+
     [GeneratedStyledProperty]
     public partial PinnableLibraryItem? SelectedItem { get; set; }
 
     [GeneratedStyledProperty]
     public partial ReactiveCollection<PinnableLibraryItem>? Items { get; set; }
 
+    // Whether the items have sections while nothing is searched for.
     [GeneratedStyledProperty]
-    public partial IReadOnlyList<string>? Categories { get; set; }
-
-    [GeneratedStyledProperty]
-    public partial int SelectedCategoryIndex { get; set; }
+    public partial bool HasSections { get; set; }
 
     [GeneratedStyledProperty]
     public partial bool IsBusy { get; set; }
@@ -101,9 +126,6 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     // Whether the picker adds folders of its own, which puts the folder button in the toolbar.
     [GeneratedStyledProperty]
     public partial bool CanAddFolder { get; set; }
-
-    [GeneratedStyledProperty]
-    public partial bool ShowSearchBox { get; set; }
 
     [GeneratedStyledProperty]
     public partial string? SearchText { get; set; }
@@ -126,6 +148,10 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     [GeneratedStyledProperty]
     public partial IDataTemplate? ItemTemplate { get; set; }
 
+    // Whether the rows of the list start with the picture or the icon of the item.
+    [GeneratedStyledProperty]
+    public partial bool HasPictures { get; set; }
+
     // Whether the items have moving thumbnails, so the picker offers to show them as tiles and opens big enough
     // for tiles in either view: a picker keeps the size it opened with.
     [GeneratedStyledProperty]
@@ -135,37 +161,59 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     [GeneratedStyledProperty]
     public partial bool ShowTiles { get; set; }
 
+    // The items in the order of the lists, which have a pinned item in its section and among the pinned ones.
+    internal IReadOnlyList<PinnableLibraryItem>? ListedItems
+    {
+        get;
+        private set => SetAndRaise(ListedItemsProperty, ref field, value);
+    }
+
+    internal IReadOnlyList<PickerItemGroup>? Groups
+    {
+        get;
+        private set => SetAndRaise(GroupsProperty, ref field, value);
+    }
+
     private bool IsShowingTiles => CanShowTiles && ShowTiles && !ShowReferences;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        _keyboardDisposables.Clear();
+        _templateDisposables.Clear();
         base.OnApplyTemplate(e);
 
         _searchTextBox = e.NameScope.Find<TextBox>("SearchTextBox");
-        _categoryPicker = e.NameScope.Find<ComboBox>("CategoryPicker");
+        _tabs = e.NameScope.Find<TabStrip>("Tabs");
+        _tilesButton = e.NameScope.Find<Button>("ShowTilesButton");
         _listBox = e.NameScope.Find<ListBox>("PART_ListBox");
         _tileListBox = e.NameScope.Find<ListBox>("PART_TileListBox");
         _referenceListBox = e.NameScope.Find<ListBox>("PART_ReferenceListBox");
-        ToggleButton? addFolderButton = e.NameScope.Find<ToggleButton>("AddFolderButton");
-        addFolderButton?.AddDisposableHandler(Button.ClickEvent, OnAddFolderClick)
-            .DisposeWith(_keyboardDisposables);
+        e.NameScope.Find<Button>("AddFolderButton")?.AddDisposableHandler(Button.ClickEvent, (_, _) => AddFolderClicked?.Invoke())
+            .DisposeWith(_templateDisposables);
+        e.NameScope.Find<Button>("ClearSearchButton")?.AddDisposableHandler(Button.ClickEvent, (_, _) => ClearSearch())
+            .DisposeWith(_templateDisposables);
+        _tilesButton?.AddDisposableHandler(Button.ClickEvent, (_, _) => ShowTiles = !ShowTiles)
+            .DisposeWith(_templateDisposables);
+        UpdateTilesButton();
 
-        if (_categoryPicker is { } categoryPicker)
+        if (_tabs != null)
         {
-            categoryPicker.DropDownClosed += OnCategoryDropDownClosed;
-            Disposable.Create(() => categoryPicker.DropDownClosed -= OnCategoryDropDownClosed)
-                .DisposeWith(_keyboardDisposables);
+            _tabs.SelectedIndex = ShowReferences ? 1 : 0;
+            _tabs.GetObservable(SelectingItemsControl.SelectedIndexProperty)
+                .Skip(1)
+                .Subscribe(index => ShowReferences = index == 1)
+                .DisposeWith(_templateDisposables);
+            _tabs.AddDisposableHandler(GotFocusEvent, OnPartGotFocus)
+                .DisposeWith(_templateDisposables);
         }
 
         this.AddDisposableHandler(KeyDownEvent, OnPresenterKeyDown, RoutingStrategies.Tunnel)
-            .DisposeWith(_keyboardDisposables);
+            .DisposeWith(_templateDisposables);
 
         this.AddDisposableHandler(TextInputEvent, OnPresenterTextInput)
-            .DisposeWith(_keyboardDisposables);
+            .DisposeWith(_templateDisposables);
 
-        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown)
-            .DisposeWith(_keyboardDisposables);
+        _searchTextBox?.AddDisposableHandler(KeyDownEvent, OnSearchBoxKeyDown, RoutingStrategies.Tunnel)
+            .DisposeWith(_templateDisposables);
 
         foreach (ListBox? listBox in new[] { _listBox, _tileListBox, _referenceListBox })
         {
@@ -173,52 +221,41 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
             listBox.Focusable = true;
             listBox.AddDisposableHandler(KeyDownEvent, OnListBoxKeyDown, RoutingStrategies.Tunnel)
-                .DisposeWith(_keyboardDisposables);
+                .DisposeWith(_templateDisposables);
+            listBox.AddDisposableHandler(TappedEvent, OnListBoxTapped)
+                .DisposeWith(_templateDisposables);
+            listBox.AddDisposableHandler(GotFocusEvent, OnPartGotFocus)
+                .DisposeWith(_templateDisposables);
             listBox.GetObservable(ItemsControl.ItemCountProperty)
                 .Subscribe(_ => UpdateNoResults())
-                .DisposeWith(_keyboardDisposables);
+                .DisposeWith(_templateDisposables);
+            // Not a binding, which would go from the item in its section to the same one among the pinned items.
+            listBox.GetObservable(SelectingItemsControl.SelectedItemProperty)
+                .Skip(1)
+                .Where(_ => ReferenceEquals(listBox, GetCurrentListBox()))
+                .Subscribe(item => SelectedItem = item as PinnableLibraryItem)
+                .DisposeWith(_templateDisposables);
         }
+
+        HighlightSelectedItem();
     }
 
     private void OnPresenterKeyDown(object? sender, KeyEventArgs e)
     {
-        // Ctrl+F (Windows/Linux) または Cmd+F (macOS): 検索ボックスを表示してフォーカス
+        // Ctrl+F (Windows/Linux) または Cmd+F (macOS): 検索ボックスにフォーカス
         if (PickerListNavigation.IsSearchShortcut(e))
         {
-            ShowSearchBox = true;
-            e.Handled = true;
             _searchTextBox?.Focus();
-            return;
-        }
-
-        // Tab switches between types and references. Shift+Tab reaches the category from the type results.
-        if (ShowReferencesTab && PickerListNavigation.IsTabSwitch(e))
-        {
-            if (_categoryPicker?.IsDropDownOpen == true)
-                return;
-
-            if (e.KeyModifiers == KeyModifiers.Shift && _categoryPicker is { IsEffectivelyVisible: true } categoryPicker
-                && GetCurrentListBox()?.IsKeyboardFocusWithin == true)
-            {
-                categoryPicker.Focus();
-            }
-            else
-            {
-                if (_categoryPicker?.IsKeyboardFocusWithin != true)
-                    ShowReferences = !ShowReferences;
-
-                FocusListBox();
-            }
-
+            _searchTextBox?.SelectAll();
             e.Handled = true;
         }
-    }
-
-    private static void OnCategoryDropDownClosed(object? sender, EventArgs e)
-    {
-        // The nested popup had keyboard focus. Return it to the category field in the picker.
-        if (sender is ComboBox { IsEffectivelyVisible: true } categoryPicker)
-            categoryPicker.Focus();
+        // Tab switches between types and references.
+        else if (ShowReferencesTab && PickerListNavigation.IsTabSwitch(e))
+        {
+            ShowReferences = !ShowReferences;
+            _searchTextBox?.Focus();
+            e.Handled = true;
+        }
     }
 
     private void OnListBoxKeyDown(object? sender, KeyEventArgs e)
@@ -226,15 +263,15 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         if (sender is not ListBox listBox) return;
 
         MoveSelection(listBox, e);
-
-        FocusListBox();
+        if (e.Handled)
+            listBox.Focus();
     }
 
     // The tiles move by tile and by row, the lists by item.
     private void MoveSelection(ListBox listBox, KeyEventArgs e)
     {
         if (ReferenceEquals(listBox, _tileListBox))
-            PickerListNavigation.MoveSelectionInGrid(listBox, e, TileColumns);
+            PickerListNavigation.MoveSelectionInGrid(listBox, e, TileColumns, Groups);
         else
             PickerListNavigation.MoveSelection(listBox, e);
     }
@@ -243,8 +280,10 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
     {
         switch (e.Key)
         {
-            case Key.Up:
-            case Key.Down:
+            // Without a text to move in, every arrow key goes through the tiles.
+            case Key.Left or Key.Right when e.KeyModifiers != KeyModifiers.None || !IsShowingTiles || !string.IsNullOrEmpty(SearchText):
+                break;
+            case Key.Up or Key.Down or Key.Left or Key.Right:
                 // 検索ボックスにフォーカスを残したまま、結果の選択を移動する（タイルは行ごと）
                 if (GetCurrentListBox() is { } listBox)
                 {
@@ -253,13 +292,27 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
                 e.Handled = true;
                 break;
-            case Key.Escape:
-                // 検索ボックスを閉じて ListBox にフォーカスを戻す
-                ShowSearchBox = false;
-                FocusListBox();
+            case Key.Escape when !string.IsNullOrEmpty(SearchText):
+                ClearSearch();
                 e.Handled = true;
                 break;
         }
+    }
+
+    // A click leaves the focus in the search box, where an input method can be used.
+    private void OnPartGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod == NavigationMethod.Pointer)
+            _searchTextBox?.Focus();
+    }
+
+    private void OnListBoxTapped(object? sender, TappedEventArgs e)
+    {
+        if (PickerListNavigation.FindTappedItem(e) is not PinnableLibraryItem item) return;
+
+        SelectedItem = item;
+        e.Handled = true;
+        ItemClicked?.Invoke();
     }
 
     // リストにフォーカスがあるときに入力された文字は、検索ボックスに送って検索を始める
@@ -269,7 +322,6 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         if (_searchTextBox is null || string.IsNullOrEmpty(e.Text)) return;
         if (string.IsNullOrWhiteSpace(e.Text) && string.IsNullOrEmpty(SearchText)) return;
 
-        ShowSearchBox = true;
         string text = SearchText + e.Text;
         SearchText = text;
         _searchTextBox.Focus();
@@ -279,22 +331,22 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
 
     public override void FocusInitialElement()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (ShowSearchBox && _searchTextBox is not null)
-            {
-                _searchTextBox.Focus();
-            }
-            else
-            {
-                FocusListBox();
-            }
-        }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => _searchTextBox?.Focus(), DispatcherPriority.Input);
     }
 
-    private void FocusListBox()
+    // Enter takes the best match of a search unless another item is highlighted. Returns whether there is one to take.
+    internal bool HighlightMatch()
     {
-        PickerListNavigation.FocusList(GetCurrentListBox());
+        if (SelectedItem == null && !string.IsNullOrWhiteSpace(SearchText) && GetCurrentListBox() is { ItemCount: > 0 } listBox)
+            listBox.SelectedIndex = 0;
+
+        return SelectedItem != null;
+    }
+
+    private void ClearSearch()
+    {
+        SearchText = null;
+        _searchTextBox?.Focus();
     }
 
     private ListBox? GetCurrentListBox()
@@ -305,16 +357,29 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         return IsShowingTiles ? _tileListBox : _listBox;
     }
 
+    private void HighlightSelectedItem()
+    {
+        if (GetCurrentListBox() is { } listBox && !Equals(listBox.SelectedItem, SelectedItem))
+            listBox.SelectedItem = SelectedItem;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ShowSearchBoxProperty)
+        if (change.Property == ItemsProperty)
         {
-            PseudoClasses.Set(SearchBoxPseudoClass, ShowSearchBox);
-            if (ShowSearchBox)
-            {
-                _searchTextBox?.Focus();
-            }
+            (change.OldValue as INotifyCollectionChanged)?.CollectionChanged -= OnItemsChanged;
+            (change.NewValue as INotifyCollectionChanged)?.CollectionChanged += OnItemsChanged;
+            ListItems();
+        }
+        else if (change.Property == HasSectionsProperty)
+        {
+            PseudoClasses.Set(HasSectionsPseudoClass, HasSections);
+            ListItems();
+        }
+        else if (change.Property == SelectedItemProperty)
+        {
+            HighlightSelectedItem();
         }
         else if (change.Property == IsBusyProperty)
         {
@@ -324,36 +389,87 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
         {
             PseudoClasses.Set(ShowReferencesPseudoClass, ShowReferences);
             PseudoClasses.Set(TilesPseudoClass, IsShowingTiles);
+            _tabs?.SelectedIndex = ShowReferences ? 1 : 0;
             SelectedItem = null;
             UpdateNoResults();
         }
         else if (change.Property == CanShowTilesProperty || change.Property == ShowTilesProperty)
         {
             PseudoClasses.Set(CanShowTilesPseudoClass, CanShowTiles);
-            bool listFocused = GetCurrentListBox()?.IsKeyboardFocusWithin == true
-                               || _listBox?.IsKeyboardFocusWithin == true
-                               || _tileListBox?.IsKeyboardFocusWithin == true;
+            bool listFocused = _listBox?.IsKeyboardFocusWithin == true || _tileListBox?.IsKeyboardFocusWithin == true;
             PseudoClasses.Set(TilesPseudoClass, IsShowingTiles);
+            UpdateTilesButton();
             UpdateNoResults();
             // The other view shows the same selection; the keys move it there now.
-            if (listFocused)
-                FocusListBox();
+            HighlightSelectedItem();
+            if (GetCurrentListBox() is { } shown)
+            {
+                if (listFocused)
+                    shown.Focus();
 
-            if (GetCurrentListBox() is { SelectedItem: { } selected } shown)
-                shown.ScrollIntoView(selected);
-        }
-        else if (change.Property == ShowReferencesTabProperty)
-        {
-            PseudoClasses.Set(ShowReferencesTabPseudoClass, ShowReferencesTab);
-        }
-        else if (change.Property == CategoriesProperty)
-        {
-            PseudoClasses.Set(HasCategoriesPseudoClass, Categories is { Count: > 1 });
+                if (shown.SelectedIndex >= 0)
+                    shown.ScrollIntoView(shown.SelectedIndex);
+            }
         }
         else if (change.Property == SearchTextProperty || change.Property == NoResultsTextProperty)
         {
             UpdateNoResults();
         }
+    }
+
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (HasSections)
+            ListItems();
+    }
+
+    private void ListItems()
+    {
+        if (!HasSections)
+        {
+            ListedItems = Items;
+            return;
+        }
+
+        PinnableLibraryItem[] items = [.. Items ?? []];
+        if (!items.Any(item => item.Section != null))
+        {
+            Groups = null;
+            PseudoClasses.Set(GroupedPseudoClass, false);
+            ListedItems = items;
+            return;
+        }
+
+        var listed = new List<PinnableLibraryItem>();
+        var groups = new List<PickerItemGroup>();
+        Add(null, Strings.NewToolTab_Pinned, items.Where(item => item.IsPinned));
+        foreach (IGrouping<PickerSection, PinnableLibraryItem> section in items.Where(item => item.Section != null)
+                     .GroupBy(item => item.Section!)
+                     .OrderBy(section => section.Key.Order))
+        {
+            Add(section.Key, section.Key.Title, section);
+        }
+
+        Groups = groups;
+        PseudoClasses.Set(GroupedPseudoClass, true);
+        ListedItems = listed;
+
+        void Add(PickerSection? section, string title, IEnumerable<PinnableLibraryItem> sectionItems)
+        {
+            int start = listed.Count;
+            listed.AddRange(sectionItems);
+            if (listed.Count > start)
+                groups.Add(new PickerItemGroup(section, title, start, listed.Count - start));
+        }
+    }
+
+    private void UpdateTilesButton()
+    {
+        if (_tilesButton == null) return;
+
+        string name = ShowTiles ? Strings.Library_ThumbnailView : Strings.ListView;
+        ToolTip.SetTip(_tilesButton, name);
+        AutomationProperties.SetName(_tilesButton, name);
     }
 
     private void UpdateNoResults()
@@ -364,31 +480,19 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
             && GetCurrentListBox() is { ItemCount: 0 });
     }
 
-    private void OnItemButtonClick(object? sender, RoutedEventArgs e)
+    private void OnButtonClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is ToggleButton { Name: "ToggleButton", DataContext: PinnableLibraryItem item } pinButton)
-        {
-            UpdatePinState(item, pinButton.IsChecked == true);
-        }
-    }
+        // Not when it gets the focus, since a button that loses it is no longer pressed.
+        if (e.Source is Button { IsPointerOver: true })
+            _searchTextBox?.Focus();
 
-    private void OnAddFolderClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ToggleButton button)
-            button.IsChecked = false;
+        if (e.Source is not Button { Name: "PART_PinButton", DataContext: PinnableLibraryItem item }) return;
 
-        AddFolderClicked?.Invoke();
-    }
-
-    private void UpdatePinState(PinnableLibraryItem item, bool isPinned)
-    {
-        if (isPinned)
-        {
-            Pinned?.Invoke(item);
-        }
+        if (GetCurrentListBox()?.ItemsPanelRoot is PickerItemsPanel panel)
+            panel.KeepInPlace(TogglePin);
         else
-        {
-            Unpinned?.Invoke(item);
-        }
+            TogglePin();
+
+        void TogglePin() => (item.IsPinned ? Unpinned : Pinned)?.Invoke(item);
     }
 }

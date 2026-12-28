@@ -5,6 +5,7 @@ using System.Text.Json;
 using Beutl.Configuration;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -17,7 +18,11 @@ public sealed record SearchablePickerEntry<TSearchKey>(
     TSearchKey SearchKey,
     string? Description = null)
 {
+    public PickerSection? Section { get; init; }
+
     public IAnimatedThumbnailSource? Thumbnail { get; init; }
+
+    public Icon? Icon { get; init; }
 }
 
 // What SearchablePickerFlyout shows and edits.
@@ -36,7 +41,8 @@ public interface ISearchablePickerViewModel
     void Unpin(PinnableLibraryItem item);
 }
 
-// A list of entries with the pinned ones first, which a search narrows to its matches, best first. The pins are kept
+// A list of entries with the pinned ones first, which a search narrows to its matches, best first. Entries with sections stay
+// in their order, since the pinned ones are also listed in a section of their own. The pins are kept
 // in Preferences under pinnedItemsKey, unless a picker keeps them elsewhere, so they last until the next start.
 public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerViewModel
 {
@@ -164,9 +170,10 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
         PinnableLibraryItem[] items;
         if (search == null)
         {
+            bool hasSections = _entries.Any(e => e.Section != null);
             items = _entries
-                .Select(CreateItem)
-                .OrderByDescending(t => t.IsPinned)
+                .Select(e => CreateItem(e, e.Section))
+                .OrderByDescending(t => t.IsPinned && !hasSections)
                 .ToArray();
         }
         else
@@ -174,7 +181,7 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
             var matches = _entries
                 .Select(e => (Entry: e, Score: search(e.SearchKey)))
                 .Where(t => t.Score.HasValue)
-                .Select(t => (Item: CreateItem(t.Entry), Score: t.Score!.Value));
+                .Select(t => (Item: CreateItem(t.Entry, null), Score: t.Score!.Value));
             var orderedMatches = PinnedItemsFirst
                 ? matches.OrderByDescending(t => t.Item.IsPinned).ThenByDescending(t => t.Score)
                 : matches.OrderByDescending(t => t.Score).ThenByDescending(t => t.Item.IsPinned);
@@ -197,12 +204,14 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
             : items.FirstOrDefault(i => Equals(i.UserData, highlighted));
     }
 
-    private PinnableLibraryItem CreateItem(SearchablePickerEntry<TSearchKey> entry)
+    private PinnableLibraryItem CreateItem(SearchablePickerEntry<TSearchKey> entry, PickerSection? section)
     {
         bool isPinned = entry.PinName != null && IsPinned(entry.PinName);
         return new PinnableLibraryItem(entry.DisplayName, isPinned, entry.Value, entry.Description)
         {
+            Section = section,
             Thumbnail = entry.Thumbnail,
+            Icon = entry.Icon,
         };
     }
 

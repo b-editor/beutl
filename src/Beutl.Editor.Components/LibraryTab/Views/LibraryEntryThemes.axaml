@@ -4,43 +4,6 @@
                     xmlns:local="using:Beutl.Editor.Components.LibraryTab.Views"
                     xmlns:viewModel="using:Beutl.Editor.Components.LibraryTab.ViewModels"
                     x:CompileBindings="True">
-    <!--  The buttons on a picture, which has any color, bring a ground of their own.  -->
-    <ControlTheme x:Key="LibraryPictureButtonTheme"
-                  BasedOn="{StaticResource TransparentButton}"
-                  TargetType="Button">
-        <Setter Property="Width" Value="24" />
-        <Setter Property="Height" Value="24" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
-        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-        <Style Selector="^:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-        </Style>
-        <Style Selector="^:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
-        </Style>
-    </ControlTheme>
-
-    <ControlTheme x:Key="LibraryRowButtonTheme"
-                  BasedOn="{StaticResource TransparentButton}"
-                  TargetType="Button">
-        <Setter Property="Width" Value="22" />
-        <Setter Property="Height" Value="22" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
-        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
-        <Style Selector="^:disabled /template/ ContentPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
-        </Style>
-    </ControlTheme>
-
     <!--  A picture with the name below it.  -->
     <ControlTheme x:Key="LibraryTileTheme"
                   x:DataType="viewModel:LibraryEntryViewModel"

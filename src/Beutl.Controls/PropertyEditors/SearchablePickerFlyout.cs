@@ -7,8 +7,8 @@ using Avalonia.Styling;
 
 namespace Beutl.Controls.PropertyEditors;
 
-// Picks an item of an ISearchablePickerViewModel. Enter or the OK button confirms the highlighted item, and Escape
-// cancels even from the search box.
+// Picks an item of an ISearchablePickerViewModel. A click on an item or Enter confirms it, and Escape cancels even while
+// something is searched for.
 public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
     : ConfirmablePickerFlyout<SearchablePickerFlyout, LibraryItemPickerFlyoutPresenter>
 {
@@ -23,10 +23,8 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
 
     protected override LibraryItemPickerFlyoutPresenter CreatePickerPresenter()
     {
-        // These items are found by name far more often than by scrolling, so the search box starts open.
         var pfp = new LibraryItemPickerFlyoutPresenter
         {
-            ShowSearchBox = true,
             NoResultsText = NoResultsText,
             // Every item is listed, so ShowAll would have nothing to add.
             CanShowAll = false
@@ -35,18 +33,10 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
         PreparePresenter?.Invoke(pfp);
 
         Connect(pfp, viewModel);
-        // Hiding the search box drops its query, so the list never stays filtered by text nobody can see.
-        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.ShowSearchBoxProperty)
-            .Subscribe(v =>
-            {
-                if (!v)
-                {
-                    pfp.SearchText = null;
-                }
-            });
+        pfp.ItemClicked += ConfirmSelection;
         pfp.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            // Escape cancels the picker even from the search box, which would otherwise only close the box.
+            // The search box would otherwise only clear the search.
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
@@ -58,6 +48,8 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
     }
 
     protected override void FlushPendingSearch() => viewModel.FlushSearch();
+
+    protected override bool ShouldShowConfirmationButtons() => false;
 
     // Ties a presenter to a picker's view model: the pins, the items, the selection both ways and the search text.
     internal static void Connect(LibraryItemPickerFlyoutPresenter pfp, ISearchablePickerViewModel viewModel)

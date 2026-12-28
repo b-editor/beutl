@@ -47,11 +47,7 @@
             <Setter Property="Theme" Value="{StaticResource LibraryRowTheme}" />
         </Style>
         <Style Selector="Button.librarySectionTitle">
-            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-        <Style Selector="Button.librarySectionTitle:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Theme" Value="{StaticResource LibrarySectionButtonTheme}" />
         </Style>
     </UserControl.Styles>
     <DockPanel>
