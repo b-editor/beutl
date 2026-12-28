@@ -174,6 +174,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
 - The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
+- The values beside a graph follow the same rules (`ValueRulerTicks`): round at every zoom, with ticks that divide them into round steps, in the text and the tick color of the times. A line across the graph is where a tick is.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
 
 ## The library
