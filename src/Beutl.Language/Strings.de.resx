@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Abprallen</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Schleife…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Schleife von {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Schleife: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Vor und nach den Keyframes bleibt der Wert stehen.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Zyklus</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Wiederholt die Keyframes in derselben Richtung.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Pingpong</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Spielt die Keyframes abwechselnd rückwärts und vorwärts ab.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Versatz</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Wiederholt die Keyframes und addiert die Änderung jedes Durchlaufs.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Läuft mit der Geschwindigkeit weiter, die der Wert am äußersten Keyframe hat. Kommt er dort zur Ruhe, bleibt er stehen.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Werte dieser Art lassen sich nicht addieren.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Benötigt Keyframes zu mindestens zwei Zeitpunkten.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Bereich</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Davor</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Vor dem ersten Keyframe</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Danach</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Nach dem letzten Keyframe</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Beides</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Durch Schleife ersetzen</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Gemischt</value>
   </data>

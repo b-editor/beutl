@@ -476,6 +476,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>Ziarno losowości</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>Znaki: {0}</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>Słowa: {0}</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>Wiersze: {0}</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>Części: {0}</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>Ostatni zaczyna po {0} s</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>Przeciągnij, aby zmienić opóźnienie</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>Do przodu</value>
   </data>

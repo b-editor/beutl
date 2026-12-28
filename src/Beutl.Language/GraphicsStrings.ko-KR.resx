@@ -476,6 +476,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>난수 시드</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>{0}자</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>{0}단어</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>{0}줄</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>파트 {0}개</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>마지막은 {0}초 뒤에 시작</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>드래그하여 지연을 변경</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>앞에서부터</value>
   </data>

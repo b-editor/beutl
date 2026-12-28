@@ -263,6 +263,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>Вход стал недействительным. Войдите снова.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Вход выполнен</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Вход отменён</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Не удалось войти</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Закройте эту вкладку и вернитесь в Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Вернитесь в Beutl и войдите ещё раз.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Файл не выбран</value>
   </data>

@@ -477,6 +477,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>Random seed</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>{0} characters</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>{0} words</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>{0} lines</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>{0} parts</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>The last one starts after {0} s</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>Drag to change the delay</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>Forward</value>
   </data>

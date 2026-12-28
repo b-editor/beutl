@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Graphics.Rendering;
 using Beutl.Language;
 
 namespace Beutl.Graphics.Effects;
@@ -9,6 +10,8 @@ namespace Beutl.Graphics.Effects;
 [SuppressResourceClassGeneration]
 public partial class DelayAnimationEffect : FilterEffect
 {
+    private DelayAnimationParts? _shownParts;
+
     public DelayAnimationEffect()
     {
         ScanProperties<DelayAnimationEffect>();
@@ -35,6 +38,12 @@ public partial class DelayAnimationEffect : FilterEffect
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Effect), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<FilterEffect?> Effect { get; } = Property.CreateExpression<FilterEffect?>();
 
+    // The parts as a preview drew them last, for the chart of the editor, or null while none has.
+    internal DelayAnimationParts? ShownParts => Volatile.Read(ref _shownParts);
+
+    // Raised on the thread that draws.
+    internal event EventHandler? ShownPartsChanged;
+
     // Delay Animation records its effect again for each part when it draws.
     internal override IEnumerable<FilterEffect> GetNestedEffects() => Effect.Value is { } effect ? [effect] : [];
 
@@ -45,7 +54,7 @@ public partial class DelayAnimationEffect : FilterEffect
     /// Applies the child effect to each target at its delayed time, keeping one child resource per target.
     /// </summary>
     private static void ApplyDelayed(
-        (float delay, DelayAnimationMode delayMode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed, MediaTime globalTime,
+        (DelayAnimationEffect owner, float delay, DelayAnimationMode delayMode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed, MediaTime globalTime,
             FilterEffect childEffect, List<FilterEffect.Resource> cache,
             bool disableResourceShare, CompositionConditions conditions) data,
         CustomFilterEffectContext effectContext)
@@ -55,6 +64,10 @@ public partial class DelayAnimationEffect : FilterEffect
         float lastRank = DelayAnimationOrdering.ComputeTargetRanks(data.order, data.randomSeed, effectContext.Targets, ranks, data.unit);
         if (data.delayMode == DelayAnimationMode.Total)
             NormalizeTotalRanks(data.order, effectContext.Targets, ranks, lastRank);
+        if (effectContext.Intent == RenderIntent.Preview)
+        {
+            data.owner.ShowParts(data.delayMode, data.unit, data.order, data.randomSeed, effectContext.Targets, ranks);
+        }
 
         for (int i = data.cache.Count; i < targetCount; i++)
         {
@@ -105,6 +118,15 @@ public partial class DelayAnimationEffect : FilterEffect
             effectContext.Targets.ReplaceAt(i, singleTargets);
             i += replacementCount - 1;
         }
+    }
+
+    private void ShowParts(DelayAnimationMode mode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed,
+        EffectTargets targets, ReadOnlySpan<float> ranks)
+    {
+        if (ShownParts?.AreFrom(mode, unit, order, randomSeed, targets, ranks) == true) return;
+
+        Volatile.Write(ref _shownParts, DelayAnimationParts.Create(mode, unit, order, randomSeed, targets, ranks));
+        ShownPartsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static void NormalizeTotalRanks(DelayAnimationOrder order, EffectTargets targets, Span<float> ranks, float last)
@@ -251,7 +273,7 @@ public partial class DelayAnimationEffect : FilterEffect
             FilterEffect childEffect = Effect.RequireOriginal();
 
             context.CustomEffect(
-                (delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: GlobalTime,
+                (owner: (DelayAnimationEffect)RequireOriginal(), delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: GlobalTime,
                  childEffect, cache: DelayedResources,
                  disableResourceShare: DisableResourceShare,
                  conditions: _conditions),

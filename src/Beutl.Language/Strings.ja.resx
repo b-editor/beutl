@@ -657,6 +657,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>バウンス</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>ループ…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0}のループ</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>ループ: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>キーフレームの前後では値が止まります。</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>繰り返し</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>キーフレームの動きを同じ向きに繰り返します。</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>往復</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>行きと帰りを交互に繰り返します。</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>累積</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>変化した分を足しながら繰り返します。</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>速度維持</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>端のキーフレームでの速度のまま動き続けます。そこで止まる動きは、止まったままです。</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>この種類の値は足し合わせられません。</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>2つ以上の時刻にキーフレームが必要です。</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>範囲</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>前</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>最初のキーフレームより前</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>後</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>最後のキーフレームより後</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>両方</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>ループに置き換え</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混在</value>
   </data>

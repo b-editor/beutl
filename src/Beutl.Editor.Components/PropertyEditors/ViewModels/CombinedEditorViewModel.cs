@@ -159,6 +159,10 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         return failure == null;
     }
 
+    // The row's expression is over the keyframes of all of its properties already.
+    internal override bool SetOwnExpression(string expressionString, [NotNullWhen(false)] out string? error)
+        => SetExpression(expressionString, out error);
+
     public override void RemoveExpression()
     {
         if (Mirrors((editor, _) => editor.RemoveExpression())) return;

@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Reactive.Linq;
+using System.Reflection;
 using Avalonia.Headless.NUnit;
 using Beutl.Api;
 using Beutl.Api.Clients;
@@ -46,6 +47,25 @@ public sealed class AccountSettingsPageViewModelTests
         {
             Assert.That(renamed, Is.EqualTo("Alice"));
             Assert.That(viewModel.DisplayName.Value, Is.EqualTo("user-b"));
+        }
+    }
+
+    // Declining in the browser reaches the page as a cancellation too.
+    [AvaloniaTest]
+    public async Task SignIn_CanceledAfterAnEarlierError_ShowsNoError()
+    {
+        await using var api = new ApiScope(signIn: false);
+        using var viewModel = new AccountSettingsPageViewModel(TestShell.Notifications, api.Clients);
+        viewModel.Error.Value = "An earlier error";
+        // Right at the start, before the browser opens.
+        using IDisposable cancel = viewModel.SigningIn.Where(x => x).Subscribe(_ => viewModel.Cancel.Execute());
+
+        await viewModel.SignIn.ExecuteAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(viewModel.Error.Value, Is.Empty);
+            Assert.That(viewModel.SigningIn.Value, Is.False);
         }
     }
 

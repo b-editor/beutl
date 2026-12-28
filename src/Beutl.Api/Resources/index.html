@@ -1,70 +1,107 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- LoopbackAuthorizationListener fills in the names in braces. Refer to no other files: the address of this page holds the authorization code. -->
+<html lang="{{Language}}">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Continue - Beutl</title>
-    <!-- UIkit CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.15.8/dist/css/uikit.min.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap"
-        rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100;300;400;500;700&display=swap"
-        rel="stylesheet">
-
-    <!-- UIkit JS -->
-    <script src="https://cdn.jsdelivr.net/npm/uikit@3.15.8/dist/js/uikit.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/uikit@3.15.8/dist/js/uikit-icons.min.js"></script>
-</head>
-
-<body>
+    <meta name="color-scheme" content="dark" />
+    <title>{{Title}} - Beutl</title>
+    <link rel="icon" href="{{Logo}}" />
     <style>
-        html {
-            font-size: 14px;
-        }
-
-        @media (min-width: 768px) {
-            html {
-                font-size: 16px;
-            }
-        }
-
-        html {
-            position: relative;
-            min-height: 100%;
-        }
-
         body {
-            margin-bottom: 60px;
+            box-sizing: border-box;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            background: #0a0a0b;
+            color: #eaebed;
+            font: 14px/1.5 system-ui, sans-serif;
+            text-align: center;
+            overflow-wrap: anywhere;
+            word-break: auto-phrase;
         }
 
-        * {
-            font-family: 'Roboto', 'Noto Sans JP', sans-serif !important;
+        .logo {
+            position: relative;
+            width: 72px;
+            height: 72px;
+            margin-bottom: 20px;
         }
 
-        h1,
-        h2,
-        h3,
-        h4,
-        h5,
-        h6 {
-            font-weight: bold;
+        .logo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .badge {
+            position: absolute;
+            right: -9px;
+            bottom: -9px;
+            width: 22px;
+            height: 22px;
+            border: 4px solid #0a0a0b;
+            border-radius: 50%;
+            fill: none;
+            stroke: #0e0e0f;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .badge path {
+            display: none;
+        }
+
+        .signed-in .badge {
+            background: #3fb76b;
+        }
+
+        .canceled .badge {
+            background: #9fa0a4;
+        }
+
+        .failed .badge {
+            background: #f0555c;
+        }
+
+        .signed-in .check,
+        .canceled .minus,
+        .failed .exclamation {
+            display: inline;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 28px;
+            text-wrap: balance;
+        }
+
+        p {
+            margin: 6px 0 0;
+            color: #9fa0a4;
+            text-wrap: balance;
         }
     </style>
-    <div class="uk-container">
-        <main role="main" class="uk-padding-small">
-            <div class="uk-card uk-card-default uk-card-body uk-width-2-3@m uk-margin-auto">
-                <h3 class="uk-card-title">Sign-in has been completed.</h3>
-                <p>
-                    Close this tab and continue with the application.
-                </p>
-            </div>
-        </main>
-    </div>
+</head>
 
+<body class="{{Result}}">
+    <div class="logo">
+        <img src="{{Logo}}" alt="" />
+        <svg class="badge" viewBox="0 0 20 20" aria-hidden="true">
+            <path class="check" d="M5.5 10.4l3 3 6-6.6" />
+            <path class="minus" d="M6 10h8" />
+            <path class="exclamation" d="M10 5.5v5.2M10 13.9v.1" />
+        </svg>
+    </div>
+    <h1>{{Title}}</h1>
+    <p>{{Message}}</p>
 </body>
 
 </html>

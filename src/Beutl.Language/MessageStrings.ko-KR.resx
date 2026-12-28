@@ -263,6 +263,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>로그인이 유효하지 않게 되었습니다. 다시 로그인하세요.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>로그인했습니다</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>로그인을 취소했습니다</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>로그인하지 못했습니다</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>이 탭을 닫고 Beutl로 돌아가세요.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Beutl로 돌아가 다시 로그인하세요.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>파일이 선택되지 않았습니다</value>
   </data>

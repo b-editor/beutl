@@ -54,6 +54,7 @@
                        Easing="{Binding Model.Easing.Value}"
                        EndX="{Binding Right.Value}"
                        EndY="{Binding EndY.Value}"
+                       IsVisible="{Binding ShowsLine.Value}"
                        StartX="{Binding Left.Value}"
                        StartY="{Binding StartY.Value}"
                        Stroke="{Binding Stroke.Value}"
