@@ -72,6 +72,7 @@ public partial class PlayerView : UserControl
         };
         SetupFrameOnlyInput();
         SetupMarkerPins();
+        SetupMotionPath();
         SetupSelectionBar();
         SetupTextEditing();
         framePanel.PointerPressed += OnFramePointerPressed;
@@ -411,6 +412,7 @@ public partial class PlayerView : UserControl
             SubscribeTransformOverlay(vm);
             SubscribeSelectionBar(vm);
             SubscribeGradient(vm);
+            SubscribeMotionPath(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
@@ -437,6 +439,7 @@ public partial class PlayerView : UserControl
                 markerOverlay.Zoom = matrix.M11;
                 noteOverlay.Zoom = matrix.M11;
                 gradientOverlay.Zoom = matrix.M11;
+                motionPathOverlay.Zoom = matrix.M11;
                 textEditOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();

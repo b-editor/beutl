@@ -1,0 +1,200 @@
+﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Editor.Services;
+
+// A change of one point of the path, by a drag or a command. The caller puts it in the history.
+internal sealed class MotionPathEdit
+{
+    // How far apart, in pixels of the frame, two points are that are one to the eye.
+    private const float SamePlace = 0.5f;
+
+    private readonly MotionPath _path;
+    private readonly MotionPathKey _pressed;
+    private readonly MotionPathKey[] _together;
+    private readonly AxisEdit _x;
+    private readonly AxisEdit _y;
+
+    public MotionPathEdit(MotionPath path, MotionPathKey pressed, Scene? scene, ILogger logger)
+    {
+        _path = path;
+        _pressed = pressed;
+        _together = FindTogether(path, pressed);
+        _x = new AxisEdit(path, path.X, path.Y, key => key.X, key => key.Y, key => key.Translation.X, scene, logger);
+        _y = new AxisEdit(path, path.Y, path.X, key => key.Y, key => key.X, key => key.Translation.Y, scene, logger);
+    }
+
+    // Moves the point by what is a distance in the frame. One with a keyframe of X or Y alone stays on the line of that one until it is
+    // reach away from it, where the other gets a keyframe too. Where the object rests, the points of the start and of the end are in the
+    // same place, and move together so that it goes on to rest there, unless only the pressed one is to move.
+    public void Move(Vector byFrame, float reach, bool onlyPressed)
+    {
+        Vector by = Convert(_pressed, byFrame);
+        if (!float.IsFinite(by.X) || !float.IsFinite(by.Y)) return;
+
+        bool movesX = _path.X.CanEdit && (_pressed.X is not null || Measure(new Vector(by.X, 0)) > reach);
+        bool movesY = _path.Y.CanEdit && (_pressed.Y is not null || Measure(new Vector(0, by.Y)) > reach);
+        MotionPathKey[] moved = onlyPressed ? [_pressed] : _together;
+        Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, key => ReferenceEquals(key, _pressed) ? by : Convert(key, byFrame));
+        _x.Apply(movesX ? steps.ToDictionary(step => step.Key, step => step.Value.X) : []);
+        _y.Apply(movesY ? steps.ToDictionary(step => step.Key, step => step.Value.Y) : []);
+
+        float Measure(Vector translation)
+        {
+            Point there = _pressed.Map(_pressed.Translation + translation);
+            return MathF.Sqrt(MathF.Pow(there.X - _pressed.Position.X, 2) + MathF.Pow(there.Y - _pressed.Position.Y, 2));
+        }
+    }
+
+    // Gives the point a keyframe of the one of X and Y that has none there. The object goes on to move as it does.
+    public void AddMissing()
+    {
+        if (_pressed.X is null && _path.X.CanEdit) _x.Apply(new() { [_pressed] = 0 });
+        if (_pressed.Y is null && _path.Y.CanEdit) _y.Apply(new() { [_pressed] = 0 });
+    }
+
+    public void SetEasing(Func<Easing> create)
+    {
+        if (_path.X.CanEdit) _pressed.X?.Easing.Value = create();
+        if (_path.Y.CanEdit) _pressed.Y?.Easing.Value = create();
+    }
+
+    public void Remove()
+    {
+        _x.Remove(_pressed);
+        _y.Remove(_pressed);
+    }
+
+    private static Vector Convert(MotionPathKey key, Vector byFrame)
+    {
+        if (!key.ToFrame.TryInvert(out Matrix fromFrame)) return new Vector(float.NaN, float.NaN);
+
+        Point translated = fromFrame.Transform(key.Position + byFrame);
+        return new Vector(translated.X - key.Origin.X, translated.Y - key.Origin.Y) - key.Translation;
+    }
+
+    private static MotionPathKey[] FindTogether(MotionPath path, MotionPathKey pressed)
+    {
+        MotionPathKey[] keys = [.. path.AllKeys];
+        int first = Array.IndexOf(keys, pressed);
+        int last = first;
+        while (first > 0 && IsSame(keys[first - 1])) first--;
+        while (last < keys.Length - 1 && IsSame(keys[last + 1])) last++;
+        return keys[first..(last + 1)];
+
+        bool IsSame(MotionPathKey key)
+            => Math.Abs(key.Position.X - pressed.Position.X) < SamePlace && Math.Abs(key.Position.Y - pressed.Position.Y) < SamePlace
+                && Math.Abs(key.Translation.X - pressed.Translation.X) < SamePlace && Math.Abs(key.Translation.Y - pressed.Translation.Y) < SamePlace;
+    }
+
+    // Writes one of X and Y. What an earlier step of the drag added is taken back when it is not needed any more.
+    private sealed class AxisEdit(
+        MotionPath path, MotionPathAxis axis, MotionPathAxis other, Func<MotionPathKey, KeyFrame<float>?> read,
+        Func<MotionPathKey, KeyFrame<float>?> readOther, Func<MotionPathKey, float> start, Scene? scene, ILogger logger)
+    {
+        private readonly Dictionary<MotionPathKey, KeyFrame<float>> _added = [];
+        private readonly HashSet<MotionPathKey> _written = [];
+        private AddedKeyFrames? _inserted;
+        private bool _createdAnimation;
+
+        public void Apply(Dictionary<MotionPathKey, float> steps)
+        {
+            MotionPathKey[] missing = [.. steps.Keys.Where(key => read(key) is null)];
+            if (!_added.Keys.ToHashSet().SetEquals(missing))
+            {
+                TakeBack();
+                if (missing.Length > 0) Add(missing);
+            }
+
+            foreach (MotionPathKey key in _written.Where(key => !steps.ContainsKey(key)).ToArray())
+            {
+                read(key)!.Value.Value = start(key);
+                _written.Remove(key);
+            }
+
+            foreach ((MotionPathKey key, float step) in steps)
+            {
+                if ((read(key) ?? _added.GetValueOrDefault(key)) is not { } keyFrame) continue;
+
+                // Without what the calculation leaves behind the comma.
+                keyFrame.Value.Value = step == 0 ? start(key) : MathF.Round(start(key) + step, 3) + 0f;
+                if (read(key) is not null) _written.Add(key);
+            }
+        }
+
+        public void Remove(MotionPathKey key)
+        {
+            if (axis is not { CanEdit: true, Animation: { } animation } || read(key) is not { } keyFrame) return;
+
+            if (animation.KeyFrames.Count > 1)
+            {
+                AnimationOperations.RemoveKeyFrame(animation, keyFrame, logger);
+                return;
+            }
+
+            // Without a keyframe nothing moves, so the property has the value that the last one had.
+            axis.Edited!.Value = keyFrame.Value.Value;
+            axis.Edited.SetKeyFrameAnimation(null);
+        }
+
+        private void Add(MotionPathKey[] missing)
+        {
+            if (axis.Animation is not { } animation)
+            {
+                CreateAnimation(missing);
+                return;
+            }
+
+            _inserted = new AddedKeyFrames();
+            // Beyond its keyframes the value rests. The points there keep their place, as the new one moves alone.
+            (MediaTime first, MediaTime last) = (animation.ToScene(animation.KeyFrames[0].KeyTime.Value), animation.ToScene(animation.KeyFrames[^1].KeyTime.Value));
+            IEnumerable<MotionPathKey> resting = path.AllKeys.Where(key => read(key) is null
+                && ((key.Time > last && missing.Any(item => item.Time > last)) || (key.Time < first && missing.Any(item => item.Time < first))));
+            foreach (MotionPathKey key in resting.Union(missing))
+            {
+                bool isBeyond = key.Time < first || key.Time > last;
+                if (_inserted.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
+
+                if (isBeyond && readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                if (missing.Contains(key)) _added.Add(key, keyFrame);
+            }
+        }
+
+        // The property had one value. All of the points get a keyframe with it, so that only the new one changes its place.
+        private void CreateAnimation(MotionPathKey[] missing)
+        {
+            var animation = new KeyFrameAnimation<float> { UseGlobalClock = { Value = other.Animation?.UseGlobalClock.Value == true } };
+            axis.Edited!.SetKeyFrameAnimation(animation);
+            _createdAnimation = true;
+            foreach (MotionPathKey key in path.AllKeys)
+            {
+                var keyFrame = new KeyFrame<float>
+                {
+                    KeyTime = { Value = animation.ToLocal(key.Time) },
+                    Value = { Value = axis.Edited.Value },
+                };
+                if (readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                animation.KeyFrames.Add(keyFrame, out _);
+                if (missing.Contains(key)) _added.Add(key, keyFrame);
+            }
+        }
+
+        private void TakeBack()
+        {
+            if (_createdAnimation)
+            {
+                axis.Edited!.SetKeyFrameAnimation(null);
+                _createdAnimation = false;
+            }
+
+            foreach ((MotionPathKey key, KeyFrame<float> keyFrame) in _added) keyFrame.Value.Value = start(key);
+            _inserted?.RemoveUnchanged();
+            _inserted = null;
+            _added.Clear();
+        }
+    }
+}

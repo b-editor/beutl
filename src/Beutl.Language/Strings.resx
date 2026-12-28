@@ -2114,6 +2114,21 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>Show Action Bar</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Motion Path</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Shows the path of a selected element whose position has key frames.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Go to This Time</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Add a Key Frame to {0} Too</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Key frame of {0} only</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>Templates</value>
   </data>

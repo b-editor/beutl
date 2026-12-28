@@ -42,6 +42,7 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
             config.SetPreviewSourceModeFromIndex,
             _disposables);
         ShowsPreviewBar = SettingBinding.Bind(config.ShowPreviewBar, _disposables);
+        ShowsMotionPath = SettingBinding.Bind(config.ShowMotionPath, _disposables);
         PreviewGuides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
     }
 
@@ -58,6 +59,8 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> PreviewSourceMode { get; }
 
     public ReactiveProperty<bool> ShowsPreviewBar { get; }
+
+    public ReactiveProperty<bool> ShowsMotionPath { get; }
 
     public PreviewGuideSettingsViewModel PreviewGuides { get; }
 

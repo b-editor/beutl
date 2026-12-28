@@ -2113,6 +2113,21 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>Eylem çubuğunu göster</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Hareket yolu</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Konumunda anahtar kareler olan seçili öğenin yolunu gösterir.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Bu zamana git</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>{0} için de anahtar kare ekle</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Yalnızca {0} için anahtar kare</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>Şablonlar</value>
   </data>

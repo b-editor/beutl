@@ -23,6 +23,9 @@ public partial class PlayerView
     // The point of the frame under the last right press, which the menu that press opens takes.
     private BtlPoint? _rightPressFramePoint;
 
+    // The same point of the preview image, which can be beside the frame.
+    private AvaPoint? _rightPressImagePoint;
+
     // The point of the frame the open menu was opened at, or null for a menu opened from the keyboard or off the frame.
     private BtlPoint? _menuFramePoint;
 
@@ -35,7 +38,10 @@ public partial class PlayerView
     private void RememberMenuPoint(object? sender, PointerPressedEventArgs e)
     {
         if (e.GetCurrentPoint(framePanel).Properties.IsRightButtonPressed)
+        {
             _rightPressFramePoint = FramePointUnder(e);
+            _rightPressImagePoint = e.GetPosition(image);
+        }
     }
 
     // Called as the frame's menu opens. The press is used up, so a menu opened next from the keyboard has no point.
@@ -43,6 +49,7 @@ public partial class PlayerView
     {
         _menuFramePoint = _rightPressFramePoint;
         _rightPressFramePoint = null;
+        _rightPressImagePoint = null;
     }
 
     private void OnAddMarkerHereClick(object? sender, RoutedEventArgs e)

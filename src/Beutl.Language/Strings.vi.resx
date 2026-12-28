@@ -2113,6 +2113,21 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>Hiện thanh thao tác</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Đường chuyển động</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Hiển thị đường đi của phần tử được chọn có khung hình chính ở vị trí.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Đến thời điểm này</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Thêm khung hình chính cho cả {0}</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Khung hình chính chỉ của {0}</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>Mẫu</value>
   </data>

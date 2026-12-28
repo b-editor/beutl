@@ -439,7 +439,8 @@
         </Player.FooterRightContent>
         <Player.Content>
             <!--  An HDR preview's native view covers this whole grid, under the transformed frame panel. See SwapImageControl.  -->
-            <Grid Name="previewViewport">
+            <!--  Its background takes the pointer beside the frame too, where a path can go.  -->
+            <Grid Name="previewViewport" Background="Transparent">
                 <Grid.Styles>
                     <Style Selector="Border#previewWorkingScaleIndicator">
                         <Setter Property="VerticalAlignment" Value="Top" />
@@ -475,6 +476,9 @@
 
                         <local:TransformHandlesOverlay Name="transformHandlesOverlay"
                                                        IsVisible="False" />
+
+                        <!--  The way of the selected object by the keyframes of its position, over its handles.  -->
+                        <local:MotionPathOverlay Name="motionPathOverlay" />
 
                         <!--  The gradient whose window is open, in place of the handles.  -->
                         <local:GradientOverlay Name="gradientOverlay" />

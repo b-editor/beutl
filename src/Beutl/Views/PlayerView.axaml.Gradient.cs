@@ -57,6 +57,7 @@ public partial class PlayerView
     {
         BrushEditorViewModel? brush = FindGradient();
         transformHandlesOverlay.HidesHandles = brush is not null || _textEdit is not null;
+        UpdateMotionPath();
         UpdateSelectionBar();
         if (brush is null)
         {

@@ -2113,6 +2113,21 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>Aktionsleiste anzeigen</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Bewegungspfad</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Zeigt den Pfad eines ausgewählten Elements, dessen Position Keyframes hat.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Zu diesem Zeitpunkt springen</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Auch für {0} einen Keyframe hinzufügen</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Keyframe nur für {0}</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>Vorlagen</value>
   </data>

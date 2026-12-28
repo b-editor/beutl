@@ -265,6 +265,11 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> ShowPreviewBar { get; } = Property.CreateValue(true);
 
+    // The way of a selected element whose position has keyframes, over the preview.
+    [Display(Name = nameof(Strings.PreviewMotionPath), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> ShowMotionPath { get; } = Property.CreateValue(true);
+
     // Shows the preview's transparent parts over a checkerboard instead of black. Only the editor's preview draws it: the
     // presentation window, exports and saved images keep what the frame holds.
     [SyncScope(SettingSyncScope.PerEnvironment)]

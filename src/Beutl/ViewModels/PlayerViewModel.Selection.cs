@@ -29,6 +29,8 @@ public partial class PlayerViewModel
 
     internal ReactiveProperty<bool> ShowsPreviewBar { get; private set; } = null!;
 
+    internal ReactiveProperty<bool> ShowsMotionPath { get; private set; } = null!;
+
     // None while something else is selected, such as an effect.
     internal IReadOnlyList<Element> SelectedElements => [.. _editorSelection.SelectedElements];
 
@@ -126,8 +128,9 @@ public partial class PlayerViewModel
 
     private void InitializeSelection()
     {
-        ShowsPreviewBar = SettingBinding.Bind(
-            EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig.ShowPreviewBar, _disposables);
+        EditorConfig config = EditViewModel.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        ShowsPreviewBar = SettingBinding.Bind(config.ShowPreviewBar, _disposables);
+        ShowsMotionPath = SettingBinding.Bind(config.ShowMotionPath, _disposables);
         _editorSelection.SelectedElements.CollectionChangedAsObservable().Select(_ => Unit.Default)
             .Merge(_editorSelection.SelectedObject.Skip(1).Select(_ => Unit.Default))
             .Subscribe(_ =>
