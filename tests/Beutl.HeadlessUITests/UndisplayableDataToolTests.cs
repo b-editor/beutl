@@ -335,8 +335,14 @@ public sealed class UndisplayableDataToolTests
         var window = ShowEditor(editor);
         try
         {
+            var properties = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+            Assert.That(editor.DockHost.FindFrontTool(properties), Is.Not.SameAs(properties), "The list covers it.");
             tool.Locate(tool.Rows.Value.Single(row => row.Entry.TargetObject == scene));
-            Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>()?.ScenePanel.Value, Is.Not.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.DockHost.FindFrontTool(properties), Is.SameAs(properties));
+                Assert.That(properties.ScenePanel.Value, Is.Not.Null);
+            });
             var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
             (TimeRange Range, int Layer)? scroll = null;
             using var subscription = timeline.ScrollTo.Subscribe(value => scroll = value);
