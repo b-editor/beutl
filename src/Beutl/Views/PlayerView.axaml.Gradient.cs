@@ -20,7 +20,7 @@ namespace Beutl.Views;
 public partial class PlayerView
 {
     // Where the brush lies on the object in the frame that is shown.
-    private (Drawable Drawable, Rect Box, Matrix ToFrame)? _gradientPlace;
+    private (Drawable Drawable, bool IsOfStroke, Rect Box, Matrix ToFrame)? _gradientPlace;
 
     // The point of the circle of a radial gradient that its handle is on, in turns from the right, as only the radius is a property.
     private (Brush? Brush, float Direction) _radialHandle;
@@ -98,7 +98,7 @@ public partial class PlayerView
                     if (generation != _transformHandleGeneration) return;
 
                     _gradientPlace = found is { Box: { Width: > 0, Height: > 0 } box, Transform: var transform }
-                        ? (drawable, box, transform * matrix)
+                        ? (drawable, isOfStroke, box, transform * matrix)
                         : null;
                     _unseenGradient = _gradientPlace is null ? brush : null;
                     UpdateHiddenHandles();
@@ -116,7 +116,8 @@ public partial class PlayerView
     private void ShowGradient()
     {
         GradientOverlay.Content? content = null;
-        if (_gradientPlace is { } place && FindGradient() is { } brush && ReferenceEquals(place.Drawable, transformHandlesOverlay.Drawable)
+        if (_gradientPlace is { } place && FindGradient() is { } brush && place.IsOfStroke == brush.IsOfStroke
+            && ReferenceEquals(place.Drawable, transformHandlesOverlay.Drawable)
             && transformHandlesOverlay.Viewport is { } viewport
             && brush.ReadPlacement(place.Box, FindDirection(brush)) is { } placement)
         {

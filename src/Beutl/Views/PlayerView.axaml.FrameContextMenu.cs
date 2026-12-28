@@ -200,6 +200,14 @@ public partial class PlayerView
             viewModel.SelectHere(() => viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectOnly([element]));
             UpdateTransformHandles();
         }
+        // Another object of the element.
+        else if (viewModel.SelectedElements is [_] selected && element.Objects.Contains(drawable)
+            && !ReferenceEquals(viewModel.Selection.Value?.Drawable, drawable))
+        {
+            _lastSelected.SetTarget(drawable);
+            UpdateTransformHandles();
+            viewModel.ShowSelection(selected, drawable);
+        }
 
         // The handles of what has just been selected are still on their way, but the menu opens now.
         if (viewModel.Selection.Value?.Elements.SequenceEqual(viewModel.SelectedElements) != true)

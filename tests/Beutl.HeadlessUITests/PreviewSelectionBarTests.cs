@@ -317,7 +317,7 @@ public sealed class PreviewSelectionBarTests
 
     // Its second object is the one that is pressed.
     [AvaloniaTest]
-    public async Task What_is_pressed_with_Shift_gets_the_handles_and_not_what_is_beside_it_in_the_element()
+    public async Task What_is_pressed_gets_the_handles_and_the_menu_and_not_what_is_beside_it_in_the_element()
     {
         using PreviewEditingHost host = await OpenAsync();
         RectShape second = PreviewEditingHost.Rect(200, 60, 0, 240);
@@ -326,6 +326,12 @@ public sealed class PreviewSelectionBarTests
         await host.PressAsync(PreviewEditingHost.Middle + new Vector(0, 240), RawInputModifiers.Shift);
         await host.RenderAsync();
         Assert.That(host.View.transformHandlesOverlay.Drawable, Is.SameAs(second));
+
+        // The menu is for what it is opened on, too.
+        await host.PressAsync(s_band, button: MouseButton.Right);
+        Assert.That(host.Player.Selection.Value!.Drawable, Is.SameAs(host.Elements[1].Objects[0]));
+        await host.ChooseInMenuAsync(PreviewAction.Center);
+        Assert.That(((TransformGroup)second.Transform.Value!).Children.OfType<TranslateTransform>().Single().Y.Value, Is.EqualTo(240));
     }
 
     [AvaloniaTest]
