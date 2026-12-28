@@ -30,6 +30,8 @@ or end; it never reorders or silently drops a frame. Two transports exist:
   on the same peer connection as the preview stream, for lower latency. It works over TURN-only paths like the
   preview does.
 
+Two linked computers also open a [direct connection](#direct-connection) for the contents of files. It carries no session.
+
 Moving between them is the same operation as reconnecting: the client runs a new handshake on the new transport and
 resumes its session there (see [Sessions](#sessions)). Nothing is lost, and the old transport is released.
 
@@ -305,6 +307,9 @@ with `-32800`, or with its result if it had already finished.
 | -32018 | The request waits for no answer: it was answered already, on the host or by another phone, or its turn ended. |
 | -32019 | The thread is busy with something a message cannot wait for, such as a change of its settings. |
 | -32020 | The user of the other computer did not allow the link. |
+| -32021 | Contents are not, or no longer, what the client said they are; `data` is a `RemoteContentsChanged`. |
+| -32022 | The host has no room for the contents; `data` is a `RemoteStorageShortage`. |
+| -32023 | There is no direct connection between the two computers, or it has ended. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -684,6 +689,66 @@ playhead is not part of it; `playback/changed` carries the phone's own.
   is on one screen only, so the client's user cannot confirm it any more.
 - **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client, this one
   included. The client connects once more to see that the host does not offer `computers` any longer.
+
+### Contents of files (`contents`)
+
+Linked computers send each other the contents of files, such as the media of a project. Contents are known by their SHA-256
+and their size (`RemoteContent`) and not by a name: what the other computer has already is not sent, and what has arrived
+in part goes on where it stopped. Only a linked computer gets the capability `contents`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `contents/check` | client → host | `RemoteContentList` | `RemoteContentNeeds` |
+| `contents/connect` | client → host | `RemoteContentConnectParams` | `RemoteContentConnectResult` |
+| `contents/receive` | client → host | `RemoteContentReceiveParams` | none |
+
+- **Sending to the host:** `contents/check` tells what the host does not have. The client opens a direct connection, and
+  `contents/receive` has the host get these contents from it there. The host answers once it has all of them and has checked
+  their hashes. It keeps them in `~/.beutl/cache/remote-contents/` for the next time, and deletes there what nobody has
+  asked about for 30 days.
+- **Getting from the host:** the client asks for them on the direct connection. The host only gives what it offers, such as
+  the result of something that the client had it do.
+- **When something is missing:** `-32021` names the contents that changed or were deleted while they were being sent; the
+  others have arrived. `-32022` says how much room there is. After `-32023` the client connects again and repeats
+  `contents/receive`, which goes on where it stopped.
+- **At most 1000 contents** go into one message.
+
+#### Direct connection
+
+The contents never pass Beutl Web. They travel on a TCP connection between the two computers, which exists within one network
+or a VPN. There is no other way for them: without one the client gets `-32023`, or finds out by itself, and tells its user.
+
+The two agree on it with `contents/connect`. Either the client listens and names its IP addresses and its port, or it leaves
+them out and the host answers with its own. The other one tries all of them at once. The answer also has an `id` (16 random
+bytes) and a `secret` (32 random bytes), both new each time and known to nobody else, as the session is encrypted. When the
+connection does not come about within 4 seconds, the client asks again for the opposite direction.
+
+Windows asks its user before it lets anybody in, and macOS before a program connects to another computer in the network. So
+a host on a Mac listens first, and so does any host that is not on Windows when the client is; otherwise the client does. If
+there is a question at all, it comes up on the client, where the user is.
+
+```text
+dialer   -> "beutl-contents/1" (16 bytes), id (16), nonce (16 random bytes)
+listener -> nonce (16 random bytes)
+keys      = HKDF-SHA256(ikm = secret, salt = id || dialer's nonce || listener's nonce,
+                        info = "beutl-remote/1 contents", length = 64)
+clientToHost = keys[0..32], hostToClient = keys[32..64]
+record    = length of the rest (4 bytes, big-endian) || AES-256-GCM ciphertext || tag (16 bytes)
+```
+
+The nonce of a record is four zero bytes and then its number in that direction, from 0, as a big-endian 64-bit integer. A
+record that does not open ends the connection. Its plaintext is at most 256 KiB after the first byte, which is its type:
+
+| Type | Payload |
+|---|---|
+| 1 ready | None. The host sends it first on every connection that comes about. The client answers it on one of them, which is the one that both use; the others are closed. |
+| 2 get | The SHA-256 of contents (32 bytes), how many of their bytes the sender of this record has (8, big-endian), and their size (8, big-endian). |
+| 3 data | The next bytes of the oldest contents that were asked for and have not ended. |
+| 4 missing | These contents end here: the other computer does not offer them, or their size is another one. |
+
+Either computer may ask for contents, and may have asked for 64 that have not ended yet. The answers come in the same order.
+The connection belongs to the session and ends with it, and a new one takes the place of the one before. It outlives a
+session's transport, so a relay that drops does not disturb it.
 
 ## Changing the protocol
 

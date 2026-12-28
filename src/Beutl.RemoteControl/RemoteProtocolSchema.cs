@@ -118,6 +118,14 @@ public static class RemoteProtocolSchema
         typeof(RemoteTimelineTrack),
         typeof(RemoteTimelineOverview),
         typeof(RemoteComputerLinkParams),
+        typeof(RemoteContent),
+        typeof(RemoteContentList),
+        typeof(RemoteContentNeeds),
+        typeof(RemoteContentConnectParams),
+        typeof(RemoteContentConnectResult),
+        typeof(RemoteContentReceiveParams),
+        typeof(RemoteContentsChanged),
+        typeof(RemoteStorageShortage),
     ];
 
     public static string Generate()

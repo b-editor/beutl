@@ -39,6 +39,11 @@ public sealed class RemoteDesktopHostOptions
     // How long a connection to another computer waits for it to come back to the relay before it is given up.
     public TimeSpan PeerTimeout { get; init; } = TimeSpan.FromMinutes(1);
 
+    // Where the contents of files from linked computers are kept. Without it this computer takes none.
+    public RemoteContentStore? Contents { get; init; }
+
+    internal RemoteContentRoute ContentRoute { get; init; } = new();
+
     public Action<Exception>? OnError { get; init; }
 }
 
@@ -125,8 +130,9 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                 Trust = Trust,
                 Info = _options.Info,
                 Capabilities = _options.Capabilities,
-                PeerCapabilities = key => _store.IsLinked(key)
-                    ? [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability] : [],
+                PeerCapabilities = key => !_store.IsLinked(key) ? []
+                    : [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability,
+                        .. _options.Contents is null ? (IReadOnlyList<string>)[] : [RemoteContentMethods.Capability]],
                 SessionInitialized = InitializeSession,
                 LinkCapabilities = [RemoteComputerMethods.LinkCapability],
                 LinkRequestHandler = HandleComputerRequestAsync,
@@ -427,6 +433,9 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         // They end with the relay, and may be saving what they learned.
         await Task.WhenAll(telling).ConfigureAwait(false);
         if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
+        RemoteSession[] connected;
+        lock (_gate) connected = [.. _connections.Keys];
+        await Task.WhenAll(connected.Select(DisconnectAsync)).ConfigureAwait(false);
         identity?.Dispose();
     }
 }

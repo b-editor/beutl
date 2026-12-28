@@ -34,13 +34,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IRemoteProjectSources? _projectSources;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
-        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, null)
+        : this(api, notifications, projects, null)
     {
     }
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
         IRemoteFileOfferSource? files)
-        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files)
+        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files,
+            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents))
     {
     }
 
@@ -48,7 +49,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
     // connectRelay stands in for Beutl Web's relay in tests.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
         IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
-        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null)
+        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null)
     {
         _api = api;
         _notifications = notifications;
@@ -174,6 +175,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
         {
             _logger.LogWarning(ex, "Could not save the remote control account.");
         }
+        var contents = new RemoteContentStore(contentsDirectory ?? Path.Combine(directory, "contents"));
+        // A project that is used now and then finds its media here, and one that is not used any more does not fill the drive.
+        _ = Task.Run(() => contents.Prune(TimeSpan.FromDays(30)));
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
             ConnectRelay = connectRelay ?? ((key, cancellationToken) => _api.ConnectRemoteRelayAsync(
@@ -182,6 +186,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
             SessionInitialized = AttachSession,
+            Contents = contents,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;

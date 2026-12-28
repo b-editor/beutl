@@ -10,7 +10,7 @@ Beutl keeps everything it writes for a user in one folder, `~/.beutl` or the fol
 | `components` | CEF and Node.js | Beutl downloads them again |
 | `extensions/<package ID>` | What an extension keeps, from `BeutlEnvironment.GetExtensionDirectoryPath` | Up to the extension |
 | `packages`, `packageSource` | Installed extensions and their packages | They have to be installed again |
-| `cache` | Results of checks, model lists, prepared updates | Beutl makes it again |
+| `cache` | Results of checks, model lists, prepared updates, what linked computers have sent | Beutl makes it again, or the other computer sends it again |
 | `log`, `tmp` | Logs, downloads under way | Nothing |
 
 `HomeLayout` in `Beutl.Core` lists the entries of `config`, `state`, `components` and `cache`. Code asks it for their paths:
