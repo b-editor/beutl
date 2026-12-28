@@ -223,4 +223,7 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>"{0}" could not be reset: {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
 </root>

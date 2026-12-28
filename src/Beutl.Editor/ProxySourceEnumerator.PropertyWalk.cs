@@ -4,6 +4,7 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics3D.Textures;
 using Beutl.IO;
 using Beutl.Media;
@@ -47,6 +48,9 @@ public static partial class ProxySourceEnumerator
             {
                 foreach (FileSourceUse source in EnumeratePropertyValueFileSources(property.Value, localRange, skipDisabledElements, visitedValues, walkContext))
                     yield return source with { Deinterlace = deinterlace ?? source.Deinterlace };
+                foreach (FileSourceUse source in EnumerateListFileSources(
+                             obj, property.Value as System.Collections.IList, localRange, skipDisabledElements, visitedValues, walkContext))
+                    yield return source;
             }
 
             // Rendering (and the proxy scanner) consume animated file-source values too, so media
@@ -57,6 +61,31 @@ public static partial class ProxySourceEnumerator
                 foreach (FileSourceUse animated in EnumerateAnimatedFileSources(property.GetKeyFrameAnimation(), localRange, skipDisabledElements, visitedValues, sceneWindow, walkContext))
                     yield return animated with { Deinterlace = deinterlace ?? animated.Deinterlace };
             }
+        }
+    }
+
+    // The objects of a 3D scene, the drawables that a 3D object shows, or the parameters of a script. The groups have walks of
+    // their own, and a caller without a context goes through the hierarchy itself.
+    private static IEnumerable<FileSourceUse> EnumerateListFileSources(
+        EngineObject owner, System.Collections.IList? list, TimeRange? localRange, bool skipDisabledElements,
+        HashSet<EngineObject> visitedValues, ObjectWalkContext? walkContext)
+    {
+        if (list is null || walkContext is not { ConnectedNodeInputs: null }
+            || owner is DrawableGroup or DrawableDecorator or SoundGroup or FilterEffectGroup)
+        {
+            yield break;
+        }
+
+        foreach (EngineObject item in list.OfType<EngineObject>())
+        {
+            if (skipDisabledElements && !item.IsEnabled.Value)
+                continue;
+
+            IEnumerable<FileSourceUse> sources = item is not Drawable drawable
+                ? EnumeratePropertyValueFileSources(item, localRange, skipDisabledElements, visitedValues, walkContext)
+                : walkContext.VisitedTargets.Add(drawable) ? EnumerateObjectFileSources(drawable, walkContext, skipDisabledElements, localRange) : [];
+            foreach (FileSourceUse source in sources)
+                yield return source;
         }
     }
 

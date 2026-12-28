@@ -25,6 +25,9 @@ public sealed class RemoteDesktopHostOptions
 
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
+    // What the application offers to linked computers alone.
+    public IReadOnlyList<string> ComputerCapabilities { get; init; } = [];
+
     public Action<RemoteSession>? SessionInitialized { get; init; }
 
     // Waits between relay attempts: doubles from the first value up to the second.
@@ -136,7 +139,8 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                 Capabilities = _options.Capabilities,
                 PeerCapabilities = key => !_store.IsLinked(key) ? []
                     : [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability,
-                        .. _options.Contents is null ? (IReadOnlyList<string>)[] : [RemoteContentMethods.Capability]],
+                        .. _options.Contents is null ? (IReadOnlyList<string>)[] : [RemoteContentMethods.Capability],
+                        .. _options.ComputerCapabilities],
                 SessionInitialized = InitializeSession,
                 LinkCapabilities = [RemoteComputerMethods.LinkCapability],
                 LinkRequestHandler = HandleComputerRequestAsync,

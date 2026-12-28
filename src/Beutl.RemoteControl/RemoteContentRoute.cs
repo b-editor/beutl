@@ -47,6 +47,22 @@ internal sealed class RemoteContentRoute
             .Take(MaxAddresses)
             .Select(address => address.ToString())];
 
+    private static long? GetLinkSpeed(Socket socket)
+    {
+        try
+        {
+            IPAddress address = ((IPEndPoint)socket.LocalEndPoint!).Address;
+            if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(network => network.GetIPProperties().UnicastAddresses.Any(unicast => unicast.Address.Equals(address)))
+                ?.Speed is > 0 and var speed ? speed : null;
+        }
+        catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException or SocketException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
     // Null when none of the addresses leads to the other computer.
     internal async Task<RemoteContentStream?> DialAsync(IReadOnlyList<string> addresses, int port, RemoteContentSecret secret, bool isHost,
         CancellationToken cancellationToken)
@@ -181,7 +197,11 @@ internal sealed class RemoteContentRoute
                 if (isHost) await stream.SendAsync(RemoteContentRecord.Ready, default, Token).ConfigureAwait(false);
                 if (await stream.ReceiveAsync(Token).ConfigureAwait(false) is not (RemoteContentRecord.Ready, _)) return;
                 if (Interlocked.Exchange(ref _isAnswered, 1) != 0) return;
-                if (!isHost) await stream.SendAsync(RemoteContentRecord.Ready, default, Token).ConfigureAwait(false);
+                if (!isHost)
+                {
+                    await stream.SendAsync(RemoteContentRecord.Ready, default, Token).ConfigureAwait(false);
+                    stream.LinkSpeed = GetLinkSpeed(socket);
+                }
                 (_winner, stream, socket) = (stream, null, null!);
                 await ending.CancelAsync().ConfigureAwait(false);
             }

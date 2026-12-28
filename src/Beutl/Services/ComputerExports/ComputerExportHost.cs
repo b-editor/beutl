@@ -1,0 +1,204 @@
+﻿using Beutl.Logging;
+using Beutl.RemoteControl;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Services.ComputerExports;
+
+// Makes exports for the linked computers. The other computer has sent everything as contents before it asks for one, so an
+// export goes on whether that computer stays or not. One runs at a time, in the order they were asked for. What came of it is
+// kept for a day, also when Beutl is started again, for the computer that asked for it and no other.
+internal sealed class ComputerExportHost : IAsyncDisposable
+{
+    internal static readonly TimeSpan Retention = TimeSpan.FromHours(24);
+    private readonly ILogger _logger = Log.CreateLogger<ComputerExportHost>();
+    private readonly RemoteDesktopHost _host;
+    private readonly RemoteDeviceStore _store;
+    private readonly RemoteContentStore _contents;
+    private readonly ComputerExportServices _services;
+    private readonly string _directory;
+    private readonly Func<RemotePublicKey, string> _nameOf;
+    private readonly Action<RemotePublicKey, RemoteComputerExport> _tell;
+    private readonly object _gate = new();
+    // A request that is repeated, as its answer was lost, waits for the first one.
+    private readonly SemaphoreSlim _starting = new(1);
+    private readonly Dictionary<(string Computer, Guid Id), HostedExport> _exports = [];
+    private readonly CancellationTokenSource _stop = new();
+    private Task _queue = Task.CompletedTask;
+
+    // tell brings news of an export to the computer that it is for, when that one is there.
+    public ComputerExportHost(
+        RemoteDesktopHost host, RemoteDeviceStore store, RemoteContentStore contents, string directory, ComputerExportServices services,
+        Func<RemotePublicKey, string> nameOf, Action<RemotePublicKey, RemoteComputerExport> tell)
+    {
+        _host = host;
+        _store = store;
+        _contents = contents;
+        _directory = directory;
+        _services = services;
+        _nameOf = nameOf;
+        _tell = tell;
+        ReadFolders();
+        _store.Changed += OnLinksChanged;
+    }
+
+    public void Register(RemoteMethods methods)
+    {
+        const string capability = RemoteComputerExportMethods.Capability;
+        methods.AddForComputers<RemoteComputerExportNeeds, RemoteComputerExportProblems>(capability, RemoteComputerExportMethods.Check,
+            async (_, needs, cancellationToken) => new RemoteComputerExportProblems(
+                await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false)));
+        methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
+            (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters).WaitAsync(cancellationToken));
+        methods.AddForComputers<RemoteComputerExportParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Status,
+            (session, parameters, _) => Task.FromResult(Find(session.Peer, parameters.Id)?.State
+                ?? throw new RemoteRpcException(RemoteErrorCodes.ExportNotFound, "There is no such export.")));
+        methods.AddForComputers<RemoteComputerExportParams, object?>(capability, RemoteComputerExportMethods.Remove,
+            async (session, parameters, cancellationToken) =>
+            {
+                if (Find(session.Peer, parameters.Id) is { } export)
+                    await RemoveAsync(export).WaitAsync(cancellationToken).ConfigureAwait(false);
+                return null;
+            });
+    }
+
+    private HostedExport? Find(RemotePublicKey computer, Guid id)
+    {
+        lock (_gate) return _exports.GetValueOrDefault((computer.Value, id));
+    }
+
+    // What earlier runs of Beutl have left: exports that had ended are still offered, and one that had not is lost.
+    private void ReadFolders()
+    {
+        if (!Directory.Exists(_directory)) return;
+        foreach (string folder in Directory.GetDirectories(_directory))
+        {
+            try
+            {
+                HostedExport? export = HostedExport.Read(_services, _host.OfferContents, folder);
+                if (export?.EndedAt + Retention > DateTimeOffset.UtcNow)
+                {
+                    Add(export!);
+                    continue;
+                }
+
+                export?.Withdraw();
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not delete an earlier export for another computer.");
+            }
+        }
+    }
+
+    private void Add(HostedExport export)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
+            _exports.Add((export.Owner.Value, export.State.Id), export);
+            if (export.EndedAt is null) _queue = RunAfterAsync(_queue, export);
+            else _ = ForgetAsync(export);
+        }
+    }
+
+    private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, RemoteComputerExportStartParams parameters)
+    {
+        await _starting.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (Find(computer, parameters.Id) is { } known)
+            {
+                // Asked for again, unless the one before came to nothing or was of something else.
+                if (known.Job == parameters.Job
+                    && known.State is { State: not (RemoteComputerExportState.Failed or RemoteComputerExportState.Stopped) } state)
+                    return state;
+
+                await RemoveAsync(known).ConfigureAwait(false);
+            }
+
+            string folder = Path.Combine(_directory, $"{computer.Fingerprint[..16]}-{parameters.Id:N}");
+            var export = new HostedExport(_services, _host.OfferContents, folder, computer, _nameOf(computer), parameters.Id, parameters.Job)
+            {
+                StoppedWithItsQueue = StopAll,
+            };
+            export.Changed += changed => _tell(computer, changed.State);
+            // Reads the drive.
+            await Task.Run(() => export.Prepare(_contents)).ConfigureAwait(false);
+            Add(export);
+            // The link has ended meanwhile.
+            if (!_store.IsLinked(computer)) _ = RemoveAsync(export);
+            return export.State;
+        }
+        finally { _starting.Release(); }
+    }
+
+    private async Task RunAfterAsync(Task previous, HostedExport export)
+    {
+        await Task.Yield();
+        using (_services.ShowOutput(export))
+        {
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await export.RunAsync().ConfigureAwait(false);
+        }
+
+        _ = ForgetAsync(export);
+    }
+
+    // An export that has ended goes once its day is over.
+    private async Task ForgetAsync(HostedExport export)
+    {
+        TimeSpan rest = export.EndedAt!.Value + Retention - DateTimeOffset.UtcNow;
+        await Task.Delay(rest > TimeSpan.Zero ? rest : TimeSpan.Zero, _stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!_stop.IsCancellationRequested) await RemoveAsync(export).ConfigureAwait(false);
+    }
+
+    private async Task RemoveAsync(HostedExport export)
+    {
+        lock (_gate)
+        {
+            (string, Guid) key = (export.Owner.Value, export.State.Id);
+            // Another one can have its place by now.
+            if (_exports.GetValueOrDefault(key) != export) return;
+            _exports.Remove(key);
+        }
+
+        await export.RemoveAsync().ConfigureAwait(false);
+    }
+
+    private HostedExport[] GetExports()
+    {
+        lock (_gate) return [.. _exports.Values];
+    }
+
+    private void StopAll()
+    {
+        foreach (HostedExport export in GetExports()) export.Stop();
+    }
+
+    // A computer that may not use this one any more gets nothing either.
+    private void OnLinksChanged(object? sender, EventArgs e)
+    {
+        foreach (HostedExport export in GetExports())
+        {
+            if (!_store.IsLinked(export.Owner)) _ = RemoveAsync(export);
+        }
+    }
+
+    // What has ended stays for the next start.
+    public async ValueTask DisposeAsync()
+    {
+        Task queue;
+        lock (_gate)
+        {
+            if (_stop.IsCancellationRequested) return;
+            _stop.Cancel();
+            queue = _queue;
+        }
+
+        _store.Changed -= OnLinksChanged;
+        StopAll();
+        await queue.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        foreach (HostedExport export in GetExports()) export.Withdraw();
+    }
+}

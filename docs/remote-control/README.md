@@ -310,6 +310,7 @@ with `-32800`, or with its result if it had already finished.
 | -32021 | Contents are not, or no longer, what the client said they are; `data` is a `RemoteContentsChanged`. |
 | -32022 | The host has no room for the contents; `data` is a `RemoteStorageShortage`. |
 | -32023 | There is no direct connection between the two computers, or it has ended. |
+| -32024 | The host has no export with the ID: it ran when the host was closed, or its day is over. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -706,8 +707,8 @@ in part goes on where it stopped. Only a linked computer gets the capability `co
   `contents/receive` has the host get these contents from it there. The host answers once it has all of them and has checked
   their hashes. It keeps them in `~/.beutl/cache/remote-contents/` for the next time, and deletes there what nobody has
   asked about for 30 days.
-- **Getting from the host:** the client asks for them on the direct connection. The host only gives what it offers, such as
-  the result of something that the client had it do.
+- **Getting from the host:** the client asks for them on the direct connection. The host only gives what it offers to this
+  client, such as the result of something that the client had it do.
 - **When something is missing:** `-32021` names the contents that changed or were deleted while they were being sent; the
   others have arrived. `-32022` says how much room there is. After `-32023` the client connects again and repeats
   `contents/receive`, which goes on where it stopped.
@@ -749,6 +750,39 @@ record that does not open ends the connection. Its plaintext is at most 256 KiB 
 Either computer may ask for contents, and may have asked for 64 that have not ended yet. The answers come in the same order.
 The connection belongs to the session and ends with it, and a new one takes the place of the one before. It outlives a
 session's transport, so a relay that drops does not disturb it.
+
+### Exports for another computer (`computers.exports`)
+
+A linked computer has the host export a scene for it. It sends the project and every file that the export reads as contents
+(`contents`), so the host needs nothing more of it and goes on by itself. Only a linked computer gets the capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/exports/check` | client → host | `RemoteComputerExportNeeds` | `RemoteComputerExportProblems` |
+| `computers/exports/start` | client → host | `RemoteComputerExportStartParams` | `RemoteComputerExport` |
+| `computers/exports/status` | client → host | `RemoteComputerExportParams` | `RemoteComputerExport` |
+| `computers/exports/remove` | client → host | `RemoteComputerExportParams` | none |
+| `computers/exports/changed` | host → client notification | `RemoteComputerExport` | |
+
+- **Checking:** `computers/exports/check` tells before anything is sent what keeps the host from making the export: a project
+  that needs a newer Beutl, types of an extension that it does not have, a format that it cannot write, or FFmpeg when only
+  that would do.
+- **The job:** a `RemoteComputerExportJob` names the project file, the scene, the other files with their contents and what is
+  written. The client sends it as contents too. In the project, `beutl-media:export/` and a path stand for a file of the job.
+  The project tells nothing about where the files are on the client.
+- **Starting:** the client chooses the ID of the export. `-32021` names contents that the host does not have. The same request
+  again changes nothing, so the client can repeat it when the answer was lost. After an export has failed or was stopped, or
+  with another job, it starts a new one.
+- **Running:** the host makes one export at a time, in the order they were asked for, whether the client stays or not. Its user
+  sees them where Beutl lists its exports, and can stop them. `computers/exports/changed` goes to the client when the state
+  changes, and about twice a second with the progress.
+- **The encoder:** the host uses the one of the client with all its settings. Without it, as on another system, it takes one of
+  its own that writes the same format, size, rates and codecs.
+- **Nothing goes missing unnoticed:** the export fails when the host cannot read an object of the project or open a media file,
+  unless the client cannot either and says so in the job.
+- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
+  gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
+  or until `computers/exports/remove`.
 
 ## Changing the protocol
 

@@ -29,7 +29,7 @@ public sealed record RemoteContent(
     private static readonly SearchValues<char> s_hex = SearchValues.Create("0123456789abcdef");
 
     // Checked for whatever comes from another computer: the hash becomes a file name.
-    internal bool IsValid => Size >= 0 && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
+    public bool IsValid => Size >= 0 && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
 }
 
 [Description("The parameters of contents/check: what the client is about to send.")]

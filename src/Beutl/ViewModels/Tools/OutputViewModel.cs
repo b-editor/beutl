@@ -43,8 +43,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     internal INotificationService Notifications => _editViewModel.GetRequiredService<INotificationService>();
     private readonly ILogger _logger = Log.CreateLogger<OutputViewModel>();
     private readonly ReadOnlyObservableCollection<ControllableEncodingExtension> _encoders;
-    // How often a file that came out above SizeLimit is encoded again, each time at a lower bit rate.
-    private const int MaxSizeRetries = 3;
     private readonly CompositeDisposable _disposable = [];
     private readonly OutputProgressTracker _progress = new();
     private (string File, long Bytes)? _written;
@@ -219,29 +217,30 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         cancellationToken.ThrowIfCancellationRequested();
         EnsureNoSourceIsMissing(missingSources);
 
-        var settings = new EncodeSettings(
-            scene, selectedEncoder, destinationFile,
-            settingsController.VideoSettings.FrameRate.Value, settingsController.AudioSettings.SampleRate.Value,
-            Math.Max(1, supersampleFactor), FrameFit.Value,
-            EncoderSettingsJson.Serialize(settingsController.VideoSettings),
-            EncoderSettingsJson.Serialize(settingsController.AudioSettings));
+        var export = new SceneExport(scene, selectedEncoder, destinationFile)
+        {
+            FrameRate = settingsController.VideoSettings.FrameRate.Value,
+            SampleRate = settingsController.AudioSettings.SampleRate.Value,
+            RenderScale = Math.Max(1, supersampleFactor),
+            FrameFit = FrameFit.Value,
+            Video = EncoderSettingsJson.Serialize(settingsController.VideoSettings),
+            Audio = EncoderSettingsJson.Serialize(settingsController.AudioSettings),
+            SizeLimit = SizeLimit,
+            Prepared = controller =>
+            {
+                if (controller.IsVideoEnabled) ClearEditViewModelCaches();
+            },
+            // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the UI
+            // thread, as before: a view that stops the run when it sees the stage stops it before anything is published.
+            Publishing = () => Dispatcher.UIThread.Invoke(_progress.Publish),
+        };
         try
         {
-            LogEncodingSettings(settings);
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    _written = await EncodeAsync(settings, cancellationToken);
-                    break;
-                }
-                catch (OutputTooLargeException ex) when (attempt < MaxSizeRetries && settings.TryLowerBitRate(ex.Bytes, SizeLimit!.Value))
-                {
-                    _logger.LogInformation("The file came out at {Bytes} bytes, above the limit of {Limit}. Encoding it again.", ex.Bytes, SizeLimit);
-                    _progress.Start();
-                }
-            }
-
+            LogEncodingSettings(selectedEncoder, export);
+            (IReadOnlyList<string> files, long bytes) = await export.RunAsync(
+                _editViewModel.GetRequiredService<Beutl.Media.FontManager>(), _editViewModel.GetRequiredService<DecoderRegistry>(),
+                _progress, cancellationToken);
+            _written = (files[0], bytes);
             _logger.LogInformation("Encoding process completed successfully.");
             ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }
@@ -255,82 +254,6 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             ReportEncodingFailure(ex);
             throw;
         }
-    }
-
-    // On a worker, publishing included: Cancel has to stay clickable.
-    private Task<(string File, long Bytes)> EncodeAsync(EncodeSettings settings, CancellationToken cancellationToken)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        var job = new ExportJob(
-            settings.Scene,
-            _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
-            _editViewModel.GetRequiredService<DecoderRegistry>())
-        {
-            FrameRate = settings.FrameRate,
-            SampleRate = settings.SampleRate,
-            RenderScale = settings.RenderScale,
-            FrameFit = settings.FrameFit,
-            PrepareAsync = (controller, _) =>
-            {
-                if (settings.Video is not null)
-                    EncoderSettingsJson.Populate(controller.VideoSettings, settings.Video);
-                if (settings.Audio is not null)
-                    EncoderSettingsJson.Populate(controller.AudioSettings, settings.Audio);
-                controller.VideoSettings.SourceSize.Value = settings.Scene.FrameSize.Value;
-                _logger.LogInformation("Using encoding controller: {Controller}", controller);
-                if (controller.IsVideoEnabled)
-                    ClearEditViewModelCaches();
-                return ValueTask.CompletedTask;
-            },
-            ObserveProgress = (providers, controller) => WatchProgress(settings.Scene, providers, controller, stopwatch),
-            AfterEncode = (_, stagedFile) =>
-            {
-                // Before anything is published, so that a file above the limit never takes the place of an earlier one.
-                if (SizeLimit is { } limit && GetFileSize(stagedFile) is var bytes && bytes > limit)
-                {
-                    string size = $"{limit / 1024d / 1024:0.#} MB";
-                    throw new OutputTooLargeException(bytes, string.Format(CultureInfo.CurrentCulture, ExportStrings.Failure_AboveLimit, size));
-                }
-
-                // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the
-                // UI thread, as before: a view that stops the run when it sees the stage stops it before anything is
-                // published.
-                Dispatcher.UIThread.Invoke(_progress.Publish);
-            },
-        };
-        return Task.Run(async () =>
-        {
-            ExportJobResult done = await job.RunAsync(settings.Encoder, settings.DestinationFile, cancellationToken).ConfigureAwait(false);
-            // An encoder that writes several files may not write the file the user named.
-            string file = done.PublishedFiles.Count > 0 ? done.PublishedFiles[0] : Path.GetFullPath(settings.DestinationFile);
-            return (file, done.PublishedFiles.Sum(GetFileSize));
-        });
-    }
-
-    // What an encoding is made with. The settings of the encoder are copies, so that a second attempt can change them.
-    private sealed record EncodeSettings(
-        Scene Scene, ControllableEncodingExtension Encoder, string DestinationFile,
-        Rational FrameRate, int SampleRate, float RenderScale, FrameFitMode FrameFit,
-        JsonObject? Video, JsonObject? Audio)
-    {
-        private const int LeastBitRate = 50_000;
-
-        // Takes what was too much off the bit rate of the picture, and a little more. False when it is as low as it gets.
-        public bool TryLowerBitRate(long bytes, long limit)
-        {
-            const string Key = nameof(VideoEncoderSettings.Bitrate);
-            if (Video?.TryGetPropertyValueAsJsonValue(Key, out int current) != true || current <= LeastBitRate) return false;
-
-            double seconds = Math.Max(0.1, Scene.Duration.Value.ToSeconds());
-            double lower = Math.Min(current * 0.9, current - ((bytes - (limit * 0.97)) * 8 / seconds));
-            Video[Key] = (int)Math.Max(LeastBitRate, lower);
-            return true;
-        }
-    }
-
-    private sealed class OutputTooLargeException(long bytes, string message) : Exception(message)
-    {
-        public long Bytes => bytes;
     }
 
     private void EnsureSupersamplingFits()
@@ -372,29 +295,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    // Runs on the export's worker once the providers exist; the result is disposed when encoding ends.
-    private IDisposable WatchProgress(
-        Scene scene,
-        ExportMediaProviders providers,
-        EncodingController controller,
-        Stopwatch stopwatch)
-    {
-        bool videoEnabled = controller.IsVideoEnabled;
-        bool audioEnabled = controller.IsAudioEnabled;
-        double whole = ExportRange.From(scene).Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
-        IObservable<MediaTime> progress = videoEnabled && audioEnabled
-            ? providers.FrameProgress.CombineLatest(providers.SampleProgress, (video, audio) => video + audio)
-            : videoEnabled ? providers.FrameProgress : providers.SampleProgress;
-        return progress.Subscribe(done =>
-        {
-            if (whole > 0) _progress.Report(Math.Clamp(done.ToSeconds() / whole, 0, 1), stopwatch.Elapsed);
-        });
-    }
-
     private void ReportEncodingFailure(Exception ex)
     {
-        Notifications.ShowError(
-            ExportStrings.FailedTitle, OutputFailureText.Describe(ex) ?? ((IOutputRunReport)this).DescribeFailure(ex) ?? ex.Message);
+        Notifications.ShowError(ExportStrings.FailedTitle, ExportFailures.Describe(ex) ?? ex.Message);
         OutputFailureReporting.MarkFailureAsReported(ex);
         if (ex is FFmpegWorkerException { FFmpegErrorCode: { } ffmpegErrorCode })
         {
@@ -408,38 +311,13 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    string? IOutputRunReport.DescribeFailure(Exception failure)
-        => failure is FFmpegWorkerException worker
-            ? FFmpegErrorMessageMapper.TryClassify(worker.FFmpegErrorCode) switch
-            {
-                FFmpegErrorKind.InvalidData => MessageStrings.FFmpegErrorInvalidData,
-                FFmpegErrorKind.DecoderNotFound => MessageStrings.FFmpegErrorDecoderNotFound,
-                FFmpegErrorKind.DemuxerNotFound => MessageStrings.FFmpegErrorDemuxerNotFound,
-                FFmpegErrorKind.ProtocolNotFound => MessageStrings.FFmpegErrorProtocolNotFound,
-                FFmpegErrorKind.StreamNotFound => MessageStrings.FFmpegErrorStreamNotFound,
-                _ => null,
-            }
-            : null;
+    string? IOutputRunReport.DescribeFailure(Exception failure) => ExportFailures.Describe(failure);
 
     private static Exception CreateReportedFailure(string message)
     {
         var failure = new InvalidOperationException(message);
         OutputFailureReporting.MarkFailureAsReported(failure);
         return failure;
-    }
-
-    private long GetFileSize(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            return info.Exists ? info.Length : 0;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Failed to read the size of the output file.");
-            return 0;
-        }
     }
 
     internal void ClearEditViewModelCaches()
@@ -465,10 +343,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    private void LogEncodingSettings(EncodeSettings settings)
+    private void LogEncodingSettings(ControllableEncodingExtension encoder, SceneExport settings)
     {
         _logger.LogInformation("Encoding settings:");
-        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", settings.Encoder.Name);
+        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", encoder.Name);
         _logger.LogInformation("VideoSettings: {VideoSettings}", settings.Video?.ToJsonString(JsonHelper.SerializerOptions));
         _logger.LogInformation("AudioSettings: {AudioSettings}", settings.Audio?.ToJsonString(JsonHelper.SerializerOptions));
     }

@@ -272,13 +272,15 @@ public sealed partial class EditorService
             _allRunningOutputs.Value = _allRunningOutputs.Value.Add(output);
         }
 
-        return Disposable.Create(() =>
+        return Disposable.Create(() => ForgetRunningOutput(output));
+    }
+
+    internal void ForgetRunningOutput(IRunningOutput output)
+    {
+        lock (_allRunningOutputsSync)
         {
-            lock (_allRunningOutputsSync)
-            {
-                _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(output);
-            }
-        });
+            _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(output);
+        }
     }
 
     /// <summary>

@@ -12,6 +12,7 @@ using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.RuntimeComponents;
+using Beutl.Services.ComputerExports;
 using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
@@ -78,7 +79,10 @@ internal sealed partial class AppRuntime
             new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects,
                 new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
                     Configuration.EditorConfig, Configuration.ProxyStoreConfig),
-                Configuration.EditorConfig, ApiApplication, Configuration, appServices));
+                Configuration.EditorConfig, ApiApplication, Configuration, appServices),
+            files: null,
+            new ComputerExportServices(ExtensionProvider, appServices.GetRequiredService<Media.FontManager>(),
+                appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput));
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);

@@ -71,4 +71,6 @@ public static class RemoteErrorCodes
     public const int StorageFull = -32022;
     // There is no direct connection between the two computers, or it has ended.
     public const int NoDirectConnection = -32023;
+    // The host has no export with the ID, as after it was restarted or once a day has passed.
+    public const int ExportNotFound = -32024;
 }

@@ -4,16 +4,20 @@ using Beutl.RemoteControl;
 
 namespace Beutl.Services;
 
-// The methods phones call, each behind the capability a phone must negotiate in initialize to use it, and the
-// notifications sent to the phones that negotiated one.
+// The methods phones and computers call, each behind the capability they must negotiate in initialize to use it, and the
+// notifications sent to those that negotiated one.
 internal sealed class RemoteMethods
 {
     private readonly Dictionary<string, (string Capability, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> Handle)> _methods =
         new(StringComparer.Ordinal);
     private readonly List<string> _capabilities = [];
+    private readonly List<string> _computerCapabilities = [];
     private readonly ConcurrentDictionary<RemoteSession, byte> _sessions = new();
 
     public IReadOnlyList<string> Capabilities => _capabilities;
+
+    // Those that only a linked computer gets.
+    public IReadOnlyList<string> ComputerCapabilities => _computerCapabilities;
 
     public void Add<TResult>(string capability, string method, Func<RemoteSession, CancellationToken, Task<TResult>> handle)
         => Register(capability, method, async (session, _, cancellationToken) => await handle(session, cancellationToken).ConfigureAwait(false));
@@ -22,6 +26,15 @@ internal sealed class RemoteMethods
         Func<RemoteSession, TParams, CancellationToken, Task<TResult>> handle)
         => Register(capability, method, async (session, parameters, cancellationToken) =>
             await handle(session, ReadParameters<TParams>(parameters), cancellationToken).ConfigureAwait(false));
+
+    public void AddForComputers<TParams, TResult>(string capability, string method,
+        Func<RemoteSession, TParams, CancellationToken, Task<TResult>> handle)
+    {
+        _methods.Add(method, (capability, async (session, parameters, cancellationToken) =>
+            await handle(session, ReadParameters<TParams>(parameters), cancellationToken).ConfigureAwait(false)));
+        if (!_computerCapabilities.Contains(capability))
+            _computerCapabilities.Add(capability);
+    }
 
     private void Register(string capability, string method, Func<RemoteSession, JsonElement?, CancellationToken, Task<object?>> handle)
     {

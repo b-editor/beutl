@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Text;
 using System.ComponentModel;
+using System.Text.Json;
 
 namespace Beutl.RemoteControl;
 
@@ -78,19 +79,25 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
 
     public event EventHandler? Lost;
 
+    // Another session has taken the place of the one before. The other computer may have been restarted, and what it told
+    // meanwhile has not arrived.
+    public event EventHandler? Renewed;
+
     private async Task KeepAsync()
     {
         try
         {
             while (true)
             {
-                await WaitForDropAsync(Session).WaitAsync(_stop.Token).ConfigureAwait(false);
+                RemoteSession previous = Session;
+                await WaitForDropAsync(previous).WaitAsync(_stop.Token).ConfigureAwait(false);
                 if (await ReconnectAsync().ConfigureAwait(false) is { } reason)
                 {
                     await LoseAsync(reason).ConfigureAwait(false);
                     return;
                 }
                 Interlocked.Exchange(ref _renewed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
+                if (Session != previous) Renewed?.Invoke(this, EventArgs.Empty);
             }
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
@@ -184,6 +191,21 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         Lost?.Invoke(this, EventArgs.Empty);
     }
 
+    // Asks the other computer something that may be asked twice: when the session closes before the answer, the next one asks
+    // again. Unsupported when the other computer does not have the capability.
+    public Task<TResult> RequestAsync<TParams, TResult>(string capability, string method, TParams parameters, CancellationToken cancellationToken = default)
+        => RunAsync(ending => AskAsync<TParams, TResult>(capability, method, parameters, ending), cancellationToken);
+
+    // The same for a method without a result.
+    public Task RequestAsync<TParams>(string capability, string method, TParams parameters, CancellationToken cancellationToken = default)
+        => RunAsync(ending => AskAsync(capability, method, parameters, ending), cancellationToken);
+
+    // Opens the direct connection that sending and receiving need, or throws NoDirectConnection when the two computers do not
+    // reach each other. Tells how many bits a second the network can carry that it goes through on this computer, or null
+    // where the system does not say.
+    public Task<long?> ReachAsync(CancellationToken cancellationToken = default)
+        => RunAsync(async ending => (await ConnectDirectlyAsync(ending).ConfigureAwait(false)).Channel.LinkSpeed, cancellationToken);
+
     // Tells how many bytes of each of the contents the other computer does not have, null for those it has in full, and how
     // many it has room for.
     public Task<RemoteContentNeeds> CheckAsync(IReadOnlyList<RemoteContent> contents, CancellationToken cancellationToken = default)
@@ -197,7 +219,8 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         IEnumerable<RemoteContent[]> messages = contents.Count == 0 ? [[]] : contents.Chunk(RemoteContentList.MaxCount);
         foreach (RemoteContent[] some in messages)
         {
-            RemoteContentNeeds needs = await AskAsync<RemoteContentList, RemoteContentNeeds>(RemoteContentMethods.Check, new(some), cancellationToken)
+            RemoteContentNeeds needs = await AskAsync<RemoteContentList, RemoteContentNeeds>(
+                RemoteContentMethods.Capability, RemoteContentMethods.Check, new(some), cancellationToken)
                 .ConfigureAwait(false);
             missing.AddRange(needs.Missing);
             room = needs.FreeSpace;
@@ -280,7 +303,7 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
     }
 
     // The session that is there, or the next one when it has closed.
-    private async Task<RemoteSession> GetSessionAsync(CancellationToken cancellationToken)
+    private async Task<RemoteSession> GetSessionAsync(string capability, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -292,17 +315,20 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
                 await renewed.WaitAsync(cancellationToken).ConfigureAwait(false);
                 continue;
             }
-            return session.Supports(RemoteContentMethods.Capability) ? session : throw new RemoteComputerException(RemoteComputerError.Unsupported);
+            return session.Supports(capability) ? session : throw new RemoteComputerException(RemoteComputerError.Unsupported);
         }
     }
 
-    // For what can be asked again on the next session.
-    private async Task<TResult> AskAsync<TParams, TResult>(string method, TParams parameters, CancellationToken cancellationToken)
+    private async Task<TResult> AskAsync<TParams, TResult>(string capability, string method, TParams parameters, CancellationToken cancellationToken)
+        => RemoteJson.FromElement<TResult>(await AskAsync(capability, method, parameters, cancellationToken).ConfigureAwait(false))
+            ?? throw new RemoteRpcException(RemoteErrorCodes.InternalError, $"{method} returned null.");
+
+    private async Task<JsonElement> AskAsync<TParams>(string capability, string method, TParams parameters, CancellationToken cancellationToken)
     {
         while (true)
         {
-            RemoteSession session = await GetSessionAsync(cancellationToken).ConfigureAwait(false);
-            try { return await session.RequestAsync<TParams, TResult>(method, parameters, cancellationToken).ConfigureAwait(false); }
+            RemoteSession session = await GetSessionAsync(capability, cancellationToken).ConfigureAwait(false);
+            try { return await session.RequestAsync(method, RemoteJson.ToElement(parameters), cancellationToken).ConfigureAwait(false); }
             catch (RemoteSessionClosedException) { }
             catch (RemoteRpcException ex) { throw ExplainAnswer(ex); }
         }
@@ -333,7 +359,7 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
             {
                 if (failures > 0) await Task.Delay(_options.MinRetryDelay * failures, cancellationToken).ConfigureAwait(false);
                 (string id, used) = await ConnectDirectlyAsync(cancellationToken).ConfigureAwait(false);
-                RemoteSession session = await GetSessionAsync(cancellationToken).ConfigureAwait(false);
+                RemoteSession session = await GetSessionAsync(RemoteContentMethods.Capability, cancellationToken).ConfigureAwait(false);
                 try { await transfer(session, id, used).ConfigureAwait(false); }
                 catch (RemoteRpcException ex) { throw ExplainAnswer(ex); }
                 // The direct connection ends with the session.
@@ -409,8 +435,8 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
             RemoteContentConnectResult agreed;
             try
             {
-                agreed = await AskAsync<RemoteContentConnectParams, RemoteContentConnectResult>(RemoteContentMethods.Connect,
-                    new(listener?.Addresses, listener?.Port ?? 0), cancellationToken).ConfigureAwait(false);
+                agreed = await AskAsync<RemoteContentConnectParams, RemoteContentConnectResult>(RemoteContentMethods.Capability,
+                    RemoteContentMethods.Connect, new(listener?.Addresses, listener?.Port ?? 0), cancellationToken).ConfigureAwait(false);
             }
             catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.NoDirectConnection) { return null; }
             var secret = new RemoteContentSecret(Base64Url.DecodeFromChars(agreed.Id), Base64Url.DecodeFromChars(agreed.Secret));

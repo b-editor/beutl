@@ -46,6 +46,25 @@ public sealed partial class FontManager
     internal IReadOnlyList<string> OwnDirectories
         => _projectDirectory is { } directory ? [.. _fontDirs, GetProjectFontsDirectory(directory)] : _fontDirs;
 
+    // The font files by the families that are in them, those of the project ahead of the installed ones, as text resolves them. The
+    // fonts that Beutl brings along are in no file.
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> GetFontFiles()
+    {
+        var files = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        for (FontManager? manager = this; manager is not null; manager = manager._parent)
+        {
+            foreach (FontFile[] some in (ReadOnlySpan<FontFile[]>)[manager._projectFiles, manager._files])
+            {
+                foreach (IGrouping<string, string> family in some
+                             .SelectMany(file => file.Families.Select(family => (family.Name, file.Stamp.Path))).Distinct()
+                             .GroupBy(pair => pair.Name, pair => pair.Path, StringComparer.Ordinal))
+                    files.TryAdd(family.Key, [.. family]);
+            }
+        }
+
+        return files;
+    }
+
     internal static string GetProjectFontsDirectory(string projectDirectory)
         => Path.Combine(projectDirectory, "resources", "fonts");
 

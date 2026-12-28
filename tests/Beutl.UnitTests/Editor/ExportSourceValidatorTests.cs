@@ -8,6 +8,10 @@ using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Textures;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
@@ -1233,6 +1237,40 @@ public sealed class ExportSourceValidatorTests
             ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
 
         Assert.That(missing, Is.EqualTo(new[] { missingImage }));
+    }
+
+    // The objects of a 3D scene and the parameters of a script are in lists.
+    [Test]
+    public void CollectRenderableSources_ReachesObjectsInLists()
+    {
+        var world = new Scene3D();
+        world.Objects.Add(new Group3D
+        {
+            Children =
+            {
+                new Cube3D { Material = { Value = new UnlitMaterial { ColorMap = { Value = new ImageTextureSource { Source = { Value = Image("material.png") } } } } } },
+            },
+        });
+        world.Objects.Add(new DrawableObject3D { Children = { Picture("board.png") } });
+        world.Objects.Add(new Extrusion3D { Children = { new DrawableGroup { Children = { Picture("logo.png") } } } });
+        world.Objects.Add(new DrawableObject3D { IsEnabled = { Value = false }, Children = { Picture("hidden.png") } });
+        var script = new CSharpScriptDrawable { Parameters = { new ImageScriptParameter { Value = { Value = Image("parameter.png") } } } };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
+        scene.Children.Add(ElementWith(_root, world));
+        scene.Children.Add(ElementWith(_root, script));
+
+        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene);
+
+        Assert.That(sources.Select(Path.GetFileName), Is.EquivalentTo(new[] { "material.png", "board.png", "logo.png", "parameter.png" }));
+
+        SourceImage Picture(string name) => new() { Source = { Value = Image(name) } };
+
+        ImageSource Image(string name)
+        {
+            var source = new ImageSource();
+            source.ReadFrom(new Uri(Path.Combine(_root, name)));
+            return source;
+        }
     }
 
     // A single-frame preflight is a point sample, not an empty half-open window. GetPreviousAndNextKeyFrame

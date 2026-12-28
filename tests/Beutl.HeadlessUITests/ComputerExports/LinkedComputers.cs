@@ -1,0 +1,138 @@
+﻿using System.Net;
+using System.Reactive.Disposables;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Extensibility;
+using Beutl.Media.Decoding;
+using Beutl.RemoteControl;
+using Beutl.RemoteControl.Tests;
+using Beutl.Services;
+using Beutl.Services.ComputerExports;
+
+namespace Beutl.HeadlessUITests.ComputerExports;
+
+// The computers of an account on a relay of the test. Each has folders of its own, and makes exports with the fonts and decoders of
+// this process and the encoders that it is given.
+internal sealed class LinkedComputers : IAsyncDisposable
+{
+    private readonly List<LinkedComputer> _computers = [];
+
+    public FakeRelay Relay { get; } = new();
+
+    public string Directory { get; } = Path.Combine(Path.GetTempPath(), "beutl-computer-exports", Guid.NewGuid().ToString("N"));
+
+    // The two are linked, and see each other online.
+    public static async Task<(LinkedComputers All, LinkedComputer Laptop, LinkedComputer Studio)> StartTwoAsync(params ControllableEncodingExtension[] encoders)
+    {
+        var all = new LinkedComputers();
+        LinkedComputer laptop = await all.StartAsync("MacBook Air", encoders), studio = await all.StartAsync("Studio PC", encoders);
+        await LinkAsync(laptop, studio);
+        return (all, laptop, studio);
+    }
+
+    public async Task<LinkedComputer> StartAsync(string name, params ControllableEncodingExtension[] encoders)
+    {
+        var computer = new LinkedComputer(this, name, encoders);
+        _computers.Add(computer);
+        await computer.StartAsync();
+        return computer;
+    }
+
+    public static async Task LinkAsync(LinkedComputer first, LinkedComputer second)
+    {
+        first.Store.Link(new RemoteTrustedDevice(second.Key.Value, second.Name, "Windows 10.0.26100.0", DateTimeOffset.UtcNow));
+        second.Store.Link(new RemoteTrustedDevice(first.Key.Value, first.Name, "macOS 27.2.0", DateTimeOffset.UtcNow));
+        Assert.That(await TestLimits.UntilAsync(() => first.Sees(second) && second.Sees(first)), Is.True, "The computers did not see each other.");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (LinkedComputer computer in _computers) await computer.StopAsync();
+        await Relay.DisposeAsync();
+        if (System.IO.Directory.Exists(Directory)) System.IO.Directory.Delete(Directory, recursive: true);
+    }
+}
+
+internal sealed class LinkedComputer
+{
+    private readonly LinkedComputers _all;
+    private readonly List<IRunningOutput> _outputs = [];
+
+    public LinkedComputer(LinkedComputers all, string name, ControllableEncodingExtension[] encoders)
+    {
+        _all = all;
+        Name = name;
+        Directory = Path.Combine(all.Directory, name);
+        Store = new RemoteDeviceStore(Directory);
+        Contents = new RemoteContentStore(Path.Combine(Directory, "contents"));
+        Extensions.AddExtensions(1, encoders);
+    }
+
+    public string Name { get; }
+
+    public string Directory { get; }
+
+    // Where it keeps the exports that it makes.
+    public string ExportsDirectory => Path.Combine(Directory, "computer-exports");
+
+    public RemoteDeviceStore Store { get; }
+
+    public RemoteContentStore Contents { get; }
+
+    public ExtensionProvider Extensions { get; } = new(TestShell.Configuration.ExtensionConfig);
+
+    // Takes effect when it is started again.
+    public DecoderRegistry Decoders { get; set; } = TestShell.Decoders;
+
+    public RemoteDesktopHost Host { get; private set; } = null!;
+
+    public ComputerExportHost Exports { get; private set; } = null!;
+
+    public RemotePublicKey Key => Host.PublicKey!;
+
+    // The exports that its windows list.
+    public IReadOnlyList<IRunningOutput> Outputs { get { lock (_outputs) return [.. _outputs]; } }
+
+    public bool Sees(LinkedComputer other) => Host.OnlinePeers.Any(peer => peer.Key == other.Key.Value);
+
+    // Also after it was stopped, as when its Beutl is started again.
+    public async Task StartAsync()
+    {
+        var methods = new RemoteMethods();
+        Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
+        {
+            ConnectRelay = (key, _) => _all.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "Test OS"),
+            Info = new RemotePeerInfo("Beutl", "test"),
+            Capabilities = methods.Capabilities,
+            ComputerCapabilities = methods.ComputerCapabilities,
+            SessionInitialized = methods.Attach,
+            Contents = Contents,
+            // Nobody is asked by a firewall there.
+            ContentRoute = new RemoteContentRoute { OnlyAddress = IPAddress.Loopback, DialTimeout = TestLimits.Hang, ListenTimeout = TestLimits.Hang },
+            MinRetryDelay = TimeSpan.FromMilliseconds(20),
+            MaxRetryDelay = TimeSpan.FromMilliseconds(100),
+            PeerTimeout = TestLimits.Hang,
+        });
+        var services = new ComputerExportServices(Extensions, TestShell.FontManager, Decoders, components: null, output =>
+        {
+            lock (_outputs) _outputs.Add(output);
+            return Disposable.Create(() => { lock (_outputs) _outputs.Remove(output); });
+        });
+        Exports = new ComputerExportHost(Host, Store, Contents, ExportsDirectory, services,
+            key => Store.Computers.Single(computer => computer.Key == key.Value).Name,
+            (computer, export) => methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
+                session => session.Peer.Equals(computer)));
+        Exports.Register(methods);
+        Host.Start(allowControl: false);
+        Assert.That(await TestLimits.UntilAsync(() => Host.Status == RemoteRelayStatus.Online), Is.True, "The computer did not get online.");
+    }
+
+    public async Task StopAsync()
+    {
+        await Exports.DisposeAsync();
+        await Host.DisposeAsync();
+    }
+
+    public Task<RemoteComputerConnection> ConnectAsync(LinkedComputer other, RemoteNotificationHandler? notified = null)
+        => Host.ConnectAsync(other.Key, [RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability], notified).WaitAsync(TestLimits.Hang);
+}

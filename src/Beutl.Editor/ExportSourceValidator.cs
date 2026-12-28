@@ -18,9 +18,7 @@ public static class ExportSourceValidator
     /// Collects the sources of the graphics pass for the single frame at <paramref name="time"/>.
     /// </summary>
     public static IReadOnlySet<string> CollectRenderableSources(Scene scene, MediaTime time)
-        => CollectRenderableSources(
-            scene, new TimeRange(time, MediaTime.Zero),
-            [CompositionTarget.Graphics]);
+        => CollectRenderableSources(scene, new TimeRange(time, MediaTime.Zero), includeVideo: true, includeAudio: false);
 
     /// <summary>
     /// Collects the sources rendered anywhere in <paramref name="range"/>. Both the graphics and audio passes
@@ -32,21 +30,25 @@ public static class ExportSourceValidator
     /// <summary>Collects only sources used by the selected export passes.</summary>
     public static IReadOnlySet<string> CollectRenderableSources(
         Scene scene, TimeRange range, bool includeVideo, bool includeAudio, Rational? frameRate = null)
-        => CollectRenderableSources(scene, range,
-            (includeVideo, includeAudio) switch
-            {
-                (true, true) => [CompositionTarget.Graphics, CompositionTarget.Audio],
-                (true, false) => [CompositionTarget.Graphics],
-                (false, true) => [CompositionTarget.Audio],
-                _ => [],
-            }, frameRate);
-
-    private static IReadOnlySet<string> CollectRenderableSources(
-        Scene scene, TimeRange sceneWindow, CompositionTarget[] targets, Rational? frameRate = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        return EnumerateFileSources(scene, range, includeVideo, includeAudio, frameRate)
+            .Select(source => source.Uri.LocalPath).ToHashSet(StringComparer.Ordinal);
+    }
 
-        var paths = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>
+    /// Enumerates the sources themselves that the selected passes read from files. Several of them can be of the same file.
+    /// </summary>
+    internal static IEnumerable<IFileSource> EnumerateFileSources(
+        Scene scene, TimeRange range, bool includeVideo, bool includeAudio, Rational? frameRate = null)
+    {
+        CompositionTarget[] targets = (includeVideo, includeAudio) switch
+        {
+            (true, true) => [CompositionTarget.Graphics, CompositionTarget.Audio],
+            (true, false) => [CompositionTarget.Graphics],
+            (false, true) => [CompositionTarget.Audio],
+            _ => [],
+        };
         var visitedScenes = new HashSet<(Scene, CompositionTarget?)>();
         Rational rate = frameRate ?? scene.GetFrameRate();
         // Validate against the renderer's positive-rate contract before walking any sources.
@@ -55,18 +57,16 @@ public static class ExportSourceValidator
             _ = MediaTime.FromFrames(0, rate);
 
         // Sampled at the times that an export of the window renders.
-        var frames = new ExportFrames(scene, sceneWindow.Start, rate);
+        var frames = new ExportFrames(scene, range.Start, rate);
         foreach (CompositionTarget target in targets)
         {
             foreach (IFileSource source in ProxySourceEnumerator.EnumerateRenderableSceneSources(
-                         scene, visitedScenes, target, sceneWindow, rate, frames))
+                         scene, visitedScenes, target, range, rate, frames))
             {
-                if (source.Uri is { IsFile: true } uri)
-                    paths.Add(uri.LocalPath);
+                if (source.Uri is { IsFile: true })
+                    yield return source;
             }
         }
-
-        return paths;
     }
 
     /// <summary>

@@ -40,7 +40,9 @@ internal sealed class RunningOutputViewModel : IDisposable
 
         Status = FileStatus
             .Select(status => status ?? Strings.Encoding)
-            .Select(status => output.IsByAgent ? $"{AgentStrings.Title} · {status}" : status)
+            .Select(status => output.IsByAgent ? $"{AgentStrings.Title} · {status}"
+                : output.Computer is { } computer ? $"{computer} · {status}"
+                : status)
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
 

@@ -223,4 +223,7 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>"{0}"을(를) 재설정하지 못했습니다: {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>{0}에서</value>
+  </data>
 </root>

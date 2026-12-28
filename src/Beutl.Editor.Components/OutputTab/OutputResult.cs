@@ -87,7 +87,7 @@ internal static class OutputFailureText
     public static bool IsFolderAtFault(Exception failure) => Describe(failure) is not null;
 
     // ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows, ENOSPC on Linux and macOS.
-    private static bool IsDiskFull(Exception failure)
+    public static bool IsDiskFull(Exception failure)
         => failure is IOException && (OperatingSystem.IsWindows()
             ? failure.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
             : failure.HResult == 28);
