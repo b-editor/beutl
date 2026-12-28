@@ -409,6 +409,7 @@ public partial class PlayerView : UserControl
 
             SubscribeTransformOverlay(vm);
             SubscribeSelectionBar(vm);
+            SubscribeGradient(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
@@ -433,6 +434,7 @@ public partial class PlayerView : UserControl
                 guideOverlay.Zoom = matrix.M11;
                 markerOverlay.Zoom = matrix.M11;
                 noteOverlay.Zoom = matrix.M11;
+                gradientOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
@@ -662,7 +664,7 @@ public partial class PlayerView : UserControl
             : BtlMatrix.Identity;
         transformHandlesOverlay.UpdateEditingHandles(provider ?? drawable as IEditingHandleProvider, time, downstream);
         vm.ShowSelection(vm.SelectedElements, drawable);
-        UpdateSelectionBar();
+        UpdateGradient();
     }
 
     private static Orientation? FindLineDirection(BtlDrawable drawable, CompositionContext context)
@@ -744,7 +746,7 @@ public partial class PlayerView : UserControl
         transformHandlesOverlay.Clear();
         transformHandlesOverlay.ShowSelectionBoxes([]);
         (DataContext as PlayerViewModel)?.ShowSelection([], null);
-        UpdateSelectionBar();
+        UpdateGradient();
         InvalidateTransformHandleResource();
     }
 

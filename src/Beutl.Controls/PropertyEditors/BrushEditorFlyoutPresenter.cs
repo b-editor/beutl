@@ -1,4 +1,5 @@
-﻿using System.Reactive.Disposables;
+﻿using System.Reactive;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using Avalonia.Media.Immutable;
 using Beutl.Language;
 using Beutl.Reactive;
 using FluentAvalonia.UI.Media;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -119,6 +121,19 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     internal Func<Control, Action, IPropertyEditorDragSession?>? OpenStopPositionDrag { get; set; }
 
     private GradientStop? SelectedStop => _gradientStopsSlider?.SelectedStop;
+
+    internal event EventHandler? SelectedStopChanged;
+
+    // Where the selected stop is among the others, or -1 without one.
+    internal int SelectedStopIndex
+    {
+        get => SelectedStop is { } stop ? _gradientStopsSlider!.Stops?.IndexOf(stop) ?? -1 : -1;
+        set
+        {
+            if (value != SelectedStopIndex && _gradientStopsSlider?.Stops is { } stops && value >= 0 && value < stops.Count)
+                _gradientStopsSlider.SelectedStop = stops[value];
+        }
+    }
 
     // Ends the stop or color drag in progress without confirming it, for a host that ended the gesture itself.
     public void StopDrag()
@@ -287,6 +302,13 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             .Select(stop => stop?.GetObservable(GradientStop.OffsetProperty) ?? Observable.Empty<double>())
             .Switch()
             .Subscribe(offset => StopPosition.Value = (float)(offset * 100))
+            .DisposeWith(_disposables);
+        // It has another place among the others after it was moved past one.
+        selected.Select(_ => Unit.Default)
+            .Merge(slider.GetObservable(GradientStopsSlider.StopsProperty)
+                .Select(stops => stops?.CollectionChangedAsObservable().Select(_ => Unit.Default) ?? Observable.Empty<Unit>())
+                .Switch())
+            .Subscribe(_ => SelectedStopChanged?.Invoke(this, EventArgs.Empty))
             .DisposeWith(_disposables);
 
         Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))

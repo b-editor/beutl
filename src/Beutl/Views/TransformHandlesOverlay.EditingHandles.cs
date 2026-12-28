@@ -93,7 +93,7 @@ internal sealed partial class TransformHandlesOverlay
 
     public (IEditingHandleProvider Provider, EditingHandle Handle)? HitTestEditingHandle(Point point)
     {
-        if (!HasShape || _editingHandleProvider is null) return null;
+        if (!HasShape || HidesHandles || _editingHandleProvider is null) return null;
         EditingHandle? nearest = null;
         bool puppet = _editingHandleProvider is Puppet;
         double unit = 1 / _editingHandleZoom;

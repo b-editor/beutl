@@ -34,6 +34,7 @@ internal sealed class PreviewEditingHost : IDisposable
 {
     public const int FrameWidth = 1280;
     public const int FrameHeight = 720;
+    public const string BoxFont = "Beutl Test Axes";
 
     // The middle of the frame.
     public static readonly Point Middle = new(FrameWidth / 2.0, FrameHeight / 2.0);
@@ -96,6 +97,14 @@ internal sealed class PreviewEditingHost : IDisposable
         var host = new PreviewEditingHost(editor, window, elements);
         await host.RenderAsync();
         return host;
+    }
+
+    // Gives the project the font of the tests in which "0" is a full box.
+    public async Task AddBoxFontAsync()
+    {
+        using Stream stream = typeof(PreviewEditingHost).Assembly.GetManifestResourceStream("FontWithAxes.ttf")!;
+        Editor.GetRequiredService<FontManager>().AddFont(stream);
+        await RenderAsync();
     }
 
     // Waits for a new frame, and for what the frame changes on the UI thread.

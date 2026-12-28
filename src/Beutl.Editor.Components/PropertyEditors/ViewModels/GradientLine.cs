@@ -26,10 +26,20 @@ internal static class GradientLine
         return (ToRelative(middle - half, start.Unit, size), ToRelative(middle + half, end.Unit, size));
     }
 
-    private static float TurnsOf(Vector line) => line.IsDefault ? 0 : float.Atan2Pi(line.Y, line.X) / 2;
+    // Puts end in the nearest of the eight directions from start that are 45 degrees apart, when it is less than tolerance beside
+    // it, in radians. It stays as far from start as it is.
+    public static Point? Straighten(Point start, Point end, float tolerance)
+    {
+        Vector line = end - start;
+        float turns = TurnsOf(line);
+        float nearest = MathF.Round(turns * 8) / 8;
+        return line.IsDefault || MathF.Abs(turns - nearest) * MathF.Tau > tolerance ? null : start + (DirectionOf(nearest) * line.Length);
+    }
+
+    public static float TurnsOf(Vector line) => line.IsDefault ? 0 : float.Atan2Pi(line.Y, line.X) / 2;
 
     // Exact for the quarters.
-    private static Vector DirectionOf(float turns)
+    public static Vector DirectionOf(float turns)
     {
         (float sin, float cos) = float.SinCosPi(turns * 2);
         return new Vector(cos, sin);
@@ -38,7 +48,7 @@ internal static class GradientLine
     // How long the line in this direction is that gives the corners of the object the colors at its ends.
     private static float Reach(Vector direction, Size size) => MathF.Abs(direction.X * size.Width) + MathF.Abs(direction.Y * size.Height);
 
-    private static RelativePoint ToRelative(Point point, RelativeUnit unit, Size size)
+    public static RelativePoint ToRelative(Point point, RelativeUnit unit, Size size)
         => unit == RelativeUnit.Absolute
             ? new RelativePoint(point, unit)
             : new RelativePoint(Tidy(point.X / size.Width), Tidy(point.Y / size.Height), unit);
