@@ -33,11 +33,15 @@ internal sealed class MotionPathEdit
     // same place, and move together so that it goes on to rest there, unless only the pressed one is to move.
     public void Move(Vector byFrame, float reach, bool onlyPressed)
     {
+        Vector alongX = FindDirection(new Vector(1, 0)), alongY = FindDirection(new Vector(0, 1));
+        bool movesX = _path.X.CanEdit && (_pressed.X is not null || MeasureFrom(alongY) > reach);
+        bool movesY = _path.Y.CanEdit && (_pressed.Y is not null || MeasureFrom(alongX) > reach);
+        // On the line of one of them, what the pointer is beside it does not count.
+        if (movesX != movesY && (movesX ? alongX : alongY) is var line && line != default)
+            byFrame = line * ((byFrame.X * line.X) + (byFrame.Y * line.Y));
         Vector by = Convert(_pressed, byFrame);
         if (!float.IsFinite(by.X) || !float.IsFinite(by.Y)) return;
 
-        bool movesX = _path.X.CanEdit && (_pressed.X is not null || MeasureFrom(new Vector(0, 1)) > reach);
-        bool movesY = _path.Y.CanEdit && (_pressed.Y is not null || MeasureFrom(new Vector(1, 0)) > reach);
         MotionPathKey[] moved = onlyPressed ? [_pressed] : _together;
         Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, FindStep);
         _x.Apply(movesX ? steps.ToDictionary(step => step.Key, step => step.Value.X) : []);
@@ -47,16 +51,20 @@ internal sealed class MotionPathEdit
         Vector FindStep(MotionPathKey key)
             => !ReferenceEquals(key, _pressed) && Convert(key, byFrame) is var step && float.IsFinite(step.X) && float.IsFinite(step.Y) ? step : by;
 
-        // How far the pointer is from the line that the axis takes the object along.
-        float MeasureFrom(Vector axis)
+        // Where X or Y takes the object in the frame, as long as one pixel, or nothing when it is seen from the side.
+        Vector FindDirection(Vector axis)
         {
             Point along = _pressed.Map(_pressed.Translation + axis);
-            (float x, float y) = (along.X - _pressed.Position.X, along.Y - _pressed.Position.Y);
-            float length = MathF.Sqrt((x * x) + (y * y));
-            return length < 1e-6f
-                ? MathF.Sqrt((byFrame.X * byFrame.X) + (byFrame.Y * byFrame.Y))
-                : MathF.Abs((byFrame.X * y) - (byFrame.Y * x)) / length;
+            var direction = new Vector(along.X - _pressed.Position.X, along.Y - _pressed.Position.Y);
+            float length = MathF.Sqrt((direction.X * direction.X) + (direction.Y * direction.Y));
+            return length < 1e-6f ? default : direction / length;
         }
+
+        // How far the pointer is from the line in that direction.
+        float MeasureFrom(Vector direction)
+            => direction == default
+                ? MathF.Sqrt((byFrame.X * byFrame.X) + (byFrame.Y * byFrame.Y))
+                : MathF.Abs((byFrame.X * direction.Y) - (byFrame.Y * direction.X));
     }
 
     // Gives the point a keyframe of the one of X and Y that has none there. The object goes on to move as it does.

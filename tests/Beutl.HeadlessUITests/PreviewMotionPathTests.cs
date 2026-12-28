@@ -528,6 +528,9 @@ public sealed class PreviewMotionPathTests
         });
         await DragAsync(host, At(host, 1), new Vector(0, 12));
         Assert.That(TranslateOf(host).Y.GetKeyFrameAnimation(), Is.Null);
+        Assert.That(Values(TranslateOf(host).X)[1], Is.EqualTo(-100).Within(0.5), "It stays below the pointer.");
+        await DragAsync(host, At(host, 1), new Vector(30, 12));
+        Assert.That(Values(TranslateOf(host).X)[1], Is.EqualTo(-70).Within(0.5));
         await DragAsync(host, At(host, 1), new Vector(0, 40));
         Assert.That(TranslateOf(host).Y.GetKeyFrameAnimation()?.KeyFrames, Has.Count.EqualTo(3));
     }
