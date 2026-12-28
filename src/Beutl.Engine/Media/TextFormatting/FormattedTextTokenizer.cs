@@ -58,14 +58,11 @@ public readonly struct FormattedTextTokenizer(string str)
     {
         ReadOnlySpan<char> span = s.AsSpan();
         int tagStart = span.IndexOf("<", StringComparison.Ordinal);
-        int tagEnd = span.IndexOf(">", StringComparison.Ordinal);
+        int tagLength = tagStart < 0 ? 0 : span[tagStart..].IndexOf('>') + 1;
 
-        bool isMatch = tagStart >= 0 && tagEnd >= 0 &&
-                       tagStart < tagEnd;
-
-        if (isMatch)
+        if (tagLength > 0)
         {
-            Process(s, tagStart, tagEnd - tagStart + 1);
+            Process(s, tagStart, tagLength);
         }
         else if (s.Length > 0)
         {

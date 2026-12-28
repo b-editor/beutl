@@ -69,6 +69,21 @@ internal static class BuiltInPropertyEditors
         TextBoxNumber<float>(registry, text => [text.BoxWidth, text.BoxHeight]);
         TextBoxNumber<int>(registry, text => [text.MaxLines]);
 
+        // It comes before the editor of any string.
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(string),
+            CreateContext = properties => properties[0] is IPropertyAdapter<string?> property
+                && property.GetEngineProperty() is { } value
+                && (value.GetOwnerObject() as TextBlock)?.Text == value
+                    ? new StringEditorViewModel(property)
+                    : null,
+            CreateControl = (_, _) => new FormattedTextEditor(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
         Combined<float, Graphics.Point, (float, float)>(registry,

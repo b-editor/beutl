@@ -145,11 +145,11 @@ public class ProjectPersistenceTests
         });
     }
 
-    // 2.0.0-preview.21 is the last release without shared media references (#5767), so a save asks for a later version.
+    // 2.0.0-preview.24 is the last release that reads the letter spacing of a text in pixels, so a save asks for a later version.
     [TestCase("2.0.0-alpha.1", FileFormat.Floor)]
     [TestCase("2.0.0-preview.2", FileFormat.Floor)]
     [TestCase("2.0.0-preview.16", FileFormat.Floor)]
-    [TestCase("2.0.0-preview.17", FileFormat.Floor)]
+    [TestCase("2.0.0-preview.24", FileFormat.Floor)]
     [TestCase("2.1.0", "2.1.0")]
     public void A_save_records_the_higher_of_the_recorded_minimum_and_the_floor(
         string recordedMinAppVersion,

@@ -106,13 +106,13 @@ public class TextBlockTests
 
     [Test]
     public void RenderedLines_AlignToTheLongestLine(
-        [Values] TextAlignment alignment, [Values] bool split, [Values(0f, 6f)] float spacing)
+        [Values] TextAlignment alignment, [Values] bool split, [Values(0f, 15f)] float spacing)
     {
         // Matching first/last glyphs make the ink edges comparable even with different styles inside a line.
         TextBlock block = CreateTextBlock("HH\nHHHHHHHH\n\nH<b>H</b><cspace=12>H</cspace>H\nH", 40);
         block.TextAlignment.Value = alignment;
         block.SplitByCharacters.Value = split;
-        block.Spacing.Value = spacing;
+        block.LetterSpacing.Value = spacing;
         using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
         using var node = new DrawableRenderNode(resource);
         Record(resource, node);
@@ -297,7 +297,7 @@ public class TextBlockTests
         tb.FontWeight.Value = typeface.Weight;
         tb.Size.Value = size;
         tb.Fill.Value = Brushes.Black;
-        tb.Spacing.Value = 0;
+        tb.LetterSpacing.Value = 0;
         tb.Text.Value = text;
         return tb;
     }

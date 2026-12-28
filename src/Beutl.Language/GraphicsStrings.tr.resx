@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>Metni kaydırır ve en fazla satır sayısını aşmayana kadar harfleri küçültür.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Karakter aralığı</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Karakterler arasındaki boşluk; metin boyutunun yüzdesi olarak.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Satır aralığı</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Satırlar arasındaki mesafe; satır yüksekliğinin yüzdesi olarak.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Ruby</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Ruby ekle…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Ruby'yi değiştir…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Ruby'yi kaldır</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Yazı tipi ailesi</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Boyut</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Karakter aralığı</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Karakterlere göre böl</value>

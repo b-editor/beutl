@@ -167,6 +167,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
 
     public bool BeginOnNewLine { get; set; } = false;
 
+    // The reading over this text and the texts beside it that hold the same one.
+    internal TextRuby? Ruby { get; set; }
+
     public Brush.Resource? Brush { get; set; }
 
     public Pen.Resource? Pen
@@ -381,6 +384,22 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         MeasureAndSetField();
         return _glyphParts;
     }
+
+    // Another text that is drawn as this one, which the caller owns.
+    internal FormattedText CopyWith(StringSpan text) => new(Fonts)
+    {
+        Text = text,
+        Font = Font,
+        Style = Style,
+        Weight = Weight,
+        Axes = Axes,
+        Features = Features,
+        Size = Size,
+        Spacing = Spacing,
+        Brush = Brush,
+        Pen = Pen,
+        Ruby = Ruby,
+    };
 
     // A borrowed, already-shaped single-glyph run, owned by this text just like ToGeometries().
     // Keeping the glyph ID and position preserves ligatures, surrogate pairs and character spacing.

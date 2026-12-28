@@ -117,6 +117,10 @@ public static class FormattedTextParser
         {
             return TagType.SingleLine;
         }
+        else if (name.SequenceEqual("ruby"))
+        {
+            return TagType.Ruby;
+        }
         else if (name.StartsWith("#", StringComparison.Ordinal))
         {
             return TagType.ColorHash;
@@ -319,6 +323,29 @@ public static class FormattedTextParser
             return false;
         }
 
+        /// <summary>Gets the space between letters that is given as a percentage of their size.</summary>
+        public bool TryGetLetterSpacing(out float percent)
+        {
+            ReadOnlySpan<char> value = RemoveQuotation(Value);
+            if (Type is TagType.CharSpace && value.EndsWith('%')
+                && float.TryParse(value[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out percent))
+            {
+                return true;
+            }
+
+            percent = 0;
+            return false;
+        }
+
+        /// <summary>Gets the reading that is drawn over the enclosed text.</summary>
+        public bool TryGetRuby([NotNullWhen(true)] out string? reading)
+        {
+            ReadOnlySpan<char> value = RemoveQuotation(Value).Trim();
+            // A line break would end the line that the reading is drawn as.
+            reading = Type is TagType.Ruby && !value.IsEmpty && !value.ContainsAny('\n', '\r') ? value.ToString() : null;
+            return reading is not null;
+        }
+
         public bool TryGetFontWeight(out FontWeight weight)
         {
             if (Type is TagType.FontWeight or TagType.FontWeightBold)
@@ -415,6 +442,7 @@ public static class FormattedTextParser
         FontStyle,
         FontStyleItalic,
         NoParse,
-        SingleLine
+        SingleLine,
+        Ruby
     }
 }

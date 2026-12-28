@@ -44,68 +44,36 @@ internal sealed class TextPartLayout
     public TextPartTag CreateTag(long occurrence, TextPartIndices indices)
         => new(occurrence, Revision, indices, Counts, WritingMode) { Positions = Positions };
 
-    public static TextPartLayout Create(
-        TextElements elements, VerticalTextLayout? verticalLayout, WritingMode writingMode,
-        TextAlignment alignment, float lineLength, int revision)
+    public static TextPartLayout Create(TextLineLayout layout, TextAlignment alignment, float lineLength, int revision)
     {
         var runs = new List<Run>();
         var characters = new List<TextPartPlacement>();
         int words = 0;
         int lines = 0;
 
-        if (verticalLayout is null)
+        foreach (TextLineLayout.Line line in layout.Lines)
         {
-            float bottom = 0;
-            float firstBaseline = 0;
-            foreach (Span<FormattedText> line in elements.Lines)
+            float start = TextBlock.GetLineOffset(alignment, lineLength, line.Length);
+            int word = -1;
+            int firstOfBase = characters.Count;
+            TextRuby? ruby = null;
+            foreach (TextLineLayout.Run run in line.Runs)
             {
-                Size lineSize = TextBlock.MeasureLine(line);
-                float baseline = bottom - TextBlock.MinAscent(line);
-                if (lines == 0)
-                    firstBaseline = baseline;
-                float alignmentOffset = TextBlock.GetLineOffset(alignment, lineLength, lineSize.Width);
-                float right = alignmentOffset;
-                float advance = 0;
-                int word = -1;
-                foreach (FormattedText run in line)
-                {
-                    if (run.Text.Length == 0)
-                        continue;
+                if (run.Text.Ruby != ruby)
+                    (ruby, firstOfBase) = (run.Text.Ruby, characters.Count);
 
-                    float spacing = run.Spacing / 2;
-                    Matrix transform = Matrix.CreateTranslation(right + spacing, baseline);
-                    AddRun(run, transform, advance + spacing, lineSize.Width, baseline - firstBaseline, ref word);
-                    float runWidth = run.Bounds.Width + run.Spacing;
-                    right += runWidth;
-                    advance += runWidth;
-                }
-                bottom += lineSize.Height;
-                lines++;
+                Matrix transform = layout.GetTransform(line, run, start);
+                if (run.Scale == 1)
+                    AddRun(run.Text, transform, run.Offset, line.Length, line.Position - layout.Lines[0].Position, ref word);
+                else
+                    AddReading(run, transform, firstOfBase);
             }
-        }
-        else
-        {
-            float right = verticalLayout.Size.Width;
-            float firstCenter = 0;
-            foreach (VerticalTextLayout.Column column in verticalLayout.Columns)
-            {
-                float center = right - column.Width / 2;
-                if (lines == 0)
-                    firstCenter = center;
-                float top = TextBlock.GetLineOffset(alignment, lineLength, column.Height);
-                int word = -1;
-                foreach (VerticalTextLayout.Run run in column.Runs)
-                {
-                    Matrix transform = VerticalTextLayout.GetTransform(run, center, top);
-                    AddRun(run.Text, transform, run.Offset, column.Height, firstCenter - center, ref word);
-                }
-                right -= column.Width;
-                lines++;
-            }
+
+            lines++;
         }
 
         return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
-            new TextPartCounts(characters.Count, words, lines), writingMode, revision);
+            new TextPartCounts(characters.Count, words, lines), layout.WritingMode, revision);
 
         void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)
         {
@@ -147,6 +115,22 @@ internal sealed class TextPartLayout
             for (int i = 0; i < glyphs.Length; i++)
                 glyphIndices[i] = sourceIndices[glyphs[i].Cluster];
             runs.Add(new Run(run, transform, glyphIndices));
+        }
+
+        // Each letter of a reading moves with the character of its base that it is nearest to.
+        void AddReading(TextLineLayout.Run run, Matrix transform, int firstOfBase)
+        {
+            ReadOnlySpan<FormattedText.GlyphPart> glyphs = run.Text.GetGlyphParts();
+            var glyphIndices = new TextPartIndices[glyphs.Length];
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                float middle = run.Offset + run.Scale * (glyphs[i].AdvanceStart + glyphs[i].AdvanceEnd) / 2;
+                glyphIndices[i] = characters.Count == firstOfBase
+                    ? new TextPartIndices(-1, -1, lines)
+                    : characters.Skip(firstOfBase).MinBy(character => MathF.Abs(character.Distance - middle)).Indices;
+            }
+
+            runs.Add(new Run(run.Text, transform, glyphIndices));
         }
     }
 }

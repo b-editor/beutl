@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>줄을 바꾼 뒤 최대 줄 수를 넘지 않을 때까지 글자를 작게 합니다.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>문자 간격</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>문자 사이의 간격입니다. 글자 크기에 대한 비율로 지정합니다.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>줄 간격</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>줄 사이의 간격입니다. 줄 높이에 대한 비율로 지정합니다.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>루비</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>루비 추가…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>루비 변경…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>루비 제거</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>글꼴 모음</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>크기</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>문자 간격</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>문자별 분할</value>

@@ -364,6 +364,15 @@ public abstract partial class GraphNode : EngineObject
                     && nameValue.TryGetValue(out string? itemName))
                 {
                     INodeMember? nodeMember = Items.FirstOrDefault(x => x.Name.Value == itemName);
+                    // A port is named after its property, which can have been renamed.
+                    if (nodeMember is null && Items.FirstOrDefault(x => FormerPersistedNames.IsMemberKey(
+                            itemName, x.Name.Value, x.Property?.GetEngineProperty()?.GetAttributes())) is { } renamed)
+                    {
+                        nodeMember = renamed;
+                        itemObj = itemObj.DeepClone().AsObject();
+                        itemObj["Name"] = renamed.Name.Value;
+                    }
+
                     if (nodeMember is ICoreSerializable serializable)
                     {
                         CoreSerializer.PopulateFromJsonObject(serializable, itemObj);

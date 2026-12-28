@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>自动换行，并缩小文字，直到不超过最大行数。</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>字符间距</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>字符之间的间隔，以文字大小的百分比表示。</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>行距</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>行与行之间的间隔，以行高的百分比表示。</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>注音</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>添加注音…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>更改注音…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>移除注音</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>字体族</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>大小</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>字符间距</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>按字符分割</value>
