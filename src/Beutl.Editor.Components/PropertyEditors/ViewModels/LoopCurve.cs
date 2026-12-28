@@ -27,9 +27,11 @@ internal sealed record LoopCurve(
     private static readonly MethodInfo s_createReader =
         typeof(LoopCurve).GetMethod(nameof(CreateReaderCore), BindingFlags.Static | BindingFlags.NonPublic)!;
 
-    // The times on the scene's clock at which one of the properties has a keyframe, in order.
+    // The times on the scene's clock, in order, at which a loop of the properties finds a keyframe.
     public static MediaTime[] FindKeyTimes(IEnumerable<IProperty> properties)
         => [.. properties
+            .SelectMany(FindLoopedTogether)
+            .Distinct()
             .SelectMany(FindAnimations)
             .SelectMany(animation => animation.KeyFrames.Select(key => AnimationOperations.GetTimeOrigin(animation) + key.KeyTime.Value))
             .Distinct()
@@ -62,6 +64,13 @@ internal sealed record LoopCurve(
 
     private static double Position(TimeRange range, MediaTime time)
         => (time - range.Start).Flicks / (double)range.Duration.Flicks;
+
+    // An expression that a row shares between its properties repeats the keyframes of all of them.
+    private static IEnumerable<IProperty> FindLoopedTogether(IProperty property)
+        => property is IExpressionProperty { Expression: IComponentExpression } && property.GetOwnerObject() is { } owner
+           && CombinedEditorAttribute.FindMembers(owner, property) is { } members
+            ? members
+            : [property];
 
     private static IEnumerable<IKeyFrameAnimation> FindAnimations(IProperty property)
         => property.GetPropertyAnimation() switch

@@ -699,7 +699,7 @@
     <value>Continua</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Prosegue alla velocità che il valore ha all’ultimo fotogramma chiave. Se lì si ferma, resta fermo.</value>
+    <value>Prosegue alla velocità che il valore ha al fotogramma chiave dell’estremità. Se lì si ferma, resta fermo.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>Questo tipo di valore non può essere sommato.</value>

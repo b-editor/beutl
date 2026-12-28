@@ -699,7 +699,7 @@
     <value>Continue</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Goes on at the speed the value has at the last keyframe. Where it comes to rest there, it stays.</value>
+    <value>Goes on at the speed the value has at the outermost keyframe. Where it comes to rest there, it stays.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>This kind of value cannot be added up.</value>

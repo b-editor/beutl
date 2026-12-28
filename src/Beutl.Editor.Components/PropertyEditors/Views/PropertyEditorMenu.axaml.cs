@@ -258,15 +258,17 @@ public sealed partial class PropertyEditorMenu : UserControl
         if (!IsField || model is null) return;
 
         bool animates = model.PropertyAdapter is IAnimatablePropertyAdapter;
-        _fieldSubscription = model.HasAnimation
+        var subscriptions = new CompositeDisposable();
+        _fieldSubscription = subscriptions;
+        model.Own(subscriptions);
+        subscriptions.Add(model.HasAnimation
             .CombineLatest(model.HasExpression, model.IsLinked, _markerTip,
                 (hasAnimation, hasExpression, linked, markers) => hasAnimation || hasExpression || linked || markers is not null)
-            .Subscribe(says => IsVisible = says || (ShowsAtRest && animates));
-        model.Own(_fieldSubscription);
+            .Subscribe(says => IsVisible = says || (ShowsAtRest && animates)));
         // The curve behind the name shows a loop, so the diamond does not call it an expression.
         if (model.PropertyAdapter is IExpressionPropertyAdapter expression)
         {
-            model.Own(expression.ObserveExpression
+            subscriptions.Add(expression.ObserveExpression
                 .Subscribe(_ => expressionBadge.Opacity = KeyFrameLoop.Find(expression.Expression) is null ? 1 : 0));
         }
     }

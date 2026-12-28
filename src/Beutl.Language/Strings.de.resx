@@ -699,7 +699,7 @@
     <value>Weiter</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Läuft mit der Geschwindigkeit weiter, die der Wert am letzten Keyframe hat. Kommt er dort zur Ruhe, bleibt er stehen.</value>
+    <value>Läuft mit der Geschwindigkeit weiter, die der Wert am äußersten Keyframe hat. Kommt er dort zur Ruhe, bleibt er stehen.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>Werte dieser Art lassen sich nicht addieren.</value>

@@ -115,7 +115,7 @@ internal sealed class LoopViewModel : IDisposable
     private void Write(KeyFrameLoop loop)
     {
         // The new kind shows at once, before the edit's own notification.
-        if (_editor.SetExpression(loop.ToExpression(), out _)) Refresh();
+        if (_editor.SetOwnExpression(loop.ToExpression(), out _)) Refresh();
     }
 
     private void Refresh()
@@ -127,7 +127,7 @@ internal sealed class LoopViewModel : IDisposable
         }
 
         string? expression = _editor.GetExpressionString();
-        KeyFrameLoop? loop = KeyFrameLoop.Parse(expression);
+        KeyFrameLoop? loop = KeyFrameLoop.Find((_editor.PropertyAdapter as IExpressionPropertyAdapter)?.Expression);
         OtherExpression.Value = loop is null && !string.IsNullOrWhiteSpace(expression) ? expression : null;
         if (loop is { } found) Side.Value = found.Side;
         Loop.Value = loop;

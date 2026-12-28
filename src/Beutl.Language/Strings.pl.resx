@@ -699,7 +699,7 @@
     <value>Dalej</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Porusza się dalej z prędkością, jaką wartość ma w ostatniej klatce kluczowej. Jeśli tam się zatrzymuje, pozostaje w miejscu.</value>
+    <value>Porusza się dalej z prędkością, jaką wartość ma w skrajnej klatce kluczowej. Jeśli tam się zatrzymuje, pozostaje w miejscu.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>Wartości tego rodzaju nie można dodawać.</value>

@@ -669,7 +669,7 @@
     <value>Continuar</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Sigue a la velocidad que tiene el valor en el último fotograma clave. Si allí se detiene, se queda quieto.</value>
+    <value>Sigue a la velocidad que tiene el valor en el fotograma clave del extremo. Si allí se detiene, se queda quieto.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>Este tipo de valor no se puede sumar.</value>

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Composition;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -243,6 +244,38 @@ public sealed partial class ElementPanelTests
             Assert.That(graph.FindLoopedTimes(), Is.EqualTo(new[] { 0.4, 0.8 }.Select(MediaTime.FromSeconds)));
             Assert.That(graph.LoopsBefore.Value, Is.True);
             Assert.That(graph.ReadLoop(graph.Views[0], MediaTime.FromSeconds(1.2)), Is.EqualTo(0).Within(0.01));
+        });
+    }
+
+    // The row of the position in the list of every property gives X and Y one expression, and each has a field in the panel.
+    [AvaloniaTest]
+    public async Task A_loop_that_two_values_share_is_read_from_each_and_a_change_is_for_one_alone()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var translate = (TranslateTransform)panel.Transforms[0];
+        Animate(translate.X, (0.2, 0), (0.4, 10));
+        Animate(translate.Y, (0.2, 0), (0.4, 10), (0.8, 30));
+        Assert.That(ComponentExpression<Point, float>.TryParse(
+            new KeyFrameLoop(LoopMode.PingPong, LoopSide.After).ToExpression(), out IExpression<float>[]? shared, out _), Is.True);
+        translate.X.Expression = shared![0];
+        translate.Y.Expression = shared[1];
+        HeadlessTestHelpers.Render(3);
+        using var keyTimes = new ElementKeyTimes(panel.Element) { IsShown = true };
+        using var loop = new LoopViewModel(panel.Editor(translate.X));
+        Assert.Multiple(() =>
+        {
+            Assert.That(loop.Loop.Value, Is.EqualTo(new KeyFrameLoop(LoopMode.PingPong, LoopSide.After)));
+            Assert.That(loop.OtherExpression.Value, Is.Null);
+            // Both go back and forth over the keyframes of both.
+            Assert.That(keyTimes.Repeats.Value, Is.EqualTo(new[] { 1.2, 1.4, 1.6, 2 }.Select(MediaTime.FromSeconds)));
+        });
+
+        loop.SetMode(LoopMode.Cycle);
+        Assert.Multiple(() =>
+        {
+            Assert.That(loop.Loop.Value, Is.EqualTo(new KeyFrameLoop(LoopMode.Cycle, LoopSide.After)));
+            Assert.That(translate.X.Evaluate(new EvaluationContext(MediaTime.FromSeconds(0.5))), Is.EqualTo(5).Within(0.01));
+            Assert.That(KeyFrameLoop.Find(translate.Y)?.Mode, Is.EqualTo(LoopMode.PingPong));
         });
     }
 

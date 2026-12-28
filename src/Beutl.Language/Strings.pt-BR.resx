@@ -699,7 +699,7 @@
     <value>Continuar</value>
   </data>
   <data name="Loop_Continue_Description" xml:space="preserve">
-    <value>Continua na velocidade que o valor tem no último quadro-chave. Se ele para ali, fica parado.</value>
+    <value>Continua na velocidade que o valor tem no quadro-chave da ponta. Se ele para ali, fica parado.</value>
   </data>
   <data name="Loop_NeedsNumbers" xml:space="preserve">
     <value>Este tipo de valor não pode ser somado.</value>
