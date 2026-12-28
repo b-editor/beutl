@@ -405,7 +405,6 @@ internal sealed partial class HtmlCompositionSync
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
             int pageLayer = FindPageLayer(placement, tied);
-            placement.PageLayer = pageLayer;
             KeyValuePair<DirtyKey, DirtyKinds>[] touched;
             lock (_gate)
             {
@@ -569,6 +568,17 @@ internal sealed partial class HtmlCompositionSync
                 room.Shifts,
                 new HashSet<Element>(
                     clips.Where(clip => room.Clips.ContainsKey(clip.Key)).Select(clip => clip.Element).OfType<Element>(), ReferenceEqualityComparer.Instance));
+            // Learning the page layer on import must not add an undo step. Only record a shift made while arranging the elements.
+            int pageLayerBefore = pageLayer;
+            pageLayer = room.PageLayer;
+            placement.PageLayer = pageLayer;
+            if (pageLayerBefore != pageLayer)
+            {
+                // The page can be deleted after undo, before another read can refresh its remembered layer.
+                _host.Record(
+                    () => SetPageLayer(placement, pageLayer),
+                    () => SetPageLayer(placement, pageLayerBefore));
+            }
             foreach (ReadClip clip in clips)
             {
                 if (clip.Element is not { } element)
