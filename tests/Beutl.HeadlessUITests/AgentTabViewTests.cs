@@ -557,7 +557,7 @@ public sealed class AgentTabViewTests
             Assert.That(answers["tone"], Is.EqualTo(new[] { "Warm" }));
             Assert.That(answers.ContainsKey("notes"), Is.False);
             Assert.That(viewModel.HasActiveQuestion, Is.False);
-            Assert.That(view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible, Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible);
         }
         finally
         {

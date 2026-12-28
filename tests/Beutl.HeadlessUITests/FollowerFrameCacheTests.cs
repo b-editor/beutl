@@ -251,17 +251,14 @@ public sealed class FollowerFrameCacheTests
             editor.Scene.Children.Remove(followedElement);
             editor.HistoryManager.Commit("remove followed");
             await WaitForPreviewAsync(editor, Colors.Black);
-            Assert.That(renders.Count, Is.GreaterThan(0));
+            await WaitForRenderAsync(renders);
 
             int beforeUndo = renders.Count;
             editor.HistoryManager.Undo();
             HeadlessTestHelpers.Settle();
             await WaitForPreviewAsync(editor, Colors.Red);
-            Assert.Multiple(() =>
-            {
-                Assert.That(renders.Count, Is.GreaterThan(beforeUndo));
-                Assert.That(followedElement.HierarchicalParent, Is.SameAs(editor.Scene));
-            });
+            await WaitForRenderAsync(renders, beforeUndo);
+            Assert.That(followedElement.HierarchicalParent, Is.SameAs(editor.Scene));
         }
         finally
         {
@@ -397,9 +394,10 @@ public sealed class FollowerFrameCacheTests
         editor.HistoryManager.Commit("remove followed");
     }
 
-    private static Task WaitForRenderAsync(RenderCounter renders)
+    // The preview shows a new picture before AfterRendered counts it.
+    private static Task WaitForRenderAsync(RenderCounter renders, int previousCount = 0)
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => renders.Count > 0, TestLimits.Hang, "The preview was not rendered again.");
+            () => renders.Count > previousCount, TestLimits.Hang, "The preview was not rendered again.");
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)
     {
