@@ -21,7 +21,7 @@
             </Border>
 
             <UniformGrid x:Name="kinds"
-                         ColumnSpacing="8"
+                         ColumnSpacing="6"
                          IsEnabled="{Binding CanEdit.Value}"
                          Rows="1" />
 

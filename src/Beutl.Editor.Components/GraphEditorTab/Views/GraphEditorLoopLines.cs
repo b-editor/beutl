@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 
@@ -44,11 +45,30 @@ internal sealed class GraphEditorLoopLines : Control
         set => SetValue(OffsetProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Follow();
+    }
+
+    // The property that is followed lives on with the project, and would keep this view.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _subscription?.Dispose();
+        _subscription = null;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        Follow();
+    }
+
+    private void Follow()
+    {
         _subscription?.Dispose();
-        _subscription = DataContext is GraphEditorViewModel { IsDisposed: false } model
+        _subscription = this.IsAttachedToVisualTree() && DataContext is GraphEditorViewModel { IsDisposed: false } model
             ? Observable.Merge(
                     model.ObserveLoop(),
                     model.Options.Select(_ => Unit.Default),

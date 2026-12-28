@@ -77,8 +77,9 @@ internal sealed partial class LoopView : UserControl
         var choice = new RadioButton
         {
             Tag = mode,
-            // The application's style for radio buttons leaves room for a mark, which a card has none of.
-            Padding = new Thickness(2, 8),
+            // The application's style for radio buttons leaves room for a mark, which a card has none of. The names need all of
+            // the width.
+            Padding = new Thickness(0, 8),
             [!ThemeProperty] = new DynamicResourceExtension("PropertyFieldCardRadioButton"),
             Content = new StackPanel
             {

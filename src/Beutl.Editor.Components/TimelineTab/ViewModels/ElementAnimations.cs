@@ -221,8 +221,8 @@ internal static class ElementAnimations
 
     // Goes below each object along ChildObjects once, through an engine object's properties in the order its panel
     // shows them, then the rest, and calls found for each animation once, with keys or without, and
-    // foundExpression for each expression. Keyframes are not
-    // walked into, as nothing below them holds an animation.
+    // foundExpression for each property with an expression. Keyframes are not walked into, as nothing below them holds an
+    // animation.
     private sealed class Walker(Action<IKeyFrameAnimation> found, Action<IExpressionProperty>? foundExpression = null)
     {
         private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
