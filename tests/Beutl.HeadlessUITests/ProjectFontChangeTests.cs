@@ -94,6 +94,57 @@ public class ProjectFontChangeTests
     }
 
     [AvaloniaTest]
+    public async Task Scene_free_tools_refresh_and_list_the_requesting_projects_fonts()
+    {
+        var (a, _, _) = await TestShell.OpenNewSceneAsync("fonts-a");
+        string fileA = a.Uri!.LocalPath;
+        string fontsA = Path.Combine(Path.GetDirectoryName(fileA)!, "resources", "fonts");
+        FontManager managerA = TestShell.Project.ProjectFonts!;
+        await using var host = CreateHost(TestShell.Editor, CreateDirectory("agent-fonts-"), Guid.NewGuid().ToString("N"));
+        await host.StartAsync();
+        await using McpClient clientA = await BeginAsync(fileA);
+
+        var (b, _, _) = await TestShell.OpenNewSceneAsync("fonts-b", reset: false);
+        string fileB = b.Uri!.LocalPath;
+        string fontsB = Path.Combine(Path.GetDirectoryName(fileB)!, "resources", "fonts");
+        Directory.CreateDirectory(fontsB);
+        using (Stream input = typeof(ProjectFontChangeTests).Assembly.GetManifestResourceStream("FontWithAxes.ttf")!)
+        using (Stream output = File.Create(Path.Combine(fontsB, "axes.ttf")))
+            input.CopyTo(output);
+
+        await using McpClient clientB = await BeginAsync(fileB);
+        await using McpClient unbound = await ConnectAsync(host);
+        await using McpClient missing = await BeginAsync(Path.Combine(Path.GetDirectoryName(fileA)!, "missing.beutl"));
+        await CheckAsync(clientA, fontsA);
+        await CheckAsync(clientB, fontsB, "Beutl Test Axes");
+
+        WriteFont(fontsA);
+        // A different tool exercises the refresh filter before list_fonts does its own refresh.
+        Success(await clientA.CallToolAsync("list_examples"));
+        Assert.That(managerA.IsRegistered(Family), Is.True);
+        await CheckAsync(clientA, fontsA, Family.Name);
+        await CheckAsync(unbound, fontsB, "Beutl Test Axes");
+        await CheckAsync(missing, fontsB, "Beutl Test Axes");
+        await CheckAsync(clientA, fontsA, Family.Name);
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(b));
+
+        Task<McpClient> BeginAsync(string file)
+        {
+            Guid thread = Guid.NewGuid();
+            Assert.That(host.TurnHistory.TryBegin(thread, Guid.NewGuid(), null, file), Is.Not.Null);
+            return ConnectAsync(host, thread);
+        }
+
+        static async Task CheckAsync(McpClient client, string directory, params string[] expected)
+        {
+            var request = new Dictionary<string, object?> { ["nameFilter"] = "Beutl Test" };
+            JsonObject listed = Success(await client.CallToolAsync("list_fonts", request));
+            Assert.That(listed["projectFontsDirectory"]!.GetValue<string>(), Is.EqualTo(directory));
+            Assert.That(listed["families"]!.AsArray().Select(f => f!["name"]!.GetValue<string>()), Is.EquivalentTo(expected));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_closed_project_keeps_the_fonts_a_render_still_draws_with()
     {
         (_, string fonts) = await OpenTextAsync("font-close");
