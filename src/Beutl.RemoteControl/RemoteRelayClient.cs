@@ -12,7 +12,11 @@ public sealed record RemoteRelayPeer(
     [property: JsonPropertyName("fingerprint")] string Fingerprint,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("platform")] string Platform,
-    [property: JsonPropertyName("version")] string Version);
+    [property: JsonPropertyName("version")] string Version)
+{
+    // The role of a desktop. A phone has the role "client".
+    public const string HostRole = "host";
+}
 
 // This device's socket to the Beutl Web relay. The relay forwards frames between the devices of one account and lists
 // which of them are online (docs/remote-control/README.md, "Beutl Web relay"). Each (peer, connection ID) pair is one
@@ -62,7 +66,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     public event Action? PeersChanged;
 
-    // Starts a connection to a peer, as a phone does. Exposed for tests and for the mobile apps' reference.
+    // Starts a connection to a peer, as a phone does and a computer that uses another one.
     public RemoteRelayTransport Open(string peerFingerprint)
     {
         var transport = new RemoteRelayTransport(this, peerFingerprint, RemoteSession.NewId());
@@ -98,6 +102,8 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     private async Task RunAsync()
     {
+        // Start holds the lock. What has arrived already would be received at once, and its handlers would run under it.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         Task send = SendAsync();
         try
         {

@@ -939,6 +939,94 @@
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
   </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>其他电脑</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>使用登录同一帐户的电脑上的 Beutl 进行导出、同步和操作。每台电脑只需在最初允许一次。</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>这台电脑的名称</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>登录同一帐户的电脑会显示在这里。</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>无法加载电脑列表。</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>在线</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>离线</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>等待允许</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>已被拒绝</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>上次连接：{0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>重新连接</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>请在 {0} 上显示的通知中允许。</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>对方电脑拒绝了请求。</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>无法连接到对方电脑。</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>要连接，请先更新对方电脑上的 Beutl。</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>请求使用这台电脑上的 Beutl。</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>解除</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>从列表中移除</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>允许 {0} 吗？</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>允许后，它可以使用这台电脑上的 Beutl 导出、同步项目和操作代理。仅当它是你的电脑且密钥一致时才允许。
+{0}</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>已允许 {0}</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>你可以随时在设置的“其他电脑”中解除。</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>已连接到 {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>如果你没有在 {0} 上允许过，请在设置的“其他电脑”中解除。</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>未知电脑</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>无法更改名称。请检查连接后重试。</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>无法从列表中移除电脑。请检查连接后重试。</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>设置同步</value>
   </data>

@@ -1,4 +1,7 @@
-﻿using System.Net.WebSockets;
+﻿using System.Net;
+using System.Net.WebSockets;
+using Beutl.Api.Clients;
+using Refit;
 
 namespace Beutl.Api;
 
@@ -44,6 +47,32 @@ public partial class BeutlApiApplication
             }
         }, cancellationToken).ConfigureAwait(false);
         return result.Value;
+    }
+
+    // The account's devices that have connected to the relay, whether they are online or not.
+    internal async Task<IReadOnlyList<RemoteDeviceResponse>> ListRemoteDevicesAsync(CancellationToken cancellationToken)
+        => (await SendAuthenticatedAsync(RemoteDevices.List, cancellationToken).ConfigureAwait(false)).Value.Devices;
+
+    // Gives a device a name of 1 to 100 characters, which every device of the account shows for it.
+    internal async Task<RemoteDeviceResponse> RenameRemoteDeviceAsync(string fingerprint, string name, CancellationToken cancellationToken)
+    {
+        var result = await SendAuthenticatedAsync(
+            (authorization, token) => RemoteDevices.Rename(authorization, fingerprint, new RenameRemoteDeviceRequest(name), token),
+            cancellationToken).ConfigureAwait(false);
+        return result.Value.Device;
+    }
+
+    // Takes a device out of the list. It is back the next time it connects. One that is not in the list is out already.
+    internal async Task ForgetRemoteDeviceAsync(string fingerprint, CancellationToken cancellationToken)
+    {
+        await SendAuthenticatedAsync(async (authorization, token) =>
+        {
+            try { await RemoteDevices.Delete(authorization, fingerprint, token).ConfigureAwait(false); }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+            }
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     // The relay takes labels of at most 100 characters; a long machine name or OS description is shortened, never

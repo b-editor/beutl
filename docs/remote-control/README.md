@@ -1,7 +1,10 @@
 # Remote control protocol
 
 The protocol the Beutl mobile app ([b-editor/beutl-mobile](https://github.com/b-editor/beutl-mobile)) uses to control
-the desktop app. The desktop is the **host**; the phone is the **client** and always starts a connection.
+the desktop app. The desktop is the **host**; the phone is the **client** and always starts a connection. The desktop
+apps of one account use the same protocol with each other: the one that starts a connection is then the client (see
+[Other computers](#other-computers)). What this document says about a phone also holds for such a computer, except
+where it says otherwise.
 
 - Reference implementation: `src/Beutl.RemoteControl` (C#). `RemoteClient` is the client side the mobile apps follow.
 - Message types: [`protocol.schema.json`](protocol.schema.json), generated from the C# types. Generate the Swift and
@@ -39,7 +42,9 @@ larger. A side refuses to send a larger message; a host whose result would be to
 `GET /api/v3/remote/relay` upgrades to a WebSocket into a relay for the signed-in account (the same `Authorization`
 and, for native sign-in, `DPoP` headers as other API calls). The query names the device:
 `role` (`host` for a desktop, `client` for a phone), `key` (its public key, see [Keys](#keys)), `name`, `platform`
-and `version`, each at most 100 characters. Implementation: beutl-web `packages/api/src/remote/relay.ts`.
+and `version`, each at most 100 characters. The relay does not look at the role when it forwards a frame, so a desktop
+reaches another desktop on the socket that it has open as a host. Implementation: beutl-web
+`packages/api/src/remote/relay.ts`.
 
 The relay addresses a device by its key **fingerprint**. Messages are JSON text, at most 512 KiB:
 
@@ -65,7 +70,8 @@ list desktops it cannot reach right now and knows their keys before it connects.
 
 | Request | Result |
 |---|---|
-| `GET /api/v3/remote/devices` | `{"devices":[{role,key,fingerprint,name,platform,version,createdAt,lastSeenAt}]}`, most recently seen first. |
+| `GET /api/v3/remote/devices` | `{"devices":[{role,key,fingerprint,name,platform,version,createdAt,lastSeenAt}]}`, most recently seen first. `name` is the one the user gave the device, or else the one it connects with. |
+| `PATCH /api/v3/remote/devices/{fingerprint}` | Gives a device a name: `{"name":"Studio PC"}`, 1 to 100 characters. The relay's `peers` still have the name the device connects with. |
 | `DELETE /api/v3/remote/devices/{fingerprint}` | Forgets a device (`204`, or `404` with `remoteDeviceNotFound`). It is published again the next time it connects. |
 
 An account keeps at most 32 published devices; publishing one more forgets the device seen longest ago. Online
@@ -95,13 +101,40 @@ approved device may perform every action; there are no per-action permissions. R
 its sessions at once.
 
 On the desktop, "Control from a phone" in the Account settings turns control on and off while the relay socket stays
-open to the signed-in account. Turning it off ends every session and refuses every phone, approved or not, on every
-transport with `control-off`; a phone can therefore tell a running desktop that does not allow control from one that
-is not running. While control is on, an unknown phone's hello gets `approval-required`, and the desktop shows a
-notification with Allow and Deny, naming the phone as the relay lists it and the first 16 characters of its
-fingerprint. Deny refuses the key until Beutl restarts. Signing out closes the relay socket. The desktop keeps its
-key pair and the approved phones in `~/.beutl/state/remote-control/` (`identity.key`, readable only by the user, and
-`state.json`); they are not synced between computers.
+open to the signed-in account. Turning it off ends every phone's session and refuses every phone, approved or not, on
+every transport with `control-off`; a phone can therefore tell a running desktop that does not allow control from one
+that is not running. It does not affect [other computers](#other-computers). While control is on, an unknown phone's
+hello gets `approval-required`, and the desktop shows a notification with Allow and Deny, naming the phone as the relay
+lists it and the first 16 characters of its fingerprint. Deny refuses the key until Beutl restarts. Signing out closes
+the relay socket. The desktop keeps its key pair, the approved phones and the linked computers in
+`~/.beutl/state/remote-control/` (`identity.key`, readable only by the user, and `state.json`); they are not synced
+between computers.
+
+### Other computers
+
+Two computers of one account are **linked** once the user has allowed it, on one of them. From then on each trusts the
+other's key as it trusts an approved phone's, so either can start a connection, and a linked computer may perform
+every action. A host takes a client for a computer when the relay lists its key with the role `host`; such a key never
+counts as an approved phone.
+
+A host does not refuse a computer that it is not linked with. The handshake runs as usual, and the session that follows
+can do one thing: `initialize` answers with the capability `computers.link` alone, and the one method behind it asks
+the host's user for the link (see [Linking computers](#linking-computers-computers-computerslink)).
+
+1. The user picks a computer in the Account settings of computer A, which connects to computer B and asks.
+2. Both computers show the same **code**. It comes from the handshake: the first 80 bits of
+   `SHA-256("beutl-remote/1 code" || 0x00 || transcript)` (see [Key derivation](#key-derivation)), written in 16
+   characters of `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, in groups of four. It belongs to the session, and stays the same
+   when the session resumes on another transport.
+3. The user allows the link on B, if the codes match. B keeps A's key, answers, and A keeps B's.
+
+Beutl Web only distributes keys here as well. Someone between the two computers, such as a compromised Beutl Web, has a
+handshake of its own with each, so the codes differ, and nobody allows the link on B. It could answer A itself without
+asking anyone, though, and A cannot tell that from a real answer. A therefore shows a notification when the link is
+made, which says to end the link again if the user did not allow it on B.
+
+Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
+the other computer, or does so as soon as that one is online.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.
@@ -125,8 +158,9 @@ client                                              host
 - `ephemeral` is a P-256 key pair created for this connection only; `nonce` is 32 random bytes in base64url.
 
 The host checks whether control from a phone is allowed and then the client's key against its trust list. While
-control is off, every hello gets `reject` with `control-off`. An unknown key gets `reject` with `approval-required`
-while the desktop asks its user; the client tries again later. A key the host will not trust gets `untrusted`.
+control is off, every phone's hello gets `reject` with `control-off`. An unknown phone's key gets `reject` with
+`approval-required` while the desktop asks its user; the phone tries again later. A key the host will not trust gets
+`untrusted`.
 
 ### Key derivation
 
@@ -261,6 +295,7 @@ with `-32800`, or with its result if it had already finished.
 | -32017 | The project is not loaded on the host; open it with `projects/open` first. |
 | -32018 | The request waits for no answer: it was answered already, on the host or by another phone, or its turn ended. |
 | -32019 | The thread is busy with something a message cannot wait for, such as a change of its settings. |
+| -32020 | The user of the other computer did not allow the link. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -620,6 +655,22 @@ playhead is not part of it; `playback/changed` carries the phone's own.
   scene again at most every 250 ms while edits go on, and sends only when the overview differs from the last one.
 - **Lifetime:** a subscription ends with `timeline/unsubscribe`, when the phone closes the project
   (`projects/close`), when its session ends, or when the project is no longer loaded on the host.
+
+### Linking computers (`computers`, `computers.link`)
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/link` | client → host | `RemoteComputerLinkParams` | none |
+| `computers/unlink` | client → host | none | none |
+
+- **Capabilities:** `computers.link` stands for `computers/link`, and every computer gets it. `computers` stands for
+  `computers/unlink`, and only a linked computer gets it. A client that lists both sees from the answer whether the
+  host still is linked with it. A phone cannot use either.
+- **Asking:** the host answers `computers/link` once its user has, however long that takes, or at once when the two are
+  linked already. `-32020` says that the user refused; the client may ask again. `$/cancelRequest` takes the question
+  back, and so does the end of the session. A second question of the same computer takes the place of the first.
+- **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client. The client takes
+  the end of its session for the answer.
 
 ## Changing the protocol
 

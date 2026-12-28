@@ -63,4 +63,6 @@ public static class RemoteErrorCodes
     public const int RequestNotPending = -32018;
     // The thread is busy with something that cannot wait for a message, such as a change of its settings.
     public const int ThreadBusy = -32019;
+    // The user of the other computer did not allow the link.
+    public const int LinkDenied = -32020;
 }

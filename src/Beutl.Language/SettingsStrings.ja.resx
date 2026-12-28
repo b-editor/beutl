@@ -934,6 +934,94 @@
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>リモート操作の設定を保存できませんでした。Beutl フォルダーに書き込めるか確認してください。</value>
   </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>他の PC</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>同じアカウントでサインインした PC の Beutl を、書き出し、同期、操作に使います。PC ごとに、最初に1回だけ許可が必要です。</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>この PC の名前</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>同じアカウントでサインインした PC が、ここに表示されます。</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>PC の一覧を読み込めませんでした。</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>オンライン</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>オフライン</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>許可待ち</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>拒否されました</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>最終接続 {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>接続</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>もう一度接続</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>{0} に表示された通知で許可してください。</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>相手の PC で拒否されました。</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>相手の PC に接続できませんでした。</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>接続するには、相手の PC で Beutl を更新してください。</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>この PC の Beutl の使用を求めています。</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>解除</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>一覧から削除</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>{0} を許可しますか？</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>許可すると、この PC の Beutl で、書き出し、プロジェクトの同期、エージェントの操作ができるようになります。自分の PC で、鍵が一致するときだけ許可してください。
+{0}</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} を許可しました</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>設定の「他の PC」で、いつでも解除できます。</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>{0} と接続しました</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>{0} で許可した覚えがない場合は、設定の「他の PC」で解除してください。</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>不明な PC</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>名前を変更できませんでした。接続を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>一覧から削除できませんでした。接続を確認して、もう一度お試しください。</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>設定の同期</value>
   </data>

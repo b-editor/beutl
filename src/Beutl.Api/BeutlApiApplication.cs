@@ -150,6 +150,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
             ContentSerializer = new SystemTextJsonContentSerializer(SettingsSyncJson.WireOptions),
         });
         GitRepositories = RestService.For<IGitRepositoriesClient>(_httpClient, RefitSettings);
+        RemoteDevices = RestService.For<IRemoteDevicesClient>(_httpClient, RefitSettings);
         Users = RestService.For<IUsersClient>(_httpClient, RefitSettings);
         Account = RestService.For<IAccountClient>(_httpClient, RefitSettings);
         Discover = RestService.For<IDiscoverClient>(_httpClient, RefitSettings);
@@ -184,6 +185,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
     internal ISettingsSyncClient SettingsSync { get; }
 
     internal IGitRepositoriesClient GitRepositories { get; }
+
+    internal IRemoteDevicesClient RemoteDevices { get; }
 
     public IDiscoverClient Discover { get; }
 

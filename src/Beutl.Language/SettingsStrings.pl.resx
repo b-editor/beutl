@@ -797,6 +797,94 @@
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
   </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Inne komputery</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Używaj Beutl na komputerach zalogowanych na to samo konto do eksportu, synchronizacji i obsługi. Każdy komputer wymaga jednorazowej zgody.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Nazwa tego komputera</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Tutaj pojawiają się komputery zalogowane na to samo konto.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Nie udało się wczytać listy komputerów.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Ponów</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Czeka na zgodę</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Odmowa</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Ostatnie połączenie: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Połącz</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Połącz ponownie</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Zezwól w powiadomieniu na komputerze {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>Na drugim komputerze odmówiono zgody.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Nie udało się połączyć z drugim komputerem.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Aby się połączyć, zaktualizuj Beutl na drugim komputerze.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Prosi o używanie Beutl na tym komputerze.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Odłącz</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Usuń z listy</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Zezwolić: {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Komputer będzie mógł eksportować, synchronizować projekty i obsługiwać agentów w Beutl na tym komputerze. Zezwól tylko wtedy, gdy to Twój komputer i klucze się zgadzają.
+{0}</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>Zezwolono: {0}</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Możesz go odłączyć w każdej chwili w ustawieniach, w sekcji Inne komputery.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Połączono: {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Jeśli zgoda na komputerze {0} nie pochodziła od Ciebie, odłącz go w ustawieniach, w sekcji Inne komputery.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Nieznany komputer</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Nie udało się zmienić nazwy. Sprawdź połączenie i spróbuj ponownie.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Nie udało się usunąć komputera z listy. Sprawdź połączenie i spróbuj ponownie.</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Synchronizacja ustawień</value>
   </data>

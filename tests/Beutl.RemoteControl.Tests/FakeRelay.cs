@@ -21,11 +21,12 @@ internal sealed class FakeRelay : IAsyncDisposable
 
     public bool Refuse { get; set; }
 
-    public async Task<WebSocket> ConnectAsync(string role, RemotePublicKey key, string name, string platform = "iOS")
+    public async Task<WebSocket> ConnectAsync(string role, RemotePublicKey key, string name, string platform = "iOS",
+        string version = "1.0")
     {
         if (Refuse) throw new WebSocketException("The relay refused the connection.");
         var (client, server) = CreatePair();
-        var device = new Device(server, role, key.Value, key.Fingerprint, name, platform);
+        var device = new Device(server, role, key.Value, key.Fingerprint, name, platform, version);
         Device[] replaced;
         lock (_gate)
         {
@@ -115,7 +116,7 @@ internal sealed class FakeRelay : IAsyncDisposable
                 fingerprint = d.Fingerprint,
                 name = d.Name,
                 platform = d.Platform,
-                version = "1.0"
+                version = d.Version
             });
             await device.SendAsync(new { type = "peers", peers });
         }
@@ -140,7 +141,8 @@ internal sealed class FakeRelay : IAsyncDisposable
         await Task.WhenAll(loops).WaitAsync(TestLimits.Hang);
     }
 
-    private sealed record Device(WebSocket Socket, string Role, string Key, string Fingerprint, string Name, string Platform)
+    private sealed record Device(WebSocket Socket, string Role, string Key, string Fingerprint, string Name, string Platform,
+        string Version)
     {
         private readonly SemaphoreSlim _send = new(1);
 

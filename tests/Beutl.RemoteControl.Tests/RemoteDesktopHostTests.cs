@@ -196,6 +196,34 @@ public sealed class RemoteDesktopHostTests
     }
 
     [Test]
+    public async Task WhatTheApplicationAddsAfterTheStartIsOffered()
+    {
+        // The application registers some of its methods while the host starts on another thread.
+        await using var relay = new FakeRelay();
+        var capabilities = new List<string> { "early" };
+        await using var desktop = new RemoteDesktopHost(new RemoteDeviceStore(_directory), new RemoteDesktopHostOptions
+        {
+            ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
+            Info = new RemotePeerInfo("Beutl", "test"),
+            Capabilities = capabilities,
+        });
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        capabilities.Add("late");
+
+        using var identity = RemoteIdentity.Create();
+        desktop.Approve(identity.PublicKey);
+        var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
+        Task accept = desktop.AcceptAsync(hostEnd);
+        await using var client = new RemoteClient(identity, desktop.PublicKey!,
+            new RemoteClientOptions { Info = new("x", "1"), Capabilities = ["early", "late"] });
+        var connection = await client.ConnectAsync(clientEnd).WaitAsync(s_timeout);
+        await accept.WaitAsync(s_timeout);
+
+        Assert.That(connection.Session.Capabilities, Is.EqualTo(new[] { "early", "late" }));
+    }
+
+    [Test]
     public async Task RelayStartsOpenWhileControlStartsOff()
     {
         await using var relay = new FakeRelay();

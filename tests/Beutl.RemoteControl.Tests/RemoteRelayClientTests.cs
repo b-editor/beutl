@@ -48,6 +48,24 @@ public sealed class RemoteRelayClientTests
     }
 
     [Test]
+    public async Task WhatHasArrivedBeforeTheStartIsHandledWithoutTheLock()
+    {
+        await using var relay = new FakeRelay();
+        using var firstKey = RemoteIdentity.Create();
+        using var secondKey = RemoteIdentity.Create();
+        await using var first = new RemoteRelayClient(await relay.ConnectAsync("host", firstKey.PublicKey, "First"));
+        // The relay has sent the list of the devices by now, so the first read has it at once.
+        await using var second = new RemoteRelayClient(await relay.ConnectAsync("host", secondKey.PublicKey, "Second"));
+        var seen = RemotePair.NewSource<bool>();
+        // Another thread can look at the client meanwhile, as an open list of the devices does.
+        second.PeersChanged += () => seen.TrySetResult(Task.Run(() => second.Peers.Count).Wait(s_timeout));
+
+        _ = second.Start();
+
+        Assert.That(await seen.Task.WaitAsync(2 * s_timeout), Is.True, "the handler holds up everyone who asks for the devices");
+    }
+
+    [Test]
     public async Task AFrameForADeviceThatIsNotOnlineEndsTheConnection()
     {
         await using var relay = new FakeRelay();

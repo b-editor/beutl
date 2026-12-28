@@ -797,6 +797,94 @@
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
   </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Другие компьютеры</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Используйте Beutl на компьютерах, где выполнен вход в тот же аккаунт, для экспорта, синхронизации и управления. Каждый компьютер нужно разрешить один раз.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Имя этого компьютера</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Здесь появляются компьютеры, где выполнен вход в тот же аккаунт.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить список компьютеров.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>В сети</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Не в сети</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Ожидает разрешения</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Отклонено</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Последнее подключение: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Подключить</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Подключить снова</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Разрешите это в уведомлении на «{0}».</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>На другом компьютере запрос отклонили.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Не удалось подключиться к другому компьютеру.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Чтобы подключиться, обновите Beutl на другом компьютере.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Просит разрешения использовать Beutl на этом компьютере.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Отвязать</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Убрать из списка</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Разрешить «{0}»?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Он сможет экспортировать, синхронизировать проекты и управлять агентами в Beutl на этом компьютере. Разрешайте, только если это ваш компьютер и ключи совпадают.
+{0}</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>«{0}» разрешён</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Его можно отвязать в любое время в настройках, в разделе «Другие компьютеры».</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Подключено: «{0}»</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Если вы не разрешали этого на «{0}», отвяжите его в настройках, в разделе «Другие компьютеры».</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Неизвестный компьютер</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Не удалось изменить имя. Проверьте подключение и повторите попытку.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Не удалось убрать компьютер из списка. Проверьте подключение и повторите попытку.</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Синхронизация настроек</value>
   </data>

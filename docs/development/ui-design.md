@@ -140,6 +140,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+| Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 
 ## The property panel
 
