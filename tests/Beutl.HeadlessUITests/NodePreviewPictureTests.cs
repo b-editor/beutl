@@ -12,6 +12,7 @@ using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -20,6 +21,7 @@ using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Reactive.Bindings;
 using SkiaSharp;
@@ -635,6 +637,109 @@ public class NodePreviewPictureTests
         finally
         {
             comparison.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PreviewNodeReopensAfterSelectedEditingStage()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("nodestagepicture", 320, 240);
+        var stage = new CornerPin();
+        var effect = new NodeGraphFilterEffect();
+        GraphModel graph = effect.Model.Value!;
+        var preview = new PreviewNode { Position = { Value = (24, 24) } };
+        var input = new FilterEffectInputNode { Position = { Value = (320, 24) } };
+        var invert = new FilterEffectNode<Invert> { Position = { Value = (320, 120) } };
+        var output = new OutputNode { Position = { Value = (320, 220) } };
+        graph.Nodes.AddRange([preview, input, invert, output]);
+        graph.Connect(preview.Input, input.Output);
+        graph.Connect((IInputPort)invert.Items[1], input.Output);
+        graph.Connect(output.InputPort, (IOutputPort)invert.Items[0]);
+        var shape = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 150 },
+            Fill = { Value = new SolidColorBrush(Colors.Lime) },
+        };
+        var effects = (FilterEffectGroup)shape.FilterEffect.Value!;
+        effects.Children.Add(stage);
+        effects.Children.Add(effect);
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
+
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        int pictures = 0;
+        monitor.ContentChanged += (_, _) =>
+        {
+            if (monitor.Value != null) Interlocked.Increment(ref pictures);
+        };
+
+        var cache = editor.FrameCacheManager.Value;
+        cache.IsEnabled = true;
+        editor.Player.QueuePreviewRender();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(monitor.Value, Is.Null);
+        Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Magenta));
+
+        using var model = new NodeGraphViewModel(graph, editor);
+        int beforeNormal = pictures;
+        Window normal = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null);
+            AssertShows(normal, SKColors.Lime, 200, 150);
+            Assert.That(pictures - beforeNormal, Is.EqualTo(1), "Normal reopen should render the live chain once.");
+        }
+        finally
+        {
+            normal.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        editor.GetRequiredService<IEditorSelection>().Select(stage);
+        HeadlessTestHelpers.Settle();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+        Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+
+        Window staged = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening while an earlier editing stage is selected must refresh the live graph.");
+            AssertShows(staged, SKColors.Lime, 200, 150);
+            Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+            Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+        }
+        finally
+        {
+            staged.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        using IDisposable clean = ((IPreviewPlayer)editor.Player).AcquireCleanPreview();
+        HeadlessTestHelpers.Settle();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(cache.TryGet(0, out var cached), Is.True);
+        using var cachedFrame = cached;
+
+        int beforeClean = pictures;
+        Window stagedClean = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening with clean preview and a cached frame must refresh the live graph.");
+            AssertShows(stagedClean, SKColors.Lime, 200, 150);
+            Assert.That(pictures - beforeClean, Is.EqualTo(1), "Clean preview should satisfy the live refresh in a single full-chain render.");
+            Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+            Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+            Assert.That(editor.Player.CleanPreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Magenta));
+        }
+        finally
+        {
+            stagedClean.Close();
         }
     }
 

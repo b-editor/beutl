@@ -348,15 +348,16 @@ public partial class PlayerViewModel
             }
 
             using EffectComparisonFrame? comparisonFrame = renderScene is null ? null : RenderComparisonBefore(renderScene, time);
+            // A cached frame skips filter execution, including its deferred monitor pictures.
+            bool refreshNodes = Interlocked.Exchange(ref _nodePreviewPending, 0) != 0;
             // The clean output is for watching, so it keeps the effects that the editing stage hides.
             using Ref<Bitmap>? wholeChainClean = disabledEffects is null
                 ? null
-                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
-            // A cached frame skips filter execution, including its deferred monitor pictures.
-            bool refreshNodes = Interlocked.Exchange(ref _nodePreviewPending, 0) != 0;
-            if (refreshNodes && renderScene is not null)
+                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, !refreshNodes && _isOnScreen.Value);
+            if (refreshNodes && wholeChainClean is null && (renderScene is not null || disabledEffects is not null))
             {
-                // Comparison draws a copy whose nodes have no viewers. Run the live filters for their monitor readbacks.
+                // Comparison draws a copy whose nodes have no viewers, and an editing stage disables later effects.
+                // Run the live filters for their monitor readbacks before the staged render updates the renderer.
                 renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(time));
             }
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
