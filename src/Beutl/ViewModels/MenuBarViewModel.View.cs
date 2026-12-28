@@ -49,7 +49,7 @@ public partial class MenuBarViewModel
 
         if (viewModel.DockHost.FindToolContext(typeof(DockLayoutTabExtension)) is { } existing)
         {
-            existing.IsSelected.Value = true;
+            viewModel.OpenToolTab(existing);
             return;
         }
 

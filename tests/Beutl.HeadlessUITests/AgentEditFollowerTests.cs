@@ -39,6 +39,38 @@ namespace Beutl.HeadlessUITests;
 public sealed class AgentEditFollowerTests
 {
     [AvaloniaTest]
+    public async Task An_agent_edit_keeps_an_auto_hidden_pinned_property_tab_on_the_edge()
+    {
+        Fixture fixture = await CreateFixtureAsync(follow: true);
+        try
+        {
+            fixture.Editor.Player.OpenPreviewSettings.Execute();
+            fixture.Select(fixture.Far);
+            var pinned = fixture.PropertyTabs.Single();
+            pinned.IsPinned.Value = true;
+            fixture.Select(fixture.Near);
+            var front = fixture.FrontTool(DockAnchor.Right);
+            var dock = fixture.Editor.DockHost;
+            dock.Factory.PinDockable(dock.FindDockable(pinned)!);
+            Assert.That(front, Is.InstanceOf<ElementPropertyTabViewModel>().And.Not.SameAs(pinned));
+
+            await using AgentHostEndpoint host = fixture.CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
+            await HeadlessTestHelpers.WaitUntilAsync(() => fixture.Selection.Value == fixture.Far);
+            Assert.That(dock.FindFrontTool(pinned), Is.Null);
+            Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(front));
+            Assert.That(dock.Layout.Value.PinnedDock?.ActiveDockable, Is.Null);
+        }
+        finally
+        {
+            fixture.Window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task An_agent_edit_selects_the_element_seeks_into_it_and_reveals_the_property()
     {
         Fixture fixture = await CreateFixtureAsync(follow: true);
@@ -455,7 +487,7 @@ public sealed class AgentEditFollowerTests
         public void Dispose() => _subscription.Dispose();
     }
 
-    private sealed record Fixture(
+    internal sealed record Fixture(
         EditViewModel Editor,
         Window Window,
         Element Near,
@@ -490,7 +522,7 @@ public sealed class AgentEditFollowerTests
             => new(TestShell.Project, TestShell.Editor, Config);
     }
 
-    private static async Task<Fixture> CreateFixtureAsync(bool follow)
+    internal static async Task<Fixture> CreateFixtureAsync(bool follow)
     {
         await TestReset.ResetShellAsync();
         string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "follow-" + Guid.NewGuid().ToString("N"));

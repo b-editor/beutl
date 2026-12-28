@@ -59,9 +59,16 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     internal BeutlToolDockable? FindDockable(IToolContext tool)
         => Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
 
+    internal bool IsAutoHidden(IToolContext tool)
+        => FindDockable(tool) is { } tab && Factory.IsDockablePinned(tab);
+
+    private IDock? VisibleOwner(BeutlToolDockable tab)
+        => tab.Owner is IDock owner && owner.VisibleDockables?.Contains(tab) == true && !Factory.IsDockablePinned(tab)
+            ? owner : null;
+
     // The tool in front of the dock that holds the given one, which may be that tool itself.
     internal IToolContext? FindFrontTool(IToolContext tool)
-        => (FindDockable(tool)?.Owner as IDock)?.ActiveDockable?.Context as IToolContext;
+        => FindDockable(tool) is { } tab ? VisibleOwner(tab)?.ActiveDockable?.Context as IToolContext : null;
 
     public bool OpenToolTab(IToolContext item)
     {
@@ -90,7 +97,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             var existing = FindDockable(item);
             if (existing is not null)
             {
-                if (activate) Factory.SetActiveDockable(existing);
+                if (activate && !Factory.TryPreviewPinnedTool(existing))
+                    Factory.SetActiveDockable(existing);
                 return true;
             }
 
@@ -457,7 +465,7 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     public bool OpenBehind(IToolContext tool)
     {
         if (!OpenToolTab(tool, target: null, activate: false)) return false;
-        if (FindDockable(tool) is { Owner: IDock { ActiveDockable: null } } alone)
+        if (FindDockable(tool) is { } alone && VisibleOwner(alone) is { ActiveDockable: null })
             Factory.SetActiveDockable(alone);
         return true;
     }

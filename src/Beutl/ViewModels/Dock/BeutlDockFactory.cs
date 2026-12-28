@@ -20,6 +20,18 @@ namespace Beutl.ViewModels.Dock;
 
 public partial class BeutlDockFactory(EditViewModel editViewModel) : Factory
 {
+    // A pinned tool keeps its former owner until Dock moves it into the preview dock.
+    internal bool TryPreviewPinnedTool(BeutlToolDockable tool)
+    {
+        if (FindRoot(tool) is not { } root || !IsDockablePinned(tool, root))
+            return false;
+
+        if (root.PinnedDock?.ActiveDockable != tool)
+            PreviewPinnedDockable(tool);
+        SetFocusedDockable((IDock?)root.PinnedDock ?? root, tool);
+        return true;
+    }
+
     private sealed class ActivationStamp
     {
         public long Order;

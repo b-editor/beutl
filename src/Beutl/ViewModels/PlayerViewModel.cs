@@ -322,7 +322,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             {
                 if (_editViewModel.FindToolTab<PreviewSettingsTabViewModel>() is { } tab)
                 {
-                    tab.IsSelected.Value = true;
+                    _editViewModel.OpenToolTab(tab);
                 }
                 else
                 {
