@@ -157,11 +157,14 @@ public static class HeadlessTestHelpers
     }
 
     // Makes the next press the first click of its own, even at the same place and right after the last one. A button that
-    // does nothing here ends the count of the clicks.
+    // does nothing here ends the count of the clicks. There are two of them, so that neither counts to two when this
+    // runs twice in a row: some controls take the second click of any button as a double click.
     public static void EndClickCount(TopLevel topLevel, Point point)
     {
         topLevel.MouseDown(point, MouseButton.XButton1);
         topLevel.MouseUp(point, MouseButton.XButton1);
+        topLevel.MouseDown(point, MouseButton.XButton2);
+        topLevel.MouseUp(point, MouseButton.XButton2);
     }
 
     // The clock that a headless top level takes the times of its input from.
