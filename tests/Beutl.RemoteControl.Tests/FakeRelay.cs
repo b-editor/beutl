@@ -14,6 +14,8 @@ namespace Beutl.RemoteControl.Tests;
 internal sealed class FakeRelay : IAsyncDisposable
 {
     private readonly object _gate = new();
+    // The real relay does one thing at a time. A device answers a list only after every device has got it, for example.
+    private readonly SemaphoreSlim _turn = new(1);
     private readonly List<Device> _devices = [];
     private readonly List<Task> _loops = [];
 
@@ -31,21 +33,26 @@ internal sealed class FakeRelay : IAsyncDisposable
         if (Refuse) throw new WebSocketException("The relay refused the connection.");
         var (client, server) = CreatePair();
         var device = new Device(server, role, key.Value, key.Fingerprint, name, platform, version);
-        Device[] replaced;
-        lock (_gate)
+        await _turn.WaitAsync();
+        try
         {
-            replaced = _devices.Where(d => d.Fingerprint == device.Fingerprint).ToArray();
-            foreach (var old in replaced) _devices.Remove(old);
-            _devices.Add(device);
-            Connections++;
-            _loops.Add(Task.Run(() => RunAsync(device)));
+            Device[] replaced;
+            lock (_gate)
+            {
+                replaced = _devices.Where(d => d.Fingerprint == device.Fingerprint).ToArray();
+                foreach (var old in replaced) _devices.Remove(old);
+                _devices.Add(device);
+                Connections++;
+                _loops.Add(Task.Run(() => RunAsync(device)));
+            }
+            foreach (var old in replaced)
+            {
+                try { await old.Socket.CloseOutputAsync((WebSocketCloseStatus)RemoteRelayClient.ReplacedCloseCode, "Replaced by a newer connection", default); }
+                catch { old.Socket.Abort(); }
+            }
+            await AnnounceAsync();
         }
-        foreach (var old in replaced)
-        {
-            try { await old.Socket.CloseOutputAsync((WebSocketCloseStatus)RemoteRelayClient.ReplacedCloseCode, "Replaced by a newer connection", default); }
-            catch { old.Socket.Abort(); }
-        }
-        await AnnounceAsync();
+        finally { _turn.Release(); }
         return client;
     }
 
@@ -86,24 +93,33 @@ internal sealed class FakeRelay : IAsyncDisposable
                 string type = envelope["type"]!.GetValue<string>();
                 string to = envelope["to"]!.GetValue<string>();
                 string connection = envelope["connection"]!.GetValue<string>();
-                Device? target;
-                lock (_gate) target = _devices.Find(d => d.Fingerprint == to);
-                if (target is null)
+                await _turn.WaitAsync();
+                try
                 {
-                    if (type == "frame") await device.SendAsync(new { type = "unreachable", to, connection });
-                    continue;
+                    Device? target;
+                    lock (_gate) target = _devices.Find(d => d.Fingerprint == to);
+                    if (target is not null)
+                    {
+                        await target.SendAsync(type == "frame"
+                            ? new { type = "frame", from = device.Fingerprint, connection, frame = envelope["frame"]!.GetValue<string>() }
+                            : (object)new { type = "close", from = device.Fingerprint, connection });
+                    }
+                    else if (type == "frame") await device.SendAsync(new { type = "unreachable", to, connection });
                 }
-                await target.SendAsync(type == "frame"
-                    ? new { type = "frame", from = device.Fingerprint, connection, frame = envelope["frame"]!.GetValue<string>() }
-                    : (object)new { type = "close", from = device.Fingerprint, connection });
+                finally { _turn.Release(); }
             }
         }
         catch (Exception) { }
         finally
         {
-            bool removed;
-            lock (_gate) removed = !MissesClosedSockets && _devices.Remove(device);
-            if (removed) await AnnounceAsync();
+            await _turn.WaitAsync();
+            try
+            {
+                bool removed;
+                lock (_gate) removed = !MissesClosedSockets && _devices.Remove(device);
+                if (removed) await AnnounceAsync();
+            }
+            finally { _turn.Release(); }
         }
     }
 
@@ -128,8 +144,10 @@ internal sealed class FakeRelay : IAsyncDisposable
 
     private static (WebSocket Client, WebSocket Server) CreatePair()
     {
-        var toServer = new Pipe();
-        var toClient = new Pipe();
+        // Sending never waits for the other end to read, as that would keep the relay from its other devices.
+        var unbounded = new PipeOptions(pauseWriterThreshold: 0);
+        var toServer = new Pipe(unbounded);
+        var toClient = new Pipe(unbounded);
         var client = WebSocket.CreateFromStream(new DuplexStream(toClient.Reader, toServer.Writer),
             new WebSocketCreationOptions { IsServer = false });
         var server = WebSocket.CreateFromStream(new DuplexStream(toServer.Reader, toClient.Writer),
@@ -148,18 +166,12 @@ internal sealed class FakeRelay : IAsyncDisposable
     private sealed record Device(WebSocket Socket, string Role, string Key, string Fingerprint, string Name, string Platform,
         string Version)
     {
-        private readonly SemaphoreSlim _send = new(1);
-
+        // Within a turn of the relay, as a socket takes one message at a time.
         public async Task SendAsync(object message)
         {
-            await _send.WaitAsync();
-            try
-            {
-                if (Socket.State != WebSocketState.Open) return;
-                await Socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, true, default);
-            }
+            if (Socket.State != WebSocketState.Open) return;
+            try { await Socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(message), WebSocketMessageType.Text, true, default); }
             catch (Exception) { }
-            finally { _send.Release(); }
         }
     }
 
