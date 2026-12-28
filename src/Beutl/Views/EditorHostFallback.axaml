@@ -423,6 +423,7 @@
                                Theme="{StaticResource SubtitleTextBlockStyle}" />
                     <TabStrip x:Name="layoutTabs"
                               Grid.Column="1"
+                              Height="{StaticResource PropertyFieldHeight}"
                               Margin="12,0,0,0"
                               Theme="{DynamicResource SegmentedTabStrip}">
                         <TabStripItem AutomationProperties.Name="{x:Static lang:Strings.GridView}" ToolTip.Tip="{x:Static lang:Strings.GridView}">

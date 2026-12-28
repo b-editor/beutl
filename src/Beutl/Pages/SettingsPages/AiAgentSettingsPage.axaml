@@ -86,6 +86,10 @@
         <Style Selector="Grid.install-fields > TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <!--  A label that wraps makes its row higher, which would stretch the boxes but not the button beside one.  -->
+        <Style Selector="Grid.install-fields > ComboBox, Grid.install-fields > TextBox, Grid.install-fields > Grid">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
 
         <!--  A row that opens by itself, to edit what it shows or to say how an action went, has no chevron.  -->
         <Style Selector="ctrls|OptionsDisplayItem.self-opened /template/ icons|FluentIcon#Chevron">

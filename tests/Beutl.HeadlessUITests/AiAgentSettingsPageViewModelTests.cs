@@ -349,8 +349,13 @@ public sealed class AiAgentSettingsPageViewModelTests
             TextBox[] overrides = [page.FindControl<TextBox>("InstallMcpConfigFile")!, page.FindControl<TextBox>("InstallMcpProperty")!];
             var mcp = page.FindControl<CheckBox>("InstallMcpBox")!;
             Button install = page.FindControl<Button>("InstallButton")!;
+            var folder = page.FindControl<TextBox>("InstallProjectFolder")!;
+            var browse = page.FindControl<Button>("BrowseProjectFolder")!;
             Assert.Multiple(() =>
             {
+                // The label of the folder wraps here, and its row is higher than the box and the button in it.
+                Assert.That(((Control)folder.Parent!).Bounds.Height, Is.EqualTo(browse.Bounds.Height));
+                Assert.That(folder.Bounds.Height, Is.EqualTo(browse.Bounds.Height));
                 Assert.That(overrides.Any(box => box.IsEffectivelyVisible), Is.False);
                 Assert.That(mcp.IsEffectivelyVisible, Is.True);
                 Assert.That(mcp.IsChecked, Is.True);
