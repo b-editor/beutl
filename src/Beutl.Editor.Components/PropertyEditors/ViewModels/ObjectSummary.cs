@@ -44,11 +44,14 @@ internal static class ObjectSummary
         => property is IExpressionProperty { HasExpression: true } || property.GetPropertyAnimation() is not null;
 
     private static string? FormatNumber(IProperty property)
+        => FormatNumber(property.Value, PropertyEditorViewModel.FindUnitSymbol(property.GetAttributes()));
+
+    // Null for what is neither a number nor a pair of them.
+    public static string? FormatNumber(object? value, string? unit)
     {
-        string? unit = PropertyEditorViewModel.FindUnitSymbol(property.GetAttributes());
-        return property.Value switch
+        return value switch
         {
-            float or double or decimal or int or long or short or byte or uint => Format((IFormattable)property.Value, unit),
+            float or double or decimal or int or long or short or byte or uint => Format((IFormattable)value, unit),
             Point point => Pair(point.X, point.Y),
             Graphics.Vector vector => Pair(vector.X, vector.Y),
             Size size => Pair(size.Width, size.Height),

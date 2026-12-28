@@ -129,7 +129,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
-| A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
+| A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
@@ -172,6 +172,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The keys for what is selected are those of the timeline, whether the timeline or the preview has the focus. Escape leaves what is edited first, and then the selection.
 - What is drawn over the frame, such as a handle or a path, has fixed colors with a dark edge, as any picture can be under it, and keeps its size at any zoom. Accent is for what changes the object, and the amber of keyframes for what has a time.
 - The path of a selected object that moves (`MotionPathOverlay`) is there without being asked for, and nothing shows for one that does not move. A hollow diamond is a keyframe of X or Y alone, and stays on its line until the pointer is clearly off it. What cannot be changed is pale.
+- While inputs are added to the scene, a click on an element opens a menu of its properties at the pointer (`SceneInputChoiceList`), and selects nothing. The menu stays open for the next choice, has what is changed most often first, and takes the element's fields from the property panel. The next click at the same place is for the element below, and one in a group comes before the group. The handles and the bar are away meanwhile, with every tool but the hand.
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
 - Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found, such as a caret, has a thin edge in white or black as well, since the picture can have any color.
 - What is typed, dragged, or chosen is in the picture at once. A drag is one step of the history, and so is the editing of a text, from the first letter until it is left. While it goes on, the undo keys take back what was typed, a word at a time.
@@ -187,6 +188,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
 - The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
+- The values beside a graph follow the same rules (`ValueRulerTicks`): round at every zoom, with ticks that divide them into round steps, in the text and the tick color of the times. A line across the graph is where a tick is.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
 
 ## The library

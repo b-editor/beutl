@@ -30,6 +30,9 @@ internal interface IPropertyLinkSelection
     // A view shows rows to click until the result is disposed. The picking ends without changes once no view does.
     IDisposable ShowRows();
 
+    // Tells the rows that others of them can be taken than before.
+    void RefreshRows();
+
     // What Esc and Done do.
     void FinishLinkSelection();
 

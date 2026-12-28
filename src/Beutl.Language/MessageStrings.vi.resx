@@ -440,7 +440,7 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
     <value>Thêm đầu vào bằng cách nhấp vào thuộc tính cần liên kết. Bạn cũng có thể chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Chọn một phần tử và nhấp vào các thuộc tính để tạo thành đầu vào. Nhấn Esc để hoàn tất.</value>
+    <value>Chọn các thuộc tính để tạo thành đầu vào: nhấp vào một phần tử trong bản xem trước hoặc một trường của phần tử đã chọn. Nhấn Esc để hoàn tất.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Chọn một phần tử và nhấp vào các thuộc tính cần kết nối với "{0}". Nhấn Esc để hoàn tất.</value>

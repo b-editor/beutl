@@ -440,7 +440,7 @@ Deseja reiniciar o aplicativo?</value>
     <value>Adicione uma entrada clicando na propriedade a ser vinculada. Também é possível usar "Vincular à entrada da cena" no menu de uma propriedade.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selecione um elemento e clique nas propriedades para torná-las entradas. Pressione Esc para terminar.</value>
+    <value>Escolha as propriedades para torná-las entradas: clique em um elemento na pré-visualização ou em um campo do elemento selecionado. Pressione Esc para terminar.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selecione um elemento e clique nas propriedades para conectar a "{0}". Pressione Esc para terminar.</value>

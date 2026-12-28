@@ -559,6 +559,80 @@ public class Renderer : IRenderer
         return null;
     }
 
+    // Everything at the point, from the top down. What a group holds comes before the group itself, and a text counts with all
+    // of its box.
+    internal IReadOnlyList<Drawable> HitTestAll(CompositionFrame frame, Point point)
+    {
+        _dispatcher.VerifyAccess();
+        UpdateFrame(frame);
+
+        var hits = new List<Drawable>();
+        for (int i = _allCurrentEntries.Count - 1; i >= 0; i--)
+        {
+            Entry entry = _allCurrentEntries[i];
+            // Places what a group holds.
+            entry.GetBounds();
+            AddHits(entry.Node, point, entry.Renderer.HitTest(point));
+        }
+
+        return hits;
+
+        void AddHits(DrawableRenderNode node, Point local, bool isHit)
+        {
+            if (node.Drawable?.Resource is not { } resource) return;
+            if (resource is IContentPresenter presenter)
+            {
+                if (isHit) AddPresentedHits(node, presenter, local);
+                return;
+            }
+
+            foreach ((DrawableRenderNode held, RenderNode[] path) in FindHeldNodes(node, []).Reverse())
+                AddMappedHits(held, path, local);
+
+            Drawable drawable = resource.GetOriginal();
+            if (isHit || (resource.IsHitByBox && IsInBox(drawable))) hits.Add(drawable);
+        }
+
+        void AddPresentedHits(DrawableRenderNode node, IContentPresenter presenter, Point local)
+        {
+            int count = hits.Count;
+            var children = new Dictionary<Drawable.Resource, (DrawableRenderNode Node, RenderNode[] Path)>(
+                ReferenceEqualityComparer.Instance);
+            CollectDrawableNodes(node, [], children);
+            foreach (Drawable.Resource content in presenter.PresentedSides.SelectMany(side => side.Reverse()))
+            {
+                if (children.TryGetValue(content, out (DrawableRenderNode Node, RenderNode[] Path) child))
+                    AddMappedHits(child.Node, child.Path, local);
+            }
+
+            if (hits.Count == count && presenter.UnhitTarget is { } target) hits.Add(target);
+        }
+
+        void AddMappedHits(DrawableRenderNode node, RenderNode[] path, Point outer)
+        {
+            if (MapIntoDrawable(outer, path) is not { } local) return;
+
+            // The point is in the frame, but a group can have moved what is there from beside it.
+            Rect domain = new Rect(default, FrameSize.ToSize(1)).Union(new Rect(local, new Size(1, 1)));
+            using RenderNodeRenderer renderer = CreateEntryRenderer(node, targetDomain: domain);
+            AddHits(node, local, renderer.HitTest(local));
+        }
+
+        bool IsInBox(Drawable drawable)
+            => GetLocalBoundary(drawable) is var (box, transform)
+                && transform.TryInvert(out Matrix inverse)
+                && box.Contains(inverse.Transform(point));
+
+        // Those that the container draws itself, each with the nodes above it, outermost first.
+        static IEnumerable<(DrawableRenderNode Node, RenderNode[] Path)> FindHeldNodes(ContainerRenderNode container, RenderNode[] path)
+            => container.Children.SelectMany(child => child switch
+            {
+                DrawableRenderNode node => [(node, path)],
+                ContainerRenderNode inner => FindHeldNodes(inner, [.. path, inner]),
+                _ => Enumerable.Empty<(DrawableRenderNode, RenderNode[])>(),
+            });
+    }
+
     // Select a presenter's content, including a matte inside a transition. A transition tries the
     // incoming side first, mapping the point through each side's transforms and clips.
     private Drawable? HitTestPresented(DrawableRenderNode node, Drawable.Resource? resource, Point point)
@@ -784,6 +858,10 @@ public class Renderer : IRenderer
                 case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
                     if (!transform.Transform.TryInvert(out Matrix inverse)) return null;
                     point = inverse.Transform(point);
+                    break;
+                case DrawableGroup.CustomTransformRenderNode group:
+                    if (!group.Matrix.TryInvert(out Matrix outOfGroup)) return null;
+                    point = outOfGroup.Transform(point);
                     break;
                 case RectClipRenderNode clip
                     when clip.Clip.Contains(point) != (clip.Operation == ClipOperation.Intersect):

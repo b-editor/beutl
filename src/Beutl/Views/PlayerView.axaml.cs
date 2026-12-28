@@ -73,6 +73,7 @@ public partial class PlayerView : UserControl
         SetupFrameOnlyInput();
         SetupMarkerPins();
         SetupMotionPath();
+        SetupSceneInputs();
         SetupSelectionBar();
         SetupTextEditing();
         framePanel.PointerPressed += OnFramePointerPressed;
@@ -413,6 +414,7 @@ public partial class PlayerView : UserControl
             SubscribeSelectionBar(vm);
             SubscribeGradient(vm);
             SubscribeMotionPath(vm);
+            SubscribeSceneInputs(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
@@ -446,6 +448,7 @@ public partial class PlayerView : UserControl
                 UpdateFrameRects();
                 UpdateSelectionBar();
                 ShowTextEdit();
+                PlaceInputOverlay();
             })
             .DisposeWith(_disposables);
     }
@@ -454,12 +457,14 @@ public partial class PlayerView : UserControl
     {
         var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView,
             static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly));
-        var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, static (crop, note) => crop || note);
-        vm.IsHandMode.CombineLatest(marks, vm.IsCameraMode, picking)
+        // While inputs are added, a click does the same with these tools as with any other.
+        var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, vm.IsCameraMode, vm.AddsSceneInputs,
+            static (crop, note, camera, adds) => (crop || note || camera) && !adds);
+        vm.IsHandMode.CombineLatest(marks, picking)
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {
-                var (point, puppet, stage, frameOnly) = t.Fourth;
+                var (point, puppet, stage, frameOnly) = t.Third;
                 // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
                 if (frameOnly)
                 {
@@ -479,7 +484,7 @@ public partial class PlayerView : UserControl
                     framePanel.Cursor = Cursors.Cross;
                 else if (t.First)
                     framePanel.Cursor = Cursors.Hand;
-                else if (t.Second || t.Third)
+                else if (t.Second)
                     framePanel.Cursor = Cursors.Cross;
                 else
                     framePanel.Cursor = null;

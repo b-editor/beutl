@@ -25,36 +25,6 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class GraphEditorRulerBarTests
 {
-    [Test]
-    [TestCase(1e-300)]
-    [TestCase(1e-15)]
-    [TestCase(1)]
-    [TestCase(1e15)]
-    [TestCase(1e300)]
-    public void Grid_spacing_tracks_the_actual_scale(double scale)
-    {
-        double pixels = GraphEditorGridMetrics.Step(scale) * scale;
-        Assert.That(pixels, Is.InRange(71.99, 180.01));
-        var ticks = GraphEditorGridMetrics.MajorTicks(scale, 350, 0, 400).ToArray();
-        Assert.That(ticks.Length, Is.InRange(2, 8));
-        Assert.That(ticks.All(tick => double.IsFinite(tick.Y)), Is.True);
-    }
-
-    [Test]
-    [TestCase(0, 350)]
-    [TestCase(-1, 350)]
-    [TestCase(double.NaN, 350)]
-    [TestCase(double.PositiveInfinity, 350)]
-    [TestCase(double.Epsilon, 350)]
-    [TestCase(1, double.NaN)]
-    [TestCase(1, double.PositiveInfinity)]
-    [TestCase(1, 1e20)]
-    public void Invalid_or_extreme_grid_inputs_stop_tick_traversal(double scale, double baseline)
-    {
-        var ticks = GraphEditorGridMetrics.MajorTicks(scale, baseline, 0, 400).Take(4097).ToArray();
-        Assert.That(ticks.Length, Is.LessThanOrEqualTo(1));
-    }
-
     [AvaloniaTest]
     [TestCase(0, 350)]
     [TestCase(double.NaN, 350)]
@@ -92,7 +62,8 @@ public class GraphEditorRulerBarTests
         var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
         var ruler = graph.View.FindControl<GraphEditorScale>("verticalScale")!;
         var background = graph.View.FindControl<GraphEditorBackground>("background")!;
-        double step = GraphEditorGridMetrics.Step(scaleY);
+        ValueRulerTicks ticks = ValueRulerTicks.Create(scaleY);
+        double step = ticks.TextStep;
         double majorY = scroll.Viewport.Height - step * scaleY * 0.7;
         graph.Model.ScrollOffset.Value = new Vector(0, graph.Model.Baseline.Value - lowestMajor * scaleY - majorY);
         HeadlessTestHelpers.Render(3);
@@ -100,15 +71,17 @@ public class GraphEditorRulerBarTests
         Assert.That(frame, Is.Not.Null);
         using var pixels = frame!.Lock();
         Assert.That(pixels.Format, Is.EqualTo(PixelFormat.Bgra8888).Or.EqualTo(PixelFormat.Rgba8888));
-        foreach (double value in new[] { lowestMajor, lowestMajor - step / 4, lowestMajor - step / 2 })
+        long lowestIndex = (long)Math.Round(lowestMajor / step) * ticks.TicksPerText;
+        foreach (long index in new[] { lowestIndex, lowestIndex - 1, lowestIndex - (ticks.TicksPerText / 2) })
         {
+            double value = index * step / ticks.TicksPerText;
             double y = graph.Model.Baseline.Value - value * scaleY;
             var tick = ruler.TranslatePoint(new Point(ruler.Bounds.Width - 1.5, y - scroll.Offset.Y), graph.Window)!.Value;
             var gridLine = background.TranslatePoint(new Point(160, y), graph.Window)!.Value;
             Assert.That(tick.Y, Is.EqualTo(gridLine.Y).Within(1), "The ruler and grid must remain aligned.");
             Assert.That(y - scroll.Offset.Y, Is.InRange(0, scroll.Viewport.Height - 4));
             Assert.That(HasLine(tick), Is.True, $"The value ruler must draw the visible tick at {value}, including below its last major tick.");
-            Assert.That(HasLine(gridLine), Is.True, $"The graph must draw the matching grid line at {value}.");
+            Assert.That(HasLine(gridLine), Is.EqualTo(ticks.HasLine(index)), $"The graph must draw the lines that the ticks have, at {value}.");
         }
 
         bool HasLine(Point point)

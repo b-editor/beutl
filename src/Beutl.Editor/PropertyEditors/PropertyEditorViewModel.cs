@@ -304,7 +304,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (!IsElementEditable || EditingScene is not { } scene
             || !SceneInputOperations.CanLink(scene, properties) || !SceneInputOperations.CanCreate(properties)) return;
 
-        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue);
+        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue, RowName);
         SceneInputOperations.Link(input, properties);
         Commit(CommandNames.CreateSceneInput);
     }
@@ -316,6 +316,17 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
         SceneInputOperations.Unlink(properties, CurrentTimeValue);
         Commit(CommandNames.UnlinkSceneInput);
+    }
+
+    // Undoes LinkToNewSceneInput: the input goes too, unless other properties follow it.
+    internal void ReleaseSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        if (!IsElementEditable || EditingScene is not { } scene
+            || SceneInputOperations.FindFollowed(properties) is not { } input) return;
+
+        bool removed = SceneInputOperations.Release(scene, input, properties, CurrentTimeValue);
+        Commit(removed ? CommandNames.DeleteSceneInput : CommandNames.UnlinkSceneInput);
     }
 
     public bool CanReset => GetDefaultValue() != null;

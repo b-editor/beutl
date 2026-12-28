@@ -49,6 +49,7 @@ public partial class PlayerView
         {
             UpdateSelectionBar();
             ShowTextEdit();
+            PlaceInputOverlay();
         };
     }
 

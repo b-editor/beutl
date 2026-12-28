@@ -529,6 +529,9 @@
                     <local:PreviewTextInput Name="textInput" IsVisible="False" />
                 </Canvas>
 
+                <!--  What a click makes an input of the scene, and how many each element has given.  -->
+                <local:SceneInputPickOverlay Name="inputPickOverlay" />
+
                 <Canvas Name="effectComparisonOverlay" ClipToBounds="True" IsVisible="False">
                     <Canvas.Styles>
                         <Style Selector="Button.effectComparisonLabel">
