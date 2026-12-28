@@ -61,7 +61,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(words.Rows.Select(row => row.Name), Is.EqualTo(new[] { "one", "two", "three" }));
             Assert.That(words.Count, Is.EqualTo(string.Format(GraphicsStrings.DelayAnimationEffect_Chart_Words, 3)));
-            Assert.That(lines.Rows.Select(row => row.Name), Is.EqualTo(new[] { "onetwo", "three" }));
+            Assert.That(lines.Rows.Select(row => row.Name), Is.EqualTo(new[] { "one two", "three" }));
         });
     }
 

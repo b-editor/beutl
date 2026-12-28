@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Beutl.Graphics.Shapes;
 
 namespace Beutl.Graphics.Effects;
 
@@ -97,12 +98,18 @@ internal sealed class DelayAnimationParts
         var found = new Dictionary<int, StringBuilder>();
         if (text.Positions is { } positions)
         {
+            int word = -1;
             for (int i = 0; i < positions.Characters.Length; i++)
             {
-                int index = TextAnimationOrdering.GetUnitIndex(
-                    unit, order, text with { Indices = positions.Characters[i].Indices });
+                TextPartIndices indices = positions.Characters[i].Indices;
+                int index = TextAnimationOrdering.GetUnitIndex(unit, order, text with { Indices = indices });
                 if (!found.TryGetValue(index, out StringBuilder? unitText))
                     found.Add(index, unitText = new StringBuilder());
+                // The space between two words is no character of its own.
+                else if (indices.Word != word)
+                    unitText.Append(' ');
+
+                word = indices.Word;
                 unitText.Append(positions.Texts[i]);
             }
         }
