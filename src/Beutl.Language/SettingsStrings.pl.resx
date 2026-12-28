@@ -783,7 +783,8 @@
     <value>Zezwolić na sterowanie z: {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} prosi o sterowanie Beutl na tym komputerze. Zezwól tylko wtedy, gdy to Twój telefon i jego klucz się zgadza: {1}</value>
+    <value>Prosi o sterowanie Beutl na tym komputerze. Zezwól tylko wtedy, gdy to Twój telefon i jego klucz się zgadza.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Zezwól</value>

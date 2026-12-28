@@ -109,8 +109,9 @@ open to the signed-in account. Turning it off ends every phone's session and ref
 every transport with `control-off`; a phone can therefore tell a running desktop that does not allow control from one
 that is not running. It does not affect [other computers](#other-computers). While control is on, an unknown phone's
 hello gets `approval-required`, and the desktop shows a notification with Allow and Deny, naming the phone as the relay
-lists it and the first 16 characters of its fingerprint. Deny refuses the key until Beutl restarts. Signing out closes
-the relay socket. The desktop keeps its key pair, the approved phones and the linked computers in
+lists it and the first 16 characters of its fingerprint. That name and the platform come from Beutl Web, so each is one
+short line that never stands before the fingerprint in its text. Deny refuses the key until Beutl restarts. Signing out
+closes the relay socket. The desktop keeps its key pair, the approved phones and the linked computers in
 `~/.beutl/state/remote-control/` (`identity.key`, readable only by the user, and `state.json`); they are not synced
 between computers.
 

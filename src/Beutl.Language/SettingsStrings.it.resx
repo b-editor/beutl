@@ -783,7 +783,8 @@
     <value>Consentire il controllo da {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} chiede di controllare Beutl su questo computer. Consenti solo se è il tuo telefono e la sua chiave corrisponde: {1}</value>
+    <value>Chiede di controllare Beutl su questo computer. Consenti solo se è il tuo telefono e la sua chiave corrisponde.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Consenti</value>

@@ -274,7 +274,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     // The name a phone is shown by; one that gave none is an unknown device.
     internal static string PhoneName(string name)
-        => string.IsNullOrWhiteSpace(name) ? SettingsStrings.RemoteControl_UnknownDevice : name;
+        => RemoteLabel.Clean(name) is { Length: > 0 } label ? label : SettingsStrings.RemoteControl_UnknownDevice;
 
     public void SetAllowControl(bool value)
     {
@@ -370,10 +370,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (_disposed || _prompts.ContainsKey(request.Key)) return;
             _prompts[request.Key] = dismiss;
         }
-        string name = PhoneName(request.Name);
         _notifications.Show(new Notification(
-            string.Format(SettingsStrings.RemoteControl_ApprovalTitle, name),
-            string.Format(SettingsStrings.RemoteControl_ApprovalMessage, name, ShortFingerprint(request.Key)),
+            // Beutl Web gives the name, so it stays out of the text with the key.
+            string.Format(SettingsStrings.RemoteControl_ApprovalTitle, PhoneName(request.Name)),
+            string.Format(SettingsStrings.RemoteControl_ApprovalMessage, ShortFingerprint(request.Key)),
             NotificationType.Warning,
             // The phone keeps asking until the user answers here or in the Account settings.
             Expiration: Timeout.InfiniteTimeSpan,

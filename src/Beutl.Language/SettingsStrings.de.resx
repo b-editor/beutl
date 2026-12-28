@@ -783,7 +783,8 @@
     <value>Steuerung durch {0} erlauben?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} möchte Beutl auf diesem Computer steuern. Erlauben Sie es nur, wenn es Ihr Smartphone ist und sein Schlüssel übereinstimmt: {1}</value>
+    <value>Das Gerät möchte Beutl auf diesem Computer steuern. Erlauben Sie es nur, wenn es Ihr Smartphone ist und sein Schlüssel übereinstimmt.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Erlauben</value>

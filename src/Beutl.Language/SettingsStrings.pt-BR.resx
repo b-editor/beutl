@@ -783,7 +783,8 @@
     <value>Permitir o controle por {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} pede para controlar o Beutl neste computador. Permita somente se for o seu celular e se a chave corresponder: {1}</value>
+    <value>Pede para controlar o Beutl neste computador. Permita somente se for o seu celular e se a chave corresponder.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Permitir</value>

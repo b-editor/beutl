@@ -783,7 +783,8 @@
     <value>Autoriser le contrôle depuis {0} ?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} demande à contrôler Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre téléphone et que sa clé correspond : {1}</value>
+    <value>L'appareil demande à contrôler Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre téléphone et que sa clé correspond.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Autoriser</value>

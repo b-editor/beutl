@@ -8,6 +8,7 @@ using Beutl.Api.Services;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
 using Beutl.RemoteControl;
+using Beutl.RemoteControl.Tests;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
@@ -135,6 +136,40 @@ public sealed class RemoteControlSectionTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task What_a_phone_is_called_cannot_pass_for_its_key([Values] bool isHostile)
+    {
+        string fake = isHostile ? "\n\n0000 0000 0000 0000\n\n" : "";
+        string shownFake = isHostile ? " 0000 0000 0000 0000" : "";
+        await using var relay = new FakeRelay();
+        await using var api = CreateApi();
+        AccountTestSupport.SetAuthenticatedUser(api);
+        var notifications = new NotificationCapture();
+        await using var service = new RemoteControlService(api, notifications, _directory,
+            connectRelay: (key, _) => relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "Desktop", "Test OS"));
+        service.SetAllowControl(true);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.Status == RemoteRelayStatus.Online);
+        using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(true));
+
+        using var phone = RemoteIdentity.Create();
+        await using var phoneRelay = new RemoteRelayClient(
+            await relay.ConnectAsync("client", phone.PublicKey, "iPhone" + fake, "iOS 26.1" + fake));
+        _ = phoneRelay.Start();
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.OnlinePeers.Count == 1 && phoneRelay.Peers.Count == 1);
+        await using var client = new RemoteClient(phone, service.Host.PublicKey!, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
+        await Assert.ThrowsAsync<RemoteRejectedException>(
+            () => client.ConnectAsync(phoneRelay.Open(service.Host.PublicKey!.Fingerprint)).WaitAsync(TestLimits.Hang));
+        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Pending.Count == 1 && !notifications.All.IsEmpty);
+
+        string key = RemoteControlService.ShortFingerprint(phone.PublicKey);
+        Notification question = notifications.Single();
+        RemotePendingDeviceViewModel row = viewModel.Pending.Single();
+        Assert.That(question.Title, Is.EqualTo(string.Format(SettingsStrings.RemoteControl_ApprovalTitle, "iPhone" + shownFake)));
+        Assert.That(question.Message, Is.EqualTo(string.Format(SettingsStrings.RemoteControl_ApprovalMessage, key)));
+        Assert.That(row.Name, Is.EqualTo("iPhone" + shownFake));
+        Assert.That(row.Details, Is.EqualTo($"{string.Format(SettingsStrings.RemoteControl_DeviceKey, key)} · iOS 26.1{shownFake}"));
     }
 
     // Two connected ends, enough for one handshake.
