@@ -467,7 +467,7 @@ public class LibraryItemPickerTileTests
             Assert.That(PinCenter(), Is.EqualTo(before));
 
             Point PinCenter() => HeadlessTestHelpers.Center(
-                item.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.IsEffectivelyVisible), item);
+                item.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.IsEffectivelyVisible && icon.Icon == Icon.Pin), item);
         }
         finally
         {
