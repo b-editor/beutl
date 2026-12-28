@@ -99,6 +99,32 @@ public sealed class PreviewTextEditTests
         Assert.That(text.Text.Value, Is.EqualTo("AVIVA"));
     }
 
+    // The property panel writes the line breaks of the system, which are two characters on Windows. A line break at the end of a
+    // text that is wrapped starts a line too.
+    [AvaloniaTest]
+    public async Task A_text_can_have_the_line_breaks_of_any_system_also_while_it_is_wrapped(
+        [Values("\n", "\r\n")] string lineBreak, [Values] bool isWrapped)
+    {
+        TextBlock text = PreviewEditingHost.Text($"AV{lineBreak}IV", 160);
+        if (isWrapped) (text.Wrapping.Value, text.BoxWidth.Value) = (TextWrapping.Wrap, 900);
+        using PreviewEditingHost host = await OpenAsync(text);
+        host.View.BeginTextEdit(host.Player, host.Elements[1], text);
+        Edit(host)!.Select(3, 5);
+        await host.RenderAsync();
+        Assert.That((Shown(host).Caret, Shown(host).Map.Length, Shown(host).Map.FindLine(3)), Is.EqualTo((5, 5, 1)));
+
+        Edit(host)!.Select(5, 5);
+        await host.PressKeyAsync(Key.Enter);
+        await host.TypeAsync("A");
+        await host.RenderAsync();
+        Assert.That(text.Text.Value, Is.EqualTo("AV\nIV\nA"));
+        Assert.That((Shown(host).Caret, Shown(host).Map.FindLine(7)), Is.EqualTo((7, 2)));
+
+        await host.PressKeyAsync(Key.Back);
+        await host.RenderAsync();
+        Assert.That((Shown(host).Caret, Shown(host).Map.FindLine(6)), Is.EqualTo((6, 2)), "a line without letters");
+    }
+
     [AvaloniaTest]
     public async Task The_bar_and_Enter_select_everything_and_a_press_beside_the_text_ends_the_editing()
     {
@@ -282,8 +308,9 @@ public sealed class PreviewTextEditTests
         TextStyleBar bar = host.View.textStyleBar;
         HeadlessTestHelpers.Click(bar.colorButton, ticks: 3);
         HeadlessTestHelpers.Click((Button)bar.colorButtons.Children[^1], ticks: 3);
-        Popup popup = host.Window.OpenedPopups.Single();
-        SimpleColorPicker picker = popup.Child!.GetVisualDescendants().OfType<SimpleColorPicker>().Single();
+        // The name of a color is in a popup of its own.
+        (Popup popup, SimpleColorPicker picker) = host.Window.OpenedPopups
+            .SelectMany(popup => popup.Child!.GetVisualDescendants().OfType<SimpleColorPicker>().Select(picker => (popup, picker))).Single();
         popup.Child!.Focus();
         HeadlessTestHelpers.Render(3);
         Assert.That((Edit(host) is not null, bar.IsPickerOpen), Is.EqualTo((true, true)));

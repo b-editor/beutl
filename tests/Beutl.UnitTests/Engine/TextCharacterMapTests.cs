@@ -66,15 +66,19 @@ public class TextCharacterMapTests
         });
     }
 
+    // Each is one character, however it is written.
     [Test]
-    public void LineBreaks_AreBetweenTheEndOfALineAndTheStartOfTheNext([Values("\n", "\r\n")] string lineBreak)
+    public void LineBreaks_AreBetweenTheEndOfALineAndTheStartOfTheNext(
+        [Values("\n", "\r\n", "\r")] string lineBreak, [Values] TextWrapping wrapping)
     {
-        string text = $"ab{lineBreak}cde{lineBreak}";
-        TextCharacterMap map = Map(Create(text));
-        int second = 2 + lineBreak.Length;
-        Rect end = map.GetCaret(2), start = map.GetCaret(second), last = map.GetCaret(text.Length);
+        TextBlock block = Create($"ab{lineBreak}cde{lineBreak}");
+        (block.Wrapping.Value, block.BoxWidth.Value, block.BoxHeight.Value, block.MaxLines.Value) = (wrapping, 1000, 1000, 3);
+        TextCharacterMap map = Map(block);
+        const int second = 3;
+        Rect end = map.GetCaret(2), start = map.GetCaret(second), last = map.GetCaret(7);
         Assert.Multiple(() =>
         {
+            Assert.That(map.Length, Is.EqualTo(7));
             Assert.That(map.LineCount, Is.EqualTo(3));
             Assert.That(end.X, Is.GreaterThan(20));
             Assert.That((start.X, start.Y), Is.EqualTo((0f, end.Bottom)).Within(0.01));
@@ -84,7 +88,7 @@ public class TextCharacterMapTests
             Assert.That(map.GetLineEnd(0, false), Is.EqualTo((2, false)));
             Assert.That(map.HitTest(new Point(500, 10)), Is.EqualTo((2, false)));
             Assert.That(map.HitTest(new Point(500, start.Center.Y)), Is.EqualTo((second + 3, false)));
-            Assert.That(map.HitTest(new Point(-50, 1000)), Is.EqualTo((text.Length, false)));
+            Assert.That(map.HitTest(new Point(-50, 1000)), Is.EqualTo((7, false)));
             Assert.That(map.MoveLine(second + 1, false, -1, map.GetAlong(second + 1, false)), Is.EqualTo((1, false)));
             Assert.That(map.MoveLine(0, false, -1, 0), Is.Null);
         });
@@ -115,6 +119,18 @@ public class TextCharacterMapTests
             Is.EqualTo(vertical ? letter.GetCaret(0).Width : letter.GetCaret(0).Height).Within(0.1));
         Assert.That(vertical ? map.Size.Width : map.Size.Height, Is.GreaterThanOrEqualTo(40));
         Assert.That(map.HitTest(new Point(10, 10)), Is.EqualTo((0, false)));
+    }
+
+    // The line breaks of the text and those of its full lines, one after the other.
+    [Test]
+    public void AWrappedText_CanHaveLineBreaksOfItsOwn([Values("\n", "\r\n")] string lineBreak, [Values] bool vertical)
+    {
+        TextBlock block = Create($"日本語日{lineBreak}本{lineBreak}", vertical ? WritingMode.VerticalRl : WritingMode.HorizontalTb);
+        block.Wrapping.Value = TextWrapping.Wrap;
+        block.BoxWidth.Value = block.BoxHeight.Value = 130;
+        TextCharacterMap map = Map(block);
+        Assert.That(map.Length, Is.EqualTo(7));
+        Assert.That(Enumerable.Range(0, 8).Select(index => map.FindLine(index)), Is.EqualTo(new[] { 0, 0, 0, 1, 1, 2, 2, 3 }));
     }
 
     // A line that was full ends at the index where the next one starts, and its caret can be at either.

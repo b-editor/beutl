@@ -129,7 +129,7 @@ internal sealed class TextFlow
     // The elements of the text with a line break at the end of each line. They are the ones that were given if nothing changes.
     public TextElement[] CreateElements(Layout layout)
     {
-        if (layout.Scale == 1 && layout.Lines.Count == _paragraphs.Count) return _elements;
+        if (IsUnchanged(layout)) return _elements;
 
         var elements = new List<TextElement>();
         var text = new StringBuilder();
@@ -168,10 +168,14 @@ internal sealed class TextFlow
         }
     }
 
+    private bool IsUnchanged(Layout layout) => layout.Scale == 1 && layout.Lines.Count == _paragraphs.Count;
+
     // For each character of the text that CreateElements gives, the one of the text that was given, or -1 for a line break that is
-    // only there because the line was full.
-    public int[] MapToSource(Layout layout)
+    // only there because the line was full. Null if nothing changes.
+    public int[]? MapToSource(Layout layout)
     {
+        if (IsUnchanged(layout)) return null;
+
         var starts = new int[_elements.Length];
         for (int i = 1; i < starts.Length; i++) starts[i] = starts[i - 1] + _elements[i - 1].Text.Length;
 

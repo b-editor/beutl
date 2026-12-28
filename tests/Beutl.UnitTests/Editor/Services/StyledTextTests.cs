@@ -40,6 +40,8 @@ public class StyledTextTests
     [TestCase("<ruby=a>x<ruby=b>y</ruby>z</ruby>", "<ruby=a>xyz</ruby>")]
     [TestCase("<ruby=a>x\ny</ruby>", "x\ny")]
     [TestCase("<ruby=a>x", "x")]
+    // A font that is not installed is drawn as the one around it.
+    [TestCase("<font=A>a<font=B>b</font>c</font>d", "<font=A>a</font><font=A><font=B>b</font></font><font=A>c</font>d")]
     public void OtherTags_BecomeTheShortestThatSayTheSame(string source, string expected)
         => Assert.That(StyledText.Parse(source).ToSource(), Is.EqualTo(expected));
 
@@ -112,7 +114,7 @@ public class StyledTextTests
         [
             "a", "bc", "日本", "\n", " ", "<", ">", "<b>", "</b>", "<bold>", "</bold>", "<weight=300>", "</weight>", "<#ff0000>", "<#0f0>", "</#>",
             "<color=blue>", "</color>", "<size=20>", "<size=48.5>", "<size=x>", "</size>", "<i>", "</i>", "<style=normal>", "</style>",
-            "<font=Roboto>", "</font>", "<cspace=3>", "<cspace=10%>", "</cspace>", "<stroke=red,2>", "</stroke>",
+            "<font=Roboto>", "<font=Unknown>", "</font>", "<cspace=3>", "<cspace=10%>", "</cspace>", "<stroke=red,2>", "</stroke>",
             "<ruby=よみ>", "<ruby=a>", "</ruby>", "</ruby>", "<ruby>",
             "<noparse>", "</noparse>", "<single-line>", "</single-line>", "<unknown>", "</unknown>", "<>",
         ];

@@ -7,8 +7,8 @@ using SkiaSharp;
 namespace Beutl.Graphics.Shapes;
 
 // Where the characters of a text are drawn, for editing it in the picture. It is in the coordinates of the text block and keeps
-// nothing of the layout, so that it can leave the render thread. An index is one of the text without its tags, and one before a
-// character unless something else is said.
+// nothing of the layout, so that it can leave the render thread. An index is one of the text without its tags, where a line break is
+// one character however it is written, and one before a character unless something else is said.
 internal sealed class TextCharacterMap
 {
     // A character that is drawn, or the part of one that several characters are drawn as. Along a row Before is to the right in a
@@ -190,11 +190,13 @@ internal sealed class TextCharacterMap
         TextPartLayout parts, IReadOnlyList<TextElement> elements, string source, int[]? map, FormattedText font, float nextRow, Size size)
     {
         bool isVertical = parts.WritingMode == WritingMode.VerticalRl;
-        var cells = new Cell?[source.Length];
+        int[] indexes = IndexCharacters(source);
+        int length = indexes[^1];
+        var cells = new Cell?[length];
         var rows = new List<Row>();
-        var places = new (int Line, float Along)[source.Length + 1];
+        var places = new (int Line, float Along)[length + 1];
         var ends = new List<int>();
-        var isPlaced = new bool[source.Length + 1];
+        var isPlaced = new bool[length + 1];
         string laidOut = string.Concat(elements.Select(element => element.Text));
         bool[] breaks = FindBreaks(elements, laidOut.Length);
 
@@ -231,7 +233,6 @@ internal sealed class TextCharacterMap
                 if (lineBreak >= 0)
                 {
                     Place(lineBreak, line, end);
-                    if (isPair) Place(lineBreak + 1, line, end);
                     ends.Add(lineBreak);
                     continue;
                 }
@@ -248,27 +249,27 @@ internal sealed class TextCharacterMap
             var blank = new TextPartLayout.Line(TextBlock.GetLineOffset(parts.Positions.Alignment, size.Width, 0), top, top, nextRow, 0);
             (float from, float to) = isVertical ? (0, font.Size) : MeasureBlank(blank, font, isVertical);
             rows.Add(new Row(blank.Offset, blank.Offset, from, to));
-            ends.Add(source.Length);
+            ends.Add(length);
         }
 
-        if (endsWithBreak || source.Length == 0)
+        if (endsWithBreak || length == 0)
         {
-            Place(source.Length, rows.Count - 1, rows[^1].End);
-            ends[^1] = source.Length;
+            Place(length, rows.Count - 1, rows[^1].End);
+            ends[^1] = length;
         }
 
         // What is not drawn, such as the spaces at the end of a full line, is where the letter before it ends.
-        for (int i = 0; i <= source.Length; i++)
+        for (int i = 0; i <= length; i++)
         {
             if (isPlaced[i]) continue;
 
             Place(i, i == 0 ? 0 : places[i - 1].Line, i == 0 ? rows[0].Start : cells[i - 1]?.After ?? places[i - 1].Along);
         }
 
-        if (source.Length == 0) size = isVertical ? size.WithWidth(rows[0].To) : size.WithHeight(rows[0].To);
+        if (length == 0) size = isVertical ? size.WithWidth(rows[0].To) : size.WithHeight(rows[0].To);
         return new TextCharacterMap(parts, isVertical, size, cells, places, [.. ends], [.. rows]);
 
-        int ToSource(int index) => map is null ? index : map[index];
+        int ToSource(int index) => (map is null ? index : map[index]) is >= 0 and var character ? indexes[character] : -1;
 
         void Place(int index, int line, float along)
         {
@@ -330,6 +331,15 @@ internal sealed class TextCharacterMap
 
             return right;
         }
+    }
+
+    // The index of each character, and of the end. Both characters of a pair have that of their line break.
+    private static int[] IndexCharacters(string source)
+    {
+        var indexes = new int[source.Length + 1];
+        for (int i = 1; i <= source.Length; i++)
+            indexes[i] = i < source.Length && source[i - 1] == '\r' && source[i] == '\n' ? indexes[i - 1] : indexes[i - 1] + 1;
+        return indexes;
     }
 
     private static string JoinPaths(TextPartLayout parts, Func<FormattedText, SKPath?> find)

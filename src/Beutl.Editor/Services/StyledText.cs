@@ -11,7 +11,8 @@ namespace Beutl.Editor.Services;
 // What a tag of a text changes about the letters it is around.
 internal enum LetterTag { Font, Size, Color, Stroke, Spacing, Weight, Style, SingleLine, Ruby }
 
-// The tags that a letter is in, as they are written: the innermost of each kind, and the outermost reading.
+// The tags that a letter is in, as they are written: the innermost of each kind, and the outermost reading. Of fonts it has all of
+// them, since one that is not installed is drawn as the one around it.
 internal sealed class LetterStyle : IEquatable<LetterStyle>
 {
     // Base tells the letters under one reading from those beside them that have the same one. It is 0 for the other kinds.
@@ -96,7 +97,11 @@ internal sealed partial class StyledText : IEquatable<StyledText>
                     if (kind == LetterTag.SingleLine) stack.Clear();
                     stack.Push(current);
                     // One within the base of another reading is not drawn.
-                    if (kind != LetterTag.Ruby || current[kind] is null) current = current.With(kind, token.Text.ToString(), kind == LetterTag.Ruby ? i + 1 : 0);
+                    if (kind != LetterTag.Ruby || current[kind] is null)
+                    {
+                        string? around = kind == LetterTag.Font ? current[kind] : null;
+                        current = current.With(kind, around + token.Text, kind == LetterTag.Ruby ? i + 1 : 0);
+                    }
                 }
 
                 continue;
@@ -275,10 +280,12 @@ internal sealed partial class StyledText : IEquatable<StyledText>
         source.Append(text, 0, start).Append("<noparse>").Append(text, start, end - start).Append("</noparse>").Append(text, end, text.Length - end);
     }
 
-    private static string GetClosingTag(string tag)
+    // One for each of the tags.
+    private static string GetClosingTag(string tags)
     {
-        string name = tag.TrimStart('<').TrimEnd('>');
-        return name.StartsWith('#') ? "</#>" : $"</{name.Split('=')[0]}>";
+        string name = tags.TrimStart('<').TrimEnd('>');
+        string closing = name.StartsWith('#') ? "</#>" : $"</{name.Split('=')[0]}>";
+        return string.Concat(Enumerable.Repeat(closing, tags.Count(c => c == '<')));
     }
 
     // Null for a tag that changes nothing, which has no place among those that its end would close.
