@@ -275,10 +275,11 @@ public partial class PlayerView
                 return;
             }
 
-            // Empty click: let normal selection logic run instead of swallowing it.
+            // A click beside everything selects nothing.
             if (drawable == null)
             {
                 _press = null;
+                EditorSelection.SelectOnly([]);
                 return;
             }
 

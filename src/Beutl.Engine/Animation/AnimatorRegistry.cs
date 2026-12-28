@@ -18,6 +18,7 @@ public static class AnimatorRegistry
         (type => typeof(decimal).IsAssignableFrom(type), typeof(DecimalAnimator)),
         (type => typeof(double).IsAssignableFrom(type), typeof(DoubleAnimator)),
         (type => typeof(float).IsAssignableFrom(type), typeof(FloatAnimator)),
+        (type => typeof(FontWeight).IsAssignableFrom(type), typeof(FontWeightAnimator)),
         (type => typeof(short).IsAssignableFrom(type), typeof(Int16Animator)),
         (type => typeof(int).IsAssignableFrom(type), typeof(Int32Animator)),
         (type => typeof(long).IsAssignableFrom(type), typeof(Int64Animator)),

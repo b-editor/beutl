@@ -458,9 +458,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Sahne ayarları</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Uygula</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Genişlik</value>
   </data>
@@ -581,9 +578,6 @@
   <data name="No" xml:space="preserve">
     <value>Hayır</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Değişiklikleri at</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Diğer</value>
   </data>
@@ -610,9 +604,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Sabit tut</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Öğe özelliği</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
@@ -700,6 +691,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Özellik bulunamadı</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Medyayı içe aktar</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Metin ekle</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Süreyi son öğeye göre ayarla</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Yatay çevir</value>
@@ -1261,9 +1261,6 @@
   </data>
   <data name="CopyAsImage" xml:space="preserve">
     <value>Görsel olarak kopyala</value>
-  </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Her zaman göster</value>
   </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Bellek kullanımı</value>
@@ -3060,7 +3057,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Öğenin değişikliklerini göster veya gizle</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Öğe özelliğinde aç</value>
+    <value>Özelliklerde aç</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Grafik düzenleyicide aç</value>
@@ -4709,5 +4706,83 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>En yüksek</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Öğeler</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Geçişler</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Şekiller</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Metin ve medya</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Oluşturucular</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Gruplar ve başvurular</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Küçük resim görünümü</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Oynatma çubuğuna ekle</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>"{0}" öğesine uygula</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Seçili {0} öğeye uygula</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>"{0}" öğesinin başına uygula</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>"{0}" öğesinin sonuna uygula</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Seçili anahtar karelere uygula</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Uygulamak için bir öğe seçin</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Uygulamak için tek bir öğe seçin</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Uygulamak için bir anahtar kare seçin</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}" öğesinde görüntü yok</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}" öğesinde ses yok</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}" kilitli</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Kullanmak istediğiniz yere sürükleyin</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>"{0}" ile eşleşen öğe yok</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Uzantı bul</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>Yumuşak giriş</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>Yumuşak çıkış</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>Yumuşak giriş-çıkış</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Aramayı temizle</value>
   </data>
 </root>

@@ -937,7 +937,8 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         await workspace.ThreadSessions.DisposeAsync();
-        string path = Path.Combine(workspace.Root, ".agent-attachments.lock");
+        string path = Path.Combine(
+            Path.GetDirectoryName(HomeLayout.GetPath(workspace.Root, HomeLayout.AgentThreads))!, ".agent-attachments.lock");
         Task<AgentThreadSessionHub> opening;
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
@@ -996,7 +997,7 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         var file = await workspace.SavePastedTextAsync("Keep", default);
-        string project = Path.Combine(workspace.Root, "agent-threads", Guid.NewGuid().ToString("N"));
+        string project = Path.Combine(HomeLayout.GetPath(workspace.Root, HomeLayout.AgentThreads), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(project);
         await File.WriteAllTextAsync(Path.Combine(project, fileName), "{ not json");
 

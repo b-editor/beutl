@@ -136,6 +136,38 @@ public class LibraryThumbnailSetTests
         await HeadlessTestHelpers.WaitUntilAsync(() => renderer.Calls.Count == 2);
     }
 
+    // An object is shown alone, so it does not wait for the preview's frame and stays as it is when that changes.
+    [AvaloniaTest]
+    public async Task An_object_is_drawn_without_the_content()
+    {
+        var renderer = new FakeRenderer();
+        var captured = new TaskCompletionSource<LibraryThumbnailSubject?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int captures = 0;
+        using var set = new LibraryThumbnailSet(
+            _ =>
+            {
+                captures++;
+                return captured.Task;
+            }, renderer.Render);
+        IAnimatedThumbnailSource shape = set.GetSource(typeof(RectShape))!;
+        using IDisposable request = shape.RequestStill();
+        await HeadlessTestHelpers.WaitUntilAsync(() => shape.Still != null);
+        await Idle(set);
+        Assert.That(captures, Is.Zero);
+
+        IAnimatedThumbnailSource blur = set.GetSource(typeof(Blur))!;
+        using IDisposable another = blur.RequestStill();
+        await HeadlessTestHelpers.WaitUntilAsync(() => captures == 1);
+        captured.SetResult(null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => blur.Still != null);
+        await Idle(set);
+        set.Refresh();
+        await HeadlessTestHelpers.WaitUntilAsync(() => renderer.Calls.Count(call => call.Type == typeof(Blur)) == 2);
+        await Idle(set);
+
+        Assert.That(renderer.Calls.Count(call => call.Type == typeof(RectShape)), Is.EqualTo(1));
+    }
+
     [AvaloniaTest]
     public async Task Only_a_few_frames_no_one_plays_stay_drawn()
     {
@@ -221,14 +253,15 @@ public class LibraryThumbnailSetTests
             Assert.That(calls[0].Type, Is.EqualTo(typeof(Blur)));
             Assert.That(((Blur)calls[0].Instance!).Sigma.Value, Is.EqualTo(new Size(12, 34)));
 
-            var rect = new SingleTypeLibraryItem(
+            // One that has no look of its own has none when it is configured either.
+            var video = new SingleTypeLibraryItem(
                 KnownLibraryItemFormats.EngineObject,
-                typeof(RectShape),
-                "Rect",
+                typeof(SourceVideo),
+                "Video",
                 null,
-                "Beutl.HeadlessUITests.Configured.Rect",
-                () => new RectShape());
-            Assert.That(set.GetSource(rect, typeof(RectShape)), Is.Null);
+                "Beutl.HeadlessUITests.Configured.Video",
+                () => new SourceVideo());
+            Assert.That(set.GetSource(video, typeof(SourceVideo)), Is.Null);
         }
     }
 

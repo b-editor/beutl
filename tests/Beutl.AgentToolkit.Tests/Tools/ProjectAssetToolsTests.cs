@@ -3,7 +3,10 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Editor;
+using Beutl.Editor.Html;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -54,6 +57,78 @@ public sealed class ProjectAssetToolsTests
             Assert.That(result.Unused.Single().ElementIds, Is.Empty);
             Assert.That(result.Quarantined.Single().Path, Is.EqualTo(quarantined));
             Assert.That(result.CleanupIssue, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task Reloading_an_html_composition_that_moves_the_page_keeps_asset_cleanup_available()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        var (session, root) = await CreateProjectAsync(server);
+        string unused = WriteImage(Path.Combine(root, "resources", "unused.png"), SKColors.Green);
+        string file = Path.Combine(root, "film.html");
+        File.WriteAllText(file, """
+            <div data-composition-id="main" data-duration="20" data-width="640" data-height="360">
+              <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">next</section>
+              <section id="title" class="clip" data-start="1" data-duration="2" data-track-index="1">title</section>
+            </div>
+            """);
+        Scene scene = session.Scene;
+        Element At(string name) => scene.Children.Single(e => e.Name.Value == name);
+        session.Invoke(() =>
+        {
+            HtmlCompositionImport import = HtmlCompositionImporter.Prepare(file);
+            HtmlCompositionImporter.Add(scene, import, e => ElementFileNaming.GetUri(scene.Uri!, e.Id.Value), autoAdjustDuration: true);
+        });
+        session.Invoke(() =>
+        {
+            At("film").ZIndex.Value = 3;
+            At("title").ZIndex.Value = 1;
+            At("next").ZIndex.Value = 2;
+            var baseElement = new Element
+            {
+                Name = { Value = "base" },
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(20) },
+                ZIndex = { Value = 0 }
+            };
+            baseElement.Objects.Add(new EllipseShape());
+            scene.AddChild(baseElement, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+            var late = new Element
+            {
+                Name = { Value = "late" },
+                Start = { Value = MediaTime.FromSeconds(8) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                ZIndex = { Value = 1 }
+            };
+            late.Objects.Add(new EllipseShape());
+            scene.AddChild(late, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+            HtmlCompositionSync.For(scene)!.Flush();
+        });
+        session.History.Commit("Set up the HTML composition");
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(3));
+        int undoCount = session.History.UndoCount;
+
+        File.WriteAllText(file, File.ReadAllText(file).Replace(
+            "id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" data-start=\"7\""));
+        session.Invoke(() => HtmlCompositionSync.For(scene)!.Reconcile(file));
+
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(4));
+        Assert.That(session.History.UndoCount, Is.EqualTo(undoCount + 1));
+        InspectProjectAssetsResponse preview = await InspectAsync(server.Client);
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview.CleanupIssue, Is.Null);
+            Assert.That(preview.Unused.Single(item => item.Path == unused).BlockingIssue, Is.Null);
+        });
+
+        Assert.That(session.History.Undo(), Is.True);
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(3));
+        InspectProjectAssetsResponse afterUndo = await InspectAsync(server.Client);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterUndo.CleanupIssue, Is.Null);
+            Assert.That(afterUndo.Unused.Single(item => item.Path == unused).BlockingIssue, Is.Null);
         });
     }
 

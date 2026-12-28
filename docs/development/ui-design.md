@@ -38,7 +38,7 @@ These are fixed:
 
 Decide on a few vertical lines first. Put the start of every text, the end of every value, and the middle of every icon and color swatch on one of them. The fills are faint, so the eye follows texts and icons, and a miss of 2 px already shows.
 
-Panels with fields, such as the property panel and the scene settings, use these lines:
+Panels with fields, such as the property panel, use these lines:
 
 | From the left edge of a field | px |
 | --- | --- |
@@ -51,7 +51,7 @@ Panels with fields, such as the property panel and the scene settings, use these
 
 | From the right edge of a field | px |
 | --- | --- |
-| The end of a value, or of one before an icon | 12.5 or 34.5 |
+| The end of a value, or of one before an icon or two | 12.5, or 34.5 or 62.5 |
 | The middle of the last icon or swatch | 18, and 28 more for each one before it |
 
 These are not steps of the spacing ramp, because they line up shapes of different widths. The fields of a row inside another start 11 px further in, and their second column stays in its place.
@@ -127,14 +127,26 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
+| A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
+| A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
+| One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
+| A box in the bar of a tab, such as a search | `TextBox` with `ToolTabBarTextBoxTheme`: as high as the buttons, and like them without a fill until the pointer is on it |
+| Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+
+## The property panel
+
+- While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
+- What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
+- The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
+- A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
 ## The timeline
 
@@ -146,6 +158,16 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
+
+## The library
+
+- A tab stands for what one looks for: elements, effects, transitions, audio, or easings. A search looks through every tab that is shown, and the kind with the best match comes first.
+- What has a look of its own is a picture (`LibraryThumbnailRecipes`) that moves under the pointer or the keyboard: an effect and a transition on the frame that the preview shows, an object alone. What is only heard has a drawing, and what needs a file or settings before it does anything has an icon (`LibraryEntryLooks`).
+- A new object of the timeline takes a place in one of the categories (`LibraryElementCategories`). What an extension registers has its group as the category.
+- A picture can have any color, so a button on it brings a solid ground. It is there only under the pointer or the keyboard, and a state that stays, such as a pin, is a small mark.
+- The heading of a category stays at the top while its entries scroll by, and opens a menu of the other categories.
+- What is added without a drag goes to where one works: an object to the playhead, an effect on the selected elements, a transition to the end that is nearer the playhead, and an easing on the selected keyframes. The tooltip of the button says where, or why it cannot. What was added is selected, or the element that it went on.
+- An element that takes what is dragged over it, such as an effect, has a line in the accent color around it.
 
 ## Interaction
 

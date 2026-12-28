@@ -46,13 +46,20 @@ internal sealed class LibraryThumbnailSubject : IDisposable
 
     private static readonly ILogger s_logger = Log.CreateLogger<LibraryThumbnailSubject>();
 
-    private LibraryThumbnailSubject(Picture? effectPicture, Size effectArea, Picture? from, Picture? to)
+    private LibraryThumbnailSubject(Picture? effectPicture, Size effectArea, Picture? from, Picture? to, bool isWholeFrame = false)
     {
         EffectPicture = effectPicture;
         EffectArea = effectArea;
         TransitionFrom = from;
         TransitionTo = to;
+        IsWholeFrame = isWholeFrame;
     }
+
+    /// <summary>
+    /// Whether this is the frame the preview has drawn. A transition goes from it to a sample clip, and an effect that
+    /// only shows on something cut out is shown on its sample.
+    /// </summary>
+    public bool IsWholeFrame { get; }
 
     /// <summary>
     /// The picture a filter effect applies to, or <see langword="null"/> to use the sample. An object's picture is
@@ -79,7 +86,7 @@ internal sealed class LibraryThumbnailSubject : IDisposable
 
     /// <summary>
     /// The frame the preview has drawn, of a scene whose frame is <paramref name="frameSize"/>: what the library
-    /// applies effects to, and what its transitions bring in. Nothing is drawn again for it. Takes
+    /// applies effects to, and what its transitions start from. Nothing is drawn again for it. Takes
     /// <paramref name="frame"/>.
     /// </summary>
     public static Task<LibraryThumbnailSubject?> FromFrameAsync(
@@ -95,9 +102,8 @@ internal sealed class LibraryThumbnailSubject : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Picture? picture = TryKeep(TryCopy(frame.Value), frameSize.ToSize(1), crop: null);
-                // The frame comes in from nothing, which every transition shows, a slide included, and goes out the same
-                // way played backwards.
-                return (LibraryThumbnailSubject?)new LibraryThumbnailSubject(picture, frameSize.ToSize(1), from: null, to: picture);
+                return (LibraryThumbnailSubject?)new LibraryThumbnailSubject(
+                    picture, frameSize.ToSize(1), from: picture, to: null, isWholeFrame: true);
             }
         });
     }
@@ -161,10 +167,10 @@ internal sealed class LibraryThumbnailSubject : IDisposable
     public void Dispose()
     {
         EffectPicture?.Dispose();
-        TransitionFrom?.Dispose();
-        // The frame the preview drew is both the effect's picture and the side a transition brings in.
-        if (!ReferenceEquals(TransitionTo, EffectPicture))
-            TransitionTo?.Dispose();
+        // The frame the preview drew is both the effect's picture and the side a transition starts from.
+        if (!ReferenceEquals(TransitionFrom, EffectPicture))
+            TransitionFrom?.Dispose();
+        TransitionTo?.Dispose();
     }
 
     // The whole frame of a copy, at most MaxPictureSize on its longer side.

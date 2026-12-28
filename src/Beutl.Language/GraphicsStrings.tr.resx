@@ -578,6 +578,21 @@
   <data name="Drawable_AlignmentY" xml:space="preserve">
     <value>Hizalama Y</value>
   </data>
+  <data name="FrameFit" xml:space="preserve">
+    <value>Kareye sığdırma</value>
+  </data>
+  <data name="FrameFit_Description" xml:space="preserve">
+    <value>Görüntünün karedeki boyutu. %100 ölçek bu boyuta karşılık gelir.</value>
+  </data>
+  <data name="FrameFit_Fit_Description" xml:space="preserve">
+    <value>Görüntünün tamamı görünecek şekilde boyutlandırır. Kalan alan boş kalır.</value>
+  </data>
+  <data name="FrameFit_Fill_Description" xml:space="preserve">
+    <value>Karenin tamamını kaplayacak şekilde boyutlandırır. Taşan kısımlar kesilir.</value>
+  </data>
+  <data name="FrameFit_None_Description" xml:space="preserve">
+    <value>Görüntüyü kendi piksel boyutunda gösterir.</value>
+  </data>
   <data name="Drawable_BlendMode" xml:space="preserve">
     <value>Karışım modu</value>
   </data>
@@ -1096,6 +1111,294 @@
   </data>
   <data name="TextBlock" xml:space="preserve">
     <value>Metin</value>
+  </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>Yazı tipi eksenleri</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>OpenType özellikleri</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>Yazı tipi ekseni</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>Eksen</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>Genişlik</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>Eğim</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>İtalik</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>Optik boyut</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>Diğer eksenler</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>Aralık</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>Rakamlar</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>Büyük/küçük harf</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>Bitişik harfler</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>Harf biçimleri</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>Biçemsel kümeler</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>Karakter varyantları</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>Diğer</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>Küme {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>Varyant {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>Orantılı ölçüler</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>Japonca karakterleri biçimlerinin izin verdiği ölçüde sık dizer.</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>Yarım genişlikte noktalama</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>Parantez ve noktalama işaretlerinin çevresindeki boşluğu kaldırır.</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>Karakter çifti aralığı</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>A ve V gibi harf çiftleri arasındaki boşluğu ayarlar.</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>Büyük harf aralığı</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>Yalnızca büyük harfli metinlerde harflerin arasını açar.</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>Orantılı kana</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>Genişliği biçimine uyan kana karakterlerini kullanır.</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>Tablo rakamları</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>Sayaç titremesin diye her rakama aynı genişliği verir.</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>Orantılı rakamlar</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>Her rakama biçimine uygun genişliği verir.</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>Hizalı rakamlar</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>Tüm rakamları büyük harflerle aynı yükseklikte yapar.</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>Eski stil rakamlar</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>Rakamlara küçük harflerinkine benzer yükseklikler verir.</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>Çizgili sıfır</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>O harfinden ayırmak için sıfırın içine eğik çizgi veya nokta koyar.</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>Kesirler</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>Eğik çizginin iki yanındaki sayıları 1/2 gibi kesir olarak gösterir.</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>Sıra sayıları</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>Sayıdan sonra gelen harfleri 1st örneğindeki gibi yukarı kaldırır.</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>Üst simge</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>x² örneğindeki gibi satırın üstünde küçük karakterler kullanır.</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>Alt simge</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>H₂O örneğindeki gibi satırın altında küçük karakterler kullanır.</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>Bilimsel alt simgeler</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>Kimya ve matematik gösterimi için daha alçak ve küçük karakterler kullanır.</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>Küçük büyük harfler</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>Küçük harfleri küçük büyük harf olarak gösterir.</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>Büyükten küçük büyük harfe</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>Büyük harfleri küçük büyük harf olarak gösterir.</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>Büyük harfe duyarlı biçimler</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>Kısa çizgi ve parantez gibi işaretleri büyük harflerin hizasına taşır.</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>Standart bitişik harfler</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>f ve i gibi harfleri tek bir biçimde birleştirir.</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>İsteğe bağlı bitişik harfler</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>Süsleme için c ve t gibi başka harfleri de birleştirir.</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>Bağlamsal alternatifler</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>Harfleri yanındakilere uyacak şekilde değiştirir.</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>Biçemsel alternatifler</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>Yazı tipinin bazı harfler için sunduğu diğer tasarımları kullanır.</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>Süslü harfler</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>Uzun süsleme çizgileri olan harfleri kullanır.</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>Başlık alternatifleri</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>Büyük boyutlar için çizilmiş büyük harfleri kullanır.</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>Tarihsel biçimler</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>Uzun s gibi geçmişte kullanılan biçimleri kullanır.</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>Latin italik</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>Latin harflerini italik gösterir.</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>Yatay veya dikey kana</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>Yazma yönüne göre çizilmiş kana karakterlerini kullanır.</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>Ruby biçimleri</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>Küçük boyutta okunmak üzere çizilmiş kana karakterlerini kullanır.</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>Tam genişlikli biçimler</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>Harflere ve rakamlara bir kanji genişliği verir.</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>Yarım genişlikli biçimler</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>Karakterlere bir kanjinin yarısı kadar genişlik verir.</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>Orantılı biçimler</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>Karakterlere biçimlerine uygun genişliği verir.</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>Geleneksel biçimler</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>Kanjileri 国 yerine 國 gibi geleneksel biçimleriyle gösterir.</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>Uzman biçimleri</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>Kanjilerin daha az yaygın biçimlerini kullanır.</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>Basım standardı biçimleri</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>Kanjileri Japonya Ulusal Dil Konseyi'nin 2000 yılında basım için belirlediği biçimde gösterir.</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>JIS78 biçimleri</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>Kanjileri 1978 tarihli Japon standardındaki gibi gösterir.</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>JIS83 biçimleri</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>Kanjileri 1983 tarihli Japon standardındaki gibi gösterir.</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>JIS90 biçimleri</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>Kanjileri 1990 tarihli Japon standardındaki gibi gösterir.</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>JIS2004 biçimleri</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>Kanjileri 2004 tarihli Japon standardındaki gibi gösterir.</value>
   </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Yazı tipi ailesi</value>

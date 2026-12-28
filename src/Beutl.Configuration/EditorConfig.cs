@@ -291,11 +291,11 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } = new()
     {
-        ["Search"] = LibraryTabDisplayMode.Show,
-        ["Easings"] = LibraryTabDisplayMode.Show,
         ["Library"] = LibraryTabDisplayMode.Show,
         ["Effects"] = LibraryTabDisplayMode.Show,
         ["Transitions"] = LibraryTabDisplayMode.Show,
+        ["Audio"] = LibraryTabDisplayMode.Show,
+        ["Easings"] = LibraryTabDisplayMode.Show,
         ["Nodes"] = LibraryTabDisplayMode.Hide,
     };
 

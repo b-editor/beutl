@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Kesimlere göre otomatik böl</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Efekt ekle</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Dönüşüm ekle</value>
+  </data>
 </root>

@@ -578,6 +578,21 @@
   <data name="Drawable_AlignmentY" xml:space="preserve">
     <value>Căn chỉnh Y</value>
   </data>
+  <data name="FrameFit" xml:space="preserve">
+    <value>Khớp với khung hình</value>
+  </data>
+  <data name="FrameFit_Description" xml:space="preserve">
+    <value>Kích thước của hình trong khung hình. Tỷ lệ 100% tương ứng với kích thước này.</value>
+  </data>
+  <data name="FrameFit_Fit_Description" xml:space="preserve">
+    <value>Điều chỉnh kích thước để hiện toàn bộ hình. Phần còn lại để trống.</value>
+  </data>
+  <data name="FrameFit_Fill_Description" xml:space="preserve">
+    <value>Điều chỉnh kích thước để phủ kín khung hình. Phần tràn ra ngoài bị cắt.</value>
+  </data>
+  <data name="FrameFit_None_Description" xml:space="preserve">
+    <value>Hiện hình theo đúng kích thước pixel của nó.</value>
+  </data>
   <data name="Drawable_BlendMode" xml:space="preserve">
     <value>Chế độ hòa trộn</value>
   </data>
@@ -1096,6 +1111,294 @@
   </data>
   <data name="TextBlock" xml:space="preserve">
     <value>Văn bản</value>
+  </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>Trục phông chữ</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>Tính năng OpenType</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>Trục phông chữ</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>Trục</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>Độ rộng</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>Độ xiên</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>Chữ nghiêng</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>Kích thước quang học</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>Các trục khác</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>Khoảng cách</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>Chữ số</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>Chữ hoa và chữ thường</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>Chữ ghép</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>Dạng chữ</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>Bộ kiểu cách</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>Biến thể ký tự</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>Khác</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>Bộ {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>Biến thể {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>Số đo tỷ lệ</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>Xếp các ký tự tiếng Nhật sát nhau đến mức hình dạng của chúng cho phép.</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>Dấu câu nửa độ rộng</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>Bỏ khoảng trống quanh dấu ngoặc và dấu câu.</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>Kerning</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>Điều chỉnh khoảng cách giữa các cặp chữ cái, chẳng hạn A và V.</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>Khoảng cách chữ hoa</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>Thêm khoảng cách giữa các chữ cái trong văn bản chỉ gồm chữ hoa.</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>Kana tỷ lệ</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>Dùng chữ kana có độ rộng theo hình dạng của chữ.</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>Chữ số đều độ rộng</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>Cho mọi chữ số cùng một độ rộng để bộ đếm không bị rung.</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>Chữ số tỷ lệ</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>Cho mỗi chữ số độ rộng theo hình dạng của nó.</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>Chữ số thẳng hàng</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>Làm cho mọi chữ số cao bằng chữ hoa.</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>Chữ số kiểu cũ</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>Cho các chữ số chiều cao giống như chữ thường.</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>Số 0 có gạch chéo</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>Thêm gạch chéo hoặc dấu chấm vào số 0 để phân biệt với chữ O.</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>Phân số</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>Hiển thị các số ở hai bên dấu gạch chéo thành phân số, chẳng hạn 1/2.</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>Số thứ tự</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>Nâng cao các chữ cái đứng sau số, như trong 1st.</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>Chỉ số trên</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>Dùng ký tự nhỏ phía trên dòng, như trong x².</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>Chỉ số dưới</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>Dùng ký tự nhỏ phía dưới dòng, như trong H₂O.</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>Chỉ số dưới khoa học</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>Dùng ký tự thấp hơn và nhỏ hơn cho ký hiệu hóa học và toán học.</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>Chữ hoa nhỏ</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>Hiển thị chữ thường thành chữ hoa nhỏ.</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>Chữ hoa thành chữ hoa nhỏ</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>Hiển thị chữ hoa thành chữ hoa nhỏ.</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>Dạng dành cho chữ hoa</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>Nâng các dấu như dấu gạch nối và dấu ngoặc lên ngang tầm chữ hoa.</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>Chữ ghép chuẩn</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>Nối các chữ cái như f và i thành một hình.</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>Chữ ghép tùy chọn</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>Nối thêm các chữ cái để trang trí, chẳng hạn c và t.</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>Dạng thay thế theo ngữ cảnh</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>Thay đổi chữ cái cho phù hợp với các chữ bên cạnh.</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>Dạng thay thế kiểu cách</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>Dùng các thiết kế khác mà phông chữ có cho một số chữ cái.</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>Chữ uốn lượn</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>Dùng chữ cái có nét trang trí dài.</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>Dạng chữ tiêu đề</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>Dùng chữ hoa được vẽ cho cỡ chữ lớn.</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>Dạng chữ cổ</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>Dùng các dạng chữ xưa, chẳng hạn chữ s dài.</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>Chữ nghiêng Latinh</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>Hiển thị chữ cái Latinh ở dạng nghiêng.</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>Kana ngang hoặc dọc</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>Dùng chữ kana được vẽ theo hướng viết.</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>Dạng chữ ruby</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>Dùng chữ kana được vẽ để đọc ở cỡ nhỏ.</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>Dạng toàn độ rộng</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>Cho chữ cái và chữ số độ rộng bằng một chữ kanji.</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>Dạng nửa độ rộng</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>Cho ký tự độ rộng bằng một nửa chữ kanji.</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>Dạng tỷ lệ</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>Cho ký tự độ rộng theo hình dạng của chúng.</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>Dạng phồn thể</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>Hiển thị kanji ở dạng truyền thống, chẳng hạn 國 thay cho 国.</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>Dạng chuyên gia</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>Dùng các dạng kanji ít phổ biến hơn.</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>Dạng chuẩn in ấn</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>Hiển thị kanji theo dạng mà Hội đồng Quốc ngữ Nhật Bản quy định cho in ấn năm 2000.</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>Dạng JIS78</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>Hiển thị kanji như trong tiêu chuẩn Nhật Bản năm 1978.</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>Dạng JIS83</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>Hiển thị kanji như trong tiêu chuẩn Nhật Bản năm 1983.</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>Dạng JIS90</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>Hiển thị kanji như trong tiêu chuẩn Nhật Bản năm 1990.</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>Dạng JIS2004</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>Hiển thị kanji như trong tiêu chuẩn Nhật Bản năm 2004.</value>
   </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Họ phông chữ</value>

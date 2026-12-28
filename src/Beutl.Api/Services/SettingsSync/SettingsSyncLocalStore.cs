@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Api.Services.SettingsSync;
 
-// The files settings sync keeps in a home, under sync/<server>/. Every Beutl process on the home shares them.
+// The files settings sync keeps in a home, in the folder sync/<server>/. Every Beutl process on the home shares them.
 internal sealed class SettingsSyncLocalStore
 {
     private const string StateFileName = "state.json";
@@ -26,7 +26,7 @@ internal sealed class SettingsSyncLocalStore
     public SettingsSyncLocalStore(string homeDirectory, string serverKey)
     {
         HomeDirectory = homeDirectory;
-        FolderPath = Path.Combine(homeDirectory, "sync", serverKey);
+        FolderPath = Path.Combine(HomeLayout.GetPath(homeDirectory, HomeLayout.Sync), serverKey);
     }
 
     public string HomeDirectory { get; }

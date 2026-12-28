@@ -62,16 +62,19 @@ internal static class LibraryTreeDragHelper
         }
     }
 
-    internal static DataTransfer? CreateDragData(LibraryItemViewModel item)
+    // With a format, the drag carries only that part of an item that has several.
+    internal static DataTransfer? CreateDragData(LibraryItemViewModel item, string? format = null)
     {
-        (DataFormat<string> Format, Type Type, string? LibraryItemId)[] arr = item.TryDragDrop().ToArray();
+        (DataFormat<string> Format, Type Type, string? LibraryItemId)[] arr = item.TryDragDrop()
+            .Where(part => format == null || part.Format.Equals(DataFormat.CreateStringApplicationFormat(format)))
+            .ToArray();
         if (arr.Length == 0)
             return null;
 
         var data = new DataTransfer();
-        foreach ((DataFormat<string> format, Type type, string? libraryItemId) in arr)
+        foreach ((DataFormat<string> dataFormat, Type type, string? libraryItemId) in arr)
         {
-            data.Add(DataTransferItem.Create(format, TypeFormat.ToString(type)));
+            data.Add(DataTransferItem.Create(dataFormat, TypeFormat.ToString(type)));
             if (libraryItemId != null)
             {
                 data.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, libraryItemId));

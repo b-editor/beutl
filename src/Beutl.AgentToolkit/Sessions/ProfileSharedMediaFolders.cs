@@ -10,14 +10,12 @@ namespace Beutl.AgentToolkit.Sessions;
 // the editor owns it.
 internal static class ProfileSharedMediaFolders
 {
-    // The file GlobalConfiguration.DefaultFilePath names, for the profile the server runs in.
-    private const string SettingsFileName = "settings.json";
-
     internal static void Read(EditorConfig editor, string profileDirectory)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
-        string file = Path.Combine(profileDirectory, SettingsFileName);
+        // The file GlobalConfiguration.DefaultFilePath names, for the profile the server runs in.
+        string file = HomeLayout.GetPath(profileDirectory, HomeLayout.Settings);
         var found = new List<(string Name, string Path)>();
         try
         {

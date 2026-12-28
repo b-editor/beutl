@@ -87,9 +87,6 @@
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>調整レイヤー</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>適用</value>
-  </data>
   <data name="Back" xml:space="preserve">
     <value>戻る</value>
   </data>
@@ -131,9 +128,6 @@
   </data>
   <data name="DeleteWithConfirmation" xml:space="preserve">
     <value>削除…</value>
-  </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>変更を破棄</value>
   </data>
   <data name="DurationTime" xml:space="preserve">
     <value>継続時間</value>
@@ -606,9 +600,6 @@
   <data name="Hold" xml:space="preserve">
     <value>ホールド</value>
   </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>要素プロパティ</value>
-  </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>すべての要素をこの値にする</value>
   </data>
@@ -695,6 +686,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>一致するプロパティがありません</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>メディアをインポート</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>テキストを追加</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>継続時間を最後の要素に合わせる</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>左右反転</value>
@@ -1256,9 +1256,6 @@
   </data>
   <data name="CopyAsImage" xml:space="preserve">
     <value>画像としてコピー</value>
-  </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>常に表示する</value>
   </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>メモリ使用量</value>
@@ -3055,7 +3052,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>要素の変更の表示を切り替える</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>要素プロパティで開く</value>
+    <value>プロパティで開く</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>グラフエディタで開く</value>
@@ -4705,5 +4702,83 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>最高</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>要素</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>トランジション</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>図形</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>テキスト・メディア</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>ジェネレーター</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>グループ・参照</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>サムネイル表示</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>再生ヘッドの位置に追加</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>「{0}」に適用</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>選択中の{0}個の要素に適用</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>「{0}」の開始側に適用</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>「{0}」の終了側に適用</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>選択中のキーフレームに適用</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>要素を選択すると適用できます</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>要素を1つだけ選択すると適用できます</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>キーフレームを選択すると適用できます</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>「{0}」には映像がありません</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>「{0}」には音声がありません</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>「{0}」はロックされています</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>使う場所へドラッグしてください</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>「{0}」に一致する項目はありません</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>拡張機能を探す</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>イーズイン</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>イーズアウト</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>インアウト</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>検索を消す</value>
   </data>
 </root>

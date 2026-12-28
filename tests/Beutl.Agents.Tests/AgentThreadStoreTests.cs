@@ -730,7 +730,7 @@ public sealed class AgentThreadStoreTests
             var draft = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(moved, AgentDraftStore.Key(thread.Id));
             Assert.That(draft.Draft!.Prompt, Is.EqualTo("Unsent"));
             Assert.That(reopened.ProjectDirectory(moved),
-                Is.EqualTo(Path.Combine(directory.FullName, "agent-threads", projectId.ToString("N"))));
+                Is.EqualTo(Path.Combine(HomeLayout.GetPath(directory.FullName, HomeLayout.AgentThreads), projectId.ToString("N"))));
         }
         finally
         {

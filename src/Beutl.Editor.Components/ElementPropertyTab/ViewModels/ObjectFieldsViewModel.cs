@@ -14,6 +14,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
     private readonly Element? _element;
+    private readonly CompositeDisposable _optionalEditors = [];
     private IServiceProvider _services;
     private bool _isDisposed;
 
@@ -42,6 +43,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         if (_ownInputs.Length > 0) _element = this.GetService<Element>();
         if (_element is not null) _element.Objects.CollectionChanged += OnOwnInputEdited;
         UpdateSections();
+        foreach (IOptionalEditor editor in _contexts.OfType<IOptionalEditor>())
+            _optionalEditors.Add(editor.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
     }
 
     public ICoreObject Target { get; }
@@ -81,6 +84,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     public void Dispose()
     {
         _isDisposed = true;
+        _optionalEditors.Dispose();
         foreach (IProperty property in _ownInputs) property.Edited -= OnOwnInputEdited;
         if (_element is not null) _element.Objects.CollectionChanged -= OnOwnInputEdited;
         Sections.Clear();
@@ -109,7 +113,10 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                                                || (property is not IListProperty && property.Value is null && property is not IExpressionProperty { HasExpression: true }))]
             : [];
         foreach (FieldsSectionViewModel section in _sections.OfType<FieldsSectionViewModel>())
-            section.Show(context => !EngineObjectPropertyViewModel.GetEngineProperties(context).Any(unused.Contains));
+        {
+            section.Show(context => context is not IOptionalEditor { HasContent.Value: false }
+                                    && !EngineObjectPropertyViewModel.GetEngineProperties(context).Any(unused.Contains));
+        }
         Sections.Update([.. _sections.Where(section => section is not FieldsSectionViewModel { Fields.Count: 0 })]);
     }
 

@@ -43,6 +43,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private Element? _oldElement;
     // The element whose view state the shown items keep; none for the copy of several, whose rows differ from each one's.
     private Element? _stateOwner;
+    private ScenePanelViewModel? _scenePanel;
     private bool _isDisposed;
 
     public ElementPropertyTabViewModel(IEditorContext editorContext)
@@ -73,6 +74,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        ScenePanel = DisplayedElement.Select(element => element is null ? GetScenePanel() : null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         EditNote = MultipleElements
             .Select(multiple => multiple is null
                 ? Observable.Return<string?>(null)
@@ -91,8 +96,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .CombineLatest(Element, (pinned, element) => pinned ? element : null)
             .Select(ToolTabHeaderHelper.ObserveElementLabel)
             .Switch()
-            .Select(label => ToolTabHeaderHelper.Compose(Strings.ElementProperty, label))
-            .ToReadOnlyReactivePropertySlim(Strings.ElementProperty)
+            .Select(label => ToolTabHeaderHelper.Compose(Strings.Properties, label))
+            .ToReadOnlyReactivePropertySlim(Strings.Properties)
             .DisposeWith(_disposables)!;
 
         Items.CollectionChangedAsObservable()
@@ -189,6 +194,14 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             element.DetachedFromHierarchy += OnElementDetached;
         }
+    }
+
+    // Made once, as the rows of the scene's inputs each have an editor.
+    private ScenePanelViewModel? GetScenePanel()
+    {
+        if (_scenePanel is null && !_isDisposed && _editorContext.GetService<Scene>() is { } scene)
+            _scenePanel = new ScenePanelViewModel(_editorContext, scene, DisplayedElement.Select(element => element is null));
+        return _scenePanel;
     }
 
     // The items follow the element shown: the selected one, or the copy that stands for several.
@@ -368,6 +381,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     // What is in the element while the panel shows one group.
     internal ReactivePropertySlim<GroupContentViewModel?> GroupContent { get; } = new();
 
+    // The settings of the scene, while the tab shows no element.
+    internal ReadOnlyReactivePropertySlim<ScenePanelViewModel?> ScenePanel { get; }
+
     // The first line of the panel while it shows one element.
     internal ReactivePropertySlim<ElementHeadViewModel?> Head { get; } = new();
 
@@ -449,10 +465,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             _stateOwner = null;
         }
         FlushAllPendingWrites();
-        Element.Value = null;
         _isDisposed = true;
+        Element.Value = null;
         _disposables.Dispose();
         _disposable1?.Dispose();
+        _scenePanel?.Dispose();
         // While the tab shows several elements, Element going null leaves the copy displayed, so its items stay.
         ClearItems();
         Head.Value?.Dispose();

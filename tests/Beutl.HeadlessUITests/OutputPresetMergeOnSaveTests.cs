@@ -29,7 +29,7 @@ public sealed class OutputPresetMergeOnSaveTests
 
     private string _directory = null!;
 
-    private string FilePath => Path.Combine(_directory, OutputPresetService.FileName);
+    private string FilePath => Path.Combine(_directory, HomeLayout.OutputPresets);
 
     private string LockPath => FilePath + ".lock";
 

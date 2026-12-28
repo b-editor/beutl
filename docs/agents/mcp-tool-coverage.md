@@ -115,7 +115,9 @@ For `split_on_silence`, pass either `elementIds` or `layers` (timeline ZIndex va
 
 `list_fonts` returns the registered families with their weights and styles. `projectFontsDirectory` is the project's
 `resources/fonts` folder, which need not exist yet. A `.ttf`, `.otf`, or `.ttc` file put there is registered in time for
-the next tool call. Fonts installed on the system need no restart either.
+the next tool call. Fonts installed on the system need no restart either. With `nameFilter`, each family also lists the
+axes of a variable font (`Axis`, `Minimum`, `Default`, `Maximum`), for `TextBlock.FontVariations`, and the tags of its
+OpenType features, for `TextBlock.FontFeatures`.
 
 `list_templates` returns each template's `templateId`, `name`, `baseType`, and concrete `type`. Filter by the
 returned `baseType` or a base type name such as `Brush` or `FilterEffect`. With `save_object_template`, pass

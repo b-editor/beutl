@@ -80,8 +80,8 @@ internal sealed class LibraryThumbnailSet : IDisposable
     internal Task Idle => _running;
 
     /// <summary>
-    /// The thumbnail of <paramref name="type"/>, or <see langword="null"/> for a type that has none: a type that is
-    /// neither a filter effect nor a transition, or one that cannot be created.
+    /// The thumbnail of <paramref name="type"/>, or <see langword="null"/> for a type that has none, such as an object
+    /// without a recipe or a type that cannot be created.
     /// </summary>
     public IAnimatedThumbnailSource? GetSource(Type type)
     {
@@ -174,7 +174,8 @@ internal sealed class LibraryThumbnailSet : IDisposable
 
         foreach (LibraryThumbnailSource source in Sources())
         {
-            source.MarkStale();
+            if (LibraryThumbnailRenderer.ShowsContent(source.Type))
+                source.MarkStale();
         }
     }
 
@@ -264,7 +265,7 @@ internal sealed class LibraryThumbnailSet : IDisposable
         CancellationToken cancellationToken = _lifetime.Token;
         try
         {
-            LibraryThumbnailSubject? subject = await GetSubjectAsync();
+            LibraryThumbnailSubject? subject = LibraryThumbnailRenderer.ShowsContent(type) ? await GetSubjectAsync() : null;
             LibraryThumbnailSheet? sheet = await _render(
                 type, source.InstanceFactory, subject, !withFrames, cancellationToken);
             if (sheet == null)

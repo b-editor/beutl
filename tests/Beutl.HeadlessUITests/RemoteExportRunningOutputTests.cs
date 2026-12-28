@@ -47,7 +47,7 @@ public sealed class RemoteExportRunningOutputTests
             Assert.That(output.Title, Is.EqualTo($"{Path.GetFileName(scene)} - {output.Name}"));
             await encoder.Started.Task.WaitAsync(s_timeout);
             Assert.That(output.Name, Is.EqualTo($"phone-export-{job.Id}.mp4"));
-            Assert.That(output.DestinationFile, Is.EqualTo(Path.Combine(BeutlHomeIsolation.CurrentHome!, "remote-control", "exports", output.Name)));
+            Assert.That(output.DestinationFile, Is.EqualTo(Path.Combine(HomeLayout.GetPath(HomeLayout.RemoteControl), "exports", output.Name)));
             Assert.That(TestShell.Editor.ActiveWorkspace.Value.FindRunningOutputWriting(output.DestinationFile!), Is.SameAs(output));
             await acquired.Task.WaitAsync(s_timeout);
             var status = TestShell.MainViewModel.Status;

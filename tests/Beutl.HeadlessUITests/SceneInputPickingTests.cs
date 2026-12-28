@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -15,8 +16,8 @@ using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.Components.SceneInputs.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -45,7 +46,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class SceneInputPickingTests
 {
     [AvaloniaTest]
-    public async Task Adding_inputs_shows_the_prompt_in_both_tabs_links_two_rows_and_ends_on_escape()
+    public async Task Adding_inputs_shows_the_prompt_links_two_rows_and_ends_on_escape()
     {
         using PickingHost host = await PickingHost.OpenAsync();
         var holder = (PickingHolder)host.SourceObject;
@@ -55,17 +56,13 @@ public sealed class SceneInputPickingTests
         await ClickAddInputAsync(host);
 
         RevealHost propertyPrompt = GetPrompt(host.PropertyView);
-        RevealHost settingsPrompt = GetPrompt(host.SettingsView);
         Assert.Multiple(() =>
         {
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.True);
             Assert.That(selection.Picker, Is.Not.Null);
             Assert.That(propertyPrompt.IsOpen, Is.True);
-            Assert.That(settingsPrompt.IsOpen, Is.True);
             Assert.That(PromptText(propertyPrompt), Is.EqualTo(MessageStrings.SceneInputs_PickNew));
-            Assert.That(PromptText(settingsPrompt), Is.EqualTo(MessageStrings.SceneInputs_PickNew));
             Assert.That(DoneButton(propertyPrompt).IsVisible, Is.True);
-            Assert.That(DoneButton(settingsPrompt).IsVisible, Is.True);
         });
 
         await ClickRowAsync(host, holder.Number);
@@ -93,6 +90,8 @@ public sealed class SceneInputPickingTests
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.True);
         });
 
+        // The + button that started it has the focus in the other window.
+        DoneButton(propertyPrompt).Focus();
         PressEscape(host.PropertyWindow);
         await SettleBothAsync(host);
         Assert.Multiple(() =>
@@ -100,7 +99,6 @@ public sealed class SceneInputPickingTests
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.False);
             Assert.That(selection.Picker, Is.Null);
             Assert.That(propertyPrompt.IsOpen, Is.False);
-            Assert.That(settingsPrompt.IsOpen, Is.False);
             Assert.That(PromptText(propertyPrompt), Is.EqualTo(MessageStrings.SceneInputs_PickNew),
                 "The prompt keeps its text while it closes.");
             Assert.That(DoneButton(propertyPrompt).IsVisible, Is.True,
@@ -186,16 +184,13 @@ public sealed class SceneInputPickingTests
         string expectedPrompt = string.Format(
             CultureInfo.CurrentCulture, MessageStrings.SceneInput_PickConnections, input.Name.Value);
         RevealHost propertyPrompt = GetPrompt(host.PropertyView);
-        RevealHost settingsPrompt = GetPrompt(host.SettingsView);
         Assert.Multiple(() =>
         {
             Assert.That(popup.IsOpen, Is.False, "Connect Properties closes the popup.");
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.True);
             Assert.That(selection.Picker, Is.Not.Null);
             Assert.That(propertyPrompt.IsOpen, Is.True);
-            Assert.That(settingsPrompt.IsOpen, Is.True);
             Assert.That(PromptText(propertyPrompt), Is.EqualTo(expectedPrompt));
-            Assert.That(PromptText(settingsPrompt), Is.EqualTo(expectedPrompt));
             Assert.That(DoneButton(propertyPrompt).IsVisible, Is.True);
         });
 
@@ -361,7 +356,7 @@ public sealed class SceneInputPickingTests
     }
 
     [AvaloniaTest]
-    public async Task With_docked_tabs_picking_brings_the_property_tab_forward_and_its_end_brings_scene_settings_back()
+    public async Task In_the_docked_property_tab_a_picking_goes_on_in_an_element_and_its_end_brings_the_inputs_back()
     {
         (_, Scene scene, EditViewModel editor) =
             await TestShell.OpenNewSceneAsync("scene-input-picking-dock", duration: MediaTime.FromSeconds(6));
@@ -381,71 +376,47 @@ public sealed class SceneInputPickingTests
             window.Show();
             HeadlessTestHelpers.Render(5);
             IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
-            selection.Select(element);
-            HeadlessTestHelpers.Settle();
+            selection.Select(null);
             HeadlessTestHelpers.Render(3);
-            // It comes to the front once the property tab is closed.
-            editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right));
-            editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
-            HeadlessTestHelpers.Settle();
-            HeadlessTestHelpers.Render(5);
-
-            BeutlToolDockable settingsTool = editor.DockHost.Factory.EnumerateTools()
-                .Single(tool => tool.ToolContext is SceneSettingsTabViewModel);
-            BeutlToolDockable propertyTool = editor.DockHost.Factory.EnumerateTools()
-                .Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
-            Assert.Multiple(() =>
-            {
-                Assert.That(propertyTool.Owner, Is.SameAs(settingsTool.Owner), "Both tabs share a dock.");
-                Assert.That(FrontTool(settingsTool), Is.SameAs(settingsTool.ToolContext), "Scene Settings starts in front.");
-            });
+            ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+            RevealHost prompt = GetPrompt(Visible<ElementPropertyTabView>(window));
 
             await ClickAddInputDockedAsync(window);
+            HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
-                Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True);
-                Assert.That(FrontTool(settingsTool), Is.SameAs(propertyTool.ToolContext),
-                    "+ brings the property tab to the front.");
-            });
-            ElementPropertyTabView propertyView = Visible<ElementPropertyTabView>(window);
-            RevealHost propertyPrompt = GetPrompt(propertyView);
-            Assert.Multiple(() =>
-            {
-                Assert.That(propertyPrompt.IsOpen, Is.True);
-                Assert.That(DoneButton(propertyPrompt).IsVisible, Is.True);
+                Assert.That(prompt.IsOpen, Is.True);
+                Assert.That(DoneButton(prompt).IsVisible, Is.True);
+                Assert.That(tab.ScenePanel.Value, Is.Not.Null, "Which element is clicked first is up to the person.");
             });
 
-            HeadlessTestHelpers.Click(DoneButton(propertyPrompt));
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return !Selection(editor).IsSelectingLinkTarget.Value
-                    && ReferenceEquals(FrontTool(settingsTool), settingsTool.ToolContext);
-            }, message: "Done did not end picking or bring Scene Settings back.");
+            selection.Select(element);
             HeadlessTestHelpers.Render(5);
             Assert.Multiple(() =>
             {
-                Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False);
-                Assert.That(FrontTool(settingsTool), Is.SameAs(settingsTool.ToolContext));
-                Assert.That(GetPrompt(Visible<SceneSettingsTabView>(window)).IsOpen, Is.False);
+                Assert.That(Selection(editor).Picker, Is.Not.Null, "Selecting an element ended the picking.");
+                Assert.That(prompt.IsOpen, Is.True);
+            });
+
+            await RevealHostTests.UntilSettled(window);
+            HeadlessTestHelpers.Click(DoneButton(prompt));
+            await WaitForInputsAsync("Done did not end picking or bring the inputs back.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(selection.SelectedObject.Value, Is.Null);
+                Assert.That(prompt.IsOpen, Is.False);
             });
 
             var shape = (RectShape)element.Objects[0];
             SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
             editor.HistoryManager.Commit("test setup");
-            Popup popup = await OpenConnectionsPopupAsync(window, Visible<SceneSettingsTabView>(window), input);
+            Popup popup = await OpenConnectionsPopupAsync(window, Visible<ScenePanelView>(window), input);
             await ClickConnectPropertiesAsync(editor, popup);
-            Assert.That(FrontTool(settingsTool), Is.SameAs(propertyTool.ToolContext),
-                "Connect Properties brings the property tab to the front.");
+            selection.Select(element);
+            HeadlessTestHelpers.Render(3);
             PressEscape(window);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return !Selection(editor).IsSelectingLinkTarget.Value
-                    && ReferenceEquals(FrontTool(settingsTool), settingsTool.ToolContext);
-            }, message: "Esc did not end picking or bring Scene Settings back.");
-            HeadlessTestHelpers.Render(5);
-            ScrollViewer scroll = Visible<SceneSettingsTabView>(window).FindControl<ScrollViewer>("SettingsScrollViewer")!;
+            await WaitForInputsAsync("Esc did not end picking or bring the inputs back.");
+            ScrollViewer scroll = Visible<ScenePanelView>(window).FindControl<ScrollViewer>("scrollViewer")!;
             SceneInputItemView lastRow = scroll.GetVisualDescendants().OfType<SceneInputItemView>().Last();
             Assert.Multiple(() =>
             {
@@ -456,23 +427,25 @@ public sealed class SceneInputPickingTests
             HeadlessCapture.SaveIfRequested(window, nameof(SceneInputPickingTests), "docked-after-picking");
 
             await ClickAddInputDockedAsync(window);
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                HeadlessTestHelpers.Render();
-                return Selection(editor).IsSelectingLinkTarget.Value
-                    && ReferenceEquals(FrontTool(propertyTool), propertyTool.ToolContext);
-            }, message: "The property tab did not come to the front again.");
-            editor.CloseToolTab((IToolContext)propertyTool.ToolContext);
+            editor.CloseToolTab(tab);
             HeadlessTestHelpers.Render(5);
             Assert.Multiple(() =>
             {
                 Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False,
                     "Closing the property tab ends picking.");
                 Assert.That(Selection(editor).Picker, Is.Null);
-                Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.Not.Null);
-                Assert.That(FrontTool(settingsTool), Is.Not.SameAs(settingsTool.ToolContext),
-                    $"Closing the property tab must not bring Scene Settings to the front (was {FrontTool(settingsTool)?.GetType().Name}).");
+                Assert.That(editor.FindToolTab<ElementPropertyTabViewModel>(), Is.Null, "The end of it opened the tab again.");
             });
+
+            async Task WaitForInputsAsync(string message)
+            {
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return !Selection(editor).IsSelectingLinkTarget.Value && tab.ScenePanel.Value is not null;
+                }, message: message);
+                HeadlessTestHelpers.Render(5);
+            }
         }
         finally
         {
@@ -506,7 +479,7 @@ public sealed class SceneInputPickingTests
             IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
             selection.Select(first);
             ObjectPropertyTabViewModel.Open(editor, first.Objects[0], null);
-            editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
+            editor.DockHost.OpenToolTabFromExtension(HistoryTabExtension.Instance, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right));
             HeadlessTestHelpers.Render(5);
             BeutlToolDockable[] tools = [.. editor.DockHost.Factory.EnumerateTools()];
             BeutlToolDockable elementTool = tools.Single(tool => tool.ToolContext is ElementPropertyTabViewModel);
@@ -538,7 +511,7 @@ public sealed class SceneInputPickingTests
                 Assert.That(GetPrompt(Visible<ObjectPropertyTabView>(window)).IsOpen, Is.True);
             });
 
-            editor.DockHost.OpenToolTab(editor.FindToolTab<SceneSettingsTabViewModel>()!);
+            editor.DockHost.OpenToolTab(editor.DockHost.FindToolContext(typeof(HistoryTabExtension))!);
             HeadlessTestHelpers.Render(5);
             Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.False, "No rows to click are left.");
         }
@@ -576,10 +549,10 @@ public sealed class SceneInputPickingTests
         {
             window.Show();
             HeadlessTestHelpers.Render(5);
-            editor.DockHost.OpenToolTab(new SceneSettingsTabViewModel(editor));
+            editor.GetRequiredService<IEditorSelection>().Select(null);
             HeadlessTestHelpers.Render(5);
-            SceneSettingsTabView view = Visible<SceneSettingsTabView>(window);
-            ScrollViewer scroll = view.FindControl<ScrollViewer>("SettingsScrollViewer")!;
+            ScenePanelView view = Visible<ScenePanelView>(window);
+            ScrollViewer scroll = view.FindControl<ScrollViewer>("scrollViewer")!;
             SceneInputItemView followerRow = await SceneInputRowOfAsync(view, follower);
             Popup popup = await OpenConnectionsPopupAsync(window, view, followed);
             Assert.That(IsInView(), Is.False, "The row of the first input is far above.");
@@ -625,12 +598,10 @@ public sealed class SceneInputPickingTests
 
         await ClickAddInputAsync(host);
         RevealHost propertyPrompt = GetPrompt(host.PropertyView);
-        RevealHost settingsPrompt = GetPrompt(host.SettingsView);
         Assert.Multiple(() =>
         {
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.True);
             Assert.That(propertyPrompt.IsOpen, Is.True);
-            Assert.That(settingsPrompt.IsOpen, Is.True);
         });
 
         await ClickAddInputAsync(host);
@@ -639,7 +610,6 @@ public sealed class SceneInputPickingTests
             Assert.That(selection.IsSelectingLinkTarget.Value, Is.False);
             Assert.That(selection.Picker, Is.Null);
             Assert.That(propertyPrompt.IsOpen, Is.False);
-            Assert.That(settingsPrompt.IsOpen, Is.False);
         });
     }
 
@@ -766,7 +736,7 @@ public sealed class SceneInputPickingTests
 
     private static async Task ClickAddInputAsync(PickingHost host)
     {
-        Button button = host.SettingsView.FindControl<Button>("AddInputButton")!;
+        Button button = host.SettingsView.FindControl<Button>("addInputButton")!;
         button.BringIntoView();
         HeadlessTestHelpers.Render(2);
         await RevealHostTests.UntilSettled(host.SettingsView);
@@ -776,11 +746,11 @@ public sealed class SceneInputPickingTests
 
     private static async Task ClickAddInputDockedAsync(Window window)
     {
-        SceneSettingsTabView settingsView = Visible<SceneSettingsTabView>(window);
-        Button button = settingsView.FindControl<Button>("AddInputButton")!;
+        ScenePanelView settingsView = Visible<ScenePanelView>(window);
+        Button button = settingsView.FindControl<Button>("addInputButton")!;
         button.BringIntoView();
         HeadlessTestHelpers.Render(3);
-        await RevealHostTests.UntilSettled(settingsView);
+        await RevealHostTests.UntilSettled(window);
         HeadlessTestHelpers.Click(button);
         HeadlessTestHelpers.Render(5);
         await HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -830,10 +800,11 @@ public sealed class SceneInputPickingTests
     private static Task<Popup> OpenConnectionsPopupAsync(PickingHost host, SceneInput input)
         => OpenConnectionsPopupAsync(host.SettingsWindow, host.SettingsView, input);
 
-    private static async Task<Popup> OpenConnectionsPopupAsync(Window window, SceneSettingsTabView view, SceneInput input)
+    private static async Task<Popup> OpenConnectionsPopupAsync(Window window, ScenePanelView view, SceneInput input)
     {
         SceneInputItemView row = await SceneInputRowOfAsync(view, input);
-        await RevealHostTests.UntilSettled(view);
+        // The prompt above the list moves it too.
+        await RevealHostTests.UntilSettled(window);
         FAMenuFlyout flyout = ClickMoreButton(row);
         FAMenuFlyoutItem connected = flyout.Items.OfType<FAMenuFlyoutItem>()
             .Single(item => item.Name == "showConnectedPropertiesItem");
@@ -872,7 +843,7 @@ public sealed class SceneInputPickingTests
             message: "Connect Properties did not close the popup and start picking.");
     }
 
-    private static async Task<SceneInputItemView> SceneInputRowOfAsync(SceneSettingsTabView settingsView, SceneInput input)
+    private static async Task<SceneInputItemView> SceneInputRowOfAsync(ScenePanelView settingsView, SceneInput input)
     {
         SceneInputItemView? row = null;
         await HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -952,7 +923,7 @@ public sealed class SceneInputPickingTests
         private PickingHost(
             Project project, Scene scene, EditViewModel editor, Element sourceElement, Element? otherElement,
             Window propertyWindow, ElementPropertyTabViewModel propertyTab, ElementPropertyTabView propertyView,
-            Window settingsWindow, SceneSettingsTabViewModel settingsTab, SceneSettingsTabView settingsView,
+            Window settingsWindow, ScenePanelViewModel settingsTab, ScenePanelView settingsView,
             IDisposable followSelection)
         {
             Project = project;
@@ -980,8 +951,8 @@ public sealed class SceneInputPickingTests
         public ElementPropertyTabViewModel PropertyTab { get; }
         public ElementPropertyTabView PropertyView { get; }
         public Window SettingsWindow { get; }
-        public SceneSettingsTabViewModel SettingsTab { get; }
-        public SceneSettingsTabView SettingsView { get; }
+        public ScenePanelViewModel SettingsTab { get; }
+        public ScenePanelView SettingsView { get; }
 
         public static async Task<PickingHost> OpenAsync(
             Func<EngineObject>? createSource = null, Func<EngineObject>? createOther = null,
@@ -1012,8 +983,8 @@ public sealed class SceneInputPickingTests
             var propertyTab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
             propertyTab.Element.Value = sourceElement;
             var propertyView = new ElementPropertyTabView { DataContext = propertyTab };
-            var settingsTab = new SceneSettingsTabViewModel(editor);
-            var settingsView = new SceneSettingsTabView { DataContext = settingsTab };
+            var settingsTab = new ScenePanelViewModel(editor, editor.Scene, Observable.Return(true));
+            var settingsView = new ScenePanelView { DataContext = settingsTab };
             var propertyWindow = new Window
             {
                 Content = propertyView,

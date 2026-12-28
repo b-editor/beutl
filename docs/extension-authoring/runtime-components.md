@@ -23,7 +23,7 @@ internal sealed class WaveTool : RuntimeComponent
 {
     private const string Version = "1.4.0";
 
-    private static string Folder => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "wavetool");
+    private static string Folder => Path.Combine(BeutlEnvironment.GetExtensionDirectoryPath("Vendor.WaveTools"), "wavetool");
 
     public override string Id => "vendor.wavetool";
 
@@ -99,7 +99,8 @@ If frames that are already drawn, or files that are already open, can look diffe
 
 - `Id` is saved and must be unique among all extensions, so begin it with the ID of your package. Registering a second component with the same `Id` throws.
 - `FindInstalledAsync` is called whenever something needs the software, where that asks for it, which can be the UI thread. Look at the files and return a completed task; do not start a program or ask a server there if you can help it. When it throws, the software counts as not installed.
+- Install below `BeutlEnvironment.GetExtensionDirectoryPath` with the ID of your package, not in a folder of your own directly in the Beutl home.
 - Prepare everything in the folder of `CreateWorkDirectory` and end with `MoveIntoPlaceAsync`. An installation that fails or is canceled then leaves nothing behind, and what was there before stays. On Windows, a file that is held open keeps its folder from being replaced or removed, which fails with the kind `InUse`. A program that runs from the folder does not: it goes on with the old files, which are deleted later.
-- Give a checksum whenever the publisher has one. Without it, only the connection vouches for the file.
+- Give a checksum whenever the publisher has one. Without it, only the connection vouches for the file, and a download that breaks off starts again from the beginning. With it, `DownloadAsync` goes on from there, if the server knows range requests.
 - The other methods run on threads of the pool, not on the UI thread.
 - The installed MCP server loads the `RuntimeComponentExtension`s of packages that offer [MCP tools](mcp-tools.md), so a tool can ask for its software there too. It installs nothing at its start, whatever `AutoInstall` says.

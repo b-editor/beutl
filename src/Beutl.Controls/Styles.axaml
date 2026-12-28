@@ -42,6 +42,7 @@
                 <ResourceInclude Source="/Styling/PropertyEditors/Vector3Editor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/Vector4Editor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/AlignmentXEditor.axaml" />
+                <ResourceInclude Source="/Styling/PropertyEditors/FrameFitEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/BooleanEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/ColorEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/GradingColorEditor.axaml" />

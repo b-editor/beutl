@@ -33,13 +33,13 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IRemoteProjectSources? _projectSources;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, null)
+        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, null)
     {
     }
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
         IRemoteFileOfferSource? files)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, files)
+        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files)
     {
     }
 

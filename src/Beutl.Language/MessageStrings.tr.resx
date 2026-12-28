@@ -421,8 +421,8 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>"{0}" sahne girişine bağlı</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Bir giriş eklemek için + düğmesine basıp bir özelliğe tıklayın veya bir özelliğin menüsünde "Sahne girişine bağla" seçeneğini seçin.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Bağlanacak özelliğe tıklayarak bir giriş ekleyin. Bir özelliğin menüsündeki "Sahne girişine bağla" seçeneğini de kullanabilirsiniz.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Bir öğe seçin ve giriş yapılacak özelliklere tıklayın. Bitirmek için Esc tuşuna basın.</value>
@@ -513,9 +513,6 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Seçili öğe hiçbir şey işlemiyor (0 × 0 px), bu nedenle görsel olarak kaydedilemez.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Oynatma duraklatılırken sahne ayarları geçersiz hâle geldiğinden uygulama iptal edildi.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Doğrulama burada kullanılamıyor; betik denetlenmedi.</value>

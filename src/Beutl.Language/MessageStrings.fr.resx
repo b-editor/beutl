@@ -421,8 +421,8 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Pour ajouter une entrée, appuyez sur + et cliquez sur une propriété, ou choisissez « Lier à une entrée de la scène » dans le menu d'une propriété.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Ajoutez une entrée en cliquant sur la propriété à lui lier. « Lier à une entrée de la scène », dans le menu d'une propriété, en ajoute une aussi.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Sélectionnez un élément et cliquez sur les propriétés à transformer en entrées. Appuyez sur Esc pour terminer.</value>
@@ -513,9 +513,6 @@ Voulez-vous redémarrer l'application ?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>L'élément sélectionné ne produit aucun rendu (0 × 0 px), il ne peut donc pas être enregistré comme image.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>L'application a été annulée, car les paramètres de la scène sont devenus invalides pendant la mise en pause de la lecture.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La validation est indisponible ici ; le script n'a pas été vérifié.</value>

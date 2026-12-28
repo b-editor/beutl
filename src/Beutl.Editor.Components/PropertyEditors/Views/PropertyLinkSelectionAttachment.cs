@@ -8,26 +8,23 @@ using Beutl.Controls;
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // Shows what a click does while a property is picked, at the top of a tab, and ends the picking on Esc. It also ends when
-// the last tab with rows to click goes away, and a link to another property on a press beside the rows. A tab that only
-// starts pickings does neither: a property tab can cover it.
+// the last tab with rows to click goes away, and a link to another property on a press beside the rows.
 internal sealed class PropertyLinkSelectionAttachment
 {
     private readonly Control _view;
     private readonly RevealHost _promptHost;
     private readonly PropertyLinkSelectionPrompt _prompt = new();
-    private readonly bool _hasRows;
     private IPropertyLinkSelection? _selection;
     private IDisposable? _subscription;
     private IDisposable? _shownRows;
     private TopLevel? _topLevel;
     private bool _attached;
 
-    public PropertyLinkSelectionAttachment(Control view, RevealHost promptHost, bool hasRows = true)
+    public PropertyLinkSelectionAttachment(Control view, RevealHost promptHost)
     {
         _view = view;
         _promptHost = promptHost;
         _promptHost.Child = _prompt;
-        _hasRows = hasRows;
         _view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel,
             handledEventsToo: true);
         _view.AttachedToVisualTree += OnAttachedToVisualTree;
@@ -54,8 +51,7 @@ internal sealed class PropertyLinkSelectionAttachment
                     _prompt.Show(selection);
                 _promptHost.IsOpen = selecting;
             });
-            if (_hasRows)
-                _shownRows = selection.ShowRows();
+            _shownRows = selection.ShowRows();
         }
     }
 
@@ -102,7 +98,7 @@ internal sealed class PropertyLinkSelectionAttachment
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         // A picker goes on while the person opens sections and scrolls to the next row.
-        if (!_hasRows || _selection is not { IsSelectingLinkTarget.Value: true, Picker: null }) return;
+        if (_selection is not { IsSelectingLinkTarget.Value: true, Picker: null }) return;
         // The rows' overlays take their own presses, and their menus must stay usable to cancel.
         if (e.Source is Visual source
             && source.GetSelfAndVisualAncestors().Any(v => v is PropertyLinkSelectionOverlay or PropertyEditorMenu))

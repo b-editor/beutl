@@ -17,6 +17,7 @@ using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
 using Beutl.Extensibility;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
@@ -80,6 +81,10 @@ public sealed partial class ElementPanelTests
         yield return Object("pins of a puppet", () => new RectShape
         {
             FilterEffect = { Value = new Puppet { Pins = { new PuppetPin(), new PuppetPin() } } },
+        });
+        yield return Object("a picture", () => new SourceImage
+        {
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow() } } },
         });
         yield return Object("effects of a sound", () => new SourceSound
         {
@@ -374,8 +379,8 @@ public sealed partial class ElementPanelTests
                 double first = X(control, shown.start);
                 double last = X(control, shown.end);
                 // A title starts at the edge of the fields, a text in one at its inset, behind a grip or an arrow, or behind both, and
-                // the name of the element behind its tile. Values end at the other edge, or before an icon.
-                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5))
+                // the name of the element behind its tile. Values end at the other edge, or before an icon or two.
+                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5, -62.5))
                     off.Add($"{(control as Avalonia.Controls.TextBlock)?.Text ?? ((TextPresenter)control).Text} {first:0.#}..{last:0.#}");
             }
             else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })
@@ -397,12 +402,13 @@ public sealed partial class ElementPanelTests
             => edges.Any(edge => offsets.Any(offset => Math.Abs(edge + offset - x) <= 0.61));
     }
 
-    // The tile of the head, the text in the middle of a button, one of several choices, the numbers of a field with more than one,
-    // which have tests of their own, and a number whose unit ends the line.
+    // The tile of the head, the text in the middle of a button, one of several choices, the words of a switch before its last, the
+    // numbers of a field with more than one, which have tests of their own, and a number whose unit ends the line.
     private static bool HasPlaceOfItsOwn(Control control)
         => control.Name == "tileIcon"
            || control.FindAncestorOfType<Button>() is { Name: "ungroupButton" }
            || control.FindAncestorOfType<RadioButton>() is not null
+           || control.FindAncestorOfType<TabStripItem>() is { Tag: not FrameFit.None }
            || control is TextPresenter && control.FindAncestorOfType<PropertyEditor>()?.UnitSymbol is not null
            || control.FindAncestorOfType<VectorEditorBase>() is { IsUniformValue: false } && control.Name != "PART_HeaderTextBlock";
 

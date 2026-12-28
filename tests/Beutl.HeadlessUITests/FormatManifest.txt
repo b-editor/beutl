@@ -106,6 +106,9 @@ Beutl.Utilities
 [Beutl.Editor.Components].ElementPropertyTab.ViewModels:MultiElementEditSession:MultiEditRoot
   sealed
   keys: (no public parameterless constructor)
+[Beutl.Editor].Services.LibraryThumbnails:SampleMusic
+  sealed
+  keys: Animations, CenterLevel, Duration, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, Start, SurroundPan, ZIndex
 [Beutl.Editor].Services:ObjectRegenerator:ListWrapper<T>
   sealed
 [Beutl.Editor]:VirtualProjectRoot
@@ -197,6 +200,9 @@ Beutl.Utilities
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:CornerRadius>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:FontWeight>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
@@ -301,6 +307,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:CornerRadius>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:FontWeight>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
@@ -681,7 +690,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontStyle, FontWeight, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariations, FontWeight, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
@@ -945,10 +954,10 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceImage
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:TextScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -1012,6 +1021,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Media:FallbackPathSegment
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Media:FontVariation
+  sealed
+  keys: Animations, Axis, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Media:Geometry
   abstract
 [Beutl.Engine]Beutl.Media:GradientBrush
@@ -1498,6 +1510,9 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<T>
   unsealed
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Core]Beutl.Collections:ICoreList<[Beutl.Engine]Beutl.Media:FontVariation>>
+  unsealed
+  keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Graphics.Transformation:Transform>
   unsealed
   keys: (no public parameterless constructor)
@@ -1508,6 +1523,9 @@ Beutl.Utilities
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFamily>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFeatures>
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontStyle>
@@ -1730,7 +1748,7 @@ Beutl.Utilities
   keys: BeatOffset, BeatSubdivisions, Bpm, ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneInput
   sealed
   keys: Holder, Id, Name, PropertyNames
@@ -2311,6 +2329,11 @@ Beutl.Utilities
   UltraBold = 800
   Black = 900
   UltraBlack = 950
+[Beutl.Engine]Beutl.Media:FrameFit
+  numbers
+  None = 0
+  Fit = 1
+  Fill = 2
 [Beutl.Engine]Beutl.Media:GradientInterpolationSpace
   numbers
   LinearSrgb = 0
@@ -2664,8 +2687,6 @@ Beutl.Utilities
   id: Beutl.Editor.Components.ProxiesTab.ProxiesTabExtension
 [Beutl.Editor.Components].Scene3DTab:Scene3DTabExtension
   id: Beutl.Editor.Components.Scene3DTab.Scene3DTabExtension
-[Beutl.Editor.Components].SceneSettingsTab:SceneSettingsTabExtension
-  id: Beutl.Editor.Components.SceneSettingsTab.SceneSettingsTabExtension
 [Beutl.Editor.Components].SilenceSplitTab:SilenceSplitTabExtension
   id: Beutl.Editor.Components.SilenceSplitTab.SilenceSplitTabExtension
 [Beutl.Editor.Components].TerminalTab:TerminalTabExtension

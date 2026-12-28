@@ -178,7 +178,7 @@ public partial class MenuBarViewModel
     {
         if (TryGetSelectedEditViewModel(out EditViewModel? viewModel))
         {
-            SceneSettingsTabHelper.Show(viewModel);
+            ScenePanelHelper.Show(viewModel);
         }
     }
 }

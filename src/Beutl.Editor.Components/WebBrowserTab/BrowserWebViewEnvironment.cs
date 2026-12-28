@@ -10,7 +10,7 @@ namespace Beutl.Editor.Components.WebBrowserTab;
 internal static partial class BrowserWebViewEnvironment
 {
     private static readonly Lazy<string> s_webView2UserDataFolder = new(() => PrepareWebView2UserDataFolder(
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2"),
+        Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "WebView2"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Beutl", "WebView2"),
         // A moved folder keeps its permissions. Only an elevated process can move one from under Program Files,
         // and those permissions would deny the user's later unelevated runs.

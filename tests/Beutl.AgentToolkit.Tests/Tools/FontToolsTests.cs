@@ -147,6 +147,78 @@ public sealed class FontToolsTests
     }
 
     [Test]
+    public void List_fonts_gives_the_axes_and_features_of_the_fonts_asked_for_by_name()
+    {
+        FontManager fonts = TestFonts.Manager.Fork();
+        AddFontWithAxes();
+        var tools = new QueryTools(new AgentSessionManager(), new SchemaGenerator(_library), fonts);
+
+        FontFamilySummary family = tools.ListFonts("Beutl Test Axes").Value!.Families.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(family.Axes!.Select(axis => (axis.Axis, axis.Minimum, axis.Default, axis.Maximum)),
+                Is.EquivalentTo(new[] { ("wght", 100f, 400f, 900f), ("wdth", 50f, 100f, 200f) }), "Without the axis that the font hides.");
+            Assert.That(family.Features, Is.SupersetOf(new[] { "liga", "palt", "ss01", "tnum" }));
+            Assert.That(tools.ListFonts().Value!.Families.Select(item => item.Axes), Is.All.Null);
+        });
+    }
+
+    [Test]
+    public void A_text_takes_axes_and_features_and_the_weight_axis_is_refused()
+    {
+        AddFontWithAxes();
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var text = new TextBlock { Text = { Value = "00:10" }, FontFamily = { Value = new FontFamily("Beutl Test Axes") } };
+        element.AddObject(text);
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        ToolResult<ApplyEditResponse> applied = Apply("wdth");
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied.IsSuccess, Is.True, applied.Error?.Message);
+            Assert.That(text.FontVariations.Select(item => (item.Axis.Value, item.Value.Value)), Is.EqualTo(new[] { ("wdth", 150f) }));
+            Assert.That(text.FontFeatures.Value, Is.EqualTo(new FontFeatures([new("tnum", 1)])));
+        });
+
+        ToolResult<ApplyEditResponse> refused = Apply("wght");
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused.IsSuccess && refused.Value!.Valid, Is.False);
+            Assert.That(System.Text.Json.JsonSerializer.Serialize(refused), Does.Contain("FontWeight"), "It says what to use instead.");
+            Assert.That(text.FontVariations, Has.Count.EqualTo(1));
+        });
+
+        ToolResult<ApplyEditResponse> Apply(string axis) => tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = text.Id.Value.ToString(),
+                        [nameof(TextBlock.FontVariations)] = new JsonArray(new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(FontVariation)),
+                            [nameof(FontVariation.Axis)] = axis,
+                            [nameof(FontVariation.Value)] = 150,
+                        }),
+                        [nameof(TextBlock.FontFeatures)] = new JsonObject { ["tnum"] = 1 },
+                    }),
+                }),
+            },
+            schemaVersion: SchemaVersion.Current);
+    }
+
+    private static void AddFontWithAxes()
+    {
+        using Stream stream = typeof(FontToolsTests).Assembly.GetManifestResourceStream("FontWithAxes.ttf")!;
+        TestFonts.Manager.AddFont(stream);
+    }
+
+    [Test]
     public void List_fonts_returns_nothing_for_a_family_that_is_not_registered()
     {
         _ = RequireRegisteredFamilies();

@@ -1,5 +1,6 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
@@ -111,6 +112,11 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
                             await user.Profile.RefreshAsync(_lifetimeCts.Token);
                         }
                     }
+                }
+                catch (AuthenticationRequiredException ex)
+                {
+                    // The handler logs it. An ended sign-in is no error of the page.
+                    await ex.Handle(_notifications);
                 }
                 catch (Exception ex)
                 {

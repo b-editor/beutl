@@ -510,7 +510,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         string home = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-{Guid.NewGuid():N}");
         Directory.CreateDirectory(home);
         JsonObject platform = Entry("YouTube 1080p 60fps", "platform-" + machineName, presetKey: PlatformKey);
-        new JsonArray([platform, .. entries]).JsonSave(Path.Combine(home, OutputPresetService.FileName));
+        new JsonArray([platform, .. entries]).JsonSave(Path.Combine(home, HomeLayout.OutputPresets));
         var process = new PresetProcess(_server, home, machineName, loaded);
         _processes.Add(process);
         process.Process.SignIn(Account);
@@ -530,7 +530,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public PresetProcess(FakeSettingsSyncServer server, string home, string machineName, bool loaded)
         {
             Home = home;
-            PresetsPath = Path.Combine(home, OutputPresetService.FileName);
+            PresetsPath = Path.Combine(home, HomeLayout.OutputPresets);
             Store = new OutputPresetSyncStore(PresetsPath);
             if (loaded)
                 Load();

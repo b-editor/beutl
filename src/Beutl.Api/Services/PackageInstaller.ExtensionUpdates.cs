@@ -24,7 +24,7 @@ public partial class PackageInstaller
     // Both ends of an update are part of its location. A postponed Beutl update or a manually
     // replaced extension cannot apply a download meant for another version.
     private static string ExtensionUpdateDirectory(PackageIdentity installed)
-        => Path.Combine(Helper.AppRoot, "extensionUpdates", ValidatePackageName(installed.Id).ToLowerInvariant(), installed.Version.ToNormalizedString());
+        => Path.Combine(HomeLayout.GetPath(Helper.AppRoot, HomeLayout.ExtensionUpdates), ValidatePackageName(installed.Id).ToLowerInvariant(), installed.Version.ToNormalizedString());
 
     private static string ExtensionUpdateDirectory(PackageIdentity installed, NuGetVersion host)
         => Path.Combine(ExtensionUpdateDirectory(installed), host.ToNormalizedString());

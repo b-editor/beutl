@@ -53,6 +53,17 @@ internal static class BuiltInPropertyEditors
             Owner = registry.Owner,
         });
 
+        registry.Add(new PropertyEditorRegistration
+        {
+            Tier = PropertyEditorTier.Match,
+            Match = properties => [.. properties.Where(property => property is FontAxisAdapter).Take(1)],
+            CreateContext = properties => new FontAxisEditorViewModel((FontAxisAdapter)properties[0]),
+            CreateControl = (_, _) => CreateNumberField<float>(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
         Combined<float, Graphics.Point, (float, float)>(registry,
@@ -85,8 +96,22 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<AlignmentX, AlignmentX>(p => new AlignmentXEditorViewModel(p), () => new AlignmentXEditor());
         registry.RegisterValue<AlignmentY, AlignmentY>(p => new AlignmentYEditorViewModel(p), () => new AlignmentYEditor());
         registry.RegisterValue<TextAlignment, TextAlignment>(p => new TextAlignmentEditorViewModel(p), () => new TextAlignmentEditor());
+        registry.RegisterValue<FrameFit, FrameFit>(p => new FrameFitEditorViewModel(p), () => new FrameFitEditor());
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(FontWeight),
+            CreateContext = properties => properties[0] is IPropertyAdapter<FontWeight> property ? new FontWeightEditorViewModel(property) : null,
+            CreateControl = (context, surface) => surface == PropertyEditorSurface.Field && context is FontWeightEditorViewModel weight
+                ? new FontWeightField(weight)
+                : new EnumEditor(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+        Add<ICoreList<FontVariation>>(registry, p => new FontAxesEditorViewModel(p), () => new FontAxesEditor());
+        Add<FontFeatures>(registry, p => new FontFeaturesEditorViewModel(p), () => new FontFeaturesEditor());
         registry.RegisterValue<FileInfo, FileInfo?>(p => new StorageFileEditorViewModel(p), () => new StorageFileEditor());
         Add(registry, typeof(IFileSource), CreateFileSourceEditor, _ => new StorageFileEditor());
 
@@ -250,13 +275,17 @@ internal static class BuiltInPropertyEditors
                 ? new NumberEditorViewModel<T>(property)
                 : null,
             CreateControl = (_, surface) => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field
-                ? new NumberSliderEditor<T> { Theme = FindTheme("NumberSliderFieldEditorTheme") }
+                ? CreateNumberField<T>()
                 : new NumberEditor<T>(),
             Connect = Connect,
             IsStandard = true,
             Owner = registry.Owner,
         });
     }
+
+    private static NumberSliderEditor<T> CreateNumberField<T>()
+        where T : struct, INumber<T>
+        => new() { Theme = FindTheme("NumberSliderFieldEditorTheme") };
 
     private static void Add<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
         => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl());

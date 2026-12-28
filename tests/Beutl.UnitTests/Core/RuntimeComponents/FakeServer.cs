@@ -25,6 +25,9 @@ internal sealed class FakeServer(Func<HttpRequestMessage, CancellationToken, Tas
 
     public static HttpResponseMessage Ok(Stream content) => new(HttpStatusCode.OK) { Content = new StreamContent(content) };
 
+    // What a server that knows ranges answers to a request for the rest of a file.
+    public static HttpResponseMessage Rest(Stream content) => new(HttpStatusCode.PartialContent) { Content = new StreamContent(content) };
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         lock (_requests)

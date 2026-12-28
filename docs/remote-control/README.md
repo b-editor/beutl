@@ -100,7 +100,7 @@ transport with `control-off`; a phone can therefore tell a running desktop that 
 is not running. While control is on, an unknown phone's hello gets `approval-required`, and the desktop shows a
 notification with Allow and Deny, naming the phone as the relay lists it and the first 16 characters of its
 fingerprint. Deny refuses the key until Beutl restarts. Signing out closes the relay socket. The desktop keeps its
-key pair and the approved phones in `~/.beutl/remote-control/` (`identity.key`, readable only by the user, and
+key pair and the approved phones in `~/.beutl/state/remote-control/` (`identity.key`, readable only by the user, and
 `state.json`); they are not synced between computers.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private

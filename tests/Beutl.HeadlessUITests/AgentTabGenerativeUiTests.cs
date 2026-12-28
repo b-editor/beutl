@@ -377,7 +377,7 @@ public sealed class AgentTabGenerativeUiTests
             var store = new AgentThreadStore(home);
             var thread = await store.CreateAsync(project, "claude", "Timeline review", AgentPermissionMode.Auto);
             string threadDirectory = Path.GetDirectoryName(
-                Directory.GetFiles(Path.Combine(home, "agent-threads"), "index.json", SearchOption.AllDirectories).Single())!;
+                Directory.GetFiles(HomeLayout.GetPath(home, HomeLayout.AgentThreads), "index.json", SearchOption.AllDirectories).Single())!;
             File.Copy(fixture, Path.Combine(threadDirectory, $"{thread.Id:N}.jsonl"));
 
             var entries = await store.ReadTimelineAsync(project, thread.Id);

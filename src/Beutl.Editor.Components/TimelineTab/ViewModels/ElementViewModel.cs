@@ -373,6 +373,9 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReactiveProperty<bool> IsSelected { get; } = new(false);
 
+    // Whether what is dragged over the timeline goes on this element, such as an effect.
+    internal ReactivePropertySlim<bool> IsDropTarget { get; } = new();
+
     public ReactivePropertySlim<LayerHeaderViewModel?> LayerHeader { get; } = new();
 
     public ReactiveProperty<Avalonia.Media.Color> Color { get; }
@@ -550,6 +553,7 @@ public sealed partial class ElementViewModel : IDisposable
         ShowProxyIndicator.Dispose();
         ProxyIndicatorState.Dispose();
         KeyFrameMarkTimes.Dispose();
+        IsDropTarget.Dispose();
 
         LayerHeader.Value = null!;
         AnimationRequested = (_, _) => Task.CompletedTask;

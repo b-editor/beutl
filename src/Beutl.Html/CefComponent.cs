@@ -56,12 +56,12 @@ public sealed class CefComponent : RuntimeComponent
     // What people know as the version of CEF; the pin also has the revisions of CEF and Chromium.
     internal static string Version => CefPin.Version.Split('+')[0];
 
-    private string CefDirectory => Path.Combine(_homeDirectory, "cef");
+    private string CefDirectory => HomeLayout.GetPath(_homeDirectory, HomeLayout.Cef);
 
     /// <summary>The folder the pinned build is installed in, whether or not it is there yet.</summary>
     internal string InstallDirectory
         => CefLayout.GetInstallDirectory(
-            _homeDirectory, CefPin.Version, (_distribution ?? throw new PlatformNotSupportedException("CEF is not offered here.")).Platform);
+            CefDirectory, CefPin.Version, (_distribution ?? throw new PlatformNotSupportedException("CEF is not offered here.")).Platform);
 
     /// <summary>Whether the folder holds a complete build of the pinned version, for this platform.</summary>
     internal bool IsInstalled

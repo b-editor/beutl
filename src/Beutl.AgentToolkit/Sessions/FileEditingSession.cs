@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Documents;
 using Beutl.Editor;
 using Beutl.Editor.Html;
 using Beutl.Editor.Observers;
+using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -174,6 +175,13 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         public void InvokeEdit(Action action) => session.Invoke(action);
 
         public void Edit(Action action, string name) => session.History.ExecuteInTransaction(action, name);
+
+        public void Record(Action apply, Action revert) => session.History.Record(
+            new CustomOperation(apply, revert)
+            {
+                RetainsNoValues = true,
+                SequenceNumber = session.History.GetNextSequenceNumber()
+            });
 
         public Uri? GetElementUri(Element element)
             => session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;

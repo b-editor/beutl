@@ -22,7 +22,7 @@ internal sealed partial class LinuxAdBlockBackend : IBrowserAdBlockBackend
         try
         {
             string json = await Task.Run(rules.ToWebKitJson);
-            string path = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "compiled-ad-filters");
+            string path = Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "compiled-ad-filters");
             Directory.CreateDirectory(path);
             var completion = new TaskCompletionSource<IBrowserAdBlockBackend>(TaskCreationOptions.RunContinuationsAsynchronously);
             await OnGlibAsync(() => BeginCompile(api, webView, path, json, completion));

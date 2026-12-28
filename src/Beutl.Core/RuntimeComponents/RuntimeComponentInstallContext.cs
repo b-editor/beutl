@@ -1,7 +1,8 @@
 ﻿using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
-using System.Net.Sockets;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 
@@ -57,6 +58,10 @@ public sealed class RuntimeComponentInstallContext : IDisposable
     // How long a server may send nothing.
     internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    // How long to wait before a download that broke off goes on, and again each time that this brings nothing more. After the last one it
+    // has failed. A network that has changed can take some seconds to work again.
+    internal TimeSpan[] ReconnectDelays { get; init; } = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+
     internal static HttpClient CreateClient(HttpMessageHandler handler)
     {
         // Covers a request up to its answer, or up to the end of a short one. A download has a limit of its own.
@@ -91,37 +96,74 @@ public sealed class RuntimeComponentInstallContext : IDisposable
         return directory;
     }
 
-    /// <summary>Downloads a file and checks its size and its checksum, from the first place that has it.</summary>
+    /// <summary>
+    /// Downloads a file and checks its size and its checksum, from the first place that has it. A download that breaks off goes on from
+    /// there. Without a checksum it starts again, as nothing would tell whether both parts are of the same file.
+    /// </summary>
     /// <exception cref="RuntimeComponentException">It could not be downloaded, or was not the expected file.</exception>
     public async Task DownloadAsync(RuntimeComponentDownload download, string filePath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(download);
+        long before = DownloadedBytes;
         while (true)
         {
             try
             {
-                await DownloadOnceAsync(download, filePath, cancellationToken).ConfigureAwait(false);
+                await DownloadFromAsync(download, filePath, before, cancellationToken).ConfigureAwait(false);
                 return;
             }
-            catch (RuntimeComponentException ex) when (download.Fallback is not null)
+            catch (RuntimeComponentException ex)
             {
+                DownloadedBytes = before;
+                if (download.Fallback is null)
+                    throw;
                 _logger.LogWarning(ex, "Could not download {Url}; asking {Fallback} for it", download.Url, download.Fallback.Url);
                 download = download.Fallback;
             }
         }
     }
 
-    private async Task DownloadOnceAsync(RuntimeComponentDownload download, string filePath, CancellationToken cancellationToken)
+    // From one place, with another request each time that the download breaks off.
+    private async Task DownloadFromAsync(
+        RuntimeComponentDownload download, string filePath, long before, CancellationToken cancellationToken)
+    {
+        using var file = new PartialFile(filePath, download.Checksum);
+        // A request can start again, so what counts is whether it gets further than any before.
+        long furthest = 0;
+        int failures = 0;
+        while (true)
+        {
+            try
+            {
+                await RequestAsync(download, file, before, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (RuntimeComponentException ex) when (ex.Kind != RuntimeComponentFailureKind.Damaged)
+            {
+                failures = file.Length > furthest ? 0 : failures + 1;
+                furthest = Math.Max(furthest, file.Length);
+                if (furthest == 0 || failures == ReconnectDelays.Length)
+                    throw;
+                _logger.LogWarning(ex, "The download of {Url} broke off after {Bytes} bytes; asking for it again", download.Url, file.Length);
+                await Task.Delay(ReconnectDelays[failures], cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // One request, for the file or for the rest of it, and the check of the file once it is complete.
+    private async Task RequestAsync(RuntimeComponentDownload download, PartialFile file, long before, CancellationToken cancellationToken)
     {
         string host = new Uri(download.Url).Host;
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stall.CancelAfter(StallTimeout);
-        long before = DownloadedBytes;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, download.Url);
             if (download.Accept is { } accept)
                 request.Headers.Accept.ParseAdd(accept);
+            // The server can have another file by now, which only the checksum tells.
+            if (file.Length > 0 && download.Checksum is not null)
+                request.Headers.Range = new RangeHeaderValue(file.Length, null);
             using HttpResponseMessage response = await HttpClient
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -134,66 +176,58 @@ public sealed class RuntimeComponentInstallContext : IDisposable
                 };
             }
 
-            long? announced = response.Content.Headers.ContentLength;
+            // A server that does not know ranges answers with the whole file.
+            bool isRest = request.Headers.Range is not null && response.StatusCode == HttpStatusCode.PartialContent;
+            long? announced = (isRest ? file.Length : 0) + response.Content.Headers.ContentLength;
             if (download.Size is { } expected && announced is { } length && length != expected)
             {
                 // The checksum belongs to another file, so there is no point in downloading this one.
                 throw Damaged($"The server announces {length} bytes for {download.Url}, but {expected} were expected.");
             }
 
-            using IncrementalHash? hash = download.Checksum is { } checksum ? IncrementalHash.CreateHash(checksum.Algorithm) : null;
+            if (!isRest)
+                file.Clear();
             long? size = announced ?? download.Size;
-            ReportDownload(before, 0, size);
+            ReportDownload(before, file.Length, size);
             await using (Stream source = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false))
-            await using (var destination = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 1, useAsync: true))
             {
                 byte[] buffer = new byte[1 << 17];
-                long done = 0;
                 long reportedAt = Stopwatch.GetTimestamp();
                 int read;
-                while ((read = await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
+                while ((read = await ReadAsync(source, buffer).ConfigureAwait(false)) > 0)
                 {
                     stall.CancelAfter(StallTimeout);
-                    hash?.AppendData(buffer, 0, read);
-                    await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    done += read;
-                    DownloadedBytes = before + done;
+                    await file.AppendAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    DownloadedBytes = before + file.Length;
                     if (Stopwatch.GetElapsedTime(reportedAt) > s_reportInterval)
                     {
                         reportedAt = Stopwatch.GetTimestamp();
-                        ReportDownload(before, done, size);
+                        ReportDownload(before, file.Length, size);
                     }
                 }
 
-                ReportDownload(before, done, size);
+                ReportDownload(before, file.Length, size);
             }
 
             // A server that does not say how much it sends can stop early without anyone noticing.
-            if (download.Size is { } whole && DownloadedBytes - before != whole)
-                throw Damaged($"{DownloadedBytes - before} bytes arrived from {download.Url}, but {whole} were expected.");
+            if (download.Size is { } whole && file.Length != whole)
+                throw Damaged($"{file.Length} bytes arrived from {download.Url}, but {whole} were expected.");
 
-            if (hash is not null)
+            if (download.Checksum is { } checksum)
             {
                 // One of several files is checked while the display goes on with the next.
                 if (TotalDownloadSize is null)
                     Report(RuntimeComponentInstallStage.Verifying);
-                byte[] actual = hash.GetHashAndReset();
-                if (!download.Checksum!.Matches(actual))
+                byte[] actual = file.GetHash();
+                if (!checksum.Matches(actual))
                 {
                     throw Damaged(
-                        $"The checksum of the file from {download.Url} is {Convert.ToHexStringLower(actual)}, not the expected {download.Checksum}. The file was discarded.");
+                        $"The checksum of the file from {download.Url} is {Convert.ToHexStringLower(actual)}, not the expected {checksum}. The file was discarded.");
                 }
             }
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            DownloadedBytes = before;
-            throw Stalled(ex);
-        }
-        catch (IOException ex) when (ex is HttpIOException or { InnerException: SocketException })
-        {
-            // The connection broke in the middle of the file.
-            DownloadedBytes = before;
             throw Stalled(ex);
         }
         catch (HttpRequestException ex)
@@ -204,10 +238,18 @@ public sealed class RuntimeComponentInstallContext : IDisposable
                 Host = host,
             };
         }
-        catch (RuntimeComponentException)
+
+        // Those of the disk are IOExceptions too, but no reason to ask the server again.
+        async ValueTask<int> ReadAsync(Stream source, Memory<byte> buffer)
         {
-            DownloadedBytes = before;
-            throw;
+            try
+            {
+                return await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
+            }
+            catch (IOException ex)
+            {
+                throw Stalled(ex);
+            }
         }
 
         RuntimeComponentException Damaged(string message)
@@ -360,6 +402,38 @@ public sealed class RuntimeComponentInstallContext : IDisposable
         HttpClient.Dispose();
         foreach (string directory in _workDirectories)
             RuntimeComponentFiles.TryDelete(directory, _logger);
+    }
+
+    // What has arrived of a file. It stays open between two requests, as Windows does not open it again while a virus scanner reads it.
+    private sealed class PartialFile(string path, RuntimeComponentChecksum? checksum) : IDisposable
+    {
+        private readonly IncrementalHash? _hash = checksum is null ? null : IncrementalHash.CreateHash(checksum.Algorithm);
+        private FileStream? _stream;
+
+        public long Length { get; private set; }
+
+        public void Clear()
+        {
+            _stream ??= new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1, useAsync: true);
+            _stream.SetLength(0);
+            _hash?.GetHashAndReset();
+            Length = 0;
+        }
+
+        public async ValueTask AppendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        {
+            _hash?.AppendData(data.Span);
+            await _stream!.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            Length += data.Length;
+        }
+
+        public byte[] GetHash() => _hash!.GetHashAndReset();
+
+        public void Dispose()
+        {
+            _stream?.Dispose();
+            _hash?.Dispose();
+        }
     }
 
     private sealed class HostNotingHandler(RuntimeComponentInstallContext context, HttpMessageHandler innerHandler)

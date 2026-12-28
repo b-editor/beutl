@@ -44,6 +44,7 @@
             BorderThickness="1"
             ClipToBounds="True"
             CornerRadius="{DynamicResource TimelineElementCornerRadius}"
+            Classes.drop-target="{Binding IsDropTarget.Value}"
             Classes.elm-disabled="{Binding !IsEnabled.Value}"
             Classes.elm-left-out="{Binding IsLeftOut.Value}"
             Classes.elm-locked="{Binding !IsEditable.Value}"
@@ -101,6 +102,9 @@
             <!--  Without the tag, only the border has the element's color.  -->
             <Style Selector="Border#border.no-tag:not(.selected)">
                 <Setter Property="BorderBrush" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
+            </Style>
+            <Style Selector="Border#border.drop-target">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
             </Style>
         </Border.Styles>
         <Border.ContextFlyout>
@@ -588,6 +592,14 @@
                     </Style>
                 </Border.Styles>
             </Border>
+
+            <!--  The same around the element that takes what is dragged.  -->
+            <Border x:Name="dropRing"
+                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="3"
+                    IsHitTestVisible="False"
+                    IsVisible="{Binding IsDropTarget.Value}" />
 
             <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers, over a tag
                   that has the whole height. It spans the border too, so a time maps to the same x as on the clip and a key at its

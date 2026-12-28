@@ -18,7 +18,7 @@ Beutl (phát âm /bjútəl/) là phần mềm dựng và ghép video miễn phí
 
 [Tải xuống](https://beutl.beditor.net/en#download) · [Trang web](https://beutl.beditor.net/en) · [Tài liệu](https://docs.beutl.beditor.net) · [Tiện ích mở rộng](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/9173335e-d8c4-4046-8c5b-add639db391c
 
 _Trình chỉnh sửa của Beutl: tinh chỉnh một hoạt ảnh chữ có sẵn với hiệu ứng hé lộ bằng cắt xén, khung hình chính, tay cầm spline đối xứng, thu phóng có easing và căn chỉnh văn bản, rồi phát kết quả hoàn chỉnh._
 
@@ -68,7 +68,7 @@ Sử dụng kết xuất GPU dựa trên Vulkan, với MoltenVK trên macOS và 
 
 Một tác nhân AI có thể dựng một bản chỉnh sửa trong dự án bạn đang mở trong khi bạn theo dõi. Mọi thứ nó tạo ra đều xuất hiện trên timeline dưới dạng các lớp, khung hình chính và hiệu ứng thông thường, nên bạn có thể tiếp quản bất cứ lúc nào và làm tiếp. Các chỉnh sửa của nó và của bạn dùng chung một lịch sử hoàn tác.
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/e6ff856e-7627-494a-a39b-05be80683081
 
 _Tab Agent của Beutl phát lại tua nhanh các chỉnh sửa đã ghi của một tác nhân. Tác nhân sửa một lỗi mà nó phát hiện trong chính bản kết xuất của mình, sau đó chính dự án đó được tinh chỉnh bằng tay._
 

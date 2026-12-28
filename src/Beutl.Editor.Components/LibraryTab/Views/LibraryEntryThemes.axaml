@@ -1,0 +1,226 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:local="using:Beutl.Editor.Components.LibraryTab.Views"
+                    xmlns:viewModel="using:Beutl.Editor.Components.LibraryTab.ViewModels"
+                    x:CompileBindings="True">
+    <!--  The buttons on a picture, which has any color, bring a ground of their own.  -->
+    <ControlTheme x:Key="LibraryPictureButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+        <Style Selector="^:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="LibraryRowButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+        <Style Selector="^:disabled /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  A picture with the name below it.  -->
+    <ControlTheme x:Key="LibraryTileTheme"
+                  x:DataType="viewModel:LibraryEntryViewModel"
+                  TargetType="local:LibraryEntryControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.Tip" Value="{Binding}" />
+        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="viewModel:LibraryEntryViewModel">
+                <Border Background="{TemplateBinding Background}">
+                    <DockPanel>
+                        <TextBlock Name="PART_Name"
+                                   Margin="0,4,0,0"
+                                   DockPanel.Dock="Bottom"
+                                   FontSize="12"
+                                   LineHeight="16"
+                                   Text="{Binding DisplayName}"
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Panel Name="PART_Frame">
+                            <Border Background="{DynamicResource PropertyFieldBackground}"
+                                    ClipToBounds="True"
+                                    CornerRadius="8">
+                                <local:LibraryPicture Entry="{Binding}" IsPlaying="{TemplateBinding IsPlaying}" />
+                            </Border>
+                            <Border Name="PART_Ring"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    IsHitTestVisible="False"
+                                    IsVisible="False" />
+                            <Border Name="PART_PinnedMark"
+                                    Width="18"
+                                    Height="18"
+                                    Margin="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                    CornerRadius="5"
+                                    IsHitTestVisible="False"
+                                    IsVisible="False">
+                                <icons:FluentIcon FontSize="12"
+                                                  Icon="Pin"
+                                                  IconVariant="Filled" />
+                            </Border>
+                            <Button Name="PART_PinButton"
+                                    Margin="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    IsVisible="False"
+                                    Theme="{StaticResource LibraryPictureButtonTheme}">
+                                <icons:FluentIcon Name="PART_PinIcon"
+                                                  FontSize="14"
+                                                  Icon="Pin" />
+                            </Button>
+                            <Button Name="PART_AddButton"
+                                    Margin="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    IsVisible="False"
+                                    Theme="{StaticResource LibraryPictureButtonTheme}">
+                                <icons:FluentIcon FontSize="16" Icon="Add" />
+                            </Button>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:pinned">
+            <Style Selector="^ /template/ Border#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^ /template/ icons|FluentIcon#PART_PinIcon">
+                <Setter Property="IconVariant" Value="Filled" />
+            </Style>
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#PART_Ring">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pointerover, ^:focus-visible">
+            <Setter Property="IsPlaying" Value="True" />
+            <Style Selector="^ /template/ Border#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ Button">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+    </ControlTheme>
+
+    <!--  Only the picture, for an easing, whose row and column are its name.  -->
+    <ControlTheme x:Key="LibraryCellTheme"
+                  BasedOn="{StaticResource LibraryTileTheme}"
+                  TargetType="local:LibraryEntryControl">
+        <Style Selector="^ /template/ TextBlock#PART_Name">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^ /template/ Panel#PART_Frame">
+            <Setter Property="Height" Value="46" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="LibraryRowTheme"
+                  x:DataType="viewModel:LibraryEntryViewModel"
+                  TargetType="local:LibraryEntryControl">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.Tip" Value="{Binding}" />
+        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="viewModel:LibraryEntryViewModel">
+                <Border Name="PART_Root"
+                        Padding="4,0"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid ColumnDefinitions="40,*,Auto,Auto">
+                        <Border Height="22.5"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                ClipToBounds="True"
+                                CornerRadius="4">
+                            <local:LibraryPicture Entry="{Binding}"
+                                                  IconSize="14"
+                                                  IsPlaying="{TemplateBinding IsPlaying}" />
+                        </Border>
+                        <TextBlock Name="PART_Name"
+                                   Grid.Column="1"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding RowName}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <icons:FluentIcon Name="PART_PinnedMark"
+                                          Grid.Column="2"
+                                          Margin="5"
+                                          FontSize="12"
+                                          Icon="Pin"
+                                          IconVariant="Filled"
+                                          IsVisible="False" />
+                        <Button Name="PART_PinButton"
+                                Grid.Column="2"
+                                IsVisible="False"
+                                Theme="{StaticResource LibraryRowButtonTheme}">
+                            <icons:FluentIcon Name="PART_PinIcon"
+                                              FontSize="14"
+                                              Icon="Pin" />
+                        </Button>
+                        <Button Name="PART_AddButton"
+                                Grid.Column="3"
+                                IsVisible="False"
+                                Theme="{StaticResource LibraryRowButtonTheme}">
+                            <icons:FluentIcon FontSize="16" Icon="Add" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:pinned">
+            <Style Selector="^ /template/ icons|FluentIcon#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^ /template/ icons|FluentIcon#PART_PinIcon">
+                <Setter Property="IconVariant" Value="Filled" />
+            </Style>
+        </Style>
+        <Style Selector="^:pointerover, ^:focus-visible">
+            <Setter Property="IsPlaying" Value="True" />
+            <Style Selector="^ /template/ Border#PART_Root">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Style>
+            <Style Selector="^ /template/ icons|FluentIcon#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ Button">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

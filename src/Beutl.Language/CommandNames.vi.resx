@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Tự động tách theo điểm cắt</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Thêm hiệu ứng</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Thêm biến đổi</value>
+  </data>
 </root>

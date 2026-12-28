@@ -97,7 +97,7 @@ public sealed partial class TimelineTabView : UserControl
 
         TimelinePanel.AddHandler(DragDrop.DragOverEvent, TimelinePanel_DragOver);
         TimelinePanel.AddHandler(DragDrop.DropEvent, TimelinePanel_Drop);
-        TimelinePanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => HideDropOnGroups());
+        TimelinePanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => HideDropTargets());
         DragDrop.SetAllowDrop(TimelinePanel, true);
 
         this.SubscribeDataContextChange<TimelineTabViewModel>(OnDataContextAttached, OnDataContextDetached);

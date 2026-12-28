@@ -38,19 +38,17 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        Header = _pin.IsPinned
-            .CombineLatest(ChildContext, (pinned, child) => pinned ? child?.Target as CoreObject : null)
-            .Select(ToolTabHeaderHelper.ObserveObjectLabel)
-            .Switch()
-            .Select(label => ToolTabHeaderHelper.Compose(Strings.Properties, label))
-            .ToReadOnlyReactivePropertySlim(Strings.Properties)
-            .DisposeWith(_disposables)!;
-
         Title = ChildContext
             .Select(child => ToolTabHeaderHelper.ObserveObjectName(child?.Target as CoreObject))
             .Switch()
             .ToReadOnlyReactivePropertySlim("")
             .DisposeWith(_disposables);
+
+        // The tab of the selection is called the same, so this one always says whose properties it has.
+        Header = Title
+            .Select(title => ToolTabHeaderHelper.Compose(Strings.Properties, title))
+            .ToReadOnlyReactivePropertySlim(Strings.Properties)
+            .DisposeWith(_disposables)!;
 
         ChildContext.Subscribe(child => WatchTarget(child?.Target as IHierarchical))
             .DisposeWith(_disposables);

@@ -29,6 +29,8 @@ public partial class TextNode : GraphNode
         AddInput(Object.Value, Object.Value.SplitByCharacters);
         AddInput(Object.Value, Object.Value.TextAlignment);
         AddInput(Object.Value, Object.Value.WritingMode);
+        AddInput(Object.Value, Object.Value.FontVariations);
+        AddInput(Object.Value, Object.Value.FontFeatures);
     }
 
     public OutputPort<DrawableRenderNode?> Output { get; }

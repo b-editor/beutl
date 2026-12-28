@@ -1,10 +1,13 @@
 ﻿using System.Net.Http;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Services.StartupTasks;
+using Beutl.ViewModels.ExtensionsPages;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings;
 using Refit;
 
 namespace Beutl.HeadlessUITests;
@@ -152,6 +155,50 @@ public sealed class CheckForUpdatesTaskTests
                 }));
             Assert.That(entries.Count(e => e.Level == LogLevel.Warning), Is.EqualTo(2));
             Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task DefaultExceptionHandler_EndedSignIn_AsksToSignInAgainAndLogsNoError()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
+
+        await new AuthenticationRequiredException().HandleCore(notifications, logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                notifications.All.Select(n => (n.Type, n.Title, n.Message)),
+                Is.EqualTo(new[]
+                {
+                    (NotificationType.Error, SettingsStrings.Account, MessageStrings.SigninInvalid),
+                }));
+            Assert.That(entries.Select(e => e.Level), Is.EqualTo(new[] { LogLevel.Warning }));
+        });
+    }
+
+    [Test]
+    public async Task EndedSignIn_IsReportedOnceAndNotLoggedAsAnErrorByTheCallers()
+    {
+        using var notifications = new NotificationCapture();
+        var entries = new List<(LogLevel Level, string Message)>();
+        var logger = new CapturingLogger(entries);
+        using var isBusy = new ReactivePropertySlim<bool>();
+
+        await StorePageCommand.RunAsync(notifications, isBusy, null, CancellationToken.None, logger,
+            _ => throw new AuthenticationRequiredException());
+        await AuthenticationTask.HandleAuthErrorAsync(
+            new AuthenticationRequiredException(), isDisposed: false, notifications, logger);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                notifications.All.Select(n => n.Message),
+                Is.EqualTo(new[] { MessageStrings.SigninInvalid, MessageStrings.SigninInvalid }));
+            Assert.That(entries.Count(e => e.Level >= LogLevel.Error), Is.EqualTo(0));
+            Assert.That(isBusy.Value, Is.False);
         });
     }
 

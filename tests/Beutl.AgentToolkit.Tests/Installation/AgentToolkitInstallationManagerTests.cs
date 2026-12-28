@@ -34,14 +34,15 @@ public sealed class AgentToolkitInstallationManagerTests
     [TearDown]
     public void TearDown() => Directory.Delete(_root, recursive: true);
 
-    private AgentToolkitInstallationManager Manager(AgentToolkitAsset[]? assets = null, string? preferred = null) => new()
-    {
-        ManifestPath = _manifest,
-        UserProfile = _home,
-        Assets = assets ?? s_assets,
-        PreferredAgentId = preferred,
-        RunMcpCli = _ => Task.FromResult(new McpCliResult(true, 0, "")),
-    };
+    private AgentToolkitInstallationManager Manager(
+        AgentToolkitAsset[]? assets = null, string? preferred = null, Func<McpCliCommand, Task<McpCliResult>>? cli = null) => new()
+        {
+            ManifestPath = _manifest,
+            UserProfile = _home,
+            Assets = assets ?? s_assets,
+            PreferredAgentId = preferred,
+            RunMcpCli = cli ?? (_ => Task.FromResult(new McpCliResult(true, 0, ""))),
+        };
 
     private static AgentToolkitAsset[] Newer() => [s_assets[0] with { Content = "edit v2" }, .. s_assets.Skip(1)];
 
@@ -59,6 +60,34 @@ public sealed class AgentToolkitInstallationManagerTests
             OptionalGroups = groups ?? AgentToolkitOptionalGroups.None,
         };
 
+    [Test]
+    public async Task Removing_subagents_after_the_old_config_disappears_keeps_the_pending_replacement()
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        string project = Project();
+        await manager.InstallAsync(Request("claude-code", project));
+        string custom = Path.Combine(project, "custom.json");
+        File.WriteAllText(custom, "{ // keep this comment\n}");
+        var overrides = new AgentToolkitOverrides(McpConfigFileName: "custom.json");
+        var report = await manager.InstallAsync(Request("claude-code", project, overrides: overrides));
+        Assert.That(report.ManualMcpEdit, Is.Not.Null);
+        File.Delete(Path.Combine(project, ".mcp.json"));
+        await manager.UninstallAsync(manager.List(groups).Single().Installation, destinations =>
+        {
+            Assert.That(destinations.Mcp, Is.Null);
+            Assert.That(destinations.Subagents, Is.Not.Null);
+            return Task.FromResult<AgentToolkitDestinations?>(destinations with { Skills = null });
+        });
+
+        var remaining = manager.List(groups).Single();
+        Assert.That(remaining.Installation.McpLocation, Is.Null);
+        Assert.That(remaining.Installation.McpPending, Is.True);
+        File.WriteAllText(custom, "{}");
+        await manager.UpdateAsync(remaining, s_server, groups);
+        Assert.That(manager.List(groups).Single().Installation.McpLocation, Is.EqualTo(custom));
+    }
+
     private string Project(string name = "project") => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 
     private static AgentToolkitInstallationStatus Of(IEnumerable<AgentToolkitInstallationStatus> list, string agentId)
@@ -74,6 +103,253 @@ public sealed class AgentToolkitInstallationManagerTests
             McpTargets = forgetMcp ? null : manifest.McpTargets,
             McpLayout = forgetMcp ? 0 : manifest.McpLayout,
         });
+    }
+
+    private static Task<McpCliResult> FailAdd(McpCliCommand command)
+        => Task.FromResult(command.Arguments.Contains("add")
+            ? new McpCliResult(false, 1, "add failed")
+            : new McpCliResult(true, 0, ""));
+
+    [Test]
+    public async Task A_failed_cli_registration_is_retried_until_it_succeeds()
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager(cli: FailAdd);
+        await manager.InstallAsync(Request("claude-code"));
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var status = manager.List(groups).Single();
+            Assert.That((status.Installation.AgentId, status.HasSkills, status.HasSubagents, status.HasMcp),
+                Is.EqualTo(("claude-code", true, true, false)));
+            Assert.That((status.State, status.IsBehindBundle), Is.EqualTo((AgentToolkitInstallationState.Outdated, true)));
+            await manager.UpdateAsync(status, s_server, groups);
+        }
+
+        await Manager().UpdateAsync(manager.List(groups).Single(), s_server, groups);
+        var updated = manager.List(groups).Single();
+        Assert.That((updated.HasMcp, updated.State, updated.IsBehindBundle),
+            Is.EqualTo((true, AgentToolkitInstallationState.UpToDate, false)));
+        Assert.That(AgentToolkitInstallManifestStore.Load(_manifest)!.McpLayout, Is.EqualTo(AgentToolkitInstallManifest.CurrentMcpLayout));
+    }
+
+    [Test]
+    public async Task An_empty_old_target_list_recovers_only_registrations_the_agent_supports([Values] bool recorded)
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        // Cline shares its skills folder with other agents, so old manifests need the preference.
+        var manager = Manager(preferred: "cline");
+        await manager.InstallAsync(Request("cline"));
+        await manager.InstallAsync(Request("claude-code", mcp: false));
+        var manifest = AgentToolkitInstallManifestStore.Load(_manifest)!;
+        AgentToolkitInstallManifestStore.Save(_manifest, manifest with
+        {
+            Installations = recorded ? manifest.Installations : null,
+            McpTargets = [],
+            McpLayout = 0,
+        });
+
+        var list = manager.List(groups);
+        Assert.That(list, Has.Count.EqualTo(2));
+        Assert.That(Of(list, "cline").State, Is.EqualTo(AgentToolkitInstallationState.UpToDate));
+        var status = Of(list, "claude-code");
+        Assert.That((status.HasMcp, status.State, status.IsBehindBundle),
+            Is.EqualTo((false, AgentToolkitInstallationState.Outdated, true)));
+        await manager.UpdateAsync(status, s_server, groups);
+        var updated = Of(manager.List(groups), "claude-code");
+        Assert.That((updated.HasMcp, updated.State), Is.EqualTo((true, AgentToolkitInstallationState.UpToDate)));
+    }
+
+    [Test]
+    public async Task A_failed_registration_does_not_age_another_agent_or_get_lost_on_a_skills_install()
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager(cli: FailAdd);
+        await manager.InstallAsync(Request("cursor"));
+        await manager.InstallAsync(Request("claude-code"));
+        await manager.InstallAsync(Request("claude-code", subagents: false, mcp: false));
+        var list = manager.List(groups);
+        var cursor = Of(list, "cursor");
+        Assert.That((cursor.HasMcp, cursor.State), Is.EqualTo((true, AgentToolkitInstallationState.UpToDate)));
+        var status = Of(list, "claude-code");
+        Assert.That((status.HasMcp, status.State, status.IsBehindBundle),
+            Is.EqualTo((false, AgentToolkitInstallationState.Outdated, true)));
+        await Manager().UpdateAsync(status, s_server, groups);
+        Assert.That(manager.List(groups).All(item => item.HasMcp && item.State == AgentToolkitInstallationState.UpToDate), Is.True);
+    }
+
+    [Test]
+    public async Task A_failed_replacement_of_an_existing_registration_needs_another_update([Values] bool cli)
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager();
+        await manager.InstallAsync(Request(cli ? "claude-code" : "cursor"));
+        var installed = manager.List(groups).Single();
+        Assert.That(installed.HasMcp, Is.True);
+        await Manager(cli: FailAdd).UpdateAsync(installed, cli ? s_server : null, groups);
+        var failed = manager.List(groups).Single();
+        Assert.That((failed.State, failed.IsBehindBundle), Is.EqualTo((AgentToolkitInstallationState.Outdated, true)));
+        await manager.UpdateAsync(failed, s_server, groups);
+        var updated = manager.List(groups).Single();
+        Assert.That((updated.HasMcp, updated.State), Is.EqualTo((true, AgentToolkitInstallationState.UpToDate)));
+    }
+
+    [Test]
+    public async Task Removing_mcp_cancels_a_pending_replacement([Values] bool cli)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(Request(cli ? "claude-code" : "cursor"));
+        await Manager(cli: FailAdd).UpdateAsync(manager.List(groups).Single(), cli ? s_server : null, groups);
+        var failed = manager.List(groups).Single();
+        Assert.That((failed.HasMcp, failed.IsBehindBundle), Is.EqualTo((true, true)));
+
+        var report = await manager.UninstallAsync(failed.Installation, destinations =>
+            Task.FromResult<AgentToolkitDestinations?>(destinations with { Skills = null, Subagents = null }));
+        Assert.That(report!.RemovedMcp, Is.True);
+        var remaining = manager.List(groups).Single();
+        Assert.That((remaining.HasSkills, remaining.HasMcp, remaining.IsBehindBundle, remaining.State),
+            Is.EqualTo((true, false, false, AgentToolkitInstallationState.UpToDate)));
+        Assert.That(AgentToolkitInstallManifestStore.Load(_manifest)!.McpLayout, Is.EqualTo(AgentToolkitInstallManifest.CurrentMcpLayout));
+        await manager.UpdateAsync(remaining, s_server, groups);
+        Assert.That(manager.List(groups).Single().HasMcp, Is.False);
+    }
+
+    [Test]
+    public async Task Giving_up_shared_mcp_cancels_only_that_agents_pending_replacement()
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        string project = Project();
+        await manager.InstallAsync(Request("claude-code", project));
+        await manager.InstallAsync(Request("github-copilot", project));
+        await manager.UpdateAsync(Of(manager.List(groups), "claude-code"), null, groups);
+        var failed = Of(manager.List(groups), "claude-code");
+        Assert.That((failed.HasMcp, failed.IsBehindBundle), Is.EqualTo((true, true)));
+
+        var report = await manager.UninstallAsync(failed.Installation, destinations =>
+            Task.FromResult<AgentToolkitDestinations?>(destinations with { Skills = null }));
+        Assert.That(report!.RemovedMcp, Is.False);
+        var remaining = Of(manager.List(groups), "claude-code");
+        Assert.That((remaining.HasSkills, remaining.HasSubagents, remaining.HasMcp, remaining.State),
+            Is.EqualTo((true, false, false, AgentToolkitInstallationState.UpToDate)));
+        await manager.UpdateAsync(remaining, s_server, groups);
+        var list = manager.List(groups);
+        Assert.That(Of(list, "claude-code").HasMcp, Is.False);
+        Assert.That(Of(list, "github-copilot").HasMcp, Is.True);
+    }
+
+    [Test]
+    public async Task A_deleted_target_does_not_hide_a_new_registration_request([Values] bool legacy)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(Request("cursor"));
+        string original = Path.Combine(_home, ".cursor", "mcp.json");
+        File.Delete(original);
+        if (legacy)
+        {
+            var manifest = AgentToolkitInstallManifestStore.Load(_manifest)!;
+            AgentToolkitInstallManifestStore.Save(_manifest, manifest with { McpTargets = [], McpLayout = 0 });
+        }
+        else
+        {
+            var overrides = new AgentToolkitOverrides(McpConfigFileName: "other.json", McpServersPropertyName: "servers");
+            await manager.InstallAsync(Request("cursor", overrides: overrides) with { McpServer = null });
+            Assert.That(AgentToolkitInstallManifestStore.Load(_manifest)!.Installations!.Single().McpLocation, Is.Null);
+        }
+
+        var pending = manager.List(groups).Single();
+        Assert.That((pending.HasMcp, pending.IsBehindBundle), Is.EqualTo((false, true)));
+        await manager.UpdateAsync(pending, s_server, groups);
+        var updated = manager.List(groups).Single();
+        Assert.That((updated.HasMcp, updated.State), Is.EqualTo((true, AgentToolkitInstallationState.UpToDate)));
+        Assert.That(File.Exists(original), Is.EqualTo(legacy));
+        if (!legacy)
+            Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(_home, "other.json")))!["servers"]!["beutl-agent"], Is.Not.Null);
+    }
+
+    [Test]
+    public async Task An_update_respects_an_install_without_mcp()
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager(cli: _ => throw new InvalidOperationException("MCP was not requested."));
+        await manager.InstallAsync(Request("claude-code", mcp: false));
+        var status = manager.List(groups).Single();
+        Assert.That((status.HasMcp, status.State), Is.EqualTo((false, AgentToolkitInstallationState.UpToDate)));
+        await manager.UpdateAsync(status, s_server, groups);
+        Assert.That(manager.List(groups).Single().HasMcp, Is.False);
+    }
+
+    [Test]
+    public async Task Forgetting_a_pending_installation_does_not_enable_mcp_for_another_agent()
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager();
+        await manager.InstallAsync(Request("claude-code", mcp: false));
+        string project = Project();
+        await manager.InstallAsync(Request("cursor", project) with { McpServer = null });
+        Directory.Move(project, Path.Combine(_root, "moved"));
+        await manager.ForgetAsync(Of(manager.List(groups), "cursor").Installation);
+
+        var remaining = manager.List(groups).Single();
+        Assert.That((remaining.HasMcp, remaining.State), Is.EqualTo((false, AgentToolkitInstallationState.UpToDate)));
+    }
+
+    [Test]
+    public async Task A_retry_uses_the_requested_configuration_file_and_property()
+    {
+        var groups = AgentToolkitOptionalGroups.None;
+        var manager = Manager();
+        var overrides = new AgentToolkitOverrides(McpConfigFileName: "custom.json", McpServersPropertyName: "servers");
+        await manager.InstallAsync(Request("cursor", overrides: overrides) with { McpServer = null });
+        var status = manager.List(groups).Single();
+        Assert.That((status.HasMcp, status.State), Is.EqualTo((false, AgentToolkitInstallationState.Outdated)));
+        await manager.UpdateAsync(status, s_server, groups);
+        var updated = manager.List(groups).Single();
+        Assert.That((updated.HasMcp, updated.State), Is.EqualTo((true, AgentToolkitInstallationState.UpToDate)));
+        Assert.That(JsonNode.Parse(File.ReadAllText(Path.Combine(_home, "custom.json")))!["servers"]!["beutl-agent"], Is.Not.Null);
+    }
+
+    [Test]
+    public async Task A_failed_replacement_keeps_the_old_location_but_retries_the_new_settings([Values] bool deleteOriginal)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(Request("cursor"));
+        string original = Path.Combine(_home, ".cursor", "mcp.json");
+        string custom = Path.Combine(_home, "custom.json");
+        File.WriteAllText(custom, "{ // keep this comment\n}");
+        var overrides = new AgentToolkitOverrides(McpConfigFileName: "custom.json", McpServersPropertyName: "servers");
+        var report = await manager.InstallAsync(Request("cursor", overrides: overrides));
+        Assert.That(report.ManualMcpEdit, Is.Not.Null);
+        Assert.That(manager.List(groups).Single().Installation.McpLocation, Is.EqualTo(original));
+
+        File.WriteAllText(custom, "{}");
+        if (deleteOriginal)
+            File.Delete(original);
+        await manager.UpdateAsync(manager.List(groups).Single(), s_server, groups);
+        // The previous registration can still be listed separately for removal.
+        var updated = manager.List(groups).Single(status => status.HasSkills);
+        Assert.That(updated.Installation.McpLocation, Is.EqualTo(custom));
+        Assert.That(updated.Installation.McpPending, Is.False);
+        Assert.That(File.Exists(original), Is.EqualTo(!deleteOriginal));
+        Assert.That(JsonNode.Parse(File.ReadAllText(custom))!["servers"]!["beutl-agent"], Is.Not.Null);
+    }
+
+    [Test]
+    public async Task A_failed_registration_alone_keeps_no_installation()
+    {
+        var manager = Manager(cli: FailAdd);
+        await manager.InstallAsync(Request("claude-code", skills: false, subagents: false));
+        Assert.That(manager.List(AgentToolkitOptionalGroups.None), Is.Empty);
+        await manager.InstallAsync(Request("claude-code"));
+        var status = manager.List(AgentToolkitOptionalGroups.None).Single();
+        var report = await manager.UninstallAsync(status.Installation,
+            destinations => Task.FromResult<AgentToolkitDestinations?>(destinations));
+        Assert.That(report!.RemovedMcp, Is.False);
+        Assert.That(report.RemovedFileCount, Is.Positive);
+        Assert.That(File.Exists(_manifest), Is.False);
+        Assert.That(manager.List(AgentToolkitOptionalGroups.None), Is.Empty);
     }
 
     [Test]

@@ -111,7 +111,8 @@ public class VideoFileImportTests
         Element element = editor.Scene.Children[0];
         Assert.Multiple(() =>
         {
-            Assert.That(element.Objects.OfType<SourceVideo>().Any(), Is.True);
+            Assert.That(element.Objects.OfType<SourceVideo>().Single().FrameFit.Value, Is.EqualTo(FrameFit.Fit),
+                "追加した動画は、全体がフレームに入る大きさで始まる");
             Assert.That(element.Objects.OfType<SourceSound>().Any(), Is.False,
                 "音声トラックのない動画に音声要素を追加してはならない (#2183)");
         });

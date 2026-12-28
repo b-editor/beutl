@@ -18,79 +18,78 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class LibraryEasingsTests
 {
+    // The ones without a family, then each family by the way it is used, as the table reads.
     private static readonly Type[] s_builtInOrder =
     [
-        typeof(BackEaseIn),
-        typeof(BackEaseInOut),
-        typeof(BackEaseOut),
-        typeof(BounceEaseIn),
-        typeof(BounceEaseInOut),
-        typeof(BounceEaseOut),
-        typeof(CircularEaseIn),
-        typeof(CircularEaseInOut),
-        typeof(CircularEaseOut),
-        typeof(CubicEaseIn),
-        typeof(CubicEaseInOut),
-        typeof(CubicEaseOut),
-        typeof(ElasticEaseIn),
-        typeof(ElasticEaseInOut),
-        typeof(ElasticEaseOut),
-        typeof(ExponentialEaseIn),
-        typeof(ExponentialEaseInOut),
-        typeof(ExponentialEaseOut),
-        typeof(QuadraticEaseIn),
-        typeof(QuadraticEaseInOut),
-        typeof(QuadraticEaseOut),
-        typeof(QuarticEaseIn),
-        typeof(QuarticEaseInOut),
-        typeof(QuarticEaseOut),
-        typeof(QuinticEaseIn),
-        typeof(QuinticEaseInOut),
-        typeof(QuinticEaseOut),
-        typeof(SineEaseIn),
-        typeof(SineEaseInOut),
-        typeof(SineEaseOut),
-        typeof(SpringEasing),
         typeof(LinearEasing),
         typeof(HoldEasing),
+        typeof(SplineEasing),
+        typeof(SpringEasing),
+        typeof(SineEaseIn),
+        typeof(SineEaseOut),
+        typeof(SineEaseInOut),
+        typeof(QuadraticEaseIn),
+        typeof(QuadraticEaseOut),
+        typeof(QuadraticEaseInOut),
+        typeof(CubicEaseIn),
+        typeof(CubicEaseOut),
+        typeof(CubicEaseInOut),
+        typeof(QuarticEaseIn),
+        typeof(QuarticEaseOut),
+        typeof(QuarticEaseInOut),
+        typeof(QuinticEaseIn),
+        typeof(QuinticEaseOut),
+        typeof(QuinticEaseInOut),
+        typeof(ExponentialEaseIn),
+        typeof(ExponentialEaseOut),
+        typeof(ExponentialEaseInOut),
+        typeof(CircularEaseIn),
+        typeof(CircularEaseOut),
+        typeof(CircularEaseInOut),
+        typeof(BackEaseIn),
+        typeof(BackEaseOut),
+        typeof(BackEaseInOut),
+        typeof(ElasticEaseIn),
+        typeof(ElasticEaseOut),
+        typeof(ElasticEaseInOut),
+        typeof(BounceEaseIn),
+        typeof(BounceEaseOut),
+        typeof(BounceEaseInOut),
     ];
 
     [AvaloniaTest]
     public async Task Easings_show_extension_registrations_until_their_types_unload()
     {
         using var library = new LibraryService();
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig)
-        {
-            SelectedTab = 1
-        };
+        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        viewModel.SelectedKind.Value = LibraryKind.Easings;
         var view = new LibraryTabView { DataContext = viewModel };
         using var host = new ControlHost(view, width: 980, height: 990);
-        var easingsView = view.GetVisualDescendants().OfType<EasingsView>().Single();
-        Assert.That(easingsView.FindControl<Border>("splineEasing"), Is.Not.Null);
-        Assert.That(viewModel.LibraryItems, Is.Empty);
-        AssertGraphs(s_builtInOrder);
+        var page = (LibraryPage)view.FindControl<Carousel>("carousel")!.SelectedItem!;
+        Assert.That(library.Items, Is.Empty);
+        AssertCurves(s_builtInOrder);
 
         try
         {
             await Task.Run(() => library.RegisterGroup("Extension easings",
                 group => group.AddEasing<WaveExtensionEasing>("Wave")));
-            AssertGraphs([.. s_builtInOrder, typeof(WaveExtensionEasing)]);
+            AssertCurves([.. s_builtInOrder, typeof(WaveExtensionEasing)]);
 
             await Task.Run(() => library.AddMultiple("Steps", item => item.BindEasing<SteppedExtensionEasing>()));
-            AssertGraphs([.. s_builtInOrder, typeof(SteppedExtensionEasing), typeof(WaveExtensionEasing)]);
-            HeadlessCapture.SaveIfRequested(easingsView, nameof(LibraryEasingsTests), "extension-easings");
+            AssertCurves([.. s_builtInOrder, typeof(SteppedExtensionEasing), typeof(WaveExtensionEasing)]);
+            HeadlessCapture.SaveIfRequested(page, nameof(LibraryEasingsTests), "extension-easings");
         }
         finally
         {
             await Task.Run(() => TypeUnloadNotifier.NotifyUnloading([typeof(SteppedExtensionEasing), typeof(WaveExtensionEasing)]));
         }
 
-        AssertGraphs(s_builtInOrder);
+        AssertCurves(s_builtInOrder);
 
-        void AssertGraphs(Type[] expected)
+        void AssertCurves(Type[] expected)
         {
             HeadlessTestHelpers.Render(2);
-            Assert.That(easingsView.GetVisualDescendants().OfType<EasingGraph>().Select(graph => graph.Easing?.GetType()),
+            Assert.That(page.GetVisualDescendants().OfType<LibraryEasingCurve>().Select(curve => curve.Easing?.GetType()),
                 Is.EqualTo(expected));
         }
     }

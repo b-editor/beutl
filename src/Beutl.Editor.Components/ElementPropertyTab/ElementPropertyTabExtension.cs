@@ -8,7 +8,7 @@ using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.ElementPropertyTab;
 
-public sealed class ElementPropertyTabExtension : ToolTabExtension
+public sealed partial class ElementPropertyTabExtension : ToolTabExtension
 {
     public static readonly ElementPropertyTabExtension Instance = new();
 
@@ -16,9 +16,9 @@ public sealed class ElementPropertyTabExtension : ToolTabExtension
 
     public override string Name => "Element Property";
 
-    public override string DisplayName => Strings.ElementProperty;
+    public override string DisplayName => Strings.Properties;
 
-    // Left out of the tool pickers: selecting an element opens this tool, so a picked tab would only sit empty.
+    // Left out of the tool pickers: selecting an element opens this tool, and so does the menu for the settings of the scene.
     public override string? Header => null;
 
     public override DockAnchor DefaultAnchor => DockAnchor.Right;

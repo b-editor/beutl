@@ -115,7 +115,7 @@ public sealed class AgentTabPhase2Tests
             Press(window, PhysicalKey.V, CommandModifier);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManage && model.Attachments.Count == 1);
             var image = model.Attachments.Single();
-            string directory = Path.Combine(workspace.Root, "agent-threads", "attachments");
+            string directory = Path.Combine(HomeLayout.GetPath(workspace.Root, HomeLayout.AgentThreads), "attachments");
             Assert.That(image.Label, Is.EqualTo(AgentStrings.PastedImage));
             Assert.That(image.Thumbnail, Is.Not.Null);
             Assert.That(image.File.MediaType, Is.EqualTo("image/png"));

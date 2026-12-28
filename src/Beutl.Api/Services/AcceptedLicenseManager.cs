@@ -15,7 +15,6 @@ public class AcceptedLicenseManager : IBeutlApiResource
 {
     private readonly ILogger _logger = Log.CreateLogger<AcceptedLicenseManager>();
     private readonly Dictionary<PackageIdentity, LicenseMetadata> _accepted = [];
-    private const string FileName = "accepted-licenses.json";
 
     public AcceptedLicenseManager()
     {
@@ -39,7 +38,7 @@ public class AcceptedLicenseManager : IBeutlApiResource
 
     private void Save()
     {
-        string fileName = Path.Combine(Helper.AppRoot, FileName);
+        string fileName = HomeLayout.GetPath(Helper.AppRoot, HomeLayout.AcceptedLicenses);
         using (FileStream stream = File.Create(fileName))
         {
             JsonSerializer.Serialize(stream, _accepted
@@ -50,7 +49,7 @@ public class AcceptedLicenseManager : IBeutlApiResource
 
     private void Restore()
     {
-        string fileName = Path.Combine(Helper.AppRoot, FileName);
+        string fileName = HomeLayout.GetPath(Helper.AppRoot, HomeLayout.AcceptedLicenses);
         if (File.Exists(fileName))
         {
             using (FileStream stream = File.OpenRead(fileName))

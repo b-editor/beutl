@@ -701,6 +701,52 @@
         </Setter>
     </ControlTheme>
 
+    <!--  A row of a list in a popup, which a click turns on or chooses: a check mark, the name, and in the Tag what says more.  -->
+    <ControlTheme x:Key="PropertyListToggleButton" TargetType="ToggleButton">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid Margin="8,0,12,0" ColumnDefinitions="Auto,*,Auto">
+                        <icons:FluentIcon Name="Check"
+                                          Width="16"
+                                          Height="16"
+                                          FontSize="16"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Icon="Checkmark"
+                                          Opacity="0" />
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Grid.Column="1"
+                                          Margin="8,0,0,0"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          TextBlock.TextTrimming="CharacterEllipsis" />
+                        <ContentPresenter Grid.Column="2"
+                                          Margin="16,0,0,0"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Tag}"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="^:checked /template/ icons|FluentIcon#Check">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
     <!--  One of a few choices with a picture and a name.  -->
     <ControlTheme x:Key="PropertyFieldCardRadioButton" TargetType="RadioButton">
         <Setter Property="MinHeight" Value="60" />

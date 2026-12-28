@@ -371,13 +371,31 @@
           "Animations": {},
           "Expressions": {},
           "$type": "[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:WritingMode>"
+        },
+        {
+          "Connection": "00000000-0000-0000-0000-000000000003",
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000039",
+          "Name": "FontVariations",
+          "Animations": {},
+          "Expressions": {},
+          "$type": "[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Core]Beutl.Collections:ICoreList<[Beutl.Engine]Beutl.Media:FontVariation>>"
+        },
+        {
+          "Connection": "00000000-0000-0000-0000-000000000003",
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000040",
+          "Name": "FontFeatures",
+          "Animations": {},
+          "Expressions": {},
+          "$type": "[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFeatures>"
         }
       ],
       "NestedInputPorts": [
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000039",
+          "Id": "00000000-0000-0000-0000-000000000041",
           "Name": "Color",
           "Animations": {},
           "Expressions": {},
@@ -390,7 +408,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000040",
+          "Id": "00000000-0000-0000-0000-000000000042",
           "Name": "Opacity",
           "Animations": {},
           "Expressions": {},
@@ -403,7 +421,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000041",
+          "Id": "00000000-0000-0000-0000-000000000043",
           "Name": "Transform",
           "Animations": {},
           "Expressions": {},
@@ -416,7 +434,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000042",
+          "Id": "00000000-0000-0000-0000-000000000044",
           "Name": "TransformOrigin",
           "Animations": {},
           "Expressions": {},
@@ -429,7 +447,7 @@
       ],
       "Object": {
         "IsEnabled": true,
-        "Id": "00000000-0000-0000-0000-000000000043",
+        "Id": "00000000-0000-0000-0000-000000000045",
         "Name": "",
         "Animations": {},
         "Expressions": {},
@@ -441,11 +459,13 @@
         "TextAlignment": 0,
         "WritingMode": 0,
         "SplitByCharacters": false,
+        "FontVariations": [],
+        "FontFeatures": {},
         "Text": "",
         "Pen": null,
         "Fill": {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000044",
+          "Id": "00000000-0000-0000-0000-000000000046",
           "Name": "",
           "Animations": {},
           "Expressions": {},
@@ -457,7 +477,7 @@
         },
         "Transform": {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000045",
+          "Id": "00000000-0000-0000-0000-000000000047",
           "Name": "",
           "Animations": {},
           "Expressions": {},
@@ -469,7 +489,7 @@
         "TransformOrigin": "50%, 50%",
         "FilterEffect": {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000046",
+          "Id": "00000000-0000-0000-0000-000000000048",
           "Name": "",
           "Animations": {},
           "Expressions": {},
@@ -486,7 +506,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000047",
+      "Id": "00000000-0000-0000-0000-000000000049",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -494,7 +514,7 @@
       "Items": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000048",
+          "Id": "00000000-0000-0000-0000-000000000050",
           "Name": "Output",
           "Animations": {},
           "Expressions": {},
@@ -504,7 +524,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000049",
+          "Id": "00000000-0000-0000-0000-000000000051",
           "Name": "ReferencedScene",
           "Animations": {},
           "Expressions": {},
@@ -513,7 +533,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000050",
+          "Id": "00000000-0000-0000-0000-000000000052",
           "Name": "Time",
           "Animations": {},
           "Expressions": {},
@@ -522,7 +542,7 @@
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000051",
+          "Id": "00000000-0000-0000-0000-000000000053",
           "Name": "Error",
           "Animations": {},
           "Expressions": {},
@@ -531,7 +551,7 @@
       ],
       "Object": {
         "IsEnabled": true,
-        "Id": "00000000-0000-0000-0000-000000000052",
+        "Id": "00000000-0000-0000-0000-000000000054",
         "Name": "",
         "Start": 0,
         "Duration": 222518016000000000,
@@ -540,9 +560,10 @@
         "Expressions": {},
         "ReferencedScene": null,
         "OffsetPosition": 0,
+        "FrameFit": 0,
         "Transform": {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000053",
+          "Id": "00000000-0000-0000-0000-000000000055",
           "Name": "",
           "Animations": {},
           "Expressions": {},
@@ -554,7 +575,7 @@
         "TransformOrigin": "50%, 50%",
         "FilterEffect": {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000054",
+          "Id": "00000000-0000-0000-0000-000000000056",
           "Name": "",
           "Animations": {},
           "Expressions": {},
@@ -570,7 +591,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000055",
+      "Id": "00000000-0000-0000-0000-000000000057",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -580,7 +601,7 @@
         "Nodes": [],
         "AllConnections": [],
         "IsEnabled": true,
-        "Id": "00000000-0000-0000-0000-000000000056",
+        "Id": "00000000-0000-0000-0000-000000000058",
         "Name": "Group",
         "Animations": {},
         "Expressions": {},
@@ -592,7 +613,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000057",
+      "Id": "00000000-0000-0000-0000-000000000059",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -600,7 +621,7 @@
       "Items": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000058",
+          "Id": "00000000-0000-0000-0000-000000000060",
           "Name": "Output",
           "Animations": {},
           "Expressions": {},
@@ -610,7 +631,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000059",
+          "Id": "00000000-0000-0000-0000-000000000061",
           "Name": "Text",
           "Animations": {},
           "Expressions": {},
@@ -620,7 +641,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000060",
+          "Id": "00000000-0000-0000-0000-000000000062",
           "Name": "DataType",
           "Animations": {},
           "Expressions": {},
@@ -629,7 +650,7 @@
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000061",
+          "Id": "00000000-0000-0000-0000-000000000063",
           "Name": "Error",
           "Animations": {},
           "Expressions": {},
@@ -642,7 +663,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000062",
+      "Id": "00000000-0000-0000-0000-000000000064",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -650,7 +671,7 @@
       "Items": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000063",
+          "Id": "00000000-0000-0000-0000-000000000065",
           "Name": "PixelSize",
           "Animations": {},
           "Expressions": {},
@@ -660,7 +681,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000064",
+          "Id": "00000000-0000-0000-0000-000000000066",
           "Name": "Width",
           "Animations": {},
           "Expressions": {},
@@ -670,7 +691,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000065",
+          "Id": "00000000-0000-0000-0000-000000000067",
           "Name": "Height",
           "Animations": {},
           "Expressions": {},
@@ -684,7 +705,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000066",
+      "Id": "00000000-0000-0000-0000-000000000068",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -692,18 +713,18 @@
       "Items": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000067",
+          "Id": "00000000-0000-0000-0000-000000000069",
           "Name": "Inputs",
           "Animations": {},
           "Expressions": {},
           "Connections": [
-            "00000000-0000-0000-0000-000000000068"
+            "00000000-0000-0000-0000-000000000070"
           ],
           "$type": "[Beutl.NodeGraph]:ListInputPort<[System.Private.CoreLib]System:Object>"
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000069",
+          "Id": "00000000-0000-0000-0000-000000000071",
           "Name": "Expression",
           "Animations": {},
           "Expressions": {},
@@ -712,7 +733,7 @@
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000070",
+          "Id": "00000000-0000-0000-0000-000000000072",
           "Name": "Output",
           "Animations": {},
           "Expressions": {},
@@ -721,7 +742,7 @@
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000071",
+          "Id": "00000000-0000-0000-0000-000000000073",
           "Name": "Error",
           "Animations": {},
           "Expressions": {},
@@ -734,7 +755,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000072",
+      "Id": "00000000-0000-0000-0000-000000000074",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -742,12 +763,12 @@
       "Items": [
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000073",
+          "Id": "00000000-0000-0000-0000-000000000075",
           "Name": "",
           "Animations": {},
           "Expressions": {},
           "Connections": [
-            "00000000-0000-0000-0000-000000000068"
+            "00000000-0000-0000-0000-000000000070"
           ],
           "Property": "Count",
           "Setter": 42,
@@ -760,7 +781,7 @@
       "IsExpanded": true,
       "EditorSize": {},
       "IsEnabled": true,
-      "Id": "00000000-0000-0000-0000-000000000074",
+      "Id": "00000000-0000-0000-0000-000000000076",
       "Name": "",
       "Animations": {},
       "Expressions": {},
@@ -769,7 +790,7 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000075",
+          "Id": "00000000-0000-0000-0000-000000000077",
           "Name": "Input",
           "Animations": {},
           "Expressions": {},
@@ -778,7 +799,7 @@
         },
         {
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000076",
+          "Id": "00000000-0000-0000-0000-000000000078",
           "Name": "Preview",
           "Animations": {},
           "Expressions": {},
@@ -797,15 +818,15 @@
       "Name": ""
     },
     {
-      "Input": "00000000-0000-0000-0000-000000000067",
-      "Output": "00000000-0000-0000-0000-000000000073",
+      "Input": "00000000-0000-0000-0000-000000000069",
+      "Output": "00000000-0000-0000-0000-000000000075",
       "Status": 10,
-      "Id": "00000000-0000-0000-0000-000000000068",
+      "Id": "00000000-0000-0000-0000-000000000070",
       "Name": ""
     }
   ],
   "IsEnabled": true,
-  "Id": "00000000-0000-0000-0000-000000000077",
+  "Id": "00000000-0000-0000-0000-000000000079",
   "Name": "",
   "Animations": {},
   "Expressions": {},

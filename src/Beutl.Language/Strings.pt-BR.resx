@@ -458,9 +458,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Configurações da cena</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Aplicar</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Largura</value>
   </data>
@@ -581,9 +578,6 @@
   <data name="No" xml:space="preserve">
     <value>Não</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Descartar alterações</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Outros</value>
   </data>
@@ -610,9 +604,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Manter</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Propriedade do elemento</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Definir todos os elementos com este valor</value>
@@ -700,6 +691,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Nenhuma propriedade encontrada</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Importar mídia</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Adicionar texto</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Ajustar a duração ao último elemento</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Inverter horizontalmente</value>
@@ -1261,9 +1261,6 @@
   </data>
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copiar como imagem</value>
-  </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Sempre exibir</value>
   </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Uso de memória</value>
@@ -3060,7 +3057,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Mostrar ou ocultar as alterações do elemento</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Abrir em Propriedade do elemento</value>
+    <value>Abrir em Propriedades</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Abrir no editor de gráfico</value>
@@ -4709,5 +4706,83 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Máxima</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Elementos</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Transições</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Formas</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Texto e mídia</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Geradores</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Grupos e referências</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Exibição em miniaturas</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Adicionar na agulha de reprodução</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Aplicar a "{0}"</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Aplicar aos {0} elementos selecionados</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Aplicar ao início de "{0}"</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Aplicar ao fim de "{0}"</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Aplicar aos quadros-chave selecionados</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Selecione um elemento para aplicar</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Selecione um único elemento para aplicar</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Selecione um quadro-chave para aplicar</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}" não tem imagem</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}" não tem som</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}" está bloqueado</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Arraste até onde quiser usar</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Nada corresponde a "{0}"</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Procurar extensões</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>Suavizar entrada</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>Suavizar saída</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>Entrada e saída</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Limpar a pesquisa</value>
   </data>
 </root>

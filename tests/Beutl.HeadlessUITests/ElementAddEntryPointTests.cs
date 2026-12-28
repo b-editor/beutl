@@ -2524,6 +2524,29 @@ public class ElementAddEntryPointTests
         finally { window.MouseUp(new AvaPoint(0, 0), MouseButton.Left); window.Close(); HeadlessTestHelpers.Settle(); }
     }
 
+    // The library's button and a drop on the timeline add this way, from handlers that nothing awaits.
+    [Test]
+    public async Task AddingAndSelectingContainsEditorLifecycleCancellation()
+    {
+        var description = new ElementDescription(
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            0,
+            new ElementSource.EngineObject(() => new RectShape()));
+
+        foreach (Exception failure in new Exception[]
+                 {
+                     new OperationCanceledException(),
+                     new ObjectDisposedException("editor"),
+                 })
+        {
+            var editor = new Mock<IEditorContext>();
+            editor.Setup(context => context.GetService(typeof(IElementAdder))).Returns(new FailingElementAdder(failure));
+
+            Assert.That(await ElementAdding.AddAndSelectAsync(editor.Object, description), Is.False);
+        }
+    }
+
     [Test]
     public async Task PlayerDropContainsEditorLifecycleCancellation()
     {

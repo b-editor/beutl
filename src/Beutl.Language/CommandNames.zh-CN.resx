@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>按剪切点自动分割</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>添加效果</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>添加变换</value>
+  </data>
 </root>

@@ -6,10 +6,11 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Audio.Effects;
+using Beutl.Collections;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
-using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
+using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -26,44 +27,43 @@ namespace Beutl.HeadlessUITests;
 public sealed class LibraryEffectCategoryTests
 {
     [AvaloniaTest]
-    public void The_gallery_shows_categories_from_the_library_and_keeps_ungrouped_effects()
+    public void The_Effects_tab_shows_categories_from_the_library_and_keeps_ungrouped_effects()
     {
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        var gallery = new LibraryGalleryView { DataContext = viewModel };
-        var window = new Window { Content = gallery, Width = 480, Height = 640 };
+        viewModel.SelectedKind.Value = LibraryKind.Effects;
+        var view = new LibraryTabView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 640 };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            string?[] headings = gallery.GetVisualDescendants().OfType<TextBlock>()
-                .Where(text => text.IsVisible && text.Classes.Contains("effectCategoryHeading"))
-                .Select(text => text.Text)
-                .ToArray();
+            string?[] headings = Headings(view).Select(text => text.Text).ToArray();
             Assert.Multiple(() =>
             {
-                Assert.That(headings, Is.EqualTo(viewModel.EffectSections.Select(section => section.Title)));
-                Assert.That(viewModel.EffectSections.First().Key.Id, Is.EqualTo(KnownLibraryGroupIds.FilterEffectBlurAndSharpen));
+                Assert.That(headings, Is.EqualTo(Sections(viewModel).Select(section => section.Title)));
+                Assert.That(Sections(viewModel).First().Key.Id, Is.EqualTo(KnownLibraryGroupIds.FilterEffectBlurAndSharpen));
                 Assert.That(headings.Take(2), Is.EqualTo(new[]
                 {
                     GraphicsStrings.FilterEffectCategory_BlurAndSharpen,
                     GraphicsStrings.FilterEffectCategory_ColorCorrection,
                 }));
-                Assert.That(viewModel.EffectSections.SelectMany(section => section.Items).Select(tile => tile.Type),
+                Assert.That(Sections(viewModel).Where(section => section.Key.Id != KnownLibraryGroupIds.Transform)
+                        .SelectMany(section => section.Items).Select(entry => entry.Type),
                     Is.EquivalentTo(library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)));
             });
 
             library.Register<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect");
-            Dispatcher.UIThread.RunJobs();
-            var others = viewModel.EffectSections.Last();
+            HeadlessTestHelpers.Render(3);
+            // After the transforms too.
+            LibrarySection others = Sections(viewModel)[^1];
             Assert.Multiple(() =>
             {
                 Assert.That(others.Title, Is.EqualTo(Strings.Others));
                 Assert.That(others.Items.Single().Type, Is.EqualTo(typeof(FilterEffectGroup)));
-                Assert.That(gallery.GetVisualDescendants().OfType<TextBlock>().Any(text =>
-                    text.Classes.Contains("effectCategoryHeading") && text.Text == Strings.Others), Is.True);
+                Assert.That(Headings(view).Any(text => text.Text == Strings.Others), Is.True);
             });
         }
         finally
@@ -73,7 +73,7 @@ public sealed class LibraryEffectCategoryTests
     }
 
     [AvaloniaTest, SetUICulture("en-US")]
-    public void The_gallery_recognizes_built_in_categories_registered_in_another_language()
+    public void The_Effects_tab_recognizes_built_in_categories_registered_in_another_language()
     {
         using var library = new LibraryService();
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
@@ -90,7 +90,7 @@ public sealed class LibraryEffectCategoryTests
         }
 
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        LibraryGallerySection section = viewModel.EffectSections.Single(section =>
+        LibrarySection section = Sections(viewModel).Single(section =>
             section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
         Assert.Multiple(() =>
         {
@@ -108,7 +108,7 @@ public sealed class LibraryEffectCategoryTests
         using var library = new LibraryService();
         LibraryRegistrar.RegisterAll(library);
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        int initialSectionCount = viewModel.EffectSections.Count;
+        int initialSectionCount = Sections(viewModel).Count;
 
         if (useIds)
         {
@@ -126,13 +126,13 @@ public sealed class LibraryEffectCategoryTests
         Dispatcher.UIThread.RunJobs();
         var root = library.Items.OfType<GroupLibraryItem>().Single(group => group.Id == KnownLibraryGroupIds.FilterEffect);
         var category = root.Items.OfType<GroupLibraryItem>().Single(group => group.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
-        LibraryGallerySection section = viewModel.EffectSections.Single(section =>
+        LibrarySection section = Sections(viewModel).Single(section =>
             section.Key.Id == KnownLibraryGroupIds.FilterEffectBlurAndSharpen);
         Assert.Multiple(() =>
         {
             Assert.That(category.Items.OfType<SingleTypeLibraryItem>().Select(item => item.ImplementationType),
                 Does.Contain(typeof(FilterEffectGroup)));
-            Assert.That(viewModel.EffectSections, Has.Count.EqualTo(initialSectionCount));
+            Assert.That(Sections(viewModel), Has.Count.EqualTo(initialSectionCount));
             Assert.That(section.Title, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));
             Assert.That(section.Items.Select(item => item.Type), Does.Contain(typeof(FilterEffectGroup)));
         });
@@ -146,15 +146,15 @@ public sealed class LibraryEffectCategoryTests
         library.RegisterGroup(title, null, "Test.Blur", group => group.Add<Blur>(KnownLibraryItemFormats.FilterEffect, "Blur"));
         library.RegisterGroup(title, null, "Test.Sharpen", group => group.Add<Sharpen>(KnownLibraryItemFormats.FilterEffect, "Sharpen"));
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        LibraryGallerySection[] sections = [.. viewModel.EffectSections];
+        LibrarySection[] sections = [.. Sections(viewModel)];
         library.Register<FilterEffectGroup>(KnownLibraryItemFormats.FilterEffect, "Extension effect");
         Dispatcher.UIThread.RunJobs();
 
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.EffectSections, Has.Count.EqualTo(3));
-            Assert.That(viewModel.EffectSections[0], Is.SameAs(sections[0]));
-            Assert.That(viewModel.EffectSections[1], Is.SameAs(sections[1]));
+            Assert.That(Sections(viewModel), Has.Count.EqualTo(3));
+            Assert.That(Sections(viewModel)[0], Is.SameAs(sections[0]));
+            Assert.That(Sections(viewModel)[1], Is.SameAs(sections[1]));
             Assert.That(sections[0].Items.Single().Type, Is.EqualTo(typeof(Blur)));
             Assert.That(sections[1].Items.Single().Type, Is.EqualTo(typeof(Sharpen)));
         });
@@ -178,7 +178,7 @@ public sealed class LibraryEffectCategoryTests
     [AvaloniaTest, SetUICulture("en-US")]
     [TestCase(null)]
     [TestCase("")]
-    public async Task The_gallery_shows_a_tooltip_only_for_a_registered_category_description(string? missingDescription)
+    public async Task The_Effects_tab_shows_a_tooltip_only_for_a_registered_category_description(string? missingDescription)
     {
         const string description = "Soften details, add motion blur, or sharpen edges.";
         using var library = new LibraryService();
@@ -192,23 +192,26 @@ public sealed class LibraryEffectCategoryTests
                 .Add<Curves>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Curves)
                 .Add<Saturate>(KnownLibraryItemFormats.FilterEffect, GraphicsStrings.Saturate)));
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
-        var gallery = new LibraryGalleryView { DataContext = viewModel, Margin = new Avalonia.Thickness(12) };
-        var window = new Window { Content = gallery, Width = 490, Height = 350 };
+        viewModel.SelectedKind.Value = LibraryKind.Effects;
+        var view = new LibraryTabView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 490, Height = 350 };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
 
-            TextBlock[] headings = gallery.GetVisualDescendants().OfType<TextBlock>()
-                .Where(text => text.IsVisible && text.Classes.Contains("effectCategoryHeading"))
+            Button[] headings = view.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.Classes.Contains("librarySectionTitle"))
                 .ToArray();
-            TextBlock described = headings.Single(text => text.Text == GraphicsStrings.FilterEffectCategory_BlurAndSharpen);
-            TextBlock undescribed = headings.Single(text => text.Text == GraphicsStrings.FilterEffectCategory_ColorCorrection);
+            Button described = headings.Single(button =>
+                HeadingText(button).Text == GraphicsStrings.FilterEffectCategory_BlurAndSharpen);
+            Button undescribed = headings.Single(button =>
+                HeadingText(button).Text == GraphicsStrings.FilterEffectCategory_ColorCorrection);
             Assert.Multiple(() =>
             {
                 Assert.That(ToolTip.GetTip(described), Is.EqualTo(description));
                 Assert.That(ToolTip.GetTip(undescribed), Is.Null);
-                Assert.That(gallery.GetVisualDescendants().OfType<TextBlock>()
+                Assert.That(view.GetVisualDescendants().OfType<TextBlock>()
                     .Any(text => text.IsVisible && text.Text == description), Is.False);
             });
 
@@ -218,7 +221,7 @@ public sealed class LibraryEffectCategoryTests
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                 {
                     HeadlessTestHelpers.Render();
-                    AnimatedThumbnail[] shown = gallery.GetVisualDescendants().OfType<AnimatedThumbnail>()
+                    AnimatedThumbnail[] shown = view.GetVisualDescendants().OfType<AnimatedThumbnail>()
                         .Where(thumbnail => thumbnail.IsOnScreen && thumbnail.Source != null).ToArray();
                     return shown.Length > 0 && shown.All(thumbnail =>
                         thumbnail.Source!.Still != null || thumbnail.Source is LibraryThumbnailSource { Failed: true });
@@ -239,7 +242,7 @@ public sealed class LibraryEffectCategoryTests
                     HeadlessTestHelpers.Render();
                     return tooltip.Opacity >= 0.99;
                 });
-                HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "library-gallery-tooltip");
+                HeadlessCapture.SaveIfRequested(window, nameof(LibraryEffectCategoryTests), "library-effects-tooltip");
             }
         }
         finally
@@ -247,6 +250,17 @@ public sealed class LibraryEffectCategoryTests
             window.Close();
         }
     }
+
+    private static CoreList<LibrarySection> Sections(LibraryTabViewModel viewModel)
+        => viewModel.Kinds[(int)LibraryKind.Effects].Sections;
+
+    private static TextBlock HeadingText(Button heading)
+        => heading.GetVisualDescendants().OfType<TextBlock>().Single();
+
+    private static IEnumerable<TextBlock> Headings(LibraryTabView view)
+        => view.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.Classes.Contains("librarySectionTitle"))
+            .Select(HeadingText);
 
     [AvaloniaTest, SetUICulture("en-US")]
     public async Task The_filter_effect_picker_accepts_a_category_and_search_from_the_keyboard()

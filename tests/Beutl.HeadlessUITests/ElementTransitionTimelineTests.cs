@@ -595,7 +595,7 @@ public class ElementTransitionTimelineTests
             (EditViewModel editor, ElementViewModel outgoing, _) = await OpenCut();
             Element over = editor.Scene.Children.Last();
             var shape = new RectShape();
-            var top = new Element { Start = { Value = MediaTime.FromSeconds(0.5) }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 0 } };
+            var top = new Element { Start = { Value = MediaTime.FromSeconds(0.5) }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 0 }, Uri = NewElementUri(editor) };
             top.Objects.Add(shape);
             editor.Scene.Children.Add(top);
             HeadlessTestHelpers.Settle(3);
@@ -612,6 +612,7 @@ public class ElementTransitionTimelineTests
             Assert.Multiple(() =>
             {
                 Assert.That(top.EnterTransition.Value, Is.TypeOf<FadeTransition>());
+                Assert.That(((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).SelectedObject.Value, Is.SameAs(top));
                 Assert.That(outgoing.Model.EnterTransition.Value, Is.Null);
                 Assert.That(outgoing.Model.ExitTransition.Value, Is.Null);
                 Assert.That(over.EnterTransition.Value, Is.Null);
@@ -635,7 +636,7 @@ public class ElementTransitionTimelineTests
             (EditViewModel editor, ElementViewModel outgoing, _) = await OpenCut();
             TimelineTabViewModel timeline = outgoing.Timeline;
             (view, window) = Show(outgoing);
-            var added = new Element { Start = { Value = MediaTime.FromSeconds(6) }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 0 } };
+            var added = new Element { Start = { Value = MediaTime.FromSeconds(6) }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 0 }, Uri = NewElementUri(editor) };
             added.Objects.Add(new RectShape());
             editor.Scene.Children.Add(added);
             Assert.That(timeline.FindViewModelFor(added), Is.Null);
@@ -789,6 +790,9 @@ public class ElementTransitionTimelineTests
         editor.HistoryManager.Commit();
         return (editor, timeline.GetViewModelFor(outgoing)!, timeline.GetViewModelFor(incoming)!);
     }
+
+    private static Uri NewElementUri(EditViewModel editor)
+        => new(Path.Combine(TestShell.ProjectRoot(editor), $"{Guid.NewGuid():N}.belm"));
 
     private static (TimelineTabView View, Window Window) Show(ElementViewModel element)
     {
