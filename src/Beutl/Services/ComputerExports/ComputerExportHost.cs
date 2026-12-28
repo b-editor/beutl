@@ -141,6 +141,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     private async Task ShowAsync(HostedExport export)
     {
         using (_services.ShowOutput(export)) await export.Ended.ConfigureAwait(false);
+        export.ReleasePicture();
     }
 
     // An export that has ended goes once its day is over.

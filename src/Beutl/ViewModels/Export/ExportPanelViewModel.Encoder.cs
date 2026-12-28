@@ -220,7 +220,12 @@ internal sealed partial class ExportPanelViewModel
             if (isNew && !IsOwn(video.Codec)) Give(video.Options, list);
         }
 
-        static CodecRecord Find(IEnumerable<object> codecs, string name)
-            => codecs.OfType<CodecRecord>().FirstOrDefault(codec => codec.Name == name) ?? CodecRecord.Default;
+        // Without FFmpeg here there is no codec to choose from, and the computer that exports has them.
+        static CodecRecord Find(IEnumerable<object> choices, string name)
+        {
+            CodecRecord[] codecs = [.. choices.OfType<CodecRecord>().Where(codec => !codec.Equals(CodecRecord.Default))];
+            return codecs.FirstOrDefault(codec => codec.Name == name)
+                   ?? (codecs.Length == 0 ? new CodecRecord(name, name) : CodecRecord.Default);
+        }
     }
 }

@@ -247,9 +247,10 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
-        // It goes by the graphics card of this computer.
+        // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
         if (_computer is null && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
-        if (draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer && await installer.FindInstalledAsync() is null)
+        if (_computer is null && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
+            && await installer.FindInstalledAsync() is null)
         {
             notices.Add(new ExportNoticeViewModel(
                 ExportStrings.NeedsFFmpeg, _isInstalling ? ExportStrings.Installing : ExportStrings.Install, () => InstallFFmpeg(installer), isWarning: false));

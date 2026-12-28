@@ -46,6 +46,25 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    // As with an export on this computer, nothing is left half new.
+    [AvaloniaTest]
+    public async Task A_sequence_that_cannot_be_put_in_place_changes_nothing()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 3 };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        Directory.CreateDirectory(Destination);
+        File.WriteAllText(Path.Combine(Destination, "clip_0000.parts"), "earlier");
+        // No file can take the place of a folder.
+        Directory.CreateDirectory(Path.Combine(Destination, "clip_0002.parts"));
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "clip.parts"));
+
+        await Assert.ThatAsync(() => export.Completion.WaitAsync(TestLimits.Hang), Throws.Exception.Not.InstanceOf<TimeoutException>());
+        Assert.That(File.ReadAllText(Path.Combine(Destination, "clip_0000.parts")), Is.EqualTo("earlier"));
+        Assert.That(Directory.GetFileSystemEntries(Destination).Select(Path.GetFileName), Is.EquivalentTo(new[] { "clip_0000.parts", "clip_0002.parts" }));
+    }
+
     // Whatever the other computer says, it changes no other file here.
     [AvaloniaTest]
     [TestCase("photo_0000.parts")]

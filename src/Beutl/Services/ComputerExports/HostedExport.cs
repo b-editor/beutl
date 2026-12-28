@@ -358,6 +358,9 @@ internal sealed class HostedExport : IRunningOutput
         }
     }
 
+    // Nothing shows it any more once the export has ended, while the rest stays for a day.
+    public void ReleasePicture() => Dispatcher.UIThread.Post(() => _picture.Value = null);
+
     private static void CheckSize(Scene scene, int factor)
     {
         BufferDimensionBudget budget = BufferDimensionBudget.Resolve(BufferBudgetScope.Prediction);

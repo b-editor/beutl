@@ -94,9 +94,12 @@ public sealed class ComputerExportHostTests
 
         await UntilAsync(() => encoder.Started == 1 && studio.Outputs.Single().Picture?.Value is not null);
 
-        Assert.That(studio.Outputs.Single().Picture!.Value!.Size, Is.EqualTo(new Avalonia.Size(96, 54)));
+        IRunningOutput output = studio.Outputs.Single();
+        Assert.That(output.Picture!.Value!.Size, Is.EqualTo(new Avalonia.Size(96, 54)));
         release.SetResult();
         Assert.That((await WaitUntilEndedAsync(connection, start.Id)).State, Is.EqualTo(RemoteComputerExportState.Completed));
+        // What came of it stays for a day, and nothing shows it any more.
+        await UntilAsync(() => output.Picture.Value is null);
     }
 
     // As between two systems that read the families of a font in different ways.

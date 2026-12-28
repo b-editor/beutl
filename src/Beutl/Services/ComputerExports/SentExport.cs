@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.RemoteControl;
@@ -329,7 +330,11 @@ internal sealed class SentExport : IRunningOutput
         if (results is not { Files: { Count: > 0 } files } || files.Any(file => !file.Content.IsValid))
             throw new InvalidDataException("The other computer names no files.");
 
-        RemoteContentFile[] here = Locate(files);
+        // Several files take the place of earlier ones together, once all of them are here, as those of an export on this computer do.
+        using StagedOutputFile? staged = files.Count > 1 ? Stage() : null;
+        RemoteContentFile[] here = staged is null
+            ? [new RemoteContentFile(files[0].Content, Info.Destination)]
+            : PlaceIn(Path.GetDirectoryName(staged.TemporaryPath)!, files);
         try
         {
             await TransferAsync(OutputStep.Receiving, here, connection.ReceiveAsync).ConfigureAwait(false);
@@ -341,17 +346,21 @@ internal sealed class SentExport : IRunningOutput
             throw;
         }
 
+        string first = staged?.Commit([.. here.Select(file => file.Path)], _token)[0] ?? Info.Destination;
         await RemoveThereAsync(connection).ConfigureAwait(false);
-        return (here[0].Path, here.Sum(file => file.Content.Size));
+        return (first, here.Sum(file => file.Content.Size));
     }, waitsForRoute: true);
 
-    // One file goes where the user said. Of several, as of a sequence of pictures, each has a name of its own beside it. They take the
-    // place of other files there, so every name has to be the one that was asked for with a number.
-    private RemoteContentFile[] Locate(IReadOnlyList<RemoteComputerExportFile> files)
+    private StagedOutputFile Stage()
     {
-        if (files is [var only]) return [new RemoteContentFile(only.Content, Info.Destination)];
+        Directory.CreateDirectory(Path.GetDirectoryName(Info.Destination)!);
+        return new StagedOutputFile(Info.Destination);
+    }
 
-        string folder = Path.GetDirectoryName(Info.Destination)!;
+    // The files of a sequence of pictures. They take the place of other files, so every name has to be the one that was asked for with
+    // a number.
+    private RemoteContentFile[] PlaceIn(string folder, IReadOnlyList<RemoteComputerExportFile> files)
+    {
         var ofExport = new Regex(
             $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(Info.Destination))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(Info.Destination))}\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

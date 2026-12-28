@@ -4,6 +4,8 @@ using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Extensions.FFmpeg;
+using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Wave;
@@ -265,6 +267,36 @@ public sealed class ExportPanelComputersTests
             await stage.SelectAsync(StudioName);
             Assert.That(stage.Harness.Notices, Is.EqualTo(new[] { string.Format(text, StudioName) }));
             Assert.That((stage.Notice.Detail, stage.Notice.IsWarning, stage.Panel.CanExport.Value), Is.EqualTo((detail, true, false)));
+        }
+    }
+
+    // This computer only sends, so it does not have to be able to write the format.
+    [AvaloniaTest]
+    public async Task FFmpeg_is_needed_where_the_export_is_made()
+    {
+        await using var stage = await Stage.StartAsync("computers-ffmpeg");
+        stage.Studio.Problems = [];
+        // As without FFmpeg.
+        FFmpegWorkerCodecCache.Set([CodecRecord.Default], [CodecRecord.Default]);
+        var component = new ExportPanelNoticesTests.MissingFFmpeg(Task.CompletedTask);
+        TestShell.Components.Register(component);
+        try
+        {
+            await stage.Harness.SelectAsync(ExportPurpose.Editing);
+            Assert.That((stage.Panel.CanExport.Value, stage.Has(ExportStrings.NeedsFFmpeg)), Is.EqualTo((false, true)));
+
+            await stage.SelectAsync(StudioName);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That((stage.Panel.CanExport.Value, stage.Has(ExportStrings.NeedsFFmpeg)), Is.EqualTo((true, false)), string.Join(" / ", stage.Harness.Notices));
+                Assert.That(((FFmpegVideoEncoderSettings)stage.Harness.Video).Codec.Value.Name, Is.EqualTo("prores_ks"));
+                Assert.That(((FFmpegAudioEncoderSettings)stage.Harness.Audio).Codec.Value.Name, Is.EqualTo("pcm_s16le"));
+            }
+        }
+        finally
+        {
+            TestShell.Components.Unregister(component);
         }
     }
 
