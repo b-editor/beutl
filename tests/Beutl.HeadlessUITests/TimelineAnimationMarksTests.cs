@@ -381,7 +381,7 @@ public class TimelineAnimationMarksTests
         Open(view);
         Assert.Multiple(() =>
         {
-            Assert.That(TextsOf(menu.Items).First(), Is.EqualTo(Strings.InlineView_Close), "right beside the icons");
+            Assert.That(TextsOf(menu.Items).First(), Is.EqualTo(Strings.InlineView_Close), "the nearest to the pointer");
             Assert.That(TextsOf(animation.Items).TakeLast(2), Is.EqualTo(inlineItems));
         });
 

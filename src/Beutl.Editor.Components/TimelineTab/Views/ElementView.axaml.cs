@@ -121,7 +121,7 @@ public sealed partial class ElementView : UserControl
         }
     }
 
-    // The menu lists only what can be done with the element. The icons keep their places, so they are dimmed instead.
+    // The menu lists only what can be done with the element.
     private void OnContextFlyoutOpening(object? sender, EventArgs e)
     {
         if (DataContext is not ElementViewModel viewModel) return;
@@ -130,16 +130,18 @@ public sealed partial class ElementView : UserControl
         Element model = viewModel.Model;
         bool editable = viewModel.IsEditable.Value;
         bool several = IsAmongSeveralSelected(viewModel);
-
-        split.IsEnabled = editable;
-        cut.IsEnabled = editable;
-        duplicate.IsEnabled = timeline.CanDuplicateSelectedElements();
-        // Recovery protection makes an element read-only but still lets it be removed.
-        delete.IsEnabled = !viewModel.IsLockedByUser.Value;
+        // A locked element alone does not offer what would act only on the elements linked with it.
+        bool actsOnSelection = editable || several;
 
         closeInlines.IsVisible = editable && viewModel.HasInlines;
+        split.IsVisible = editable;
         splitByCurrent.IsVisible = editable
                                    && model.Range.Contains(timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        cut.IsVisible = editable;
+        duplicate.IsVisible = actsOnSelection && timeline.CanDuplicateSelectedElements();
+        // Recovery protection makes an element read-only but still lets it be removed.
+        delete.IsVisible = !viewModel.IsLockedByUser.Value;
+
         autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
         estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
         detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
@@ -150,9 +152,8 @@ public sealed partial class ElementView : UserControl
         // stay valid from a locked element's menu when other selected elements are editable.
         // The checks already filter.
         bool canUngroup = timeline.CanUngroupSelection();
-        // The bar of a group alone goes into another group only by its key. For a locked element alone, a group would take
-        // only what is linked with it.
-        groupSelectedElements.IsVisible = timeline.CanGroupSelection() && (several || (editable && !canUngroup));
+        // The bar of a group alone goes into another group only by its key.
+        groupSelectedElements.IsVisible = actsOnSelection && timeline.CanGroupSelection() && (several || !canUngroup);
         ungroupSelectedElements.IsVisible = canUngroup;
         linkSelectedElements.IsVisible = viewModel.CanGroupSelectedElements();
         unlinkSelectedElements.IsVisible = viewModel.CanUngroupSelectedElements();

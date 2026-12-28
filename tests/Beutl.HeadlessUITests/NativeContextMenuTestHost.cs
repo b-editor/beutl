@@ -508,11 +508,9 @@ internal static partial class NativeContextMenuTestHost
         await WaitAsync(100);
         Check(clipModel.Model.IsEnabled.Value == wasEnabled, "The clip's toggle turned the clip back on.");
         menu = await RightClickAsync(window, clip, clipPoint);
-        nint icons = FindIconRow(menu.Handle);
-        SendVoid(icons, Selector("performActionForItemAtIndex:"), IndexOf(icons, Strings.Duplicate));
-        await DismissAsync(menu);
+        await ChooseAsync(menu, IndexOf(menu.Handle, Strings.Duplicate));
         await WaitAsync(100);
-        Check(editor.Scene.Children.Count == 2, "An icon of the clip's menu duplicated the clip.");
+        Check(editor.Scene.Children.Count == 2, "The clip's menu duplicated the clip.");
         menu = await RightClickAsync(window, clip, clipPoint);
         await ChooseAsync(menu, IndexOf(menu.Handle, Strings.RenameMenu));
         await WaitAsync(200);
@@ -606,27 +604,18 @@ internal static partial class NativeContextMenuTestHost
         ? menu.Handle
         : throw new InvalidOperationException("The native menu closed by itself.");
 
-    // The place of a menu around a row of icons is computed from them.
+    // The place of a menu whose nearest group comes first is computed from them.
     private static bool IsAsHighAsItsParts(MacOSContextMenu menu)
     {
         NativeMenuMetrics metrics = MacOSContextMenu.Metrics;
         int items = (int)Send(menu.Handle, Selector("numberOfItems"));
         int separators = Enumerable.Range(0, items).Count(i => SendBool(Send(menu.Handle, Selector("itemAtIndex:"), i), Selector("isSeparatorItem")));
         return menu.Size.Height
-            == (2 * metrics.Edge) + metrics.IconRow + (separators * metrics.Separator) + ((items - separators - 1) * metrics.Item);
+            == (2 * metrics.Edge) + (separators * metrics.Separator) + ((items - separators) * metrics.Item);
     }
 
-    private static int IndexOf(nint menu, string title) => IndexOf(menu, item => ToManagedString(Send(item, Selector("title"))) == title);
-
-    // The row is an item whose sub menu AppKit shows in its place.
-    private static nint FindIconRow(nint menu)
-    {
-        int index = IndexOf(menu, item => Send(item, Selector("submenu")) is not 0 and var sub && Send(sub, Selector("presentationStyle")) == 1);
-        return Send(Send(menu, Selector("itemAtIndex:"), index), Selector("submenu"));
-    }
-
-    private static int IndexOf(nint menu, Func<nint, bool> matches)
-        => Enumerable.Range(0, (int)Send(menu, Selector("numberOfItems"))).First(i => matches(Send(menu, Selector("itemAtIndex:"), i)));
+    private static int IndexOf(nint menu, string title) => Enumerable.Range(0, (int)Send(menu, Selector("numberOfItems")))
+        .First(i => ToManagedString(Send(Send(menu, Selector("itemAtIndex:"), i), Selector("title"))) == title);
 
     private static async Task ChooseAsync(MacOSContextMenu menu, int index)
     {

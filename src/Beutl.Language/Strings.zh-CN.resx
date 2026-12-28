@@ -293,9 +293,6 @@
   <data name="Split" xml:space="preserve">
     <value>分割</value>
   </data>
-  <data name="Split_AtPointer" xml:space="preserve">
-    <value>在点击位置分割</value>
-  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>创建副本</value>
   </data>

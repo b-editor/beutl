@@ -19,8 +19,6 @@ namespace Beutl.Controls.NativeContextMenu;
 internal sealed partial class MacOSContextMenu
 {
     private const string LibObjC = "/usr/lib/libobjc.A.dylib";
-    // NSMenuPresentationStylePalette, of macOS 14 and later.
-    private const nint PalettePresentationStyle = 1;
 
     private static readonly nint s_itemInvoked = Selector("beutlMenuItemInvoked:");
     private static readonly nint s_startTracking = Selector("beutlStartTracking:");
@@ -87,71 +85,40 @@ internal sealed partial class MacOSContextMenu
         {
             if (s_metrics is { } known) return known;
 
-            nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
-            try
-            {
-                double one = MeasureHeight([CreateSample]);
-                double two = MeasureHeight([CreateSample, CreateSample]);
-                double item = two - one;
-                double edges = one - item;
-                NativeMenuMetrics metrics = new(
-                    edges / 2,
-                    item,
-                    MeasureHeight([CreateSample, () => Send(Send(GetClass("NSMenuItem"), Selector("separatorItem")), Selector("retain")), CreateSample]) - two,
-                    MeasureHeight([CreateSampleRow]) - edges);
-                s_metrics = metrics;
-                return metrics;
-            }
-            finally
-            {
-                SendVoid(pool, Selector("drain"));
-            }
-
-            static nint CreateSample() => Send(
-                Send(GetClass("NSMenuItem"), Selector("alloc")),
-                Selector("initWithTitle:action:keyEquivalent:"), AutoreleasedString("A"), 0, AutoreleasedString(string.Empty));
-
-            static nint CreateSampleRow()
-            {
-                nint palette = CreatePalette();
-                nint icon = CreateSample();
-                nint image = InitWithSize(
-                    Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithSize:"), new NativeSize(ContextMenuIcons.RowSize, ContextMenuIcons.RowSize));
-                // As the icons are. AppKit makes a row of pictures higher.
-                SendBool(image, Selector("setTemplate:"), true);
-                SendVoid(icon, Selector("setImage:"), image);
-                SendVoid(image, Selector("release"));
-                SendVoid(palette, Selector("addItem:"), icon);
-                SendVoid(icon, Selector("release"));
-                nint row = CreateSample();
-                SendVoid(row, Selector("setSubmenu:"), palette);
-                SendVoid(palette, Selector("release"));
-                return row;
-            }
+            double one = MeasureHeight("A");
+            double two = MeasureHeight("A", "A");
+            double item = two - one;
+            NativeMenuMetrics metrics = new((one - item) / 2, item, MeasureHeight("A", "-", "A") - two);
+            s_metrics = metrics;
+            return metrics;
         }
     }
 
-    private static double MeasureHeight(ReadOnlySpan<Func<nint>> items)
+    // Of a menu with items of these names. A dash stands for a separator.
+    private static double MeasureHeight(params ReadOnlySpan<string> titles)
     {
+        nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
         nint menu = Send(GetClass("NSMenu"), Selector("new"));
-        foreach (Func<nint> create in items)
+        try
         {
-            nint item = create();
-            SendVoid(menu, Selector("addItem:"), item);
-            SendVoid(item, Selector("release"));
+            foreach (string title in titles)
+            {
+                nint item = title == "-"
+                    ? Send(Send(GetClass("NSMenuItem"), Selector("separatorItem")), Selector("retain"))
+                    : Send(
+                        Send(GetClass("NSMenuItem"), Selector("alloc")),
+                        Selector("initWithTitle:action:keyEquivalent:"), AutoreleasedString(title), 0, AutoreleasedString(string.Empty));
+                SendVoid(menu, Selector("addItem:"), item);
+                SendVoid(item, Selector("release"));
+            }
+
+            return SendSize(menu, Selector("size")).Height;
         }
-
-        double height = SendSize(menu, Selector("size")).Height;
-        SendVoid(menu, Selector("release"));
-        return height;
-    }
-
-    // A menu that AppKit shows as a row of icons, in the menu whose item has it as its sub menu.
-    private static nint CreatePalette()
-    {
-        nint menu = Send(GetClass("NSMenu"), Selector("new"));
-        SendVoid(menu, Selector("setPresentationStyle:"), PalettePresentationStyle);
-        return menu;
+        finally
+        {
+            SendVoid(menu, Selector("release"));
+            SendVoid(pool, Selector("drain"));
+        }
     }
 
     public Size Size
@@ -202,16 +169,16 @@ internal sealed partial class MacOSContextMenu
         }
     }
 
-    private nint CreateMenu(IReadOnlyList<ContextMenuEntry> entries, bool isIconRow = false)
+    private nint CreateMenu(IReadOnlyList<ContextMenuEntry> entries)
     {
-        nint menu = isIconRow ? CreatePalette() : Send(GetClass("NSMenu"), Selector("new"));
+        nint menu = Send(GetClass("NSMenu"), Selector("new"));
         // Every item says itself whether it is enabled, and a target that always responds would enable them all.
         SendBool(menu, Selector("setAutoenablesItems:"), false);
         SendBool(menu, Selector("setAllowsContextMenuPlugIns:"), false);
         bool hasIcons = entries.Any(entry => entry.Icon is not null);
         foreach (ContextMenuEntry entry in entries)
         {
-            nint item = CreateItem(entry, hasIcons, isIconRow ? ContextMenuIcons.RowSize : ContextMenuIcons.Size);
+            nint item = CreateItem(entry, hasIcons);
             SendVoid(menu, Selector("addItem:"), item);
             SendVoid(item, Selector("release"));
         }
@@ -220,7 +187,7 @@ internal sealed partial class MacOSContextMenu
     }
 
     // Returns an owned item. Among items with icons, one without gets a blank one, or its text starts where the icons do.
-    private nint CreateItem(ContextMenuEntry entry, bool hasIcons, double iconSize)
+    private nint CreateItem(ContextMenuEntry entry, bool hasIcons)
     {
         nint item;
         if (entry.Kind == ContextMenuEntryKind.Separator)
@@ -239,13 +206,10 @@ internal sealed partial class MacOSContextMenu
             if (key is not null)
                 SendVoid(item, Selector("setKeyEquivalentModifierMask:"), (nint)ContextMenuLayout.GetModifierMask(entry.Gesture!.KeyModifiers));
 
-            if (entry.Icon is { } icon && ContextMenuIcons.TryRender(icon, iconSize) is { } png)
-                SetImage(item, png, iconSize, ContextMenuIcons.IsTemplate(icon));
+            if (entry.Icon is { } icon && ContextMenuIcons.TryRender(icon) is { } png)
+                SetImage(item, png, ContextMenuIcons.IsTemplate(icon));
             else if (hasIcons)
                 SendVoid(item, Selector("setImage:"), s_blankImage);
-
-            if (entry.ToolTip is { } toolTip)
-                SendVoid(item, Selector("setToolTip:"), AutoreleasedString(toolTip));
 
             if (entry.Kind == ContextMenuEntryKind.Item)
             {
@@ -255,7 +219,7 @@ internal sealed partial class MacOSContextMenu
             }
             else
             {
-                nint subMenu = CreateMenu(entry.Children, entry.Kind == ContextMenuEntryKind.IconRow);
+                nint subMenu = CreateMenu(entry.Children);
                 SendVoid(item, Selector("setSubmenu:"), subMenu);
                 SendVoid(subMenu, Selector("release"));
             }
@@ -276,7 +240,7 @@ internal sealed partial class MacOSContextMenu
         SendVoid(item, Selector("setState:"), entry.IsChecked ? 1 : 0);
     }
 
-    private static unsafe void SetImage(nint item, byte[] png, double size, bool isTemplate)
+    private static unsafe void SetImage(nint item, byte[] png, bool isTemplate)
     {
         nint data;
         fixed (byte* bytes = png)
@@ -287,7 +251,7 @@ internal sealed partial class MacOSContextMenu
         nint image = Send(Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithData:"), data);
         if (image == 0) return;
 
-        SendSize(image, Selector("setSize:"), new NativeSize(size, size));
+        SendSize(image, Selector("setSize:"), new NativeSize(ContextMenuIcons.Size, ContextMenuIcons.Size));
         SendBool(image, Selector("setTemplate:"), isTemplate);
         SendVoid(item, Selector("setImage:"), image);
         SendVoid(image, Selector("release"));

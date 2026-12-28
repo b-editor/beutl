@@ -323,9 +323,6 @@
   <data name="Split" xml:space="preserve">
     <value>Böl</value>
   </data>
-  <data name="Split_AtPointer" xml:space="preserve">
-    <value>Tıklanan konumda böl</value>
-  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>Çoğalt</value>
   </data>

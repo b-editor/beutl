@@ -237,49 +237,34 @@ public class NativeContextMenuEntryTests
         Assert.That(ContextMenuEntry.TryRead(presenter), Is.Null);
     }
 
-    // The native menu has other heights than the unseen Avalonia menu, whose items may already be turned around.
+    // The native menu has other heights than the unseen Avalonia menu, whose groups may already be turned around.
     [AvaloniaTest]
-    public void A_menu_around_a_row_of_icons_is_laid_out_for_the_heights_of_a_native_menu()
+    public void A_menu_with_its_nearest_group_first_is_laid_out_for_the_heights_of_a_native_menu()
     {
-        var icon = new MenuIconRowItem { Text = "Icon", Description = "What it does", IconSource = new FAPathIconSource(), IsEnabled = false };
-        var flyout = new IconRowMenuFlyout
+        var flyout = new NearestFirstMenuFlyout
         {
             Items =
             {
-                new MenuIconRow { Items = { icon } }, new FAMenuFlyoutSeparator(),
-                new FAMenuFlyoutItem { Text = "A1" }, new FAMenuFlyoutItem { Text = "A2" }, new FAMenuFlyoutSeparator(),
-                new FAMenuFlyoutItem { Text = "B1" }
+                new FAMenuFlyoutItem { Text = "A1" }, new FAMenuFlyoutItem { Text = "A2" }, new FAMenuFlyoutItem { Text = "A3", IsVisible = false },
+                new FAMenuFlyoutSeparator(), new FAMenuFlyoutItem { Text = "B1" }
             }
         };
-        var metrics = new NativeMenuMetrics(Edge: 5, Item: 24, Separator: 11, IconRow: 31);
+        // 93 in all.
+        var metrics = new NativeMenuMetrics(Edge: 5, Item: 24, Separator: 11);
 
         WithOpenFlyout(flyout, entries =>
         {
-            IconRowEntries around = IconRowEntries.TryRead(entries!)!;
-            (IReadOnlyList<ContextMenuEntry> below, double noneAbove) = around.Arrange(new PointerRoom(0, 135), metrics);
-            (IReadOnlyList<ContextMenuEntry> above, double allAbove) = IconRowEntries.TryRead(below)!.Arrange(new PointerRoom(135, 134), metrics);
-            (IReadOnlyList<ContextMenuEntry> both, double someAbove) = IconRowEntries.TryRead(above)!.Arrange(new PointerRoom(100, 100), metrics);
+            (string[] Texts, double Above) Arrange(double above, double below)
+            {
+                (IReadOnlyList<ContextMenuEntry> arranged, double extent) = NearestFirstEntries.Arrange(
+                    entries!, flyout.VisibleGroups, new PointerRoom(above, below), metrics);
+                return ([.. arranged.Select(entry => entry.Kind == ContextMenuEntryKind.Separator ? "-" : entry.Title)], extent);
+            }
 
             using var assertions = Assert.EnterMultipleScope();
-            Assert.That(Texts(below), Is.EqualTo(new[] { "row", "-", "A1", "A2", "-", "B1" }));
-            Assert.That(noneAbove, Is.Zero);
-            Assert.That(Texts(above), Is.EqualTo(new[] { "B1", "-", "A1", "A2", "-", "row" }));
-            Assert.That(allAbove, Is.EqualTo(135));
-            Assert.That(Texts(both), Is.EqualTo(new[] { "A1", "A2", "-", "row", "-", "B1" }));
-            Assert.That(someAbove, Is.EqualTo(95));
-
-            ContextMenuEntry entry = around.Row.Children.Single();
-            Assert.That(entry.Title, Is.EqualTo("Icon"));
-            Assert.That(entry.ToolTip, Is.EqualTo("What it does"));
-            Assert.That(entry.Icon, Is.SameAs(icon.IconSource));
-            Assert.That(entry.IsEnabled, Is.False);
-        });
-
-        static IEnumerable<string?> Texts(IEnumerable<ContextMenuEntry> entries) => entries.Select(entry => entry.Kind switch
-        {
-            ContextMenuEntryKind.IconRow => "row",
-            ContextMenuEntryKind.Separator => "-",
-            _ => entry.Title
+            Assert.That(Arrange(0, 93), Is.EqualTo((new[] { "A1", "A2", "-", "B1" }, 0)));
+            Assert.That(Arrange(93, 92), Is.EqualTo((new[] { "B1", "-", "A1", "A2" }, 93)));
+            Assert.That(Arrange(60, 40), Is.EqualTo((new[] { "A1", "A2", "-", "B1" }, 58.5)));
         });
     }
 

@@ -13,8 +13,6 @@ internal static class ContextMenuIcons
     // The size in the menu. The types of icons size their glyphs in their own ways, by a font size or by their box, so
     // an icon is laid out in a box of its usual size and the whole box is scaled to this.
     public const double Size = 14;
-    // In a row of icons, where no text beside it sets the measure.
-    public const double RowSize = 18;
     private const double LayoutSize = 16;
     private const int Scale = 2;
 
@@ -26,7 +24,7 @@ internal static class ContextMenuIcons
     public static bool IsTemplate(FAIconSource source) => source is not (FABitmapIconSource or FAImageIconSource);
 
     // A PNG of the icon. Null for a source that has no icon element.
-    public static byte[]? TryRender(FAIconSource source, double size = Size)
+    public static byte[]? TryRender(FAIconSource source)
     {
         if (CreateIcon(null, source) is not { } icon) return null;
 
@@ -37,7 +35,7 @@ internal static class ContextMenuIcons
         icon.Measure(new Size(LayoutSize, LayoutSize));
         icon.Arrange(new Rect(0, 0, LayoutSize, LayoutSize));
 
-        int pixels = (int)size * Scale;
+        int pixels = (int)Size * Scale;
         double dpi = 96 * pixels / LayoutSize;
         using var bitmap = new RenderTargetBitmap(new PixelSize(pixels, pixels), new Vector(dpi, dpi));
         bitmap.Render(icon);

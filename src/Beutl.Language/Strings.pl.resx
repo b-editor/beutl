@@ -323,9 +323,6 @@
   <data name="Split" xml:space="preserve">
     <value>Podziel</value>
   </data>
-  <data name="Split_AtPointer" xml:space="preserve">
-    <value>Podziel w miejscu kliknięcia</value>
-  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>Duplikuj</value>
   </data>

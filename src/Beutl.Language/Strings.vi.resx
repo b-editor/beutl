@@ -323,9 +323,6 @@
   <data name="Split" xml:space="preserve">
     <value>Tách</value>
   </data>
-  <data name="Split_AtPointer" xml:space="preserve">
-    <value>Tách tại vị trí đã nhấp</value>
-  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>Nhân bản</value>
   </data>

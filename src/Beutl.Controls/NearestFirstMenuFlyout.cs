@@ -6,16 +6,18 @@ using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Controls;
 
-// A context menu whose row of icons is always beside the pointer, at the lower end of a menu that opens above it and at the
-// upper end of one that opens below. In the markup the row comes first, then the groups of items between separators, with
-// what is wanted most often first. With too little room on either side, the groups are shared out between both.
+// A context menu whose first group is always the nearest to the pointer. In the markup the groups come between separators,
+// with what is wanted most often first. They are in that order in a menu that opens below the pointer, and in the opposite
+// order in one that opens above it. With too little room on either side, they are shared out between both.
 // What is not visible is left out of the menu, and so is a group without anything visible.
-public class IconRowMenuFlyout : FAMenuFlyout
+public class NearestFirstMenuFlyout : FAMenuFlyout
 {
-    private MenuIconRow? _row;
-    private List<Control[]> _groups = [];
+    private List<Control[]>? _groups;
     private bool _isAtPointer;
     private bool _usesOverlay;
+
+    // What the menu holds since it opened last, with the nearest group first.
+    internal IReadOnlyList<IReadOnlyList<Control>> VisibleGroups { get; private set; } = [];
 
     protected override bool ShowAtCore(Control placementTarget, bool showAtPointer = false)
     {
@@ -25,7 +27,7 @@ public class IconRowMenuFlyout : FAMenuFlyout
 
     protected override void OnOpening(CancelEventArgs args)
     {
-        ReadItems();
+        _groups ??= ReadGroups();
         base.OnOpening(args);
         if (!args.Cancel) Place();
     }
@@ -44,58 +46,52 @@ public class IconRowMenuFlyout : FAMenuFlyout
     }
 
     // Takes over what the markup put in, before the first opening changes it.
-    private void ReadItems()
+    private List<Control[]> ReadGroups()
     {
-        if (_row is not null) return;
-
+        var groups = new List<Control[]>();
         var group = new List<Control>();
-        foreach (object? item in Items)
+        foreach (Control item in Items.OfType<Control>().Append(new FAMenuFlyoutSeparator()))
         {
-            if (item is FAMenuFlyoutSeparator)
+            if (item is not FAMenuFlyoutSeparator)
             {
-                if (group.Count > 0) _groups.Add([.. group]);
+                group.Add(item);
+            }
+            else if (group.Count > 0)
+            {
+                groups.Add([.. group]);
                 group.Clear();
-            }
-            else if (item is MenuIconRow row)
-            {
-                _row = row;
-            }
-            else if (item is Control control)
-            {
-                group.Add(control);
             }
         }
 
-        if (group.Count > 0) _groups.Add([.. group]);
-        if (_row is null) throw new InvalidOperationException("The menu has no row of icons.");
+        return groups;
     }
 
     private void Place()
     {
-        Control[][] groups = [.. _groups.Select(group => group.Where(item => item.IsVisible).ToArray()).Where(group => group.Length > 0)];
-        Show(groups, 0);
+        VisibleGroups = [.. _groups!.Select(group => group.Where(item => item.IsVisible).ToArray()).Where(group => group.Length > 0)];
+        Show(0);
         VerticalOffset = 0;
         if (!_isAtPointer || Target is null || PointerRoom.Find(Target, _usesOverlay) is not { } room) return;
 
-        IconRowMenuLayout layout = Measure(groups);
+        NearestFirstMenuLayout layout = Measure();
         int groupsAbove = layout.CountGroupsAbove(room);
         if (groupsAbove > 0)
         {
-            Show(groups, groupsAbove);
+            Show(groupsAbove);
             VerticalOffset = -layout.GetExtent(groupsAbove).Above;
         }
     }
 
-    private void Show(Control[][] groups, int groupsAbove)
+    private void Show(int groupsAbove)
     {
-        List<object> items = IconRowMenuLayout.Arrange<object>(_row!, groups, groupsAbove, () => new FAMenuFlyoutSeparator());
+        List<Control> items = NearestFirstMenuLayout.Arrange(VisibleGroups, groupsAbove, () => new FAMenuFlyoutSeparator());
         Items.Clear();
-        foreach (object item in items)
+        foreach (Control item in items)
             Items.Add(item);
     }
 
     // Measured before the popup opens, so that it does not move once it is seen.
-    private IconRowMenuLayout Measure(Control[][] groups)
+    private NearestFirstMenuLayout Measure()
     {
         var presenter = (FAMenuFlyoutPresenter)Popup.Child!;
         presenter.InvalidateMeasure();
@@ -106,10 +102,9 @@ public class IconRowMenuFlyout : FAMenuFlyout
         foreach (Control item in items)
             item.Measure(Size.Infinity);
 
-        return new IconRowMenuLayout(
+        return new NearestFirstMenuLayout(
             presenter.BorderThickness.Top + presenter.Padding.Top,
-            _row!.DesiredSize.Height,
             items.OfType<FAMenuFlyoutSeparator>().FirstOrDefault()?.DesiredSize.Height ?? 0,
-            [.. groups.Select(group => group.Sum(item => item.DesiredSize.Height))]);
+            [.. VisibleGroups.Select(group => group.Sum(item => item.DesiredSize.Height))]);
     }
 }

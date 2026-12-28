@@ -480,9 +480,6 @@
   <data name="Split" xml:space="preserve">
     <value>分割</value>
   </data>
-  <data name="Split_AtPointer" xml:space="preserve">
-    <value>分割（クリックした位置）</value>
-  </data>
   <data name="Duplicate" xml:space="preserve">
     <value>複製</value>
   </data>

@@ -9,7 +9,6 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Audio;
-using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -56,15 +55,12 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            IconRow, null,
-            Strings.SplitByCurrentFrame, Strings.AddMarker, null,
+            Strings.Split, Strings.SplitByCurrentFrame, null,
+            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
+            Strings.AddMarker, null,
             Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.TrackMatte, Strings.Follow, null,
             Strings.RenameMenu, Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
-        }));
-        Assert.That(Icons(menu).Select(item => (item.Text, item.IsEffectivelyEnabled)), Is.EqualTo(new[]
-        {
-            (Strings.Split, true), (Strings.Duplicate, true), (Strings.Copy, true), (Strings.Cut, true), (Strings.Delete, true),
         }));
         Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => (item.Text, item.IsChecked)),
             Is.EqualTo(new[] { (Strings.Element_Enabled, true), (Strings.Lock, false) }));
@@ -94,7 +90,8 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            IconRow, null,
+            Strings.Split, null,
+            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
             Strings.Group_Make, Strings.Element_Link, Strings.AlignTime, Strings.TrackMatte, Strings.Follow, null,
             Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
@@ -118,7 +115,7 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
-    public async Task Element_menu_of_a_locked_element_offers_little_and_keeps_its_icons()
+    public async Task Element_menu_of_a_locked_element_offers_what_does_not_change_it()
     {
         using TimelineTestHost host = await CreateClipHostAsync(DescribeSound());
         Element element = host.Scene.Children.Single();
@@ -129,13 +126,9 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            IconRow, null,
+            Strings.Copy, null,
             Strings.Lock, Strings.Element_Thumbnails, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
-        }));
-        Assert.That(Icons(menu).Select(item => (item.Text, item.IsEffectivelyEnabled)), Is.EqualTo(new[]
-        {
-            (Strings.Split, false), (Strings.Duplicate, false), (Strings.Copy, true), (Strings.Cut, false), (Strings.Delete, false),
         }));
         Assert.That(((FAToggleMenuFlyoutItem)FindItem(menu, Strings.Lock)).IsChecked, Is.True);
         menu.Hide();
@@ -147,7 +140,7 @@ public sealed class TimelineContextMenuTests
         host.Scene.Groups.Add([.. host.Scene.Children.Select(child => child.Id.Value)]);
         host.Model.SelectElement(host.Model.GetViewModelFor(element)!);
         HeadlessTestHelpers.Render(3);
-        Assert.That(ItemTexts(OpenMenu(host, 0)), Does.Not.Contain(Strings.Group_Make));
+        Assert.That(ItemTexts(OpenMenu(host, 0)), Does.Not.Contain(Strings.Group_Make).And.Not.Contain(Strings.Duplicate));
     }
 
     [AvaloniaTest]
@@ -403,18 +396,16 @@ public sealed class TimelineContextMenuTests
         var border = host.View.GetVisualDescendants().OfType<ElementView>()
             .Single(view => ReferenceEquals(view.DataContext, lockedViewModel)).FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border);
-        FAMenuFlyoutItem duplicate = FindItem(menu, Strings.Duplicate);
         Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
-        Assert.That(duplicate.IsEffectivelyEnabled, Is.False);
+        Assert.That(ItemTexts(menu), Does.Not.Contain(Strings.Duplicate));
         menu.Hide();
 
         host.Scene.Groups.Add([locked.Id.Value, editable.Id.Value]);
         HeadlessTestHelpers.Render(3);
         OpenMenu(border);
         Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
-        Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
 
-        HeadlessTestHelpers.Click(duplicate, move: true);
+        HeadlessTestHelpers.Click(FindItem(menu, Strings.Duplicate), move: true);
         Assert.That(host.Scene.Children, Has.Count.EqualTo(4));
     }
 
@@ -500,19 +491,14 @@ public sealed class TimelineContextMenuTests
             : host.Scene.FromWindowTime(host.Scene.Duration.Value) - SceneTimeRangeService.GetFrameDuration(host.Scene);
     }
 
-    private const string IconRow = "(icons)";
-
-    private static IEnumerable<MenuIconRowItem> Icons(FAMenuFlyout menu) => menu.Items.OfType<MenuIconRow>().SelectMany(row => row.Items);
-
     private static FAMenuFlyoutItem FindItem(FAMenuFlyout menu, string text)
-        => menu.Items.OfType<FAMenuFlyoutItem>().Concat(Icons(menu)).Single(item => item.Text == text);
+        => menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
 
     private static IEnumerable<string?> ItemTexts(FAMenuFlyout menu) => menu.Items.Cast<object>().Select(item => item switch
     {
         FAMenuFlyoutItem command => command.Text,
         FAMenuFlyoutSubItem submenu => submenu.Text,
         FAMenuFlyoutSeparator => null,
-        MenuIconRow => IconRow,
         _ => throw new InvalidOperationException($"Unexpected menu item type: {item.GetType().Name}"),
     });
 

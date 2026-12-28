@@ -17,8 +17,7 @@ internal enum ContextMenuEntryKind
 {
     Item,
     SubMenu,
-    Separator,
-    IconRow
+    Separator
 }
 
 // One menu item as a native menu sees it. Its values are read from the item on demand, so that a binding
@@ -77,9 +76,6 @@ internal sealed class ContextMenuEntry
         FACommandBarToggleButton button => button.IconSource,
         _ => null
     };
-
-    // Only an icon without its name beside it needs one.
-    public string? ToolTip => Source is MenuIconRowItem ? Avalonia.Controls.ToolTip.GetTip(Source) as string : null;
 
     public static ContextMenuEntry CreateSeparator() => new(new Separator(), ContextMenuEntryKind.Separator, []);
 
@@ -175,10 +171,6 @@ internal sealed class ContextMenuEntry
 
             case FAMenuFlyoutSubItem subItem:
                 return TryReadSubMenu(subItem);
-
-            case MenuIconRow row:
-                return new ContextMenuEntry(row, ContextMenuEntryKind.IconRow,
-                    [.. row.Items.Select(item => new ContextMenuEntry(item, ContextMenuEntryKind.Item, []))]);
 
             case FAMenuFlyoutItem:
                 return new ContextMenuEntry(control, ContextMenuEntryKind.Item, []);

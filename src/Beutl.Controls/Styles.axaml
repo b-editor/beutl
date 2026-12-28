@@ -28,7 +28,6 @@
 
                 <ResourceInclude Source="/Styling/ProgressRing.axaml" />
                 <ResourceInclude Source="/Styling/ContextMenu.axaml" />
-                <ResourceInclude Source="/Styling/MenuIconRow.axaml" />
                 <ResourceInclude Source="/Styling/Separator.axaml" />
                 <ResourceInclude Source="/Styling/SegmentedControl.axaml" />
                 <ResourceInclude Source="/Styling/LiteNav.axaml" />

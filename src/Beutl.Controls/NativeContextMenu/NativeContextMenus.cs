@@ -154,13 +154,14 @@ internal static class NativeContextMenus
             // Read before the native menu exists, so that a failure here leaves nothing behind.
             PixelPoint? pointer = popup.Placement == PlacementMode.Pointer ? PointerRoom.GetLastPointerPosition(topLevel) : null;
             var offset = new Point(popup.HorizontalOffset, popup.VerticalOffset);
-            if (pointer is not null && IconRowEntries.TryRead(entries) is { } around)
+            if (pointer is not null && owner is NearestFirstMenuFlyout flyout)
             {
                 // The Avalonia menu's offset puts that menu around the pointer, and this one has other heights.
                 offset = offset.WithY(0);
                 if (PointerRoom.Find(target, false) is { } room)
                 {
-                    (entries, double above) = around.Arrange(room.Deflate(MacOSContextMenu.ScreenMargin), MacOSContextMenu.Metrics);
+                    (entries, double above) = NearestFirstEntries.Arrange(
+                        entries, flyout.VisibleGroups, room.Deflate(MacOSContextMenu.ScreenMargin), MacOSContextMenu.Metrics);
                     if (above > 0) offset = offset.WithY(MacOSContextMenu.TopOffset - above);
                 }
             }
