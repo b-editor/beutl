@@ -225,7 +225,7 @@ public sealed class CSharpScriptCanvas : IDisposable
     public void SetFont(string family, float size, FontWeight weight = FontWeight.Regular, FontStyle style = FontStyle.Normal)
     {
         if (!float.IsFinite(size) || size <= 0) return;
-        _style.Font = string.IsNullOrWhiteSpace(family) ? FontFamily.Default : new FontFamily(family);
+        _style.Font = string.IsNullOrWhiteSpace(family) ? null : new FontFamily(family);
         _style.FontSize = size;
         _style.FontWeight = weight;
         _style.FontStyle = style;
@@ -326,7 +326,7 @@ public sealed class CSharpScriptCanvas : IDisposable
         => new(_fonts ?? throw new InvalidOperationException("Script text requires CompositionContext.Fonts."))
         {
             Text = text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Replace('\f', ' '),
-            Font = _style.Font ?? FontFamily.Default,
+            Font = _style.Font ?? _fonts.DefaultTypeface.FontFamily,
             Size = _style.FontSize,
             Weight = _style.FontWeight,
             Style = _style.FontStyle,

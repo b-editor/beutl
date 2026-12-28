@@ -40,6 +40,16 @@ public sealed class ComputerExportPackageTests
         return file;
     }
 
+    // One that has a PostScript name.
+    internal static FontFamily WriteFont(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using Stream input = typeof(ComputerExportPackageTests).Assembly.GetManifestResourceStream("FontWithAxes.ttf")!;
+        using Stream output = File.Create(Path.Combine(folder, "axes.ttf"));
+        input.CopyTo(output);
+        return new FontFamily("Beutl Test Axes");
+    }
+
     private static async Task<ComputerExportPackage> CreateAsync(FontManager fonts, params EngineObject[] objects)
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("package", 96, 54, duration: MediaTime.FromSeconds(1));
@@ -144,18 +154,18 @@ public sealed class ComputerExportPackageTests
     [AvaloniaTest]
     public async Task A_font_comes_when_only_a_tag_names_it()
     {
-        ProjectFontChangeTests.WriteFont(Path.Combine(_folder, "resources", "fonts"));
+        string family = WriteFont(Path.Combine(_folder, "resources", "fonts")).Name;
         FontManager fonts = TestShell.FontManager.Fork();
         fonts.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(_folder, "project.bep")) });
 
-        ComputerExportPackage with = await CreateAsync(fonts, new TextBlock { Text = { Value = $"<font='{ProjectFontChangeTests.Family.Name}'>II</font>" } });
+        ComputerExportPackage with = await CreateAsync(fonts, new TextBlock { Text = { Value = $"<font='{family}'>II</font>" } });
         ComputerExportPackage without = await CreateAsync(fonts, new TextBlock { Text = { Value = "II" } });
 
         Assert.That(with.Files.Select(file => file.Path), Has.Some.Matches("^resources/fonts/[0-9]+\\.ttf$"));
         Assert.That(with.Files.Select(file => file.Source), Has.Some.StartsWith(_folder));
         Assert.That(without.Files.Select(file => file.Source), Has.None.StartsWith(_folder));
-        Assert.That(with.Fonts.Faces.Select(face => face.Family), Has.Some.EqualTo(ProjectFontChangeTests.Family.Name));
-        Assert.That(without.Fonts.Faces.Select(face => face.Family), Has.None.EqualTo(ProjectFontChangeTests.Family.Name));
+        Assert.That(with.Fonts.Faces.Select(face => face.Family), Has.Some.EqualTo(family));
+        Assert.That(without.Fonts.Faces.Select(face => face.Family), Has.None.EqualTo(family));
         Assert.That(with.Fonts.Default, Is.EqualTo(FontFamily.Default.Name));
         Assert.That(with.Fonts.Fallback, Is.EqualTo(fonts.GetFallbackFamilies().Families.Select(family => family.Name)));
     }
