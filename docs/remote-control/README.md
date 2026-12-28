@@ -769,7 +769,8 @@ A linked computer has the host export a scene for it. It sends the project and e
   that would do.
 - **The job:** a `RemoteComputerExportJob` names the project file, the scene, the other files with their contents and what is
   written. The client sends it as contents too. In the project, `beutl-media:export/` and a path stand for a file of the job.
-  The project tells nothing about where the files are on the client.
+  The project tells nothing about where the files are on the client. The fonts that are installed on the client are in
+  `resources/fonts/installed/`, apart from those of the project, as the fonts that Beutl brings along go before them.
 - **Starting:** the client chooses the ID of the export. `-32021` names contents that the host does not have. The same request
   again changes nothing, so the client can repeat it when the answer was lost. After an export has failed or was stopped, or
   with another job, it starts a new one.

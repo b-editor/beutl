@@ -65,8 +65,8 @@ public sealed class ComputerExportHostTests
         RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
 
         Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
-        Assert.That(Directory.EnumerateDirectories(studio.ExportsDirectory, "files", SearchOption.AllDirectories), Is.Empty,
-            "the media takes no more room once the export has ended");
+        // The media takes no more room once the export has ended.
+        await UntilAsync(() => !Directory.EnumerateDirectories(studio.ExportsDirectory, "files", SearchOption.AllDirectories).Any());
         byte[] there = await ReceiveAsync(connection, export);
         Assert.That(there.AsSpan().SequenceEqual(here), Is.True);
         Assert.That(package.Files.Select(file => file.Source), Does.Contain(picture).And.Not.Contain(unused), "only what the range shows is sent");

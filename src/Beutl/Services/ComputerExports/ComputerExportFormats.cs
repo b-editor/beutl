@@ -28,8 +28,8 @@ internal static class ComputerExportFormats
         Rational rate = video.FrameRate.Value;
         VideoDynamicRange? range = video.GetDynamicRange();
         string? codec = EncoderFacts.DescribeVideoCodec(controller);
-        // As the encoder of the Mac does, whatever its settings say: H.264 has no HDR.
-        if (codec == "H.264" && range is VideoDynamicRange.Hdr10 or VideoDynamicRange.Hlg) codec = "HEVC";
+        // As the encoder of the Mac does, whatever its settings say: H.264 has no HDR. FFmpeg does what it is told.
+        if (codec == "H.264" && range is VideoDynamicRange.Hdr10 or VideoDynamicRange.Hlg && video is not FFmpegVideoEncoderSettings) codec = "HEVC";
         return new RemoteComputerExportFormat(
             Path.GetExtension(controller.OutputFile).ToLowerInvariant(),
             TypeFormat.ToString(encoder.GetType()),

@@ -53,6 +53,7 @@ internal sealed class HostedExport : IRunningOutput
     private RemoteComputerExport _state;
     private IDisposable? _offered;
     private long _toldAt;
+    private bool _tellsLater;
 
     // offer lets a computer get files until the result is disposed.
     public HostedExport(
@@ -355,7 +356,27 @@ internal sealed class HostedExport : IRunningOutput
         {
             if (EndedAt is not null) return;
             _state = state;
-            if (!isNews && Stopwatch.GetElapsedTime(_toldAt) < s_tellInterval) return;
+            if (!isNews && s_tellInterval - Stopwatch.GetElapsedTime(_toldAt) is { Ticks: > 0 } rest)
+            {
+                // The last figure before a pause is told as well.
+                if (!_tellsLater) _ = TellLaterAsync(rest);
+                _tellsLater = true;
+                return;
+            }
+
+            _toldAt = Stopwatch.GetTimestamp();
+        }
+
+        Changed?.Invoke(this);
+    }
+
+    private async Task TellLaterAsync(TimeSpan delay)
+    {
+        await Task.Delay(delay).ConfigureAwait(false);
+        lock (_gate)
+        {
+            _tellsLater = false;
+            if (EndedAt is not null) return;
             _toldAt = Stopwatch.GetTimestamp();
         }
 
@@ -442,6 +463,8 @@ internal sealed class HostedExport : IRunningOutput
     {
         try
         {
+            // First, so that the next start does not offer what is left of it.
+            if (Directory.Exists(_folder)) File.Delete(Path.Combine(_folder, RecordFile));
             Delete(_folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

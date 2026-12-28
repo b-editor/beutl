@@ -46,6 +46,8 @@ internal sealed class ComputerExportPackage
     private readonly HashSet<string> _types = new(StringComparer.Ordinal);
     private readonly HashSet<string> _fontNames = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, IReadOnlyList<string>> _fontFiles = null!;
+    // The folder of those that belong to the project. The others are installed.
+    private string? _projectFonts;
     private SearchValues<string> _fontFamilies = null!;
 
     private ComputerExportPackage(Guid scene) => Scene = scene;
@@ -83,6 +85,7 @@ internal sealed class ComputerExportPackage
         {
             Unreadable = [.. reading.Incidents.Select(incident => incident.ObjectId).OfType<Guid>().Distinct()],
             _fontFiles = fontFiles,
+            _projectFonts = fonts.ProjectFontsDirectory,
             _fontFamilies = SearchValues.Create([.. fontFiles.Keys.Where(name => name.Length > 0)], StringComparison.Ordinal),
         };
         package.AddSources(ExportSourceValidator.EnumerateFileSources(
@@ -195,11 +198,10 @@ internal sealed class ComputerExportPackage
                     .Any(part => part.StartsWith('.') || part == "node_modules"))
                 .Take(ManyPageFiles + 1),
         ];
-        IEnumerable<string> found = files.Length <= ManyPageFiles && files.Sum(file => file.Length) <= LargePageFolder
-            ? files.Select(file => file.FullName)
-            : FindNamedFiles(page, folder.FullName);
         // A link to somewhere else leads the page nowhere.
-        return found.Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file));
+        return files.Length <= ManyPageFiles && files.Sum(file => file.Length) <= LargePageFolder
+            ? files.Select(file => file.FullName).Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file))
+            : FindNamedFiles(page, folder.FullName);
     }
 
     // The files of the folder that the page names, or a text that it names does.
@@ -214,7 +216,7 @@ internal sealed class ComputerExportPackage
                 foreach (string start in (ReadOnlySpan<string>)[folder, Path.GetDirectoryName(text)!])
                 {
                     string file = Path.GetFullPath(Path.Combine(start, name.TrimStart('/', '\\')));
-                    if (RemoteFilePaths.IsOutside(folder, file) || !File.Exists(file) || !found.Add(file)) continue;
+                    if (!File.Exists(file) || !FilePathComparison.IsSameOrDescendant(folder, file) || !found.Add(file)) continue;
                     if (s_pageTexts.Contains(Path.GetExtension(file).ToLowerInvariant())) texts.Enqueue(file);
                 }
             }
@@ -266,7 +268,7 @@ internal sealed class ComputerExportPackage
         json.Remove("sharedMediaFolders");
         Rewrite(json, folders);
         foreach (string file in _fontNames.SelectMany(name => _fontFiles[name]).Distinct(StringComparer.Ordinal))
-            Add("resources/fonts", file);
+            Add(_projectFonts is { } own && FilePathComparison.IsSameOrDescendant(own, file) ? "resources/fonts" : "resources/fonts/installed", file);
 
         MinAppVersion = FileFormat.Max(minAppVersion, FileFormat.Floor);
         json[FileFormat.AppVersionKey] = BeutlApplication.Version;

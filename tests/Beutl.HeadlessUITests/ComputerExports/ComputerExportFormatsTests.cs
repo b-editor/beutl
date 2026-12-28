@@ -157,6 +157,19 @@ public sealed class ComputerExportFormatsTests
         Assert.That((format.Video!.Codec, format.Video.DynamicRange), Is.EqualTo(("HEVC", "Hlg")));
     }
 
+    // FFmpeg writes what it is told.
+    [Test]
+    public void HDR_with_the_H264_of_FFmpeg_stays_as_it_is()
+    {
+        RemoteComputerExportFormat format = Describe(s_ffmpeg, "video.mp4", controller =>
+        {
+            controller.VideoSettings.SetDynamicRange(VideoDynamicRange.Hlg);
+            ((FFmpegVideoEncoderSettings)controller.VideoSettings).Codec.Value = new CodecRecord("libx264", "H.264");
+        }, out _);
+
+        Assert.That((format.Video!.Codec, format.Video.DynamicRange), Is.EqualTo(("H.264", "Hlg")));
+    }
+
     // The encoder of Windows has no HDR.
     [Test]
     public void FFmpeg_takes_what_the_system_cannot_write([Values] bool hasFFmpeg)

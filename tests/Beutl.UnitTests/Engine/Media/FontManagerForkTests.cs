@@ -42,22 +42,23 @@ public class FontManagerForkTests
         });
     }
 
-    // An export for another computer brings the fonts that are installed there, where Beutl's own face goes before an installed
-    // one of the family too.
+    // Beutl's own face goes before one that is installed, wherever that is, and the project's own font before both.
     [Test]
-    public void TheFontsOfAnExportLeaveBeutlsOwnFacesInPlace()
+    public void TheFontsOfAnExportGoBeforeBeutlsOnlyWhenTheyAreOfTheProject()
     {
         FontManager host = CreateManager();
         string own = TestFontFiles.WriteVariable(Path.Combine(_root, "own.ttf"), 0x00010000);
         host.RegisterFont(new Typeface(s_family), () => File.OpenRead(own));
-        FontManager project = host.Fork(), export = host.Fork();
+        FontManager project = host.Fork(), export = host.Fork(), installed = host.Fork();
 
         project.LoadProjectFonts(CreateProject("project", 0x00020000));
         export.LoadExportFonts(CreateProject("export", 0x00020000));
+        installed.LoadExportFonts(CreateProject("installed", 0x00020000, "installed"));
 
         Assert.That(FontRevision(project), Is.EqualTo(0x00020000));
-        Assert.That(FontRevision(export), Is.EqualTo(0x00010000));
-        Assert.That(TestFontFiles.Revision(export.ResolveSkia(new Typeface(s_family, weight: FontWeight.Black))), Is.EqualTo(0x00020000),
+        Assert.That(FontRevision(export), Is.EqualTo(0x00020000));
+        Assert.That(FontRevision(installed), Is.EqualTo(0x00010000));
+        Assert.That(TestFontFiles.Revision(installed.ResolveSkia(new Typeface(s_family, weight: FontWeight.Black))), Is.EqualTo(0x00020000),
             "a weight that Beutl does not bring");
     }
 
@@ -275,10 +276,10 @@ public class FontManagerForkTests
 
     private static uint FontRevision(FontManager fonts) => TestFontFiles.VariableRevision(fonts);
 
-    private Project CreateProject(string name, uint fontRevision)
+    private Project CreateProject(string name, uint fontRevision, string folder = "")
     {
         string directory = Path.Combine(_root, name);
-        TestFontFiles.WriteVariable(Path.Combine(directory, "resources", "fonts", "font.ttf"), fontRevision);
+        TestFontFiles.WriteVariable(Path.Combine(directory, "resources", "fonts", folder, "font.ttf"), fontRevision);
         return new Project { Uri = new Uri(Path.Combine(directory, "project.bep")) };
     }
 
