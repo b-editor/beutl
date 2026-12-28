@@ -1400,6 +1400,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Kanjileri 2004 tarihli Japon standardındaki gibi gösterir.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Satır kaydırma</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>En fazla satır</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Yalnızca metindeki satır sonlarında yeni satıra geçer.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Kaydır</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Kutunun kenarında da yeni satıra geçer. Harflerin boyutu değişmez.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Kutuya sığdır</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Metni kaydırır ve tamamı kutuya sığana kadar harfleri küçültür.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Satır sayısına sığdır</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Metni kaydırır ve en fazla satır sayısını aşmayana kadar harfleri küçültür.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Yazı tipi ailesi</value>
   </data>

@@ -24,6 +24,7 @@ using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using AColor = Avalonia.Media.Color;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.Editor.Components.PropertyEditors.Services;
 
@@ -63,6 +64,10 @@ internal static class BuiltInPropertyEditors
             IsStandard = true,
             Owner = registry.Owner,
         });
+
+        // They come before the editors of any number, which take what these leave.
+        TextBoxNumber<float>(registry, text => [text.BoxWidth, text.BoxHeight]);
+        TextBoxNumber<int>(registry, text => [text.MaxLines]);
 
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
@@ -110,6 +115,7 @@ internal static class BuiltInPropertyEditors
             IsStandard = true,
             Owner = registry.Owner,
         });
+        Add<TextWrapping>(registry, p => new TextWrappingEditorViewModel(p), () => new TextWrappingEditor());
         Add<ICoreList<FontVariation>>(registry, p => new FontAxesEditorViewModel(p), () => new FontAxesEditor());
         Add<FontFeatures>(registry, p => new FontFeaturesEditorViewModel(p), () => new FontFeaturesEditor());
         registry.RegisterValue<FileInfo, FileInfo?>(p => new StorageFileEditorViewModel(p), () => new StorageFileEditor());
@@ -279,6 +285,26 @@ internal static class BuiltInPropertyEditors
                 : new NumberEditor<T>(),
             Connect = Connect,
             IsStandard = true,
+            Owner = registry.Owner,
+        });
+    }
+
+    private static void TextBoxNumber<T>(PropertyEditorRegistry registry, Func<TextBlock, IProperty<T>[]> getNumbers)
+        where T : struct, INumber<T>
+    {
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(T),
+            CreateContext = properties => properties[0] is IPropertyAdapter<T> property
+                && property.GetEngineProperty() is { } number
+                && number.GetOwnerObject() is TextBlock text
+                && getNumbers(text).Contains(number)
+                    ? new TextBoxNumberEditorViewModel<T>(property)
+                    : null,
+            CreateControl = (_, _) => CreateNumberField<T>(),
+            Connect = Connect,
+            IsStandard = true,
+            ShowsOn = surface => surface == PropertyEditorSurface.Field,
             Owner = registry.Owner,
         });
     }

@@ -1,6 +1,7 @@
 ﻿using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics;
+using Beutl.Media;
 
 namespace Beutl.Editor.Services.Captions;
 
@@ -34,6 +35,11 @@ public sealed record CaptionElementContext
     public Point DefaultPosition { get; }
 
     public MediaTime MinimumLength { get; }
+
+    /// <summary>
+    /// Gets the size of the frame that the captions are shown in, or null when it is not known.
+    /// </summary>
+    public PixelSize? FrameSize { get; init; }
 
     public ElementDescription CreateDescription(
         CaptionCue cue,

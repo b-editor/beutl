@@ -1400,6 +1400,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Отображает кандзи, как в японском стандарте 2004 года.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Перенос строк</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Макс. строк</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Начинает новую строку только там, где в тексте стоит разрыв строки.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Переносить</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Начинает новую строку и у края рамки. Размер букв не меняется.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Уменьшить до рамки</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Переносит текст и уменьшает буквы, пока он весь не поместится в рамку.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Уменьшить до числа строк</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Переносит текст и уменьшает буквы, пока строк не станет не больше максимального числа.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Семейство шрифта</value>
   </data>

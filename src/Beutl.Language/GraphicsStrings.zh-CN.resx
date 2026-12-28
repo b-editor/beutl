@@ -1400,6 +1400,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>按 2004 年日本标准的字形显示汉字。</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>自动换行</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>最大行数</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>仅在文本中的换行处另起一行。</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>换行</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>到达文本框边缘时也会换行，文字大小不变。</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>缩小以适应文本框</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>自动换行，并缩小文字，直到全部内容位于文本框内。</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>缩小以适应行数</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>自动换行，并缩小文字，直到不超过最大行数。</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>字体族</value>
   </data>

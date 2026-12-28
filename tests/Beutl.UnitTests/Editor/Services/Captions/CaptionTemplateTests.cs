@@ -45,6 +45,25 @@ public class CaptionTemplateTests
             Assert.That(text.FontFamily.Value?.Name, Is.EqualTo("Noto Sans JP"));
             Assert.That(text.AlignmentX.Value, Is.EqualTo(AlignmentX.Center));
             Assert.That(text.AlignmentY.Value, Is.EqualTo(AlignmentY.Center));
+            Assert.That(text.Wrapping.Value, Is.EqualTo(TextWrapping.None), "The size of the frame is not known.");
+        }
+    }
+
+    [Test]
+    public void DefaultTemplate_KeepsTheLinesInsideTheFrame()
+    {
+        CaptionTemplate template = CaptionTemplateDefaults.CreateDefaultText(
+            "Default", new DefaultTextCaptionElementFactory(new FontFamily("Noto Sans JP")));
+        var cue = new CaptionCue(TimeSpan.Zero, TimeSpan.FromSeconds(1), "Hello");
+        var context = new CaptionElementContext(0, "Caption") { FrameSize = new PixelSize(1080, 1920) };
+
+        TextBlock text = CreateTextBlock(CreateElements(template, cue, context).Single());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text.Wrapping.Value, Is.EqualTo(TextWrapping.Wrap));
+            Assert.That(text.BoxWidth.Value, Is.EqualTo(972));
+            Assert.That(text.TextAlignment.Value, Is.EqualTo(TextAlignment.Center));
         }
     }
 

@@ -1400,6 +1400,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Wyświetla znaki kanji jak w japońskiej normie z 2004 roku.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Zawijanie</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Maks. wierszy</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Brak</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Zaczyna nowy wiersz tylko w miejscach podziału wiersza w tekście.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Zawijaj</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Zaczyna nowy wiersz także przy krawędzi ramki. Litery zachowują rozmiar.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Zmniejsz do ramki</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Zawija tekst i zmniejsza litery, aż całość zmieści się w ramce.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Zmniejsz do liczby wierszy</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Zawija tekst i zmniejsza litery, aż nie przekroczy maksymalnej liczby wierszy.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Rodzina czcionek</value>
   </data>

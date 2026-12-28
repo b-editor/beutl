@@ -5,7 +5,7 @@ using Beutl.Controls.PropertyEditors;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : ValueEditorViewModel<T>(property)
+public class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : ValueEditorViewModel<T>(property)
     where T : struct, INumber<T>
 {
     protected override bool CanEditUnderExpression => true;

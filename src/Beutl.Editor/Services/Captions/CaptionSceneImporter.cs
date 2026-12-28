@@ -45,7 +45,10 @@ internal static class CaptionSceneImporter
             firstLayer,
             elementName ?? Beutl.Language.Strings.Subtitles,
             defaultPosition,
-            minimumLength);
+            minimumLength)
+        {
+            FrameSize = scene.FrameSize.Value,
+        };
         var descriptions = new List<ElementDescription>(document.Count);
         var layerEnds = new Dictionary<int, MediaTime>();
         foreach (CaptionCue cue in document.Cues.OrderBy(cue => cue.Start))
@@ -60,7 +63,10 @@ internal static class CaptionSceneImporter
             if (shift > 0)
             {
                 elements = template.CreateElements(cue, new CaptionElementContext(
-                    firstLayer + shift, context.ElementName, context.DefaultPosition, context.MinimumLength));
+                    firstLayer + shift, context.ElementName, context.DefaultPosition, context.MinimumLength)
+                {
+                    FrameSize = context.FrameSize,
+                });
                 extents = [.. elements.SelectMany(GetExtents)];
             }
 

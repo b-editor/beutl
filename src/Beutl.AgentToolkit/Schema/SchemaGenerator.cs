@@ -457,6 +457,14 @@ public sealed partial class SchemaGenerator
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
 
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Wrapping))
+        {
+            hints.Add("Keeps text of any length inside a box, so that no line breaks have to be placed by hand. Wrap ends lines at BoxWidth and keeps the letters at Size; ShrinkToBox also makes them smaller until all lines are within BoxHeight; ShrinkToLines makes them smaller until there are at most MaxLines lines, so MaxLines 1 fits a title into one line. The text never grows past Size: set a large Size to fill the box. Lines end between words, or between characters in Japanese and Chinese, never before a closing mark or a small kana, and line breaks in Text stay. What <single-line> encloses is not wrapped, so with Wrap it can be longer than the box. The block is as wide as BoxWidth, so set TextAlignment to Center for centered lines. In vertical text the columns end at BoxHeight, and ShrinkToBox keeps them within BoxWidth. measure_object_bounds gives the lines and the size that are drawn.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName is nameof(TextBlock.BoxWidth) or nameof(TextBlock.BoxHeight) or nameof(TextBlock.MaxLines))
+        {
+            hints.Add("Has an effect only while Wrapping uses it, which is None by default. About 90% of the frame is a good length for the lines of captions.");
+        }
         else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontVariations))
         {
             hints.Add("One FontVariation for each axis of a variable font that the text moves away from its default, other than the weight, which is FontWeight: {\"Axis\": \"wdth\", \"Value\": 75}. Value takes keyframes, so letters can stretch, slant or change their optical size smoothly. Call list_fonts with a nameFilter for the axes of a font and their ends. An axis that the font lacks changes nothing, and a value past an end stops there.");

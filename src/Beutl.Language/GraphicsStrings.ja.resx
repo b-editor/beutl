@@ -1378,6 +1378,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>漢字を、2004年の JIS 規格の字形にします。</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>折り返し</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>最大行数</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>テキストに入れた改行の位置でだけ行を分けます。</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>折り返す</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>枠の端でも改行します。文字の大きさは変わりません。</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>枠に収める</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>折り返したうえで、全体が枠に入るまで文字を小さくします。</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>行数に収める</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>折り返したうえで、最大行数に収まるまで文字を小さくします。</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>フォントファミリー</value>
   </data>

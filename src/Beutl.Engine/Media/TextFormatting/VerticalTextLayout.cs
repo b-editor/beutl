@@ -32,54 +32,18 @@ internal sealed class VerticalTextLayout : IDisposable
                 foreach (FormattedText source in line)
                 {
                     lastSource = source;
-                    string text = source.Text.ToString();
-                    if (text.Length == 0)
+                    if (source.Text.Length == 0)
                         width = MathF.Max(width, MeasureEmptyColumn(source));
-                    int start = 0;
-                    bool? previousSideways = null;
-                    using SKFont font = source.ToSKFont();
-                    var enumerator = StringInfo.GetTextElementEnumerator(text);
-                    while (enumerator.MoveNext())
+                    foreach (FormattedText run in CreateRuns(source, alternates, shapers))
                     {
-                        string cluster = enumerator.GetTextElement();
-                        int orientation = VerticalOrientation.Get(cluster);
-                        bool sideways = orientation == 0
-                            || (orientation == 2 && !HasVerticalAlternate(source, font, cluster, alternates, shapers));
-                        if (previousSideways is { } previous && previous != sideways)
-                        {
-                            AddRun(source, source.Text.Slice(start, enumerator.ElementIndex - start), previous);
-                            start = enumerator.ElementIndex;
-                        }
-                        previousSideways = sideways;
+                        runs.Add(new Run(run, height + source.Spacing / 2));
+                        Rect bounds = run.Bounds;
+                        height += (run.Orientation == TextRunOrientation.Sideways ? bounds.Width : bounds.Height) + source.Spacing;
+                        width = MathF.Max(width, MeasureColumnWidth(run.Size, FontExtent.Of(run.Metrics)));
                     }
-                    if (previousSideways is { } last)
-                        AddRun(source, source.Text.Slice(start), last);
                 }
                 Columns[^1] = new Column(runs, width, height);
                 Size = new Size(Size.Width + width, MathF.Max(Size.Height, height));
-
-                // Keep each oriented run's slice of the original text.
-                void AddRun(FormattedText source, StringSpan text, bool sideways)
-                {
-                    var formatted = new FormattedText(source.Fonts)
-                    {
-                        Text = text,
-                        Font = source.Font,
-                        Style = source.Style,
-                        Weight = source.Weight,
-                        Axes = source.Axes,
-                        Features = source.Features,
-                        Size = source.Size,
-                        Spacing = source.Spacing,
-                        Brush = source.Brush,
-                        Pen = source.Pen,
-                        Orientation = sideways ? TextRunOrientation.Sideways : TextRunOrientation.Upright,
-                    };
-                    runs.Add(new Run(formatted, height + source.Spacing / 2));
-                    Rect bounds = formatted.Bounds;
-                    height += (sideways ? bounds.Width : bounds.Height) + source.Spacing;
-                    width = MathF.Max(width, MeasureColumnWidth(formatted.Size, formatted.Metrics));
-                }
             }
             // The shared line enumerator omits the final empty line after a trailing newline.
             if (lastSource is not null && elements[^1] is { IgnoreLineBreaks: false } lastElement
@@ -102,14 +66,54 @@ internal sealed class VerticalTextLayout : IDisposable
         }
     }
 
-    private static float MeasureColumnWidth(float size, FontMetrics metrics)
-        => MathF.Max(size, metrics.Descent - metrics.Ascent + metrics.Leading);
+    // The parts of source that are drawn upright or turned as a whole, each with its slice of the original text. The caller
+    // owns them.
+    internal static IEnumerable<FormattedText> CreateRuns(FormattedText source,
+        Dictionary<(SKTypeface Typeface, string Cluster), bool> alternates, Dictionary<SKTypeface, TextShaper> shapers)
+    {
+        int start = 0;
+        bool? previousSideways = null;
+        using SKFont font = source.ToSKFont();
+        var enumerator = StringInfo.GetTextElementEnumerator(source.Text.ToString());
+        while (enumerator.MoveNext())
+        {
+            string cluster = enumerator.GetTextElement();
+            int orientation = VerticalOrientation.Get(cluster);
+            bool sideways = orientation == 0
+                || (orientation == 2 && !HasVerticalAlternate(source, font, cluster, alternates, shapers));
+            if (previousSideways is { } previous && previous != sideways)
+            {
+                yield return CreateRun(source.Text.Slice(start, enumerator.ElementIndex - start), previous);
+                start = enumerator.ElementIndex;
+            }
+            previousSideways = sideways;
+        }
+        if (previousSideways is { } last)
+            yield return CreateRun(source.Text.Slice(start), last);
 
-    private static float MeasureEmptyColumn(FormattedText source)
+        FormattedText CreateRun(StringSpan text, bool sideways) => new(source.Fonts)
+        {
+            Text = text,
+            Font = source.Font,
+            Style = source.Style,
+            Weight = source.Weight,
+            Axes = source.Axes,
+            Features = source.Features,
+            Size = source.Size,
+            Spacing = source.Spacing,
+            Brush = source.Brush,
+            Pen = source.Pen,
+            Orientation = sideways ? TextRunOrientation.Sideways : TextRunOrientation.Upright,
+        };
+    }
+
+    internal static float MeasureColumnWidth(float size, FontExtent extent) => MathF.Max(size, extent.Height);
+
+    internal static float MeasureEmptyColumn(FormattedText source)
     {
         // An empty column uses the active font without shaping the preceding occupied text.
         using var font = source.ToSKFont();
-        return MeasureColumnWidth(source.Size, font.Metrics.ToFontMetrics());
+        return MeasureColumnWidth(source.Size, FontExtent.Of(font.Metrics.ToFontMetrics()));
     }
 
     internal static Matrix GetTransform(Run run, float center, float top)

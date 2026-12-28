@@ -8690,6 +8690,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Unicode Character Database
 https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt
 https://www.unicode.org/Public/17.0.0/ucd/VerticalOrientation.txt
+https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt
 
 UNICODE LICENSE V3
 

@@ -5,6 +5,7 @@ using System.Reactive.Linq;
 using System.Reflection;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -155,6 +156,13 @@ internal static class AnimationOperations
                 .DistinctUntilChanged()
                 .Select(animation => animation is null ? Observable.Empty<Unit>() : ObserveChanges(animation).Skip(1))
                 .Switch()));
+
+    // As ObserveChanges, and for a linked property also after each change of the one that its links end at, which it does not
+    // raise itself.
+    internal static IObservable<Unit> ObserveShownChanges(IProperty property)
+        => PropertyLinks.ObserveEdited(property)
+            .Select(edited => ObserveChanges(edited ?? property))
+            .Switch();
 
     // What a drag on the preview edits: the keyframe on the playhead's frame, else the two around it, which it moves by
     // the same amount.

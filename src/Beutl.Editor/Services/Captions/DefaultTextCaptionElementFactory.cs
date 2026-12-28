@@ -32,15 +32,29 @@ public sealed class DefaultTextCaptionElementFactory : ICaptionElementFactory
         [
             context.CreateDescription(
                 cue,
-                () => new TextBlock
-                {
-                    Text = { Value = CaptionTextUtilities.ToTextObjectText(cue.Text) },
-                    Size = { Value = 48 },
-                    FontFamily = { Value = FontFamily },
-                    AlignmentX = { Value = AlignmentX.Center },
-                    AlignmentY = { Value = AlignmentY.Center },
-                }),
+                () => CreateText(cue, context.FrameSize)),
         ];
+    }
+
+    private TextBlock CreateText(CaptionCue cue, PixelSize? frame)
+    {
+        var text = new TextBlock
+        {
+            Text = { Value = CaptionTextUtilities.ToTextObjectText(cue.Text) },
+            Size = { Value = 48 },
+            FontFamily = { Value = FontFamily },
+            AlignmentX = { Value = AlignmentX.Center },
+            AlignmentY = { Value = AlignmentY.Center },
+        };
+        if (frame is { } size)
+        {
+            // The lines are inside a block that is as wide as they can be.
+            text.TextAlignment.Value = TextAlignment.Center;
+            text.Wrapping.Value = TextWrapping.Wrap;
+            text.BoxWidth.Value = TextBoxes.GetLineLength(size.Width);
+        }
+
+        return text;
     }
 }
 

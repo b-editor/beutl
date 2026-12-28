@@ -432,6 +432,36 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         _nonOutlineBounds.Clear();
     }
 
+    // Puts the advance of each cluster, with the letter spacing after it, at the first character of the cluster, and the extent
+    // of the font that a character is drawn with at that character. It only shapes the text, without making its outlines.
+    internal void MeasureAdvances(Span<float> advances, Span<FontExtent> extents)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        using SKFont font = ToSKFont();
+        FontExtent own = FontExtent.Of(font.Metrics.ToFontMetrics());
+        advances.Clear();
+        extents.Fill(own);
+        bool horizontal = Orientation == TextRunOrientation.Horizontal;
+        foreach (ShapedRun run in Shape(font, 1f, capturePenPositions: true, out _))
+        {
+            using SKFont runFont = CreateSKFont(run.Typeface, 1f);
+            FontExtent extent = own.Union(FontExtent.Of(runFont.Metrics.ToFontMetrics()));
+            SKPoint[] pens = run.Result.PenPositions!;
+            for (int i = 0; i < run.Result.Clusters.Length; i++)
+            {
+                int cluster = (int)run.Result.Clusters[i];
+                SKPoint advance = pens[i + 1] - pens[i];
+                advances[cluster] += (Orientation == TextRunOrientation.Upright ? advance.Y : advance.X) + (horizontal ? Spacing : 0);
+                extents[cluster] = extent;
+            }
+        }
+
+        if (horizontal || Spacing == 0) return;
+
+        foreach (int character in StringInfo.ParseCombiningCharacters(Text.ToString()))
+            advances[character] += Spacing;
+    }
+
     private List<ShapedRun> Shape(SKFont font, float density, bool capturePenPositions, out bool rightToLeft)
     {
         rightToLeft = false;

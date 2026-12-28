@@ -1400,6 +1400,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Affiche les kanji comme dans la norme japonaise de 2004.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Retour à la ligne</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Lignes max.</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Commence une nouvelle ligne uniquement aux sauts de ligne du texte.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Automatique</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Commence aussi une nouvelle ligne au bord du cadre. Les lettres gardent leur taille.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Réduire au cadre</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Répartit le texte sur plusieurs lignes et réduit les lettres jusqu’à ce que tout tienne dans le cadre.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Réduire aux lignes</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Répartit le texte sur plusieurs lignes et réduit les lettres jusqu’à ne pas dépasser le nombre maximal de lignes.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Famille de police</value>
   </data>
