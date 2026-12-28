@@ -37,6 +37,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     private (AgentProviderDescriptor Provider, object? Scene)? _lastRun;
     private bool _configuring;
     private bool _closed;
+    private bool _queueHeld;
     private string _title = AgentStrings.Title;
 
     public AgentThreadController(IAgentWorkspaceHost host, AgentProjectThreadSessions project, Guid threadId)
@@ -334,8 +335,12 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         if (!CanSubmit)
             return Task.CompletedTask;
-        if (!IsRunning && !message.IsKeptForLater)
-            return _run = RunQueueAsync(message);
+        if (!message.IsKeptForLater)
+        {
+            _queueHeld = false;
+            if (!IsRunning)
+                return _run = RunQueueAsync(message);
+        }
 
         _queue.Add(message);
         UpdateQueue();
@@ -349,7 +354,25 @@ internal sealed partial class AgentThreadController : AgentBindable
             _run = RunQueueAsync(due);
     }
 
-    // The messages stay in the queue, for the user to send.
+    internal async Task RecoverQueueAsync(string? reason)
+    {
+        CancelSchedule();
+        if (_active is not null)
+            await StopAsync(reason);
+        // An interrupted send may put its unpublished message back at the front.
+        if (_run is not null)
+            await _run;
+        if (_queue.Count == 0)
+            return;
+
+        _queueHeld = true;
+        if (!await _project.RecoverDraftAsync(ThreadId, _queue))
+            return;
+        _queue.Clear();
+        MessageWithoutNode = null;
+        UpdateQueue();
+    }
+
     public void CancelSchedule()
     {
         foreach (var message in _queue)
@@ -385,6 +408,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         if (!CanManageQueue || IsStopping)
             return;
+        _queueHeld = false;
         message.SendAt = null;
         if (_active is not { } turn)
         {
@@ -584,8 +608,13 @@ internal sealed partial class AgentThreadController : AgentBindable
             UpdateQueue();
         }
 
+        // A background command can start another turn without a send from the user.
+        if (turn.StopRequested || failure is not null || outcome?.Status == AgentTurnStatus.Failed
+            || (!turn.PromptPublished && !turn.Message.IsContinuation))
+            _queueHeld = _queue.Count > 0;
+
         return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
-            turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null
+            turn.Promoted ?? (!_queueHeld && outcome is { Status: AgentTurnStatus.Completed } && failure is null
                 && (turn.PromptPublished || turn.Message.IsContinuation) ? _queue.FirstOrDefault(message => !message.IsKeptForLater) : null);
     }
 

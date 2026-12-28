@@ -54,7 +54,7 @@ public sealed class AgentTabViewModelTests
         var file = await workspace.SavePastedTextAsync("keep", default);
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.ThrowsAsync<IOException>(() => project.SaveDraftByKeyAsync("failed", new("unsaved", [file])));
+            await Assert.ThrowsAsync<IOException>(() => project.SaveDraftByKeyAsync("failed", new("unsaved", [file])));
             workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
             await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
         }
@@ -1338,8 +1338,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<Guid, Guid, string, AgentBackgroundStopResult>? StopTask { get; set; }
     public Func<Guid, Guid, CancellationToken, Task<AgentCompactionResult>>? Compact { get; set; }
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
-    // What a session waits for to be open. A provider takes a while.
     public Task BeforeTurn { get; set; } = Task.CompletedTask;
+    // What a session waits for to be open. A provider takes a while.
     public Task SessionOpening { get; set; } = Task.CompletedTask;
     // What a provider waits for before it reports its models. Its CLI takes seconds to start.
     public Task ModelListing { get; set; } = Task.CompletedTask;

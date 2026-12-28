@@ -65,7 +65,8 @@ public sealed class AgentTabUsageLimitTests
         var note = new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: image.Path);
         await project.SaveDraftByKeyAsync(AgentDraftStore.Key(id), new("@two", [], false, [last]));
         await controller.SubmitAsync(new AgentQueuedMessage(workspace.Editor, workspace.ProviderDescriptors[0],
-            "@one", true, [], [], [first], [note]) { SendAt = DateTimeOffset.UtcNow.AddDays(1) });
+            "@one", true, [], [], [first], [note])
+        { SendAt = DateTimeOffset.UtcNow.AddDays(1) });
         string renamed = workspace.ProjectPath + ".renamed";
         File.Move(workspace.ProjectPath, renamed);
         workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(path => path == renamed, "renamed");
@@ -359,7 +360,7 @@ public sealed class AgentTabUsageLimitTests
             Assert.That(workspace.Submissions, Is.Empty);
         });
 
-        // Closing the project leaves the message in the queue, for the user to send. Its row says no more when it goes out.
+        // Closing the project cancels the schedule and restores the message to the composer.
         string?[] labels = [];
         model.QueuedMessages.Single().PropertyChanged += (sender, e) =>
         {
@@ -367,9 +368,10 @@ public sealed class AgentTabUsageLimitTests
                 labels = [.. labels, ((AgentQueuedMessage)sender!).SendAtLabel];
         };
         workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
-        Assert.That(model.QueuedMessages.Single().SendAt, Is.Null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.HasQueuedMessages);
+        Assert.That(model.Prompt, Is.EqualTo("Tighten the ending, please"));
         Assert.That(labels, Is.EqualTo(new string?[] { null }));
-        await model.PromoteQueuedMessageAsync(model.QueuedMessages.Single());
+        await model.SendAsync();
         Assert.That(workspace.Submissions.Single().Prompt, Is.EqualTo("Tighten the ending, please"));
     }
 
@@ -608,9 +610,10 @@ public sealed class AgentTabUsageLimitTests
 
         workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
 
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.HasQueuedMessages);
         Assert.Multiple(() =>
         {
-            Assert.That(model.QueuedMessages.Single().SendAt, Is.Null, "The message stays for the user.");
+            Assert.That(model.Prompt, Is.EqualTo("Tighten the ending"));
             Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
         });
     }
