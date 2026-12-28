@@ -239,6 +239,34 @@ public sealed class RuntimeComponentManagerTests
     }
 
     [Test]
+    public async Task Extension_folders_that_cannot_be_listed_do_not_stop_the_cleanup()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Ignore("Needs a folder that this user cannot read.");
+            return;
+        }
+
+        string extensions = Directory.CreateDirectory(Path.Combine(_home, "extensions")).FullName;
+        UnixFileMode mode = File.GetUnixFileMode(extensions);
+        var component = new FakeComponent(Path.Combine(_home, "software"));
+        using RuntimeComponentManager manager = Manager();
+        manager.Register(component);
+
+        File.SetUnixFileMode(extensions, UnixFileMode.None);
+        try
+        {
+            await manager.CleanUpAsync(_timeout.Token);
+        }
+        finally
+        {
+            File.SetUnixFileMode(extensions, mode);
+        }
+
+        Assert.That(component.CleanUps, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task A_folder_in_use_is_left_whole()
     {
         if (!OperatingSystem.IsWindows())
