@@ -12,6 +12,7 @@ using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Testing.Headless;
 using Beutl.Views;
+using Beutl.Views.Export;
 using Dock.Avalonia.Controls;
 using FluentAvalonia.Styling;
 using FluentIcons.Avalonia.Fluent;
@@ -197,6 +198,76 @@ public class HighContrastTextTests
         {
             window.Close();
             HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_export_button_and_the_current_time_stand_out_from_the_window()
+    {
+        await TestReset.ResetShellAsync();
+        await TestShell.OpenNewSceneEditorAsync("high-contrast-export-and-time");
+        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Content = view, Width = 1200, Height = 720 };
+        try
+        {
+            window.Show();
+            foreach (ThemeVariant theme in (ThemeVariant[])[.. ThemePixels.Themes, ThemeVariant.Light])
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                HeadlessTestHelpers.Render(2);
+                // The fill of the button fades to its new color.
+                await Task.Delay(300);
+                HeadlessTestHelpers.Settle();
+                HeadlessTestHelpers.Render(2);
+                HeadlessCapture.SaveIfRequested(window, nameof(HighContrastTextTests), $"export-and-time-{theme.Key}");
+
+                Button button = view.GetVisualDescendants().OfType<ExportButton>().Single()
+                    .GetVisualDescendants().OfType<Button>().Single();
+                FluentIcon icon = button.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.IsEffectivelyVisible);
+                TextBlock text = button.GetVisualDescendants().OfType<TextBlock>().Single();
+                TextBlock time = view.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(text => text.Name == "PART_CurrentTimeTextBlock");
+                bool highContrast = theme == FluentAvaloniaTheme.HighContrastTheme;
+                Color accent = highContrast
+                    ? SystemColor("SystemColorHighlightColor")
+                    : ColorOf(Brush(window, "AccentFillColorDefaultBrush"));
+                Color onAccent = highContrast ? SystemColor("SystemColorHighlightTextColor") : Colors.White;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(ColorOf(button.Background), Is.EqualTo(accent), $"the button in {theme}");
+                    Assert.That(ColorOf(text.Foreground), Is.EqualTo(onAccent), $"the text of the button in {theme}");
+                    Assert.That(ColorOf(icon.Foreground), Is.EqualTo(onAccent), $"the icon of the button in {theme}");
+                    Assert.That(ColorOf(time.Foreground), Is.EqualTo(accent), $"the time in {theme}");
+                    if (highContrast)
+                    {
+                        Color ground = SystemColor("SystemColorWindowColor");
+                        Assert.That(accent, Is.Not.EqualTo(ground), "the button and the time on the window");
+                        Assert.That(onAccent, Is.Not.EqualTo(accent), "the text on the button");
+                    }
+                });
+
+                // The fills that tell how an export went are the same in every theme, and so is the white on them.
+                foreach (string state in new[] { "running", "completed", "failed" })
+                {
+                    button.Classes.Set(state, true);
+                    HeadlessTestHelpers.Render(1);
+                    Assert.That(ColorOf(text.Foreground), Is.EqualTo(Colors.White), $"{state} in {theme}");
+                    button.Classes.Set(state, false);
+                }
+            }
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        Color SystemColor(string key)
+        {
+            Assert.That(window.TryFindResource(key, window.ActualThemeVariant, out object? value), Is.True, key);
+            return (Color)value!;
         }
     }
 
