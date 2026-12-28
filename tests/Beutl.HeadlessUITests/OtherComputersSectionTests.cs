@@ -340,6 +340,22 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
+    public async Task Reading_the_list_is_announced_when_it_starts()
+    {
+        Stage stage = await OpenAsync();
+        var gate = new TaskCompletionSource();
+        _list.Gate = gate.Task;
+        int changes = 0;
+        stage.Service.Computers.Changed += (_, _) => changes++;
+
+        Task loading = stage.Service.Computers.RefreshAsync();
+
+        Assert.That(changes, Is.EqualTo(1), "a page that is open says so at once");
+        gate.SetResult();
+        await loading.WaitAsync(TestLimits.Hang);
+    }
+
+    [AvaloniaTest]
     public async Task A_computer_with_an_earlier_Beutl_is_told_apart()
     {
         Stage stage = await OpenAsync();

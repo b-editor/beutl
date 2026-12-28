@@ -134,7 +134,8 @@ asking anyone, though, and A cannot tell that from a real answer. A therefore sh
 made, which says to end the link again if the user did not allow it on B.
 
 Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
-the other computer, or does so as soon as that one is online.
+the other computer, or does so as soon as that one is online. Only an answer inside an encrypted session counts: a
+`reject` is not encrypted, so a computer that gets one keeps the task and tells the other one later.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.

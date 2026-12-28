@@ -27,6 +27,8 @@ public sealed partial class RemoteDesktopHost
     private readonly Dictionary<RemotePublicKey, PendingLink> _linkRequests = [];
     // Computers that are being told right now that the link has ended.
     private readonly HashSet<RemotePublicKey> _telling = [];
+    // Computers that took this one for a phone when they were told, and asked their user about it.
+    private readonly HashSet<RemotePublicKey> _tookForPhone = [];
 
     // The computers that wait for this one's user.
     public IReadOnlyList<RemoteLinkRequest> LinkRequests
@@ -255,7 +257,7 @@ public sealed partial class RemoteDesktopHost
             if (!RemotePublicKey.TryParse(value, out RemotePublicKey? computer) || !IsOnline(computer)) continue;
             lock (_gate)
             {
-                if (_run is null || !_telling.Add(computer)) continue;
+                if (_run is null || _tookForPhone.Contains(computer) || !_telling.Add(computer)) continue;
             }
             _ = Task.Run(() => TellUnlinkedAsync(computer));
         }
@@ -280,14 +282,15 @@ public sealed partial class RemoteDesktopHost
             }
             _store.ForgetUnlinked(computer.Value);
         }
-        catch (RemoteRejectedException)
+        catch (RemoteRejectedException ex) when (ex.Reason == RemoteRejectReason.ApprovalRequired)
         {
-            // It runs a Beutl from before there were links. Asking again would ask its user about an unknown phone.
-            _store.ForgetUnlinked(computer.Value);
+            // It runs a Beutl from before there were links. It is told again after this one has restarted.
+            lock (_gate) _tookForPhone.Add(computer);
         }
         catch (Exception ex)
         {
-            // Tried again when the computers on the relay next change.
+            // Tried again when the computers on the relay next change. That goes for a refusal too: it is not
+            // encrypted, so it could come from anyone on the way, and a computer that is just stopping refuses everyone.
             _options.OnError?.Invoke(ex);
         }
         finally
@@ -295,6 +298,8 @@ public sealed partial class RemoteDesktopHost
             lock (_gate) _telling.Remove(computer);
         }
     }
+
+    internal bool IsTelling { get { lock (_gate) return _telling.Count > 0; } }
 
     private bool IsOnline(RemotePublicKey computer) => OnlinePeers.Any(peer => peer.Key == computer.Value);
 

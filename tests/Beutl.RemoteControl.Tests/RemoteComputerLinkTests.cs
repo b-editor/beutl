@@ -442,6 +442,58 @@ public sealed class RemoteComputerLinkTests
         await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
     }
 
+    [TestCase(RemoteTrust.ControlOff, false)] // a computer that is just stopping refuses everyone
+    [TestCase(RemoteTrust.ApprovalRequired, true)] // a Beutl from before there were links asks its user about a phone
+    public async Task ARefusalDoesNotCountAsTold(RemoteTrust refusal, bool isAskedOnce)
+    {
+        Computer laptop = await StartAsync("MacBook Air");
+        using var identity = RemoteIdentity.Create();
+        RemoteTrust trust = refusal;
+        int refused = 0;
+        var told = RemotePair.NewSource<string>();
+        await using var host = new RemoteHost(identity, new RemoteHostOptions
+        {
+            Trust = _ =>
+            {
+                if (trust == refusal) Interlocked.Increment(ref refused);
+                return trust;
+            },
+            Info = new RemotePeerInfo("Beutl", "test"),
+            Capabilities = [RemoteComputerMethods.Capability],
+            SessionInitialized = session => session.RequestHandler = (_, method, _, _) =>
+            {
+                told.TrySetResult(method);
+                return Task.FromResult<JsonElement?>(null);
+            },
+        });
+        laptop.Store.Link(new RemoteTrustedDevice(identity.PublicKey.Value, "Studio PC", "Test OS", DateTimeOffset.UtcNow));
+        await using var relay = new RemoteRelayClient(
+            await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Studio PC", "Test OS"));
+        relay.TransportOpened += transport => _ = host.AcceptAsync(transport);
+        _ = relay.Start();
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+
+        await laptop.Host.UnlinkAsync(identity.PublicKey);
+        await WaitUntilAsync(() => Volatile.Read(ref refused) == 1 && !laptop.Host.IsTelling);
+        Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { identity.PublicKey.Value }),
+            "anyone on the way could have refused, so the other computer may still count on the link");
+
+        // The devices on the relay change, which is when the computers are told again.
+        trust = RemoteTrust.Trusted;
+        await StartAsync("Another PC");
+        if (isAskedOnce)
+        {
+            // The list with the third computer is only read once the one with the second has been dealt with.
+            await StartAsync("A third PC");
+            await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 3);
+            Assert.That(laptop.Host.IsTelling || told.Task.IsCompleted, Is.False, "its user is not asked again and again");
+            Assert.That(laptop.Store.UnlinkedComputers, Has.Count.EqualTo(1));
+            return;
+        }
+        Assert.That(await told.Task.WaitAsync(s_timeout), Is.EqualTo(RemoteComputerMethods.Unlink));
+        await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
+    }
+
     [Test]
     public async Task AnApprovedPhonesKeyDoesNotOpenAComputer()
     {

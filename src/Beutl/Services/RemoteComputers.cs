@@ -151,17 +151,20 @@ internal sealed class RemoteComputers : IDisposable
     // Reads the account's list again. A call while it is being read has it read once more, so the caller's news is in it.
     public Task RefreshAsync()
     {
+        Task loading;
         lock (_gate)
         {
             if (_disposed || _account is null) return Task.CompletedTask;
-            if (_isLoading) _loadAgain = true;
-            else
+            if (_isLoading)
             {
-                _isLoading = true;
-                _loading = Task.Run(LoadAsync);
+                _loadAgain = true;
+                return _loading;
             }
-            return _loading;
+            _isLoading = true;
+            loading = _loading = Task.Run(LoadAsync);
         }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return loading;
     }
 
     private async Task LoadAsync()
