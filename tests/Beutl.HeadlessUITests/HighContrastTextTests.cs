@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.NUnit;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -14,6 +15,7 @@ using Beutl.Views;
 using Dock.Avalonia.Controls;
 using FluentAvalonia.Styling;
 using FluentIcons.Avalonia.Fluent;
+using LiveMarkdown.Avalonia;
 
 namespace Beutl.HeadlessUITests;
 
@@ -180,8 +182,15 @@ public class HighContrastTextTests
                 Application.Current!.RequestedThemeVariant = theme;
                 HeadlessTestHelpers.Render(1);
                 Color expected = ColorOf(Brush(renderer, "TextFillColorPrimaryBrush"));
-                Assert.That(ColorOf(Brush(renderer, "ForegroundColor")), Is.EqualTo(expected), $"text in {theme}");
-                Assert.That(ColorOf(Brush(renderer, "CodeInlineColor")), Is.EqualTo(expected), $"code in {theme}");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(ColorOf(Brush(renderer, "ForegroundColor")), Is.EqualTo(expected), $"ForegroundColor in {theme}");
+                    Assert.That(ColorOf(Brush(renderer, "CodeInlineColor")), Is.EqualTo(expected), $"CodeInlineColor in {theme}");
+                    MarkdownTextBlock text = renderer.GetVisualDescendants().OfType<MarkdownTextBlock>().Single();
+                    CodeInline code = renderer.GetLogicalDescendants().OfType<CodeInline>().Single();
+                    Assert.That(ColorOf(text.Foreground), Is.EqualTo(expected), $"the text shown in {theme}");
+                    Assert.That(ColorOf(code.Foreground), Is.EqualTo(expected), $"the code shown in {theme}");
+                });
             }
         }
         finally
