@@ -1,15 +1,21 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.GraphEditorTab.Views;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -22,6 +28,7 @@ using Beutl.Language;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using Point = Beutl.Graphics.Point;
+using Size = Avalonia.Size;
 
 namespace Beutl.HeadlessUITests;
 
@@ -247,6 +254,100 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task The_graph_editor_draws_how_a_loop_goes_on_to_the_ends_of_the_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        KeyFrameAnimation<float> animation = Animate(width, (0.4, 10), (0.8, 60));
+        using var graph = new GraphEditorViewModel(panel.EditorContext, animation, panel.Element);
+        graph.Options.Value = graph.Options.Value with { Scale = 1 };
+        var window = new Window
+        {
+            Content = new GraphEditorLoopLines { DataContext = graph, Viewport = new Size(700, 700) },
+            Background = Avalonia.Media.Brushes.Black,
+            Width = 700,
+            Height = 700,
+        };
+        try
+        {
+            window.Show();
+            Assert.That(ReadDrawn(window), Is.Empty);
+
+            // The control sees the expression change.
+            width.Expression = Expression.Create<float>(new KeyFrameLoop(LoopMode.PingPong, LoopSide.Both).ToExpression());
+            PixelPoint[] drawn = ReadDrawn(window);
+            double start = PixelOf(panel.Element.Range.Start), first = PixelOf(MediaTime.FromSeconds(1.4));
+            double last = PixelOf(MediaTime.FromSeconds(1.8)), end = PixelOf(panel.Element.Range.End);
+            Assert.Multiple(() =>
+            {
+                Assert.That(drawn.Where(point => point.X > first + 2 && point.X < last - 2), Is.Empty);
+                foreach ((double from, double to) in new[] { (start, first), (last, end) })
+                {
+                    PixelPoint[] side = [.. drawn.Where(point => Math.Abs(point.X - from) < 3 || (point.X > from && point.X < to + 3))];
+                    Assert.That(side.Min(point => point.X), Is.EqualTo(from).Within(6));
+                    Assert.That(side.Max(point => point.X), Is.EqualTo(to).Within(6));
+                    // Back and forth between the values of the two keyframes.
+                    Assert.That(side.Min(point => point.Y), Is.EqualTo(graph.Baseline.Value - (60 * graph.ScaleY.Value)).Within(6));
+                    Assert.That(side.Max(point => point.Y), Is.EqualTo(graph.Baseline.Value - (10 * graph.ScaleY.Value)).Within(6));
+                }
+
+                Assert.That(drawn.Where(point => point.X < start - 2 || point.X > end + 2), Is.Empty);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        double PixelOf(MediaTime time) => time.TimeToPixel(graph.Options.Value.Scale);
+    }
+
+    [AvaloniaTest]
+    public void The_timeline_draws_a_repeated_keyframe_as_an_outline_and_a_keyframe_over_it()
+    {
+        const int size = 21;
+        double second = MediaTime.FromSeconds(1).TimeToPixel(1);
+        var marks = new ElementKeyFrameMarks
+        {
+            Times = [MediaTime.FromSeconds(1)],
+            Repeats = [MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)],
+            Fill = Avalonia.Media.Brushes.White,
+        };
+        var window = new Window { Content = marks, Background = Avalonia.Media.Brushes.Black, Width = 3 * second, Height = size };
+        try
+        {
+            window.Show();
+            PixelPoint[] drawn = ReadDrawn(window);
+            Assert.Multiple(() =>
+            {
+                Assert.That(drawn, Does.Contain(new PixelPoint((int)second, size / 2)));
+                Assert.That(drawn, Does.Not.Contain(new PixelPoint((int)(2 * second), size / 2)));
+                Assert.That(drawn.Count(point => Math.Abs(point.X - (2 * second)) <= ElementKeyFrameMarks.MarkSize), Is.GreaterThan(8));
+                Assert.That(drawn, Has.All.Matches<PixelPoint>(point
+                    => new[] { second, 2 * second }.Any(x => Math.Abs(point.X - x) <= ElementKeyFrameMarks.MarkSize)));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_closes_the_loop_window()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.4, 10), (0.8, 60));
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        Kinds(window).First().Focus();
+        TopLevel.GetTopLevel(window)!.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(panel.Window.OpenedPopups.Where(popup => popup.IsOpen), Is.Empty);
+    }
+
     // The row of the position in the list of every property gives X and Y one expression, and each has a field in the panel.
     [AvaloniaTest]
     public async Task A_loop_that_two_values_share_is_read_from_each_and_a_change_is_for_one_alone()
@@ -277,6 +378,20 @@ public sealed partial class ElementPanelTests
             Assert.That(translate.X.Evaluate(new EvaluationContext(MediaTime.FromSeconds(0.5))), Is.EqualTo(5).Within(0.01));
             Assert.That(KeyFrameLoop.Find(translate.Y)?.Mode, Is.EqualTo(LoopMode.PingPong));
         });
+    }
+
+    private static PixelPoint[] ReadDrawn(Window window)
+    {
+        HeadlessTestHelpers.Render(2);
+        using WriteableBitmap frame = window.CaptureRenderedFrame()!;
+        return
+        [
+            .. from y in Enumerable.Range(0, frame.PixelSize.Height)
+               from x in Enumerable.Range(0, frame.PixelSize.Width)
+               let point = new PixelPoint(x, y)
+               where HeadlessTestHelpers.ReadPixel(frame, point) != (0, 0, 0)
+               select point
+        ];
     }
 
     // The menu as it is once it has opened, which is when the item learns whether it can be used.
