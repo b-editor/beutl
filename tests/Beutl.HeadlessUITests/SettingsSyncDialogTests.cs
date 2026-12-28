@@ -56,7 +56,7 @@ public sealed partial class SettingsSyncDialogTests
         ]),
         (typeof(PreviewSettingsPage),
         [
-            "Editor.PreviewSourceMode", "Editor.ShowPreviewBar", "Editor.UseHdrPreview", "Editor.ToneMappingMode", "Editor.ToneMappingExposure",
+            "Editor.PreviewSourceMode", "Editor.ShowPreviewBar", "Editor.ShowMotionPath", "Editor.UseHdrPreview", "Editor.ToneMappingMode", "Editor.ToneMappingExposure",
             "Editor.DisplayPeakLuminance", "Editor.IsPreviewGuideEnabled", "Editor.PreviewGuideKinds",
             "Editor.PreviewGuideColor", "Editor.PreviewGuideOpacity", "Editor.PreviewGuideGridColumns",
             "Editor.PreviewGuideGridRows", "Editor.PreviewGuideAspectRatios",

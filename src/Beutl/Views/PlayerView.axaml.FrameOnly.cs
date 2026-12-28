@@ -103,7 +103,7 @@ public partial class PlayerView
         pathToolsHost.IsVisible = !frameOnly;
         DragDrop.SetAllowDrop(framePanel, !frameOnly);
         // Black around the frame, as a player shows it.
-        previewViewport.Background = frameOnly ? Brushes.Black : null;
+        previewViewport.Background = frameOnly ? Brushes.Black : Brushes.Transparent;
         UpdateFrameOutline(DataContext is PlayerViewModel vm ? vm.FrameMatrix.Value.M11 : 1);
         UpdateFrameOnlyCursor();
     }

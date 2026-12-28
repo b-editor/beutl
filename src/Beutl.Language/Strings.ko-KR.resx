@@ -2072,6 +2072,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>작업 바 표시</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>이동 경로</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>위치에 키프레임이 있는 요소를 선택하면 움직이는 경로를 표시합니다.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>이 시간으로 이동</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>{0}에도 키프레임 추가</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>{0}만의 키프레임</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>템플릿</value>
   </data>

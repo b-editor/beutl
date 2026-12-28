@@ -2072,6 +2072,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>显示操作栏</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>运动路径</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>选中位置带有关键帧的元素时，显示其运动路径。</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>转到此时间</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>也为 {0} 添加关键帧</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>仅 {0} 的关键帧</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>模板</value>
   </data>

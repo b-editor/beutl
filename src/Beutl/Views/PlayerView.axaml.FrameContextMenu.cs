@@ -19,6 +19,7 @@ using Beutl.Views.Dialogs;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using AvaPoint = Avalonia.Point;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
 using Icon = FluentIcons.Common.Icon;
 
@@ -90,11 +91,18 @@ public partial class PlayerView
         menu.Items.Insert(selectionItems.Length, selectionSeparator);
         menu.Opening += (sender, e) =>
         {
+            AvaPoint? pressed = _rightPressImagePoint;
             TakeMenuFramePoint();
             if (_textEdit is not null)
             {
                 ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
                 ShowTextMenu();
+                return;
+            }
+
+            if (pressed is { } point && OpenKeyFrameMenu(point))
+            {
+                ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
                 return;
             }
 

@@ -2179,6 +2179,21 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>Pokaż pasek działań</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Ścieżka ruchu</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Pokazuje ścieżkę zaznaczonego elementu, którego położenie ma klatki kluczowe.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Przejdź do tego czasu</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Dodaj klatkę kluczową także do {0}</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Klatka kluczowa tylko dla {0}</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>Szablony</value>
   </data>

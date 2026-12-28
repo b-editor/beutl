@@ -762,7 +762,7 @@ public class Renderer : IRenderer
             nested.Owner.GetBounds();
         }
 
-        return (nested.Node, nested.Path);
+        return (nested.Node, [nested.Owner.Node, .. nested.Path]);
     }
 
     private Rect? MeasureOutOfDrawable(DrawableRenderNode node, RenderNode[] path, out bool unknown)
@@ -906,17 +906,7 @@ public class Renderer : IRenderer
         Size? precomputedLocalSize = null)
     {
         _dispatcher.VerifyAccess();
-        (DrawableRenderNode Node, RenderNode[] Path)? found = FindTransitionedNode(drawable);
-        if (found is null
-            && _nodeCache.TryGetValue(drawable, out Entry? entry)
-            && _allCurrentEntries.Contains(entry))
-        {
-            found = (entry.Node, []);
-        }
-
-        found ??= FindMeasuredNestedNode(drawable);
-
-        if (found is not { } drawn) return null;
+        if (FindMeasuredNode(drawable) is not { } drawn) return null;
 
         IReadOnlyList<RenderNode> contents;
         Matrix localMatrix;
@@ -1003,6 +993,104 @@ public class Renderer : IRenderer
         static bool HasArea(Rect rect)
             => RenderRectValidation.IsFiniteNonNegative(rect) && rect.Width > 0 && rect.Height > 0;
     }
+
+    // The matrices that drawable is drawn under in the current frame, from the outermost to its own. Null when it is not in the
+    // frame, or does not draw under a transform of its own.
+    internal DrawnTransform[]? GetDrawnTransforms(Drawable drawable)
+    {
+        _dispatcher.VerifyAccess();
+        if (FindMeasuredNode(drawable) is not { } drawn || ReadDrawnTransforms(drawn.Node) is not [{ IsGroup: false } own]) return null;
+
+        var way = new HashSet<RenderNode>(drawn.Path, ReferenceEqualityComparer.Instance) { drawn.Node };
+        var transforms = new List<DrawnTransform>();
+        DrawableRenderNode? holder = null;
+        foreach (RenderNode node in drawn.Path)
+        {
+            switch (node)
+            {
+                case DrawableRenderNode outer:
+                    holder = outer;
+                    break;
+                case DrawableGroup.CustomTransformRenderNode group:
+                    transforms.Add(ReadDrawnTransform(holder?.Drawable?.Resource, group) with
+                    {
+                        Others = [.. FindHeldNodes(group).SelectMany(held => ReadDrawnTransforms(held, way))],
+                    });
+                    break;
+                case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
+                    transforms.Add(ReadDrawnTransform(
+                        holder is not null && FindTransformNodes(holder).Contains(transform) ? holder.Drawable?.Resource : null, transform));
+                    break;
+            }
+        }
+
+        return [.. transforms, own];
+
+        static IEnumerable<DrawableRenderNode> FindHeldNodes(ContainerRenderNode container)
+            => container.Children.SelectMany(child => child switch
+            {
+                DrawableRenderNode node => [node],
+                ContainerRenderNode inner => FindHeldNodes(inner),
+                _ => [],
+            });
+    }
+
+    // Drawable.Resource.RenderCore pushes the blend mode, then the transform its content is drawn under. A decorator does so for each
+    // drawable in it.
+    private static IEnumerable<RenderNode> FindTransformNodes(DrawableRenderNode node)
+        => node.Children.OfType<BlendModeRenderNode>().Where(blend => blend.Children.Count == 1).Select(blend => blend.Children[0]);
+
+    // The transforms of the drawable itself, without those it is in. Of a drawable among except, only those of its other branches.
+    private DrawnTransform[] ReadDrawnTransforms(DrawableRenderNode node, HashSet<RenderNode>? except = null)
+        => except?.Contains(node) == true && !FindTransformNodes(node).Any(except.Contains)
+            ? []
+            : [.. FindTransformNodes(node).Where(item => except?.Contains(item) != true)
+                .Select(item => ReadDrawnTransform(node.Drawable?.Resource, item)).OfType<DrawnTransform>()];
+
+    // It is of no drawable when resource is null.
+    private DrawnTransform? ReadDrawnTransform(Drawable.Resource? resource, RenderNode node)
+        => node switch
+        {
+            DrawableGroup.CustomTransformRenderNode group => ReadDrawnTransform(resource, group),
+            TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform => ReadDrawnTransform(resource, transform),
+            _ => null,
+        };
+
+    private static DrawnTransform ReadDrawnTransform(Drawable.Resource? resource, DrawableGroup.CustomTransformRenderNode node)
+        => new(resource?.GetOriginal(), node.Matrix)
+        {
+            Transform = node.Transform?.Resource.Matrix ?? Matrix.Identity,
+            TransformOrigin = node.TransformOrigin,
+            Bounds = node.Bounds.Value,
+            IsGroup = true,
+        };
+
+    private DrawnTransform ReadDrawnTransform(Drawable.Resource? resource, TransformRenderNode node)
+    {
+        if (resource is null) return new DrawnTransform(null, node.Transform);
+
+        Rect bounds = default;
+        foreach (RenderNode content in node.Children)
+        {
+            using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
+            bounds = bounds.Union(renderer.Measure().QueryBounds);
+        }
+
+        // The origin is within what the drawable measures, and what it draws can go beyond.
+        Point origin = resource.TransformOrigin.ToPixels(resource.Measure(FrameSize.ToSize(1)));
+        return new DrawnTransform(resource.GetOriginal(), node.Transform)
+        {
+            Transform = resource.Transform?.Matrix ?? Matrix.Identity,
+            TransformOrigin = new RelativePoint(origin, RelativeUnit.Absolute),
+            Bounds = bounds,
+        };
+    }
+
+    private (DrawableRenderNode Node, RenderNode[] Path)? FindMeasuredNode(Drawable drawable)
+        => FindTransitionedNode(drawable)
+            ?? (_nodeCache.TryGetValue(drawable, out Entry? entry) && _allCurrentEntries.Contains(entry)
+                ? (entry.Node, [])
+                : FindMeasuredNestedNode(drawable));
 
     /// <summary>Recalculates and caches current-frame bounds for drawables at the specified z-index.</summary>
     /// <remarks>This method must be called on the render thread.</remarks>

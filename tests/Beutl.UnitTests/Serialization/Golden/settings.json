@@ -87,6 +87,7 @@
     "PreviewGuideGridRows": 4,
     "PreviewGuideAspectRatios": "9:16, 1:1, 4:5, 2.39:1",
     "ShowPreviewBar": false,
+    "ShowMotionPath": false,
     "IsPreviewCheckerboardEnabled": false,
     "IsViewport3DSnapEnabled": false,
     "Viewport3DTranslateSnapStep": 10,

@@ -64,6 +64,7 @@ public partial class PlayerView
     private void UpdateHiddenHandles()
     {
         transformHandlesOverlay.HidesHandles = FindGradient() is not null || _textEdit is not null;
+        UpdateMotionPath();
         UpdateSelectionBar();
     }
 

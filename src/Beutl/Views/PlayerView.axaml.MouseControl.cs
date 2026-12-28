@@ -263,7 +263,7 @@ public partial class PlayerView
         if (_mouseState is null)
         {
             if (_textEdit is not null) ShowTextCursor(e);
-            else ShowGradientCursor(e);
+            else if (!ShowMotionPathCursor(e)) ShowGradientCursor(e);
             return;
         }
 
@@ -413,6 +413,13 @@ public partial class PlayerView
                     {
                         _mouseState = gradientHandler;
                         gradientHandler.OnPressed(e);
+                        return;
+                    }
+
+                    if (CreateMotionPathHandler(viewModel, imagePoint, e.ClickCount) is { } motionPathHandler)
+                    {
+                        _mouseState = motionPathHandler;
+                        motionPathHandler.OnPressed(e);
                         return;
                     }
 

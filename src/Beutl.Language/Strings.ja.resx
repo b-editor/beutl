@@ -2174,6 +2174,21 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="PreviewBar_Show" xml:space="preserve">
     <value>操作のバーを表示</value>
   </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>軌跡</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>位置にキーフレームがある要素を選択すると、動きの軌跡を表示します。</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>この時刻に移動</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>{0} にもキーフレームを追加</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>{0} だけのキーフレーム</value>
+  </data>
   <data name="Templates" xml:space="preserve">
     <value>テンプレート</value>
   </data>

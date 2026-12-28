@@ -31,6 +31,13 @@ internal static class LibraryEasingNames
         return end < 0 ? displayName : displayName[..end];
     }
 
+    // The way it is used, without the family.
+    public static string GetUse(string displayName)
+    {
+        int start = displayName.IndexOf(Separator, StringComparison.Ordinal);
+        return start < 0 ? displayName : displayName[(start + Separator.Length)..];
+    }
+
     public static string GetRowName(Type type, string displayName)
     {
         string? use = Families.Select(family =>
