@@ -17,6 +17,7 @@ using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -651,6 +652,31 @@ public sealed class WindowCommandsTests
         HeadlessTestHelpers.Settle();
 
         Assert.That(windows.Project.Items.OfType<Scene>().Select(item => item.Children.Count), Is.EqualTo(new[] { 0, 0, 0 }));
+    }
+
+    // An agent can add to the scene, or turn to another one, while the picker is open. The panel is gone in either case.
+    [AvaloniaTest]
+    public async Task The_button_of_the_scene_panel_imports_while_its_window_shows_the_scene([Values] bool switched)
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        EditViewModel editor = EditorOf(Main);
+        Scene third = AddScene(windows.Project, "third");
+        IStorageFile picture = PickedFile(CreatePicture(windows.Project));
+        var picked = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
+        windows.MainStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
+
+        HeadlessTestHelpers.Click(windows.MainView.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "importButton"));
+        if (switched)
+            TestShell.Editor.ActivateTabItem(third);
+        else
+            await AddSelectedClip(editor);
+        HeadlessTestHelpers.Settle();
+        Assert.That(windows.MainView.GetVisualDescendants().OfType<ScenePanelView>().Any(panel => panel.DataContext is ScenePanelViewModel shown
+            && ReferenceEquals(shown, editor.FindToolTab<ElementPropertyTabViewModel>()!.ScenePanel.Value)), Is.False);
+        picked.SetResult([picture]);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Mock.Get(picture).Invocations.Any(call => call.Method.Name == nameof(IDisposable.Dispose)));
+
+        Assert.That((editor.Scene.Children.Count, third.Children.Count), Is.EqualTo((switched ? 0 : 2, 0)));
     }
 
     [AvaloniaTest]

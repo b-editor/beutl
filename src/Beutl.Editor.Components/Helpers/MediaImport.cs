@@ -10,7 +10,8 @@ namespace Beutl.Editor.Components.Helpers;
 // Adds the files that the user picks to a scene, at the playhead.
 internal static class MediaImport
 {
-    // canAdd says whether the files still belong in the editor once the picker has closed.
+    // Gives up when target has left its window by the time the picker closes, as the controls of an editor do once the window
+    // shows another scene. canAdd says it for a target that stays.
     public static async Task PickAndAddAsync(
         IEditorContext editor, Scene scene, Control target, CaptionTemplateChooser captionChooser, Func<bool>? canAdd = null)
     {
@@ -23,8 +24,11 @@ internal static class MediaImport
                 new FilePickerOpenOptions { AllowMultiple = true });
             using IDisposable fileOwnership = SharedFilePickerOptions.OwnStorageFiles(files);
             // A scene can be closed or switched, or its editor suspended by a pull, while the picker is open.
-            if (!editor.IsEnabled.Value || canAdd?.Invoke() == false || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths)
+            if (!editor.IsEnabled.Value || TopLevel.GetTopLevel(target) != topLevel || canAdd?.Invoke() == false
+                || SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths)
+            {
                 return;
+            }
 
             (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
             await SceneFileDrop.AddAsync(
