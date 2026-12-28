@@ -10,7 +10,7 @@ internal sealed record SettingsSearchTarget(Type Context, Func<string> ReadTitle
 
 // A page on which the search found something, and the rows it found there, the best match first.
 internal sealed class SettingsSearchResult(
-    object key, string title, Func<object?> prepareContext, IReadOnlyList<SettingsSearchRow> rows, int score, bool isPageFirst)
+    object key, string title, Func<object?> getContext, IReadOnlyList<SettingsSearchRow> rows, int score, bool isPageFirst)
 {
     // What tells the page from the others: the type of its view model, or the extension whose settings it shows.
     public object Key { get; } = key;
@@ -24,8 +24,11 @@ internal sealed class SettingsSearchResult(
     // What Enter opens: null for the page itself, which matches no worse than its rows.
     public SettingsSearchRow? BestRow => isPageFirst ? null : Rows[0];
 
-    // The view model to open the page with, made ready to show what was found.
-    public object? PrepareContext() => prepareContext();
+    // Makes the page ready to show what was found.
+    public Action? Prepare { get; init; }
+
+    // The view model to open the page with: the one that is shown, if that is the page.
+    public object? GetContext(object? shown) => IsPageOf(shown) ? shown : getContext();
 
     public bool IsPageOf(object? context) => Key is Extension extension
         ? context is AnExtensionSettingsPageViewModel page && page.Extension == extension
@@ -35,22 +38,20 @@ internal sealed class SettingsSearchResult(
 // The search of the settings dialog: over the rows in SettingsSearchIndex, and over what is not the same on every PC,
 // which is the settings of the extensions, the software in the components page, and the commands of the key map. Each
 // is found by its name, its description, its choices, and the title above it, in the language of the app and in English.
+// Everything is read anew for each search: software and extensions come and go while the dialog is open, and one that is
+// kept here could not be unloaded.
 internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnlyList<SettingsSearchTarget> targets)
 {
-    private readonly Dictionary<Extension, IndexedPage?> _extensions = [];
-    private IndexedPage[]? _pages;
-
     public SettingsSearchResult[] Find(string? text)
     {
         var query = new Query(SearchWords.Fold(text), SearchWords.Parse(text).Words);
         if (query.Words.Length == 0)
             return [];
 
-        _pages ??= ReadPages();
         // The sort is stable, so pages that match alike stay in the order of the pane.
         return
         [
-            .. _pages.Concat(ReadExtensions())
+            .. ReadPages().Concat(ReadExtensions())
                 .Select(page => Find(page, query, text))
                 .OfType<SettingsSearchResult>()
                 .OrderByDescending(result => result.Score),
@@ -60,18 +61,14 @@ internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnly
     private SettingsSearchResult? Find(IndexedPage page, Query query, string? text)
     {
         int pageScore = page.Texts.Score(query);
-        Func<object?> prepareContext = page.GetContext;
+        Action? prepare = null;
         if (page.Key is Type type && type == typeof(KeyMapSettingsPageViewModel))
         {
             // The key map has a search of its own, which takes over what is typed here.
             bool hasCommands = settings.KeyMap.HasMatch(text);
             if (hasCommands)
                 pageScore = Math.Max(pageScore, IndexedTexts.OtherMatch);
-            prepareContext = () =>
-            {
-                settings.KeyMap.SearchText.Value = hasCommands ? text?.Trim() : null;
-                return page.GetContext();
-            };
+            prepare = () => settings.KeyMap.SearchText.Value = hasCommands ? text?.Trim() : null;
         }
 
         (SettingsSearchRow Row, int Score)[] rows =
@@ -86,19 +83,22 @@ internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnly
             return null;
 
         return new SettingsSearchResult(
-            page.Key, page.Title, prepareContext, [.. rows.Select(row => row.Row)], Math.Max(pageScore, best), pageScore >= best);
+            page.Key, page.Title, page.GetContext, [.. rows.Select(row => row.Row)], Math.Max(pageScore, best), pageScore >= best)
+        {
+            Prepare = prepare,
+        };
     }
 
     private bool IsShown(SettingsSearchRow row)
         => !(row.ThisEnvironmentOnly && settings.SettingsSync.IsEditingOtherEnvironment)
            && row.IsShown?.Invoke(settings) != false;
 
-    private IndexedPage[] ReadPages()
+    private IEnumerable<IndexedPage> ReadPages()
     {
         (string Title, SettingsSearchPage Page)[] own = Read();
         (string Title, SettingsSearchPage Page)[] english = CommandPaletteService.ReadEnglish(Read);
-        return [.. targets.Zip(own, english).Select(item => new IndexedPage(
-            item.First.Context, item.First.GetContext, item.Second.Title, item.Third.Title, item.Second.Page, item.Third.Page))];
+        return targets.Zip(own, english).Select(item => new IndexedPage(
+            item.First.Context, item.First.GetContext, item.Second.Title, item.Third.Title, item.Second.Page, item.Third.Page));
 
         (string, SettingsSearchPage)[] Read()
         {
@@ -121,30 +121,18 @@ internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnly
 
     // The settings of the extensions are this PC's, and are not shown for another environment.
     private IEnumerable<IndexedPage> ReadExtensions()
-    {
-        if (settings.SettingsSync.IsEditingOtherEnvironment)
-            yield break;
-
-        foreach (Extension extension in settings.ExtensionsPage.Extensions)
-        {
-            if (!_extensions.TryGetValue(extension, out IndexedPage? page))
-            {
-                page = ExtensionGuard.Call(extension, null, () => ReadExtension(extension));
-                _extensions.Add(extension, page);
-            }
-
-            if (page is not null)
-                yield return page;
-        }
-    }
+        => settings.SettingsSync.IsEditingOtherEnvironment
+            ? []
+            : settings.ExtensionsPage.Extensions
+                .Select(extension => ExtensionGuard.Call(extension, null, () => ReadExtension(extension)))
+                .OfType<IndexedPage>();
 
     private IndexedPage ReadExtension(Extension extension)
     {
         (string Title, SettingsSearchPage Page) own = Read();
         (string Title, SettingsSearchPage Page) english = CommandPaletteService.ReadEnglish(Read);
-        AnExtensionSettingsPageViewModel? context = null;
         return new IndexedPage(
-            extension, () => context ??= settings.CreateExtensionSettingsPage(extension), own.Title, english.Title, own.Page, english.Page);
+            extension, () => settings.CreateExtensionSettingsPage(extension), own.Title, english.Title, own.Page, english.Page);
 
         (string, SettingsSearchPage) Read() => (extension.DisplayName, new SettingsSearchPage(
             typeof(AnExtensionSettingsPageViewModel),

@@ -170,12 +170,15 @@ public partial class OptionsDisplayItem : TemplatedControl
         }
     }
 
+    // How long Highlight lasts.
+    internal static TimeSpan HighlightDuration { get; set; } = TimeSpan.FromSeconds(1.5);
+
     // Lights the row up for a moment, for the eye to find it, such as the one that a search led to.
     internal void Highlight()
     {
         _highlight?.Dispose();
         PseudoClasses.Set(":highlighted", true);
-        _highlight = DispatcherTimer.RunOnce(() => PseudoClasses.Set(":highlighted", false), s_highlightDuration);
+        _highlight = DispatcherTimer.RunOnce(() => PseudoClasses.Set(":highlighted", false), HighlightDuration);
     }
 
     private bool IsHeaderClickable => Clickable && (Expands || Navigates);
@@ -227,8 +230,6 @@ public partial class OptionsDisplayItem : TemplatedControl
         _isPressed = false;
         PseudoClasses.Set(":pressed", false);
     }
-
-    private static readonly TimeSpan s_highlightDuration = TimeSpan.FromSeconds(1.5);
 
     private bool _isPressed;
     private IDisposable? _highlight;

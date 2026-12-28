@@ -118,9 +118,11 @@ public sealed partial class SettingsDialog
 
     private void OpenSearchItem(SearchItem item)
     {
-        if (_viewModel is not { } settings || (item.Row?.Opens?.Invoke(settings) ?? item.Page.PrepareContext()) is not { } context)
+        object? shown = (frame.Content as Control)?.DataContext;
+        if (_viewModel is not { } settings || (item.Row?.Opens?.Invoke(settings) ?? item.Page.GetContext(shown)) is not { } context)
             return;
 
+        item.Page.Prepare?.Invoke();
         _isOpeningSearchResult = true;
         try
         {

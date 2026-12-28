@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -13,10 +14,12 @@ using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
+using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -25,6 +28,19 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class SettingsSearchTests
 {
+    private TimeSpan _highlightDuration;
+
+    // A setting stays lit up until the test has looked at it, however long that takes.
+    [SetUp]
+    public void SetUp()
+    {
+        _highlightDuration = OptionsDisplayItem.HighlightDuration;
+        OptionsDisplayItem.HighlightDuration = TimeSpan.FromDays(1);
+    }
+
+    [TearDown]
+    public void TearDown() => OptionsDisplayItem.HighlightDuration = _highlightDuration;
+
     [AvaloniaTest]
     public async Task A_found_setting_opens_its_page_and_is_shown_there()
     {
@@ -54,6 +70,7 @@ public sealed class SettingsSearchTests
 
         // Another setting on the page that is shown already.
         int visited = host.Frame.BackStack.Count;
+        OptionsDisplayItem.HighlightDuration = TimeSpan.FromMilliseconds(1);
         host.Type("gpu");
         HeadlessTestHelpers.Click(host.Item(SettingsStrings.SelectedGpu), ticks: 3);
         HeadlessTestHelpers.Render(3);
@@ -63,7 +80,8 @@ public sealed class SettingsSearchTests
             Assert.That(IsInView(Row(page, SettingsStrings.SelectedGpu)), Is.True);
         });
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => !row.Classes.Contains(":highlighted"), TimeSpan.FromSeconds(10));
+        OptionsDisplayItem lit = Row(page, SettingsStrings.SelectedGpu);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !lit.Classes.Contains(":highlighted"));
     }
 
     [AvaloniaTest]
@@ -218,10 +236,75 @@ public sealed class SettingsSearchTests
         await host.WaitForEntranceAsync();
         host.Capture("extension");
 
+        // Again on the page that is shown.
+        int visited = host.Frame.BackStack.Count;
+        host.Type("first path");
+        HeadlessTestHelpers.Click(host.Item("First path"), ticks: 3);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Frame.BackStack, Has.Count.EqualTo(visited));
+        Assert.That(Row(page, "First path").Classes, Does.Contain(":highlighted"));
+
         // The page's own way back needs the extensions behind it.
         await ((AnExtensionSettingsPageViewModel)page.DataContext).NavigateParent.ExecuteAsync();
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Frame.Content, Is.TypeOf<ExtensionsSettingsPage>());
+    }
+
+    // An extension that is unloaded while the dialog is open, as a development build is when it is built again, is gone
+    // from the search too, and the search does not keep it in memory.
+    [AvaloniaTest]
+    public async Task An_extension_that_is_unloaded_is_let_go()
+    {
+        await using DialogHost host = await DialogHost.OpenAsync();
+        var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        using var settings = new SettingsDialogViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel._beutlClients, provider);
+        var search = new SettingsSearch(settings, []);
+        WeakReference extension = SearchWithExtension(provider, search);
+        Assert.That(search.Find("second path"), Is.Empty);
+        for (int i = 0; i < 10 && extension.IsAlive; i++)
+        {
+            HeadlessTestHelpers.Settle();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.That(extension.IsAlive, Is.False);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference SearchWithExtension(ExtensionProvider provider, SettingsSearch search)
+    {
+        var extension = new SampleExtension();
+        provider.AddExtensions(902, [extension]);
+        Assert.That(search.Find("second path"), Has.Length.EqualTo(1));
+        provider.RemoveExtensions(902);
+        return new WeakReference(extension);
+    }
+
+    // The software of an extension comes and goes with it.
+    [AvaloniaTest]
+    public async Task Software_is_found_while_its_page_lists_it()
+    {
+        await using DialogHost host = await DialogHost.OpenAsync();
+        RuntimeComponentManager components = TestShell.MainViewModel.AppServices.GetRequiredService<RuntimeComponentManager>();
+        host.Type("sample codec");
+        Assert.That(host.Titles, Is.Empty);
+        var component = new SampleComponent();
+        components.Register(component);
+        try
+        {
+            HeadlessTestHelpers.Settle();
+            host.Type("sample code");
+            Assert.That(host.Titles, Is.EqualTo(new[] { ComponentStrings.Title, component.DisplayName }));
+        }
+        finally
+        {
+            components.Unregister(component);
+            HeadlessTestHelpers.Settle();
+        }
+
+        host.Type("sample codec");
+        Assert.That(host.Titles, Is.Empty);
     }
 
     [AvaloniaTest]
@@ -381,6 +464,19 @@ public sealed class SettingsSearchTests
         }
 
         private static string TitleOf(FANavigationViewItem item) => item.Content as string ?? ((SettingsSearchRow)item.Content!).Title;
+    }
+
+    private sealed class SampleComponent : RuntimeComponent
+    {
+        public override string Id => "settings-search-tests.sample-codec";
+
+        public override string DisplayName => "Sample codec";
+
+        public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
+            => Task.FromResult<RuntimeComponentInfo?>(null);
+
+        public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     private sealed class SampleExtension : Extension
