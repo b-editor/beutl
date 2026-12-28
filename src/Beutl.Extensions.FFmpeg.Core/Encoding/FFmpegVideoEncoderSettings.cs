@@ -174,10 +174,10 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
     // ProRes has a rate for each profile and frames that all stand alone, and x264 and x265 follow crf where it is set.
     public override bool IsUsed(IProperty property)
     {
-        if (IsGif) return property == DestinationSize || property == FrameRate;
+        if (IsGif) return ReferenceEquals(property, DestinationSize) || ReferenceEquals(property, FrameRate);
 
         bool isProRes = Codec.Value.Name.StartsWith("prores", StringComparison.Ordinal);
-        return property == Bitrate ? !isProRes && !UsesCrf : property != KeyframeRate || !isProRes;
+        return ReferenceEquals(property, Bitrate) ? !isProRes && !UsesCrf : !ReferenceEquals(property, KeyframeRate) || !isProRes;
     }
 
     private bool UsesCrf

@@ -171,9 +171,14 @@ internal sealed class BrushFieldsViewModel : IServiceProvider, IPropertyEditorCo
         foreach (IPropertyAdapter adapter in PropertyAdapterFactory.CreateAdapters(brush))
         {
             IProperty? property = adapter.GetEngineProperty();
-            if (property == (brush as GradientBrush)?.GradientStops || property == (brush as DrawableBrush)?.Drawable) continue;
+            if (ReferenceEquals(property, (brush as GradientBrush)?.GradientStops)
+                || ReferenceEquals(property, (brush as DrawableBrush)?.Drawable))
+            {
+                continue;
+            }
 
-            yield return brush is SolidColorBrush solid && property == solid.Opacity && adapter is IAnimatablePropertyAdapter<float> opacity
+            yield return brush is SolidColorBrush solid && ReferenceEquals(property, solid.Opacity)
+                && adapter is IAnimatablePropertyAdapter<float> opacity
                 ? new SolidOpacityAdapter(solid, opacity)
                 : adapter;
         }

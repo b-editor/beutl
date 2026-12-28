@@ -95,7 +95,6 @@ public class SpeedIntegratorTests
     [Test]
     public void An_edit_of_the_animation_forgets_where_the_last_query_stopped()
     {
-        const int Rate = 48000;
         KeyFrameAnimation<float> animation = TestAnimations.Linear(100f, 100f, MediaTime.FromSeconds(10));
         using var integrator = new SpeedIntegrator();
         integrator.EnsureCache(animation);

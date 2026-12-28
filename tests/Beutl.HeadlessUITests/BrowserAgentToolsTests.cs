@@ -256,9 +256,9 @@ public sealed class BrowserAgentToolsTests
             }
 
             // Nothing can be acted on in a tab with no page.
-            BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(
+            BrowserAgentException? refused = await Assert.ThrowsAsync<BrowserAgentException>(
                 async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default));
-            Assert.That(refused.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
+            Assert.That(refused!.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
 
             // The tab moves on while the user answers. The call stays with the site it was made for.
             vm.CompleteNavigation(s_page, true, false, false);

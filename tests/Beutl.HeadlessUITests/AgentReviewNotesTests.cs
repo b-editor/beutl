@@ -376,7 +376,7 @@ public sealed class AgentReviewNotesTests
             Assert.That(ui.Scene.Markers, Has.Count.EqualTo(1));
         });
         TestShell.Editor.AgentWorkspaceHost = null;
-        Assert.That(AgentReviewSession.SenderOf(ui.Editor, pin), Is.Null);
+        Assert.That((object?)AgentReviewSession.SenderOf(ui.Editor, pin), Is.Null);
     }
 
     // Lets the rows move into place.

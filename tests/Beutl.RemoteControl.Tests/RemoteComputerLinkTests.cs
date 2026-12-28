@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using Beutl.RemoteControl;
 
@@ -659,6 +660,7 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
+    [UnsupportedOSPlatform("windows")]
     public async Task AComputerThatCannotSaveTheEndOfTheLinkIsToldAgain()
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");

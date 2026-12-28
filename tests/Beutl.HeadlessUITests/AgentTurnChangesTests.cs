@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
@@ -277,7 +278,7 @@ public sealed class AgentTurnChangesTests
     private static (int R, int G, int B) ColorAtCenter(AgentTurnPicture picture)
     {
         using var stream = new MemoryStream();
-        picture.Preview!.Load()!.Save(stream);
+        picture.Preview!.Load()!.Save(stream, PngBitmapEncoderOptions.Default);
         using SKBitmap bitmap = SKBitmap.Decode(stream.ToArray());
         SKColor color = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
         // JPEG changes the colors a little.

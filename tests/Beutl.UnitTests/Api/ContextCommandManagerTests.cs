@@ -208,7 +208,7 @@ public class ContextCommandManagerTests
 
         while (!listing.IsCancellationRequested)
         {
-            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e.Definition.Id == CommandId));
+            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e!.Definition.Id == CommandId));
             Assert.That(manager.GetDefinitions<TestViewExtension>().ToArray(), Has.Length.EqualTo(1));
         }
 

@@ -36,18 +36,19 @@ public sealed class PartsSplitEdgeTests
         });
         yield return Case("diagonal edges", 3, static (canvas, paint) =>
         {
-            using var diamond = new SKPath();
-            diamond.MoveTo(14, 4);
-            diamond.LineTo(25, 15);
-            diamond.LineTo(14, 26);
-            diamond.LineTo(3, 15);
-            diamond.Close();
+            using var builder = new SKPathBuilder();
+            builder.MoveTo(14, 4);
+            builder.LineTo(25, 15);
+            builder.LineTo(14, 26);
+            builder.LineTo(3, 15);
+            builder.Close();
+            using SKPath diamond = builder.Detach();
             canvas.DrawPath(diamond, paint);
-            using var triangle = new SKPath();
-            triangle.MoveTo(30.4f, 8.2f);
-            triangle.LineTo(55.7f, 17.9f);
-            triangle.LineTo(36.1f, 33.3f);
-            triangle.Close();
+            builder.MoveTo(30.4f, 8.2f);
+            builder.LineTo(55.7f, 17.9f);
+            builder.LineTo(36.1f, 33.3f);
+            builder.Close();
+            using SKPath triangle = builder.Detach();
             canvas.DrawPath(triangle, paint);
             paint.Style = SKPaintStyle.Stroke;
             paint.StrokeWidth = 1;

@@ -186,9 +186,9 @@ public class VersionControlCommitChangesViewTests
         Assert.That(model.CommitChanges.Rows, Has.Count.GreaterThanOrEqualTo(minimum));
         for (int i = 0; i < minimum; i++)
         {
-            var row = list.ContainerFromIndex(i) as ListBoxItem;
-            Assert.That(row, Is.Not.Null, $"row {i}");
-            Point topLeft = row!.TranslatePoint(default, list)!.Value;
+            Assert.That(list.ContainerFromIndex(i), Is.InstanceOf<ListBoxItem>(), $"row {i}");
+            var row = (ListBoxItem)list.ContainerFromIndex(i)!;
+            Point topLeft = row.TranslatePoint(default, list)!.Value;
             Assert.Multiple(() =>
             {
                 Assert.That(row.IsEffectivelyVisible, Is.True, $"row {i}");

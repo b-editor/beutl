@@ -935,7 +935,7 @@ public sealed class SceneInputListTests
         }, message: $"The row of {input.Name.Value} did not appear.");
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
-        return row;
+        return row!;
     }
 
     private static float Evaluate(IProperty property, double seconds)

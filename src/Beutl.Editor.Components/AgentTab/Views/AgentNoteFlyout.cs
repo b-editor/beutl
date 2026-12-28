@@ -28,7 +28,7 @@ internal sealed class AgentNoteFlyout : Flyout
         _editor.NoteBox.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Content = _editor;
         Opened += (_, _) => Dispatcher.UIThread.Post(() => _editor.NoteBox.Focus(), DispatcherPriority.Input);
-        Closed += (_, _) => OnClosed();
+        Closed += (_, _) => KeepOrRemove();
     }
 
     // The text of a new note or the new text of one goes to keep. remove takes away the mark of a new one, or the note.
@@ -84,7 +84,7 @@ internal sealed class AgentNoteFlyout : Flyout
         action?.Invoke();
     }
 
-    private void OnClosed()
+    private void KeepOrRemove()
     {
         if (_isDone)
             return;

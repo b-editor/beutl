@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -591,6 +592,7 @@ public sealed class AiAgentSettingsPageViewModelTests
     }
 
     [AvaloniaTest]
+    [UnsupportedOSPlatform("windows")]
     public async Task Uninstall_retries_files_in_a_directory_that_denied_access()
     {
         if (OperatingSystem.IsWindows())

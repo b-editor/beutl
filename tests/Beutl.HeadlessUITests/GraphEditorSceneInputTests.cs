@@ -694,8 +694,8 @@ public sealed class GraphEditorSceneInputTests
         button!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
-        Assert.That(button.IsEffectivelyVisible, Is.True);
-        HeadlessTestHelpers.Click(button);
+        Assert.That(button!.IsEffectivelyVisible, Is.True);
+        HeadlessTestHelpers.Click(button!);
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
     }

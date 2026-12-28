@@ -69,9 +69,9 @@ public sealed class AVFVideoEncoderSettings : VideoEncoderSettings
     public override bool IsUsed(IProperty property)
     {
         bool isJpeg = Codec.Value == VideoCodec.JPEG && !IsHdr;
-        return property == JPEGQuality ? isJpeg
-            : property == Bitrate || property == KeyframeRate ? !isJpeg
-            : property != ProfileLevelH264 || (Codec.Value is VideoCodec.Default or VideoCodec.H264 && !IsHdr);
+        return ReferenceEquals(property, JPEGQuality) ? isJpeg
+            : ReferenceEquals(property, Bitrate) || ReferenceEquals(property, KeyframeRate) ? !isJpeg
+            : !ReferenceEquals(property, ProfileLevelH264) || (Codec.Value is VideoCodec.Default or VideoCodec.H264 && !IsHdr);
     }
 
     public enum VideoCodec

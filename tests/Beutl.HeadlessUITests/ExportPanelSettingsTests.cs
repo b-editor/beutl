@@ -981,7 +981,7 @@ public sealed class ExportPanelSettingsTests
 
             public IProperty<SoundCodec> Codec { get; } = Property.CreateValue(SoundCodec.Auto);
 
-            public override bool IsUsed(IProperty property) => property == Codec || Codec.Value != SoundCodec.None;
+            public override bool IsUsed(IProperty property) => ReferenceEquals(property, Codec) || Codec.Value != SoundCodec.None;
         }
 
         private sealed class Controller(string file) : EncodingController(file)

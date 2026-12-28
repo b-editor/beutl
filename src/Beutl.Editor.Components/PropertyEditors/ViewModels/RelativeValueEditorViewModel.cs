@@ -40,7 +40,7 @@ public abstract class RelativeValueEditorViewModel<T>(IPropertyAdapter<T> proper
     void IRelativeUnitEditor.SetUnit(Graphics.RelativeUnit unit)
     {
         if (Mirrors((editor, _) => ((IRelativeUnitEditor)editor).SetUnit(unit))) return;
-        T value = GetEditingValue();
+        T value = GetEditingValue()!;
         SetValue(value, WithUnit(value, unit));
     }
 

@@ -43,7 +43,9 @@ public sealed class CombinedEditorAttribute(string second) : Attribute
             if (!ReferenceEquals(first, property) && !others.Contains(property.Name)) continue;
 
             IProperty?[] members = [first, .. others.Select(name => properties.FirstOrDefault(other => other.Name == name))];
-            return members.Contains(null) ? null : members!;
+            if (members.Contains(null)) return null;
+
+            return members!;
         }
 
         return null;

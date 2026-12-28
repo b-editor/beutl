@@ -24,14 +24,14 @@ public class ObjectPropertyTabLifetimeTests
             editors.AddRange(tab.ChildContext.Value!.Contexts.OfType<PropertyEditorViewModel>());
         }
 
-        Assert.That(editors, Is.Not.Empty.And.All.Matches<PropertyEditorViewModel>(context => !context.IsDisposed));
+        Assert.That(editors, Is.Not.Empty.And.All.Matches<PropertyEditorViewModel>(context => !context!.IsDisposed));
 
         tab.Dispose();
 
         Assert.Multiple(() =>
         {
             Assert.That(tab.ChildContext.Value, Is.Null);
-            Assert.That(editors, Has.All.Matches<PropertyEditorViewModel>(context => context.IsDisposed));
+            Assert.That(editors, Has.All.Matches<PropertyEditorViewModel>(context => context!.IsDisposed));
         });
     }
 
