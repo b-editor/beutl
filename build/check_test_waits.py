@@ -23,6 +23,8 @@ SHORTEST_LIMIT = 30.0
 SHORTEST_ELAPSED = 10.0
 
 ASYNC_ASSERTION = re.compile(r"(?<![\w.])Assert\.(ThrowsAsync|CatchAsync|ThatAsync|MultipleAsync|DoesNotThrowAsync)\b")
+# A statement can follow these without a bracket or a semicolon.
+ENDS_IN_KEYWORD = re.compile(r"\b(?:else|do)$")
 WAIT = re.compile(
     r"\b(\w*(?:WaitAsync|WaitUntil|WaitUntilAsync|UntilAsync|SpinUntil|PumpUntil|SignalAndWait|WaitAll|WaitOne|WaitForExit)"
     r"|(?<=\.)(?:Wait|Join))\s*\(")
@@ -105,7 +107,7 @@ def check(source: str) -> list[tuple[int, str]]:
 
     for match in ASYNC_ASSERTION.finditer(code):
         before = code[:match.start()].rstrip()
-        if not before or before[-1] in ";{})":
+        if not before or before[-1] in ";{})" or ENDS_IN_KEYWORD.search(before):
             report(match.start(), f"Assert.{match[1]} returns a task: await it.")
 
     for match in WAIT.finditer(code):
