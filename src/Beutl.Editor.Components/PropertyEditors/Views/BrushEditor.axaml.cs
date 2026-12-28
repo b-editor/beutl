@@ -10,10 +10,12 @@ using Beutl.Controls;
 using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Media;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -28,6 +30,7 @@ public sealed partial class BrushEditor : UserControl
     private readonly LazyPresenterEditorParts _parts;
     private readonly bool _isField;
     private readonly SerialDisposable _windowRequests = new();
+    private readonly SerialDisposable _sharedStop = new();
     // Whose brush the open window shows. The field can be given another one while it closes.
     private BrushEditorViewModel? _windowOwner;
 
@@ -342,9 +345,11 @@ public sealed partial class BrushEditor : UserControl
             {
                 OpenColorMenuFromField();
                 _windowOwner?.IsWindowOpen.Value = true;
+                if (_windowOwner is { } owner) owner.GetService<OpenBrush>()?.Open(owner);
                 // A drag of the number holds the session that its writes to the stop go to.
                 if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter)
                 {
+                    ShareSelectedStop(presenter);
                     presenter.OpenStopPositionDrag = (owner, stop) =>
                         DataContext is BrushEditorViewModel { IsDisposed: false } edited ? _drag.Open(edited, owner, stop) : null;
                 }
@@ -352,7 +357,9 @@ public sealed partial class BrushEditor : UserControl
             _flyout.Closed += (_, _) =>
             {
                 HideFields();
+                _sharedStop.Disposable = null;
                 _windowOwner?.IsWindowOpen.Value = false;
+                if (_windowOwner is { } owner) owner.GetService<OpenBrush>()?.Close(owner);
                 _windowOwner = null;
             };
         }
@@ -369,6 +376,23 @@ public sealed partial class BrushEditor : UserControl
             SideWindow.Show(_flyout, fieldButton);
         else
             _flyout.ShowAt(BrushPreviewButton);
+    }
+
+    // The preview selects colors too, and marks the one that is selected.
+    private void ShareSelectedStop(BrushEditorFlyoutPresenter presenter)
+    {
+        if (_windowOwner is not { } owner) return;
+
+        owner.SelectedStop.Value = Math.Max(0, presenter.SelectedStopIndex);
+        presenter.SelectedStopChanged += Take;
+        _sharedStop.Disposable = new CompositeDisposable(
+            owner.SelectedStop.Subscribe(index => presenter.SelectedStopIndex = index),
+            Disposable.Create(() => presenter.SelectedStopChanged -= Take));
+
+        void Take(object? sender, EventArgs e)
+        {
+            if (presenter.SelectedStopIndex >= 0) owner.SelectedStop.Value = presenter.SelectedStopIndex;
+        }
     }
 
     private void OnBrushTypeChanged(object? sender, BrushType e)

@@ -22,7 +22,7 @@ using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands, ITargetPickerViewModel
+public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands, ITargetPickerViewModel
 {
     private IDisposable? _revoker;
     private IDisposable? _displayStopsRevoker;

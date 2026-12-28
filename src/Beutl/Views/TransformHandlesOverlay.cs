@@ -108,6 +108,18 @@ internal sealed partial class TransformHandlesOverlay : Control
 
     public AvaPoint PivotImage => _pivotImage;
 
+    // Whether something else is edited on the object. It keeps its place.
+    public bool HidesHandles
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            HdrOverlay.InvalidateVisual(this);
+        }
+    }
+
     public void Update(
         BtlDrawable? drawable,
         Element? element,
@@ -180,6 +192,7 @@ internal sealed partial class TransformHandlesOverlay : Control
         RenderSelectionBoxes(context);
         RenderSnapLines(context);
         if (!HasShape) return;
+        if (HidesHandles) return;
         if (!ShowsTransformHandles)
         {
             RenderEditingHandles(context);
@@ -239,7 +252,7 @@ internal sealed partial class TransformHandlesOverlay : Control
 
     public HandleKind HitTest(AvaPoint imagePoint)
     {
-        if (!HasShape || !ShowsTransformHandles) return HandleKind.None;
+        if (!HasShape || HidesHandles || !ShowsTransformHandles) return HandleKind.None;
 
         double tol = HandleSize / 2 + 2;
         double centerTol = CenterMarkerRadius + 2;

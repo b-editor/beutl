@@ -113,6 +113,7 @@ public partial class PlayerView
                 Selection.Value: { } selection,
             }
             && _mouseState is null or { IsDragging: false }
+            && FindGradient() is null
             && transformHandlesOverlay.SelectedBounds is { } bounds
             && transformHandlesOverlay.TransformToVisual(previewViewport) is { } toViewport)
         {
@@ -141,21 +142,28 @@ public partial class PlayerView
             Math.Clamp(selected.Center.X - (size.Width / 2), BarInset, Math.Max(BarInset, room.Width - size.Width - BarInset))));
     }
 
-    // The keys of the actions, and Escape, which selects nothing.
+    // The keys of the actions, and Escape, which closes the window of a brush, or selects nothing.
     private bool HandleSelectionKey(PlayerViewModel viewModel, KeyEventArgs e)
     {
         if (viewModel is not { IsPlaybackActive: false, AreEditingHandlesShown.Value: true, Selection.Value: { } selection }) return false;
 
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && !viewModel.IsEffectComparisonActive.Value)
         {
-            viewModel.SelectHere(() => viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectOnly([]));
+            if (viewModel.EditViewModel.GetRequiredService<OpenBrush>().Current.Value is { } brush)
+                brush.RequestedWindow.Value = false;
+            else
+                viewModel.SelectHere(() => viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectOnly([]));
             return true;
         }
 
         selection.Refresh();
         if (PreviewSelectionBar.FindAction(e) is not { } action || !selection.Actions.Contains(action)) return false;
 
-        Perform(action, null);
+        // The color that is marked on the line of a gradient goes before the object does.
+        if (action == PreviewAction.Delete && FindGradient() is { } gradient)
+            RemoveSelectedColor(viewModel, gradient);
+        else
+            Perform(action, null);
         return true;
     }
 

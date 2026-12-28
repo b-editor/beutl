@@ -71,6 +71,12 @@ public abstract partial class Shape : Drawable
             }
         }
 
+        internal override (Rect Box, Matrix Transform)? FindBrushBox()
+        {
+            float thickness = Pen is null ? 0 : ActualThickness(Pen);
+            return GetGeometry() is { } geometry ? (geometry.Bounds, Matrix.CreateTranslation(thickness, thickness)) : null;
+        }
+
         /// <summary>The resource <see cref="ReconcileGeometry"/> keeps for a shape that builds its own geometry.</summary>
         private protected Geometry.Resource? GeometryResource => _geometryResource;
 

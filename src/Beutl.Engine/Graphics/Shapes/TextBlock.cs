@@ -352,6 +352,23 @@ public partial class TextBlock : Drawable
             }
         }
 
+        // The brush of a tag is not the text's own.
+        internal override (Rect Box, Matrix Transform)? FindBrushBox()
+        {
+            foreach (TextPartLayout.Run run in GetTextPartLayout().Runs)
+            {
+                if (run.IsReading || (run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill))) continue;
+                if (!SplitByCharacters) return (run.Text.ActualBounds, run.Transform);
+
+                foreach (Geometry.Resource letter in run.Text.ToGeometries())
+                {
+                    if (letter.Bounds is { Width: > 0, Height: > 0 } box) return (box, run.Transform);
+                }
+            }
+
+            return null;
+        }
+
         private bool HasStrokeBelowFill()
         {
             foreach (TextElement element in GetTextElements())

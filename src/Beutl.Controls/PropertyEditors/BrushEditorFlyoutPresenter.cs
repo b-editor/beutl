@@ -120,6 +120,19 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
 
     private GradientStop? SelectedStop => _gradientStopsSlider?.SelectedStop;
 
+    internal event EventHandler? SelectedStopChanged;
+
+    // Where the selected stop is among the others, or -1 without one.
+    internal int SelectedStopIndex
+    {
+        get => SelectedStop is { } stop ? _gradientStopsSlider!.Stops?.IndexOf(stop) ?? -1 : -1;
+        set
+        {
+            if (value != SelectedStopIndex && _gradientStopsSlider?.Stops is { } stops && value >= 0 && value < stops.Count)
+                _gradientStopsSlider.SelectedStop = stops[value];
+        }
+    }
+
     // Ends the stop or color drag in progress without confirming it, for a host that ended the gesture itself.
     public void StopDrag()
     {
@@ -288,6 +301,7 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             .Switch()
             .Subscribe(offset => StopPosition.Value = (float)(offset * 100))
             .DisposeWith(_disposables);
+        selected.Subscribe(_ => SelectedStopChanged?.Invoke(this, EventArgs.Empty)).DisposeWith(_disposables);
 
         Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))
             .Subscribe(t => GradientStopChanged?.Invoke(this, t.EventArgs))

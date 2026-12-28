@@ -76,6 +76,10 @@ public abstract partial class Drawable : EngineObject
         // Operations outside the drawable's own effect chain survive that chain's input isolation.
         internal virtual bool ClearsTargetBeforeEffects => false;
 
+        // The box that the brushes of the object are laid out on, and what takes it into the coordinates that the object draws in.
+        // A text lays them out on each part that it draws, and this is the first. Null without such a box.
+        internal virtual (Rect Box, Matrix Transform)? FindBrushBox() => null;
+
         // Whether RenderCore draws the content in the parent's coordinates rather than under a transform of its own.
         internal virtual bool RecordsContentInParentSpace => false;
 

@@ -260,7 +260,11 @@ public partial class PlayerView
 
     private void OnFramePointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_mouseState is null) return;
+        if (_mouseState is null)
+        {
+            ShowGradientCursor(e);
+            return;
+        }
 
         _mouseState.OnMoved(e);
         UpdateSelectionBar();
@@ -388,6 +392,13 @@ public partial class PlayerView
                     {
                         _mouseState = new MouseControlMarkerPin(this, viewModel, pinned);
                         _mouseState.OnPressed(e);
+                        return;
+                    }
+
+                    if (CreateGradientHandler(viewModel, imagePoint) is { } gradientHandler)
+                    {
+                        _mouseState = gradientHandler;
+                        gradientHandler.OnPressed(e);
                         return;
                     }
 
