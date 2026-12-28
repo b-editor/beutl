@@ -223,6 +223,21 @@
     <Style Selector="CheckBox">
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- FluentAvalonia puts these at the top of their row, where they are lower than a button, whose height follows the
+         font. They fill the row instead, as a TextBox does. -->
+    <Style Selector="ComboBox, AutoCompleteBox, ui|FAComboBox, ui|FANumberBox">
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+    <!-- FluentAvalonia keeps the fill of a button inside its border. No border is seen here, so the button would look lower
+         than a field beside it, whose fill goes to the middle of the border. The accent color has a line around it that goes
+         to the edge, and would look blurred there. -->
+    <Style Selector="Button:not(.accent), RepeatButton, ToggleButton:not(:checked), DropDownButton">
+        <Setter Property="BackgroundSizing" Value="CenterBorder" />
+    </Style>
+    <!-- The placeholder stands where the selected item does. -->
+    <Style Selector="ComboBox">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="ComboBox /template/ ContentPresenter#ContentPresenter">
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
