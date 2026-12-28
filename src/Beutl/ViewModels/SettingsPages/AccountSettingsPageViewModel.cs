@@ -182,6 +182,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
             try
             {
                 _cts.Value = new CancellationTokenSource();
+                Error.Value = "";
                 _ = provider switch
                 {
                     "Google" => await _clients.SignInWithGoogleAsync(_cts.Value.Token),
