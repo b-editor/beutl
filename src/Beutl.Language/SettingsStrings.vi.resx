@@ -374,6 +374,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Phím tắt</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Tìm cài đặt</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Không có cài đặt phù hợp</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Tìm phím tắt</value>
   </data>

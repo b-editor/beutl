@@ -374,6 +374,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Mapa de teclas</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Pesquisar configurações</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Nenhuma configuração correspondente</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Pesquisar atalhos</value>
   </data>

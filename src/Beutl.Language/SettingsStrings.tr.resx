@@ -374,6 +374,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Tuş eşlemi</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Ayarlarda ara</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Eşleşen ayar yok</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Kısayollarda ara</value>
   </data>
