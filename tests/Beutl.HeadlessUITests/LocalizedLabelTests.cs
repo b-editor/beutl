@@ -30,7 +30,7 @@ public sealed class LocalizedLabelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(ElementPropertyTabExtension.Instance.DisplayName, Is.EqualTo(Strings.ElementProperty));
+            Assert.That(ElementPropertyTabExtension.Instance.DisplayName, Is.EqualTo(Strings.Properties));
             Assert.That(ObjectPropertyTabExtension.Instance.DisplayName, Is.EqualTo(Strings.Properties));
             Assert.That(NodeGraphTabExtension.Instance.DisplayName, Is.EqualTo(Strings.NodeGraph));
         });

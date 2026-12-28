@@ -5,13 +5,15 @@ using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+namespace Beutl.Editor.Components.SceneInputs.ViewModels;
+
+// Asks for the row of an input, or for the list as a whole.
+internal sealed record SceneInputReveal(SceneInput? Input);
 
 internal sealed class SceneInputListViewModel : IDisposable
 {
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
-    private readonly ReactivePropertySlim<bool> _isEmpty = new();
 
     public SceneInputListViewModel(IEditorContext editorContext, Scene scene)
     {
@@ -21,12 +23,10 @@ internal sealed class SceneInputListViewModel : IDisposable
         scene.Inputs.CollectionChanged += OnInputsChanged;
     }
 
-    // Raised when the list should come into view, as after a picking that ended, or the row of one input.
-    public event Action<SceneInput?>? RevealRequested;
+    // What should come into view, as after a picking that ended, until a view has shown it.
+    public ReactivePropertySlim<SceneInputReveal?> PendingReveal { get; } = new();
 
     public ObservableCollection<SceneInputItemViewModel> Items { get; } = [];
-
-    public IReadOnlyReactiveProperty<bool> IsEmpty => _isEmpty;
 
     // Starts making inputs of the properties clicked, or ends it while it is on.
     public void TogglePicking()
@@ -37,7 +37,7 @@ internal sealed class SceneInputListViewModel : IDisposable
             SceneInputPicker.Start(_editorContext, _scene, input: null);
     }
 
-    public void Reveal(SceneInput? input = null) => RevealRequested?.Invoke(input);
+    public void Reveal(SceneInput? input = null) => PendingReveal.Value = new SceneInputReveal(input);
 
     public void Move(int oldIndex, int newIndex)
     {
@@ -69,8 +69,6 @@ internal sealed class SceneInputListViewModel : IDisposable
             else if (!ReferenceEquals(Items[i], item))
                 Items.Move(Items.IndexOf(item), i);
         }
-
-        _isEmpty.Value = Items.Count == 0;
     }
 
     public void Dispose()
@@ -79,6 +77,6 @@ internal sealed class SceneInputListViewModel : IDisposable
         foreach (SceneInputItemViewModel item in Items)
             item.Dispose();
         Items.Clear();
-        _isEmpty.Dispose();
+        PendingReveal.Dispose();
     }
 }

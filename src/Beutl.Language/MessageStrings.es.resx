@@ -421,8 +421,8 @@ Podrás seguir editando cuando termine.</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Para añadir una entrada, pulsa + y haz clic en una propiedad, o elige «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Añade una entrada haciendo clic en la propiedad que se vinculará a ella. También puedes usar «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Selecciona un elemento y haz clic en las propiedades que quieras convertir en entradas. Pulsa Esc para terminar.</value>
@@ -513,9 +513,6 @@ Podrás seguir editando cuando termine.</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>El elemento seleccionado no renderiza nada (0 × 0 px), por lo que no se puede guardar como imagen.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Se canceló la aplicación porque la configuración de la escena se volvió no válida al pausar la reproducción.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La validación no está disponible aquí; el script no se comprobó.</value>

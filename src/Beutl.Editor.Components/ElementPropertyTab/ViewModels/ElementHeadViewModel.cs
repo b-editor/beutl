@@ -156,16 +156,18 @@ internal sealed class ElementTimeLineViewModel : IDisposable
     public void Seek(MediaTime position)
     {
         MediaTime start = _element.Start.Value;
-        if (!Times.Value.Contains(position))
-        {
-            Rational rate = _scene.GetFrameRate();
-            long first = start.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-            long last = Math.Max((start + Length.Value).ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1, first);
-            long frame = (start + position).ToFrame(rate, MidpointRounding.AwayFromZero);
-            position = MediaTime.FromFrames(Math.Clamp(frame, first, last), rate) - start;
-        }
+        _clock?.Seek(Times.Value.Contains(position)
+            ? start + position
+            : FindFrame(_scene.GetFrameRate(), start, Length.Value, position));
+    }
 
-        _clock?.Seek(start + position);
+    // The frame that shows position, counted from start, of what lasts for length from there.
+    internal static MediaTime FindFrame(Rational rate, MediaTime start, MediaTime length, MediaTime position)
+    {
+        long first = start.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
+        long last = Math.Max((start + length).ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1, first);
+        long frame = (start + position).ToFrame(rate, MidpointRounding.AwayFromZero);
+        return MediaTime.FromFrames(Math.Clamp(frame, first, last), rate);
     }
 
     public void Point(PropertyEditorViewModel field, bool isPointed)

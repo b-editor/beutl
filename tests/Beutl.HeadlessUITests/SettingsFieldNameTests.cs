@@ -1,14 +1,15 @@
 ﻿using System.Globalization;
+using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.PreviewSettingsTab.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab.Views;
 using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -34,8 +35,8 @@ public sealed class SettingsFieldNameTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("scene-settings-names");
         await InEveryLanguageAsync(culture =>
         {
-            using var model = new SceneSettingsTabViewModel(editor);
-            AssertNames(new SceneSettingsTabView { DataContext = model }, "scene", culture);
+            using var model = new ScenePanelViewModel(editor, editor.Scene, Observable.Return(true));
+            AssertNames(new ScenePanelView { DataContext = model }, "scene", culture);
             return Task.CompletedTask;
         });
     }

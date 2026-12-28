@@ -416,8 +416,8 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>シーンの入力「{0}」にリンクしています</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>＋ を押してプロパティをクリックすると、入力を追加できます。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>リンクするプロパティをクリックして、入力を追加します。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>要素を選択し、入力にするプロパティをクリックしてください。Esc で終了します。</value>
@@ -508,9 +508,6 @@
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>選択した要素は何も描画しないため (0 × 0 px)、画像として保存できません。</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>再生の一時停止中にシーン設定が無効になったため、適用をキャンセルしました。</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>ここでは検証を利用できません。スクリプトはチェックされていません。</value>

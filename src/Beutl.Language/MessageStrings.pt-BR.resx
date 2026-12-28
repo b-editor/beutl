@@ -421,8 +421,8 @@ Deseja reiniciar o aplicativo?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado à entrada da cena "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Para adicionar uma entrada, pressione + e clique em uma propriedade, ou escolha "Vincular à entrada da cena" no menu de uma propriedade.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Adicione uma entrada clicando na propriedade a ser vinculada. Também é possível usar "Vincular à entrada da cena" no menu de uma propriedade.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Selecione um elemento e clique nas propriedades para torná-las entradas. Pressione Esc para terminar.</value>
@@ -513,9 +513,6 @@ Deseja reiniciar o aplicativo?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>O elemento selecionado não renderiza nada (0 × 0 px), então não pode ser salvo como imagem.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>A aplicação foi cancelada porque as configurações da cena se tornaram inválidas ao pausar a reprodução.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>A validação não está disponível aqui; o script não foi verificado.</value>

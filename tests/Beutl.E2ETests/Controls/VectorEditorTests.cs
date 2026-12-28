@@ -3,6 +3,7 @@ using System.Reactive.Disposables;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Graphics;
@@ -44,6 +45,21 @@ public class VectorEditorTests
 
         Assert.That(confirmed, Is.Not.Empty);
         Assert.That(confirmed[^1].Item1, Is.EqualTo(7));
+    }
+
+    [AvaloniaTest]
+    public void Vector2_focus_loss_confirms_the_number_that_was_typed_before_the_text_stopped_being_one()
+    {
+        var editor = new Vector2Editor<int> { Header = "Size", FirstValue = 640, SecondValue = 480 };
+        using var host = new EditorTestHost<Vector2Editor<int>>(editor);
+        var confirmed = new List<(int, int)>();
+        editor.ValueConfirmed += (_, e) => confirmed.Add(((PropertyEditorValueChangedEventArgs<(int, int)>)e).NewValue);
+
+        host.TypeInto(host.Require<TextBox>("PART_InnerFirstTextBox"), "1280");
+        host.Window.KeyTextInput("x");
+        host.MoveFocusToSink();
+
+        Assert.That(confirmed, Is.EqualTo(new[] { (1280, 480) }));
     }
 
     [AvaloniaTest]

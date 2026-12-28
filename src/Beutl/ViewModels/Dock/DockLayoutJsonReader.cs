@@ -157,12 +157,13 @@ internal sealed class DockLayoutJsonReader
         if (obj["activeDockableIndex"] is JsonValue aiVal)
             aiVal.TryGetValue(out activeDockableIndex);
 
-        List<IDockable> dockables = RestoreNodes(obj, "tools");
+        // A tool that is gone, such as one of a removed package, moves those after it up, but not the one in front.
+        List<IDockable?> entries = RestoreEntries(obj, "tools");
+        IDockable[] dockables = [.. entries.OfType<IDockable>()];
 
-        dock.VisibleDockables = Factory.CreateList<IDockable>(dockables.ToArray());
-        if (activeDockableIndex >= 0 && activeDockableIndex < dockables.Count)
+        dock.VisibleDockables = Factory.CreateList<IDockable>(dockables);
+        if (entries.ElementAtOrDefault(activeDockableIndex) is { } active)
         {
-            var active = dockables[activeDockableIndex];
             dock.ActiveDockable = active;
             if (active is BeutlToolDockable btd)
             {
@@ -170,7 +171,7 @@ internal sealed class DockLayoutJsonReader
                 btd.ToolContext.IsSelected.Value = true;
             }
         }
-        else if (dockables.Count > 0)
+        else if (dockables.Length > 0)
         {
             dock.ActiveDockable = dockables[0];
         }
@@ -236,18 +237,18 @@ internal sealed class DockLayoutJsonReader
         return new PlayerToolDockable(_editViewModel.Player, Strings.Preview);
     }
 
-    private List<IDockable> RestoreNodes(JsonObject obj, string key)
+    private List<IDockable> RestoreNodes(JsonObject obj, string key) => [.. RestoreEntries(obj, key).OfType<IDockable>()];
+
+    // Null for each entry that cannot be restored.
+    private List<IDockable?> RestoreEntries(JsonObject obj, string key)
     {
-        var result = new List<IDockable>();
+        var result = new List<IDockable?>();
         if (!obj.TryGetPropertyValue(key, out var node) || node is not JsonArray array)
             return result;
 
         foreach (var item in array)
         {
-            if (item is not JsonObject itemObj) continue;
-            var restored = RestoreNode(itemObj);
-            if (restored is not null)
-                result.Add(restored);
+            result.Add(item is JsonObject itemObj ? RestoreNode(itemObj) : null);
         }
 
         return result;

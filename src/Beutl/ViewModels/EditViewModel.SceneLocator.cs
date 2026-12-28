@@ -4,8 +4,6 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Media;
 using Beutl.NodeGraph;
@@ -119,10 +117,7 @@ public partial class EditViewModel : ISceneLocator
         // Only a location of the scene itself opens its settings.
         else if (location.Element is null && (options & SceneLocateOptions.RevealDetails) != 0)
         {
-            if (FindToolTab<SceneSettingsTabViewModel>() is { } settings)
-                OpenToolTab(settings);
-            else
-                DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
+            ScenePanelHelper.Show(this);
         }
     }
 

@@ -47,7 +47,7 @@ public class ElementPropertyHeaderTests
         model.Element.Value = element;
         foreach (EngineObjectPropertyViewModel item in model.Items) item.IsExpanded.Value = false;
         var view = new ElementPropertyTabView { DataContext = model };
-        var referenceBar = new ToolTabBar { Content = new TextBlock { Text = Strings.ElementProperty } };
+        var referenceBar = new ToolTabBar { Content = new TextBlock { Text = Strings.Properties } };
         var window = new Window
         {
             Content = referenceBar,

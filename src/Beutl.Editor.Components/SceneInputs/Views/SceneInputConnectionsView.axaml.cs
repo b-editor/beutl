@@ -1,8 +1,8 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.Views;
+namespace Beutl.Editor.Components.SceneInputs.Views;
 
 internal sealed partial class SceneInputConnectionsView : UserControl
 {

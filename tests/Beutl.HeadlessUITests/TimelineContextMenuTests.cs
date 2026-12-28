@@ -9,8 +9,9 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Editor;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -467,21 +468,33 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
-    public async Task Scene_settings_opens_a_tab_and_the_main_menu_selects_the_same_tab()
+    public async Task Scene_settings_ends_the_selection_and_brings_the_property_tab_forward()
     {
         using TimelineTestHost host = await CreateHostAsync();
         IEditorContext editor = host.Model.EditorContext;
-        Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.Null);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+        selection.Select(host.Scene.Children[0]);
+        Assert.That(tab.ScenePanel.Value, Is.Null);
 
         FAMenuFlyout menu = OpenMenu(host.Timeline, point: new Point(600, 100));
         HeadlessTestHelpers.Click(FindItem(menu, Strings.SceneSettings), move: true);
-        var tab = editor.FindToolTab<SceneSettingsTabViewModel>();
-        Assert.That(tab, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedElements, Is.Empty);
+            Assert.That(tab.ScenePanel.Value, Is.Not.Null);
+        });
 
-        tab!.IsSelected.Value = false;
+        selection.Select(host.Scene.Children[0]);
+        editor.OpenToolTab(new PreviewSettingsTabViewModel(editor));
+        Assert.That(tab.IsSelected.Value, Is.False, "Another tool is in front.");
         TestShell.MainViewModel.MenuBar.ShowSceneSettings.Execute();
-        Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.SameAs(tab));
-        Assert.That(tab.IsSelected.Value, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedObject.Value, Is.Null);
+            Assert.That(tab.ScenePanel.Value, Is.Not.Null);
+            Assert.That(tab.IsSelected.Value, Is.True);
+        });
     }
 
     [AvaloniaTest]

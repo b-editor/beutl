@@ -455,9 +455,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Sahne ayarları</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Uygula</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Genişlik</value>
   </data>
@@ -578,9 +575,6 @@
   <data name="No" xml:space="preserve">
     <value>Hayır</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Değişiklikleri at</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Diğer</value>
   </data>
@@ -607,9 +601,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Sabit tut</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Öğe özelliği</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
@@ -697,6 +688,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Özellik bulunamadı</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Medyayı içe aktar</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Metin ekle</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Süreyi son öğeye göre ayarla</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Yatay çevir</value>
@@ -3054,7 +3054,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Öğenin değişikliklerini göster veya gizle</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Öğe özelliğinde aç</value>
+    <value>Özelliklerde aç</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Grafik düzenleyicide aç</value>

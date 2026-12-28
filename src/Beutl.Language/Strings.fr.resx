@@ -455,9 +455,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Paramètres de la scène</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Appliquer</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Largeur</value>
   </data>
@@ -578,9 +575,6 @@
   <data name="No" xml:space="preserve">
     <value>Non</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Abandonner les modifications</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Autres</value>
   </data>
@@ -607,9 +601,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Maintien</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Propriété de l'élément</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Appliquer cette valeur à tous les éléments</value>
@@ -697,6 +688,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Aucune propriété trouvée</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Importer des médias</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Ajouter un texte</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Ajuster la durée au dernier élément</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Retourner horizontalement</value>
@@ -3054,7 +3054,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Afficher ou masquer les modifications de l'élément</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Ouvrir dans Propriété de l'élément</value>
+    <value>Ouvrir dans Propriétés</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Ouvrir dans l'éditeur de graphes</value>

@@ -4,7 +4,7 @@ using Beutl.ProjectSystem;
 namespace Beutl.Editor.Services;
 
 /// <summary>
-/// One-shot apply of the Scene-level metadata from the Scene Settings tab
+/// Applies the settings of a scene
 /// (frame size, start, duration, rates, channel layout and master volume). Key behavior: change detection
 /// (skip commit when nothing differs) and atomicity (writes collapse into one entry).
 /// </summary>

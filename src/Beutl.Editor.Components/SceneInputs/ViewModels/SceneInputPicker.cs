@@ -1,10 +1,11 @@
-﻿using Beutl.Editor.Components.PropertyEditors;
+﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // Makes inputs of the properties clicked, or connects them to input.
 internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene, SceneInput? input) : IPropertyPicker
@@ -42,12 +43,6 @@ internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene
             row.LinkToSceneInput(input);
     }
 
-    // The property tab can have covered the list that the picking started from.
-    public void OnFinished()
-    {
-        if (editorContext.FindToolTab<SceneSettingsTabViewModel>() is not { } tab) return;
-
-        editorContext.OpenToolTab(tab);
-        tab.Inputs.Reveal();
-    }
+    // The rows of an element have taken the place of the list that the picking started from.
+    public void OnFinished() => ScenePanelHelper.Show(editorContext)?.Inputs.Reveal();
 }
