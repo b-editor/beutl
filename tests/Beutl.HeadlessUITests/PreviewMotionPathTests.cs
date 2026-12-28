@@ -547,9 +547,9 @@ public sealed class PreviewMotionPathTests
         Assert.That(host.Player.CurrentFrame.Value.ToSeconds(), Is.EqualTo(119 / 30.0).Within(1e-6));
 
         // Twice on another one goes there, and on the one where the text is now edits the text.
-        await host.PressAsync(At(host, 1), times: 2);
+        await host.PressAsync(At(host, 1), twice: true);
         Assert.That((host.Player.CurrentFrame.Value, host.View.motionPathOverlay.Shown is null), Is.EqualTo((MediaTime.FromSeconds(1), false)));
-        await host.PressAsync(At(host, 1), times: 2);
+        await host.PressAsync(At(host, 1), twice: true);
         Assert.That(host.View.motionPathOverlay.Shown, Is.Null, "The path is out of the way while the text is edited.");
     }
 

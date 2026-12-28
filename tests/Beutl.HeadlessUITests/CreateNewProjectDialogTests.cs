@@ -889,7 +889,8 @@ public class CreateNewProjectDialogTests
                 }
                 else
                 {
-                    await DoubleClickAsync(shown.Window, templates.ContainerFromIndex(template)!);
+                    HeadlessTestHelpers.DoubleClick(
+                        shown.Window, HeadlessTestHelpers.Center(templates.ContainerFromIndex(template)!, shown.Window));
                 }
             }
 
@@ -945,26 +946,6 @@ public class CreateNewProjectDialogTests
 
     private static object? NameError(NewDocumentViewModel viewModel)
         => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
-
-    // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
-    // default), so it is made apart, and the double click follows once that window has passed.
-    private static async Task DoubleClickAsync(Window window, Control control)
-    {
-        Point point = HeadlessTestHelpers.Center(control, window);
-        window.MouseMove(point);
-        Press();
-        HeadlessTestHelpers.Settle(4);
-        await Task.Delay(1000);
-        Press();
-        Press();
-        HeadlessTestHelpers.Settle(4);
-
-        void Press()
-        {
-            window.MouseDown(point, MouseButton.Left);
-            window.MouseUp(point, MouseButton.Left);
-        }
-    }
 
     private static void PressKey(TopLevel topLevel, PhysicalKey key)
     {

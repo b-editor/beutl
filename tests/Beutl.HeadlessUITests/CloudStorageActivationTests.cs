@@ -96,12 +96,7 @@ public sealed class CloudStorageActivationTests
         else
         {
             var position = container.TranslatePoint(new Point(20, 20), window)!.Value;
-            window.MouseMove(position);
-            for (int click = 0; click < 2; click++)
-            {
-                window.MouseDown(position, MouseButton.Left);
-                window.MouseUp(position, MouseButton.Left);
-            }
+            HeadlessTestHelpers.DoubleClick(window, position);
         }
     }
 }
