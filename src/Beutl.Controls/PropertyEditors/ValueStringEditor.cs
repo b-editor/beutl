@@ -197,7 +197,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         if (DataValidationErrors.GetHasErrors(InnerTextBox))
         {
             // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
-            if (HasUnconfirmedEdit) ConfirmValue(_oldValue);
+            if (HasUnconfirmedEdit || _previewed) ConfirmValue(_oldValue);
             return;
         }
 

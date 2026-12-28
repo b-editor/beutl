@@ -170,6 +170,39 @@ public sealed class ScenePanelTests
         });
     }
 
+    // As with a unit behind it. The scene and the field have the same value after that, and the volume, which was heard on the
+    // way, is one step to undo.
+    [AvaloniaTest]
+    public async Task A_number_counts_although_its_text_goes_on_with_something_else()
+    {
+        using PanelHost host = await PanelHost.OpenAsync("scene-panel-number-and-more");
+        Scene scene = host.Scene;
+        NumberSliderEditor<float> volume = host.Find<NumberSliderEditor<float>>("masterVolumeEditor");
+        Vector2Editor<int> size = host.Find<Vector2Editor<int>>("sizeEditor");
+        MediaTimeEditor duration = host.Find<MediaTimeEditor>("durationEditor");
+        int before = host.History.UndoCount;
+
+        host.Type(TextBoxOf(volume), "50x");
+        Assert.Multiple(() =>
+        {
+            Assert.That((scene.MasterVolume.Value, volume.Value), Is.EqualTo((50f, 50f)));
+            Assert.That(TextBoxOf(volume).Text, Is.EqualTo("50x"), "It stays to be corrected, as in the fields of an element.");
+            Assert.That(host.History.UndoCount, Is.EqualTo(before + 1));
+        });
+        host.History.Undo();
+        Assert.That((scene.MasterVolume.Value, volume.Value), Is.EqualTo((100f, 100f)));
+
+        host.Type(TextBoxOf(size), "1280x");
+        await host.WaitForAsync(() => scene.FrameSize.Value == new PixelSize(1280, 480));
+        Assert.That(size.FirstValue, Is.EqualTo(1280));
+
+        // A time is read as a whole, so this one is none.
+        MediaTime length = scene.Duration.Value;
+        host.Type(TextBoxOf(duration), "0:07x");
+        await host.WaitForAsync(() => TextBoxOf(duration).Text == length.ToTimeSpan().ToString());
+        Assert.That((scene.Duration.Value, duration.Value), Is.EqualTo((length, length)));
+    }
+
     [AvaloniaTest]
     public async Task The_channel_layout_applies_undoes_and_redoes_with_the_preview_composer()
     {
@@ -422,11 +455,13 @@ public sealed class ScenePanelTests
 
         public T Find<T>(string name) where T : Control => _view.FindControl<T>(name)!;
 
+        // One character after the other, as a person does.
         public void Type(TextBox box, string text)
         {
             box.Focus();
             box.SelectAll();
-            Window.KeyTextInput(text);
+            foreach (char character in text)
+                Window.KeyTextInput(character.ToString());
             Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             HeadlessTestHelpers.Settle();
         }

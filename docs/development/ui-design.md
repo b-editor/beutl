@@ -143,7 +143,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
-- What is typed or chosen applies at once and is one step of the history. There is no button to apply it, and an input that is not possible goes back to the value before.
+- What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 
 ## The timeline
 
