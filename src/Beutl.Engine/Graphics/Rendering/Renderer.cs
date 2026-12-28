@@ -612,7 +612,9 @@ public class Renderer : IRenderer
         {
             if (MapIntoDrawable(outer, path) is not { } local) return;
 
-            using RenderNodeRenderer renderer = CreateEntryRenderer(node);
+            // The point is in the frame, but a group can have moved what is there from beside it.
+            Rect domain = new Rect(default, FrameSize.ToSize(1)).Union(new Rect(local, new Size(1, 1)));
+            using RenderNodeRenderer renderer = CreateEntryRenderer(node, targetDomain: domain);
             AddHits(node, local, renderer.HitTest(local));
         }
 

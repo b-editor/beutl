@@ -37,6 +37,10 @@ public partial class PlayerViewModel
             .CombineLatest(IsFrameOnlyView, static (adds, frameOnly) => adds && !frameOnly)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
+        // Its points would take the clicks. It stays open for an element that a pinned tab shows.
+        AddsSceneInputs.Where(static adds => adds)
+            .Subscribe(_ => PathEditor.FigureContext.Value = null)
+            .DisposeWith(_disposables);
         AreEditingHandlesShown = IsMoveMode
             .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs,
                 static (move, playing, path, frameOnly, addsInputs) => move && !playing && !path && !frameOnly && !addsInputs)

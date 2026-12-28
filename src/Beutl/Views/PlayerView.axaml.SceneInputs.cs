@@ -51,6 +51,9 @@ public partial class PlayerView
 
     private static bool AddsInputs(PlayerViewModel viewModel) => viewModel is { AddsSceneInputs.Value: true, IsPlaybackActive: false };
 
+    // The hand moves the frame, while the numbers stay.
+    private static bool TakesInputClicks(PlayerViewModel viewModel) => AddsInputs(viewModel) && !viewModel.IsHandMode.Value;
+
     private void SetupSceneInputs() => framePanel.PointerExited += (_, _) => LeaveInputTarget();
 
     private void SubscribeSceneInputs(PlayerViewModel viewModel)
@@ -89,8 +92,7 @@ public partial class PlayerView
         if (DataContext is not PlayerViewModel viewModel) return;
 
         Scene scene = viewModel.EditViewModel.Scene;
-        if (InputMenu?.Content is SceneInputChoiceList { DataContext: SceneInputChoicesViewModel { Element: var opened } } && !scene.Children.Contains(opened))
-            InputMenu.Hide();
+        if (InputMenu?.Content is SceneInputChoiceList { DataContext: SceneInputChoicesViewModel { IsValid: false } }) InputMenu.Hide();
 
         MediaTime time = viewModel.DisplayedTime;
         (Drawable Drawable, int Count)[] counts = AddsInputs(viewModel)
@@ -169,7 +171,7 @@ public partial class PlayerView
     // Says what a click would be for. False while no inputs are added.
     private bool ShowInputTargetAt(PointerEventArgs e)
     {
-        if (DataContext is not PlayerViewModel { IsHandMode.Value: false } viewModel || !AddsInputs(viewModel)) return false;
+        if (DataContext is not PlayerViewModel viewModel || !TakesInputClicks(viewModel)) return false;
         // The menu stays with its element.
         if (InputMenu is not null) return true;
 
@@ -183,11 +185,11 @@ public partial class PlayerView
             _findsInputTarget = true;
             try
             {
-                while (_inputPointer is { } point && AddsInputs(viewModel) && CreateInputQuery(viewModel, point) is { } query)
+                while (_inputPointer is { } point && IsWanted() && CreateInputQuery(viewModel, point) is { } query)
                 {
                     _inputPointer = null;
                     InputTarget? target = FindElements(viewModel, await RenderThread.Dispatcher.InvokeAsync(query)).FirstOrDefault();
-                    if (InputMenu is null && AddsInputs(viewModel) && framePanel.IsPointerOver) ShowInputTarget(target);
+                    if (InputMenu is null && IsWanted() && framePanel.IsPointerOver) ShowInputTarget(target);
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
@@ -198,6 +200,8 @@ public partial class PlayerView
             {
                 _findsInputTarget = false;
             }
+
+            bool IsWanted() => ReferenceEquals(DataContext, viewModel) && TakesInputClicks(viewModel);
         }
     }
 
@@ -287,7 +291,7 @@ public partial class PlayerView
     }
 
     private MouseControlSceneInput? CreateInputHandler(PlayerViewModel viewModel)
-        => AddsInputs(viewModel) && !viewModel.IsHandMode.Value ? new MouseControlSceneInput(this, viewModel) : null;
+        => TakesInputClicks(viewModel) ? new MouseControlSceneInput(this, viewModel) : null;
 
     private sealed class MouseControlSceneInput(PlayerView view, PlayerViewModel viewModel) : IMouseControlHandler
     {

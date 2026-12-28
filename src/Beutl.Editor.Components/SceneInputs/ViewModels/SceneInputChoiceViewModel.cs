@@ -12,7 +12,7 @@ using Beutl.Media;
 namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // A property that a click makes an input of the scene, or takes out of its inputs again.
-internal sealed class SceneInputChoiceViewModel(PropertyEditorViewModel row, IPropertyLinkSelection selection, MediaTime time)
+internal sealed class SceneInputChoiceViewModel(PropertyEditorViewModel row, IPropertyLinkSelection selection, IEditorClock clock)
     : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -21,6 +21,9 @@ internal sealed class SceneInputChoiceViewModel(PropertyEditorViewModel row, IPr
 
     // One, or those that the row joins.
     public IReadOnlyList<IProperty> Properties => row.EngineProperties;
+
+    // False once the object that has the property was replaced, as an undo can do.
+    public bool IsValid => !row.IsDisposed && row.CanLinkToSceneInput();
 
     public bool IsInput
     {
@@ -51,7 +54,7 @@ internal sealed class SceneInputChoiceViewModel(PropertyEditorViewModel row, IPr
 
     public bool HasSwatch => Values is [Color];
 
-    private object?[] Values => row.IsDisposed ? [] : [.. row.EngineProperties.Select(property => SceneInputOperations.Evaluate(property, time))];
+    private object?[] Values => row.IsDisposed ? [] : [.. row.EngineProperties.Select(property => SceneInputOperations.Evaluate(property, clock.CurrentTime.Value))];
 
     public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
@@ -77,6 +80,7 @@ internal sealed class SceneInputChoiceViewModel(PropertyEditorViewModel row, IPr
         IFileSource { Uri: { } uri } => Path.GetFileName(uri.IsAbsoluteUri ? uri.LocalPath : uri.OriginalString),
         Enum member => value.GetType().GetField(member.ToString()) is { } field ? TypeDisplayHelpers.GetLocalizedName(field) : null,
         RelativePoint { Unit: RelativeUnit.Relative } point => point.ToString(),
+        RelativePoint point => ObjectSummary.FormatNumber(point.Point, null),
         _ => ObjectSummary.FormatNumber(value, row.UnitSymbol),
     };
 }

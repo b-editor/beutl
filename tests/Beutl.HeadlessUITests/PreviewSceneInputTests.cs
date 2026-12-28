@@ -5,6 +5,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors;
@@ -16,11 +18,14 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -279,6 +284,59 @@ public sealed class PreviewSceneInputTests
     }
 
     [AvaloniaTest]
+    public async Task An_element_that_its_group_moves_into_the_frame_is_picked_too()
+    {
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(
+            () => PreviewEditingHost.Rect(200, 200, -800, 0), () => PreviewEditingHost.Rect(200, 200, -800, 220));
+        host.Selection.SelectOnly(host.Elements);
+        host.Player.GroupSelection();
+        host.Selection.Select(null);
+        DrawableGroup group = host.Editor.Scene.Children.Single(element => GroupElement.Of(element) is not null).Objects.OfType<DrawableGroup>().Single();
+        ((TransformGroup)group.Transform.Value!).Children.Add(new TranslateTransform(800, 0));
+        host.History.Commit("test setup");
+        await host.RenderAsync();
+        await AddAsync(host);
+
+        Drawable shape = ObjectOf<RectShape>(host, 0);
+        SceneRenderer renderer = host.Editor.Renderer.Value;
+        (Beutl.Graphics.Rect box, Matrix transform) = RenderThread.Dispatcher.Invoke(() => renderer.GetLocalBoundary(shape))!.Value;
+        Beutl.Graphics.Point middle = transform.Transform(box.Center);
+        Assert.That(middle.X, Is.EqualTo(640).Within(1));
+        await host.PressAsync(new Point(middle.X, middle.Y));
+        Assert.That(Menu(host).Element, Is.SameAs(host.Elements[0]));
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_follows_the_time_and_closes_when_its_object_is_replaced()
+    {
+        using PreviewEditingHost host = await OpenAsync(adds: false);
+        var band = ObjectOf<RectShape>(host, Band);
+        band.TransformOrigin.Value = new Beutl.Graphics.RelativePoint(12, 34, Beutl.Graphics.RelativeUnit.Absolute);
+        var animation = new KeyFrameAnimation<float>();
+        foreach ((double time, float value) in new[] { (0.0, 100f), (2.0, 50f) })
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = value }, Easing = { Value = new LinearEasing() } }, out _);
+        band.Opacity.SetKeyFrameAnimation(animation);
+        host.History.Commit("test setup");
+        await AddAsync(host);
+
+        await host.PressAsync(s_onBand);
+        SceneInputChoiceViewModel opacity = Choice(host, GraphicsStrings.Opacity);
+        Assert.That(opacity.ValueText, Is.EqualTo("100%"));
+        Assert.That(Choice(host, GraphicsStrings.TransformOrigin).ValueText, Is.EqualTo("12, 34"));
+        bool isTold = false;
+        opacity.PropertyChanged += (_, _) => isTold = true;
+        host.Editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1));
+        await host.RenderAsync();
+        Assert.That(opacity.ValueText, Is.EqualTo("75%"));
+        Assert.That(isTold, Is.True);
+
+        band.Transform.Value = new TransformGroup { Children = { new TranslateTransform(0, 240) } };
+        host.History.Commit("replace");
+        await host.RenderAsync();
+        Assert.That(host.View.InputMenu, Is.Null);
+    }
+
+    [AvaloniaTest]
     public async Task A_locked_element_has_no_menu_and_the_next_click_is_for_the_one_below()
     {
         using PreviewEditingHost host = await OpenAsync(adds: false);
@@ -390,6 +448,48 @@ public sealed class PreviewSceneInputTests
         host.Player.ToggleFrameOnlyView();
         await host.RenderAsync();
         Assert.That(Badges(host), Is.EqualTo(new[] { "1" }));
+    }
+
+    [AvaloniaTest]
+    public async Task An_answer_that_comes_after_a_change_to_the_hand_shows_nothing()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        using (var answers = new ManualResetEventSlim())
+        {
+            RenderThread.Dispatcher.Dispatch(() => answers.Wait(TestLimits.Hang));
+            host.Window.MouseMove(host.ToWindow(s_onName));
+            host.Player.IsMoveMode.Value = false;
+            host.Player.IsHandMode.Value = true;
+            HeadlessTestHelpers.Render();
+            answers.Set();
+            await host.RenderAsync();
+        }
+
+        Assert.That(OverlayOf(host).Target, Is.Null);
+        host.Player.IsHandMode.Value = false;
+        host.Player.IsMoveMode.Value = true;
+        await HoverAsync(host, s_onBand);
+        Assert.That(OverlayOf(host).Target, Is.SameAs(host.Elements[Band]), "The next move of the pointer is searched for again.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_path_editor_makes_way()
+    {
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => new GeometryShape
+        {
+            Data = { Value = new PathGeometry { Figures = { new PathFigure { IsClosed = { Value = true }, StartPoint = { Value = new(0, 0) }, Segments = { new LineSegment(400, 0), new LineSegment(400, 400), new LineSegment(0, 400) } } } } },
+            Fill = { Value = new SolidColorBrush(Colors.SteelBlue) },
+        });
+        await host.PressAsync(PreviewEditingHost.Middle);
+        await host.PressBarAsync(PreviewAction.EditPath);
+        Assert.That(host.Player.PathEditor.IsVisible.Value, Is.True);
+
+        // The element stays in the property tab, as in one that is pinned.
+        SceneInputPicker.Start(host.Editor, host.Editor.Scene, null);
+        await host.RenderAsync();
+        Assert.That(host.Player.PathEditor.IsVisible.Value, Is.False);
+        await host.PressAsync(PreviewEditingHost.Middle);
+        Assert.That(Menu(host).Element, Is.SameAs(host.Elements[0]));
     }
 
     [AvaloniaTest]

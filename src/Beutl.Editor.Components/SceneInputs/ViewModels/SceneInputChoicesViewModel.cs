@@ -35,26 +35,25 @@ internal sealed class SceneInputChoicesViewModel : IDisposable
         _disposables.Add(_fields);
 
         var selection = editorContext.GetRequiredService<IPropertyLinkSelection>();
-        MediaTime time = editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
+        var clock = editorContext.GetRequiredService<IEditorClock>();
         SceneInputChoiceViewModel[] choices =
         [
             .. _fields.Sections.SelectMany(FieldsOf).SelectMany(field => FindRows(field, services))
                 .Where(row => row.CanLinkToSceneInput() && SceneInputOperations.CanCreate(row.EngineProperties))
-                .Select(row => new SceneInputChoiceViewModel(row, selection, time)),
+                .Select(row => new SceneInputChoiceViewModel(row, selection, clock)),
         ];
         Frequent = [.. choices.OrderBy(RankOf).Take(FrequentCount)];
         Others = [.. choices.Except(Frequent)];
 
-        // An undo changes them too.
-        if (editorContext.GetService<HistoryManager>() is { } history)
-        {
-            history.StateChanged.ObserveOnUIDispatcher()
-                .Subscribe(_ =>
-                {
-                    foreach (SceneInputChoiceViewModel choice in choices) choice.Refresh();
-                })
-                .DisposeWith(_disposables);
-        }
+        // An undo changes them too, and so does another time.
+        editorContext.GetRequiredService<HistoryManager>().StateChanged.Select(_ => 0)
+            .Merge(clock.CurrentTime.Skip(1).Select(_ => 0))
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ =>
+            {
+                foreach (SceneInputChoiceViewModel choice in choices) choice.Refresh();
+            })
+            .DisposeWith(_disposables);
     }
 
     public Element Element { get; }
@@ -68,6 +67,9 @@ internal sealed class SceneInputChoicesViewModel : IDisposable
     public IReadOnlyList<SceneInputChoiceViewModel> Others { get; }
 
     public bool HasOthers => Others.Count > 0;
+
+    // Whether the element still has all of it.
+    public bool IsValid => Frequent.Concat(Others).All(choice => choice.IsValid);
 
     public bool IsEmpty => Frequent.Count == 0;
 
