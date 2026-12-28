@@ -360,7 +360,7 @@ public sealed class SchemaGenerationTests
             Assert.That(Property(nameof(FadeEffect.Curve)).ValueType, Is.EqualTo(typeof(FadeCurve).FullName));
             Assert.That(Property(nameof(FadeEffect.Curve)).Default, Is.EqualTo(FadeCurve.Linear));
             Assert.That(Property(nameof(FadeEffect.Curve)).EnumValues, Is.EqualTo(Enum.GetNames<FadeCurve>()));
-            Assert.That(descriptor.Properties, Has.All.Matches<PropertyDescriptor>(property => property.SupportsExpression));
+            Assert.That(descriptor.Properties, Has.All.Matches<PropertyDescriptor>(property => property!.SupportsExpression));
         });
     }
 

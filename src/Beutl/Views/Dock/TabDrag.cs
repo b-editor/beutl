@@ -45,7 +45,8 @@ internal static class TabDrag
     {
         s_lastMove = null;
         if (!dock.IsDraggingDock
-            || s_from?.TryGetTarget(out ToolTabStrip? strip) != true
+            || s_from is not { } origin
+            || !origin.TryGetTarget(out ToolTabStrip? strip)
             || TopLevel.GetTopLevel(strip) != TopLevel.GetTopLevel(dock)
             || IsHighlighted(dock))
         {

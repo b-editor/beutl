@@ -49,10 +49,10 @@ public sealed class MFVideoEncoderSettings : VideoEncoderSettings
     }
 
     // RGB32 goes into the file as it is.
-    public override bool IsUsed(IProperty property) => property == Codec || ActualCodec switch
+    public override bool IsUsed(IProperty property) => ReferenceEquals(property, Codec) || ActualCodec switch
     {
         MFVideoCodec.None => false,
-        MFVideoCodec.RGB32 => property != Bitrate && property != KeyframeRate,
+        MFVideoCodec.RGB32 => !ReferenceEquals(property, Bitrate) && !ReferenceEquals(property, KeyframeRate),
         _ => true,
     };
 }
@@ -91,12 +91,12 @@ public sealed class MFAudioEncoderSettings : AudioEncoderSettings
         : Codec.Value;
 
     // What loses nothing has a depth, but for the samples of 32 bit float, and the others a bit rate.
-    public override bool IsUsed(IProperty property) => property == Codec || ActualCodec switch
+    public override bool IsUsed(IProperty property) => ReferenceEquals(property, Codec) || ActualCodec switch
     {
         MFAudioCodec.None => false,
-        MFAudioCodec.PCM or MFAudioCodec.FLAC or MFAudioCodec.ALAC => property != Bitrate,
-        MFAudioCodec.Float => property != Bitrate && property != BitDepth,
-        _ => property != BitDepth,
+        MFAudioCodec.PCM or MFAudioCodec.FLAC or MFAudioCodec.ALAC => !ReferenceEquals(property, Bitrate),
+        MFAudioCodec.Float => !ReferenceEquals(property, Bitrate) && !ReferenceEquals(property, BitDepth),
+        _ => !ReferenceEquals(property, BitDepth),
     };
 
     // The rates that the AAC of Windows takes: https://learn.microsoft.com/en-us/windows/win32/medfound/aac-encoder

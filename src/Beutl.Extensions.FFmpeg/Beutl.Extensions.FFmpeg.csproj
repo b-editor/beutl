@@ -15,6 +15,9 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
 
     <UseResXGenerator>true</UseResXGenerator>
+    <!-- ResXGenerator puts an internal class with one fixed name in every project. This one also sees that of
+         Beutl.Language, whose internal strings it reads. The compiler takes the class of this project, as it should. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
   <!-- Sideload output layout; see build/props/SideloadOutput.props. -->

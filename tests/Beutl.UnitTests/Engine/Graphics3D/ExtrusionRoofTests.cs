@@ -151,11 +151,11 @@ public class ExtrusionRoofTests
         {
             Assert.That(rectangle.TopRings!.Select(ring => Places(ring.Select(top => rectangle.Tops[top]))),
                 Is.EqualTo(new[] { new Vector2[] { new(5, 5), new(35, 5), new(35, 15), new(5, 15) } }).Using(new RingComparer()));
-            Assert.That(Math.Sign(SignedArea(rectangle.TopRings[0].Select(top => rectangle.Tops[top]))),
+            Assert.That(Math.Sign(SignedArea(rectangle.TopRings![0].Select(top => rectangle.Tops[top]))),
                 Is.EqualTo(Math.Sign(SignedArea(RingPoints(rectangleOutline, 0)))), "The rectangle's ring runs as the outline's.");
 
             Assert.That(frame.TopRings!, Has.Count.EqualTo(2));
-            foreach (int[] ring in frame.TopRings)
+            foreach (int[] ring in frame.TopRings!)
             {
                 Vector2[] tops = [.. ring.Select(top => frame.Tops[top])];
                 bool hole = tops.All(top => top.X is > 10 and < 50 && top.Y is > 10 and < 50);

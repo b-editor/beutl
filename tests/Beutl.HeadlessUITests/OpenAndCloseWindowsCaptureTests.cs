@@ -140,8 +140,8 @@ public sealed class OpenAndCloseWindowsCaptureTests
         using (var canvas = new SKCanvas(composed))
         {
             canvas.Clear(new SKColor(0x3A, 0x4A, 0x5C));
-            canvas.DrawBitmap(first, Gap, Gap);
-            canvas.DrawBitmap(second, first.Width + (Gap * 2), Gap);
+            canvas.DrawBitmap(first, Gap, Gap, SKSamplingOptions.Default);
+            canvas.DrawBitmap(second, first.Width + (Gap * 2), Gap, SKSamplingOptions.Default);
         }
 
         using SKData data = composed.Encode(SKEncodedImageFormat.Png, 100);

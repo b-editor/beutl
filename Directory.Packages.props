@@ -111,5 +111,6 @@
     <PackageVersion Include="Tomlyn" Version="2.11.6" />
     <PackageVersion Include="Vortice.MediaFoundation" Version="3.9.0" />
     <PackageVersion Include="Vortice.XAudio2" Version="3.9.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

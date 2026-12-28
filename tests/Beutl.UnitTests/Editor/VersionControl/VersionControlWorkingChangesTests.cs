@@ -317,7 +317,7 @@ public class VersionControlWorkingChangesTests
     {
         using Fixture fixture = await CreateListedFixtureAsync();
         // Moved after the list was computed: the click follows the key frame, not the time the list saw.
-        fixture.AddedKeyFrame.KeyTime.Value = MediaTime.FromSeconds(1.5);
+        fixture.AddedKeyFrame!.KeyTime.Value = MediaTime.FromSeconds(1.5);
 
         fixture.ViewModel.WorkingChanges.Locate(FindItem(fixture.ViewModel, ProjectChangeKind.KeyFrameAdded));
 

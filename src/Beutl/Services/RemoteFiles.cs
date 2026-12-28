@@ -392,7 +392,7 @@ internal sealed class RemoteFiles : IDisposable, IRemoteReceivedFiles
             if (transfer is not null)
                 ReleaseOffer(transfer);
             else
-                _offers.ReleaseDownload(offerId);
+                _offers?.ReleaseDownload(offerId);
             throw;
         }
     }

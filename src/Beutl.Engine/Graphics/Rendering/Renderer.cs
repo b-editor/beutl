@@ -589,8 +589,7 @@ public class Renderer : IRenderer
             foreach ((DrawableRenderNode held, RenderNode[] path) in FindHeldNodes(node, []).Reverse())
                 AddMappedHits(held, path, local);
 
-            Drawable drawable = resource.GetOriginal();
-            if (isHit || (resource.IsHitByBox && IsInBox(drawable))) hits.Add(drawable);
+            if (resource.GetOriginal() is { } drawable && (isHit || (resource.IsHitByBox && IsInBox(drawable)))) hits.Add(drawable);
         }
 
         void AddPresentedHits(DrawableRenderNode node, IContentPresenter presenter, Point local)

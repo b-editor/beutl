@@ -75,7 +75,7 @@ internal static class BuiltInPropertyEditors
             ValueType = typeof(string),
             CreateContext = properties => properties[0] is IPropertyAdapter<string?> property
                 && property.GetEngineProperty() is { } value
-                && (value.GetOwnerObject() as TextBlock)?.Text == value
+                && ReferenceEquals((value.GetOwnerObject() as TextBlock)?.Text, value)
                     ? new StringEditorViewModel(property)
                     : null,
             CreateControl = (_, _) => new FormattedTextEditor(),

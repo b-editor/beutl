@@ -156,7 +156,7 @@ public sealed unsafe class HtmlTextureFrameTests
                 using SKSurface target = SKSurface.Create(
                     composite.SkiaContext, budgeted: true, new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul, BitmapColorSpace.Srgb.SKColorSpace));
                 target.Canvas.Clear(SKColors.Transparent);
-                target.Canvas.DrawImage(image, 0, 0);
+                target.Canvas.DrawImage(image, 0, 0, SKSamplingOptions.Default);
                 using SKImage drawn = target.Snapshot();
                 AssertPattern(drawn);
             }

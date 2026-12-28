@@ -34,9 +34,10 @@ public sealed class AVFAudioEncoderSettings : AudioEncoderSettings
     {
         bool isPcm = Format.Value == AudioFormatType.LinearPCM;
         bool isLossless = isPcm || Format.Value == AudioFormatType.AppleLossless;
-        return property == LinearPcmBitDepth ? isLossless
-            : property == LinearPcmBigEndian || property == LinearPcmFloat || property == LinearPcmNonInterleaved ? isPcm
-            : !isLossless || (property != Bitrate && property != Quality);
+        return ReferenceEquals(property, LinearPcmBitDepth) ? isLossless
+            : ReferenceEquals(property, LinearPcmBigEndian) || ReferenceEquals(property, LinearPcmFloat)
+                || ReferenceEquals(property, LinearPcmNonInterleaved) ? isPcm
+            : !isLossless || (!ReferenceEquals(property, Bitrate) && !ReferenceEquals(property, Quality));
     }
 
     public override int GetClosestBitrate(int bitrate) => GetClosestBitrate(bitrate, SampleRate.Value > 0 ? SampleRate.Value : 48000);

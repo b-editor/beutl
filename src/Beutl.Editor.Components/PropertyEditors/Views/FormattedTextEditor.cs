@@ -80,7 +80,7 @@ internal sealed class FormattedTextEditor : StringEditor
         {
             EditorStyle = PropertyEditorStyle.Field,
             Header = GraphicsStrings.TextBlock_Ruby,
-            Text = ruby?.Reading,
+            Text = ruby?.Reading ?? string.Empty,
             Width = 248,
         };
         var window = new Flyout

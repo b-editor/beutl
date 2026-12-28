@@ -51,7 +51,7 @@ public sealed class RemoteDesktopHostTests
         var socket = await relay.ConnectAsync("client", identity.PublicKey, name);
         var client = new RemoteClient(identity, desktop, new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") });
         var relayClient = new RemoteRelayClient(socket);
-        relayClient.Start();
+        _ = relayClient.Start();
         return new Phone { Identity = identity, Relay = relayClient, Client = client };
     }
 
@@ -191,7 +191,7 @@ public sealed class RemoteDesktopHostTests
         // The original phone reconnects over a fresh relay socket, with the post-restart peer list.
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var freshRelay = new RemoteRelayClient(socket);
-        freshRelay.Start();
+        _ = freshRelay.Start();
         await WaitUntilAsync(() => freshRelay.Peers.Any(peer =>
             peer.Role == "host" && peer.Fingerprint == desktop.PublicKey!.Fingerprint));
         var resumed = await phone.Client.ConnectAsync(freshRelay.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
@@ -326,7 +326,7 @@ public sealed class RemoteDesktopHostTests
         await phone.Relay.DisposeAsync();
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var relayAgain = new RemoteRelayClient(socket);
-        relayAgain.Start();
+        _ = relayAgain.Start();
         await WaitUntilAsync(() => relayAgain.Peers.Count == 1);
         var resumed = await phone.Client.ConnectAsync(relayAgain.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
 
