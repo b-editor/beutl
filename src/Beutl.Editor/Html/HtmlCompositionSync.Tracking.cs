@@ -320,7 +320,7 @@ internal sealed partial class HtmlCompositionSync
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
 
         /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
-        public Dictionary<string, JsonElement> Defaults { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, JsonElement> Defaults { get; set; } = s_missingDefaults;
 
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }

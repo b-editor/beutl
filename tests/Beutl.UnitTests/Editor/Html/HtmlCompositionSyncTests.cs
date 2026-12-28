@@ -297,6 +297,162 @@ public sealed class HtmlCompositionSyncTests
         return string.Join("|", parts);
     }
 
+    [Test]
+    public void Locked_variables_follow_the_unlocked_reading_even_when_no_defaults_were_declared(
+        [Values("film", "intro")] string target, [Values] bool layer, [Values] bool reopen, [Values] bool custom)
+    {
+        const string number = """{"id":"n","type":"number"}""";
+        const string one = """{"id":"n","type":"number","default":1}""";
+        const string other = """,{"id":"m","type":"number","default":2}""";
+        (string Before, string After, bool Remembered)[] edits =
+        [
+            (number, one, true),
+            (one, number, true),
+            (number + other, one + other, true),
+            ("", one, true),
+            (number, """{"id":"n","type":"string","default":"new"}""", true),
+            (one, """{"id":"n","type":"number","default":2}""", true),
+            (number, one, false),
+        ];
+
+        static string Document(string variables) => $$"""
+            <html data-composition-variables='[{{variables}}]'>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+              <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+            </div>
+            </body>
+            </html>
+            """;
+
+        foreach (var edit in edits)
+        {
+            if (custom && edit.Before.Length == 0)
+            {
+                continue;
+            }
+
+            string combination = $"{target}, layer={layer}, reopen={reopen}, custom={custom}, {edit}";
+            string folder = Directory.CreateDirectory(Path.Combine(_folder, Guid.NewGuid().ToString("N"))).FullName;
+            _host = new TestHost(folder);
+            _file = Path.Combine(folder, "film.html");
+            var saved = new Uri(Path.Combine(folder, "film.scene"));
+            bool[] reports = new bool[3];
+            string final = Run(unlockAt: reports.Length);
+            for (int step = 0; step < reports.Length; step++)
+            {
+                string accepted = Run(step);
+                if (step == reports.Length - 1)
+                {
+                    Assert.That(final, Is.EqualTo(accepted), $"{combination}: after unlocking");
+                }
+            }
+
+            void PrepareScene()
+            {
+                File.WriteAllText(_file, Document(edit.Before));
+                _scene = new Scene(1920, 1080, "s");
+                if (edit.Remembered)
+                {
+                    Place();
+                }
+                else
+                {
+                    HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+                }
+
+                if (custom)
+                {
+                    PageOf(At(target)).Variables.OfType<HtmlNumberVariable>().Single(v => v.Name.Value == "n").Value.Value = 9;
+                }
+
+                if (layer)
+                {
+                    _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = At(target).ZIndex.Value }, IsLocked = { Value = true } });
+                }
+                else
+                {
+                    At(target).IsLocked.Value = true;
+                }
+
+                if (reopen)
+                {
+                    _sync?.Dispose();
+                    _sync = null;
+                    CoreSerializer.StoreToUri(_scene, saved);
+                }
+            }
+
+            string Run(int unlockAt)
+            {
+                if (!reopen || unlockAt == reports.Length)
+                {
+                    PrepareScene();
+                }
+
+                if (reopen)
+                {
+                    _scene = CoreSerializer.RestoreFromUri<Scene>(saved);
+                }
+
+                void Unlock()
+                {
+                    if (layer)
+                    {
+                        _scene.Layers.Single(l => l.IsLocked.Value).IsLocked.Value = false;
+                    }
+                    else
+                    {
+                        At(target).IsLocked.Value = false;
+                    }
+                }
+
+                for (int step = 0; step < reports.Length; step++)
+                {
+                    File.WriteAllText(_file, Document(edit.After).Replace("""id="title" class="clip" data-start="1" """,
+                        $"""id="title" class="clip" data-start="{step + 1}" """));
+                    if (step == unlockAt)
+                    {
+                        Unlock();
+                    }
+
+                    string before = ElementState(At(target));
+                    _host.Reports.Clear();
+                    if (_sync is null)
+                    {
+                        Follow();
+                    }
+                    else
+                    {
+                        _sync.Reconcile(_file);
+                    }
+
+                    bool changed = before != ElementState(At(target));
+                    if (step == unlockAt)
+                    {
+                        // With no reading at all, a differing default still warrants a warning while locked.
+                        Assert.That(reports[step], Is.EqualTo(changed || !edit.Remembered), $"{combination}, step {step}");
+                        break;
+                    }
+
+                    Assert.That(changed, Is.False, $"{combination}, step {step}: locked");
+                    reports[step] = _host.Reports.Any(r => r.Kind == HtmlCompositionReportKind.LockedElements && r.Message == target);
+                }
+
+                if (unlockAt == reports.Length)
+                {
+                    Unlock();
+                    _sync!.Reconcile(_file);
+                }
+
+                _sync!.Dispose();
+                _sync = null;
+                return ElementState(At(target));
+            }
+        }
+    }
+
     private const string RuleComposition = """
         <!doctype html>
         <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"extra","type":"number","default":1}]'>

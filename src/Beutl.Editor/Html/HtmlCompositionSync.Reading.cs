@@ -1438,6 +1438,15 @@ internal sealed partial class HtmlCompositionSync
         return defaults;
     }
 
+    // Each reading replaces the dictionary, even when empty. A deferred element keeps its original reference.
+    private static readonly Dictionary<string, JsonElement> s_missingDefaults = new(StringComparer.Ordinal);
+
+    private static bool AdoptsDefault(HtmlVariable variable, Dictionary<string, JsonElement> defaults, Dictionary<string, JsonElement> newDefaults)
+        => defaults.TryGetValue(variable.Name.Value, out JsonElement previous)
+           && newDefaults.TryGetValue(variable.Name.Value, out JsonElement now)
+           && !JsonElement.DeepEquals(previous, now)
+           && Matches(variable, previous);
+
     // Whether syncing the declarations to the element would change its variables, without changing them. Where nothing is remembered of
     // the file, the declared defaults are compared with the values the element has.
     private bool VariablesWouldChange(
@@ -1450,17 +1459,14 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, JsonElement> defaults = previousDefaults
             ?? placement.Deferred.GetValueOrDefault(element.Element.Id.Value)?.Defaults
             ?? placement.Defaults;
-        bool remembered = defaults.Count > 0;
+        bool remembered = !ReferenceEquals(defaults, s_missingDefaults);
         bool changed = false;
         foreach (HtmlClip clip in element.Element.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value))
         {
             changed |= clip.WouldSyncVariables(
                 declarations,
                 removeUndeclared: true,
-                variable => defaults.TryGetValue(variable.Name.Value, out JsonElement previous)
-                            && newDefaults.TryGetValue(variable.Name.Value, out JsonElement now)
-                            && !JsonElement.DeepEquals(previous, now)
-                            && Matches(variable, previous));
+                variable => AdoptsDefault(variable, defaults, newDefaults));
 
             if (changed || remembered)
             {
@@ -1505,10 +1511,7 @@ internal sealed partial class HtmlCompositionSync
                 // as values: one that the scene remembers is not written as the file writes it.
                 foreach (HtmlVariable variable in clip.Variables.ToArray())
                 {
-                    if (defaults.TryGetValue(variable.Name.Value, out JsonElement previous)
-                        && newDefaults.TryGetValue(variable.Name.Value, out JsonElement now)
-                        && !JsonElement.DeepEquals(previous, now)
-                        && Matches(variable, previous))
+                    if (AdoptsDefault(variable, defaults, newDefaults))
                     {
                         clip.Variables.Remove(variable);
                         changed = true;
