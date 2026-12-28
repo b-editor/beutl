@@ -143,33 +143,68 @@ public sealed class RemoteControlSectionTests
     {
         string fake = isHostile ? "\n\n0000 0000 0000 0000\n\n" : "";
         string shownFake = isHostile ? " 0000 0000 0000 0000" : "";
-        await using var relay = new FakeRelay();
-        await using var api = CreateApi();
-        AccountTestSupport.SetAuthenticatedUser(api);
-        var notifications = new NotificationCapture();
-        await using var service = new RemoteControlService(api, notifications, _directory,
-            connectRelay: (key, _) => relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "Desktop", "Test OS"));
-        service.SetAllowControl(true);
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.Status == RemoteRelayStatus.Online);
-        using var viewModel = new RemoteControlSectionViewModel(service, new ReactivePropertySlim<bool>(true));
+        await using var stage = await AskAsync("iPhone" + fake, "iOS 26.1" + fake);
+        using var viewModel = new RemoteControlSectionViewModel(stage.Service, new ReactivePropertySlim<bool>(true));
 
-        using var phone = RemoteIdentity.Create();
-        await using var phoneRelay = new RemoteRelayClient(
-            await relay.ConnectAsync("client", phone.PublicKey, "iPhone" + fake, "iOS 26.1" + fake));
-        _ = phoneRelay.Start();
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.OnlinePeers.Count == 1 && phoneRelay.Peers.Count == 1);
-        await using var client = new RemoteClient(phone, service.Host.PublicKey!, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
-        await Assert.ThrowsAsync<RemoteRejectedException>(
-            () => client.ConnectAsync(phoneRelay.Open(service.Host.PublicKey!.Fingerprint)).WaitAsync(TestLimits.Hang));
-        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Pending.Count == 1 && !notifications.All.IsEmpty);
-
-        string key = RemoteControlService.ShortFingerprint(phone.PublicKey);
-        Notification question = notifications.Single();
+        string key = RemoteControlService.ShortFingerprint(stage.Phone.PublicKey);
+        Notification question = stage.Notifications.Single();
         RemotePendingDeviceViewModel row = viewModel.Pending.Single();
         Assert.That(question.Title, Is.EqualTo(string.Format(SettingsStrings.RemoteControl_ApprovalTitle, "iPhone" + shownFake)));
         Assert.That(question.Message, Is.EqualTo(string.Format(SettingsStrings.RemoteControl_ApprovalMessage, key)));
         Assert.That(row.Name, Is.EqualTo("iPhone" + shownFake));
         Assert.That(row.Details, Is.EqualTo($"{string.Format(SettingsStrings.RemoteControl_DeviceKey, key)} · iOS 26.1{shownFake}"));
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_that_asked_in_one_account_is_not_allowed_in_the_next()
+    {
+        await using var stage = await AskAsync("iPhone", "iOS 26.1");
+        Notification question = stage.Notifications.Single();
+
+        AccountTestSupport.SetAuthenticatedUser(stage.Api, "someone-else");
+        // Before the relay of the account before has closed.
+        question.Actions![0].Callback();
+
+        Assert.That(question.CancellationToken.IsCancellationRequested, Is.True);
+        await stage.Service.UpdateCompletion.WaitAsync(TestLimits.Hang);
+        Assert.That(stage.Service.Store.Devices, Is.Empty);
+    }
+
+    // A phone that is not known here asks over the relay, and its question has arrived.
+    private async Task<AskingPhone> AskAsync(string name, string platform)
+    {
+        var relay = new FakeRelay();
+        var api = CreateApi();
+        AccountTestSupport.SetAuthenticatedUser(api);
+        var notifications = new NotificationCapture();
+        var service = new RemoteControlService(api, notifications, _directory,
+            connectRelay: (key, _) => relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "Desktop", "Test OS"));
+        service.SetAllowControl(true);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.Status == RemoteRelayStatus.Online);
+
+        var phone = RemoteIdentity.Create();
+        var phoneRelay = new RemoteRelayClient(await relay.ConnectAsync("client", phone.PublicKey, name, platform));
+        _ = phoneRelay.Start();
+        var stage = new AskingPhone(relay, api, notifications, service, phone, phoneRelay);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.Host.OnlinePeers.Count == 1 && phoneRelay.Peers.Count == 1);
+        await using var client = new RemoteClient(phone, service.Host.PublicKey!, new RemoteClientOptions { Info = new("Beutl for iOS", "1.0") });
+        await Assert.ThrowsAsync<RemoteRejectedException>(
+            () => client.ConnectAsync(phoneRelay.Open(service.Host.PublicKey!.Fingerprint)).WaitAsync(TestLimits.Hang));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !notifications.All.IsEmpty);
+        return stage;
+    }
+
+    private sealed record AskingPhone(FakeRelay Relay, BeutlApiApplication Api, NotificationCapture Notifications,
+        RemoteControlService Service, RemoteIdentity Phone, RemoteRelayClient PhoneRelay) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await PhoneRelay.DisposeAsync();
+            Phone.Dispose();
+            await Service.DisposeAsync();
+            await Api.DisposeAsync();
+            await Relay.DisposeAsync();
+        }
     }
 
     // Two connected ends, enough for one handshake.

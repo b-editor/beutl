@@ -320,6 +320,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private void Update()
     {
         string? profile = _api.AuthenticatedUser.Value?.Profile.Id;
+        bool leavesAccount;
+        lock (_gate) leavesAccount = _runningFor is not null && _runningFor != profile;
+        if (leavesAccount)
+        {
+            // The store takes on the new account next, and must not get a phone that asked in the one before.
+            Host.DropPending();
+            DismissAllPrompts();
+        }
         try { Store.SetAccount(profile); }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
