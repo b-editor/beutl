@@ -476,6 +476,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>Semente aleatória</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>{0} caracteres</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>{0} palavras</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>{0} linhas</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>{0} partes</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>O último começa após {0} s</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>Arraste para mudar o atraso</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>Para frente</value>
   </data>

@@ -181,6 +181,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - The fields of something that an object can lack, such as the transform of a brush, are there from the start and show its defaults. The first edit adds it, and looking at it changes nothing.
 - A number that only some choices of another field use, such as the height of a text's box, has a field while one of them is chosen (`IOptionalEditor`), in the row below that field. The choice gives it a value that suits the scene, in the same step of the history.
 - A handle in the preview that changes something else than the scale of an object, such as the length of the lines of a wrapped text, is filled with the accent color and longer than the others.
+- What an effect does over time, or between its values, is a chart above its fields, which a drag on it edits too (`DelayAnimationPropertiesEditor`, `CompressorPropertiesEditor`). The chart is left out while the effect does nothing.
 - A popup shows what is set often. Its other settings are on a page behind, which the row **Details** at its end opens and Escape leaves first, as in the window of a brush (`BrushEditorFlyoutPresenter`).
 - A drag that changes a value by the movement of the pointer hides the pointer (`PointerLockHelper`). Before the drag, the pointer is the arrow, not the hand.
 - What has just been pressed or opened stays under the pointer.

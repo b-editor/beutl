@@ -105,7 +105,7 @@ internal static class TextAnimationOrdering
         }
     }
 
-    private static int GetUnitIndex(TextAnimationUnit unit, DelayAnimationOrder order, TextPartTag part)
+    internal static int GetUnitIndex(TextAnimationUnit unit, DelayAnimationOrder order, TextPartTag part)
     {
         bool acrossLines = part.WritingMode == WritingMode.VerticalRl
             ? order is DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft

@@ -1,0 +1,144 @@
+﻿using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Editor.Components.DelayAnimationProperties.ViewModels;
+using Beutl.Editor.Components.DelayAnimationProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
+using Beutl.Language;
+using Beutl.Testing.Headless;
+using Point = Avalonia.Point;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
+
+namespace Beutl.HeadlessUITests;
+
+// The chart above the fields of Delay Animation, which shows when each part moves.
+public sealed partial class ElementPanelTests
+{
+    [AvaloniaTest]
+    public async Task The_chart_of_a_delay_has_a_bar_for_each_character_in_the_order_they_start()
+    {
+        using Panel_ panel = await OpenDelayAsync("ABCD", start: 1);
+        DelayAnimationEffect delay = DelayOf(panel);
+        DelayChart chart = await ChartAsync(panel, shown => shown?.Rows.Count == 4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(chart.Rows.Select(row => row.Name), Is.EqualTo(new[] { "A", "B", "C", "D" }));
+            Assert.That(chart.Rows.Select(row => row.Start), Is.EqualTo(new[] { 0, 0.1, 0.2, 0.3 }).Within(1e-6));
+            Assert.That(chart.First, Is.EqualTo(1.2).Within(1e-6), "On the scene's clock.");
+            Assert.That(chart.Length, Is.EqualTo(0.5).Within(1e-6));
+            Assert.That(chart.LastStart, Does.Contain(0.3.ToString("0.00")));
+        });
+
+        delay.Order.Value = DelayAnimationOrder.Reverse;
+        chart = await ChartAsync(panel, shown => shown?.Rows[0].Start > 0);
+        Assert.That(chart.Rows.Select(row => row.Start), Is.EqualTo(new[] { 0.3, 0.2, 0.1, 0 }).Within(1e-6));
+
+        delay.DelayMode.Value = DelayAnimationMode.Total;
+        chart = await ChartAsync(panel, shown => shown?.Rows[0].Start < 0.2);
+        Assert.That(chart.Rows.Select(row => row.Start), Is.EqualTo(new[] { 0.1, 0.0667, 0.0333, 0 }).Within(1e-3));
+    }
+
+    [AvaloniaTest]
+    public async Task The_chart_counts_in_the_unit_that_starts_together()
+    {
+        using Panel_ panel = await OpenDelayAsync("one two\nthree");
+        DelayAnimationEffect delay = DelayOf(panel);
+        await ChartAsync(panel, shown => shown?.Rows.Count == 11);
+        delay.Unit.Value = TextAnimationUnit.Words;
+        DelayChart words = await ChartAsync(panel, shown => shown?.Rows.Count == 3);
+        delay.Unit.Value = TextAnimationUnit.Lines;
+        DelayChart lines = await ChartAsync(panel, shown => shown?.Rows.Count == 2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(words.Rows.Select(row => row.Name), Is.EqualTo(new[] { "one", "two", "three" }));
+            Assert.That(words.Count, Is.EqualTo(string.Format(GraphicsStrings.DelayAnimationEffect_Chart_Words, 3)));
+            Assert.That(lines.Rows.Select(row => row.Name), Is.EqualTo(new[] { "onetwo", "three" }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_drag_on_the_chart_moves_the_bar_with_the_pointer_and_is_one_step_of_the_history()
+    {
+        using Panel_ panel = await OpenDelayAsync("ABCD");
+        DelayAnimationEffect delay = DelayOf(panel);
+        await ChartAsync(panel, shown => shown?.Rows.Count == 4);
+        await panel.RestAsync();
+        DelayChartControl bars = panel.View.GetVisualDescendants().OfType<DelayChartControl>().Single();
+        Point pressed = bars.BarOf(3).Center;
+        double left = bars.BarOf(3).X;
+        panel.Window.MouseDown(bars.TranslatePoint(pressed, panel.Window)!.Value, MouseButton.Left);
+        panel.Window.MouseMove(bars.TranslatePoint(pressed + new Point(30, 0), panel.Window)!.Value);
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(delay.Delay.Value, Is.GreaterThan(100));
+            Assert.That(bars.BarOf(3).X - left, Is.EqualTo(30).Within(1));
+            Assert.That(bars.BarOf(1).X - bars.BarOf(0).X, Is.EqualTo((left + 30 - bars.BarOf(0).X) / 3).Within(1));
+        });
+
+        panel.Window.MouseUp(bars.TranslatePoint(pressed + new Point(30, 0), panel.Window)!.Value, MouseButton.Left);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(panel.History.HasPendingOperations, Is.False);
+        panel.History.Undo();
+        Assert.That(delay.Delay.Value, Is.EqualTo(100));
+    }
+
+    [AvaloniaTest]
+    public async Task A_delay_that_moves_nothing_has_no_chart()
+    {
+        using Panel_ panel = await OpenDelayAsync("ABCD");
+        await ChartAsync(panel, shown => shown is not null);
+        ((FilterEffectGroup)DelayOf(panel).Effect.Value!).Children.Clear();
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return DelayViewModel(panel).Chart.Value is null;
+        });
+        Assert.That(panel.View.GetVisualDescendants().OfType<DelayChartControl>().Single().IsEffectivelyVisible, Is.False);
+    }
+
+    // A text whose characters rise 0.2 s after the start of its element for 0.5 s, each 100 ms after the one before.
+    private static async Task<Panel_> OpenDelayAsync(string text, double start = 0)
+    {
+        Panel_ panel = await Panel_.OpenAsync(() => new TextBlock
+        {
+            Text = { Value = text },
+            Size = { Value = 60 },
+            SplitByCharacters = { Value = true },
+            FilterEffect = { Value = new DelayAnimationEffect { Delay = { Value = 100 } } },
+        }, start);
+        var rise = new TranslateTransform();
+        ((FilterEffectGroup)DelayOf(panel).Effect.Value!).Children.Add(new TransformEffect { Transform = { Value = rise } });
+        Animate(rise.Y, (0.2, 100), (0.7, 0));
+        panel.Clock.Seek(MediaTime.FromSeconds(start + 0.4));
+        panel.History.Commit("test setup");
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        return panel;
+    }
+
+    private static DelayAnimationEffect DelayOf(Panel_ panel) => (DelayAnimationEffect)((TextBlock)panel.Object).FilterEffect.Value!;
+
+    private static DelayAnimationPropertiesViewModel DelayViewModel(Panel_ panel)
+        => (DelayAnimationPropertiesViewModel)panel.View.GetVisualDescendants().OfType<DelayAnimationPropertiesEditor>().Single().DataContext!;
+
+    // The preview draws the element before the chart learns of its parts.
+    private static async Task<DelayChart> ChartAsync(Panel_ panel, Func<DelayChart?, bool> isShown)
+    {
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return isShown(DelayViewModel(panel).Chart.Value);
+        });
+        return DelayViewModel(panel).Chart.Value!;
+    }
+}
