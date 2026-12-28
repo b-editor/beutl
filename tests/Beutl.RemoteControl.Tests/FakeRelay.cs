@@ -21,6 +21,10 @@ internal sealed class FakeRelay : IAsyncDisposable
 
     public bool Refuse { get; set; }
 
+    // A socket that has closed stays listed until its device connects again, as when that is faster than the relay sees
+    // the socket close. The other devices do not see it leave then.
+    public bool MissesClosedSockets { get; set; }
+
     public async Task<WebSocket> ConnectAsync(string role, RemotePublicKey key, string name, string platform = "iOS",
         string version = "1.0")
     {
@@ -98,7 +102,7 @@ internal sealed class FakeRelay : IAsyncDisposable
         finally
         {
             bool removed;
-            lock (_gate) removed = _devices.Remove(device);
+            lock (_gate) removed = !MissesClosedSockets && _devices.Remove(device);
             if (removed) await AnnounceAsync();
         }
     }

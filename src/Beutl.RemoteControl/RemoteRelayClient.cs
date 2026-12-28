@@ -34,6 +34,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     private readonly Dictionary<(string Peer, string Connection), RemoteRelayTransport> _transports = [];
     private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
+    private IReadOnlyList<(string Peer, string Connection)> _lost = [];
     // Messages posted and not yet handed to the socket.
     private int _unsent;
     private Task? _completion;
@@ -51,6 +52,9 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     // The close code the relay sent, such as ReplacedCloseCode, or null when the socket was dropped.
     public int? CloseStatus { get { lock (_gate) return _closeStatus; } }
+
+    // The connections that were open when the socket closed.
+    internal IReadOnlyList<(string Peer, string Connection)> LostConnections { get { lock (_gate) return _lost; } }
 
     // Starts receiving and sending. Subscribe to the events first; a socket that is not started receives nothing.
     public Task Start()
@@ -97,8 +101,11 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     {
         bool removed;
         lock (_gate) removed = _transports.Remove((transport.Peer, transport.Connection), out var current) && current == transport;
-        if (removed && notifyPeer) Post(new { type = "close", to = transport.Peer, connection = transport.Connection });
+        if (removed && notifyPeer) PostClose(transport.Peer, transport.Connection);
     }
+
+    // Ends a connection on the peer's side.
+    internal void PostClose(string peer, string connection) => Post(new { type = "close", to = peer, connection });
 
     private async Task RunAsync()
     {
@@ -123,6 +130,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
             lock (_gate)
             {
                 transports = [.. _transports.Values];
+                _lost = [.. _transports.Keys];
                 _transports.Clear();
                 _peers = [];
             }

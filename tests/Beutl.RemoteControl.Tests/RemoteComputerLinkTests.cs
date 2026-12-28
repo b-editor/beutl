@@ -356,6 +356,24 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
+    public async Task TheAnswerArrivesWhenTheOtherComputerWasNotSeenToLeaveTheRelay()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio);
+        RemoteLinkRequest request = await studio.NextRequestAsync();
+        int connections = _relay.Connections;
+        _relay.MissesClosedSockets = true;
+
+        // Connects anew, over the socket that the relay still lists.
+        await studio.Host.SetControlAllowedAsync(true);
+        await WaitUntilAsync(() => _relay.Connections > connections && studio.Host.OnlinePeers.Count == 1);
+        studio.Host.AllowLink(request);
+
+        Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+        Assert.That(laptop.Codes, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public async Task TheAnswerReachesAComputerThatWasAway()
     {
         // A laptop is closed and carried to the other computer, where its user allows the link.

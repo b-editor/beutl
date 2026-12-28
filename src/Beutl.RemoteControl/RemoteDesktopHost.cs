@@ -62,6 +62,9 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
     private CancellationTokenSource? _run;
     private Task _runTask = Task.CompletedTask;
     private RemoteRelayClient? _relay;
+    // The connections that the last relay sockets had when they closed. When this computer is back before the relay has
+    // seen the old socket close, the other devices do not see it leave, and would wait on them for ever.
+    private readonly List<(string Peer, string Connection)> _lostConnections = [];
     private RemoteRelayStatus _status;
 
     public RemoteDesktopHost(RemoteDeviceStore store, RemoteDesktopHostOptions options)
@@ -157,7 +160,11 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         run.Cancel();
         await task.ConfigureAwait(false);
         run.Dispose();
-        lock (_gate) _pending.Clear();
+        lock (_gate)
+        {
+            _pending.Clear();
+            _lostConnections.Clear();
+        }
         PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
     }
@@ -336,8 +343,15 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                     PeersChanged?.Invoke(this, EventArgs.Empty);
                     TellUnlinkedComputers();
                 };
-                lock (_gate) _relay = relay;
+                (string Peer, string Connection)[] lost;
+                lock (_gate)
+                {
+                    _relay = relay;
+                    lost = [.. _lostConnections];
+                    _lostConnections.Clear();
+                }
                 Task completion = relay.Start();
+                foreach (var (peer, connection) in lost) relay.PostClose(peer, connection);
                 connectedAt = DateTimeOffset.UtcNow;
                 SetStatus(RemoteRelayStatus.Online);
                 await completion.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -353,7 +367,11 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             }
             finally
             {
-                lock (_gate) _relay = null;
+                lock (_gate)
+                {
+                    if (_relay is not null) _lostConnections.AddRange(_relay.LostConnections);
+                    _relay = null;
+                }
                 PeersChanged?.Invoke(this, EventArgs.Empty);
             }
 

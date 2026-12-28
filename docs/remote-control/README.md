@@ -62,6 +62,10 @@ connects again replaces its earlier socket (close code 4000); an account may hav
 after an hour (close code 4001) so that the device authenticates again; it reconnects and its sessions resume. The relay never
 reads the frames, and does not check that a socket holds its key's private key: the handshake does.
 
+A device can be back before the relay has seen its old socket close. It never leaves the list then, and its peers would
+wait on connections that are gone. So once its new socket is open, it sends `close` for each connection that the old one
+had; for a connection that the peer has ended already, that does nothing.
+
 #### Published devices
 
 Opening the relay socket also **publishes** the device: Beutl Web records its role, key, fingerprint and labels for
