@@ -30,7 +30,7 @@ Beutl keeps everything it writes for a user in one folder, `~/.beutl` or the fol
 
 ## The home of an earlier version
 
-`HomeLayoutMigration` moves the entries when the application starts, before the settings are read. It only renames, and it moves nothing while another process of Beutl runs; what cannot be moved is used where it is, and the next start tries again.
+`HomeLayoutMigration` moves the entries when the application starts, before the settings are read. It only renames, and it moves nothing while another process of Beutl runs or a window is open on the home; what cannot be moved is used where it is, and the next start tries again.
 
 - The files of `config` are copied, so that builds without the layout still start with the user's settings. Neither side sees what the other changes from then on.
 - Such builds do not find the rest: they begin with no agent threads, paired phones or browser profile, and download CEF and Node.js again. What they write directly in the home is not taken over.

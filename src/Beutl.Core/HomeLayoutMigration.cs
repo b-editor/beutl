@@ -15,7 +15,7 @@ internal sealed record HomeLayoutMigrationResult(
         if (IsPostponed)
             logger.LogInformation("The files in the Beutl home stay where they are, as another Beutl is running. The next start moves them.");
         foreach ((string entry, Exception error) in Failures)
-            logger.LogWarning(error, "Could not move {Entry} in the Beutl home. It is used where it is, and the next start tries again.", entry);
+            logger.LogWarning(error, "Could not move or delete {Entry} in the Beutl home.", entry);
     }
 }
 
@@ -28,10 +28,12 @@ internal static class HomeLayoutMigration
         StringComparer.Ordinal,
         HomeLayout.Settings, HomeLayout.Preferences, HomeLayout.Keymap, HomeLayout.OutputPresets, HomeLayout.DockLayoutPresets);
 
-    private static readonly TimeSpan s_lockTimeout = TimeSpan.FromSeconds(5);
+    // Moving the files takes a moment, and the system gives up the lock of a process that ended. So the wait is long: a start
+    // that went on while another one moves the files would use the old places.
+    private static readonly TimeSpan s_lockTimeout = TimeSpan.FromSeconds(30);
 
-    // Runs when the application starts, before anything asks HomeLayout for a path.
-    public static HomeLayoutMigrationResult Run(string home, Func<bool>? isInUse = null)
+    // Runs when the application starts, before anything asks HomeLayout for a path. Only tests give more than the home.
+    public static HomeLayoutMigrationResult Run(string home, Func<bool>? isInUse = null, Action? beforeRecord = null)
     {
         var moved = new List<string>();
         var failures = new List<(string, Exception)>();
@@ -48,7 +50,7 @@ internal static class HomeLayoutMigration
             string[] left = [.. HomeLayout.Entries.Where(entry => !placed.Contains(entry))];
             // A Beutl that runs has worked out its paths already, and would begin new files in the old places.
             isPostponed = gate is null
-                || (left.Any(entry => Path.Exists(Path.Combine(home, entry))) && (isInUse ?? IsAnotherBeutlRunning)());
+                || (left.Any(entry => Path.Exists(Path.Combine(home, entry))) && (IsWindowOpen(home) || (isInUse ?? IsAnotherBeutlRunning)()));
             if (isPostponed)
                 return new HomeLayoutMigrationResult(moved, isPostponed, failures);
 
@@ -68,6 +70,8 @@ internal static class HomeLayoutMigration
                 }
             }
 
+            beforeRecord?.Invoke();
+            // When this fails, the process still uses the new places, and the next start records them.
             HomeLayout.WriteMarker(home, placed);
             if (known is null)
                 DeleteAiLeftovers(home, failures);
@@ -161,6 +165,26 @@ internal static class HomeLayoutMigration
             {
                 return null;
             }
+        }
+    }
+
+    // Whether a window of 2.0.0-preview.23 or later is open on this home, whatever its process is called: `dotnet Beutl.dll`,
+    // as a debugger starts it, does not have the name of Beutl.
+    private static bool IsWindowOpen(string home)
+    {
+        try
+        {
+            using FileStream _ = File.Open(
+                Path.Combine(home, HomeLayout.AgentAttachmentsLock), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
         }
     }
 

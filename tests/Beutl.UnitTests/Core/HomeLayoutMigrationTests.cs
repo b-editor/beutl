@@ -88,6 +88,44 @@ public class HomeLayoutMigrationTests
         Assert.That(second.Placed, Is.EquivalentTo(HomeLayout.Entries));
     }
 
+    // Its process can have any name, as `dotnet Beutl.dll` does.
+    [Test]
+    public void Nothing_moves_while_a_window_is_open_on_the_home()
+    {
+        WriteFormerHome();
+        string lease = Path.Combine(_home, ".agent-attachments.lock");
+
+        HomeLayoutMigrationResult first;
+        using (File.Open(lease, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read))
+            first = Run();
+        HomeLayoutMigrationResult second = Run();
+
+        Assert.That((first.IsPostponed, first.Placed.Count), Is.EqualTo((true, 0)));
+        Assert.That(second.Placed, Is.EquivalentTo(HomeLayout.Entries));
+    }
+
+    [Test]
+    public void What_was_moved_is_found_even_when_that_could_not_be_recorded()
+    {
+        WriteFormerHome();
+        string marker = HomeLayout.GetMarkerPath(_home);
+
+        HomeLayoutMigrationResult first = HomeLayoutMigration.Run(_home, () => false, beforeRecord: () =>
+        {
+            File.Delete(marker);
+            Directory.CreateDirectory(marker);
+        });
+        string threads = HomeLayout.GetPath(_home, HomeLayout.AgentThreads);
+        Directory.Delete(marker);
+        HomeLayoutMigrationResult second = Run();
+
+        Assert.That(first.Failures.Select(failure => failure.Entry), Is.EqualTo(new[] { "home-layout.json" }));
+        Assert.That(threads, Is.EqualTo(HomeLayout.GetPlacedPath(_home, HomeLayout.AgentThreads)));
+        Assert.That(ReadEntry(threads), Is.EqualTo("agent-threads"));
+        Assert.That(second.Failures, Is.Empty);
+        Assert.That(HomeLayout.ReadMarker(_home), Is.EquivalentTo(HomeLayout.Entries));
+    }
+
     [Test]
     public void What_cannot_be_moved_is_used_where_it_is_until_a_later_start_moves_it()
     {

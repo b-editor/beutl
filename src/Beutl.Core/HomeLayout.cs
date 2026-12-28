@@ -31,6 +31,8 @@ internal static class HomeLayout
     public const string DockLayoutPresets = "dock-layout-presets.json";
 
     public const string AgentThreads = "agent-threads";
+    // In the folder that the threads are in. Every window of Beutl holds it for reading for as long as it is open.
+    public const string AgentAttachmentsLock = ".agent-attachments.lock";
     public const string RemoteControl = "remote-control";
     public const string Browser = "browser";
     public const string Sync = "sync";
@@ -159,6 +161,8 @@ internal static class HomeLayout
 
     internal static void WriteMarker(string home, IEnumerable<string> entries)
     {
+        // First, as this process has to look for the entries where they are, whether or not that can be recorded.
+        s_placed[Path.GetFullPath(home)] = entries.ToFrozenSet(StringComparer.Ordinal);
         string path = GetMarkerPath(home);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var json = new JsonObject
@@ -175,8 +179,6 @@ internal static class HomeLayout
         {
             File.Delete(temporary);
         }
-
-        s_placed.TryRemove(Path.GetFullPath(home), out _);
     }
 
     internal static string GetMarkerPath(string home) => Path.Combine(home, StateFolder, MarkerName);
