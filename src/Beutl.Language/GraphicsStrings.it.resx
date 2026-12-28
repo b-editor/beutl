@@ -1385,6 +1385,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Mostra i kanji come nello standard giapponese del 2004.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>A capo automatico</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Righe max</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Nessuno</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Inizia una nuova riga solo alle interruzioni di riga del testo.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Vai a capo</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Inizia una nuova riga anche al bordo del riquadro. Le lettere mantengono la loro dimensione.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Riduci al riquadro</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Manda a capo il testo e riduce le lettere finché tutto rientra nel riquadro.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Riduci alle righe</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Manda a capo il testo e riduce le lettere finché non supera il numero massimo di righe.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Famiglia di caratteri</value>
   </data>

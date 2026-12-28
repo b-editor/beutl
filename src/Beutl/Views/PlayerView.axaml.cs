@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,6 +14,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PathEditorTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -643,11 +645,17 @@ public partial class PlayerView : UserControl
         }
 
         transformHandlesOverlay.Update(drawable, element, s.localBounds, s.userMatrix, s.pivotLocal, viewport);
+        transformHandlesOverlay.LineDirection = FindLineDirection(drawable, new CompositionContext(time));
         BtlMatrix? downstream = provider is FilterEffect effect and IEditingStageProvider
             ? vm.GetEditingGraphTransform(effect, time)
             : BtlMatrix.Identity;
         transformHandlesOverlay.UpdateEditingHandles(provider ?? drawable as IEditingHandleProvider, time, downstream);
     }
+
+    private static Orientation? FindLineDirection(BtlDrawable drawable, CompositionContext context)
+        => drawable is Beutl.Graphics.Shapes.TextBlock text && TextBoxes.FindLineLength(text, context) is { } length
+            ? ReferenceEquals(length, text.BoxHeight) ? Orientation.Vertical : Orientation.Horizontal
+            : null;
 
     // The render thread's answer, or fallback when it does not come within RenderThreadWait.
     private static T QueryRenderThread<T>(Func<T> query, T fallback)

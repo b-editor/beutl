@@ -1385,6 +1385,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Stellt Kanji wie in der japanischen Norm von 2004 dar.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Umbruch</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Max. Zeilen</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Keiner</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Beginnt nur an den Zeilenumbrüchen des Textes eine neue Zeile.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Umbrechen</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Beginnt auch am Rand des Rahmens eine neue Zeile. Die Buchstaben behalten ihre Größe.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>In Rahmen einpassen</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Bricht den Text um und verkleinert die Buchstaben, bis alles in den Rahmen passt.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>In Zeilen einpassen</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Bricht den Text um und verkleinert die Buchstaben, bis er höchstens die maximale Zeilenzahl hat.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Schriftfamilie</value>
   </data>

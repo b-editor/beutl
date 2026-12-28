@@ -4,6 +4,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
@@ -482,7 +483,7 @@ public partial class PlayerViewModel
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
         if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
         {
-            return (drawn.Bounds, drawn.Transform, pivot);
+            return (WidenToLines(resource, drawn.Bounds), drawn.Transform, pivot);
         }
 
         // A drawable that does not draw under a transform of its own gets its layout box instead. userMatrix
@@ -495,6 +496,12 @@ public partial class PlayerViewModel
             userMatrix, localSize, renderedBounds, new Rect(availableSize));
         return (new Rect(localSize), adjusted, pivot);
     }
+
+    // The box of a text that is wrapped goes to the ends that its lines can have, wherever the letters end.
+    private static Rect WidenToLines(Drawable.Resource resource, Rect drawn)
+        => resource is not TextBlock.Resource { LineLength: { } length } text ? drawn
+            : text.WritingMode == WritingMode.VerticalRl ? new Rect(drawn.X, 0, drawn.Width, length)
+            : new Rect(0, drawn.Y, length, drawn.Height);
 
     private static CompositionFrame EvaluatePreviewFrame(
         SceneRenderer renderer, MediaTime time, IReadOnlySet<EngineObject>? disabledEffects)

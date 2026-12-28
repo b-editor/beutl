@@ -1385,6 +1385,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>2004년 일본 표준의 자형으로 한자를 표시합니다.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>줄 바꿈</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>최대 줄 수</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>텍스트에 넣은 줄 바꿈 위치에서만 줄을 나눕니다.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>줄 바꾸기</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>상자의 가장자리에서도 줄을 바꿉니다. 글자 크기는 바뀌지 않습니다.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>상자에 맞춤</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>줄을 바꾼 뒤 전체가 상자 안에 들어갈 때까지 글자를 작게 합니다.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>줄 수에 맞춤</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>줄을 바꾼 뒤 최대 줄 수를 넘지 않을 때까지 글자를 작게 합니다.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>글꼴 모음</value>
   </data>

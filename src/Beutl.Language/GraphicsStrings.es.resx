@@ -1385,6 +1385,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Muestra los kanji como en la norma japonesa de 2004.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Ajuste de línea</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Líneas máximas</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Empieza una línea nueva solo en los saltos de línea del texto.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>También empieza una línea nueva en el borde del cuadro. Las letras conservan su tamaño.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Reducir al cuadro</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Ajusta las líneas y reduce las letras hasta que todo el texto quepa en el cuadro.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Reducir a las líneas</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Ajusta las líneas y reduce las letras hasta que el texto no supere el número máximo de líneas.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Familia de fuente</value>
   </data>

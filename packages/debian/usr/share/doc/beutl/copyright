@@ -8697,6 +8697,7 @@ Comment: Bundled third-party license notices follow. An additional copy is
  ## Unicode Character Database
  https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt
  https://www.unicode.org/Public/17.0.0/ucd/VerticalOrientation.txt
+ https://www.unicode.org/Public/17.0.0/ucd/LineBreak.txt
  .
  UNICODE LICENSE V3
  .

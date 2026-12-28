@@ -119,6 +119,10 @@ the next tool call. Fonts installed on the system need no restart either. With `
 axes of a variable font (`Axis`, `Minimum`, `Default`, `Maximum`), for `TextBlock.FontVariations`, and the tags of its
 OpenType features, for `TextBlock.FontFeatures`.
 
+For a `TextBlock`, `measure_object_bounds` also returns `textLayout`: the lines as they are drawn, the font size that the
+text has shrunk to, and whether a line is longer than the box. Set the box with `TextBlock.Wrapping`, `BoxWidth`,
+`BoxHeight`, and `MaxLines`.
+
 `list_templates` returns each template's `templateId`, `name`, `baseType`, and concrete `type`. Filter by the
 returned `baseType` or a base type name such as `Brush` or `FilterEffect`. With `save_object_template`, pass
 the `objectId` from `read_document` and a `name` to save a template to the profile.

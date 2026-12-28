@@ -19,4 +19,11 @@ public sealed record ObjectBoundsMeasurement(
     ObjectBoundsPoint? UserTranslate,
     ObjectTransformMatrix UserTransformMatrix,
     string? Note = null,
-    ObjectBoundsPoint? GeometryBoundsOrigin = null);
+    ObjectBoundsPoint? GeometryBoundsOrigin = null,
+    TextLayoutMeasurement? TextLayout = null);
+
+/// <summary>
+/// How a TextBlock is laid out: its lines as they are drawn, the font size it has shrunk to, and whether a line is longer than
+/// its box, which only text that may not be split can be.
+/// </summary>
+public sealed record TextLayoutMeasurement(IReadOnlyList<string> Lines, double FontSize, bool OverflowsBox);

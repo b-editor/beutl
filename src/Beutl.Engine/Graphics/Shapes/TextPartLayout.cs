@@ -46,7 +46,7 @@ internal sealed class TextPartLayout
 
     public static TextPartLayout Create(
         TextElements elements, VerticalTextLayout? verticalLayout, WritingMode writingMode,
-        TextAlignment alignment, float width, int revision)
+        TextAlignment alignment, float lineLength, int revision)
     {
         var runs = new List<Run>();
         var characters = new List<TextPartPlacement>();
@@ -63,7 +63,7 @@ internal sealed class TextPartLayout
                 float baseline = bottom - TextBlock.MinAscent(line);
                 if (lines == 0)
                     firstBaseline = baseline;
-                float alignmentOffset = TextBlock.GetLineOffset(alignment, width, lineSize.Width);
+                float alignmentOffset = TextBlock.GetLineOffset(alignment, lineLength, lineSize.Width);
                 float right = alignmentOffset;
                 float advance = 0;
                 int word = -1;
@@ -92,7 +92,7 @@ internal sealed class TextPartLayout
                 float center = right - column.Width / 2;
                 if (lines == 0)
                     firstCenter = center;
-                float top = TextBlock.GetLineOffset(alignment, verticalLayout.Size.Height, column.Height);
+                float top = TextBlock.GetLineOffset(alignment, lineLength, column.Height);
                 int word = -1;
                 foreach (VerticalTextLayout.Run run in column.Runs)
                 {

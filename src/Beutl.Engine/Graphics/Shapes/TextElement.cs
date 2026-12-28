@@ -99,6 +99,28 @@ public class TextElement
         return count;
     }
 
+    // A part of the text on its own, which the caller owns.
+    internal FormattedText CreateFormattedText(FontManager fonts, int start, int length)
+    {
+        var text = new FormattedText(fonts);
+        SetFields(text, new StringSpan(Text, start, length));
+        return text;
+    }
+
+    internal TextElement CopyWith(string text, float scale) => new()
+    {
+        Text = text,
+        FontFamily = FontFamily,
+        FontStyle = FontStyle,
+        FontWeight = FontWeight,
+        FontAxes = FontAxes,
+        FontFeatures = FontFeatures,
+        Size = Size * scale,
+        Spacing = Spacing * scale,
+        Brush = Brush,
+        Pen = Pen,
+    };
+
     private void SetFields(FormattedText text, StringSpan s)
     {
         text.Weight = FontWeight;

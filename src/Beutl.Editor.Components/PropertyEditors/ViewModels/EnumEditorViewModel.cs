@@ -5,7 +5,7 @@ using Beutl.Editor.PropertyEditors;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
+public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     where T : struct, Enum
 {
     private static readonly T[] s_enumValues = Enum.GetValues<T>();

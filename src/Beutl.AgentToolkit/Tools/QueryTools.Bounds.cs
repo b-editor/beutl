@@ -10,6 +10,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Media;
+using Beutl.Media.TextFormatting;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
 
@@ -18,7 +19,7 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class QueryTools
 {
     [McpServerTool(Name = "measure_object_bounds")]
-    [Description("Measures contributing RenderNode query bounds for Drawable objects and 3D world/projected screen bounds for Scene3D and Object3D objects in the current scene. Use before positioning text, backing plates, centered 2D objects, or aligning 2D overlays with 3D objects; default Drawable TranslateTransform values are offsets from the alignment-resolved position, not top-left coordinates. For full 3D hierarchy, cameras, lights, and materials, use read_scene3d.")]
+    [Description("Measures contributing RenderNode query bounds for Drawable objects and 3D world/projected screen bounds for Scene3D and Object3D objects in the current scene. A TextBlock also has TextLayout: its lines as they are drawn, the font size it has shrunk to, and OverflowsBox. Use before positioning text, backing plates, centered 2D objects, or aligning 2D overlays with 3D objects; default Drawable TranslateTransform values are offsets from the alignment-resolved position, not top-left coordinates. For full 3D hierarchy, cameras, lights, and materials, use read_scene3d.")]
     public ToolResult<ObjectBoundsMeasurementResponse> MeasureObjectBounds(
         string? objectId = null,
         string? elementId = null,
@@ -592,7 +593,23 @@ public sealed partial class QueryTools
             renderNodeBounds.Bounds,
             userTransform,
             note,
-            geometryBoundsOrigin);
+            geometryBoundsOrigin) with
+        {
+            TextLayout = drawable is TextBlock text ? MeasureTextLayout(text, context) : null,
+        };
+    }
+
+    private static TextLayoutMeasurement MeasureTextLayout(TextBlock text, CompositionContext context)
+    {
+        using var resource = (TextBlock.Resource)text.ToResource(context);
+        var lines = new List<string>();
+        foreach (Span<FormattedText> line in resource.GetTextElements().Lines)
+            lines.Add(string.Concat(line.ToArray().Select(part => part.Text.ToString())));
+
+        return new TextLayoutMeasurement(
+            lines,
+            Math.Round(resource.Size * resource.ShrinkScale, 2),
+            resource.LineLength is { } length && resource.MeasureLongestLine() > length + 1);
     }
 
     private static ObjectBoundsMeasurement CreateBoundsMeasurement(

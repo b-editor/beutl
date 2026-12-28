@@ -1385,6 +1385,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Hiển thị kanji như trong tiêu chuẩn Nhật Bản năm 2004.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Xuống dòng</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Số dòng tối đa</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Không</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Chỉ xuống dòng tại các dấu ngắt dòng trong văn bản.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Tự xuống dòng</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Cũng xuống dòng ở mép khung. Kích thước chữ không đổi.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Thu vừa khung</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Tự xuống dòng và thu nhỏ chữ cho đến khi toàn bộ văn bản nằm trong khung.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Thu vừa số dòng</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Tự xuống dòng và thu nhỏ chữ cho đến khi văn bản không vượt quá số dòng tối đa.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Họ phông chữ</value>
   </data>

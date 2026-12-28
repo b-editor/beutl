@@ -1386,6 +1386,36 @@
   <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
     <value>Draws kanji as in the Japanese standard of 2004.</value>
   </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Wrapping</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Max lines</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Starts a new line only at the line breaks of the text.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Wrap</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Also starts a new line at the edge of the box. The letters keep their size.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>Shrink to box</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Wraps the text and makes the letters smaller until all of it is inside the box.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>Shrink to lines</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Wraps the text and makes the letters smaller until it has no more than the maximum number of lines.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Font Family</value>
   </data>

@@ -25,7 +25,7 @@ namespace Beutl.Views;
 
 public partial class PlayerView
 {
-    private sealed class MouseControlTransformHandles : IEditingInteraction
+    private sealed partial class MouseControlTransformHandles : IEditingInteraction
     {
         // Drag lifecycle: Press → (first OnMoved → Ensure) → Move* → Release.
         // _ensured == null means Press fired but no mouse movement yet — Ensure (which mutates the
@@ -429,6 +429,7 @@ public partial class PlayerView
                 KfStartRotation = CaptureStartValues(kfRotation, startRotation),
             };
             _lastRotationSnap = startRotation;
+            _textBox = FindTextBox(_press.Drawable, ctx);
 
             // Commit even on a zero-delta drag so the structural change is undoable on its own.
             if (ensured.StructureChanged)
@@ -505,7 +506,10 @@ public partial class PlayerView
                 case TransformHandlesOverlay.HandleKind.Bottom:
                 case TransformHandlesOverlay.HandleKind.Left:
                 case TransformHandlesOverlay.HandleKind.Right:
-                    HandleEdge(_press, _ensured, currentImg);
+                    if (_textBox is { } box)
+                        HandleTextBoxEdge(_press, _ensured, box, currentImg);
+                    else
+                        HandleEdge(_press, _ensured, currentImg);
                     break;
                 case TransformHandlesOverlay.HandleKind.Rotate:
                     HandleRotate(_press, _ensured, currentImg, e.Timestamp);
@@ -709,9 +713,17 @@ public partial class PlayerView
         {
             if (ensured.AfterGroup is not { } afterGroup) return null;
 
+            var anchor = new BtlPoint((float)anchorX, (float)anchorY);
+            return SolveTranslation(ensured, press.StartUserMatrix.Transform(anchor), anchor, press.PivotLocal, afterGroup);
+        }
+
+        // The operative Translate's change from its start value that draws anchor at target, for a drawable that turns and
+        // scales around pivot and is drawn through afterGroup then.
+        private (float dx, float dy)? SolveTranslation(
+            EnsuredState ensured, BtlPoint target, BtlPoint anchor, BtlPoint pivot, BtlMatrix afterGroup)
+        {
             var ctx = new CompositionContext(DisplayedTime);
-            BtlMatrix toFrame = BtlMatrix.CreateTranslation(-press.PivotLocal.X, -press.PivotLocal.Y)
-                * ensured.Group.CreateMatrix(ctx) * afterGroup;
+            BtlMatrix toFrame = BtlMatrix.CreateTranslation(-pivot.X, -pivot.Y) * ensured.Group.CreateMatrix(ctx) * afterGroup;
             BtlMatrix afterTranslate = MatrixAfter(ensured.Group, ensured.Translate, ctx) * afterGroup;
             float det = (afterTranslate.M11 * afterTranslate.M22) - (afterTranslate.M12 * afterTranslate.M21);
             if (toFrame.ContainsPerspective() || afterTranslate.ContainsPerspective()
@@ -720,8 +732,6 @@ public partial class PlayerView
                 return null;
             }
 
-            var anchor = new BtlPoint((float)anchorX, (float)anchorY);
-            BtlPoint target = press.StartUserMatrix.Transform(anchor);
             BtlPoint drawn = toFrame.Transform(anchor);
             float ex = target.X - drawn.X;
             float ey = target.Y - drawn.Y;
@@ -844,6 +854,7 @@ public partial class PlayerView
             }
             _press = null;
             _ensured = null;
+            _textBox = null;
             _changed = false;
             _lastRotationSnap = null;
         }
@@ -879,6 +890,7 @@ public partial class PlayerView
                 AddElement(ensured.EditedScaleX);
                 AddElement(ensured.EditedScaleY);
                 AddElement(ensured.EditedRotation);
+                AddElement(_textBox?.Edited);
             }
 
             foreach (Element element in elements)
