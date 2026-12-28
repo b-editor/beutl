@@ -27,6 +27,9 @@ public enum AppIconMode
 [DroppedMembers("ShowStorageServices", "ShowExactBoundaries")]
 public sealed partial class ViewConfig : ConfigurationBase
 {
+    // How many commands RecentCommands keeps.
+    public const int MaxRecentCommands = 20;
+
     // Extension ids must remain outside BuiltinThemeIds, whose normalization defines reserved ids.
     private const string DefaultThemeId = FirstPartyThemeIds.DarkBorder;
 
@@ -38,6 +41,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         ProjectListOrder.CollectionChanged += (_, _) => OnChanged();
         PinnedToolTabs.CollectionChanged += (_, _) => OnChanged();
         WindowProjectFiles.CollectionChanged += (_, _) => OnChanged();
+        RecentCommands.CollectionChanged += (_, _) => OnChanged();
     }
 
     // Serialize and Deserialize write and read the theme, the window bounds and the lists themselves.
@@ -121,6 +125,11 @@ public sealed partial class ViewConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IListProperty<string> WindowProjectFiles { get; } = new ListProperty<string> { AffectsRender = false };
 
+    // The ids of the commands last run from the command palette, the latest first, which it lists before the others.
+    [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IListProperty<string> RecentCommands { get; } = new ListProperty<string> { AffectsRender = false };
+
     // The template the last project was created from, which the new project dialog selects first.
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string?> LastProjectTemplate { get; } = Property.CreateValue<string?>(null);
@@ -159,6 +168,11 @@ public sealed partial class ViewConfig : ConfigurationBase
             WindowProjectFiles.Replace(windowProjectFiles);
         }
 
+        if (TryReadValue(context, nameof(RecentCommands), out CoreList<string>? recentCommands) && recentCommands is not null)
+        {
+            RecentCommands.Replace(recentCommands);
+        }
+
         WindowPosition.Value = null;
         if (TryReadValue(context, nameof(WindowPosition), out WindowPositionRecord? pos) && pos is not null)
         {
@@ -181,6 +195,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         context.SetValue(nameof(ProjectListOrder), ProjectListOrder);
         context.SetValue(nameof(PinnedToolTabs), PinnedToolTabs);
         context.SetValue(nameof(WindowProjectFiles), WindowProjectFiles);
+        context.SetValue(nameof(RecentCommands), RecentCommands);
 
         if (WindowPosition.Value.HasValue)
         {
@@ -205,6 +220,11 @@ public sealed partial class ViewConfig : ConfigurationBase
     {
         RecentProjects.Remove(filename);
         RecentProjects.Insert(0, filename);
+    }
+
+    public void UpdateRecentCommand(string commandId)
+    {
+        RecentCommands.Replace([commandId, .. RecentCommands.Where(id => id != commandId).Take(MaxRecentCommands - 1)]);
     }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
