@@ -14,6 +14,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Dock.Model.Controls;
+using Dock.Model.Core;
 using static Beutl.HeadlessUITests.AgentEditFollowerTests;
 
 namespace Beutl.HeadlessUITests;
@@ -241,6 +242,197 @@ public sealed class AutoHiddenToolTabTests
         Assert.That(Host.RestoreToolTabs(held), Is.Empty);
         Host.Factory.HidePreviewingDockables(Host.Layout.Value);
         Assert.That(Host.FindDockable(_fixture.PropertyTabs.Single())!.Owner, Is.SameAs(owner));
+    }
+
+    [AvaloniaTest]
+    public void TryPreviewPinnedTool_handles_detached_unpinned_and_pinned_tabs()
+    {
+        using var detached = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor);
+        Assert.That(Host.Factory.TryPreviewPinnedTool(detached), Is.False);
+
+        var tab = Host.FindDockable(_fixture.PropertyTabs.Single())!;
+        Assert.That(Host.Factory.TryPreviewPinnedTool(tab), Is.False);
+
+        Host.Factory.PinDockable(tab);
+        Assert.That(Host.Factory.TryPreviewPinnedTool(tab), Is.True);
+        Assert.That(Host.Layout.Value.PinnedDock?.ActiveDockable, Is.SameAs(tab));
+
+        Assert.That(Host.Factory.TryPreviewPinnedTool(tab), Is.True);
+        Assert.That(Host.Layout.Value.PinnedDock?.ActiveDockable, Is.SameAs(tab));
+    }
+
+    [AvaloniaTest]
+    public void FindToolDock_handles_null_unpinned_pinned_and_orphaned_docks()
+    {
+        Assert.That(Host.Factory.FindToolDock(null), Is.Null);
+
+        var right = _fixture.DockOf(DockAnchor.Right);
+        var tab = Host.FindDockable(_fixture.PropertyTabs.Single())!;
+        Assert.That(Host.Factory.FindToolDock(tab), Is.SameAs(right));
+
+        Host.Factory.PinDockable(tab);
+        Assert.That(Host.Factory.FindToolDock(tab), Is.SameAs(right));
+
+        Assert.That(Host.Factory.TryPreviewPinnedTool(tab), Is.True);
+        Assert.That(Host.Factory.FindToolDock(tab), Is.SameAs(right));
+
+        var uninitializedFactory = new BeutlDockFactory(_fixture.Editor);
+        Assert.That(uninitializedFactory.FindToolDock(tab), Is.Null);
+
+        var tempDock = Host.Factory.CreateToolDock();
+        tempDock.Alignment = Alignment.Right;
+        tempDock.VisibleDockables = Host.Factory.CreateList<IDockable>();
+        Host.Factory.AddDockable((IDock)right.Owner!, tempDock);
+
+        var extra = new ElementPropertyTabViewModel(_fixture.Editor);
+        Assert.That(Host.OpenToolTab(extra, tempDock), Is.True);
+        var extraTab = Host.FindDockable(extra)!;
+        Host.Factory.PinDockable(extraTab);
+        Assert.That(Host.Factory.TryPreviewPinnedTool(extraTab), Is.True);
+        if (BeutlDockFactory.Traverse(Host.Layout.Value).Contains(tempDock))
+            Host.Factory.RemoveDockable(tempDock, collapse: false);
+
+        Assert.That(BeutlDockFactory.Traverse(Host.Layout.Value), Does.Not.Contain(tempDock));
+        Assert.That(Host.Factory.FindToolDock(extraTab), Is.Null);
+
+        extraTab.OriginalOwner = null;
+        extraTab.Owner = Host.Layout.Value;
+        Assert.That(Host.Factory.FindToolDock(extraTab), Is.Null);
+    }
+
+    [AvaloniaTest]
+    public void ReleaseForReload_handles_visible_and_unlisted_tabs()
+    {
+        var right = _fixture.DockOf(DockAnchor.Right);
+        var visibleTab = Host.FindDockable(_fixture.PropertyTabs.Single())!;
+        var place = Host.Factory.ReleaseForReload(visibleTab);
+        Assert.That(place, Is.Not.Null);
+        Assert.That(right.VisibleDockables, Does.Contain(place));
+
+        var detached = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor);
+        Assert.That(Host.Factory.ReleaseForReload(detached), Is.Null);
+
+        var dockWithoutList = Host.Factory.CreateToolDock();
+        dockWithoutList.VisibleDockables = null;
+        var noListTab = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor)
+        {
+            Owner = dockWithoutList,
+        };
+        Assert.That(Host.Factory.ReleaseForReload(noListTab), Is.Null);
+
+        var unlistedTab = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor)
+        {
+            Owner = right,
+        };
+        Assert.That(Host.Factory.ReleaseForReload(unlistedTab), Is.Null);
+    }
+
+    [AvaloniaTest]
+    public void Host_queries_and_OpenBehind_handle_unopened_hidden_visible_and_empty_docks()
+    {
+        using var unopened = new ElementPropertyTabViewModel(_fixture.Editor);
+        Assert.That(Host.IsAutoHidden(unopened), Is.False);
+        Assert.That(Host.FindFrontTool(unopened), Is.Null);
+
+        var right = _fixture.DockOf(DockAnchor.Right);
+        var visible = _fixture.PropertyTabs.Single();
+        Assert.That(Host.IsAutoHidden(visible), Is.False);
+        Assert.That(Host.FindFrontTool(visible), Is.SameAs(visible));
+
+        var root = Host.Layout.Value;
+        root.HiddenDockables ??= Host.Factory.CreateList<IDockable>();
+        using (var ownerless = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor))
+        {
+            root.HiddenDockables.Add(ownerless);
+            try
+            {
+                Assert.That(Host.FindFrontTool(ownerless.ToolContext), Is.Null);
+            }
+            finally
+            {
+                root.HiddenDockables.Remove(ownerless);
+            }
+        }
+
+        var dockWithoutList = Host.Factory.CreateToolDock();
+        dockWithoutList.VisibleDockables = null;
+        using (var noListTab = new BeutlToolDockable(new ElementPropertyTabViewModel(_fixture.Editor), _fixture.Editor)
+        {
+            Owner = dockWithoutList,
+        })
+        {
+            root.HiddenDockables.Add(noListTab);
+            try
+            {
+                Assert.That(Host.FindFrontTool(noListTab.ToolContext), Is.Null);
+            }
+            finally
+            {
+                root.HiddenDockables.Remove(noListTab);
+            }
+        }
+
+        foreach (var other in right.VisibleDockables!.OfType<BeutlToolDockable>().ToArray())
+            Host.CloseToolTab(other.ToolContext);
+        Assert.That(right.ActiveDockable, Is.Null);
+
+        var inactive = new ElementPropertyTabViewModel(_fixture.Editor);
+        Assert.That(Host.OpenToolTab(inactive, right, activate: false), Is.True);
+        right.ActiveDockable = null;
+        Assert.That(Host.FindFrontTool(inactive), Is.Null);
+        Assert.That(Host.OpenToolTab(inactive, target: null, activate: false), Is.True);
+        Assert.That(right.ActiveDockable, Is.Null);
+
+        Assert.That(Host.OpenBehind(inactive), Is.True);
+        Assert.That(right.ActiveDockable?.Context, Is.SameAs(inactive));
+
+        var second = new ElementPropertyTabViewModel(_fixture.Editor);
+        Assert.That(Host.OpenBehind(second), Is.True);
+        Assert.That(right.ActiveDockable?.Context, Is.SameAs(inactive));
+    }
+
+    [AvaloniaTest]
+    public void Property_tab_activation_and_disposal_follow_front_tab_and_layout_state()
+    {
+        var right = _fixture.DockOf(DockAnchor.Right);
+        _fixture.Editor.Player.OpenPreviewSettings.Execute();
+        Assert.That(right.ActiveDockable?.Context, Is.InstanceOf<PreviewSettingsTabViewModel>());
+
+        _fixture.Editor.SelectWithoutCoveringTools(_fixture.Near);
+        Assert.That(right.ActiveDockable?.Context, Is.InstanceOf<PreviewSettingsTabViewModel>());
+
+        foreach (var tool in Host.Factory.EnumerateTools().ToArray())
+            Host.CloseToolTab(tool.ToolContext);
+
+        var emptyRoot = Host.Factory.CreateRootDock();
+        emptyRoot.VisibleDockables = Host.Factory.CreateList<IDockable>();
+        Host.Factory.SetRootDock(emptyRoot);
+        Host.Layout.Value = emptyRoot;
+
+        _fixture.Select(_fixture.Far);
+        Assert.That(Host.Factory.EnumerateTools(), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public void TabSwitcher_falls_back_to_first_tool_dock_when_no_tool_is_focused()
+    {
+        Host.Factory.SetFocusedDockable(Host.Layout.Value, null);
+        var focused = Host.Factory.CurrentDockable ?? Host.Layout.Value.FocusedDockable;
+        Assert.That(Host.Factory.FindToolDock(focused), Is.Null);
+
+        var firstDock = Host.Factory.FindFirstToolDock();
+        Assert.That(firstDock, Is.Not.Null);
+
+        var switcher = TestShell.MainViewModel.TabSwitcher;
+        Assert.That(switcher.Begin(TabSwitcherGroup.NewTools, 1, KeyModifiers.None), Is.True);
+        int index = switcher.NewTools.ToList().FindIndex(item => item.Extension == HistoryTabExtension.Instance);
+        Assert.That(index, Is.GreaterThanOrEqualTo(0));
+        switcher.Select(TabSwitcherGroup.NewTools, index);
+        Assert.That(switcher.Commit(), Is.Not.Null);
+
+        var added = Host.Factory.EnumerateTools()
+            .Single(tool => tool.ToolContext.Extension == HistoryTabExtension.Instance);
+        Assert.That(added.Owner, Is.SameAs(firstDock));
     }
 
     private static void SwitchTo(BeutlToolDockable tab)
