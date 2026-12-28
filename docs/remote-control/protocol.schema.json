@@ -2973,6 +2973,24 @@
         "type"
       ]
     },
+    "RemoteComputerLinkParams": {
+      "description": "The parameters of computers/link: what the host shows its user about the computer that asks.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The computer's name.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its operating system, such as \"Windows 10.0.26100.0\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "platform"
+      ]
+    },
     "RemoteDataMessage": {
       "description": "One JSON-RPC 2.0 message, numbered so it can be sent again after a reconnect.",
       "type": "object",

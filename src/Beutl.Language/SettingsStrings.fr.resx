@@ -789,7 +789,8 @@
     <value>Autoriser le contrôle depuis {0} ?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} demande à contrôler Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre téléphone et que sa clé correspond : {1}</value>
+    <value>L'appareil demande à contrôler Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre téléphone et que sa clé correspond.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Autoriser</value>
@@ -802,6 +803,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Autres ordinateurs</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Utilisez Beutl sur les ordinateurs connectés au même compte pour exporter, synchroniser et piloter. Chaque ordinateur doit être autorisé une fois.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Nom de cet ordinateur</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Les ordinateurs connectés au même compte apparaissent ici.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Impossible de charger la liste des ordinateurs.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>En ligne</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Hors ligne</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>En attente d'autorisation</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Refusé</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Dernière connexion : {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Connecter</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Reconnecter</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Autorisez-le dans la notification affichée sur {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>La demande a été refusée sur l'autre ordinateur.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Impossible de se connecter à l'autre ordinateur.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Pour vous connecter, mettez Beutl à jour sur l'autre ordinateur.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Demande à utiliser Beutl sur cet ordinateur.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Dissocier</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Retirer de la liste</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Autoriser {0} ?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Il pourra exporter, synchroniser des projets et piloter des agents avec Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre ordinateur et que les clés correspondent.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Se connecter à {0} ?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Connectez-vous uniquement si l'autre ordinateur affiche la même clé.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>En attente de confirmation</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} est autorisé</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Pour terminer la connexion, confirmez sur l'autre ordinateur que les clés correspondent.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Connecté à {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Vous pouvez le dissocier à tout moment dans les paramètres, sous « Autres ordinateurs ».</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Ordinateur inconnu</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Impossible de modifier le nom. Vérifiez la connexion et réessayez.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Impossible de retirer l'ordinateur de la liste. Vérifiez la connexion et réessayez.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Synchronisation des paramètres</value>

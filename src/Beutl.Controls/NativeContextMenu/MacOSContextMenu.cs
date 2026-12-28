@@ -27,6 +27,11 @@ internal sealed partial class MacOSContextMenu
         Send(GetClass("NSImage"), Selector("alloc")), Selector("initWithSize:"), new NativeSize(ContextMenuIcons.Size, ContextMenuIcons.Size));
     private static readonly Queue<MacOSContextMenu> s_waiting = [];
     private static MacOSContextMenu? s_current;
+    private static NativeMenuMetrics? s_metrics;
+
+    // AppKit leaves this much of the screen free at a menu's ends, and puts a menu's top this much above the pointer.
+    public const double ScreenMargin = 6;
+    public const double TopOffset = 6;
 
     private readonly Dictionary<ContextMenuEntry, nint> _items = [];
     private readonly List<ContextMenuEntry> _invokable = [];
@@ -72,6 +77,49 @@ internal sealed partial class MacOSContextMenu
     internal nint Handle => _menu;
 
     internal bool IsTracking => _isTracking;
+
+    // AppKit tells the height of a whole menu only, so the parts are the differences between menus.
+    public static NativeMenuMetrics Metrics
+    {
+        get
+        {
+            if (s_metrics is { } known) return known;
+
+            double one = MeasureHeight("A");
+            double two = MeasureHeight("A", "A");
+            double item = two - one;
+            NativeMenuMetrics metrics = new((one - item) / 2, item, MeasureHeight("A", "-", "A") - two);
+            s_metrics = metrics;
+            return metrics;
+        }
+    }
+
+    // Of a menu with items of these names. A dash stands for a separator.
+    private static double MeasureHeight(params ReadOnlySpan<string> titles)
+    {
+        nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
+        nint menu = Send(GetClass("NSMenu"), Selector("new"));
+        try
+        {
+            foreach (string title in titles)
+            {
+                nint item = title == "-"
+                    ? Send(Send(GetClass("NSMenuItem"), Selector("separatorItem")), Selector("retain"))
+                    : Send(
+                        Send(GetClass("NSMenuItem"), Selector("alloc")),
+                        Selector("initWithTitle:action:keyEquivalent:"), AutoreleasedString(title), 0, AutoreleasedString(string.Empty));
+                SendVoid(menu, Selector("addItem:"), item);
+                SendVoid(item, Selector("release"));
+            }
+
+            return SendSize(menu, Selector("size")).Height;
+        }
+        finally
+        {
+            SendVoid(menu, Selector("release"));
+            SendVoid(pool, Selector("drain"));
+        }
+    }
 
     public Size Size
     {

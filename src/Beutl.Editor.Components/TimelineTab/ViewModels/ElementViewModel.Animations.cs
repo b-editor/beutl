@@ -34,6 +34,8 @@ public sealed partial class ElementViewModel
     // The rows of the clip's "Animation" menu, read when the menu opens.
     internal List<AnimationMenuItem> GetAnimationMenu() => ElementAnimations.ReadMenu(Model);
 
+    internal bool HasInlines => Timeline.Inlines.Any(x => x.Element == this);
+
     internal bool IsInlineShown(IAnimatablePropertyAdapter property) => Timeline.FindInline(Model, property) != null;
 
     // Opens the property's inline layer, or closes it when it is open.

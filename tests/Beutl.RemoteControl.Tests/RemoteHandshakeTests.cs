@@ -27,6 +27,46 @@ public sealed class RemoteHandshakeTests
     }
 
     [Test]
+    public void BothSidesShowTheSameCodeUnlessSomeoneIsBetweenThem()
+    {
+        using var host = RemoteIdentity.Create();
+        using var client = RemoteIdentity.Create();
+        using var between = RemoteIdentity.Create();
+
+        var (atClient, atHost) = Codes(client, host);
+        Assert.That(atClient, Is.EqualTo(atHost));
+        Assert.That(atClient, Does.Match("^([0-9A-HJKMNP-TV-Z]{4} ){3}[0-9A-HJKMNP-TV-Z]{4}$"));
+        Assert.That(Codes(client, host).Client, Is.Not.EqualTo(atClient), "every connection has its own code");
+
+        // The one between runs a handshake with each side, so the two people see different codes.
+        Assert.That(Codes(client, between).Client, Is.Not.EqualTo(Codes(between, host).Host));
+
+        static (string Client, string Host) Codes(RemoteIdentity client, RemoteIdentity host)
+        {
+            var (hello, state) = RemoteHandshake.CreateHello(client, host.PublicKey);
+            var (welcome, hostCipher) = RemoteHandshake.AcceptHello(host, client.PublicKey, hello);
+            using (state)
+            using (hostCipher)
+            using (var clientCipher = RemoteHandshake.CompleteClient(state, welcome))
+                return (clientCipher.VerificationCode, hostCipher.VerificationCode);
+        }
+    }
+
+    [Test]
+    public void TheCodeIsTheStartOfTheHashInBase32()
+    {
+        // SHA-256("beutl-remote/1 code" || 0x00 || 32 zero bytes), its first 80 bits in groups of five.
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(
+            [.. System.Text.Encoding.UTF8.GetBytes("beutl-remote/1 code"), 0, .. new byte[32]]);
+        string bits = string.Concat(hash.Take(10).Select(value => Convert.ToString(value, 2).PadLeft(8, '0')));
+        string expected = string.Join(' ', bits.Chunk(5)
+            .Select(five => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[Convert.ToInt32(new string(five), 2)])
+            .Chunk(4).Select(four => new string(four)));
+
+        Assert.That(RemoteHandshake.VerificationCode(new byte[32]), Is.EqualTo(expected));
+    }
+
+    [Test]
     public void AHostWithoutThePrivateKeyCannotReadOrWrite()
     {
         // An impostor relays the client's hello but answers with its own keys while the client expects the real host.

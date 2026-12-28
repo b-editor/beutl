@@ -931,7 +931,8 @@
     <value>¿Permitir el control desde {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} solicita controlar Beutl en este equipo. Permítelo solo si es tu teléfono y su clave coincide: {1}</value>
+    <value>Solicita controlar Beutl en este equipo. Permítelo solo si es tu teléfono y su clave coincide.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Permitir</value>
@@ -944,6 +945,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Otros equipos</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Usa el Beutl de los equipos con la misma cuenta para exportar, sincronizar y manejar. Cada equipo debe permitirse una vez.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Nombre de este equipo</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Los equipos con la misma cuenta aparecen aquí.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>No se pudo cargar la lista de equipos.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Reintentar</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>En línea</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Sin conexión</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Pendiente de permiso</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Rechazado</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Última conexión: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Conectar</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Volver a conectar</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Permítelo en la notificación de {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>Se rechazó en el otro equipo.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>No se pudo conectar con el otro equipo.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Para conectar, actualiza Beutl en el otro equipo.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Solicita usar el Beutl de este equipo.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Desvincular</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>¿Permitir {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Podrá exportar, sincronizar proyectos y manejar agentes con el Beutl de este equipo. Permítelo solo si es tu equipo y las claves coinciden.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>¿Conectar con {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Conecta solo si el otro equipo muestra la misma clave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Pendiente de confirmación</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} está permitido</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Para terminar de conectar, confirma en el otro equipo que las claves coinciden.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Conectado con {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Puedes desvincularlo en cualquier momento en Otros equipos, en la configuración.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Equipo desconocido</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>No se pudo cambiar el nombre. Comprueba la conexión e inténtalo de nuevo.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>No se pudo quitar el equipo de la lista. Comprueba la conexión e inténtalo de nuevo.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Sincronización de la configuración</value>

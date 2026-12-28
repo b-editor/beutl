@@ -115,7 +115,7 @@ public sealed class TrackMatteEditorTests
                 HeadlessTestHelpers.Render();
                 Flyout(sourceView).ShowAt(sourceView);
                 HeadlessTestHelpers.Render();
-                Assert.That(menu.IsEffectivelyEnabled, Is.False);
+                Assert.That(Flyout(sourceView).Items, Does.Not.Contain(menu), "a locked element does not offer it");
                 timeline.GetViewModelFor(source)!.ToggleOutputVisibility();
                 Assert.That(source.IsVisibleInOutput.Value, Is.True, "the service enforces the lock too");
                 Flyout(sourceView).Hide();

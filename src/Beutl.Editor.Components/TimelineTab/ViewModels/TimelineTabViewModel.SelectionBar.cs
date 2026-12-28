@@ -25,6 +25,8 @@ public sealed partial class TimelineTabViewModel
     // Set by the view while the pointer drags something over the timeline, which the bar would be in the way of.
     internal ReactivePropertySlim<bool> IsPointerDragging { get; } = new();
 
+    internal bool CanAlignSelection() => _selection.SelectedElements.Any(element => !Scene.IsElementLocked(element));
+
     internal void AlignSelection(ElementAlignment alignment)
         => EditorContext.GetRequiredService<IElementAlignmentService>()
             .Align(Scene, [.. _selection.SelectedElements], alignment, CurrentTime.Value);
@@ -72,7 +74,7 @@ public sealed partial class TimelineTabViewModel
         {
             CanGroupSelected.Value = CanGroupSelection();
             CanDuplicateSelected.Value = CanDuplicateSelectedElements();
-            CanMoveSelected.Value = _selection.SelectedElements.Any(element => !Scene.IsElementLocked(element));
+            CanMoveSelected.Value = CanAlignSelection();
             // An element whose file recovery keeps does not move, but it can be deleted.
             CanDeleteSelected.Value = _selection.SelectedElements.Any(element => !Scene.IsElementLockedByUser(element));
         }

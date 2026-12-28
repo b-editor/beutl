@@ -501,7 +501,7 @@ public class SilenceSplitTabTests
             elements[0].IsLocked.Value = true;
             OpenMenu(elements[0], false, click: false);
 
-            void OpenMenu(Element target, bool enabled, bool click)
+            void OpenMenu(Element target, bool offered, bool click)
             {
                 HeadlessTestHelpers.Render();
                 var element = view.GetVisualDescendants().OfType<ElementView>()
@@ -510,8 +510,8 @@ public class SilenceSplitTabTests
                 flyout.ShowAt(element);
                 HeadlessTestHelpers.Render(3);
                 var item = element.FindControl<FAMenuFlyoutItem>("autoSplitBySilence")!;
-                Assert.That(item.IsEnabled, Is.EqualTo(enabled));
-                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{enabled}");
+                Assert.That(flyout.Items.Contains(item), Is.EqualTo(offered));
+                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{offered}");
                 if (click) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 flyout.Hide();
             }

@@ -9,7 +9,7 @@
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#F5F5F5</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorGridLineBrush">#19000000</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#B4404040</SolidColorBrush>
+            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#E4000000</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointFillBrush">#E0EAF5</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush">#4080D0</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorHandleLineBrush">#80606060</SolidColorBrush>
@@ -18,7 +18,7 @@
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#1E1E1E</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorGridLineBrush">#28FFFFFF</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#B4C8C8C8</SolidColorBrush>
+            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#FFFFFF</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointFillBrush">#203050</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush">#60A0FF</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorHandleLineBrush">#80D0D0D0</SolidColorBrush>

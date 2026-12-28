@@ -122,10 +122,12 @@ public sealed class RemotePendingDeviceViewModel
 
     public void Deny() => _service.Deny(_key);
 
+    // Beutl Web gives the platform. It comes after the key, so that it cannot pass for it.
     internal static string Describe(string platform, RemotePublicKey key)
     {
         string fingerprint = string.Format(SettingsStrings.RemoteControl_DeviceKey, RemoteControlService.ShortFingerprint(key));
-        return string.IsNullOrWhiteSpace(platform) ? fingerprint : $"{platform} · {fingerprint}";
+        platform = RemoteLabel.Clean(platform);
+        return platform.Length == 0 ? fingerprint : $"{fingerprint} · {platform}";
     }
 }
 

@@ -100,6 +100,80 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void LinkedComputersAreKeptApartFromPhones()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        int changes = 0;
+        store.Changed += (_, _) => changes++;
+        using var computer = RemoteIdentity.Create();
+        var device = new RemoteTrustedDevice(computer.PublicKey.Value, "Studio PC", "Windows", DateTimeOffset.UnixEpoch);
+        store.SetAccount("alice");
+        // A Beutl from before there were links took the computer for a phone.
+        store.Trust(device);
+
+        store.Link(device);
+
+        Assert.That(store.Devices, Is.Empty, "a key belongs to one device");
+        var restored = new RemoteDeviceStore(_directory);
+        Assert.That(restored.Computers, Is.EqualTo(new[] { device }));
+        Assert.That(restored.IsLinked(computer.PublicKey), Is.True);
+        Assert.That(restored.IsTrusted(computer.PublicKey), Is.False);
+
+        Assert.That(store.Unlink(computer.PublicKey.Value, tell: true), Is.True);
+        Assert.That(store.Unlink(computer.PublicKey.Value, tell: true), Is.False);
+        Assert.That(store.IsLinked(computer.PublicKey), Is.False);
+        Assert.That(new RemoteDeviceStore(_directory).UnlinkedComputers, Is.EqualTo(new[] { computer.PublicKey.Value }));
+
+        // Linked again before the other computer was told.
+        store.Link(device);
+        Assert.That(new RemoteDeviceStore(_directory).UnlinkedComputers, Is.Empty);
+        Assert.That(changes, Is.EqualTo(4), "each change of the lists is announced once");
+
+        // They belong to the account, as the phones do.
+        restored = new RemoteDeviceStore(_directory);
+        restored.SetAccount("bob");
+        Assert.That(restored.Computers, Is.Empty);
+    }
+
+    [Test]
+    public void AComputerThatCountsOnALinkIsRememberedUntilThereIsOne()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        using var computer = RemoteIdentity.Create();
+        string key = computer.PublicKey.Value;
+
+        store.RememberUnlinked(key);
+        store.RememberUnlinked(key);
+        Assert.That(new RemoteDeviceStore(_directory).UnlinkedComputers, Is.EqualTo(new[] { key }));
+
+        store.Link(new RemoteTrustedDevice(key, "Studio PC", "Windows", DateTimeOffset.UnixEpoch));
+        store.RememberUnlinked(key);
+        var restored = new RemoteDeviceStore(_directory);
+        Assert.That(restored.UnlinkedComputers, Is.Empty);
+        Assert.That(restored.IsLinked(computer.PublicKey), Is.True, "a link that has been made meanwhile stays");
+    }
+
+    [Test]
+    public void AStateFromBeforeLinksOpens()
+    {
+        using var phone = RemoteIdentity.Create();
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "state.json"), $$"""
+            {
+              "allowControl": true,
+              "account": "alice",
+              "devices": [{ "key": "{{phone.PublicKey.Value}}", "name": "Phone", "platform": "iOS", "approvedAt": "2026-01-01T00:00:00+00:00" }]
+            }
+            """);
+
+        var store = new RemoteDeviceStore(_directory);
+
+        Assert.That(store.IsTrusted(phone.PublicKey), Is.True);
+        Assert.That(store.Computers, Is.Empty);
+        Assert.That(store.UnlinkedComputers, Is.Empty);
+    }
+
+    [Test]
     public void AFailedAccountSwitchDoesNotReenterFromChanged()
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
