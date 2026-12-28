@@ -409,6 +409,7 @@ internal static class LibraryRegistrar
                 .AddGroup(AudioStrings.AudioEffectCategory_DelayAndModulation, null,
                     KnownLibraryGroupIds.AudioEffectDelayAndModulation, group => group
                     .AddAudioEffect<DelayEffect>(AudioStrings.DelayEffect, AudioStrings.DelayEffect_LibraryDescription)
+                    .AddAudioEffect<ReverbEffect>(AudioStrings.ReverbEffect, AudioStrings.ReverbEffect_LibraryDescription)
                     .AddAudioEffect<VibratoEffect>(AudioStrings.VibratoEffect,
                         AudioStrings.VibratoEffect_LibraryDescription)
                     .AddAudioEffect<RingModulatorEffect>(AudioStrings.RingModulatorEffect,
