@@ -85,7 +85,8 @@ internal sealed partial class PreviewSelectionBar : UserControl
             GetCommand(action!.Value) is { } command
             && AppHelper.GetContextCommandManager?.Invoke()?.GetDefinitions<TimelineTabExtension>().FirstOrDefault(entry => entry.Definition.Id == command)
                 is { } entry
-            && ContextCommandManager.CurrentGestures(entry).Any(gesture => gesture.Matches(e)));
+            // A command can be without keys.
+            && ContextCommandManager.CurrentGestures(entry).Any(gesture => gesture?.Matches(e) == true));
 
     // The timeline does the same for what is selected in it, with keys that can be changed.
     private static string? GetCommand(PreviewAction action) => action switch

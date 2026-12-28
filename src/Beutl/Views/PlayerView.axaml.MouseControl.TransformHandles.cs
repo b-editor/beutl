@@ -96,7 +96,8 @@ public partial class PlayerView
         private bool _shift;
         private float? _lastRotationSnap;
 
-        public Drawable? Drawable => _press?.Drawable;
+        // What was pressed, also by a press that starts no drag. Null for what it took out of the selection.
+        public Drawable? Drawable { get; private set; }
 
         public bool IsDragging => _ensured is not null;
 
@@ -136,7 +137,8 @@ public partial class PlayerView
             float delta,
             float newValue)
         {
-            if (property is null) return;
+            // An expression would hide the edit.
+            if (property is null or IExpressionProperty { HasExpression: true }) return;
             if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical)) return;
             if (!ApplyDelta(kf, kfStart, delta))
                 property.Value = newValue;
@@ -182,12 +184,13 @@ public partial class PlayerView
             // The mark is on the object, as far as its selection goes.
             if (Kind == TransformHandlesOverlay.HandleKind.Center && _shift && View.transformHandlesOverlay.Element is { } marked)
             {
-                ViewModel.SelectHere(() => EditorSelection.Toggle(marked));
+                ToggleSelection(marked, View.transformHandlesOverlay.Drawable!);
                 e.Handled = true;
                 return;
             }
 
             _press = CreatePressOnHandles(pp.Position);
+            Drawable = _press.Drawable;
             _ensured = null;
 
             Element? element = _press.Element;
@@ -201,6 +204,32 @@ public partial class PlayerView
             _capturedPointer = e.Pointer;
 
             e.Handled = true;
+        }
+
+        private void ToggleSelection(Element element, Drawable drawable)
+        {
+            ViewModel.SelectHere(() => EditorSelection.Toggle(element));
+            Drawable = EditorSelection.SelectedElements.Contains(element) ? drawable : null;
+        }
+
+        // The object is moved through the matrix that it is drawn with, a transition above it included.
+        private static PressState CreatePressOnBody(
+            Drawable drawable, Element? element, PlayerViewportTransform viewport, AvaPoint position, BtlMatrix? drawingMatrix)
+        {
+            BtlMatrix invDrawingMatrix = BtlMatrix.Identity;
+            bool hasDrawing = drawingMatrix is { } matrix && matrix.TryInvert(out invDrawingMatrix);
+            return new PressState(
+                Drawable: drawable,
+                Element: element,
+                Viewport: viewport,
+                LocalBounds: default,
+                StartUserMatrix: hasDrawing ? drawingMatrix!.Value : BtlMatrix.Identity,
+                InvStartUserMatrix: invDrawingMatrix,
+                PivotLocal: default,
+                PivotImage: default,
+                StartImagePos: position,
+                PressTransform: drawable.Transform.Value,
+                HasDrawingMatrix: hasDrawing);
         }
 
         // HitTest returns a handle only while the overlay has a shape, so its state is valid here.
@@ -295,7 +324,7 @@ public partial class PlayerView
             // Shift adds the element to those that are selected, or takes it out of them.
             if (element != null && _shift)
             {
-                ViewModel.SelectHere(() => EditorSelection.Toggle(element));
+                ToggleSelection(element, drawable);
                 _press = null;
                 e.Handled = true;
                 return;
@@ -310,22 +339,9 @@ public partial class PlayerView
                 });
             }
 
-            // A body drag moves the drawable through the matrix it is drawn with, a transition above it included,
-            // whether or not the press is what selects it.
-            BtlMatrix invDrawingMatrix = BtlMatrix.Identity;
-            bool hasDrawing = drawingMatrix is { } matrix && matrix.TryInvert(out invDrawingMatrix);
-            _press = new PressState(
-                Drawable: drawable,
-                Element: element,
-                Viewport: viewport,
-                LocalBounds: default,
-                StartUserMatrix: hasDrawing ? drawingMatrix!.Value : BtlMatrix.Identity,
-                InvStartUserMatrix: invDrawingMatrix,
-                PivotLocal: default,
-                PivotImage: default,
-                StartImagePos: imagePos,
-                PressTransform: drawable.Transform.Value,
-                HasDrawingMatrix: hasDrawing);
+            // The drag moves the drawable whether or not the press is what selects it.
+            _press = CreatePressOnBody(drawable, element, viewport, imagePos, drawingMatrix);
+            Drawable = drawable;
             _ensured = null;
 
             // Capture the pointer for the same reason as OnPressed.

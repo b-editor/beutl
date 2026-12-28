@@ -3,18 +3,22 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.Api.Services;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -287,8 +291,61 @@ public sealed class PreviewSelectionBarTests
         await host.PressBarAsync(PreviewAction.FlipHorizontally);
         Assert.That((own.ScaleX.Value, followed.ScaleX.Value), Is.EqualTo((100f, -100f)), "an expression");
 
+        own.ScaleX.Expression = null;
+        ((Drawable)host.Elements[0].Objects.Single()).Transform.Expression
+            = new ReferenceExpression<Transform?>(((Drawable)host.Elements[2].Objects.Single()).Transform.Value!.Id.Value);
+        // The bar moves with the picture.
+        await host.RenderAsync();
+        await host.PressBarAsync(PreviewAction.FlipHorizontally);
+        Assert.That((own.ScaleX.Value, followed.ScaleX.Value), Is.EqualTo((100f, -100f)), "an expression in place of the whole transform");
+
         static ScaleTransform ScaleOf(Element element)
             => CanonicalTransformLayout.Ensure((Drawable)element.Objects.Single(), CompositionContext.Default).Scale;
+    }
+
+    [AvaloniaTest]
+    public async Task Centering_leaves_a_direction_that_an_expression_gives()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        TranslateTransform place = Place(host.Elements[1]);
+        place.X.Value = 10;
+        place.X.Expression = Expression.Create<float>("50 + 30");
+        await host.PressAsync(s_band);
+        await host.PressBarAsync(PreviewAction.Center);
+        Assert.That((place.X.Value, place.Y.Value), Is.EqualTo((10f, 0f)));
+    }
+
+    // Its second object is the one that is pressed.
+    [AvaloniaTest]
+    public async Task What_is_pressed_with_Shift_gets_the_handles_and_not_what_is_beside_it_in_the_element()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        RectShape second = PreviewEditingHost.Rect(200, 60, 0, 240);
+        host.Elements[1].AddObject(second);
+        await host.RenderAsync();
+        await host.PressAsync(PreviewEditingHost.Middle + new Vector(0, 240), RawInputModifiers.Shift);
+        await host.RenderAsync();
+        Assert.That(host.View.transformHandlesOverlay.Drawable, Is.SameAs(second));
+    }
+
+    [AvaloniaTest]
+    public async Task A_command_without_keys_leaves_the_others_theirs()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        ContextCommandManager manager = AppHelper.GetContextCommandManager!()!;
+        ContextCommandEntry group = manager.GetDefinitions<TimelineTabExtension>().Single(entry => entry.Definition.Id == "timeline.group");
+        KeyGesture? keys = PreviewSelectionBar.GetGesture(PreviewAction.Group);
+        manager.ChangeKeyGesture(group, null, ContextCommandManager.CurrentPlatform);
+        try
+        {
+            await host.PressAsync(s_title);
+            await host.PressKeysAsync(PreviewAction.Duplicate);
+            Assert.That(host.Editor.Scene.Children, Has.Count.EqualTo(4));
+        }
+        finally
+        {
+            manager.ChangeKeyGesture(group, keys, ContextCommandManager.CurrentPlatform);
+        }
     }
 
     [AvaloniaTest]

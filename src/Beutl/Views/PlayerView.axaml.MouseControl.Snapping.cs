@@ -94,11 +94,11 @@ public partial class PlayerView
         {
             if (View.ViewportTransform is not { } viewport || View.RefusesEdit(element)) return;
 
+            SceneRenderer renderer = EditViewModel.Renderer.Value;
             _press = ReferenceEquals(View.transformHandlesOverlay.Drawable, drawable)
                 ? CreatePressOnHandles(View.transformHandlesOverlay.PivotImage)
-                : new PressState(
-                    drawable, element, viewport, default, Matrix.Identity, Matrix.Identity, default, default, default,
-                    drawable.Transform.Value, HasDrawingMatrix: false);
+                : CreatePressOnBody(drawable, element, viewport, default,
+                    QueryRenderThread(() => renderer.IsDisposed ? null : renderer.GetLocalBoundary(drawable)?.Transform, null));
             EnsureOnFirstMove();
             if (_press is { } press && _ensured is { } ensured && _snap is { } snap)
             {
