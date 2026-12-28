@@ -8,6 +8,7 @@ using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.CompressorProperties;
 using Beutl.Editor.Components.CurvesTab;
 using Beutl.Editor.Components.CutDetectionTab;
+using Beutl.Editor.Components.DelayAnimationProperties;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.ElementPropertyTab;
 using Beutl.Editor.Components.EqualizerProperties;
@@ -69,6 +70,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         ColorGradingPropertiesExtension.Instance,
         EqualizerPropertiesExtension.Instance,
         CompressorPropertiesExtension.Instance,
+        DelayAnimationPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
         HtmlClipPropertiesExtension.Instance,

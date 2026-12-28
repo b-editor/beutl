@@ -1,0 +1,41 @@
+<UserControl x:Class="Beutl.Editor.Components.DelayAnimationProperties.Views.DelayAnimationPropertiesEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.DelayAnimationProperties.Views">
+    <StackPanel x:Name="rows">
+        <StackPanel x:Name="chart" Margin="8,4" Spacing="4">
+            <StackPanel.Transitions>
+                <Transitions>
+                    <!--  The next frame of the preview follows a change of the order at once, so this waits for it.  -->
+                    <DoubleTransition Delay="0:0:0.4" Duration="0:0:0.083" Property="Opacity" />
+                </Transitions>
+            </StackPanel.Transitions>
+            <local:DelayChartControl x:Name="bars"
+                                     BarBrush="{DynamicResource SystemFillColorCautionBrush}"
+                                     NameBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                     PlayheadBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                     ToolTip.Tip="{x:Static lang:GraphicsStrings.DelayAnimationEffect_Chart_ToolTip}"
+                                     TrackBrush="{DynamicResource PropertyFieldBackground}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="count"
+                           Margin="0,0,8,0"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="lastStart"
+                           Grid.Column="1"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Grid>
+        </StackPanel>
+
+        <ItemsControl x:Name="properties">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ContentControl Content="{ReflectionBinding Converter={StaticResource ViewModelToViewConverter}}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

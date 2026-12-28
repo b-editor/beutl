@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Odbicie</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Pętla…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Pętla: {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Pętla: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Brak</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Przed klatkami kluczowymi i po nich wartość się nie zmienia.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Cykl</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Powtarza klatki kluczowe w tym samym kierunku.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Ping-pong</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Odtwarza klatki kluczowe na przemian wstecz i do przodu.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Suma</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Powtarza klatki kluczowe, dodając zmianę z każdego cyklu.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Dalej</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Porusza się dalej z prędkością, jaką wartość ma w skrajnej klatce kluczowej. Jeśli tam się zatrzymuje, pozostaje w miejscu.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Wartości tego rodzaju nie można dodawać.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Wymaga klatek kluczowych w co najmniej dwóch momentach.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Zakres</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Przed</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Przed pierwszą klatką kluczową</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Po</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Po ostatniej klatce kluczowej</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Oba</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Zastąp pętlą</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Różne</value>
   </data>

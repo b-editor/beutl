@@ -263,6 +263,21 @@ Sie können weiterbearbeiten, sobald dies abgeschlossen ist.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Die Anmeldung ist ungültig geworden. Bitte melden Sie sich erneut an.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Angemeldet</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Anmeldung abgebrochen</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Anmeldung fehlgeschlagen</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Schließen Sie diesen Tab und kehren Sie zu Beutl zurück.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Kehren Sie zu Beutl zurück und melden Sie sich erneut an.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Keine Datei ausgewählt</value>
   </data>

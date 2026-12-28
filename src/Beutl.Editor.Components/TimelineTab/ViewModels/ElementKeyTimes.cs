@@ -26,6 +26,9 @@ internal sealed class ElementKeyTimes : IDisposable
 
     public ReactivePropertySlim<IReadOnlyList<MediaTime>> Times { get; } = new([]);
 
+    // The times at which a loop repeats them.
+    public ReactivePropertySlim<IReadOnlyList<MediaTime>> Repeats { get; } = new([]);
+
     // How often the times were read, for tests that check that an edit reads only its own element's.
     internal int ReadCount { get; private set; }
 
@@ -49,6 +52,7 @@ internal sealed class ElementKeyTimes : IDisposable
             animation.KeyFrames.CollectionChanged -= handler;
         _watched.Clear();
         Times.Dispose();
+        Repeats.Dispose();
     }
 
     private void OnEdited(object? sender, EventArgs e) => Invalidate();
@@ -72,7 +76,8 @@ internal sealed class ElementKeyTimes : IDisposable
         _isStale = false;
         ReadCount++;
         var found = new HashSet<IKeyFrameAnimation>(ReferenceEqualityComparer.Instance);
-        IReadOnlyList<MediaTime> times = ElementAnimations.ReadMarkTimes(_element, animation => found.Add(animation));
+        IReadOnlyList<MediaTime> times = ElementAnimations.ReadMarkTimes(
+            _element, animation => found.Add(animation), out IReadOnlyList<MediaTime> repeats);
 
         foreach (IKeyFrameAnimation animation in _watched.Keys.Where(item => !found.Contains(item)).ToArray())
         {
@@ -91,5 +96,7 @@ internal sealed class ElementKeyTimes : IDisposable
 
         if (!times.SequenceEqual(Times.Value))
             Times.Value = times;
+        if (!repeats.SequenceEqual(Repeats.Value))
+            Repeats.Value = repeats;
     }
 }

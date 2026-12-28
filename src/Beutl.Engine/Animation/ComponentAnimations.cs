@@ -216,6 +216,13 @@ public static class ComponentAnimations
     internal static bool InterpolatesLinearly<T>()
         => typeof(T) != typeof(Media.Color) && (s_offsets.ContainsKey(typeof(T)) || ScalarOffset<T>.Add is not null);
 
+    // Whether an expression can use the loop modes Offset and Continue on values of the type.
+    internal static bool IsScaledDeltaSupported(Type type) => s_offsets.ContainsKey(type) || IsNumber(type);
+
+    private static bool IsNumber(Type type)
+        => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>)
+            && i.GenericTypeArguments[0] == type);
+
     internal static void EnsureScaledDeltaSupported<T>()
     {
         if (!s_offsets.ContainsKey(typeof(T)) && ScalarOffset<T>.Add is null)
@@ -243,11 +250,7 @@ public static class ComponentAnimations
         static ScalarOffset()
         {
             Type type = typeof(T);
-            if (!type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INumber<>)
-                && i.GenericTypeArguments[0] == type))
-            {
-                return;
-            }
+            if (!IsNumber(type)) return;
 
             Add = typeof(NumericOffset).GetMethod(nameof(NumericOffset.AddScaled), BindingFlags.Static | BindingFlags.NonPublic)!
                 .MakeGenericMethod(type)

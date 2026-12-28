@@ -263,6 +263,21 @@ Sarà possibile continuare a modificare al termine.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>L'accesso non è più valido. Accedere di nuovo.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Accesso effettuato</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Accesso annullato</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Accesso non riuscito</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Chiudi questa scheda e torna a Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Torna a Beutl e accedi di nuovo.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Nessun file selezionato</value>
   </data>

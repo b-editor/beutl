@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Sekme</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Döngü…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0} döngüsü</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Döngü: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Değer, anahtar karelerden önce ve sonra sabit kalır.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Tekrar</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Anahtar kareleri aynı yönde tekrarlar.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Git-gel</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Anahtar kareleri sırayla geriye ve ileriye oynatır.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Birikimli</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Anahtar kareleri tekrarlar ve her döngünün değişimini ekler.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Sürdür</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Değerin uçtaki anahtar karedeki hızıyla devam eder. Orada duruyorsa durmaya devam eder.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Bu türdeki değerler toplanamaz.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>En az iki farklı zamanda anahtar kare gerekir.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Aralık</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Önce</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>İlk anahtar kareden önce</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Sonra</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Son anahtar kareden sonra</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>İkisi</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Döngüyle değiştir</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Karışık</value>
   </data>
