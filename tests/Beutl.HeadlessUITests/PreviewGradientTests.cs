@@ -462,6 +462,49 @@ public sealed class PreviewGradientTests
         });
     }
 
+    // The letters have a color of their own, but not a stroke.
+    [AvaloniaTest]
+    public async Task The_stroke_of_letters_with_a_color_tag_has_a_line()
+    {
+        TestGpu.RequireAnyDevice();
+        var pen = new Pen { Brush = { Value = Linear(0, 0.5f, 1, 0.5f) }, Thickness = { Value = 12 } };
+        TextBlock text = PreviewEditingHost.Text("<#ff0000>AVIVA</#>", 160);
+        text.Pen.Value = pen;
+        text.Fill.Value = Linear(0, 0.5f, 1, 0.5f);
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => text);
+        await OpenFillAsync(host);
+        Assert.That(host.View.gradientOverlay.Shown, Is.Null, "The fill of the text is not seen.");
+
+        using var brush = new BrushEditorViewModel((IPropertyAdapter<Brush?>)PropertyAdapterFactory.CreateAdapter(pen.Brush, pen));
+        brush.Accept(new Visitor(host));
+        host.Editor.GetRequiredService<OpenBrush>().Open(brush);
+        await host.RenderAsync();
+        Assert.That(host.View.gradientOverlay.Shown!.Placement.To.X - host.View.gradientOverlay.Shown.Placement.From.X, Is.GreaterThan(300));
+    }
+
+    [AvaloniaTest]
+    public async Task A_color_that_an_expression_places_stays_there_and_is_passed_where_it_is_seen()
+    {
+        TestGpu.RequireAnyDevice();
+        LinearGradientBrush gradient = Linear(0, 0.5f, 1, 0.5f);
+        gradient.GradientStops[1].Offset.Value = 0.1f;
+        gradient.GradientStops[1].Offset.Expression = Expression.Create<float>("0.5f");
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => Shape(gradient));
+        await OpenFillAsync(host);
+        double beside = 20 / host.View.transformHandlesOverlay.FrameScale;
+
+        await DragAsync(host, new Point(340, 360 - beside), new Point(340 + 150, 360 - beside));
+        Assert.That(gradient.GradientStops.Select(stop => stop.Color.Value), Is.EqualTo(new[] { Colors.Red, Colors.Lime, Colors.Blue }));
+        Assert.That(gradient.GradientStops[0].Offset.Value, Is.EqualTo(0.25).Within(0.003));
+
+        int steps = host.History.UndoCount;
+        await DragAsync(host, new Point(340 + 300, 360 - beside), new Point(340 + 400, 360 - beside));
+        Assert.That((gradient.GradientStops[1].Offset.Value, host.History.UndoCount), Is.EqualTo((0.1f, steps)), "the one with the expression");
+
+        await DragAsync(host, new Point(340 + 150, 360 - beside), new Point(340 + 420, 360 - beside));
+        Assert.That(gradient.GradientStops.Select(stop => stop.Color.Value), Is.EqualTo(new[] { Colors.Lime, Colors.Red, Colors.Blue }));
+    }
+
     private sealed class Visitor(PreviewEditingHost host) : IPropertyEditorContextVisitor, IServiceProvider
     {
         public void Visit(IPropertyEditorContext context)
