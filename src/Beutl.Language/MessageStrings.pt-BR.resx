@@ -263,6 +263,21 @@ Você pode continuar editando quando isso terminar.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>O login se tornou inválido. Entre novamente.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Login concluído</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Login cancelado</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Não foi possível entrar</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Feche esta aba e volte ao Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Volte ao Beutl e entre novamente.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Nenhum arquivo selecionado</value>
   </data>

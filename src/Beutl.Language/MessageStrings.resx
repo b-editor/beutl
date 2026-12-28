@@ -263,6 +263,21 @@ You can keep editing when this finishes.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Sign-in has become invalid. Please sign in again.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Signed in</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Sign-in canceled</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Could not sign in</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Close this tab and return to Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Return to Beutl and sign in again.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>File is not selected</value>
   </data>

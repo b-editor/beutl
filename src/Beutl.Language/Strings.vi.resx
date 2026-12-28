@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Nảy</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Lặp…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Lặp {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Lặp: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Không</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Giá trị giữ nguyên trước và sau các khung hình chính.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Lặp lại</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Lặp lại các khung hình chính theo cùng một chiều.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Qua lại</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Phát các khung hình chính lần lượt lùi rồi tiến.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Cộng dồn</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Lặp lại các khung hình chính và cộng dồn thay đổi của mỗi vòng.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Tiếp tục</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Tiếp tục với tốc độ tại khung hình chính ngoài cùng. Nếu giá trị dừng ở đó, nó vẫn đứng yên.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Không thể cộng loại giá trị này.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Cần có khung hình chính ở ít nhất hai thời điểm.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Phạm vi</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Trước</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Trước khung hình chính đầu tiên</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Sau</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Sau khung hình chính cuối cùng</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Cả hai</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Thay bằng vòng lặp</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Khác nhau</value>
   </data>

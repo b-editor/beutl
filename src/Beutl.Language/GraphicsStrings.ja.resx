@@ -472,6 +472,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>乱数シード</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>{0}文字</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>{0}単語</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>{0}行</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>{0}個のパーツ</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>最後は{0}秒後に開始</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>ドラッグでディレイを変更</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>前から</value>
   </data>
