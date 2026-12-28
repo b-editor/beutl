@@ -3386,8 +3386,7 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((remembered, At("next").ZIndex.Value), Is.EqualTo((4, 3)));
     }
 
-    [Test]
-    public void Undo_of_an_insertion_below_a_deleted_page_restores_its_boundary()
+    private (HtmlCompositionSync Sync, Element Late) PrepareInsertionBelowDeletedPage()
     {
         File.WriteAllText(_file, """
             <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
@@ -3405,6 +3404,36 @@ public sealed class HtmlCompositionSyncTests
         Element late = Put("late", 1, new EllipseShape());
         late.Start.Value = MediaTime.FromSeconds(8);
         late.Length.Value = MediaTime.FromSeconds(1);
+        return (sync, late);
+    }
+
+    [Test]
+    public void Undo_and_redo_after_sync_closes_restore_layers_without_rewriting_the_saved_reading()
+    {
+        var (sync, late) = PrepareInsertionBelowDeletedPage();
+        using HistoryHarness history = new(_scene);
+        _host.History = history.History;
+        File.WriteAllText(_file, Edit(Text, "data-start=\"1\"", "data-start=\"7\""));
+        sync.Reconcile(_file);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((2, 3)));
+
+        sync.Dispose();
+        JsonNode reading = _scene.SourceParts.ReadingOf(_file)!.DeepClone();
+        Assert.That(reading["PageLayer"]!.GetValue<int>(), Is.EqualTo(4));
+
+        Assert.That(history.History.Undo(), Is.True);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((1, 2)));
+        Assert.That(JsonNode.DeepEquals(_scene.SourceParts.ReadingOf(_file), reading), Is.True);
+
+        Assert.That(history.History.Redo(), Is.True);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That(JsonNode.DeepEquals(_scene.SourceParts.ReadingOf(_file), reading), Is.True);
+    }
+
+    [Test]
+    public void Undo_of_an_insertion_below_a_deleted_page_restores_its_boundary()
+    {
+        var (sync, late) = PrepareInsertionBelowDeletedPage();
         using HistoryHarness history = new(_scene);
         _host.History = history.History;
         Assert.That(_scene.SourceParts.ReadingOf(_file)!["PageLayer"]?.GetValue<int>(), Is.EqualTo(3));
