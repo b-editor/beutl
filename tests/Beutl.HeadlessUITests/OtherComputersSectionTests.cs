@@ -129,7 +129,7 @@ public sealed class OtherComputersSectionTests
     {
         Stage stage = await OpenAsync();
         RemoteDesktopHost studio = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", "Studio PC\n\n0000 0000 0000 0000\n\n");
-        await stage.SettleAsync(() => stage.Section.Computers is [{ CanConnect.Value: true }]);
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanConnect.Value: true, Name.Value: not "DESKTOP-4F2K9Q1" }]);
         OtherComputerViewModel row = stage.Section.Computers.Single();
         const string name = "Studio PC 0000 0000 0000 0000";
         Assert.That(row.Name.Value, Is.EqualTo(name));
@@ -161,9 +161,8 @@ public sealed class OtherComputersSectionTests
         if (inRow) HeadlessTestHelpers.Click(stage.Button(row, Strings.Cancel));
         else stage.Notifications.Single().Actions![1].Callback();
 
-        await stage.SettleAsync(() => row.CanConnect.Value);
+        await stage.SettleAsync(() => row.CanConnect.Value && stage.Notifications.Single().CancellationToken.IsCancellationRequested);
         Assert.That(stage.Service.Store.Computers, Is.Empty);
-        Assert.That(stage.Notifications.Single().CancellationToken.IsCancellationRequested, Is.True);
         // The other computer learns that there is no link after all.
         await stage.SettleAsync(() => _stores[studio].Computers.Count == 0 && stage.Service.Store.UnlinkedComputers.Count == 0);
     }
@@ -260,7 +259,7 @@ public sealed class OtherComputersSectionTests
             await stage.SettleAsync(() => stage.Notifications.All.Count == 1);
             await givingUp.CancelAsync();
             await stage.SettleAsync(() => stage.Notifications.All.Last().CancellationToken.IsCancellationRequested && !row.CanAnswer.Value);
-            Assert.That(async () => await abandoned.WaitAsync(TestLimits.Hang), Throws.InstanceOf<OperationCanceledException>());
+            await Assert.CatchAsync<OperationCanceledException>(() => abandoned.WaitAsync(TestLimits.Hang));
         }
 
         Task<RemoteLinkResult> refused = laptop.LinkAsync(stage.Service.Host.PublicKey!, "", "", self);
@@ -282,7 +281,7 @@ public sealed class OtherComputersSectionTests
     {
         Stage stage = await OpenAsync();
         RemoteDesktopHost studio = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", "Studio PC", linked: true);
-        await stage.SettleAsync(() => stage.Section.Computers is [{ CanUnlink.Value: true }]);
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanUnlink.Value: true, CanRename.Value: true }]);
         OtherComputerViewModel row = stage.Section.Computers.Single();
 
         FAMenuFlyoutItem[] menu = await stage.OpenMenuAsync(row);
@@ -370,11 +369,15 @@ public sealed class OtherComputersSectionTests
         await stage.Section.RetryAsync();
         await stage.SettleAsync(() => stage.Section.Computers is [{ CanRename.Value: true }]);
         OtherComputerViewModel row = stage.Section.Computers.Single();
+        row.BeginRename();
+        row.EditingName.Value = "Living room";
+        _list.Fails = true;
+        await row.CommitRenameAsync();
+        Assert.That(row.Problem.Value, Is.EqualTo(SettingsStrings.OtherComputers_RenameFailed));
+        _list.Fails = false;
         var gate = new TaskCompletionSource();
         _list.ChangeGate = gate.Task;
 
-        row.BeginRename();
-        row.EditingName.Value = "Living room";
         Task saving = row.CommitRenameAsync();
         row.EditingName.Value = "Living room, left";
         gate.SetResult();
@@ -383,6 +386,7 @@ public sealed class OtherComputersSectionTests
         Assert.That(row.Name.Value, Is.EqualTo("Living room"));
         Assert.That(row.IsRenaming.Value, Is.True);
         Assert.That(row.EditingName.Value, Is.EqualTo("Living room, left"));
+        Assert.That(row.Problem.Value, Is.Null, "the first attempt failed, but this one did not");
         await row.CommitRenameAsync();
         Assert.That(row.IsRenaming.Value, Is.False);
         Assert.That(_list.Names, Does.Contain("Living room, left"));
