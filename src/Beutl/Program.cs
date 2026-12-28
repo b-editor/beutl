@@ -49,6 +49,8 @@ internal static class Program
         args = launch.Arguments;
         ActivationBroker = broker;
 
+        HomeLayout.Prepare(BeutlEnvironment.GetHomeDirectoryPath());
+
         var config = new GlobalConfiguration();
         config.Restore(GlobalConfiguration.DefaultFilePath);
         ViewConfig view = config.ViewConfig;
@@ -57,7 +59,7 @@ internal static class Program
         using var telemetry = new Telemetry(config.TelemetryConfig);
         config.LogRestoreFailures();
 
-        string jitProfiles = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "jitProfiles");
+        string jitProfiles = HomeLayout.GetPath(HomeLayout.JitProfiles);
         Directory.CreateDirectory(jitProfiles);
 
         ProfileOptimization.SetProfileRoot(jitProfiles);

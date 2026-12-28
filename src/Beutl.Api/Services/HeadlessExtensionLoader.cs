@@ -70,7 +70,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         // The editor's check results name the assemblies of the editor, which this host does not have, so this host keeps
         // its own: one file for both would have each overwrite the other's result for the same package.
         _assemblies = new PackageAssemblyLoader(new PackageCompatibility(
-            new PackageApiCheckCache(Path.Combine(profileDirectory, "packageApiChecks.mcp.json"))));
+            new PackageApiCheckCache(HomeLayout.GetPath(profileDirectory, HomeLayout.McpPackageApiChecks))));
     }
 
     // The extension packages the profile has installed, in the order they were loaded, with whether each loaded: what a

@@ -86,7 +86,7 @@ public partial class PackageInstallerDataTests
     {
         string name = $"Beutl.Package.DataTest.DisplayNameBeforeInstall.{tag}";
         PackageDisplayNames.Default.Remember(name, "Neon Titles");
-        string file = Path.Combine(Helper.AppRoot, "packageDisplayNames.json");
+        string file = HomeLayout.GetPath(Helper.AppRoot, HomeLayout.PackageDisplayNames);
         Assert.That(new PackageDisplayNames(file).Find(name), Is.Null);
 
         LocalPackage package = CreateDataPackage(name, tag, ("templates/item.txt", "data"));

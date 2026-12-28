@@ -146,14 +146,16 @@ internal static class TestPackages
     }
 }
 
-// Keeps a file under the app root as it is, or that it is absent, and puts it back on Dispose.
+// Keeps a file of the Beutl home as it is, or that it is absent, and puts it back on Dispose.
 internal sealed class AppRootFileBackup : IDisposable
 {
     private readonly byte[]? _original;
 
     public AppRootFileBackup(string name)
     {
-        Path = System.IO.Path.Combine(Helper.AppRoot, name);
+        Path = HomeLayout.Entries.Contains(name)
+            ? HomeLayout.GetPath(Helper.AppRoot, name)
+            : System.IO.Path.Combine(Helper.AppRoot, name);
         _original = File.Exists(Path) ? File.ReadAllBytes(Path) : null;
     }
 

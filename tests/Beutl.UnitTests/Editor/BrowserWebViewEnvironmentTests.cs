@@ -92,7 +92,7 @@ public class BrowserWebViewEnvironmentTests
         Assert.Multiple(() =>
         {
             Assert.That(tab.UserDataFolder,
-                Is.EqualTo(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2")));
+                Is.EqualTo(Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "WebView2")));
             Assert.That(settingsPage.UserDataFolder, Is.EqualTo(tab.UserDataFolder));
         });
     }

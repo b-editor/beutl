@@ -70,7 +70,7 @@ public sealed class NodeComponentTests
             Assert.That(File.ReadAllText(library), Is.EqualTo("the library"));
             Assert.That(Directory.GetFiles(directory).Select(Path.GetFileName),
                 Is.EquivalentTo(new[] { "libnode.dylib", "LICENSE", "NOTICE.txt", NodeComponent.MarkerName }));
-            Assert.That(Directory.GetDirectories(Path.Combine(_home, "node")), Is.EqualTo(new[] { directory }));
+            Assert.That(Directory.GetDirectories(HomeLayout.GetPath(_home, HomeLayout.Node)), Is.EqualTo(new[] { directory }));
             Assert.That(await component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo("26.15.0", directory)),
                 "The version is that of Node.js and not that of the package.");
         }
@@ -105,7 +105,7 @@ public sealed class NodeComponentTests
             .EnsureInstalledAsync(_timeout.Token);
 
         Assert.That(result.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
-        Assert.That(Directory.GetDirectories(Path.Combine(_home, "node")), Is.Empty);
+        Assert.That(Directory.GetDirectories(HomeLayout.GetPath(_home, HomeLayout.Node)), Is.Empty);
     }
 
     [Test]

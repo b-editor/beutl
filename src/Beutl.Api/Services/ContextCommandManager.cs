@@ -341,8 +341,6 @@ public class ContextCommandManager : IBeutlApiResource
 
 internal sealed class ContextCommandSettingsStore : IBeutlApiResource
 {
-    private const string KeymapFileName = "keymap.json";
-
     // The platforms whose gestures settings sync carries: the ones Restore reads.
     internal static readonly OSPlatform[] SyncedPlatforms = [OSPlatform.Windows, OSPlatform.Linux, OSPlatform.OSX];
 
@@ -355,7 +353,7 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     private JsonObject _json = [];
 
     public ContextCommandSettingsStore()
-        : this(Path.Combine(Helper.AppRoot, KeymapFileName))
+        : this(HomeLayout.GetPath(Helper.AppRoot, HomeLayout.Keymap))
     {
     }
 
@@ -373,7 +371,7 @@ internal sealed class ContextCommandSettingsStore : IBeutlApiResource
     internal ContextCommandSettingsStore(JsonObject json, bool persist)
     {
         _json = json;
-        _filePath = persist ? Path.Combine(Helper.AppRoot, KeymapFileName) : null;
+        _filePath = persist ? HomeLayout.GetPath(Helper.AppRoot, HomeLayout.Keymap) : null;
         if (MigrateLegacyKeys(_json))
             SaveAll(static content => content);
     }

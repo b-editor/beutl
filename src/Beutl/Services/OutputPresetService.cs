@@ -17,7 +17,6 @@ public sealed class OutputPresetService : IOutputPresetStore
     // The key that the export panel gives to every preset that it saves.
     internal const string FileExtensionKey = "FileExtension";
 
-    internal const string FileName = "output-presets.json";
 
     public static readonly OutputPresetService Instance = new();
     private readonly CoreList<OutputPresetItem> _items = [];
@@ -38,7 +37,7 @@ public sealed class OutputPresetService : IOutputPresetStore
     private bool _isRestored;
 
     private OutputPresetService()
-        : this(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), FileName))
+        : this(HomeLayout.GetPath(HomeLayout.OutputPresets))
     {
         try
         {
