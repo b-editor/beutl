@@ -352,12 +352,13 @@ public partial class TextBlock : Drawable
             }
         }
 
-        // The brush of a tag is not the text's own.
-        internal override (Rect Box, Matrix Transform)? FindBrushBox()
+        // A tag can give letters a fill or a stroke that is not the text's own.
+        internal override (Rect Box, Matrix Transform)? FindBrushBox(bool ofStroke)
         {
             foreach (TextPartLayout.Run run in GetTextPartLayout().Runs)
             {
-                if (run.IsReading || (run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill))) continue;
+                if (run.IsReading || (ofStroke ? !ReferenceEquals(run.Text.Pen, Pen) : run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill)))
+                    continue;
                 if (!SplitByCharacters) return (run.Text.ActualBounds, run.Transform);
 
                 foreach (Geometry.Resource letter in run.Text.ToGeometries())

@@ -71,7 +71,7 @@ public abstract partial class Shape : Drawable
             }
         }
 
-        internal override (Rect Box, Matrix Transform)? FindBrushBox()
+        internal override (Rect Box, Matrix Transform)? FindBrushBox(bool ofStroke)
         {
             float thickness = Pen is null ? 0 : ActualThickness(Pen);
             return GetGeometry() is { } geometry ? (geometry.Bounds, Matrix.CreateTranslation(thickness, thickness)) : null;
