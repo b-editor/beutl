@@ -487,7 +487,7 @@
     <value>編集モード</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>一括選択</value>
+    <value>選択</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>後続要素</value>
@@ -514,16 +514,16 @@
     <value>選択を反転</value>
   </data>
   <data name="RazorTool" xml:space="preserve">
-    <value>レーザーモード</value>
+    <value>レーザーツール</value>
   </data>
   <data name="RazorTool_Description" xml:space="preserve">
     <value>レーザー(分割)ツールを切り替えます。要素上をクリックして分割します。</value>
   </data>
   <data name="ExitRazorTool" xml:space="preserve">
-    <value>レーザーモードを終了</value>
+    <value>レーザーツールを終了</value>
   </data>
   <data name="ExitRazorTool_Description" xml:space="preserve">
-    <value>レーザーモードを終了し、選択ツールに戻ります。</value>
+    <value>レーザーツールを終了し、選択ツールに戻ります。</value>
   </data>
   <data name="SlipTool" xml:space="preserve">
     <value>スリップツール</value>
@@ -828,14 +828,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>編集を終了する</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>一番上に持ってくる</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>すべて表示</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>アニメーションはありません</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>プロジェクトはまだありません。</value>
@@ -1059,11 +1053,14 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>インライン表示でアニメーションを編集</value>
   </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>インライン表示を閉じる</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>インライン表示を先頭に移動</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>ライブプレビューを有効化</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>サムネイルを無効化</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>非対応</value>
@@ -1194,8 +1191,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>選択した要素をリンク</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>要素のリンクを解除</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>リンク</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>リンクを解除</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>要素をここにドラッグ</value>
@@ -1559,6 +1559,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>要素を有効化</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>有効</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>サムネイル</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>表示</value>

@@ -924,7 +924,8 @@
     <value>Allow control from {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} asks to control Beutl on this computer. Allow it only if it is your phone and its key matches: {1}</value>
+    <value>It asks to control Beutl on this computer. Allow it only if it is your phone and its key matches.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Allow</value>

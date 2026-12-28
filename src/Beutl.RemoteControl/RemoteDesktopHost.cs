@@ -201,8 +201,7 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             }
             // The closes are queued on the relay socket; let them leave before a phone asks again.
             if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            lock (_gate) _pending.Clear();
-            PendingChanged?.Invoke(this, EventArgs.Empty);
+            DropPending();
         }
         else if (running)
         {
@@ -252,12 +251,16 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         catch (Exception ex) { _options.OnError?.Invoke(ex); }
     }
 
+    // Does nothing when the phone does not wait for an answer any more, as after the account has changed.
     public void Approve(RemotePublicKey key)
     {
         RemoteApprovalRequest? request;
-        lock (_gate) _pending.TryGetValue(key, out request);
+        lock (_gate)
+        {
+            if (!_pending.TryGetValue(key, out request)) return;
+        }
         // Save first: when the write fails the phone stays pending so the user can retry.
-        _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
+        _store.Trust(new RemoteTrustedDevice(key.Value, request.Name, request.Platform, DateTimeOffset.UtcNow));
         lock (_gate)
         {
             _pending.Remove(key);
@@ -275,6 +278,13 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             _pending.Remove(key);
             _denied.Add(key);
         }
+        PendingChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Takes the question about every phone that waits for an answer back. A phone that asks again is asked about again.
+    public void DropPending()
+    {
+        lock (_gate) _pending.Clear();
         PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
