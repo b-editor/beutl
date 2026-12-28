@@ -13,6 +13,7 @@ namespace Beutl.NodeGraph.Nodes.Group;
 
 public partial class GroupNode : GraphNode
 {
+    private List<JsonObject>? _unmatchedItems;
     private readonly CompositeDisposable _disposables = [];
     private readonly Dictionary<INodeMember, IDisposable> _outputPortSubscriptions = [];
     private readonly Dictionary<INodeMember, IDisposable> _inputPortSubscriptions = [];
@@ -323,10 +324,45 @@ public partial class GroupNode : GraphNode
         }
     }
 
+    // The saved order is outputs, inputs, then fixed ports. Clamp each missing slot within
+    // its own boundary when live ports have been deleted since loading.
+    private IEnumerable<(int Index, UnavailablePort Port)> UnavailableMirrors()
+    {
+        int offset = 0;
+        foreach (GraphNode? boundary in new GraphNode?[] { Group.Value.Output.Value, Group.Value.Input.Value })
+        {
+            if (boundary == null) continue;
+            int count = boundary.Items.Count;
+            if (boundary.UnavailablePorts != null)
+            {
+                foreach (var port in boundary.UnavailablePorts)
+                {
+                    yield return (offset + Math.Min(port.Index, count), port);
+                    count++;
+                }
+            }
+            offset += count;
+        }
+    }
+
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
         context.SetValue("node-tree", Group.Value);
+        if (context is JsonSerializationContext json && json.GetNode(nameof(Items)) is JsonArray items)
+        {
+            foreach (var (index, port) in UnavailableMirrors())
+            {
+                if (port.Mirror != null)
+                    items.Insert(Math.Min(index, items.Count), port.Mirror.DeepClone());
+            }
+
+            if (_unmatchedItems != null)
+            {
+                foreach (var item in _unmatchedItems)
+                    items.Add(item.DeepClone());
+            }
+        }
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -342,16 +378,18 @@ public partial class GroupNode : GraphNode
 
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
-            int index = 0;
+            _unmatchedItems = null;
+            var missing = UnavailableMirrors().ToDictionary(pair => pair.Index, pair => pair.Port);
+            int savedIndex = 0;
+            int liveIndex = 0;
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
             {
-                if (index < Items.Count)
-                {
-                    INodeMember nodeMember = Items[index];
-                    CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
-                }
-
-                index++;
+                if (missing.TryGetValue(savedIndex++, out var port))
+                    port.Mirror = (JsonObject)itemJson.DeepClone();
+                else if (liveIndex < Items.Count)
+                    CoreSerializer.PopulateFromJsonObject(Items[liveIndex++], itemJson);
+                else
+                    (_unmatchedItems ??= []).Add((JsonObject)itemJson.DeepClone());
             }
         }
     }

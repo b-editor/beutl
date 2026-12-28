@@ -164,14 +164,34 @@ public abstract partial class GraphNode : EngineObject
                    || IsPathPrefix(nested.PropertyPath, child.PropertyPath));
     }
 
-    // Re-adds the ports a node creates at run time from their serialized "Items".
-    internal void RestoreDynamicPorts<TPort>(ICoreSerializationContext context)
+    internal sealed class UnavailablePort(int index, JsonObject data)
+    {
+        public int Index { get; } = index;
+        public JsonObject Data { get; } = data;
+        public JsonObject? Mirror { get; set; }
+    }
+
+    internal List<UnavailablePort>? UnavailablePorts { get; private set; }
+
+    // Re-adds the ports a node creates at run time from its serialized Items.
+    internal void RestoreDynamicPorts<TPort>(ICoreSerializationContext context, bool preserveUnavailable = false)
         where TPort : INodeMember
     {
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
+            if (preserveUnavailable) UnavailablePorts = null;
+            int index = -1;
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
             {
+                index++;
+                // Only isolate unresolved port types. Errors reading a known port still follow the normal fallback path.
+                if (preserveUnavailable && itemJson.TryGetDiscriminator(out string? _)
+                    && itemJson.GetDiscriminator() == null)
+                {
+                    (UnavailablePorts ??= []).Add(new UnavailablePort(index, (JsonObject)itemJson.DeepClone()));
+                    continue;
+                }
+
                 if (CoreSerializer.DeserializeFromJsonObject(itemJson, typeof(TPort)) is not TPort port)
                 {
                     continue;
@@ -386,6 +406,12 @@ public abstract partial class GraphNode : EngineObject
         if (this is FallbackGraphNode { Json: not null }) return;
 
         context.SetValue(nameof(Items), Items);
+        if (UnavailablePorts != null && context is JsonSerializationContext json
+            && json.GetNode(nameof(Items)) is JsonArray items)
+        {
+            foreach (var port in UnavailablePorts)
+                items.Insert(Math.Min(port.Index, items.Count), port.Data.DeepClone());
+        }
         if (_nestedInputPorts.Count > 0)
             context.SetValue(nameof(NestedInputPorts), _nestedInputPorts);
     }

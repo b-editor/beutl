@@ -1,8 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -267,6 +271,147 @@ public class GroupNodeTests
         }
 
         AssertMirrors(group, output, input);
+    }
+
+    [Test]
+    public void UnavailableBoundaryPortsSurviveElementEdits([Values(-1, 0, 1, 2)] int missingOutput,
+        [Values(-1, 0, 1, 2)] int missingInput)
+    {
+        var graph = new GraphModel();
+        var group = new GroupNode();
+        var source = new GroupInput();
+        var sink = new GroupOutput();
+        graph.Nodes.Add(group);
+        graph.Nodes.Add(source);
+        graph.Nodes.Add(sink);
+        var element = new Element();
+        element.AddObject(new NodeGraphDrawable { Model = { Value = graph } });
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(element);
+        var output = new GroupOutput();
+        var input = new GroupInput();
+        group.Group.Value.Nodes.Add(output);
+        group.Group.Value.Nodes.Add(input);
+        float[] values = [11, 22, 33];
+        for (int i = 0; i < 3; i++)
+        {
+            output.Items.Add(CreatePort(true, $"Out{i}"));
+            input.Items.Add(CreatePort(false, $"In{i}"));
+            source.Items.Add(CreatePort(false, $"Source{i}"));
+            sink.Items.Add(CreatePort(true, $"Sink{i}"));
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            var port = (DefaultInputPort<float>)group.Items[i + 3];
+            var property = port.GetProperty()!;
+            property.SetValue(values[i]);
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100 + i } });
+            property.Animation = animation;
+            graph.Connect(port, (IOutputPort)source.Items[i]);
+            graph.Connect((IInputPort)sink.Items[i], (IOutputPort)group.Items[i]);
+        }
+
+        Guid[] ids = [.. group.Items.Select(p => p.Id.Value)];
+        Guid[] boundaryIds = [.. output.Items.Concat(input.Items).Select(p => p.Id.Value)];
+        var links = graph.AllConnections.Select(c => (c.Id.Value, c.Input.Value.Id, c.Output.Value.Id)).ToArray();
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            element.Uri = new Uri(Path.Combine(directory.FullName, "group.belm"));
+            CoreSerializer.StoreToUri(element, element.Uri);
+            string file = element.Uri.LocalPath;
+            const string known = "[System.Private.CoreLib]System:Single";
+            const string missing = "[AbsentExtension]Example:Unavailable";
+            var json = JsonNode.Parse(File.ReadAllText(file))!;
+            var unavailable = new Dictionary<Guid, JsonObject>();
+            bool Absent(int index) => index == missingOutput || index >= 3 && index - 3 == missingInput;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (!Absent(i)) continue;
+                foreach (Guid id in new[] { ids[i], boundaryIds[i] })
+                {
+                    JsonObject item = Objects(json).Single(o => o["Id"]?.ToString() == id.ToString());
+                    string type = item["$type"]!.ToString();
+                    Assert.That(type, Does.Contain(known));
+                    item["$type"] = type.Replace(known, missing);
+                    unavailable.Add(id, item);
+                }
+            }
+            File.WriteAllText(file, json.ToJsonString());
+
+            for (int cycle = 0; cycle <= 2; cycle++)
+            {
+                if (cycle == 2)
+                    File.WriteAllText(file, File.ReadAllText(file).Replace(missing, known));
+                var loaded = CoreSerializer.RestoreFromUri<Element>(element.Uri);
+                var model = ((NodeGraphDrawable)loaded.Objects.Single()).Model.Value!;
+                var restored = model.Nodes.OfType<GroupNode>().Single();
+                if (cycle == 0)
+                {
+                    loaded.Name.Value = "Edited";
+                    CoreSerializer.StoreToUri(loaded, element.Uri);
+                    var saved = JsonNode.Parse(File.ReadAllText(file));
+                    foreach ((Guid id, JsonObject original) in unavailable)
+                    {
+                        var item = Objects(saved).SingleOrDefault(o => o["Id"]?.ToString() == id.ToString());
+                        Assert.That(JsonNode.DeepEquals(item, original), Is.True, $"Lost port {id}");
+                    }
+                }
+                int[] live = [.. Enumerable.Range(0, 6).Where(i => cycle == 2 || !Absent(i))];
+                Assert.That(restored.Items.Select(p => p.Id.Value), Is.EqualTo(live.Select(i => ids[i])), $"cycle {cycle}");
+                Assert.That(restored.Group.Value.Output.Value!.Items.Concat(restored.Group.Value.Input.Value!.Items)
+                    .Select(p => p.Id.Value), Is.EqualTo(live.Select(i => boundaryIds[i])));
+                Assert.That(model.AllConnections.Select(c => (c.Id.Value, c.Input.Value.Id, c.Output.Value.Id)), Is.EqualTo(links));
+                foreach (int index in live)
+                {
+                    var mirror = restored.Items.Single(p => p.Id.Value == ids[index]);
+                    if (index < 3)
+                    {
+                        Assert.That(((IOutputPort)mirror).Connections.Single().Value?.Output.Value.Value, Is.SameAs(mirror));
+                        continue;
+                    }
+                    var port = (DefaultInputPort<float>)mirror;
+                    Assert.That(port.Connection.Value.Value?.Input.Value.Value, Is.SameAs(port));
+                    int i = index - 3;
+                    var property = port.GetProperty()!;
+                    Assert.That(property.GetValue(), Is.EqualTo(values[i]));
+                    Assert.That(property.Animation!.KeyFrames.OfType<KeyFrame<float>>().Single().Value.Value, Is.EqualTo(100 + i));
+                    if (cycle == 1) property.SetValue(++values[i]);
+                }
+                if (cycle != 1) continue;
+
+                CoreSerializer.StoreToUri(loaded, element.Uri);
+            }
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+
+        static IEnumerable<JsonObject> Objects(JsonNode? node) => node switch
+        {
+            JsonObject obj => new[] { obj }.Concat(obj.SelectMany(pair => Objects(pair.Value))),
+            JsonArray array => array.SelectMany(Objects),
+            _ => [],
+        };
+    }
+
+    [Test]
+    public void UnmatchedItemsSurvivePartialPopulateAndDeletionOfALivePort()
+    {
+        GroupNode group = CreateGroupWithPorts(0, 1, out _, out _);
+        JsonObject json = CoreSerializer.SerializeToJsonObject(group);
+        var unmatched = new JsonObject { ["Id"] = Guid.NewGuid(), ["Name"] = "Unknown", ["Data"] = 42 };
+        json["Items"]!.AsArray().Add(unmatched);
+
+        var loaded = new GroupNode();
+        CoreSerializer.PopulateFromJsonObject(loaded, json);
+        CoreSerializer.PopulateFromJsonObject(loaded, new JsonObject { ["Name"] = "Edited" });
+        loaded.Group.Value.Input.Value!.Items.RemoveAt(0);
+
+        JsonNode? saved = CoreSerializer.SerializeToJsonObject(loaded)["Items"]!.AsArray().Single();
+        Assert.That(JsonNode.DeepEquals(saved, unmatched), Is.True);
     }
 
     private static GroupNode CreateGroupWithPorts(int outputCount, int inputCount,

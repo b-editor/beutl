@@ -50,7 +50,7 @@ public partial class GroupInput : GraphNode, IDynamicPortNode
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        RestoreDynamicPorts<IOutputPort>(context);
+        RestoreDynamicPorts<IOutputPort>(context, preserveUnavailable: true);
     }
 
     public partial class Resource
