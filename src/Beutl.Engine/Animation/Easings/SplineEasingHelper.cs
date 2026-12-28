@@ -31,12 +31,13 @@ public static class SplineEasingHelper
             var origin = (x: 0f, y: 0f);
             var destination = (x: 1f, y: 1f);
             split = new SplitControls(origin, destination, origin, destination);
+            float originalValue = src.Ease(t);
             float lower = 0f, upper = 1f;
             for (int i = 0; i < 12; i++)
             {
                 float scale = (lower + upper) * 0.5f;
                 SplitControls candidate = GetSplit(
-                    Lerp(origin, start, scale), Lerp(destination, end, scale), t);
+                    Lerp(origin, start, scale), Lerp(destination, end, scale), t, originalValue);
                 if (candidate.IsRepresentable)
                 {
                     split = candidate;
@@ -64,7 +65,8 @@ public static class SplineEasingHelper
         private static bool IsValidX(float x) => x is >= 0f and <= 1f;
     }
 
-    private static SplitControls GetSplit((float x, float y) first, (float x, float y) second, float t)
+    private static SplitControls GetSplit(
+        (float x, float y) first, (float x, float y) second, float t, float? originalValue = null)
     {
         // Find the Bezier parameter at the requested time.
         float s0 = 0, s1 = 1;
@@ -89,17 +91,36 @@ public static class SplineEasingHelper
         var (xs, ys) = Lerp(p012, p123, s);
 
         float sxL = Math.Abs(xs) < Eps ? 1f : 1f / xs;
-        float syL = Math.Abs(ys) < Eps ? 1f : 1f / ys;
         float dxR = 1f - xs;
         float dyR = 1f - ys;
         float sxR = Math.Abs(dxR) < Eps ? 1f : 1f / dxR;
-        float syR = Math.Abs(dyR) < Eps ? 1f : 1f / dyR;
+        float? originalRightSpan = 1f - originalValue;
 
         return new SplitControls(
-            (CleanCoordinate(p01.x * sxL), CleanCoordinate(p01.y * syL)),
-            (CleanCoordinate(p012.x * sxL), CleanCoordinate(p012.y * syL)),
-            (CleanCoordinate((p123.x - xs) * sxR), CleanCoordinate((p123.y - ys) * syR)),
-            (CleanCoordinate((p23.x - xs) * sxR), CleanCoordinate((p23.y - ys) * syR)));
+            NormalizeControl(p01.x * sxL, p01.y, ys, originalValue, 1f / 3f),
+            NormalizeControl(p012.x * sxL, p012.y, ys, originalValue, 2f / 3f),
+            NormalizeControl((p123.x - xs) * sxR, p123.y - ys, dyR, originalRightSpan, 1f / 3f),
+            NormalizeControl((p23.x - xs) * sxR, p23.y - ys, dyR, originalRightSpan, 2f / 3f));
+    }
+
+    private static (float x, float y) NormalizeControl(
+        float x, float y, float span, float? originalSpan, float parameter)
+    {
+        if (originalSpan is float target)
+        {
+            // Move the candidate endpoint to the inserted keyframe's value with a
+            // correction linear in the Bezier parameter, then normalize by that
+            // original span. A flat segment cannot express the correction.
+            y = MathF.Abs(target) < Eps
+                ? x
+                : parameter + (y - parameter * span) / target;
+        }
+        else
+        {
+            y *= MathF.Abs(span) < Eps ? 1f : 1f / span;
+        }
+
+        return (CleanCoordinate(x), CleanCoordinate(y));
     }
 
     private static float CleanCoordinate(float value)

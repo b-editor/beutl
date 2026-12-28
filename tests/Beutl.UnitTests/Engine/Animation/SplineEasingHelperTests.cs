@@ -62,6 +62,24 @@ public class SplineEasingHelperTests
         }
     }
 
+    [TestCase(0f, -0.22417511f, 0.25f)]
+    [TestCase(1.22417511f, 1f, 0.75f)]
+    public void SplitByT_OvershootingFallbackUsesOriginalSplitValue(float y1, float y2, float t)
+    {
+        var src = new SplineEasing(1f, y1, 0f, y2);
+        float splitValue = src.Ease(t);
+        var (left, right) = SplineEasingHelper.SplitByT(src, t);
+
+        for (int sample = 0; sample <= 1000; sample++)
+        {
+            float x = sample / 1000f;
+            float actual = x <= t
+                ? left.Ease(x / t) * splitValue
+                : splitValue + right.Ease((x - t) / (1 - t)) * (1 - splitValue);
+            Assert.That(actual, Is.InRange(-0.05f, 1.05f), $"sampled at {x}");
+        }
+    }
+
     [TestCase(-1f)]
     [TestCase(2f)]
     public void SplitByT_OutOfRangeT_DoesNotThrow(float t)
