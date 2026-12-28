@@ -302,6 +302,18 @@ public sealed class RemoteContentChannelTests
         foreach (RemoteContentFile source in sources) AssertSame(source, Target(source));
     }
 
+    // Writing can notice it before reading does.
+    [Test]
+    public async Task AConnectionThatDropsWhileAskingIsToldTheSameWay()
+    {
+        RemoteContentFile source = CreateFile("video.mp4", 1000);
+        // Within the request: what comes before it on this side has 69 bytes.
+        var (_, receiver) = await OpenAsync([source], wrap: stream => new MeddlingStream(stream) { CutAfter = 100 });
+
+        Assert.That(async () => await receiver.GetAsync([Target(source)], new RecordingTarget(), default).WaitAsync(TestLimits.Hang),
+            Throws.InstanceOf<RemoteContentConnectionException>());
+    }
+
     [Test]
     public async Task AChangedByteEndsTheConnection()
     {

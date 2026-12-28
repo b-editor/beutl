@@ -99,7 +99,8 @@ internal static class ComputerExportFormats
             if (Rational.TryParse(video.FrameRate, CultureInfo.InvariantCulture, out Rational rate)) settings.FrameRate.Value = rate;
             if (Enum.TryParse(video.DynamicRange, out VideoDynamicRange range) && range != VideoDynamicRange.Sdr)
             {
-                if (!settings.DynamicRanges.Contains(range)) return false;
+                // The encoder of the Mac would write HEVC in place of H.264.
+                if (!settings.DynamicRanges.Contains(range) || (video.Codec == "H.264" && settings is not FFmpegVideoEncoderSettings)) return false;
                 settings.SetDynamicRange(range);
             }
 

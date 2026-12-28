@@ -137,8 +137,10 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
                     _arriving.Enqueue(arriving);
                 }
                 arrival = arriving.End.Task;
-                await _stream.SendAsync(RemoteContentRecord.Get, new Request(file.Content.Sha256, partial.Received, file.Content.Size).Write(),
-                    _stop.Token).ConfigureAwait(false);
+                byte[] request = new Request(file.Content.Sha256, partial.Received, file.Content.Size).Write();
+                try { await _stream.SendAsync(RemoteContentRecord.Get, request, _stop.Token).ConfigureAwait(false); }
+                // This can notice that the connection has dropped before the reader does.
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException) { throw new RemoteContentConnectionException(ex); }
             }
             return FinishAsync(file, partial, arrival, target);
         }

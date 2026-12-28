@@ -359,8 +359,12 @@ internal sealed class HostedExport : IRunningOutput
             if (!isNews && s_tellInterval - Stopwatch.GetElapsedTime(_toldAt) is { Ticks: > 0 } rest)
             {
                 // The last figure before a pause is told as well.
-                if (!_tellsLater) _ = TellLaterAsync(rest);
-                _tellsLater = true;
+                if (!_tellsLater)
+                {
+                    _tellsLater = true;
+                    _ = TellLaterAsync(rest);
+                }
+
                 return;
             }
 
@@ -372,7 +376,8 @@ internal sealed class HostedExport : IRunningOutput
 
     private async Task TellLaterAsync(TimeSpan delay)
     {
-        await Task.Delay(delay).ConfigureAwait(false);
+        // The caller is still in the lock, and less than a millisecond is no delay at all.
+        await Task.Delay(delay).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         lock (_gate)
         {
             _tellsLater = false;

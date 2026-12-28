@@ -157,7 +157,7 @@ public sealed class ComputerExportFormatsTests
         Assert.That((format.Video!.Codec, format.Video.DynamicRange), Is.EqualTo(("HEVC", "Hlg")));
     }
 
-    // FFmpeg writes what it is told.
+    // FFmpeg writes what it is told, and the encoder of a Mac would not.
     [Test]
     public void HDR_with_the_H264_of_FFmpeg_stays_as_it_is()
     {
@@ -168,6 +168,8 @@ public sealed class ComputerExportFormatsTests
         }, out _);
 
         Assert.That((format.Video!.Codec, format.Video.DynamicRange), Is.EqualTo(("H.264", "Hlg")));
+        Assert.That(Choose(format, null, hasFFmpeg: false, out bool needsFFmpeg, s_ffmpeg, s_mac), Is.Null);
+        Assert.That(needsFFmpeg, Is.True);
     }
 
     // The encoder of Windows has no HDR.

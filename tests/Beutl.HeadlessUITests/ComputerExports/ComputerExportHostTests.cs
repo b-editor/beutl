@@ -347,6 +347,8 @@ public sealed class ComputerExportHostTests
         await studio.Host.UnlinkAsync(laptop.Key);
 
         await UntilAsync(() => studio.Outputs.Count == 0 && !Directory.EnumerateFileSystemEntries(studio.ExportsDirectory).Any());
+        // It is told, and saves that.
+        await UntilAsync(() => !laptop.Store.IsLinked(studio.Key));
     }
 
     // As when the answer was lost.
