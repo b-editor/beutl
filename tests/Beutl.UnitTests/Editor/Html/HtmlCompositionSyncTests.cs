@@ -3384,6 +3384,89 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((remembered, At("next").ZIndex.Value), Is.EqualTo((4, 3)));
     }
 
+    [Test]
+    public void Undo_of_an_insertion_below_a_deleted_page_restores_its_boundary()
+    {
+        File.WriteAllText(_file, """
+            <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
+              <section id="title" class="clip" data-start="1" data-duration="3" data-track-index="1">Title</section>
+              <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">Next</section>
+            </div>
+            """);
+        HtmlCompositionSync sync = PlaceUnderPage("title");
+        Delete("user");
+        At("next").ZIndex.Value = 2;
+        sync.Flush();
+        Delete("film");
+        sync.Flush();
+        Put("base", 0, new EllipseShape());
+        Element late = Put("late", 1, new EllipseShape());
+        late.Start.Value = MediaTime.FromSeconds(8);
+        late.Length.Value = MediaTime.FromSeconds(1);
+        using HistoryHarness history = new(_scene);
+        _host.History = history.History;
+        Assert.That(_scene.SourceParts.ReadingOf(_file)!["PageLayer"]?.GetValue<int>(), Is.EqualTo(3));
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"1\"", "data-start=\"7\""));
+        sync.Reconcile(_file);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((2, 3)));
+        JsonNode afterInsertion = _scene.SourceParts.ReadingOf(_file)!;
+        Assert.That(afterInsertion["PageLayer"]!.GetValue<int>(), Is.EqualTo(4));
+
+        history.History.Undo();
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((1, 2)));
+        JsonNode afterUndo = _scene.SourceParts.ReadingOf(_file)!;
+        Assert.That(afterUndo["PageLayer"]?.GetValue<int>(), Is.EqualTo(3));
+        afterUndo["PageLayer"] = null;
+        afterInsertion["PageLayer"] = null;
+        Assert.That(JsonNode.DeepEquals(afterUndo, afterInsertion), Is.True);
+
+        history.History.Redo();
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That(_scene.SourceParts.ReadingOf(_file)!["PageLayer"]?.GetValue<int>(), Is.EqualTo(4));
+
+        history.History.Undo();
+        File.WriteAllText(_file, Gain(Text, Clip("outro", lane: 0, start: 11)));
+        sync.Reconcile(_file);
+        Assert.That(At("outro").ZIndex.Value, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void Undo_and_redo_of_an_insertion_below_a_normal_page_keep_its_layers()
+    {
+        File.WriteAllText(_file, """
+            <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
+              <section id="title" class="clip" data-start="1" data-duration="3" data-track-index="1">Title</section>
+              <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">Next</section>
+            </div>
+            """);
+        HtmlCompositionSync sync = PlaceUnderPage("title");
+        Delete("user");
+        At("next").ZIndex.Value = 2;
+        sync.Flush();
+        Put("base", 0, new EllipseShape());
+        Element late = Put("late", 1, new EllipseShape());
+        late.Start.Value = MediaTime.FromSeconds(8);
+        late.Length.Value = MediaTime.FromSeconds(1);
+        using HistoryHarness history = new(_scene);
+        _host.History = history.History;
+
+        File.WriteAllText(_file, Edit(Text, "data-start=\"1\"", "data-start=\"7\""));
+        sync.Reconcile(_file);
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((2, 3, 4)));
+
+        history.History.Undo();
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((1, 2, 3)));
+
+        history.History.Redo();
+        Assert.That((late.ZIndex.Value, At("next").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((2, 3, 4)));
+
+        history.History.Undo();
+        File.WriteAllText(_file, Gain(Text, Clip("outro", lane: 0, start: 11)));
+        sync.Reconcile(_file);
+        Assert.That(At("outro").ZIndex.Value, Is.EqualTo(4));
+    }
+
     private static string Gain(string composition, string clip) => Edit(composition, "\n</div>", clip + "\n</div>");
 
     private static string Clip(string id, int lane, double start = 1, double duration = 2)
@@ -7869,6 +7952,8 @@ public sealed class HtmlCompositionSyncTests
                 }
             }
         }
+
+        public void Record(Action apply, Action revert) => History?.Record(apply, revert);
 
         public T Run<T>(Func<T> read)
         {

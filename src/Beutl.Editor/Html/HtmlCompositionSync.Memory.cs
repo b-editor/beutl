@@ -85,6 +85,40 @@ internal sealed partial class HtmlCompositionSync
         _scene.SourceParts.Remember(placement.Path, json);
     }
 
+    // Puts the layer that the lanes are counted from back or forward with undo and redo, leaving the rest of the reading as it is.
+    private void SetPageLayer(Placement placement, int? pageLayer)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (!_placements.TryGetValue(placement.Path, out Placement? current) || !ReferenceEquals(current, placement))
+            {
+                return;
+            }
+
+            placement.PageLayer = pageLayer;
+            if (_scene.SourceParts.ReadingOf(placement.Path) is not JsonObject reading)
+            {
+                return;
+            }
+
+            if (pageLayer is { } layer)
+            {
+                reading["PageLayer"] = layer;
+            }
+            else
+            {
+                reading.Remove("PageLayer");
+            }
+
+            _scene.SourceParts.Remember(placement.Path, reading);
+        }
+    }
+
     // The length of the page is in flicks. Deferred holds, by the id of the element, what each element that a lock kept from taking the
     // file was last given, which it is compared with once it is unlocked, whether the project was closed since or not.
     private sealed record SceneReading(

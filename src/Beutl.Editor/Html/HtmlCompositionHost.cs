@@ -20,6 +20,12 @@ internal interface IHtmlCompositionHost
     /// </summary>
     void Edit(Action action, string name);
 
+    /// <summary>
+    /// Records a change outside the scene so that undo and redo put it back and forward with the step that is being made, where there is
+    /// a history. Nothing is run now.
+    /// </summary>
+    void Record(Action apply, Action revert);
+
     /// <summary>The file that an element is saved to, or null when the scene has none to put it beside yet.</summary>
     Uri? GetElementUri(Element element);
 

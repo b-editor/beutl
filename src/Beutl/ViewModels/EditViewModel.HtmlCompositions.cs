@@ -179,6 +179,8 @@ public sealed partial class EditViewModel
         public void Edit(Action action, string name)
             => editor.HistoryManager.ExecuteInTransaction(action, name);
 
+        public void Record(Action apply, Action revert) => editor.HistoryManager.Record(apply, revert);
+
         public Uri GetElementUri(Element element) => ElementAdderImpl.CreateElementUri(editor.Scene, element);
 
         public double? GetMediaLength(string path)

@@ -568,8 +568,16 @@ internal sealed partial class HtmlCompositionSync
                 room.Shifts,
                 new HashSet<Element>(
                     clips.Where(clip => room.Clips.ContainsKey(clip.Key)).Select(clip => clip.Element).OfType<Element>(), ReferenceEqualityComparer.Instance));
+            int? pageLayerBefore = placement.PageLayer;
             pageLayer = room.PageLayer;
             placement.PageLayer = pageLayer;
+            if (pageLayerBefore != pageLayer && !tied.Any(t => t.Content == HtmlElementContent.Page))
+            {
+                // A deleted page has no element whose layer undo puts back with the others, so its boundary is part of this step.
+                _host.Record(
+                    () => SetPageLayer(placement, pageLayer),
+                    () => SetPageLayer(placement, pageLayerBefore));
+            }
             foreach (ReadClip clip in clips)
             {
                 if (clip.Element is not { } element)

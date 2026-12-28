@@ -175,6 +175,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
         public void Edit(Action action, string name) => session.History.ExecuteInTransaction(action, name);
 
+        public void Record(Action apply, Action revert) => session.History.Record(apply, revert);
+
         public Uri? GetElementUri(Element element)
             => session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;
 
