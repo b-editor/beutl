@@ -123,19 +123,55 @@ public sealed class ElementSplitSpeedTests
         Assert.That(((SteppedMotion)second.FilterEffect.Value!).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
     }
 
-    [TestCase(false, 100, 0, false)]
-    [TestCase(false, 150, 12, true)]
-    [TestCase(true, 100, 12, false)]
-    public void SplitPlayback_Portal(bool both, float speed, float grid, bool reverse)
+    [TestCase(30, false)]
+    [TestCase(31, false)]
+    [TestCase(32, false)]
+    [TestCase(31, true)]
+    public void SplitPlayback_PortalTargetEdge(int firstFrame, bool adjust)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        var controller = new DrawableTimeController
+        {
+            Speed = { Value = 125 },
+            FrameRate = { Value = 12 },
+            AdjustTimeRange = { Value = adjust },
+            HoldFirstFrame = { Value = true },
+            HoldLastFrame = { Value = true },
+            OffsetPosition = { Value = MediaTime.FromSeconds(-0.25) }
+        };
+        var upper = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new PortalObject { Count = { Value = 5 } }, controller);
+        var lower = _harness.AddElement(MediaTime.FromFrames(firstFrame, rate), MediaTime.FromSeconds(2), 1);
+        var video = CreateGroupedVideo(offset: 3);
+        lower.AddObject(video);
+        var times = FramesFrom(MediaTime.Zero, firstFrame, firstFrame + 60, rate);
+        var before = VideoPositions(times);
+        var offset = video.OffsetPosition.Value;
+        _service.Split(_harness.Scene, [upper], MediaTime.FromFrames(31, rate));
+        Assert.That(video.OffsetPosition.Value, Is.EqualTo(offset));
+        Assert.That(VideoPositions(times), Is.EqualTo(before));
+    }
+
+    [TestCase(false, 100, 0, false, false)]
+    [TestCase(false, 50, 0, false, false)]
+    [TestCase(true, 100, 12, false, true)]
+    [TestCase(false, 100, 12, false, true)]
+    [TestCase(false, 150, 12, true, false)]
+    [TestCase(true, 100, 12, false, false)]
+    public void SplitPlayback_Portal(bool both, float speed, float grid, bool reverse, bool mixed)
     {
         PutSceneInAProject();
         var controller = new DrawableTimeController
         {
-            Speed = { Value = speed }, FrameRate = { Value = grid },
-            Reverse = { Value = reverse }, Loop = { Value = reverse }
+            Speed = { Value = speed },
+            FrameRate = { Value = grid },
+            Reverse = { Value = reverse },
+            Loop = { Value = reverse }
         };
         if (reverse) controller.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(0.25)");
-        var upper = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new PortalObject { Count = { Value = 5 } }, controller);
+        var portal = new PortalObject { Count = { Value = 5 } };
+        var upper = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4),
+            mixed ? [portal, CreateGroupedVideo(), new DrawableGroup(), controller] : [portal, controller]);
         var lower = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), 1);
         var shape = new RectShape();
         var animation = new KeyFrameAnimation<float>();
@@ -147,8 +183,10 @@ public sealed class ElementSplitSpeedTests
         var rate = new Rational(30);
         var times = FramesFrom(MediaTime.Zero, 0, 120, rate);
         var before = ShapeWidths(times);
+        var positions = mixed ? VideoPositions(times) : null;
         Assert.That(before.Distinct().Count(), Is.GreaterThan(10));
         _service.Split(_harness.Scene, both ? [upper, lower] : [upper], MediaTime.FromFrames(31, rate));
+        if (mixed) Assert.That(VideoPositions(times), Is.EqualTo(positions));
         Assert.That(ShapeWidths(times), Is.EqualTo(before));
         _harness.History.Undo();
         Assert.That(ShapeWidths(times), Is.EqualTo(before));

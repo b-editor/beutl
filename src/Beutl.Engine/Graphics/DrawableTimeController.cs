@@ -70,7 +70,17 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (targetDuration <= MediaTime.Zero)
             return currentTime;
 
-        MediaTime baseTime = currentTime - TimeRange.Value.Start;
+        // An external target keeps its source and keys. Replay the original controller
+        // clock before speed, wrapping and quantization, without changing the offset expression.
+        bool external = resource.GridOffset != MediaTime.Zero
+            && !ReferenceEquals(FlowNode.GetClipOwner(this), FlowNode.GetClipOwner(targetDrawable));
+        MediaTime origin = external ? resource.GridOffset : MediaTime.Zero;
+        MediaTime elapsed = origin < MediaTime.Zero ? -origin : origin;
+        MediaTime grid = external ? MediaTime.Zero : resource.GridOffset;
+        MediaTime moved = origin > MediaTime.Zero && targetStart == Start ? origin : MediaTime.Zero;
+        targetStart -= moved;
+        targetDuration += moved;
+        MediaTime baseTime = currentTime - Start + elapsed;
 
         // 1. AdjustTimeRange: baseTime = currentTime - Target's Start
         if (resource.AdjustTimeRange)
@@ -85,7 +95,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         var anm = Speed.GetKeyFrameAnimation();
         if (anm is KeyFrameAnimation<float> keyFrameAnimation && keyFrameAnimation.KeyFrames.Count > 0)
         {
-            MediaTime start = keyFrameAnimation.UseGlobalClock.Value ? TimeRange.Value.Start : MediaTime.Zero;
+            MediaTime start = (keyFrameAnimation.UseGlobalClock.Value ? Start : MediaTime.Zero) - elapsed;
             baseTime = SpeedAdjustedTime.Map(Speed, resource.Speed, resource.SpeedIntegrator, start, start + baseTime);
         }
         else
@@ -119,12 +129,12 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         // 7. FrameRate: quantize (0 = disabled), on the grid of the clip this one was split from
         if (resource.FrameRate > 0)
         {
-            double frameNum = (baseTime + resource.GridOffset).ToSeconds() * resource.FrameRate;
-            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - resource.GridOffset;
+            double frameNum = (baseTime + grid).ToSeconds() * resource.FrameRate;
+            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - grid;
         }
 
-        beforeTargetStart = baseTime < MediaTime.Zero;
-        continuesBeforeStart = ContinuesTargetBeforeStart(baseTime, resource.GridOffset);
+        beforeTargetStart = baseTime < moved;
+        continuesBeforeStart = ContinuesTargetBeforeStart(baseTime - moved, external ? moved : grid);
 
         // Convert to absolute time by adding Target's Start
         return targetStart + baseTime;
