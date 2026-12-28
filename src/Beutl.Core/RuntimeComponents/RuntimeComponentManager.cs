@@ -128,9 +128,23 @@ public sealed class RuntimeComponentManager : IDisposable
 
     internal async Task CleanUpAsync(CancellationToken cancellationToken)
     {
-        // Most of the software is in a folder of the home itself.
+        // Software is in a folder of the home itself or of its extension.
         if (Directory.Exists(_homeDirectory))
             RuntimeComponentFiles.DeleteLeftovers(_homeDirectory, s_logger);
+        string extensions = Path.Combine(_homeDirectory, BeutlEnvironment.ExtensionsFolderName);
+        try
+        {
+            if (Directory.Exists(extensions))
+            {
+                foreach (string directory in Directory.EnumerateDirectories(extensions))
+                    RuntimeComponentFiles.DeleteLeftovers(directory, s_logger);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not remove what interrupted installations of extensions left");
+        }
+
         foreach (RuntimeComponentInstaller installer in _installers)
         {
             try

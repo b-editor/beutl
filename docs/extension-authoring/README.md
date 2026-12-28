@@ -12,6 +12,11 @@ When a factory (`TryCreateContent`, `TryCreateContext`, `TryCreateControl`, `Try
 the functions it registers, `GetIcon`) or a command of an extension from a package throws, Beutl logs it with the
 package name, shows one notice and turns the extension off until it restarts.
 
+Keep the files an extension writes for itself, such as its data and what it downloads, in
+`BeutlEnvironment.GetExtensionDirectoryPath("Your.Package.Id")`, which is `extensions/<package ID>` in the Beutl home.
+Create the folder before the first write. Beutl keeps it when the package is updated or uninstalled. Do not add files or
+folders directly to the Beutl home, and do not read the files Beutl keeps there: their places can change.
+
 ## Guides
 
 - [Resolution-independent rendering](resolution-independent-rendering.md): read before implementing drawables,
