@@ -55,16 +55,19 @@ internal sealed class FontFeaturesEditorViewModel : ValueEditorViewModel<FontFea
     internal void Turn(FontFeatureChoice choice, bool on)
     {
         if (IsDisposed || !CanEdit.Value) return;
+        // Each selected text keeps what else it sets.
+        if (Mirrors((editor, _) => ((FontFeaturesEditorViewModel)editor).Turn(choice, on))) return;
 
+        FontFeatures current = GetEditingValue() ?? FontFeatures.Empty;
         // A setting that says what is so without it is left out.
-        FontFeatures edited = Shown.With(choice.Tag, on == choice.IsOnByDefault ? null : on ? 1 : 0);
+        FontFeatures edited = current.With(choice.Tag, on == choice.IsOnByDefault ? null : on ? 1 : 0);
         if (on)
         {
             foreach (string other in choice.Excludes)
                 edited = edited.With(other, null);
         }
 
-        SetValue(Shown, edited);
+        SetValue(current, edited);
     }
 
     protected override void Dispose(bool disposing)

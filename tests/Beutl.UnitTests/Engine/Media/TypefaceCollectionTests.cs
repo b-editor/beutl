@@ -27,8 +27,11 @@ public class TypefaceCollectionTests
     [TestCase(FontStyle.Italic, 1, ExpectedResult = "Italic 400")]
     [TestCase(FontStyle.Italic, 437, ExpectedResult = "Italic 400")]
     [TestCase(FontStyle.Italic, 550, ExpectedResult = "Italic 400")]
+    [TestCase(FontStyle.Italic, 560, ExpectedResult = "Italic 700")]
+    [TestCase(FontStyle.Italic, 575, ExpectedResult = "Italic 700")]
     [TestCase(FontStyle.Italic, 600, ExpectedResult = "Italic 700")]
     [TestCase(FontStyle.Italic, 1000, ExpectedResult = "Italic 700")]
+    [TestCase(FontStyle.Normal, 490, ExpectedResult = "Normal 400")]
     [TestCase(FontStyle.Normal, 550, ExpectedResult = "Normal 600")]
     [TestCase(FontStyle.Oblique, 550, ExpectedResult = "Normal 600")]
     public string Get_KeepsTheStyle_WhereTheFamilyLacksTheWeight(FontStyle style, int weight)

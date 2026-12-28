@@ -729,9 +729,9 @@ internal static class TypefaceCollection
             return typeface;
         }
 
-        int weight = (int)key.Weight;
-
-        weight -= weight % 50; // make sure we start at a full weight
+        // Faces have full weights, and one asked for between two of them is nearer to what lies on its own side.
+        int weight = ((int)key.Weight + 25) / 50 * 50;
+        int nearSide = (int)key.Weight > weight ? 1 : -1;
 
         // Any weight in the style asked for comes before another style. A weight that moves passes those the family lacks,
         // and italic text would turn upright there.
@@ -739,22 +739,13 @@ internal static class TypefaceCollection
         {
             for (int j = 0; j <= 900; j += 50)
             {
-                if (weight - j >= 100)
+                foreach (int candidate in (ReadOnlySpan<int>)[weight + (nearSide * j), weight - (nearSide * j)])
                 {
-                    if (typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)(weight - j)), out typeface))
+                    if (candidate >= 100
+                        && typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)candidate), out typeface))
                     {
                         return typeface;
                     }
-                }
-
-                if (weight + j > 900)
-                {
-                    continue;
-                }
-
-                if (typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)(weight + j)), out typeface))
-                {
-                    return typeface;
                 }
             }
         }

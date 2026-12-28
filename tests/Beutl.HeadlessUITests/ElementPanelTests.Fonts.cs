@@ -320,6 +320,28 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task Several_texts_keep_the_other_features_each_of_them_sets()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(
+            () => CreateText([new("zero", 1)]), () => CreateText([new("liga", 0), new("pnum", 1)]));
+        AddFont(panel);
+
+        ((FontFeaturesEditorViewModel)panel.Editor(((TextBlock)panel.Object).FontFeatures)).Groups.Value
+            .SelectMany(group => group.Rows).Single(row => row.Choice.Tag == "tnum").IsOn = true;
+        Assert.That(Features(), Is.EqualTo(new FontFeatures[] { new([new("zero", 1), new("tnum", 1)]), new([new("liga", 0), new("tnum", 1)]) }),
+            "Figures of one width take the place of proportional ones.");
+
+        panel.History.Undo();
+        Assert.That(Features(), Is.EqualTo(new FontFeatures[] { new([new("zero", 1)]), new([new("liga", 0), new("pnum", 1)]) }));
+
+        FontFeatures?[] Features()
+            => [.. panel.Elements.Select(element => element.Objects[0]).Cast<TextBlock>().Select(text => text.FontFeatures.Value)];
+
+        static TextBlock CreateText(FontFeature[] features)
+            => new() { FontFamily = { Value = s_axesFont }, FontFeatures = { Value = new FontFeatures(features) } };
+    }
+
+    [AvaloniaTest]
     public async Task The_window_of_a_movement_has_the_weight_as_a_number_too()
     {
         using Panel_ panel = await OpenTextAsync(s_axesFont);
