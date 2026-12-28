@@ -1,4 +1,5 @@
 ﻿using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.Services;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,12 @@ public static class DefaultExceptionHandler
                     ?? apiRequest.InnerException?.Message
                     ?? apiRequest.Message);
             }
+        }
+        else if (exception is AuthenticationRequiredException)
+        {
+            // The sign-in ended while a request needed it. That is not a fault of the app, so it is no error in the log.
+            logger.LogWarning(exception, "A request needs a sign-in that has ended.");
+            notifications.ShowError(SettingsStrings.Account, MessageStrings.SigninInvalid);
         }
         else if (exception is ProjectStateDivergedException diverged)
         {
