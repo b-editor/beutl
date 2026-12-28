@@ -58,8 +58,16 @@ public class PreviewNodeTests
         first.Dispose();
         NodeGraphTestHelpers.Evaluate(graph);
         Assert.That(source.ExecutionCount, Is.EqualTo(2));
+        using var playing = preview.AcquirePreview(render: false);
+        var picture = monitor.Value;
+        Assert.That(picture, Is.Not.Null);
         second.Dispose();
         Assert.That(monitor.IsEnabled.Value, Is.False);
+        NodeGraphTestHelpers.Evaluate(graph);
+        Assert.That(source.ExecutionCount, Is.EqualTo(2));
+        Assert.That(monitor.Value, Is.SameAs(picture));
+        playing.Dispose();
+        Assert.That(monitor.Value, Is.Null);
         NodeGraphTestHelpers.Evaluate(graph);
         Assert.That(source.ExecutionCount, Is.EqualTo(2));
     }

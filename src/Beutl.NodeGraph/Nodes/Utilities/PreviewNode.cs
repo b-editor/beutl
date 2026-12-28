@@ -12,14 +12,17 @@ public partial class PreviewNode : GraphNode
     private readonly NodeMonitor<Ref<Bitmap>?> _preview;
 
     private int _viewers;
+    private int _renderers;
+    private Ref<Bitmap>? _picture;
     private volatile PreviewSession? _session;
 
     // IsEnabled is saved with the graph. A viewer belongs only to this live instance.
-    internal IDisposable AcquirePreview()
+    internal IDisposable AcquirePreview(bool render = true)
     {
         lock (_previewLock)
         {
-            if (++_viewers == 1)
+            _viewers++;
+            if (render && ++_renderers == 1)
                 _session = new PreviewSession(this);
         }
 
@@ -27,11 +30,14 @@ public partial class PreviewNode : GraphNode
         {
             lock (_previewLock)
             {
+                // During playback keep the picture, but reject any outstanding render callbacks.
+                if (render && --_renderers == 0)
+                    _session = null;
                 if (--_viewers != 0) return;
 
-                var session = _session!;
-                _session = null;
-                if (session.Picture is { } picture && ReferenceEquals(_preview.Value, picture))
+                var picture = _picture;
+                _picture = null;
+                if (picture != null && ReferenceEquals(_preview.Value, picture))
                 {
                     try
                     {
@@ -97,8 +103,6 @@ public partial class PreviewNode : GraphNode
 
     private sealed class PreviewSession(PreviewNode node)
     {
-        internal Ref<Bitmap>? Picture { get; private set; }
-
         internal void ReplacePreview(Bitmap? bitmap)
         {
             Ref<Bitmap>? replacement = bitmap is null ? null : Ref<Bitmap>.Create(bitmap);
@@ -144,7 +148,7 @@ public partial class PreviewNode : GraphNode
                     throw;
                 }
 
-                Picture = replacement;
+                node._picture = replacement;
                 return previous;
             }
         }

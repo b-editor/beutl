@@ -35,19 +35,15 @@ public class NodeMonitorViewModel : NodeMemberViewModel
 
         if (GraphNode is PreviewNode preview)
         {
-            eligible.CombineLatest(_visibleViews, (enabled, count) => enabled && count > 0)
+            previewPlayer.IsPlaying.CombineLatest(nodeViewModel.IsExpanded, _visibleViews,
+                    (playing, expanded, count) => (Visible: expanded && count > 0, Playing: playing))
                 .DistinctUntilChanged()
-                .Subscribe(active =>
+                .Subscribe(state =>
                 {
-                    if (active)
-                    {
-                        _viewer.Disposable = preview.AcquirePreview();
+                    // Acquire before releasing the previous viewer so playback keeps the displayed picture.
+                    _viewer.Disposable = state.Visible ? preview.AcquirePreview(render: !state.Playing) : null;
+                    if (state.Visible && !state.Playing)
                         previewPlayer.RefreshNodePreview();
-                    }
-                    else
-                    {
-                        _viewer.Disposable = null;
-                    }
                 })
                 .DisposeWith(_disposables);
         }

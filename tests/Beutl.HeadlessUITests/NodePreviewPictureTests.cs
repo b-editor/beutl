@@ -11,6 +11,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
@@ -471,9 +472,26 @@ public class NodePreviewPictureTests
             view.IsVisible = true;
             Render(true, "restored");
             AssertShows(window, SKColors.Red, 200, 150);
+            var image = window.GetVisualDescendants().OfType<BitmapView>().Single();
+            Size size = image.Bounds.Size;
+            var picture = monitor.Value;
+            playing.Value = true;
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Blue));
+            Render(false, "playing");
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(NodePreviewPictureTests), "playing");
+            Assert.That(monitor.Value, Is.SameAs(picture));
+            Assert.That(image.Bounds.Size, Is.EqualTo(size));
+            AssertShows(window, SKColors.Red, 200, 150);
+            playing.Value = false;
+            Render(true, "paused");
+            AssertShows(window, SKColors.Blue, 200, 150);
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Red));
+
             var node = viewModel.Nodes.Single(n => n.GraphNode == preview);
             node.IsExpanded.Value = false;
             Render(false, "collapsed");
+            Assert.That(monitor.Value, Is.Null);
             playing.Value = true;
             node.IsExpanded.Value = true;
             Render(false, "expanded during playback");
@@ -526,6 +544,63 @@ public class NodePreviewPictureTests
         finally
         {
             again.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PreviewNodeReopensOnCachedFilterEffectFrame()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("nodefilterpicture", 320, 240);
+        var effect = new NodeGraphFilterEffect();
+        GraphModel graph = effect.Model.Value!;
+        var preview = new PreviewNode { Position = { Value = (24, 24) } };
+        var input = new FilterEffectInputNode { Position = { Value = (320, 24) } };
+        var output = new OutputNode { Position = { Value = (320, 180) } };
+        graph.Nodes.AddRange([preview, input, output]);
+        graph.Connect(preview.Input, input.Output);
+        graph.Connect(output.InputPort, input.Output);
+        var shape = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 150 },
+            Fill = { Value = new SolidColorBrush(Colors.Lime) },
+            FilterEffect = { Value = effect },
+        };
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        var cache = editor.FrameCacheManager.Value;
+        cache.IsEnabled = false;
+        using var model = new NodeGraphViewModel(graph, editor);
+        Window first = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null);
+        }
+        finally
+        {
+            first.Close();
+        }
+
+        cache.IsEnabled = true;
+        editor.Player.QueuePreviewRender();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(monitor.Value, Is.Null);
+        Assert.That(cache.TryGet(0, out var cached), Is.True);
+        using var frame = cached;
+        Window reopened = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "A cached scene frame cannot supply the filter preview.");
+            AssertShows(reopened, SKColors.Lime, 200, 150);
+            HeadlessCapture.SaveIfRequested(reopened, nameof(NodePreviewPictureTests), "cached-filter");
+        }
+        finally
+        {
+            reopened.Close();
         }
     }
 
