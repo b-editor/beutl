@@ -11,9 +11,13 @@ internal readonly record struct TextPartPlacement(
     TextPartIndices Indices, Point Anchor, float Distance, float LineLength, float LineOffset, bool Sideways);
 
 // Retained by render fragments. It must not hold the disposable runs or their glyph geometry.
-internal sealed class TextPartPositions(TextPartPlacement[] characters, TextAlignment alignment)
+internal sealed class TextPartPositions(TextPartPlacement[] characters, string[] texts, TextAlignment alignment)
 {
     public ReadOnlySpan<TextPartPlacement> Characters => characters;
+
+    // What each of Characters is.
+    public ReadOnlySpan<string> Texts => texts;
+
     public TextAlignment Alignment { get; } = alignment;
 }
 
@@ -52,6 +56,7 @@ internal sealed class TextPartLayout
     {
         var runs = new List<Run>();
         var characters = new List<TextPartPlacement>();
+        var texts = new List<string>();
         int words = 0;
         int lines = 0;
 
@@ -76,7 +81,7 @@ internal sealed class TextPartLayout
             lines++;
         }
 
-        return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
+        return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), texts.ToArray(), alignment),
             new TextPartCounts(characters.Count, words, lines), layout.WritingMode, revision);
 
         void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)
@@ -112,6 +117,11 @@ internal sealed class TextPartLayout
                     Point anchor = run.Orientation == TextRunOrientation.Upright ? new(0, middle) : new(middle, 0);
                     characters.Add(new TextPartPlacement(sourceIndices[offset], anchor * transform,
                         advance + middle, lineLength, lineOffset, run.Orientation == TextRunOrientation.Sideways));
+                    // A cluster goes on to the next one, as a ligature or a letter with a mark does.
+                    int end = offset + 1;
+                    while (end < text.Length && !clusters[end].HasGlyph)
+                        end++;
+                    texts.Add(text[offset..end].ToString());
                 }
             }
 

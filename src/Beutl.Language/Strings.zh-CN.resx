@@ -632,6 +632,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>弹跳</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>循环…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0}的循环</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>循环：{0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>关键帧前后的值保持不变。</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>重复</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>按相同方向重复关键帧的运动。</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>往返</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>交替反向和正向播放关键帧。</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>累加</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>重复关键帧，并累加每次循环的变化。</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>保持速度</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>以边缘关键帧处的速度继续运动。如果在那里停下，则保持静止。</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>此类值无法累加。</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>需要在两个或更多时刻有关键帧。</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>范围</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>之前</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>第一个关键帧之前</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>之后</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>最后一个关键帧之后</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>两者</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>替换为循环</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混合</value>
   </data>

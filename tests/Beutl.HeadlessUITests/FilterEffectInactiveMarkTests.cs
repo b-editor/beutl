@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Collections;
 using Beutl.Editor;
+using Beutl.Editor.Components.DelayAnimationProperties.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -212,9 +213,10 @@ public sealed class FilterEffectInactiveMarkTests
         => Expand(group.Group.Value!.Items.Select(item => item.Context).OfType<FilterEffectEditorViewModel>()
             .Single(editor => ReferenceEquals(editor.Value.Value, effect)));
 
-    // The editor of the Delay Animation's Effect property, expanded.
+    // The editor of the Delay Animation's Effect property, which the editor with the chart holds, expanded.
     private static FilterEffectEditorViewModel DelayEffectEditor(FilterEffectEditorViewModel delay)
-        => Expand(Flatten(delay.Properties.Value!.Properties, includeGroups: false).OfType<FilterEffectEditorViewModel>().Single());
+        => Expand(Flatten(delay.Properties.Value!.Properties, includeGroups: false).OfType<DelayAnimationPropertiesViewModel>().Single()
+            .Properties.OfType<FilterEffectEditorViewModel>().Single());
 
     private static FilterEffectListItemEditor Row(Window window, FilterEffect effect)
         => window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()

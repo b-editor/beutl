@@ -263,6 +263,21 @@ Bạn có thể tiếp tục chỉnh sửa khi việc này hoàn tất.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Đã đăng nhập</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Đã hủy đăng nhập</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Đăng nhập không thành công</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Hãy đóng tab này và quay lại Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Hãy quay lại Beutl và đăng nhập lại.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Chưa chọn tệp</value>
   </data>

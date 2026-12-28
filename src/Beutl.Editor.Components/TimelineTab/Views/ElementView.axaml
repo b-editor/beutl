@@ -610,6 +610,7 @@
                                     VerticalAlignment="Bottom"
                                     Classes.on-media="{Binding IsOnMedia.Value}"
                                     Scale="{Binding Timeline.Scale^}"
+                                    Repeats="{Binding KeyFrameRepeatTimes.Value}"
                                     Times="{Binding KeyFrameMarkTimes.Value}">
                 <v:ElementKeyFrameMarks.Styles>
                     <Style Selector="v|ElementKeyFrameMarks">
