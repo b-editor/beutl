@@ -662,6 +662,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Отскок</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Цикл…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Цикл: {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Цикл: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>До и после ключевых кадров значение не меняется.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Повтор</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Повторяет ключевые кадры в том же направлении.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Маятник</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Воспроизводит ключевые кадры поочерёдно назад и вперёд.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Сдвиг</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Повторяет ключевые кадры, прибавляя изменение каждого цикла.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Дальше</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Продолжает движение со скоростью у крайнего ключевого кадра. Если там значение останавливается, оно не меняется.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Значения этого типа нельзя складывать.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Нужны ключевые кадры как минимум в двух моментах времени.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Диапазон</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>До</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>До первого ключевого кадра</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>После</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>После последнего ключевого кадра</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Оба</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Заменить циклом</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Разные</value>
   </data>

@@ -44,6 +44,10 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        ShowsLine = _previous.CombineLatest(parent.Parent.LoopsBefore, (previous, loops) => previous is not null || !loops)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         Decreasing = StartY.CombineLatest(EndY)
             .Select(x => x.First > x.Second)
             .ToReadOnlyReactivePropertySlim()
@@ -206,6 +210,9 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
     public ReactivePropertySlim<double> Baseline { get; }
 
     public ReadOnlyReactivePropertySlim<Thickness> BoundsMargin { get; }
+
+    // Whether the value goes on in a line to this keyframe, from the one before it or, as it is held, from the start.
+    public ReadOnlyReactivePropertySlim<bool> ShowsLine { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsSplineEasing { get; }
     public ReadOnlyReactivePropertySlim<bool> ShowControlPoint1 { get; }

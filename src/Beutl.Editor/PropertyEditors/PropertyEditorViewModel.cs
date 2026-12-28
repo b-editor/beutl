@@ -821,6 +821,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     // Captures what writes this property's expression after this editor is disposed, as the element panel does
     // when it shows another element while a link target is picked.
+    // Sets an expression over the property's own keyframes. SetExpression keeps to those of the row that the property was
+    // separated from while it has the expression of that row.
+    internal virtual bool SetOwnExpression(string expressionString, [NotNullWhen(false)] out string? error)
+        => SetExpression(expressionString, out error);
+
     internal virtual PropertyLinkExpressionWriter? CreateLinkExpressionWriter() => null;
 
     public virtual void RemoveExpression()

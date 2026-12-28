@@ -249,6 +249,11 @@
                                       ZIndex="1"
                                       Offset="{Binding #scroll.Offset, Mode=OneWay}" />
 
+                <local:GraphEditorLoopLines x:Name="loopLines"
+                                            IsVisible="{Binding !IsSpeedGraph.Value}"
+                                            Viewport="{Binding #scroll.Viewport, Mode=OneWay}"
+                                            Offset="{Binding #scroll.Offset, Mode=OneWay}" />
+
                 <!--  Vector, Pointなど複数の値を持つ型のためにビューを分ける  -->
                 <ItemsControl IsVisible="{Binding !IsSpeedGraph.Value}" x:Name="views"
                               Margin="{Binding Margin.Value}"

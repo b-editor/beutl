@@ -44,6 +44,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private IDisposable? _fieldSubscription;
     private Control? _field;
     private ExpressionEditorFlyout? _expressionFlyout;
+    private LoopFlyout? _loopFlyout;
     private int _deinterlaceProbeVersion;
     private bool _menuInitialized;
     private readonly string _sceneInputGroupName = $"sceneInput-{Guid.NewGuid():N}";
@@ -61,6 +62,8 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? editAnimationItem;
     private FAMenuFlyoutItem? editInlineAnimationItem;
     private FAMenuFlyoutItem? removeAnimationItem;
+    private FAMenuFlyoutSeparator? loopSeparator;
+    private FAMenuFlyoutItem? loopItem;
     private FAMenuFlyoutSeparator? lutFoldersSeparator;
     private FAMenuFlyoutSubItem? lutFoldersMenu;
     private FAToggleMenuFlyoutItem? toggleLivePreview;
@@ -207,6 +210,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         base.OnDataContextChanged(e);
         _deinterlaceProbeVersion++;
+        _loopFlyout?.Hide();
 
         _componentSubscription?.Dispose();
         _componentSubscription = null;
@@ -239,6 +243,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         }
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        // The window stays open while other things are pressed, but not without its field.
+        _loopFlyout?.Hide();
+    }
+
     // A field whose value does not move and says nothing else has no button, unless it can start a movement here.
     private void FollowFieldState(PropertyEditorViewModel? model)
     {
@@ -247,11 +258,19 @@ public sealed partial class PropertyEditorMenu : UserControl
         if (!IsField || model is null) return;
 
         bool animates = model.PropertyAdapter is IAnimatablePropertyAdapter;
-        _fieldSubscription = model.HasAnimation
+        var subscriptions = new CompositeDisposable();
+        _fieldSubscription = subscriptions;
+        model.Own(subscriptions);
+        subscriptions.Add(model.HasAnimation
             .CombineLatest(model.HasExpression, model.IsLinked, _markerTip,
                 (hasAnimation, hasExpression, linked, markers) => hasAnimation || hasExpression || linked || markers is not null)
-            .Subscribe(says => IsVisible = says || (ShowsAtRest && animates));
-        model.Own(_fieldSubscription);
+            .Subscribe(says => IsVisible = says || (ShowsAtRest && animates)));
+        // The curve behind the name shows a loop, so the diamond does not call it an expression.
+        if (model.PropertyAdapter is IExpressionPropertyAdapter expression)
+        {
+            subscriptions.Add(expression.ObserveExpression
+                .Subscribe(_ => expressionBadge.Opacity = KeyFrameLoop.Find(expression.Expression) is null ? 1 : 0));
+        }
     }
 
     private FAMenuFlyout MenuFlyout => (FAMenuFlyout)menuButton.ContextFlyout!;
@@ -341,6 +360,16 @@ public sealed partial class PropertyEditorMenu : UserControl
             [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanRemoveAnimation.Value")
         };
         removeAnimationItem.Click += RemoveAnimation_Click;
+
+        loopSeparator = new FAMenuFlyoutSeparator { Name = nameof(loopSeparator), IsVisible = false };
+        loopItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(loopItem),
+            IsVisible = false,
+            Text = Strings.Loop_Menu
+        };
+        ToolTip.SetShowOnDisabled(loopItem, true);
+        loopItem.Click += Loop_Click;
 
         lutFoldersSeparator = new FAMenuFlyoutSeparator { Name = nameof(lutFoldersSeparator), IsVisible = false };
         lutFoldersMenu = new FAMenuFlyoutSubItem
@@ -511,6 +540,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(editAnimationItem);
         MenuFlyout.Items.Add(editInlineAnimationItem);
         MenuFlyout.Items.Add(removeAnimationItem);
+        MenuFlyout.Items.Add(loopSeparator);
+        MenuFlyout.Items.Add(loopItem);
         MenuFlyout.Items.Add(lutFoldersSeparator);
         MenuFlyout.Items.Add(lutFoldersMenu);
         MenuFlyout.Items.Add(toggleLivePreview);
@@ -751,6 +782,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             RefreshFieldMenu();
         }
 
+        RefreshLoopItem();
         if (sender is FAMenuFlyout menu)
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
@@ -988,6 +1020,11 @@ public sealed partial class PropertyEditorMenu : UserControl
         editExpressionItem.DataContext = own;
         removeExpressionItem.DataContext = own;
 
+        // The copy that stands for several elements has the keyframes of one, and a link leads to another property's.
+        loopItem!.IsVisible = supportsAnimation && supportsExpression && !followsInput
+            && model is { LinkedFrom: null, HasLink.Value: false, EditsSeveralElements: false, EngineProperties.Count: > 0 };
+        loopSeparator!.IsVisible = loopItem.IsVisible;
+
         bool isEngineProperty = own?.PropertyAdapter.GetEngineProperty() != null;
         linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
             && own is { EditsSeveralElements: false }
@@ -1135,6 +1172,29 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             viewModel.RemoveAnimation();
         }
+    }
+
+    // Keyframes come and go without a change of what the menu shows, so this waits until it opens.
+    private void RefreshLoopItem()
+    {
+        if (loopItem is not { IsVisible: true } || DataContext is not PropertyEditorViewModel model) return;
+
+        bool canLoop = LoopViewModel.CanLoop(model);
+        loopItem.IsEnabled = canLoop && model.CanEditProperty.Value;
+        ToolTip.SetTip(loopItem, canLoop ? null : Strings.Loop_NeedsKeyFrames);
+    }
+
+    private void Loop_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_loopFlyout is { IsOpen: true } || DataContext is not PropertyEditorViewModel { IsDisposed: false } model
+            || !LoopViewModel.CanLoop(model))
+        {
+            return;
+        }
+
+        var viewModel = new LoopViewModel(model);
+        _loopFlyout = new LoopFlyout(viewModel);
+        _loopFlyout.ShowAt(WindowAnchor);
     }
 
     private void EditInlineAnimation_Click(object? sender, RoutedEventArgs e)

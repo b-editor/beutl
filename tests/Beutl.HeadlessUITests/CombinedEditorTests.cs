@@ -728,6 +728,37 @@ public sealed class CombinedEditorTests
     }
 
     [AvaloniaTest]
+    public void A_loop_of_the_row_repeats_both_with_one_history_entry()
+    {
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(Animation(1, 2));
+        transform.Y.SetKeyFrameAnimation(Animation(1, 2));
+        using PropertyEditorTestHost.HistoryScope history = new(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(history.History));
+        HeadlessTestHelpers.Settle();
+        history.History.Commit();
+        int before = history.History.UndoCount;
+        using var loop = new LoopViewModel(combined);
+
+        loop.SetSide(LoopSide.Both);
+        loop.SetMode(LoopMode.Offset);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(loop.Loop.Value, Is.EqualTo(new KeyFrameLoop(LoopMode.Offset, LoopSide.Both)));
+            Assert.That(loop.Curve.Value!.Lines, Has.Length.EqualTo(2));
+            Assert.That(new[] { 0.5, 1.5, 3.5 }.Select(time => transform.Y.Evaluate(new EvaluationContext(MediaTime.FromSeconds(time)))),
+                Is.EqualTo(new[] { 0.5, 1.5, 3.5 }).Within(1e-4));
+            Assert.That(IsSeparated(combined), Is.False);
+            Assert.That(history.History.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        loop.SetMode(null);
+        Assert.That((transform.X.HasExpression, transform.Y.HasExpression), Is.EqualTo((false, false)));
+    }
+
+    [AvaloniaTest]
     public void A_width_and_a_height_take_a_size_and_nothing_else()
     {
         var shape = new RectShape();
