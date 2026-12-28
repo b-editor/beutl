@@ -1,6 +1,9 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using System.Net.Mime;
 using System.Net.Sockets;
+using System.Text;
+using Beutl.Language;
 
 namespace Beutl.Api;
 
@@ -56,22 +59,44 @@ internal static class LoopbackAuthorizationListener
                 context.Response.Close();
                 continue;
             }
-            using Stream input = ReadClosePageResponse();
-            context.Response.ContentType = MediaTypeNames.Text.Html;
-            context.Response.ContentLength64 = input.Length;
+            byte[] page = Encoding.UTF8.GetBytes(CreateResultPage(error));
+            context.Response.ContentType = $"{MediaTypeNames.Text.Html}; charset=utf-8";
+            context.Response.ContentLength64 = page.Length;
             context.Response.Headers["Cache-Control"] = "no-store";
-            await input.CopyToAsync(context.Response.OutputStream, ct).ConfigureAwait(false);
+            await context.Response.OutputStream.WriteAsync(page, ct).ConfigureAwait(false);
             context.Response.Close();
             if (error is not null) throw new InvalidOperationException("Device authorization was declined or failed.");
             return code!;
         }
     }
 
-    private static Stream ReadClosePageResponse()
+    private static string CreateResultPage(string? error)
     {
-        Stream? stream =
-            typeof(BeutlApiApplication).Assembly.GetManifestResourceStream("Beutl.Api.Resources.index.html");
+        (string result, string title, string message) = error switch
+        {
+            null => ("signed-in", MessageStrings.SignInPage_SignedIn, MessageStrings.SignInPage_Return),
+            // The user declined on the consent page.
+            "access_denied" => ("canceled", MessageStrings.SignInPage_Canceled, MessageStrings.SignInPage_Return),
+            _ => ("failed", MessageStrings.SignInPage_Failed, MessageStrings.SignInPage_Retry),
+        };
+        // The texts are in English where Beutl has no translation, whatever the language of the system is.
+        string language = LocalizeService.Instance.ResolveSupportedCulture(CultureInfo.CurrentUICulture)?.Name ?? "en";
+        string logo = Convert.ToBase64String(Encoding.UTF8.GetBytes(ReadResource("logo.svg")));
 
-        return stream ?? throw new Exception("Embedded resource not found.");
+        return ReadResource("index.html")
+            .Replace("{{Language}}", language)
+            .Replace("{{Result}}", result)
+            .Replace("{{Title}}", WebUtility.HtmlEncode(title))
+            .Replace("{{Message}}", WebUtility.HtmlEncode(message))
+            .Replace("{{Logo}}", $"data:image/svg+xml;base64,{logo}");
+    }
+
+    private static string ReadResource(string name)
+    {
+        using Stream stream =
+            typeof(BeutlApiApplication).Assembly.GetManifestResourceStream($"Beutl.Api.Resources.{name}")
+            ?? throw new Exception("Embedded resource not found.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 }

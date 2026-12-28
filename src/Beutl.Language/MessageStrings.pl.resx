@@ -263,6 +263,21 @@ Po zakończeniu możesz dalej edytować.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Logowanie stało się nieważne. Zaloguj się ponownie.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Zalogowano</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Anulowano logowanie</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Logowanie nie powiodło się</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Zamknij tę kartę i wróć do Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Wróć do Beutl i zaloguj się ponownie.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Nie wybrano pliku</value>
   </data>

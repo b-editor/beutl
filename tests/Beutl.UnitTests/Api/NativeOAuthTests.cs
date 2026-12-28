@@ -120,6 +120,32 @@ public class NativeOAuthTests
         Assert.That(await code, Is.EqualTo("valid"));
     }
 
+    [TestCase("code=valid", "signed-in", "サインインしました")]
+    [TestCase("error=access_denied", "canceled", "サインインをキャンセルしました")]
+    [TestCase("error=server_error", "failed", "サインインできませんでした")]
+    [SetUICulture("ja-JP")]
+    public async Task Loopback_ShowsTheResultInTheLanguageOfBeutlWithoutOtherFiles(string answer, string result, string title)
+    {
+        string uri = $"http://127.0.0.1:{LoopbackAuthorizationListener.GetRandomUnusedPort()}/__/auth/handler/";
+        using var listener = LoopbackAuthorizationListener.StartListener(uri);
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
+        Task<string> code = LoopbackAuthorizationListener.GetResponseFromListener(listener, "expected", "https://example.test/api/auth", timeout.Token);
+        using var client = new HttpClient();
+
+        string page = await client.GetStringAsync($"{uri}?state=expected&iss=https%3A%2F%2Fexample.test%2Fapi%2Fauth&{answer}", timeout.Token);
+
+        if (result == "signed-in")
+            Assert.That(await code, Is.EqualTo("valid"));
+        else
+            Assert.ThrowsAsync<InvalidOperationException>(() => code);
+        Assert.That(page, Does.Contain("<html lang=\"ja-JP\">"));
+        Assert.That(page, Does.Contain($"<body class=\"{result}\">"));
+        Assert.That(page, Does.Contain($"<h1>{title}</h1>"));
+        Assert.That(page, Does.Not.Contain("{{"));
+        Assert.That(page, Does.Not.Contain("://"));
+        Assert.That(page, Does.Not.Match("(?:src|href)=\"(?!data:)"));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task AuthenticatedRequests_KeepTheirCapturedTokenAndKeyWhenTheSessionIsUpdated(bool replaceKey)

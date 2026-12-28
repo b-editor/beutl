@@ -263,6 +263,21 @@ Bu bittiğinde düzenlemeye devam edebilirsiniz.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Oturum açma geçersiz hâle geldi. Lütfen yeniden oturum açın.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Oturum açıldı</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Oturum açma iptal edildi</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Oturum açılamadı</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Bu sekmeyi kapatıp Beutl'a dönün.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Beutl'a dönüp yeniden oturum açın.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Dosya seçilmedi</value>
   </data>
