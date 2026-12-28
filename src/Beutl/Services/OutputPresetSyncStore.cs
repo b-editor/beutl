@@ -44,7 +44,7 @@ internal sealed class OutputPresetSyncStore
 
     // The app's presets. OutputPresetService.Instance attaches itself when something loads it.
     public static OutputPresetSyncStore App { get; } = new(
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), OutputPresetService.FileName));
+        HomeLayout.GetPath(HomeLayout.OutputPresets));
 
     // Raised with the synced presets that an edit of the user's changed. Replace does not raise it.
     public event Action<IReadOnlyList<OutputPresetSyncChange>>? Edited;

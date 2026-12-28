@@ -36,7 +36,7 @@ public sealed partial class NodeComponent : RuntimeComponent
 
     internal NodeComponent(string homeDirectory, string workerDirectory)
     {
-        _root = Path.Combine(homeDirectory, "node");
+        _root = HomeLayout.GetPath(homeDirectory, HomeLayout.Node);
         _workerDirectory = workerDirectory;
     }
 

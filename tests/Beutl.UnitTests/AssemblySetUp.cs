@@ -25,7 +25,7 @@ public sealed class AssemblySetUp
 
         Assert.That(
             GlobalConfiguration.DefaultFilePath,
-            Is.EqualTo(Path.Combine(home, "settings.json")));
+            Is.EqualTo(Path.Combine(home, "config", "settings.json")));
     }
 
     [OneTimeTearDown]

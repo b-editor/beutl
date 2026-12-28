@@ -15,8 +15,10 @@ internal static partial class AgentAttachmentSweep
     {
         try
         {
-            Directory.CreateDirectory(home);
-            string path = Path.Combine(home, ".agent-attachments.lock");
+            // Beside the threads: only processes that use the same threads have to wait for each other.
+            string directory = Path.GetDirectoryName(HomeLayout.GetPath(home, HomeLayout.AgentThreads))!;
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, ".agent-attachments.lock");
             while (true)
             {
                 try

@@ -49,7 +49,7 @@ internal sealed class BrowserProfile
     internal const int MaxEntries = 200;
 
     private static readonly Lazy<BrowserProfile> s_default = new(() =>
-        new BrowserProfile(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "profile.json")));
+        new BrowserProfile(Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "profile.json")));
     internal static BrowserProfile Default => s_default.Value;
     private readonly string _fileName;
     private bool _corrupt;

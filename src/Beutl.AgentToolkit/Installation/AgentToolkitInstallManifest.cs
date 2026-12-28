@@ -100,7 +100,7 @@ public static class AgentToolkitInstallManifestStore
 
     public static string GetDefaultPath()
     {
-        return Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "agent-toolkit-install.json");
+        return HomeLayout.GetPath(HomeLayout.AgentToolkitInstall);
     }
 
     public static AgentToolkitInstallManifest? Load(string path)

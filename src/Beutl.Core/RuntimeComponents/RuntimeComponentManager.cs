@@ -31,7 +31,7 @@ public sealed class RuntimeComponentManager : IDisposable
     {
         _homeDirectory = homeDirectory;
         _createHandler = createHandler;
-        Records = new RuntimeComponentRecords(Path.Combine(homeDirectory, "runtime-components.json"));
+        Records = new RuntimeComponentRecords(HomeLayout.GetPath(homeDirectory, HomeLayout.RuntimeComponents));
     }
 
     /// <summary>One installer for each component that is registered.</summary>

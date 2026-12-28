@@ -220,7 +220,8 @@ public sealed class RuntimeComponentManagerTests
 
         await manager.CleanUpAsync(_timeout.Token);
 
-        Assert.That(Directory.GetDirectories(_home), Is.EquivalentTo(new[] { running, other }));
+        Assert.That(Directory.Exists(removed), Is.False);
+        Assert.That((Directory.Exists(running), Directory.Exists(other)), Is.EqualTo((true, true)));
     }
 
     [Test]

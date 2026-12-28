@@ -724,7 +724,7 @@ internal sealed class AppRemoteProjectSources
     }
 
     private static string ExportDirectoryPath
-        => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
+        => Path.Combine(HomeLayout.GetPath(HomeLayout.RemoteControl), "exports");
 
     private sealed class ExportEntry(
         string exportId,

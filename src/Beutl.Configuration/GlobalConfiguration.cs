@@ -31,7 +31,7 @@ public sealed class GlobalConfiguration
     {
         get
         {
-            return Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "settings.json");
+            return HomeLayout.GetPath(HomeLayout.Settings);
         }
     }
 

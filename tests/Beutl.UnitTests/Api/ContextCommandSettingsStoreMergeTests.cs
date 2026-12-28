@@ -239,7 +239,7 @@ public sealed class ContextCommandSettingsStoreMergeTests
     [Test]
     public void A_store_that_was_given_its_JSON_writes_all_it_holds_over_the_file()
     {
-        string path = Path.Combine(Helper.AppRoot, "keymap.json");
+        string path = HomeLayout.GetPath(Helper.AppRoot, HomeLayout.Keymap);
         byte[]? original = File.Exists(path) ? File.ReadAllBytes(path) : null;
         try
         {
