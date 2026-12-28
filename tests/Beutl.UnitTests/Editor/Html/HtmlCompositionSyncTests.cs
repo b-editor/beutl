@@ -573,6 +573,32 @@ public sealed class HtmlCompositionSyncTests
                 .Select(e => $"{e.Name.Value}: {ElementState(e)}"));
     }
 
+    [Test]
+    public void A_deferred_source_is_read_after_a_gain_edit_that_writes_nothing()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp3"), []);
+        string replacement = Path.Combine(_folder, "b.mp3");
+        File.WriteAllBytes(replacement, []);
+        File.WriteAllText(_file, PendingComposition("sound"));
+        HtmlCompositionSync sync = Place();
+        Element target = At("media");
+        SourceSound sound = target.Objects.OfType<SourceSound>().Single();
+        var gain = sound.Gain.Value;
+        sound.Gain.Value = 30;
+        sound.Gain.Value = gain;
+        target.IsLocked.Value = true;
+        string edited = Text.Replace("a.mp3", "b.mp3", StringComparison.Ordinal);
+        File.WriteAllText(_file, edited);
+        sync.Reconcile(_file);
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(edited));
+        Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        target.IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(target.Objects.OfType<SourceSound>().Single().Source.Value?.Uri.LocalPath, Is.EqualTo(replacement));
+        Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+    }
+
     private static string PendingComposition(string media)
     {
         string tag = media == "sound" ? "audio" : "video";

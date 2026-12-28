@@ -136,7 +136,8 @@ internal sealed partial class HtmlCompositionSync
             return HtmlCompositionChanges.None(path);
         }
 
-        if (!force && !placement.HasSkippedEdits && !placement.ReadAnyway && string.Equals(placement.LastText, text, StringComparison.Ordinal))
+        if (!force && !placement.HasSkippedEdits && placement.Deferred.Count == 0 && !placement.ReadAnyway
+            && string.Equals(placement.LastText, text, StringComparison.Ordinal))
         {
             return LayOutPrepared(placement, text, historyName);
         }
