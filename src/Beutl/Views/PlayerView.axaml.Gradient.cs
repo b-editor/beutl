@@ -216,7 +216,7 @@ public partial class PlayerView
             {
                 GradientHandle.From => start.From,
                 GradientHandle.To => Overlay.GetEnd(start),
-                GradientHandle.Stop => Overlay.PointOnLine(start, start.Stops[stop].Offset),
+                GradientHandle.Stop => Overlay.GetGrip(start, start.Stops[stop].Offset),
                 _ => _press,
             };
             _pointer = e.Pointer;

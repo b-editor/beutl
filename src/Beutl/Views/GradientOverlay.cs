@@ -92,9 +92,14 @@ internal sealed partial class GradientOverlay : Control
         }
 
         // Clear of the hand, where the first and the last color meet.
-        double shown = Math.Clamp(offset, 0.045, 0.955);
-        return content.From + (ConicDirection(content, shown) * (MeasureConicRadius(content) + (ConicStopDistance / Zoom)));
+        return GetGrip(content, Math.Clamp(offset, 0.045, 0.955));
     }
+
+    // Where a drag of the color starts: on the circle that its swatch is on, so that the swatch stays under the pointer.
+    internal Point GetGrip(Content content, double offset)
+        => content.Shape == GradientShape.Conic
+            ? content.From + (ConicDirection(content, offset) * (MeasureConicRadius(content) + (ConicStopDistance / Zoom)))
+            : PointOnLine(content, offset);
 
     // Where the color has its place: the point of the line, or of the circle, that the swatch is beside.
     internal Point PointOnLine(Content content, double offset)

@@ -461,6 +461,11 @@ public sealed class PreviewGradientTests
         await DragAsync(host, hand, new Point(760, 362));
         Assert.That(gradient.Angle.Value, Is.EqualTo(90), "nearly level it is level");
 
+        // The colors are on a circle around the hand, and go around it with the pointer. The one in the middle is to the left now.
+        double reach = 640 - (overlay.GetStop(overlay.Shown!, 0.5).X / scale);
+        await DragAsync(host, new Point(640 - reach, 360), new Point(640, 360 - reach));
+        Assert.That(Offsets(gradient), Is.EqualTo(new[] { 0, 0.75, 1 }).Within(0.01));
+
         await DragAsync(host, new Point(640, 360), new Point(700, 300));
         Assert.That(gradient.Center.Value.Point.X, Is.EqualTo(0.6).Within(0.003));
         Assert.That(gradient.Angle.Value, Is.EqualTo(90));
