@@ -3,10 +3,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
@@ -218,6 +220,30 @@ public sealed class PreviewSelectionBarTests
         });
     }
 
+    // The scale of the picture can follow that of another object, or an expression.
+    [AvaloniaTest]
+    public async Task Mirroring_changes_what_the_scale_follows_unless_it_is_locked_or_an_expression()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        ScaleTransform own = ScaleOf(host.Elements[0]), followed = ScaleOf(host.Elements[1]);
+        own.ScaleX.Expression = new ReferenceExpression<float>(followed.Id.Value, nameof(ScaleTransform.ScaleX));
+        await host.RenderAsync();
+        await host.PressAsync(s_background);
+        await host.PressBarAsync(PreviewAction.FlipHorizontally);
+        Assert.That((own.ScaleX.Value, followed.ScaleX.Value), Is.EqualTo((100f, -100f)));
+
+        host.Elements[1].IsLocked.Value = true;
+        await host.PressBarAsync(PreviewAction.FlipHorizontally);
+        Assert.That((own.ScaleX.Value, followed.ScaleX.Value), Is.EqualTo((100f, -100f)), "locked");
+
+        own.ScaleX.Expression = Expression.Create<float>("50 + 30");
+        await host.PressBarAsync(PreviewAction.FlipHorizontally);
+        Assert.That((own.ScaleX.Value, followed.ScaleX.Value), Is.EqualTo((100f, -100f)), "an expression");
+
+        static ScaleTransform ScaleOf(Element element)
+            => CanonicalTransformLayout.Ensure((Drawable)element.Objects.Single(), CompositionContext.Default).Scale;
+    }
+
     [AvaloniaTest]
     public async Task The_keys_that_the_bar_names_work_in_the_preview()
     {
@@ -313,6 +339,21 @@ public sealed class PreviewSelectionBarTests
             Assert.That(((SourceImage)host.Elements[0].Objects.Single()).FrameFit.Value, Is.EqualTo(FrameFit.None));
             Assert.That(host.Player.Selection.Value!.FitText.Value, Is.EqualTo(items[2].Text), "the button says what is chosen");
         });
+
+        // The menu of the preview has it too, for when the bar is off.
+        await host.PressAsync(s_background, button: MouseButton.Right);
+        Assert.That(host.MenuActions, Is.EqualTo(new[]
+        {
+            PreviewAction.Fit, PreviewAction.Replace, PreviewAction.FlipHorizontally, PreviewAction.Duplicate, PreviewAction.Delete,
+        }));
+        FAMenuFlyoutSubItem fits = host.Menu.Items.OfType<FAMenuFlyoutSubItem>().Single();
+        items = [.. fits.Items.OfType<FARadioMenuFlyoutItem>()];
+        Assert.That(items.Select(item => item.IsChecked), Is.EqualTo(new[] { false, false, true }));
+        items[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        await host.CaptureAsync("menu-picture");
+        host.Menu.Hide();
+        await host.RenderAsync();
+        Assert.That(((SourceImage)host.Elements[0].Objects.Single()).FrameFit.Value, Is.EqualTo(FrameFit.Fill));
 
         HeadlessTestHelpers.Click(host.Bar.fitButton, ticks: 3);
         await host.CaptureAsync("bar-fit-menu");

@@ -25,6 +25,8 @@ public partial class TransformHandlesOverlayTests
     [TestCase(Content.ShadowedEllipse, 2, 60.0, 0.0)]
     [TestCase(Content.TurnedBlurredRect, 0, -30.0, -20.0)]
     [TestCase(Content.ScaledAfterTranslate, 1, 0.0, -40.0)]
+    [TestCase(Content.Skewed, 2, 120.0, 0.0)]
+    [TestCase(Content.Skewed, 3, -60.0, 40.0)]
     public async Task Dragging_a_corner_keeps_the_aspect_ratio(Content content, int grabbed, double dx, double dy)
     {
         TestGpu.RequireAnyDevice();

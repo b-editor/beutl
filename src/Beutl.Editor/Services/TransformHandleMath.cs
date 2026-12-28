@@ -97,12 +97,13 @@ internal static class TransformHandleMath
     /// </summary>
     /// <param name="ratioX">The pointer's distance from the opposite corner, by the width of the box.</param>
     /// <param name="ratioY">The same by its height.</param>
-    /// <param name="width">The width of the box as it is drawn, in any unit that <paramref name="height"/> has too.</param>
-    /// <param name="height">The height of the box as it is drawn.</param>
-    public static double ProjectOnDiagonal(double ratioX, double ratioY, double width, double height)
+    /// <param name="sideX">The width of the box as it is drawn, from the opposite corner towards the dragged one.</param>
+    /// <param name="sideY">The same of its height. In a skewed box the two do not meet at a right angle.</param>
+    public static double ProjectOnDiagonal(double ratioX, double ratioY, Vector sideX, Vector sideY)
     {
-        double w = width * width;
-        double h = height * height;
+        double between = Vector.Dot(sideX, sideY);
+        double w = Vector.Dot(sideX, sideX) + between;
+        double h = Vector.Dot(sideY, sideY) + between;
         return ((ratioX * w) + (ratioY * h)) / (w + h);
     }
 }

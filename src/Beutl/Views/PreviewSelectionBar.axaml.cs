@@ -66,6 +66,7 @@ internal sealed partial class PreviewSelectionBar : UserControl
         PreviewAction.EditText => Fluent(Icon.TextEditStyle),
         PreviewAction.Fill => Fluent(Icon.Color),
         PreviewAction.EditPath => Fluent(Icon.BezierCurveSquare),
+        PreviewAction.Fit => Fluent(Icon.PageFit),
         PreviewAction.Replace => Fluent(Icon.ArrowSwap),
         PreviewAction.FlipHorizontally => Fluent(Icon.FlipHorizontal),
         PreviewAction.Center => new FAPathIconSource { Data = CenterIcon },

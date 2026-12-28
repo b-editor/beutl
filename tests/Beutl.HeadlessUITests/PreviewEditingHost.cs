@@ -73,7 +73,7 @@ internal sealed class PreviewEditingHost : IDisposable
     public FAMenuFlyout Menu => (FAMenuFlyout)View.framePanel.ContextFlyout!;
 
     public IEnumerable<PreviewAction> MenuActions
-        => Menu.Items.OfType<FAMenuFlyoutItem>().Where(item => item is { IsVisible: true, Tag: PreviewAction }).Select(item => (PreviewAction)item.Tag!);
+        => Menu.Items.OfType<Control>().Where(item => item is { IsVisible: true, Tag: PreviewAction }).Select(item => (PreviewAction)item.Tag!);
 
     public static async Task<PreviewEditingHost> OpenAsync(params Func<EngineObject>[] objects)
     {

@@ -272,6 +272,12 @@ public partial class PlayerView
     internal static FAMenuFlyout CreateFitMenu(FrameFitEditorViewModel fit)
     {
         var menu = new FAMenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (FARadioMenuFlyoutItem item in CreateFitItems(fit)) menu.Items.Add(item);
+        return menu;
+    }
+
+    private static IEnumerable<FARadioMenuFlyoutItem> CreateFitItems(FrameFitEditorViewModel fit)
+    {
         foreach (FrameFit choice in (FrameFit[])[FrameFit.Fit, FrameFit.Fill, FrameFit.None])
         {
             var field = typeof(FrameFit).GetField(choice.ToString())!;
@@ -282,10 +288,8 @@ public partial class PlayerView
             };
             ToolTip.SetTip(item, TypeDisplayHelpers.GetLocalizedDescription(field));
             item.Click += (_, _) => fit.ConfirmEdit(fit.Value.Value, choice);
-            menu.Items.Add(item);
+            yield return item;
         }
-
-        return menu;
     }
 
     // The element keeps its length and its place, which are what one has edited around.

@@ -1,4 +1,5 @@
-﻿using System.Reactive.Disposables;
+﻿using System.Reactive;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -10,6 +11,7 @@ using Avalonia.Media.Immutable;
 using Beutl.Language;
 using Beutl.Reactive;
 using FluentAvalonia.UI.Media;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -301,7 +303,13 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             .Switch()
             .Subscribe(offset => StopPosition.Value = (float)(offset * 100))
             .DisposeWith(_disposables);
-        selected.Subscribe(_ => SelectedStopChanged?.Invoke(this, EventArgs.Empty)).DisposeWith(_disposables);
+        // It has another place among the others after it was moved past one.
+        selected.Select(_ => Unit.Default)
+            .Merge(slider.GetObservable(GradientStopsSlider.StopsProperty)
+                .Select(stops => stops?.CollectionChangedAsObservable().Select(_ => Unit.Default) ?? Observable.Empty<Unit>())
+                .Switch())
+            .Subscribe(_ => SelectedStopChanged?.Invoke(this, EventArgs.Empty))
+            .DisposeWith(_disposables);
 
         Observable.FromEventPattern<(int OldIndex, int NewIndex, GradientStop Object)>(slider, nameof(slider.Changed))
             .Subscribe(t => GradientStopChanged?.Invoke(this, t.EventArgs))

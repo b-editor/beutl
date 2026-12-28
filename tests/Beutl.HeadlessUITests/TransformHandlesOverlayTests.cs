@@ -54,6 +54,8 @@ public partial class TransformHandlesOverlayTests
         ScaledAfterTranslate,
         // A box a couple of pixels tall, whose corner handles overlap.
         Thin,
+        // A box whose sides do not meet at a right angle.
+        Skewed,
         // Turned and drawn at twice its size, in the handles' own [Translate, Rotation, Scale] layout.
         ScaledAndTurned,
         // A transform effect applied to its target has no bounds of its own, so its boundary is the whole frame.
@@ -557,6 +559,13 @@ public partial class TransformHandlesOverlayTests
                 canonical.Children.Add(new RotationTransform(30));
                 canonical.Children.Add(new ScaleTransform(200, 200));
                 return big;
+
+            case Content.Skewed:
+                var skewed = new RectShape();
+                skewed.Width.Value = 100;
+                skewed.Height.Value = 100;
+                ((TransformGroup)skewed.Transform.Value!).Children.Add(new SkewTransform(35, 0));
+                return skewed;
 
             case Content.Thin:
                 var thin = new RectShape();

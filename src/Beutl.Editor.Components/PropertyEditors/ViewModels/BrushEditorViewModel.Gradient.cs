@@ -164,15 +164,15 @@ public sealed partial class BrushEditorViewModel
     private void PreviewPoint(IExpressionProperty<RelativePoint> property, Rect box, Point point)
         => Preview(property, GradientLine.ToRelative(point - box.Position, ReadLinked(property).Unit, box.Size));
 
-    // An expression gives a value that cannot be edited here.
+    // What cannot be edited here, such as the value of an expression, still shows where the gradient is drawn.
     private T? ReadLinked<T>(IExpressionProperty<T> property)
-        => PropertyLinks.FindEdited(property) is IProperty<T> edited
+        => PropertyLinks.FindEditable(property) is { } edited
             ? ReadAtPlayhead(edited)
             : property.Evaluate(new CompositionContext(CurrentTimeValue));
 
     private void Preview<T>(IProperty<T> property, T value)
     {
-        if (PropertyLinks.FindEdited(property) is not IProperty<T> edited) return;
+        if (PropertyLinks.FindEditable(property) is not { } edited) return;
 
         BeginPreview();
         WriteAtPlayhead(edited, value, AddedKeyFrames);

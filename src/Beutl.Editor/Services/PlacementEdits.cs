@@ -12,7 +12,7 @@ internal static class PlacementEdits
     // Turns the object over from left to right, all the way when its scale moves.
     public static void FlipHorizontally(Drawable drawable, CompositionContext context)
     {
-        if (PropertyLinks.FindEdited(CanonicalTransformLayout.Ensure(drawable, context).Scale.ScaleX) is IProperty<float> scale)
+        if (PropertyLinks.FindEditable(CanonicalTransformLayout.Ensure(drawable, context).Scale.ScaleX) is { } scale)
             Change(scale, value => -value);
     }
 
