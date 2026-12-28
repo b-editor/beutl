@@ -302,7 +302,8 @@ internal sealed class OtherComputerViewModel
         if (await _computers.RenameAsync(_computer, name).ConfigureAwait(true))
         {
             Name.Value = name;
-            CancelRename();
+            // What was typed in the meantime stays.
+            if ((EditingName.Value ?? "").Trim() == name) CancelRename();
         }
         else Problem.Value = SettingsStrings.OtherComputers_RenameFailed;
     }

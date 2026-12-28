@@ -125,7 +125,8 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                 Trust = Trust,
                 Info = _options.Info,
                 Capabilities = _options.Capabilities,
-                ComputerCapabilities = [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability],
+                PeerCapabilities = key => _store.IsLinked(key)
+                    ? [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability] : [],
                 SessionInitialized = InitializeSession,
                 LinkCapabilities = [RemoteComputerMethods.LinkCapability],
                 LinkRequestHandler = HandleComputerRequestAsync,
@@ -406,11 +407,15 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
         RemoteHost? host;
         RemoteIdentity? identity;
+        Task[] telling;
         lock (_gate)
         {
             host = _host;
             identity = _identity;
+            telling = [.. _telling.Values];
         }
+        // They end with the relay, and may be saving what they learned.
+        await Task.WhenAll(telling).ConfigureAwait(false);
         if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
         identity?.Dispose();
     }

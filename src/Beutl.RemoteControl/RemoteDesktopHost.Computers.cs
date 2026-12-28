@@ -55,7 +55,7 @@ public sealed partial class RemoteDesktopHost
     // Asks the user of another computer for the link and waits for the answer, and then for this user to confirm the
     // code (RemoteLinkStep.Confirm), for as long as it takes. name and platform are what that computer is kept as here,
     // and self is what it shows about this one. waiting gets the code once the other computer has the question.
-    // Cancelling takes the question back; a computer that has allowed it already is told that there is no link.
+    // Cancelling takes the question back. Whenever no link is made, a computer that may count on one is told so.
     public async Task<RemoteLinkResult> LinkAsync(RemotePublicKey computer, string name, string platform,
         RemoteComputerLinkParams self, Action<string>? waiting = null, CancellationToken cancellationToken = default)
     {
@@ -90,9 +90,6 @@ public sealed partial class RemoteDesktopHost
     // first, as when its user took the link back: it does not show the code any more.
     private async Task<bool> ConfirmAsync(RemoteSession session, RemoteLinkRequest request, CancellationToken cancellationToken)
     {
-        // The other computer counts on the link by now. Unless it is made here, that one is told, even if Beutl is closed
-        // before this user has answered.
-        _store.RememberUnlinked(request.Key.Value);
         var confirm = new PendingLink(request);
         lock (_gate)
         {
@@ -116,6 +113,7 @@ public sealed partial class RemoteDesktopHost
     {
         Task<JsonElement>? answer = null;
         int failures = 0;
+        bool isSaving = false;
         try
         {
             while (true)
@@ -138,6 +136,11 @@ public sealed partial class RemoteDesktopHost
                     // The other computer lost the question, as after a restart, and gets it again.
                     if (answer is not null) await ((Task)answer).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                     waiting?.Invoke(session.VerificationCode);
+                    // Its user can allow the link from now on. Unless it is made here, that computer is told that there is
+                    // none, even if Beutl is closed before the answer comes or before this user has confirmed the code.
+                    isSaving = true;
+                    _store.RememberUnlinked(computer.Value);
+                    isSaving = false;
                     answer = session.RequestAsync(RemoteComputerMethods.Link, RemoteJson.ToElement(self), cancellationToken);
                 }
                 if (await IsAnsweredAsync(session, answer!).ConfigureAwait(false))
@@ -158,7 +161,7 @@ public sealed partial class RemoteDesktopHost
         {
             return ex.Code == RemoteErrorCodes.LinkDenied ? RemoteLinkResult.Denied : RemoteLinkResult.Unsupported;
         }
-        catch (Exception ex) when (ex is RemoteProtocolException or RemoteSessionClosedException or IOException)
+        catch (Exception ex) when (!isSaving && ex is RemoteProtocolException or RemoteSessionClosedException or IOException)
         {
             _options.OnError?.Invoke(ex);
             return RemoteLinkResult.Unreachable;

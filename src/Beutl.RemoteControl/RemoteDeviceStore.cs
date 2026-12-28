@@ -176,7 +176,7 @@ public sealed class RemoteDeviceStore
         return true;
     }
 
-    // The computer counts on a link that has not been made here. Link takes this back.
+    // The computer may count on a link that has not been made here. Link takes this back.
     public void RememberUnlinked(string key)
     {
         lock (_gate)

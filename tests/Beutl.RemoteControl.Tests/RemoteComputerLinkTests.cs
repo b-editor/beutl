@@ -121,10 +121,14 @@ public sealed class RemoteComputerLinkTests
     }
 
     // Any device of the account that connects as a computer, with the frames in the test's hands.
-    private async Task<(RemoteRelayClient Relay, RemoteClient Client)> ConnectStrangerAsync(RemoteIdentity identity,
+    private Task<(RemoteRelayClient Relay, RemoteClient Client)> ConnectStrangerAsync(RemoteIdentity identity,
         Computer computer, params string[] capabilities)
+        => ConnectDeviceAsync(RemoteRelayPeer.HostRole, identity, computer, capabilities);
+
+    private async Task<(RemoteRelayClient Relay, RemoteClient Client)> ConnectDeviceAsync(string role, RemoteIdentity identity,
+        Computer computer, string[] capabilities)
     {
-        var relay = new RemoteRelayClient(await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Stranger", "Test OS"));
+        var relay = new RemoteRelayClient(await _relay.ConnectAsync(role, identity.PublicKey, "Stranger", "Test OS"));
         _ = relay.Start();
         await WaitUntilAsync(() => relay.Peers.Any(peer => peer.Key == computer.Key.Value));
         return (relay, new RemoteClient(identity, computer.Key, new RemoteClientOptions
@@ -190,12 +194,47 @@ public sealed class RemoteComputerLinkTests
         Task<RemoteLinkResult> again = laptop.AskAsync(studio);
         RemoteLinkRequest question = await studio.NextRequestAsync();
         Assert.That(laptop.Store.Computers.Concat(studio.Store.Computers), Is.Empty);
-        Assert.That(laptop.Store.UnlinkedComputers, Is.Empty);
 
         studio.Host.AllowLink(question);
         laptop.Host.AllowLink(await laptop.NextRequestAsync(RemoteLinkStep.Confirm));
         Assert.That(await again.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
         Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
+        Assert.That(laptop.Store.UnlinkedComputers, Is.Empty);
+    }
+
+    [Test]
+    public async Task AnAnswerForAComputerThatIsGoneMakesNoLink()
+    {
+        bool crashed = false;
+        Computer laptop = await StartAsync("MacBook Air", isCutOff: () => crashed);
+        Computer studio = await StartAsync("Studio PC");
+        await SeeEachOtherAsync(laptop, studio);
+        using var cancellation = new CancellationTokenSource();
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio, cancellation.Token);
+        RemoteLinkRequest question = await studio.NextRequestAsync();
+
+        crashed = true;
+        await _relay.DropAllAsync();
+        Assert.That(studio.Host.AllowLink(question), Is.True);
+        Computer restarted = await StartAsync("MacBook Air");
+
+        await WaitUntilAsync(() => studio.Store.Computers.Count == 0 && restarted.Store.UnlinkedComputers.Count == 0);
+        Assert.That(restarted.Store.Computers, Is.Empty);
+        await cancellation.CancelAsync();
+        Assert.That(async () => await link.WaitAsync(s_timeout), Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    [Test]
+    public async Task NobodyIsAskedWhenItCannotBeRemembered()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        // A folder where state.json belongs makes saving fail.
+        Directory.CreateDirectory(Path.Combine(_directory, "MacBook Air", "state.json"));
+
+        Assert.That(async () => await laptop.AskAsync(studio).WaitAsync(s_timeout),
+            Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+
+        Assert.That(studio.Host.LinkRequests, Is.Empty);
     }
 
     [Test]
@@ -303,6 +342,22 @@ public sealed class RemoteComputerLinkTests
             Assert.That(studio.Sessions, Has.Count.EqualTo(1));
             Assert.That((await session.RequestAsync("echo", JsonSerializer.SerializeToElement(5)).WaitAsync(s_timeout)).GetInt32(),
                 Is.EqualTo(5), "the application answers its own methods");
+        }
+    }
+
+    [Test]
+    public async Task AnApprovedPhoneIsNotOfferedWhatComputersUse()
+    {
+        Computer studio = await StartAsync("Studio PC", allowPhones: true);
+        using var phone = RemoteIdentity.Create();
+        studio.Store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "iPhone", "iOS", DateTimeOffset.UtcNow));
+        var (relay, client) = await ConnectDeviceAsync("client", phone, studio,
+            ["echo", RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability]);
+        await using (relay)
+        await using (client)
+        {
+            RemoteSession session = (await client.ConnectAsync(relay.Open(studio.Key.Fingerprint)).WaitAsync(s_timeout)).Session;
+            Assert.That(session.Capabilities, Is.EqualTo(new[] { "echo" }));
         }
     }
 

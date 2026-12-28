@@ -363,6 +363,32 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
+    public async Task A_name_that_is_typed_while_the_one_before_is_saved_stays()
+    {
+        Stage stage = await OpenAsync();
+        AddOfflineComputer("Living room PC", linkedTo: stage);
+        await stage.Section.RetryAsync();
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanRename.Value: true }]);
+        OtherComputerViewModel row = stage.Section.Computers.Single();
+        var gate = new TaskCompletionSource();
+        _list.ChangeGate = gate.Task;
+
+        row.BeginRename();
+        row.EditingName.Value = "Living room";
+        Task saving = row.CommitRenameAsync();
+        row.EditingName.Value = "Living room, left";
+        gate.SetResult();
+        await saving.WaitAsync(TestLimits.Hang);
+
+        Assert.That(row.Name.Value, Is.EqualTo("Living room"));
+        Assert.That(row.IsRenaming.Value, Is.True);
+        Assert.That(row.EditingName.Value, Is.EqualTo("Living room, left"));
+        await row.CommitRenameAsync();
+        Assert.That(row.IsRenaming.Value, Is.False);
+        Assert.That(_list.Names, Does.Contain("Living room, left"));
+    }
+
+    [AvaloniaTest]
     public async Task This_computer_gets_a_name_when_its_box_is_left()
     {
         Stage stage = await OpenAsync();
@@ -579,6 +605,25 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
+    public async Task A_computer_that_asked_in_one_account_is_not_allowed_in_the_next()
+    {
+        Stage stage = await OpenAsync();
+        RemoteDesktopHost laptop = await StartComputerAsync(stage, "MacBook", "MacBook Pro");
+        Task<RemoteLinkResult> link = laptop.LinkAsync(stage.Service.Host.PublicKey!, "", "", new RemoteComputerLinkParams("MacBook Pro", ""));
+        await stage.SettleAsync(() => stage.Notifications.All.Count == 1);
+        Notification question = stage.Notifications.Single();
+
+        AccountTestSupport.SetAuthenticatedUser(stage.Api, "someone-else");
+        // Before the relay of the account before has closed.
+        question.Actions![0].Callback();
+
+        Assert.That(question.CancellationToken.IsCancellationRequested, Is.True);
+        await stage.Service.UpdateCompletion.WaitAsync(TestLimits.Hang);
+        Assert.That(stage.Service.Store.Computers, Is.Empty);
+        Assert.That(await link.WaitAsync(TestLimits.Hang), Is.Not.EqualTo(RemoteLinkResult.Linked));
+    }
+
+    [AvaloniaTest]
     public async Task The_page_has_the_section_below_the_phones()
     {
         Stage stage = await OpenAsync();
@@ -777,6 +822,9 @@ public sealed class OtherComputersSectionTests
 
         public Task AnswerGate { get; set; } = Task.CompletedTask;
 
+        // What a new name or a removal waits for.
+        public Task ChangeGate { get; set; } = Task.CompletedTask;
+
         // How many answers wait for AnswerGate.
         public int Waiting { get { lock (_gate) return _waiting; } }
 
@@ -817,7 +865,7 @@ public sealed class OtherComputersSectionTests
             string requested = request.RequestUri!.AbsolutePath;
             Assert.That(requested, Does.StartWith(path));
             string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            if (request.Method == HttpMethod.Get) await Gate.WaitAsync(cancellationToken);
+            await (request.Method == HttpMethod.Get ? Gate : ChangeGate).WaitAsync(cancellationToken);
             if (Fails) return AccountTestSupport.JsonResponse(HttpStatusCode.ServiceUnavailable, "{}");
             if (request.Method == HttpMethod.Get)
             {

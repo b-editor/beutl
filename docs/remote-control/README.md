@@ -139,10 +139,10 @@ tell that from a real answer. The last step is there for that reason: B then sho
 the computers come from the same source, so they are shown as one short line, and apart from the code.
 
 Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
-the other computer, or does so as soon as that one is online. The same goes for A when its user gives up in the last
-step, since B counts on the link by then. The task is done once an encrypted session with the other computer does not
-offer `computers` any more. A `reject` is not encrypted and says nothing about that, and a session can end for other
-reasons, so after either the other computer is told again later.
+the other computer, or does so as soon as that one is online. The same goes for A whenever it has asked B and no link
+came of it, since B may count on one: A remembers this before it asks. The task is done once an encrypted session with
+the other computer does not offer `computers` any more. A `reject` is not encrypted and says nothing about that, and a
+session can end for other reasons, so after either the other computer is told again later.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.

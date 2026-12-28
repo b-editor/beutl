@@ -26,9 +26,9 @@ public sealed class RemoteHostOptions
     // later request. The session's version and capabilities are already set.
     public Action<RemoteSession>? SessionInitialized { get; init; }
 
-    // What computers use between each other, beside Capabilities. Kept apart, because the application still adds to its
-    // own list while the host starts.
-    internal IReadOnlyList<string> ComputerCapabilities { get; init; } = [];
+    // What this client gets beside Capabilities, as linked computers do. Kept apart, because the application still adds to
+    // its own list while the host starts.
+    internal Func<RemotePublicKey, IReadOnlyList<string>> PeerCapabilities { get; init; } = _ => [];
 
     // What a client that is LinkOnly gets in place of Capabilities, and what answers its requests. SessionInitialized
     // never sees its sessions, so an application that sets its handlers there cannot open them to it by mistake.
@@ -257,7 +257,7 @@ public sealed class RemoteHost : IAsyncDisposable
                 RemoteJson.ToElement(new RemoteVersionRange(_options.MinProtocolVersion, _options.ProtocolVersion)));
         }
         IEnumerable<string> supported = session.IsLinkOnly
-            ? _options.LinkCapabilities : _options.Capabilities.Concat(_options.ComputerCapabilities);
+            ? _options.LinkCapabilities : _options.Capabilities.Concat(_options.PeerCapabilities(session.Peer));
         string[] capabilities = supported.Where(request.Capabilities.Contains).ToArray();
         var result = new RemoteInitializeResult(version, capabilities, _options.Info);
         session.Initialized(result, request.Client);
