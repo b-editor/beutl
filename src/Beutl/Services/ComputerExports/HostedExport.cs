@@ -404,13 +404,21 @@ internal sealed class HostedExport : IRunningOutput
             Directory.CreateDirectory(_folder);
             var record = new Record(Owner.Value, _computerName, Job, Name, State, EndedAt!.Value);
             File.WriteAllBytes(Path.Combine(_folder, RecordFile), JsonSerializer.SerializeToUtf8Bytes(record, RemoteJson.Options));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not keep the export of another computer for the next start.");
+        }
+
+        try
+        {
             // The media is of no use any more, and can take a lot of room once the store has let go of it.
             Delete(Path.Combine(_folder, FilesFolder));
             if (results is null) Delete(Path.Combine(_folder, ResultsFolder));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(ex, "Could not keep the export of another computer for the next start, or delete its media.");
+            _logger.LogWarning(ex, "Could not delete the media of an export for another computer.");
         }
 
         _ended.TrySetResult();

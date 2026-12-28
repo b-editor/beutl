@@ -335,6 +335,25 @@ public sealed class ComputerExportHostTests
         await UntilAsync(() => studio.Outputs.Count == 0);
     }
 
+    // As on a drive that is full.
+    [AvaloniaTest]
+    public async Task Its_media_is_deleted_even_when_nothing_can_be_kept_of_it()
+    {
+        var release = new TaskCompletionSource();
+        var encoder = new FrameEncoder { Release = release.Task };
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        await StartAsync(laptop, studio, await OpenSoundSceneAsync("full"), encoder);
+        await UntilAsync(() => encoder.Started == 1);
+        string media = Directory.EnumerateDirectories(studio.ExportsDirectory, "files", SearchOption.AllDirectories).Single();
+        // No file can be written where a folder is.
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(media)!, "export.json"));
+
+        release.SetResult();
+
+        await UntilAsync(() => studio.Outputs.Count == 0 && !Directory.Exists(media));
+    }
+
     [AvaloniaTest]
     public async Task The_end_of_the_link_ends_the_export()
     {
