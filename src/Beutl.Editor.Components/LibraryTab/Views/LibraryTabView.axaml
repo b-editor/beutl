@@ -5,61 +5,143 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.LibraryTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:viewModel="using:Beutl.Editor.Components.LibraryTab.ViewModels"
-             d:DesignHeight="450"
-             d:DesignWidth="300"
+             d:DesignHeight="420"
+             d:DesignWidth="375"
+             x:CompileBindings="True"
              x:DataType="viewModel:LibraryTabViewModel"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,*">
-        <controls:ToolTabBar x:Name="ToolBar">
-            <ScrollViewer x:Name="scroll"
-                          AllowAutoHide="False"
-                          HorizontalScrollBarVisibility="Auto">
-                <ScrollViewer.Styles>
-                    <Style Selector="ScrollBar">
-                        <Style Selector="^ /template/ Grid#Root">
-                            <Setter Property="Background" Value="{x:Null}" />
-                        </Style>
-                        <Style Selector="^ /template/ Rectangle#TrackRect">
-                            <Setter Property="IsVisible" Value="False" />
-                        </Style>
-                    </Style>
-                    <Style Selector="Track">
-                        <Setter Property="IsVisible" Value="False" />
-                    </Style>
-                </ScrollViewer.Styles>
-                <StackPanel x:Name="tabStackPanel"
-                            Orientation="Horizontal"
-                            Spacing="2">
-
-                    <TabStrip x:Name="tabStrip"
-                              Classes="toolTabNavigation"
-                              SelectedIndex="2" />
-
-                    <!--  Follows the tabs to their new width instead of jumping.  -->
-                    <Button x:Name="moreButton"
-                            controls:ImplicitMotion.AnimatesOffset="True"
-                            usage:UsageTracking.Feature="Library.MoreButton"
-                            Click="MoreButton_Click"
-                            Theme="{StaticResource ToolTabBarIconButtonTheme}">
-                        <icons:FluentIcon FontSize="16" Icon="MoreHorizontal" />
-                    </Button>
-                </StackPanel>
-            </ScrollViewer>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Beutl.Editor.Components/LibraryTab/Views/LibraryEntryThemes.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.DataTemplates>
+        <!--  The tooltip of an entry, which has no room for its whole name or its description.  -->
+        <DataTemplate DataType="viewModel:LibraryEntryViewModel">
+            <StackPanel MaxWidth="260">
+                <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding Description}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.librarySectionTitle, Border.librarySectionTitle > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="local|LibraryEntryControl.tile">
+            <Setter Property="Theme" Value="{StaticResource LibraryTileTheme}" />
+        </Style>
+        <Style Selector="local|LibraryEntryControl.cell">
+            <Setter Property="Theme" Value="{StaticResource LibraryCellTheme}" />
+        </Style>
+        <Style Selector="local|LibraryEntryControl.row">
+            <Setter Property="Theme" Value="{StaticResource LibraryRowTheme}" />
+        </Style>
+        <Style Selector="Button.librarySectionTitle">
+            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.librarySectionTitle:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <controls:ToolTabBar x:Name="ToolBar" DockPanel.Dock="Top">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+                <TextBox x:Name="SearchBox"
+                         Padding="6,0,3,0"
+                         controls:TextBoxAttachment.EnterDownBehavior="None"
+                         InputMethod.IsInputMethodEnabled="True"
+                         PlaceholderText="{x:Static lang:Strings.Search}"
+                         Text="{Binding SearchText.Value, Mode=TwoWay}"
+                         Theme="{StaticResource ToolTabBarTextBoxTheme}">
+                    <TextBox.InnerLeftContent>
+                        <icons:FluentIcon Margin="6,0,0,0"
+                                          FontSize="16"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="Search" />
+                    </TextBox.InnerLeftContent>
+                    <TextBox.InnerRightContent>
+                        <Button x:Name="ClearButton"
+                                Width="22"
+                                Height="22"
+                                Margin="0,0,3,0"
+                                Padding="0"
+                                Click="OnClearClick"
+                                CornerRadius="6"
+                                IsTabStop="False"
+                                IsVisible="{Binding SearchText.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:Strings.Library_ClearSearch}">
+                            <icons:FluentIcon FontSize="12" Icon="Dismiss" />
+                        </Button>
+                    </TextBox.InnerRightContent>
+                </TextBox>
+                <Button x:Name="ViewModeButton"
+                        Grid.Column="1"
+                        usage:UsageTracking.Feature="Library.ToggleTiles"
+                        Click="OnViewModeClick"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}">
+                    <Panel>
+                        <icons:FluentIcon FontSize="16"
+                                          Icon="Grid"
+                                          IsVisible="{Binding ShowTiles.Value}" />
+                        <icons:FluentIcon FontSize="16"
+                                          Icon="TextBulletList"
+                                          IsVisible="{Binding !ShowTiles.Value}" />
+                    </Panel>
+                </Button>
+            </Grid>
         </controls:ToolTabBar>
 
-        <!--  The section a tab switches to fades in as it moves down into place.  -->
-        <Carousel x:Name="carousel"
-                  Grid.Row="1"
-                  Padding="8"
-                  SelectedIndex="{Binding #tabStrip.SelectedIndex}">
-            <Carousel.PageTransition>
-                <controls:RevealPageTransition />
-            </Carousel.PageTransition>
-        </Carousel>
+        <!--  Right click for the tabs to show.  -->
+        <Border x:Name="Tabs"
+                Height="33"
+                Padding="1,0"
+                Background="Transparent"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top"
+                IsVisible="{Binding !IsSearching.Value}">
+            <ScrollViewer x:Name="TabScroll"
+                          HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollBarVisibility="Disabled">
+                <TabStrip x:Name="tabStrip"
+                          Classes="toolTabNavigation"
+                          KeyboardNavigation.TabNavigation="Once" />
+            </ScrollViewer>
+        </Border>
 
-    </Grid>
+        <Panel>
+            <!--  The page that a tab switches to fades in as it moves down into place.  -->
+            <Carousel x:Name="carousel"
+                      IsVisible="{Binding !IsSearching.Value}"
+                      SelectedIndex="{Binding #tabStrip.SelectedIndex}">
+                <Carousel.PageTransition>
+                    <controls:RevealPageTransition />
+                </Carousel.PageTransition>
+            </Carousel>
+            <ContentControl x:Name="SearchPage"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch" />
+            <controls:EmptyState x:Name="NoResults" IsVisible="False">
+                <controls:EmptyState.Icon>
+                    <icons:FluentIcon Icon="Search" />
+                </controls:EmptyState.Icon>
+                <Button x:Name="FindExtensionsButton"
+                        usage:UsageTracking.Feature="Library.FindExtensions"
+                        Click="OnFindExtensionsClick"
+                        Content="{x:Static lang:Strings.Library_FindExtensions}" />
+            </controls:EmptyState>
+        </Panel>
+    </DockPanel>
 </UserControl>

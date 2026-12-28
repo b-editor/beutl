@@ -132,7 +132,8 @@ public partial class PlayerView
                     centeredPosition) is { } description)
             {
                 e.Handled = true;
-                await AddElement(editViewModel, description);
+                if (await AddElement(editViewModel, description) is { IsSuccess: true } result)
+                    editViewModel.GetRequiredService<IEditorSelection>().Select(result.Items[0].PrimaryElement);
             }
         }
         else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)

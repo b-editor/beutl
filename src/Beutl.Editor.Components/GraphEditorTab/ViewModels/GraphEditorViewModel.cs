@@ -378,6 +378,28 @@ public sealed partial class GraphEditorViewModel : IDisposable
             Animation, Scene, HistoryManager, easing, keyTime, converted, InsertKeyFrame, _logger, Element);
     }
 
+    internal bool CanSetEasingOfSelection() => CanEditSelection.Value && FindEasingTargets().Length > 0;
+
+    // Gives each selected keyframe an easing of its own, as one step of the history.
+    internal void SetEasingOfSelection(Func<Easing> create)
+    {
+        if (!CanEditSelection.Value || FindEasingTargets() is not { Length: > 0 } targets) return;
+
+        foreach (IKeyFrame target in targets)
+            target.Easing.Value = create();
+
+        HistoryManager.Commit(CommandNames.ChangeEasing);
+    }
+
+    // An easing leads to its keyframe, so the first one has no use for it. Selected alone, it stands for the way to the next.
+    private IKeyFrame[] FindEasingTargets()
+    {
+        if (SelectedView.Value is not { } view) return [];
+
+        IKeyFrame[] selected = [.. view.KeyFrames.Skip(1).Where(item => item.IsSelected.Value).Select(item => item.Model)];
+        return selected.Length > 0 || view.KeyFrames is not [{ IsSelected.Value: true }, var next, ..] ? selected : [next.Model];
+    }
+
     public void InsertKeyFrame(Easing easing, MediaTime keyTime)
     {
         if (!CanEdit.Value) return;

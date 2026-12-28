@@ -9,19 +9,18 @@ namespace Beutl.Editor.Components.Helpers;
 internal static class ElementAdding
 {
     // The cancellation token stops the add when the user switches editors while it is being prepared.
-    public static async Task AddAsync(
+    public static async Task<ElementAddResult> AddAsync(
         IEditorContext editorContext, ElementDescription description, CancellationToken cancellationToken = default)
     {
         // An open timeline also scrolls to the new element and reports the failure itself.
         if (editorContext.FindToolTab<TimelineTabViewModel>() is { } timeline)
-        {
-            await timeline.AddElementWithResultAsync(description, cancellationToken);
-            return;
-        }
+            return await timeline.AddElementWithResultAsync(description, cancellationToken);
 
         ElementAddResult result = await editorContext.GetRequiredService<IElementAdder>()
             .AddAsync([description], cancellationToken);
         if (!result.IsSuccess)
             SceneFileDrop.ReportFailure(editorContext.GetRequiredService<INotificationService>(), result.Failure);
+
+        return result;
     }
 }

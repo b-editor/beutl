@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Автоматическое разделение по склейкам</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Добавить эффект</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Добавить преобразование</value>
+  </data>
 </root>

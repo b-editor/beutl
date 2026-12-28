@@ -322,17 +322,6 @@ public class ThemeCaptureTests
         }
     }
 
-    private static void ExpandAndSelectLibraryItems(Window window, LibraryItemViewModel group, LibraryItemViewModel selected)
-    {
-        TreeView tree = window.GetVisualDescendants().OfType<TreeView>()
-            .First(t => t.Name == "LibraryTree");
-        tree.SelectedItem = selected;
-        if (tree.ContainerFromItem(group) is TreeViewItem container)
-        {
-            container.IsExpanded = true;
-        }
-    }
-
     [AvaloniaTest]
     public async Task Capture_library_dark()
     {
@@ -342,9 +331,6 @@ public class ThemeCaptureTests
 
         LibraryTabViewModel? library = editor.FindToolTab<LibraryTabViewModel>();
         Assert.That(library, Is.Not.Null, "Library tab missing from the default layout.");
-        LibraryItemViewModel group = library!.LibraryItems.First(i => i.Children.Count > 0);
-        LibraryItemViewModel selected = library.LibraryItems.FirstOrDefault(i => i.DisplayName == "Rectangle")
-            ?? library.LibraryItems.First(i => i.Children.Count == 0);
 
         var shellWindow = new Window
         {
@@ -355,8 +341,6 @@ public class ThemeCaptureTests
         try
         {
             shellWindow.Show();
-            HeadlessTestHelpers.Render(5);
-            ExpandAndSelectLibraryItems(shellWindow, group, selected);
             HeadlessTestHelpers.Render(5);
             Capture(shellWindow, "library-shell-dark.png");
         }
@@ -375,8 +359,6 @@ public class ThemeCaptureTests
         try
         {
             closeUpWindow.Show();
-            HeadlessTestHelpers.Render(5);
-            ExpandAndSelectLibraryItems(closeUpWindow, group, selected);
             HeadlessTestHelpers.Render(5);
             Capture(closeUpWindow, "library-closeup-dark.png");
         }

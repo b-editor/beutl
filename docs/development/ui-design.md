@@ -133,6 +133,8 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
+| A box in the bar of a tab, such as a search | `TextBox` with `ToolTabBarTextBoxTheme`: as high as the buttons, and like them without a fill until the pointer is on it |
+| Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
 
@@ -146,6 +148,16 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
+
+## The library
+
+- A tab stands for what one looks for: elements, effects, transitions, audio, or easings. A search looks through every tab that is shown, and the kind with the best match comes first.
+- What has a look of its own is a picture (`LibraryThumbnailRecipes`) that moves under the pointer or the keyboard: an effect and a transition on the frame that the preview shows, an object alone. What is only heard has a drawing, and what needs a file or settings before it does anything has an icon (`LibraryEntryLooks`).
+- A new object of the timeline takes a place in one of the categories (`LibraryElementCategories`). What an extension registers has its group as the category.
+- A picture can have any color, so a button on it brings a solid ground. It is there only under the pointer or the keyboard, and a state that stays, such as a pin, is a small mark.
+- The heading of a category stays at the top while its entries scroll by, and opens a menu of the other categories.
+- What is added without a drag goes to where one works: an object to the playhead, an effect on the selected elements, a transition to the end that is nearer the playhead, and an easing on the selected keyframes. The tooltip of the button says where, or why it cannot. What was added is selected, or the element that it went on.
+- An element that takes what is dragged over it, such as an effect, has a line in the accent color around it.
 
 ## Interaction
 

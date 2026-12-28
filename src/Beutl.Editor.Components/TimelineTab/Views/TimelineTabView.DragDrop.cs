@@ -9,6 +9,7 @@ using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
@@ -20,6 +21,9 @@ public sealed partial class TimelineTabView
     // Stands for what is dragged over the timeline, which is no element yet, with the type it was made for.
     private (string? Type, Element Element)? _dropPlaceholder;
 
+    // The element that takes what is dragged over it.
+    private ElementViewModel? _dropTarget;
+
     private async void TimelinePanel_Drop(object? sender, DragEventArgs e)
     {
         var storage = e.DataTransfer.TryGetValue(StorageDragData.Format);
@@ -27,7 +31,7 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         TimelinePanel.Cursor = Cursors.Arrow;
         TimelineTabViewModel viewModel = ViewModel;
-        HideDropOnGroups();
+        HideDropTargets();
         Point pt = e.GetPosition(TimelinePanel);
 
         SetClickedPosition(viewModel, pt);
@@ -69,23 +73,30 @@ public sealed partial class TimelineTabView
             if (e.DataTransfer.TryGetValue(BeutlDataFormats.ClipTransition) is { } transitionTypeName
                 && TypeFormat.ToType(transitionTypeName) is { } transitionType
                 && ElementTransitionEdits.IsTransitionType(
-                    transitionType, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId)
-                && FindTransitionDropTarget(viewModel, e, pt) is { } target)
+                    transitionType, viewModel.GetRequiredService<LibraryService>(), libraryItemId)
+                && FindDropElement(viewModel, e, pt) is { IsEditable.Value: true } target)
             {
-                target.Element.ApplyTransition(target.Edge, transitionType, libraryItemId);
+                target.ApplyTransition(FindNearerEdge(viewModel, target, pt), transitionType, libraryItemId);
+                Select(viewModel, target.Model);
             }
 
+            e.Handled = true;
+        }
+        else if (FindEffectFormat(e.DataTransfer) is { } effectFormat)
+        {
+            AddDroppedEffect(viewModel, e, pt, effectFormat);
             e.Handled = true;
         }
         else if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } type)
         {
-            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
-            AddEngineObjectAtClick(
-                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type,
-                PlaceDrop(viewModel, viewModel.ClickedFrame, viewModel.CalculateClickedLayer()));
-
             e.Handled = true;
+            ElementDescription description = DescribeObjectAtClick(
+                viewModel, e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId), type);
+            ElementAddResult result = await viewModel.AddElementWithResultAsync(
+                PlaceDrop(viewModel, description.Start, description.Layer)(description));
+            if (result.IsSuccess)
+                Select(viewModel, result.Items[0].PrimaryElement);
         }
         else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)
         {
@@ -150,6 +161,52 @@ public sealed partial class TimelineTabView
             viewModel.DragGroups([placeholder.Element], placeholder.Element, start, layer, viewModel.FindFoldedTarget(layer, start));
     }
 
+    // What goes on an element rather than on a layer, as an object does.
+    private static string? FindEffectFormat(IDataTransfer data)
+    {
+        return data.Contains(BeutlDataFormats.EngineObject) ? null
+            : data.Contains(BeutlDataFormats.FilterEffect) ? KnownLibraryItemFormats.FilterEffect
+            : data.Contains(BeutlDataFormats.Transform) ? KnownLibraryItemFormats.Transform
+            : data.Contains(BeutlDataFormats.AudioEffect) ? KnownLibraryItemFormats.AudioEffect
+            : null;
+    }
+
+    private static void AddDroppedEffect(TimelineTabViewModel viewModel, DragEventArgs e, Point position, string format)
+    {
+        if (FindDropElement(viewModel, e, position) is not { } target
+            || e.DataTransfer.TryGetValue(DataFormat.CreateStringApplicationFormat(format)) is not { } typeName
+            || TypeFormat.ToType(typeName) is not { } type)
+        {
+            return;
+        }
+
+        if (ElementEffectEdits.Add(
+                [target.Model], format, type, e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId),
+                viewModel.GetRequiredService<LibraryService>(), viewModel.EditorContext.GetRequiredService<HistoryManager>()))
+        {
+            Select(viewModel, target.Model);
+        }
+    }
+
+    // The properties show what came from the library, and the next effect goes on the same element.
+    private static void Select(TimelineTabViewModel viewModel, Element element)
+        => viewModel.EditorContext.GetRequiredService<IEditorSelection>().Select(element);
+
+    private void ShowDropTarget(ElementViewModel? element)
+    {
+        if (ReferenceEquals(_dropTarget, element)) return;
+
+        _dropTarget?.IsDropTarget.Value = false;
+        _dropTarget = element;
+        _dropTarget?.IsDropTarget.Value = true;
+    }
+
+    private void HideDropTargets()
+    {
+        ShowDropTarget(null);
+        HideDropOnGroups();
+    }
+
     private void HideDropOnGroups()
     {
         _dropPlaceholder = null;
@@ -158,7 +215,20 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_DragOver(object? sender, DragEventArgs e)
     {
-        if (!e.DataTransfer.Contains(BeutlDataFormats.ClipTransition)) ShowDropOnGroups(e);
+        string? effectFormat = FindEffectFormat(e.DataTransfer);
+        if (effectFormat != null || e.DataTransfer.Contains(BeutlDataFormats.ClipTransition))
+        {
+            ElementViewModel? target = ViewModel is { } timeline
+                                       && FindDropElement(timeline, e, e.GetPosition(TimelinePanel)) is { IsEditable.Value: true } element
+                                       && (effectFormat == null || ElementEffectEdits.FindTarget(element.Model, effectFormat) != null)
+                ? element
+                : null;
+            ShowDropTarget(target);
+            e.DragEffects = target != null ? DragDropEffects.Copy : DragDropEffects.None;
+            return;
+        }
+
+        ShowDropOnGroups(e);
 
         if (e.DataTransfer.Contains(BrowserDownloadDragData.Format))
         {
@@ -170,15 +240,6 @@ public sealed partial class TimelineTabView
             e.DragEffects = storage.IsCurrent() ? DragDropEffects.Copy : DragDropEffects.None;
             return;
         }
-        if (e.DataTransfer.Contains(BeutlDataFormats.ClipTransition))
-        {
-            e.DragEffects = ViewModel is { } viewModel
-                            && FindTransitionDropTarget(viewModel, e, e.GetPosition(TimelinePanel)) is { Element.IsEditable.Value: true }
-                ? DragDropEffects.Copy
-                : DragDropEffects.None;
-            return;
-        }
-
         if (e.DataTransfer.Contains(BeutlDataFormats.ObjectTemplate)
             || e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
             || e.DataTransfer.Contains(DataFormat.File))
@@ -187,10 +248,9 @@ public sealed partial class TimelineTabView
         }
     }
 
-    // The element under the pointer and the edge of it the pointer is nearer. The element whose view the
-    // pointer is over wins, since clips that overlap on a layer are drawn one above the other.
-    private static (ElementViewModel Element, ElementEdge Edge)? FindTransitionDropTarget(
-        TimelineTabViewModel viewModel, DragEventArgs e, Point position)
+    // The element under the pointer. The one whose view the pointer is over wins, since elements that overlap on a layer
+    // are drawn one above the other.
+    private static ElementViewModel? FindDropElement(TimelineTabViewModel viewModel, DragEventArgs e, Point position)
     {
         MediaTime time = position.X.PixelToTime(viewModel.Options.Value.Scale);
         ElementViewModel? element = (e.Source as Visual)?.FindAncestorOfType<ElementView>(includeSelf: true)?.DataContext
@@ -203,10 +263,13 @@ public sealed partial class TimelineTabView
             element = hit is null ? null : viewModel.GetViewModelFor(hit);
         }
 
-        if (element == null) return null;
+        return element;
+    }
 
+    private static ElementEdge FindNearerEdge(TimelineTabViewModel viewModel, ElementViewModel element, Point position)
+    {
         Element model = element.Model;
         MediaTime middle = model.Start.Value + new MediaTime(model.Length.Value.Flicks / 2);
-        return (element, time < middle ? ElementEdge.Start : ElementEdge.End);
+        return position.X.PixelToTime(viewModel.Options.Value.Scale) < middle ? ElementEdge.Start : ElementEdge.End;
     }
 }

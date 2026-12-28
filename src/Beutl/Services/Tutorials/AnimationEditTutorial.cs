@@ -233,15 +233,9 @@ public static class AnimationEditTutorial
                         EditViewModel? editVm = window.Editor;
                         if (editVm == null) return;
 
-                        // Set LibraryTab to Easings tab via View's TabStrip
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            var tabStrip = window.TopLevel?.GetVisualDescendants()
-                                .OfType<LibraryTabView>()
-                                .FirstOrDefault()?.tabStrip;
-
-                            tabStrip?.SelectedIndex = 1; // 0:Search, 1:Easings, 2:Library, 3:Nodes
-                        }, DispatcherPriority.Loaded);
+                        Dispatcher.UIThread.Post(() => window.TopLevel?.GetVisualDescendants()
+                            .OfType<LibraryTabView>()
+                            .FirstOrDefault()?.ShowEasings(), DispatcherPriority.Loaded);
 
                         // Monitor easing change
                         TranslateTransform? translateTransform = TutorialHelpers.GetTranslateTransform(

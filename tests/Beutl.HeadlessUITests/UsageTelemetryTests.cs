@@ -802,27 +802,20 @@ public sealed class UsageTelemetryTests
     }
 
     [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Library_search_does_not_cross_consent_periods_while_waiting(bool initiallyEnabled)
+    public void Library_search_is_recorded_once_as_it_starts()
     {
         using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
-        var gate = (SemaphoreSlim)typeof(LibraryTabViewModel)
-            .GetField("_asyncLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(library)!;
-        await gate.WaitAsync();
-        _config.Beutl_Application.Value = initiallyEnabled;
-        Task search = library.Search("private search", CancellationToken.None);
-        Assert.That(search.IsCompleted, Is.False);
-        _config.Beutl_Application.Value = false;
-        _config.Beutl_Application.Value = true;
-        gate.Release();
-        await search;
+        library.SearchText.Value = "private";
+        library.SearchText.Value = "private search";
         _usage.Flush();
-        Assert.That(_summaries.Any(s => s.Key.Event == "tool.command"), Is.False);
-        await library.Search("another private search", CancellationToken.None);
+        (UsageKey Key, long Count) recorded = _summaries.Where(s => s.Key.Event == "tool.command")
+            .Select(s => (s.Key, s.Count)).Single();
+        Assert.That(recorded, Is.EqualTo((new UsageKey("tool.command", "Library", "Search"), 1L)));
+
+        library.SearchText.Value = string.Empty;
+        library.SearchText.Value = "another private search";
         _usage.Flush();
-        Assert.That(_summaries.Single(s => s.Key.Event == "tool.command").Key,
-            Is.EqualTo(new UsageKey("tool.command", "Library", "Search")));
+        Assert.That(_summaries.Where(s => s.Key.Event == "tool.command").Sum(s => s.Count), Is.EqualTo(2));
     }
 
     [AvaloniaTest]
@@ -830,12 +823,12 @@ public sealed class UsageTelemetryTests
     {
         using var service = new LibraryService();
         using var library = new LibraryTabViewModel(TestShell.FontManager, service, TestShell.Configuration.EditorConfig);
-        await library.Search("Xyzzy", CancellationToken.None);
+        library.SearchText.Value = "Xyzzy";
         _usage.Flush();
         Assert.That(_summaries.Count(s => s.Key.Event == "tool.command"), Is.EqualTo(1));
         service.Register<LateLibraryItem>("Beutl.HeadlessUITests.LateLibraryItem", "Xyzzy");
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => library.SearchResult.Any(item => item.DisplayName == "Xyzzy"));
+            () => library.SearchResults.Any(section => section.Items.Any(entry => entry.DisplayName == "Xyzzy")));
 
         _usage.Flush();
         Assert.That(_summaries.Count(s => s.Key.Event == "tool.command"), Is.EqualTo(1),

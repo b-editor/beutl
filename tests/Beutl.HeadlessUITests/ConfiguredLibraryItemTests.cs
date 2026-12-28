@@ -69,24 +69,24 @@ public sealed class ConfiguredLibraryItemTests
             () => new Blur { Sigma = { Value = new Beutl.Graphics.Size(12, 12) } });
         try
         {
-            await tab.Search("Needle", CancellationToken.None);
-            Assert.That(tab.SearchResult, Is.Empty);
+            tab.SearchText.Value = "Needle";
+            Assert.That(tab.SearchResults, Is.Empty);
 
             LibraryItemRegistration registration = library.RegisterItems([first]);
             try
             {
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    tab.SearchResult.Any(item => item.DisplayName == "Needle preset"));
+                    Found(tab).Any(entry => entry.DisplayName == "Needle preset"));
 
-                LibraryItemViewModel listed = tab.LibraryItems.Single(item => item.DisplayName == "Needle preset");
+                LibraryEntryViewModel entry = Effects(tab).Single(entry => entry.DisplayName == "Needle preset");
+                LibraryItemViewModel listed = entry.Item;
                 Assert.Multiple(() =>
                 {
                     Assert.That(listed.LibraryItemId, Is.EqualTo(id));
                     Assert.That(listed.TryDragDrop().Any(binding => binding.Item2 == typeof(Blur)), Is.True,
                         "A configured item is draggable like any other.");
-                    Assert.That(tab.AllItems, Has.Member(listed));
-                    Assert.That(tab.SearchResult, Has.Member(listed));
-                    Assert.That(tab.EffectSections.Last().Items.Select(tile => tile.Type), Does.Contain(typeof(Blur)));
+                    Assert.That(Found(tab), Has.Member(entry));
+                    Assert.That(entry.Type, Is.EqualTo(typeof(Blur)));
                 });
                 using (DataTransfer? dragData = LibraryTreeDragHelper.CreateDragData(listed))
                 {
@@ -136,10 +136,10 @@ public sealed class ConfiguredLibraryItemTests
                 registration.Replace([replacement]);
 
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    tab.LibraryItems.Any(item => item.DisplayName == replacedName)
-                    && tab.LibraryItems.All(item => item.DisplayName != "Needle preset")
-                    && tab.SearchResult.Any(item => item.DisplayName == replacedName)
-                    && tab.SearchResult.All(item => item.DisplayName != "Needle preset"));
+                    Effects(tab).Any(entry => entry.DisplayName == replacedName)
+                    && Effects(tab).All(entry => entry.DisplayName != "Needle preset")
+                    && Found(tab).Any(entry => entry.DisplayName == replacedName)
+                    && Found(tab).All(entry => entry.DisplayName != "Needle preset"));
 
                 var reopened = new SelectLibraryItemDialogViewModel(
                     TestShell.FontManager, library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
@@ -160,8 +160,8 @@ public sealed class ConfiguredLibraryItemTests
 
                 registration.Remove();
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    tab.LibraryItems.All(item => item.DisplayName != replacedName)
-                    && tab.SearchResult.All(item => item.DisplayName != replacedName));
+                    Effects(tab).All(entry => entry.DisplayName != replacedName)
+                    && Found(tab).All(entry => entry.DisplayName != replacedName));
             }
             finally
             {
@@ -173,8 +173,7 @@ public sealed class ConfiguredLibraryItemTests
                 Assert.That(library.Items.OfType<SingleTypeLibraryItem>().Select(item => item.DisplayName),
                     Is.EqualTo(new[] { "Built in blur" }));
                 Assert.That(library.FindItem(id), Is.Null);
-                Assert.That(tab.LibraryItems.OfType<LibraryItemViewModel>().Any(item => item.LibraryItemId == id),
-                    Is.False);
+                Assert.That(Effects(tab).Any(entry => entry.Item.LibraryItemId == id), Is.False);
             });
         }
         finally
@@ -509,6 +508,12 @@ public sealed class ConfiguredLibraryItemTests
             registration.Dispose();
         }
     }
+
+    private static IEnumerable<LibraryEntryViewModel> Effects(LibraryTabViewModel tab)
+        => tab.Kinds[(int)LibraryKind.Effects].Entries;
+
+    private static IEnumerable<LibraryEntryViewModel> Found(LibraryTabViewModel tab)
+        => tab.SearchResults.SelectMany(section => section.Items);
 
     private static FilterEffectEditorViewModel FilterViewModel(
         RectShape shape, HistoryScope history, Beutl.Services.LibraryService library)

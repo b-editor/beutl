@@ -1259,9 +1259,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Копировать как изображение</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Всегда показывать</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Использование памяти</value>
   </data>
@@ -4706,5 +4703,83 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Наивысшее</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Элементы</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Переходы</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Фигуры</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Текст и медиа</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Генераторы</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Группы и ссылки</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Эскизы</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Добавить у указателя воспроизведения</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Применить к «{0}»</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Применить к выбранным элементам ({0})</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Применить к началу «{0}»</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Применить к концу «{0}»</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Применить к выбранным ключевым кадрам</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Выберите элемент, чтобы применить</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Выберите один элемент, чтобы применить</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Выберите ключевой кадр, чтобы применить</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>У «{0}» нет изображения</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>У «{0}» нет звука</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>«{0}» заблокирован</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Перетащите туда, где хотите использовать</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Ничего не найдено по запросу «{0}»</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Найти расширения</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>плавное ускорение</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>плавное замедление</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>ускорение и замедление</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Очистить поиск</value>
   </data>
 </root>

@@ -106,6 +106,9 @@ Beutl.Utilities
 [Beutl.Editor.Components].ElementPropertyTab.ViewModels:MultiElementEditSession:MultiEditRoot
   sealed
   keys: (no public parameterless constructor)
+[Beutl.Editor].Services.LibraryThumbnails:SampleMusic
+  sealed
+  keys: Animations, CenterLevel, Duration, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, Start, SurroundPan, ZIndex
 [Beutl.Editor].Services:ObjectRegenerator:ListWrapper<T>
   sealed
 [Beutl.Editor]:VirtualProjectRoot

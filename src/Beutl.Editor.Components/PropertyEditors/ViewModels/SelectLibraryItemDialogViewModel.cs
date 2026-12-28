@@ -17,7 +17,7 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<LibraryItem>, ILibraryItemPickerViewModel
 {
-    private const string PinnedItemsKey = "LibraryService.PinnedItems";
+    internal const string PinnedItemsKey = "LibraryService.PinnedItems";
     internal const string ShowTilesKey = "LibraryItemPicker.ShowTiles";
     private static readonly TimeSpan s_searchDelay = TimeSpan.FromMilliseconds(100);
 
@@ -53,9 +53,7 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     internal SelectLibraryItemDialogViewModel(SceneRenderServices renderServices, LibraryService libraryService, string format,
         Type baseType, Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
-        // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list
-        // as it is: settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
-        : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name)
+        : base(PinnedItemsKey, s_searchDelay, NormalizePinName)
     {
         _libraryService = libraryService;
         _format = format;
@@ -116,6 +114,11 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
 
         InitializeReferences(targets);
     }
+
+    // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list as it is:
+    // settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
+    internal static string NormalizePinName(string name)
+        => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name;
 
     // Whether the listed types have moving thumbnails, which the picker can show as tiles.
     public bool HasThumbnails { get; }

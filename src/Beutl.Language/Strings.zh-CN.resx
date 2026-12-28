@@ -1205,9 +1205,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>复制为图像</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>始终显示</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>内存使用量</value>
   </data>
@@ -4707,5 +4704,83 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>最高</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>元素</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>转场</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>形状</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>文本和媒体</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>生成器</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>组和引用</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>缩略图视图</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>添加到播放头位置</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>应用到“{0}”</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>应用到选中的 {0} 个元素</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>应用到“{0}”的开头</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>应用到“{0}”的结尾</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>应用到选中的关键帧</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>选择一个元素即可应用</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>只选择一个元素即可应用</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>选择一个关键帧即可应用</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>“{0}”没有画面</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>“{0}”没有声音</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>“{0}”已锁定</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>拖到要使用的位置</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>没有与“{0}”匹配的项目</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>查找扩展</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>缓入</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>缓出</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>缓入缓出</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>清除搜索</value>
   </data>
 </root>

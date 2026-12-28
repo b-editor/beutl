@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics;
+﻿using Beutl.Engine;
+using Beutl.Graphics;
 
 namespace Beutl.Editor.Services.LibraryThumbnails;
 
@@ -26,16 +27,19 @@ public sealed class LibraryThumbnailContext
     }
 
     /// <summary>
-    /// The picture a filter effect applies to, or <see langword="null"/> for a transition. A recipe can move it, for
-    /// an effect that only shows on moving content.
+    /// The picture a filter effect applies to, or <see langword="null"/> for a transition or an object. A recipe can
+    /// move it, for an effect that only shows on moving content.
     /// </summary>
     public Drawable? Subject { get; }
 
     /// <summary>
-    /// The size of what a filter effect applies to, in the project's units; for a transition, the size of the
-    /// frame.
+    /// The size of what a filter effect applies to, in the project's units; for a transition or an object, the size of
+    /// the frame.
     /// </summary>
     public Size Size { get; }
+
+    // What an object works on: it comes before the object in the element.
+    internal List<EngineObject> Inputs { get; } = [];
 
     /// <summary>How long the thumbnail plays before it starts over.</summary>
     public MediaTime Duration { get; }

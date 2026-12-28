@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Auto Split by Cuts</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Add Effect</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Add Transform</value>
+  </data>
 </root>

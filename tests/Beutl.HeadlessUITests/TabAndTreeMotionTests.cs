@@ -2,7 +2,6 @@
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
-using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
@@ -17,38 +16,6 @@ namespace Beutl.HeadlessUITests;
 public sealed class TabAndTreeMotionTests
 {
     [AvaloniaTest]
-    public async Task A_selection_moves_the_tabs_after_it_and_fades_the_new_label_in()
-    {
-        await WithLibraryTab(async (view, window) =>
-        {
-            TabStrip strip = view.FindControl<TabStrip>("tabStrip")!;
-            TabStripItem[] tabs = strip.Items.Cast<TabStripItem>().ToArray();
-            Button more = view.FindControl<Button>("moreButton")!;
-            Control[] after = [.. tabs[1..], more];
-            Assert.That(strip.SelectedIndex, Is.EqualTo(2));
-            await WaitUntil(() => after.All(ImplicitMotion.IsActive), "The tabs did not start moving with their layout.");
-
-            double[] before = after.Select(control => control.Bounds.X).ToArray();
-            double narrowing = tabs[2].Bounds.Width;
-            strip.SelectedIndex = 0;
-            TextBlock label = tabs[0].GetLogicalDescendants().OfType<TextBlock>().Single();
-            Assert.That(label.Opacity, Is.LessThan(1), "The new label did not fade in.");
-            HeadlessTestHelpers.Render();
-
-            Assert.Multiple(() =>
-            {
-                // The tab after the one that widens, and the one that narrows as it moves along, both move.
-                Assert.That(tabs[1].Bounds.X, Is.GreaterThan(before[0]));
-                Assert.That(tabs[2].Bounds.X, Is.GreaterThan(before[1]));
-                Assert.That(tabs[2].Bounds.Width, Is.LessThan(narrowing));
-                Assert.That(after.Where(ImplicitMotion.IsActive), Is.EquivalentTo(after),
-                    "A tab jumped to its new place instead of moving.");
-            });
-            await WaitUntil(() => label.Opacity == 1, "The label did not settle.");
-        });
-    }
-
-    [AvaloniaTest]
     public async Task A_section_that_a_tab_switches_to_fades_in_as_it_moves_into_place()
     {
         await WithLibraryTab(async (view, window) =>
@@ -62,7 +29,7 @@ public sealed class TabAndTreeMotionTests
                 Assert.That(shown.RenderTransform, Is.Null);
             });
 
-            strip.SelectedIndex = 0;
+            strip.SelectedIndex = 1;
             HeadlessTestHelpers.Render();
             var next = (Control)carousel.SelectedItem!;
             Assert.Multiple(() =>
@@ -76,7 +43,7 @@ public sealed class TabAndTreeMotionTests
             await WaitUntil(() => next.Opacity == 1 && next.RenderTransform is null, "The section did not settle.");
 
             // A section shown before comes back the same way.
-            strip.SelectedIndex = 2;
+            strip.SelectedIndex = 0;
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
