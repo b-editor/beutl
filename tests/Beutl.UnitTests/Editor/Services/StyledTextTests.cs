@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Beutl.Composition;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -112,7 +113,7 @@ public class StyledTextTests
         var random = new Random(20261228);
         string[] parts =
         [
-            "a", "bc", "日本", "\n", " ", "<", ">", "<b>", "</b>", "<bold>", "</bold>", "<weight=300>", "</weight>", "<#ff0000>", "<#0f0>", "</#>",
+            "a", "bc", "日本", "\n", "\r\n", " ", "<", ">", "<b>", "</b>", "<bold>", "</bold>", "<weight=300>", "</weight>", "<#ff0000>", "<#0f0>", "</#>",
             "<color=blue>", "</color>", "<size=20>", "<size=48.5>", "<size=x>", "</size>", "<i>", "</i>", "<style=normal>", "</style>",
             "<font=Roboto>", "<font=Unknown>", "</font>", "<cspace=3>", "<cspace=10%>", "</cspace>", "<stroke=red,2>", "</stroke>",
             "<ruby=よみ>", "<ruby=a>", "</ruby>", "</ruby>", "<ruby>",
@@ -127,8 +128,25 @@ public class StyledTextTests
                 string written = text.ToSource();
                 Assert.That(StyledText.Parse(written), Is.EqualTo(text), source);
                 Assert.That(Draw(written), Is.EqualTo(Draw(source)), $"{source} became {written}");
+                // The carets of the picture are found by the same indexes.
+                Assert.That(CountCarets(source, (TextWrapping)(i % 4), (WritingMode)(i / 4 % 2)), Is.EqualTo(text.Text.Length + 1), source);
             }
         });
+    }
+
+    private static int CountCarets(string source, TextWrapping wrapping, WritingMode mode)
+    {
+        var block = new TextBlock
+        {
+            Text = { Value = source },
+            FontFamily = { Value = TypefaceProvider.Typeface().FontFamily },
+            Wrapping = { Value = wrapping },
+            BoxWidth = { Value = 150 },
+            BoxHeight = { Value = 150 },
+            WritingMode = { Value = mode },
+        };
+        using TextBlock.Resource text = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
+        return text.CreateCharacterMap().Length + 1;
     }
 
     // Any edit of it gives what was asked for.
@@ -181,7 +199,8 @@ public class StyledTextTests
             if (element.Ruby is { } ruby && element.Text.Length > 0 && !readings.Contains(ruby)) readings.Add(ruby);
             string color = element.Brush is SolidColorBrush.Resource solid ? solid.Color.ToString() : "";
             string look = $"{element.FontFamily.Name} {element.FontWeight} {element.FontStyle} {element.Size} {element.Spacing} {color} {element.Pen?.Thickness} {element.IgnoreLineBreaks} {element.Ruby?.Reading} {(element.Ruby is null ? 0 : readings.IndexOf(element.Ruby) + 1)}";
-            letters.AddRange(element.Text.Select(letter => (letter, look)));
+            // A line break is one letter, however it is written.
+            letters.AddRange(element.Text.Replace("\r\n", "\n").Select(letter => (letter, look)));
         }
 
         return letters;
