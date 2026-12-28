@@ -402,6 +402,23 @@ public sealed class PreviewMotionPathTests
         Assert.That((Times(translate.X).Length, Values(translate.X)[1]), Is.EqualTo((3, 100f)));
     }
 
+    // The keyframe of Y is between two frames, and the one that X gets is on a frame, where X is another.
+    [AvaloniaTest]
+    public async Task A_keyframe_that_a_drag_added_goes_when_the_pointer_is_back_on_the_line()
+    {
+        using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), [(0, 0), (2, 200)], [(0, 100), (1.01, -100), (2, 100)]));
+        TranslateTransform translate = TranslateOf(host);
+        Assert.That(Shown(host).Keys[1].Axis, Is.EqualTo("Y"));
+        await DragAsync(host, At(host, 1), new Vector(1, 20), over: new Vector(90, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 2 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { 0f, 200 }));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<LinearEasing>());
+            Assert.That(Values(translate.Y)[1], Is.EqualTo(-80).Within(1));
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_drag_off_the_line_of_an_object_that_moves_in_one_direction_leaves_the_other_points_where_they_are()
     {

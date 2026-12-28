@@ -118,7 +118,8 @@ internal sealed class MotionPathEdit
         private readonly Dictionary<MotionPathKey, float> _starts = path.AllKeys.Where(key => read(key) is not null)
             .ToDictionary(key => key, key => read(key)!.Value.Value);
 
-        private readonly Dictionary<MotionPathKey, KeyFrame<float>> _added = [];
+        // With the values that they were added with, which are those of their own times.
+        private readonly Dictionary<MotionPathKey, (KeyFrame<float> KeyFrame, float Value)> _added = [];
         private readonly HashSet<MotionPathKey> _written = [];
         private AddedKeyFrames? _inserted;
         private bool _createdAnimation;
@@ -140,7 +141,7 @@ internal sealed class MotionPathEdit
 
             foreach ((MotionPathKey key, float step) in steps)
             {
-                if ((read(key) ?? _added.GetValueOrDefault(key)) is not { } keyFrame) continue;
+                if ((read(key) ?? _added.GetValueOrDefault(key).KeyFrame) is not { } keyFrame) continue;
 
                 // Without what the calculation leaves behind the comma.
                 float from = _starts.GetValueOrDefault(key, start(key));
@@ -183,7 +184,7 @@ internal sealed class MotionPathEdit
                 if (_inserted.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
 
                 if (isBeyond && readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
-                if (missing.Contains(key)) _added.Add(key, keyFrame);
+                if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
         }
 
@@ -202,7 +203,7 @@ internal sealed class MotionPathEdit
                 };
                 if (readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
                 animation.KeyFrames.Add(keyFrame, out _);
-                if (missing.Contains(key)) _added.Add(key, keyFrame);
+                if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
         }
 
@@ -214,7 +215,7 @@ internal sealed class MotionPathEdit
                 _createdAnimation = false;
             }
 
-            foreach ((MotionPathKey key, KeyFrame<float> keyFrame) in _added) keyFrame.Value.Value = start(key);
+            foreach ((KeyFrame<float> keyFrame, float value) in _added.Values) keyFrame.Value.Value = value;
             _inserted?.RemoveUnchanged();
             _inserted = null;
             _added.Clear();
