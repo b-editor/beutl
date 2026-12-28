@@ -130,8 +130,8 @@ public sealed class AgentTurnChangesTests
         agent.Move.Y.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float>() } });
         await Check([$"{Name<TextBlock>("Transform")} › {Name<TranslateTransform>("X")} 50 → 60"], () => agent.Move.X.Value = 60);
         // With a second object, what is changed says whose it is.
-        await Check([string.Format(Strings.VersionChange_AddedFormat, Name<RectShape>()), $"{Name<TextBlock>()} › {Name<TextBlock>("Spacing")} 0 → 3"],
-            () => agent.Title.AddObject(new RectShape()), () => agent.Text.Spacing.Value = 3);
+        await Check([string.Format(Strings.VersionChange_AddedFormat, Name<RectShape>()), $"{Name<TextBlock>()} › {Name<TextBlock>("LetterSpacing")} 0 → 3"],
+            () => agent.Title.AddObject(new RectShape()), () => agent.Text.LetterSpacing.Value = 3);
 
         AgentHistoryItem ofScene = await agent.EditAsync(() => agent.Scene.FrameSize.Value = new PixelSize(360, 640),
             () => agent.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(3), "Drop")));

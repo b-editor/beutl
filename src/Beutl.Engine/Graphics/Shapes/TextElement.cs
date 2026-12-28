@@ -31,6 +31,9 @@ public class TextElement
 
     public bool IgnoreLineBreaks { get; set; }
 
+    // The reading over the elements that hold the same one.
+    internal TextRuby? Ruby { get; set; }
+
     internal int GetFormattedTexts(Span<FormattedText> span, bool startWithNewLine, out bool endWithNewLine)
     {
         int prevIdx = 0;
@@ -119,6 +122,7 @@ public class TextElement
         Spacing = Spacing * scale,
         Brush = Brush,
         Pen = Pen,
+        Ruby = Ruby,
     };
 
     private void SetFields(FormattedText text, StringSpan s)
@@ -133,6 +137,7 @@ public class TextElement
         text.Text = s;
         text.Brush = Brush;
         text.Pen = Pen;
+        text.Ruby = Ruby;
     }
 }
 

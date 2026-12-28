@@ -36,7 +36,7 @@ public class TextBlockFillChangeTests
         CompositionContext context = CreateContext();
         using var resource = (TextBlock.Resource)block.ToResource(context);
         TextElements elements = resource.GetTextElements();
-        VerticalTextLayout? vertical = writingMode == WritingMode.VerticalRl ? resource.GetVerticalLayout() : null;
+        TextLineLayout? vertical = writingMode == WritingMode.VerticalRl ? resource.GetLayout() : null;
         TextPartLayout? parts = split ? resource.GetTextPartLayout() : null;
         int version = resource.Version;
 
@@ -48,7 +48,7 @@ public class TextBlockFillChangeTests
             Assert.That(resource.Version, Is.GreaterThan(version), "A changed fill still has to be drawn again.");
             Assert.That(resource.GetTextElements(), Is.SameAs(elements));
             if (vertical is not null)
-                Assert.That(resource.GetVerticalLayout(), Is.SameAs(vertical));
+                Assert.That(resource.GetLayout(), Is.SameAs(vertical));
             if (parts is not null)
                 Assert.That(resource.GetTextPartLayout(), Is.SameAs(parts));
         }

@@ -1408,6 +1408,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>折り返したうえで、最大行数に収まるまで文字を小さくします。</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>字間</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>文字と文字の間隔です。文字の大きさに対する割合で指定します。</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>行間</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>行と行の間隔です。行の高さに対する割合で指定します。</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>ルビ</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>ルビを付ける…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>ルビを変更…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>ルビを外す</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>フォントファミリー</value>
   </data>
@@ -1419,9 +1443,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>サイズ</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>字間</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>文字ごとに分割</value>

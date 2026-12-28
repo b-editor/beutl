@@ -62,7 +62,7 @@ public class ColorGlyphTests
             Text = { Value = "<font='Roboto'>I</font>😀 😁<font='Roboto'>I</font>\n👩‍💻" },
             FontFamily = { Value = s_font },
             Size = { Value = 64f },
-            Spacing = { Value = 12f },
+            LetterSpacing = { Value = 18.75f },
             SplitByCharacters = { Value = split },
         };
         using TextBlock.Resource resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });

@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>Переносит текст и уменьшает буквы, пока строк не станет не больше максимального числа.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Межсимвольный интервал</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Расстояние между символами в процентах от размера текста.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Межстрочный интервал</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Расстояние между строками в процентах от высоты строки.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Руби</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Добавить руби…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Изменить руби…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Удалить руби</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Семейство шрифта</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Размер</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Межсимвольный интервал</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Разделить по символам</value>

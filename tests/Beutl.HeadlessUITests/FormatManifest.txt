@@ -13,7 +13,7 @@
 # FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows
 # here beside the names it changes.
 
-2.0.0-preview.22
+2.0.0-preview.25
 
 ## Assemblies
 # The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the
@@ -690,7 +690,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, BoxHeight, BoxWidth, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariations, FontWeight, Id, IsEnabled, MaxLines, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, Wrapping, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, BoxHeight, BoxWidth, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariations, FontWeight, Id, IsEnabled, LetterSpacing, LineSpacing, MaxLines, Name, Opacity, Pen, Size, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, Wrapping, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name

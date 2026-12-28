@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>Tự xuống dòng và thu nhỏ chữ cho đến khi văn bản không vượt quá số dòng tối đa.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Khoảng cách ký tự</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Khoảng cách giữa các ký tự, tính theo phần trăm cỡ chữ.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Khoảng cách dòng</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Khoảng cách giữa các dòng, tính theo phần trăm chiều cao dòng.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Ruby</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Thêm ruby…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Đổi ruby…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Xóa ruby</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Họ phông chữ</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Kích thước</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Khoảng cách ký tự</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Tách theo ký tự</value>

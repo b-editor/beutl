@@ -379,7 +379,7 @@ public class FormattedTextFallbackTests
                 FontFamily = { Value = new FontFamily("Roboto") },
                 Text = { Value = "AV 日本語 😀 👩‍💻\n123 © ©️ 1️⃣ 🇯🇵 👍🏽\n1\uFE0F #\uFE0F *\uFE0F 兀\uFE00" },
                 Size = { Value = 48f },
-                Spacing = { Value = 6f },
+                LetterSpacing = { Value = 12.5f },
                 Fill = { Value = Brushes.Black },
                 SplitByCharacters = { Value = split },
             };

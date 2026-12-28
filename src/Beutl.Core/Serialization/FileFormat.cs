@@ -42,7 +42,7 @@ public static class FileFormat
     /// and is migrated again when it is next read.
     /// </para>
     /// </remarks>
-    public const string Floor = "2.0.0-preview.22";
+    public const string Floor = "2.0.0-preview.25";
 
     internal const string AppVersionKey = "appVersion";
 

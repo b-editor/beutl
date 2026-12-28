@@ -366,12 +366,13 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // a box without a menu drops its selection with the focus.
     private void KeepTextMenu(ContextRequestedEventArgs e)
     {
-        if (EditorStyle != PropertyEditorStyle.Field
-            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } menu } box)
+        if ((e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } standard } box
+            || (EditorStyle != PropertyEditorStyle.Field && TextMenu is null))
         {
             return;
         }
 
+        FlyoutBase menu = TextMenu ?? standard;
         box.ContextFlyout = menu;
         menu.Closed += Release;
         // Something else can have taken the request.
@@ -386,6 +387,9 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
             box.ClearValue(ContextFlyoutProperty);
         }
     }
+
+    // The menu for the text while it is edited, in place of the one of any text box.
+    internal virtual FlyoutBase? TextMenu => null;
 
     // What the tooltip ends with, for a value that the field style does not show whole.
     private protected virtual string? ValueTooltip => null;

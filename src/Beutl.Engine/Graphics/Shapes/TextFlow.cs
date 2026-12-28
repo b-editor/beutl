@@ -7,9 +7,9 @@ using SkiaSharp;
 
 namespace Beutl.Graphics.Shapes;
 
-// What the lines of a text have to stay within: their length, the room for all of them side by side, and their number. A text
-// that shrinks takes the largest letters that do, up to its own size.
-internal readonly record struct TextLimits(float LineLength, float Extent, int Lines, bool Shrinks);
+// What the lines of a text have to stay within: their length, the room for all of them side by side, which are Spacing times the
+// distance apart that they need, and their number. A text that shrinks takes the largest letters that do, up to its own size.
+internal readonly record struct TextLimits(float LineLength, float Extent, float Spacing, int Lines, bool Shrinks);
 
 // A text measured once, at its own size, as the clusters that it is put on lines by. Advances grow with the size of the letters,
 // so the lines for any length and any smaller size follow from these numbers, without shaping the text again.
@@ -21,7 +21,16 @@ internal sealed class TextFlow
 
     // Characters that are drawn as one, or their part in one element where a tag stands within them. A run is what is shaped,
     // and drawn, as one text.
-    private readonly record struct Cluster(int Element, int Run, int Start, int Length, float Advance, FontExtent Extent, LineEnd Before, bool IsSpace);
+    private readonly record struct Cluster(int Element, int Run, int Start, int Length, float Advance, FontExtent Extent, LineEnd Before, bool IsSpace)
+    {
+        // How far a reading reaches from the baseline or the middle of the column.
+        public float Reading { get; init; }
+
+        // The room that a reading takes at the start or the end of a line, where it has no letter to go over.
+        public float RoomAtStart { get; init; }
+
+        public float RoomAtEnd { get; init; }
+    }
 
     // The text up to a line break, which stands in Element. EmptyExtent is the width that a column has for the line break alone.
     private sealed record Paragraph(Cluster[] Clusters, int Element, float EmptyExtent);
@@ -98,8 +107,9 @@ internal sealed class TextFlow
         if (Fits(limits, 1, lines)) return new Layout(lines, 1);
 
         // At the lower end each paragraph is on one line, which always fits.
-        float low = MathF.Min(1, limits.LineLength / _paragraphs.Max(paragraph => paragraph.Clusters.Sum(cluster => cluster.Advance)));
-        low = MathF.Min(low, limits.Extent / _paragraphs.Select((paragraph, i) => MeasureExtent(new Line(i, 0, paragraph.Clusters.Length))).Sum());
+        float longest = _paragraphs.Select(paragraph => Measure(paragraph.Clusters, isStart: true)).Max(line => MathF.Max(line.Letters, line.All));
+        float low = MathF.Min(1, limits.LineLength / longest);
+        low = MathF.Min(low, limits.Extent / MeasureRoom([.. _paragraphs.Select((paragraph, i) => new Line(i, 0, paragraph.Clusters.Length))], limits.Spacing));
         float high = 1;
         for (int i = 0; i < 16; i++)
         {
@@ -158,7 +168,7 @@ internal sealed class TextFlow
     private bool Fits(TextLimits limits, float scale, List<Line> lines)
         => Break(limits.LineLength / scale, splitsWords: false, lines)
             && lines.Count <= Math.Max(limits.Lines, _paragraphs.Count)
-            && (float.IsPositiveInfinity(limits.Extent) || lines.Sum(MeasureExtent) * scale <= limits.Extent * Tolerance);
+            && (float.IsPositiveInfinity(limits.Extent) || MeasureRoom(lines, limits.Spacing) * scale <= limits.Extent * Tolerance);
 
     // Fills each line with as many words as it takes. False if a word is longer than a line and may not be split.
     private bool Break(float length, bool splitsWords, List<Line> lines)
@@ -180,12 +190,13 @@ internal sealed class TextFlow
                 for (int part = from; part < to;)
                 {
                     int next = Math.Min(FindEnd(clusters, part, ends), to);
-                    (float letters, float all) = Measure(clusters.AsSpan(part..next));
+                    (float letters, float all) = Measure(clusters.AsSpan(part..next), isStart: part == start);
                     if (used + letters > length && part > start)
                     {
                         lines.Add(EndLine(paragraph, start, part));
                         start = part;
                         used = 0;
+                        (letters, all) = Measure(clusters.AsSpan(part..next), isStart: true);
                     }
 
                     if (letters <= length || ends == LineEnd.LastResort)
@@ -213,14 +224,14 @@ internal sealed class TextFlow
     }
 
     // The length without the spaces at the end, which a line can end before, and with them.
-    private static (float Letters, float All) Measure(ReadOnlySpan<Cluster> clusters)
+    private static (float Letters, float All) Measure(ReadOnlySpan<Cluster> clusters, bool isStart)
     {
         float letters = 0;
-        float all = 0;
+        float all = isStart && clusters.Length > 0 ? clusters[0].RoomAtStart : 0;
         foreach (Cluster cluster in clusters)
         {
             all += cluster.Advance;
-            if (!cluster.IsSpace) letters = all;
+            if (!cluster.IsSpace) letters = all + cluster.RoomAtEnd;
         }
 
         return (letters, all);
@@ -234,23 +245,29 @@ internal sealed class TextFlow
         return new Line(paragraph, start, end);
     }
 
+    private float MeasureRoom(List<Line> lines, float spacing) => LineExtent.Place([.. lines.Select(MeasureExtent)], spacing, []);
+
     // The height of a row or the width of a column, as they are drawn.
-    private float MeasureExtent(Line line)
+    private LineExtent MeasureExtent(Line line)
     {
         Paragraph paragraph = _paragraphs[line.Paragraph];
-        float result = line.End == paragraph.Clusters.Length ? paragraph.EmptyExtent : 0;
+        float height = line.End == paragraph.Clusters.Length ? paragraph.EmptyExtent : 0;
+        float ascent = 0;
+        float readings = 0;
         int run = -1;
         FontExtent extent = default;
         foreach (Cluster cluster in paragraph.Clusters.AsSpan(line.Start..line.End))
         {
             extent = cluster.Run == run ? extent.Union(cluster.Extent) : cluster.Extent;
             run = cluster.Run;
-            result = MathF.Max(result, _vertical
-                ? VerticalTextLayout.MeasureColumnWidth(_elements[cluster.Element].Size, extent)
+            ascent = MathF.Max(ascent, -extent.Ascent);
+            readings = MathF.Max(readings, cluster.Reading);
+            height = MathF.Max(height, _vertical
+                ? VerticalText.MeasureColumnWidth(_elements[cluster.Element].Size, extent)
                 : extent.Height);
         }
 
-        return result;
+        return new LineExtent(_vertical ? height / 2 : ascent, height, readings);
     }
 
     private sealed class ParagraphBuilder(FontManager fonts, TextElement[] elements, bool vertical,
@@ -277,7 +294,7 @@ internal sealed class TextFlow
                 return;
             }
 
-            foreach (FormattedText run in VerticalTextLayout.CreateRuns(source, alternates, shapers))
+            foreach (FormattedText run in VerticalText.CreateRuns(source, alternates, shapers))
             {
                 using (run) Measure(run);
             }
@@ -312,11 +329,13 @@ internal sealed class TextFlow
                 }
             }
 
+            AddReadings(CollectionsMarshal.AsSpan(clusters));
+
             float emptyExtent = 0;
             if (isBreakAlone && vertical)
             {
                 using FormattedText source = elements[element].CreateFormattedText(fonts, 0, 0);
-                emptyExtent = VerticalTextLayout.MeasureEmptyColumn(source);
+                emptyExtent = VerticalText.MeasureEmptyColumn(source);
             }
 
             _text.Clear();
@@ -336,16 +355,86 @@ internal sealed class TextFlow
                 extent = extent.Union(_extents[i]);
             }
 
-            bool isSpace = char.IsWhiteSpace(text[start]) && text[start] is not ('\u00A0' or '\u2007' or '\u202F');
-            return new Cluster(_sources[start].Element, _sources[start].Run, _sources[start].Start, end - start, advance, extent, before, isSpace);
+            int element = _sources[start].Element;
+            // A space under a reading does not go where a line ends.
+            bool isSpace = char.IsWhiteSpace(text[start]) && text[start] is not ('\u00A0' or '\u2007' or '\u202F') && elements[element].Ruby is null;
+            return new Cluster(element, _sources[start].Run, _sources[start].Start, end - start, advance, extent, before, isSpace);
         }
 
-        // What <single-line> encloses stays on one line.
+        // Gives the clusters under a reading the room that it takes.
+        private void AddReadings(Span<Cluster> clusters)
+        {
+            for (int start = 0; start < clusters.Length;)
+            {
+                TextRuby? ruby = elements[clusters[start].Element].Ruby;
+                int end = start + 1;
+                while (ruby is not null && end < clusters.Length && elements[clusters[end].Element].Ruby == ruby) end++;
+                if (ruby is not null)
+                {
+                    float length = 0;
+                    float size = 0;
+                    foreach (ref Cluster cluster in clusters[start..end])
+                    {
+                        length += cluster.Advance;
+                        size = MathF.Max(size, elements[cluster.Element].Size);
+                    }
+
+                    foreach (ref Cluster cluster in clusters[start..end])
+                        cluster = cluster with { Reading = TextRuby.GetReach(size, vertical) };
+
+                    float excess = MeasureReading(elements[clusters[start].Element], ruby, size) - length;
+                    if (excess > 0)
+                    {
+                        float before = start > 0 ? MeasureRoom(excess, clusters[start - 1], size) : excess / 2;
+                        float after = end < clusters.Length ? MeasureRoom(excess, clusters[end], size) : excess / 2;
+                        clusters[start] = clusters[start] with { Advance = clusters[start].Advance + before, RoomAtStart = excess / 2 - before };
+                        clusters[end - 1] = clusters[end - 1] with { Advance = clusters[end - 1].Advance + after, RoomAtEnd = excess / 2 - after };
+                    }
+                }
+
+                start = end;
+            }
+        }
+
+        private float MeasureRoom(float excess, Cluster beside, float size)
+        {
+            TextElement element = elements[beside.Element];
+            return element.Ruby is not null || element.Size > size
+                ? excess / 2
+                : TextRuby.GetRoom(excess, element.Text[beside.Start], beside.Advance);
+        }
+
+        private float MeasureReading(TextElement element, TextRuby ruby, float size)
+        {
+            using FormattedText source = element.CreateFormattedText(fonts, 0, 0);
+            source.Text = ruby.Reading;
+            source.Size = size;
+            if (!vertical) return Measure(source) * TextRuby.Scale;
+
+            float length = 0;
+            foreach (FormattedText run in VerticalText.CreateRuns(source, alternates, shapers))
+            {
+                using (run) length += Measure(run);
+            }
+
+            return length * TextRuby.Scale;
+
+            static float Measure(FormattedText run)
+            {
+                var advances = new float[run.Text.Length];
+                run.MeasureAdvances(advances, new FontExtent[advances.Length]);
+                return advances.Sum();
+            }
+        }
+
         private LineEnd FindLineEnd(string text, bool[] breaks, int index, bool startsCharacter)
-            => index == 0 || !startsCharacter
-                || (elements[_sources[index].Element].IgnoreLineBreaks && elements[_sources[index - 1].Element].IgnoreLineBreaks) ? LineEnd.Never
+            => index == 0 || !startsCharacter || StaysTogether(elements[_sources[index - 1].Element], elements[_sources[index].Element]) ? LineEnd.Never
                 : breaks[index] ? LineEnd.Always
                 : LineBreaker.CanSplit(text, index) ? LineEnd.InLongWord
                 : LineEnd.LastResort;
+
+        // What <single-line> encloses stays on one line, and so does what is under one reading.
+        private static bool StaysTogether(TextElement previous, TextElement next)
+            => (previous.IgnoreLineBreaks && next.IgnoreLineBreaks) || (previous.Ruby is not null && previous.Ruby == next.Ruby);
     }
 }

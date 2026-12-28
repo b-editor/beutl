@@ -49,14 +49,14 @@ public class VerticalTextTests
     public void Columns_PreserveEmptyLinesAndRotateLatinRuns()
     {
         using var resource = Create("日本ABC123。\n\n語\n").ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        VerticalTextLayout layout = resource.GetVerticalLayout();
-        Assert.That(layout.Columns, Has.Count.EqualTo(4));
-        Assert.That(layout.Columns[1].Runs, Is.Empty);
-        Assert.That(layout.Columns[3].Runs, Is.Empty);
-        Assert.That(layout.Columns[0].Runs.Select(r => (r.Text.Text.ToString(), r.Sideways)),
+        TextLineLayout layout = resource.GetLayout();
+        Assert.That(layout.Lines, Has.Count.EqualTo(4));
+        Assert.That(layout.Lines[1].Runs, Is.Empty);
+        Assert.That(layout.Lines[3].Runs, Is.Empty);
+        Assert.That(layout.Lines[0].Runs.Select(r => (r.Text.Text.ToString(), r.Sideways)),
             Is.EqualTo(new[] { ("日本", false), ("ABC123", true), ("。", false) }));
-        Assert.That(layout.Columns[0].Height, Is.GreaterThan(layout.Columns[2].Height));
-        Assert.That(layout.Size.Width, Is.EqualTo(layout.Columns.Sum(c => c.Width)));
+        Assert.That(layout.Lines[0].Length, Is.GreaterThan(layout.Lines[2].Length));
+        Assert.That(layout.Size.Width, Is.EqualTo(layout.Lines.Sum(c => c.Extent.Height)));
     }
 
     [TestCase("1\uFE0F\u20E3", false)]
@@ -65,7 +65,7 @@ public class VerticalTextTests
     public void ClusterOrientation_UsesEnclosingMarksAndKeepsOrdinaryDigitsSideways(string cluster, bool sideways)
     {
         using var resource = Create(cluster).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        var run = resource.GetVerticalLayout().Columns.Single().Runs.Single();
+        var run = resource.GetLayout().Lines.Single().Runs.Single();
         Assert.That(run.Sideways, Is.EqualTo(sideways));
     }
 
@@ -74,17 +74,17 @@ public class VerticalTextTests
     {
         TextBlock block = Create("x\u0301x\u0301");
         using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        float before = resource.GetVerticalLayout().Size.Height;
-        Rect[] unspaced = resource.GetVerticalLayout().Columns.Single().Runs.Single().Text.ToGeometries()
+        float before = resource.GetLayout().Size.Height;
+        Rect[] unspaced = resource.GetLayout().Lines.Single().Runs.Single().Text.ToGeometries()
             .ToArray().Select(glyph => glyph.Bounds).ToArray();
-        block.Spacing.Value = 10;
+        block.LetterSpacing.Value = 25;
         bool changed = false;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
-        var layout = resource.GetVerticalLayout();
-        Assert.That(layout.Columns.Single().Runs.Single().Sideways, Is.True);
+        var layout = resource.GetLayout();
+        Assert.That(layout.Lines.Single().Runs.Single().Sideways, Is.True);
         Assert.That(layout.Size.Height - before, Is.EqualTo(20).Within(0.01),
             "two grapheme clusters have two spacing cells; their combining marks must not add spacing");
-        var spaced = layout.Columns.Single().Runs.Single().Text.ToGeometries();
+        var spaced = layout.Lines.Single().Runs.Single().Text.ToGeometries();
         Assert.That(spaced.Length, Is.EqualTo(4), "each x and its accent must be separate glyphs in this fixture");
         for (int i = 0; i < spaced.Length; i++)
         {
@@ -137,37 +137,37 @@ public class VerticalTextTests
         TextBlock block = Create("ーーー");
         block.FontFamily.Value = new FontFamily("Roboto");
         using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.False,
+        Assert.That(resource.GetLayout().Lines.Single().Runs.Single().Sideways, Is.False,
             "the Japanese fallback supplies a vertical alternate");
         var cache = (IDictionary)typeof(TextBlock.Resource)
             .GetField("_verticalAlternates", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(resource)!;
         Assert.That(cache.Count, Is.EqualTo(1), "repeated punctuation shares the resolved typeface/cluster entry");
 
         block.Size.Value = 60;
-        block.Spacing.Value = 5;
+        block.LetterSpacing.Value = 5;
         bool changed = false;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(cache.Count, Is.EqualTo(1), "size and spacing do not invalidate alternate selection");
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.False);
+        Assert.That(resource.GetLayout().Lines.Single().Runs.Single().Sideways, Is.False);
         Assert.That(cache.Count, Is.EqualTo(1));
 
         block.Text.Value = "ーー";
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(cache.Count, Is.EqualTo(1), "text edits keep the typeface/cluster entries");
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.False);
+        Assert.That(resource.GetLayout().Lines.Single().Runs.Single().Sideways, Is.False);
         Assert.That(cache.Count, Is.EqualTo(1));
 
         TestFonts.Manager.SetFallbackFonts([], null);
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(cache.Count, Is.Zero, "font revisions invalidate cached selections");
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.True,
+        Assert.That(resource.GetLayout().Lines.Single().Runs.Single().Sideways, Is.True,
             "Roboto alone has no vertical alternate for this character");
         Assert.That(cache.Count, Is.EqualTo(1), "negative results are cached too");
 
         block.FontFamily.Value = TypefaceProvider.Typeface().FontFamily;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(cache.Count, Is.Zero);
-        Assert.That(resource.GetVerticalLayout().Columns.Single().Runs.Single().Sideways, Is.False);
+        Assert.That(resource.GetLayout().Lines.Single().Runs.Single().Sideways, Is.False);
     }
 
     [TestCase("日\n\n日\n")]
@@ -175,9 +175,9 @@ public class VerticalTextTests
     public void BlankColumns_UseTheSameFontMetricsAsOccupiedColumns(string content)
     {
         using var resource = Create(content).ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        var columns = resource.GetVerticalLayout().Columns;
+        var columns = resource.GetLayout().Lines;
         Assert.That(columns, Has.Count.EqualTo(4));
-        Assert.That(columns.Select(column => column.Width), Is.All.EqualTo(columns[0].Width).Within(0.01));
+        Assert.That(columns.Select(column => column.Extent.Height), Is.All.EqualTo(columns[0].Extent.Height).Within(0.01));
     }
 
     [Test]
@@ -237,15 +237,15 @@ public class VerticalTextTests
     {
         TextBlock block = Create("日<size=60>本</size>ABCか\u3099👩‍💻");
         using var resource = block.ToResource(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager });
-        var old = resource.GetVerticalLayout();
-        var text = old.Columns[0].Runs[0].Text;
-        Assert.That(old.Columns[0].Width, Is.GreaterThanOrEqualTo(60));
-        Assert.That(string.Concat(old.Columns[0].Runs.Select(r => r.Text.Text.ToString())), Is.EqualTo("日本ABCか\u3099👩‍💻"));
-        block.Spacing.Value = 5;
+        var old = resource.GetLayout();
+        var text = old.Lines[0].Runs[0].Text;
+        Assert.That(old.Lines[0].Extent.Height, Is.GreaterThanOrEqualTo(60));
+        Assert.That(string.Concat(old.Lines[0].Runs.Select(r => r.Text.Text.ToString())), Is.EqualTo("日本ABCか\u3099👩‍💻"));
+        block.LetterSpacing.Value = 5;
         bool changed = false;
         resource.Reconcile(block, new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }, ref changed);
         Assert.That(text.IsDisposed, Is.True);
-        Assert.That(resource.GetVerticalLayout(), Is.Not.SameAs(old));
+        Assert.That(resource.GetLayout(), Is.Not.SameAs(old));
     }
 
     [Test]

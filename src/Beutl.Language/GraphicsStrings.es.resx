@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>Ajusta las líneas y reduce las letras hasta que el texto no supere el número máximo de líneas.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Espaciado de caracteres</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Espacio entre los caracteres, como porcentaje del tamaño del texto.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Interlineado</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Distancia entre las líneas, como porcentaje de la altura de línea.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Ruby</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Añadir ruby…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Cambiar ruby…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Quitar ruby</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Familia de fuente</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Tamaño</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Espaciado de caracteres</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Dividir por caracteres</value>

@@ -99,7 +99,7 @@ public class TextPartLayoutTests
         var block = Create("日AB。\n\nC\n");
         block.WritingMode.Value = WritingMode.VerticalRl;
         using var text = block.ToResource(s_context);
-        var columns = text.GetVerticalLayout().Columns;
+        var columns = text.GetLayout().Lines;
         var layout = text.GetTextPartLayout();
 
         Assert.That(layout.Counts, Is.EqualTo(new TextPartCounts(5, 2, 4)));

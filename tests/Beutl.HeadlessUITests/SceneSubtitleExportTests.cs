@@ -69,7 +69,7 @@ public sealed class SceneSubtitleExportTests
         var scene = new Scene(640, 480, "Literal text export");
         Element element = Clip(scene, 0, 1000, 0, new TextBlock
         {
-            Text = { Value = "<b>Styled</b> <noparse><b>Literal & text</b></noparse> 2 < 3" },
+            Text = { Value = "<b>Styled</b> <ruby=じまく>字幕</ruby> <noparse><b>Literal & text</b></noparse> 2 < 3" },
         });
         var codec = new SrtCaptionCodec();
 
@@ -78,7 +78,7 @@ public sealed class SceneSubtitleExportTests
 
         Assert.That(result.Document?.Cues, Is.EqualTo(new[]
         {
-            Cue(0, 1000, "Styled <\u2060b>Literal & text<\u2060/b> 2 < 3"),
+            Cue(0, 1000, "Styled 字幕 <\u2060b>Literal & text<\u2060/b> 2 < 3"),
         }));
     }
 

@@ -192,10 +192,10 @@ public class TextWrappingTests
         Assert.Multiple(() =>
         {
             Assert.That(Lines(wrapped), Is.EqualTo(new[] { "今日は東京で開かれた", "新製品の発表会から、", "いちばん気になった機", "能を紹介します。" }));
-            Assert.That(wrapped.GetVerticalLayout().Columns, Has.Count.EqualTo(4));
+            Assert.That(wrapped.GetLayout().Lines, Has.Count.EqualTo(4));
             Assert.That(wrapped.Measure(Size.Infinity).Height, Is.EqualTo(1000));
             Assert.That(shrunk.Measure(Size.Infinity).Width, Is.LessThanOrEqualTo(300.3f).And.GreaterThan(200));
-            Assert.That(shrunk.GetVerticalLayout().Columns.Select(column => column.Height), Is.All.LessThanOrEqualTo(1001));
+            Assert.That(shrunk.GetLayout().Lines.Select(column => column.Length), Is.All.LessThanOrEqualTo(1001));
         });
     }
 
@@ -208,7 +208,7 @@ public class TextWrappingTests
         Assert.Multiple(() =>
         {
             Assert.That(Lines(row), Is.EqualTo(new[] { "今日は", "東京", "", "発表会" }));
-            Assert.That(column.GetVerticalLayout().Columns.Select(item => item.Runs.Count), Is.EqualTo(new[] { 1, 1, 0, 1, 0 }));
+            Assert.That(column.GetLayout().Lines.Select(item => item.Runs.Count), Is.EqualTo(new[] { 1, 1, 0, 1, 0 }));
         });
     }
 
@@ -218,12 +218,12 @@ public class TextWrappingTests
     {
         using TextBlock.Resource natural = Create(text, mode: WritingMode.VerticalRl);
         using TextBlock.Resource shrunk = Create(text, TextWrapping.ShrinkToBox, width: 100, mode: WritingMode.VerticalRl);
-        float[] widths = [.. natural.GetVerticalLayout().Columns.Select(column => column.Width)];
+        float[] widths = [.. natural.GetLayout().Lines.Select(column => column.Extent.Height)];
 
         Assert.Multiple(() =>
         {
             Assert.That(shrunk.Measure(Size.Infinity).Width, Is.EqualTo(100).Within(0.1f));
-            Assert.That(shrunk.GetVerticalLayout().Columns.Select(column => column.Width),
+            Assert.That(shrunk.GetLayout().Lines.Select(column => column.Extent.Height),
                 Is.EqualTo(widths.Select(width => width * 100 / widths.Sum())).Within(0.1f));
         });
     }
@@ -381,10 +381,5 @@ public class TextWrappingTests
     }
 
     private static float[] Widths(TextBlock.Resource text)
-    {
-        var widths = new List<float>();
-        foreach (Span<FormattedText> line in text.GetTextElements().Lines)
-            widths.Add(TextBlock.MeasureLine(line).Width);
-        return [.. widths];
-    }
+        => [.. text.GetLayout().Lines.Select(line => line.Length)];
 }

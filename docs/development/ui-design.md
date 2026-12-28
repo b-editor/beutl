@@ -174,6 +174,9 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
+- What is done to a part of a text, such as giving it a reading, is in the menu that the text has while it is edited (`PropertyEditor.TextMenu`), after a separator. It is off while nothing suitable is selected.
+- One value that a command still needs, such as that reading, is a field in a small popup below the text. Enter or a click elsewhere applies it, as in any field, and Escape leaves everything as it was.
+- A length that belongs to the size of a text, such as its letter and line spacing, is a percentage of that size, so that it looks the same after the size changes.
 - The settings of an effect, or of another item in a list, open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field.
 - The fields of something that an object can lack, such as the transform of a brush, are there from the start and show its defaults. The first edit adds it, and looking at it changes nothing.
 - A number that only some choices of another field use, such as the height of a text's box, has a field while one of them is chosen (`IOptionalEditor`), in the row below that field. The choice gives it a value that suits the scene, in the same step of the history.

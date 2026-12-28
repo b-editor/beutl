@@ -51,7 +51,7 @@ public class FontManagerIsolationTests
         resource.Measure(new Size(300, 200));
         TextElements elements = resource.GetTextElements();
         FormattedText? vertical = mode == WritingMode.VerticalRl
-            ? resource.GetVerticalLayout().Columns[0].Runs[0].Text : null;
+            ? resource.GetLayout().Lines[0].Runs[0].Text : null;
         int version = resource.Version;
 
         Assert.That(second.Revision, Is.EqualTo(first.Revision));
@@ -70,7 +70,7 @@ public class FontManagerIsolationTests
             foreach (FormattedText text in line)
                 Assert.That(text.Fonts, Is.SameAs(second));
         if (mode == WritingMode.VerticalRl)
-            Assert.That(resource.GetVerticalLayout().Columns[0].Runs[0].Text.Fonts, Is.SameAs(second));
+            Assert.That(resource.GetLayout().Lines[0].Runs[0].Text.Fonts, Is.SameAs(second));
     }
 
     [Test]

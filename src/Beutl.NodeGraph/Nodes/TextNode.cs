@@ -22,7 +22,8 @@ public partial class TextNode : GraphNode
         AddInput(Object.Value, Object.Value.FontStyle);
         AddInput(Object.Value, Object.Value.FontFamily);
         AddInput(Object.Value, Object.Value.Size);
-        AddInput(Object.Value, Object.Value.Spacing);
+        AddInput(Object.Value, Object.Value.LetterSpacing);
+        AddInput(Object.Value, Object.Value.LineSpacing);
         AddInput(Object.Value, Object.Value.Text);
         AddInput(Object.Value, Object.Value.Fill);
         AddInput(Object.Value, Object.Value.Pen);

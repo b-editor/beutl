@@ -457,6 +457,18 @@ public sealed partial class SchemaGenerator
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
 
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Text))
+        {
+            hints.Add("Tags style a part of the text: <b>, <i>, <size=48>, <color=#ff8800>, <font=Roboto>, <weight=700>, <cspace=10%> (letter spacing in percent of the size, or in pixels without the percent sign), and <single-line>, each with its closing tag. <ruby=かんじ>漢字</ruby> draws the reading かんじ in small letters over 漢字, or right of it in vertical text, for furigana. The base stays on one line, and all lines move apart by the room that the readings need. <noparse> draws what it encloses as it is.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.LetterSpacing))
+        {
+            hints.Add("A percentage of the size of the letters, 0 by default: 10 adds a tenth of the size after each letter, and a negative value moves them closer. It keeps its look when Size changes.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.LineSpacing))
+        {
+            hints.Add("A percentage of the distance that the lines need, 100 by default: 80 brings them closer and 150 puts half a line between them. It keeps its look when Size changes, changes nothing about a single line, and is the distance of the columns in vertical text.");
+        }
         else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Wrapping))
         {
             hints.Add("Keeps text of any length inside a box, so that no line breaks have to be placed by hand. Wrap ends lines at BoxWidth and keeps the letters at Size; ShrinkToBox also makes them smaller until all lines are within BoxHeight; ShrinkToLines makes them smaller until there are at most MaxLines lines, so MaxLines 1 fits a title into one line. The text never grows past Size: set a large Size to fill the box. Lines end between words, or between characters in Japanese and Chinese, never before a closing mark or a small kana, and line breaks in Text stay. What <single-line> encloses is not wrapped, so with Wrap it can be longer than the box. The block is as wide as BoxWidth, so set TextAlignment to Center for centered lines. In vertical text the columns end at BoxHeight, and ShrinkToBox keeps them within BoxWidth. measure_object_bounds gives the lines and the size that are drawn.");

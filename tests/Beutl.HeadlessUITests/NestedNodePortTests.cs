@@ -550,7 +550,7 @@ public class NestedNodePortTests
         var graph = new GraphModel();
         var node = new TextNode { Position = { Value = (16, 8) } };
         node.Object.Value.Size.Value = 232;
-        node.Object.Value.Spacing.Value = 0;
+        node.Object.Value.LetterSpacing.Value = 0;
         node.Object.Value.Text.Value = "Text";
         graph.Nodes.Add(node);
         using var vm = new NodeGraphViewModel(graph, editor);
@@ -558,7 +558,7 @@ public class NestedNodePortTests
         GraphNodeViewModel nodeVm = vm.Nodes.Single();
         var baselineRows = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
         var baselines = new Dictionary<string, (Border Frame, PropertyEditor Editor)>();
-        foreach (string name in new[] { "FontFamily", "Size", "Spacing", "Text" })
+        foreach (string name in new[] { "FontFamily", "Size", "LetterSpacing", "Text" })
         {
             var context = nodeVm.Items.Single(item => item.Model!.Name.Value == name).PropertyEditorContext!;
             Assert.That(PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Node, out Control? control), Is.True);

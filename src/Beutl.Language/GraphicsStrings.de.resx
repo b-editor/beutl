@@ -1430,6 +1430,30 @@
   <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
     <value>Bricht den Text um und verkleinert die Buchstaben, bis er höchstens die maximale Zeilenzahl hat.</value>
   </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Zeichenabstand</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Abstand zwischen den Zeichen in Prozent der Textgröße.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Zeilenabstand</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Abstand zwischen den Zeilen in Prozent der Zeilenhöhe.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Ruby</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Ruby hinzufügen…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Ruby ändern…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Ruby entfernen</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Schriftfamilie</value>
   </data>
@@ -1441,9 +1465,6 @@
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Größe</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Zeichenabstand</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Nach Zeichen aufteilen</value>
