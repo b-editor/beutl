@@ -224,6 +224,20 @@ public sealed class RuntimeComponentManagerTests
     }
 
     [Test]
+    public async Task What_an_extension_left_in_its_own_folder_goes_too()
+    {
+        string extension = Path.Combine(_home, "extensions", "Vendor.WaveTools");
+        string removed = Directory.CreateDirectory(Path.Combine(extension, ".removed-12345678")).FullName;
+        File.WriteAllText(Path.Combine(removed, "library.dll"), "It was loaded then.");
+        string installed = Directory.CreateDirectory(Path.Combine(extension, "wavetool")).FullName;
+        using RuntimeComponentManager manager = Manager();
+
+        await manager.CleanUpAsync(_timeout.Token);
+
+        Assert.That(Directory.GetDirectories(extension), Is.EquivalentTo(new[] { installed }));
+    }
+
+    [Test]
     public async Task A_folder_in_use_is_left_whole()
     {
         if (!OperatingSystem.IsWindows())

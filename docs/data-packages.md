@@ -72,7 +72,7 @@ both package
 ```
 
 All are copied recursively, so subdirectories are preserved. `{home}` is `$BEUTL_HOME`
-when that directory exists, otherwise `~/.beutl`.
+when that variable is set, otherwise `~/.beutl`.
 
 Pack the payload with `<files>`, keeping the directory name at the root of the package:
 
