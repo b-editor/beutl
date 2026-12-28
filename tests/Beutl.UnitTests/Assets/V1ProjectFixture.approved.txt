@@ -146,7 +146,7 @@ Layer 6: "Text" (XUXNqSRb.belm)
       Size = 48
       FontFamily = "Noto Sans JP"
       FontWeight = 700
-      Spacing = 4
+      LetterSpacing = 8.333333
       Text = "Made with Beutl 1.1.0"
       Fill.Color = "#ffffeb3b"
       Fill.TransformOrigin = "0%, 0%"

@@ -216,7 +216,9 @@ public class V1ProjectFixtureTests
         {
             string[] notRead = writtenValue
                 .Select(static property => property.Key)
-                .Where(key => key is not ("Id" or "$type") && !actual.ContainsKey(key))
+                .Where(key => key is not ("Id" or "$type") && !actual.ContainsKey(key)
+                    && !obj.Properties.SelectMany(property => property.GetAttributes().OfType<FormerPersistedNameAttribute>())
+                        .Any(former => former.Name == key))
                 .ToArray();
             if (notRead.Length > 0) line($"      1.1.0 values not read: {string.Join(", ", notRead)}");
         }
