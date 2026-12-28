@@ -632,6 +632,72 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>바운스</value>
   </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>반복…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0} 반복</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>반복: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>키프레임 앞뒤에서는 값이 멈춥니다.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>되풀이</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>키프레임의 움직임을 같은 방향으로 되풀이합니다.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>왕복</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>키프레임을 역방향과 정방향으로 번갈아 재생합니다.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>누적</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>바뀐 만큼을 더해 가며 되풀이합니다.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>속도 유지</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>끝 키프레임에서의 속도로 계속 움직입니다. 그곳에서 멈추는 움직임은 멈춘 채로 있습니다.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>이 종류의 값은 더할 수 없습니다.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>둘 이상의 시각에 키프레임이 필요합니다.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>범위</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>앞</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>첫 키프레임보다 앞</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>뒤</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>마지막 키프레임보다 뒤</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>둘 다</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>반복으로 바꾸기</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>혼합</value>
   </data>

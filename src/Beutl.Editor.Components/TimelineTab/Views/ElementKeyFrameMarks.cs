@@ -7,11 +7,14 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 
 // The keyframe times of a clip's objects as small diamonds along its bottom edge, the shape the inline layers under the
 // clip draw keys in. A diamond closer to the one before than its own width is left out, so a zoomed-out clip shows one
-// where several keys are.
+// where several keys are. Where a loop repeats a key, only the outline of one is drawn.
 public sealed class ElementKeyFrameMarks : Control
 {
     public static readonly StyledProperty<IReadOnlyList<MediaTime>?> TimesProperty =
         AvaloniaProperty.Register<ElementKeyFrameMarks, IReadOnlyList<MediaTime>?>(nameof(Times));
+
+    public static readonly StyledProperty<IReadOnlyList<MediaTime>?> RepeatsProperty =
+        AvaloniaProperty.Register<ElementKeyFrameMarks, IReadOnlyList<MediaTime>?>(nameof(Repeats));
 
     public static readonly StyledProperty<float> ScaleProperty =
         AvaloniaProperty.Register<ElementKeyFrameMarks, float>(nameof(Scale), 1);
@@ -28,7 +31,7 @@ public sealed class ElementKeyFrameMarks : Control
 
     static ElementKeyFrameMarks()
     {
-        AffectsRender<ElementKeyFrameMarks>(TimesProperty, ScaleProperty, FillProperty, StrokeProperty);
+        AffectsRender<ElementKeyFrameMarks>(TimesProperty, RepeatsProperty, ScaleProperty, FillProperty, StrokeProperty);
     }
 
     public ElementKeyFrameMarks()
@@ -41,6 +44,13 @@ public sealed class ElementKeyFrameMarks : Control
     {
         get => GetValue(TimesProperty);
         set => SetValue(TimesProperty, value);
+    }
+
+    // The times at which a loop repeats a key, from the element's start.
+    public IReadOnlyList<MediaTime>? Repeats
+    {
+        get => GetValue(RepeatsProperty);
+        set => SetValue(RepeatsProperty, value);
     }
 
     public float Scale
@@ -92,9 +102,28 @@ public sealed class ElementKeyFrameMarks : Control
         if (Times is not { Count: > 0 } times || Fill is not { } fill) return;
 
         List<double> centers = Layout(times, Scale, Bounds.Width);
+        if (Repeats is { Count: > 0 } repeats)
+        {
+            // A key is never hidden behind one that is only repeated.
+            List<double> free = Layout(repeats, Scale, Bounds.Width);
+            free.RemoveAll(x => centers.Exists(center => Math.Abs(center - x) < MarkSize));
+            // The outline lies within the shape of a key, over its ring.
+            const double outline = (MarkSize / 2) - 0.7;
+            if (free.Count > 0)
+                context.DrawGeometry(Stroke, new Pen(fill, 1, lineJoin: PenLineJoin.Miter), CreateDiamonds(free, outline));
+        }
+
         if (centers.Count == 0) return;
 
-        const double half = MarkSize / 2;
+        StreamGeometry geometry = CreateDiamonds(centers, MarkSize / 2);
+        // A pen two pixels wide, half of which the fill then covers, rings the diamond without making it smaller.
+        if (GetRingPen() is { } ring)
+            context.DrawGeometry(null, ring, geometry);
+        context.DrawGeometry(fill, null, geometry);
+    }
+
+    private StreamGeometry CreateDiamonds(List<double> centers, double half)
+    {
         double y = Bounds.Height / 2;
         var geometry = new StreamGeometry();
         using (StreamGeometryContext figures = geometry.Open())
@@ -109,10 +138,7 @@ public sealed class ElementKeyFrameMarks : Control
             }
         }
 
-        // A pen two pixels wide, half of which the fill then covers, rings the diamond without making it smaller.
-        if (GetRingPen() is { } ring)
-            context.DrawGeometry(null, ring, geometry);
-        context.DrawGeometry(fill, null, geometry);
+        return geometry;
     }
 
     private Pen? GetRingPen()

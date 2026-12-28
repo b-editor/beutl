@@ -258,6 +258,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>サインインが無効になりました。再度サインインしてください。</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>サインインしました</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>サインインをキャンセルしました</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>サインインできませんでした</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>このタブを閉じて、Beutl に戻ってください。</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Beutl に戻って、もう一度サインインしてください。</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>ファイルが選択されていません</value>
   </data>

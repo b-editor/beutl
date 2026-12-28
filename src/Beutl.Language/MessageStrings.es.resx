@@ -263,6 +263,21 @@ Podrás seguir editando cuando termine.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>El inicio de sesión ha dejado de ser válido. Vuelve a iniciar sesión.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Sesión iniciada</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Inicio de sesión cancelado</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>No se pudo iniciar sesión</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Cierra esta pestaña y vuelve a Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Vuelve a Beutl e inicia sesión de nuevo.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>No se seleccionó ningún archivo</value>
   </data>

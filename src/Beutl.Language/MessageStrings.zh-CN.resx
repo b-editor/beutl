@@ -263,6 +263,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>登录已失效。请重新登录。</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>登录成功</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>已取消登录</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>登录失败</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>请关闭此标签页并返回 Beutl。</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>请返回 Beutl 重新登录。</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>未选择文件</value>
   </data>

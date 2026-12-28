@@ -140,7 +140,8 @@ internal sealed class PreviewEditingHost : IDisposable
         return View.image.TranslatePoint(new Point(framePoint.X * scale, framePoint.Y * scale), Window)!.Value;
     }
 
-    // The next press is the first click of its own, even at the same place and right after this one.
+    // The next press is the first click of its own, even at the same place and right after this one. Two clicks are a double click
+    // only while they come quickly, so that what they are on has to be selected before, which takes a while.
     public async Task PressAsync(Point at, RawInputModifiers modifiers = RawInputModifiers.None, MouseButton button = MouseButton.Left, int times = 1)
     {
         Point point = ToWindow(at);

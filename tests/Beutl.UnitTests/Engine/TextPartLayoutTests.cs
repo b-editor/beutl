@@ -62,6 +62,7 @@ public class TextPartLayoutTests
 
         Assert.That(lines.Current[0].GetGlyphParts().ToArray().Select(glyph => glyph.Cluster), Is.EqualTo(new[] { 0, 3 }));
         Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(1, 0, 0) }));
+        Assert.That(text.GetTextPartLayout().Positions.Texts.ToArray(), Is.EqualTo(new[] { "ffi", "X" }));
     }
 
     [Test]
@@ -71,6 +72,7 @@ public class TextPartLayoutTests
 
         Assert.That(text.GetTextPartLayout().Counts, Is.EqualTo(new TextPartCounts(2, 1, 1)));
         Assert.That(GetGlyphs(text), Is.EqualTo(new TextPartIndices[] { new(0, 0, 0), new(0, 0, 0), new(1, 0, 0) }));
+        Assert.That(text.GetTextPartLayout().Positions.Texts.ToArray(), Is.EqualTo(new[] { "x\u0301", "x" }));
     }
 
     [Test]

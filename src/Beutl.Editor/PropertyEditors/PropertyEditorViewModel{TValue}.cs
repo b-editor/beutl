@@ -584,6 +584,11 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         return true;
     }
 
+    internal override bool SetOwnExpression(string expressionString, [NotNullWhen(false)] out string? error)
+        => PropertyAdapter is IExpressionPropertyAdapter<TValue> { Expression: IComponentExpression }
+            ? Expression.TryParse<TValue>(expressionString, out StringExpression<TValue>? own, out error) && SetExpression(own, out error)
+            : SetExpression(expressionString, out error);
+
     internal override PropertyLinkExpressionWriter? CreateLinkExpressionWriter()
         => PropertyAdapter is IExpressionPropertyAdapter<TValue> adapter
             ? new PropertyLinkExpressionWriter<TValue>(
