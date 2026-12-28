@@ -22,7 +22,6 @@ namespace Beutl.Pages;
 public sealed partial class SettingsDialog : FAAppWindow
 {
     private readonly PageResolver _pageResolver;
-    private readonly List<FANavigationViewItem> _pageItems;
     private readonly ILogger _logger = Log.CreateLogger<SettingsDialog>();
     private object? _pendingNavigation;
     private SettingsDialogViewModel? _viewModel;
@@ -96,15 +95,16 @@ public sealed partial class SettingsDialog : FAAppWindow
         _pageResolver = new PageResolver();
         _ = new NavigationProvider(frame, _pageResolver);
 
-        _pageItems = GetItems();
-        nav.MenuItemsSource = _pageItems;
+        List<FANavigationViewItem> items = GetItems();
+        nav.MenuItemsSource = items;
+        FANavigationViewItem selected = items[0];
 
         frame.Navigating += Frame_Navigating;
         frame.Navigated += Frame_Navigated;
         nav.ItemInvoked += Nav_ItemInvoked;
         nav.BackRequested += Nav_BackRequested;
 
-        nav.SelectedItem = _pageItems[0];
+        nav.SelectedItem = selected;
         InitializeSearch();
         frame.Loaded += OnFrameLoaded;
         Activated += OnActivated;
@@ -277,11 +277,7 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     private void Nav_ItemInvoked(object? sender, FANavigationViewItemInvokedEventArgs e)
     {
-        if (e.InvokedItemContainer is FANavigationViewItem { Tag: SearchItem item })
-        {
-            OpenSearchItem(item);
-        }
-        else if (e.InvokedItemContainer is FANavigationViewItem nvi)
+        if (e.InvokedItemContainer is FANavigationViewItem nvi)
         {
             OnItemInvoked(nvi);
         }
@@ -341,10 +337,25 @@ public sealed partial class SettingsDialog : FAAppWindow
     {
         _logger.LogInformation("Navigate to '{PageName}'.", e.SourcePageType.Name);
 
+        foreach (FANavigationViewItem nvi in nav.MenuItemsSource)
+        {
+            if (nvi.Tag is Type tag)
+            {
+                int order1 = _pageResolver.GetOrder(tag);
+                int order2 = _pageResolver.GetOrder(e.SourcePageType);
+
+                if (order1 == order2)
+                {
+                    nav.SelectedItem = nvi;
+                    break;
+                }
+            }
+        }
+
         if (!_isOpeningSearchResult)
         {
             _openedSearchItem = null;
-            SelectShownItem();
+            SelectShownResult();
         }
     }
 

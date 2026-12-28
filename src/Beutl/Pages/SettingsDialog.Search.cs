@@ -1,5 +1,4 @@
 ﻿using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -16,8 +15,25 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Pages;
 
-// The search box above the pages of the pane. While something is typed in it, the pane lists what the search finds in
-// their place: each page, with the settings found on it below. A setting opens its page and is shown there.
+// A row of the results: a page, or a setting on it.
+internal sealed record SettingsSearchItem(SettingsSearchResult Page, SettingsSearchRow? Row, FAIconSource? Icon)
+{
+    public string Title => Row?.Title ?? Page.Title;
+
+    public string? Description => Row?.Description;
+
+    public string? Section => Row?.Section;
+
+    public bool IsPage => Row is null;
+
+    public bool IsSameAs(SettingsSearchItem? other)
+        => other is not null && Equals(Page.Key, other.Page.Key) && Row?.Title == other.Row?.Title;
+}
+
+// The search box above the pages of the pane. While something is typed in it, the results take the place of the pages:
+// each page, with the settings found on it below. A setting opens its page and is shown there. The results are a list of
+// their own, as FANavigationView does not take other items well: a selection made in code closes its pane in a narrow
+// window, and new items make it throw after the selected one was clicked again.
 public sealed partial class SettingsDialog
 {
     // How much of the page shows above and below a setting that the search scrolls to.
@@ -25,16 +41,13 @@ public sealed partial class SettingsDialog
 
     private SettingsSearch? _search;
     private IDisposable? _extensionsSubscription;
-    // What was last opened from the results, whose item stays selected while the results change.
-    private SearchItem? _openedSearchItem;
+    // What was last opened from the results, which stays selected while the results change.
+    private SettingsSearchItem? _openedSearchItem;
     private bool _isOpeningSearchResult;
+    // Whether the arrow keys chose the selected result, which Enter opens then.
+    private bool _isResultPicked;
 
-    // What an item of the results stands for: a page, or a setting on it.
-    private sealed record SearchItem(SettingsSearchResult Page, SettingsSearchRow? Row)
-    {
-        public bool IsSameAs(SearchItem? other)
-            => other is not null && Equals(Page.Key, other.Page.Key) && Row?.Title == other.Row?.Title;
-    }
+    private bool IsSearching => nav.Classes.Contains("searching");
 
     private void InitializeSearch()
     {
@@ -44,11 +57,12 @@ public sealed partial class SettingsDialog
                 UpdateSearch();
         };
         SearchBox.AddHandler(KeyDownEvent, OnSearchBoxKeyDown, RoutingStrategies.Tunnel);
+        PickerListNavigation.ConfirmOnClickOrEnter(ResultList, item => OpenSearchItem((SettingsSearchItem)item));
         nav.PropertyChanged += (_, e) =>
         {
-            // Settings have no icon to show in a closed pane, so the pages come back. After the click that closed it.
+            // A closed pane has room for the icons of the pages alone.
             if (e.Property == FANavigationView.IsPaneOpenProperty && !nav.IsPaneOpen)
-                Dispatcher.UIThread.Post(ClearSearch);
+                ClearSearch();
         };
     }
 
@@ -75,7 +89,7 @@ public sealed partial class SettingsDialog
     // in memory, and open settings that nothing reads any more.
     private void OnExtensionsChanged()
     {
-        if (ReferenceEquals(nav.MenuItemsSource, _pageItems))
+        if (!IsSearching)
             return;
 
         if (_openedSearchItem?.Page.Key is Extension)
@@ -88,43 +102,24 @@ public sealed partial class SettingsDialog
     private void UpdateSearch()
     {
         bool isSearching = _search is not null && !string.IsNullOrWhiteSpace(SearchBox.Text);
-        SettingsSearchResult[] results = isSearching ? _search!.Find(SearchBox.Text) : [];
-        var previous = (List<FANavigationViewItem>)nav.MenuItemsSource;
-        nav.MenuItemsSource = isSearching ? CreateSearchItems(results) : _pageItems;
-        // The navigation view holds on to items that it no longer shows, and they would hold an extension that is unloaded.
-        if (!ReferenceEquals(previous, _pageItems))
-            previous.ForEach(item => item.Tag = null);
-        NoSearchResults.IsVisible = isSearching && results.Length == 0;
+        SettingsSearchItem[] items = isSearching ? CreateSearchItems(_search!.Find(SearchBox.Text)) : [];
+        nav.Classes.Set("searching", isSearching);
+        ResultList.ItemsSource = items;
+        SearchResults.IsVisible = isSearching;
+        NoSearchResults.IsVisible = items.Length == 0;
         if (!isSearching)
             _openedSearchItem = null;
-        SelectShownItem();
+        _isResultPicked = false;
+        SelectShownResult();
     }
 
-    private static List<FANavigationViewItem> CreateSearchItems(SettingsSearchResult[] results)
-    {
-        var items = new List<FANavigationViewItem>();
-        foreach (SettingsSearchResult result in results)
-        {
-            items.Add(new FANavigationViewItem
-            {
-                Content = result.Title,
-                IconSource = FindPaneEntry(result)?.CreateIcon(),
-                Tag = new SearchItem(result, null),
-            });
-            items.AddRange(result.Rows.Select(row =>
-            {
-                var item = new FANavigationViewItem
-                {
-                    Content = row,
-                    Tag = new SearchItem(result, row),
-                };
-                AutomationProperties.SetName(item, row.Title);
-                return item;
-            }));
-        }
-
-        return items;
-    }
+    private static SettingsSearchItem[] CreateSearchItems(SettingsSearchResult[] results)
+        =>
+        [
+            .. results.SelectMany(result => result.Rows
+                .Select(row => new SettingsSearchItem(result, row, null))
+                .Prepend(new SettingsSearchItem(result, null, FindPaneEntry(result)?.CreateIcon()))),
+        ];
 
     private static SettingsPaneEntry? FindPaneEntry(SettingsSearchResult result)
     {
@@ -132,19 +127,16 @@ public sealed partial class SettingsDialog
         return FindPaneEntry(s_pages.First(page => page.ContextType == context).PageType);
     }
 
-    // Selects the item of the page that is shown, or of the setting that was opened from the results.
-    private void SelectShownItem()
+    // Selects the setting that was opened from the results, or else the page that is shown.
+    private void SelectShownResult()
     {
-        var items = (List<FANavigationViewItem>)nav.MenuItemsSource;
         object? context = (frame.Content as Control)?.DataContext;
-        Type? shown = FindPaneEntry(frame.Content?.GetType())?.PageType;
-        nav.SelectedItem = ReferenceEquals(items, _pageItems)
-            ? items.Find(item => Equals(item.Tag, shown)) ?? nav.SelectedItem
-            : items.Find(item => ((SearchItem)item.Tag!).IsSameAs(_openedSearchItem))
-              ?? items.Find(item => item.Tag is SearchItem { Row: null } found && found.Page.IsPageOf(context));
+        SettingsSearchItem[] items = [.. ResultList.Items.OfType<SettingsSearchItem>()];
+        ResultList.SelectedItem = Array.Find(items, item => item.IsSameAs(_openedSearchItem))
+            ?? Array.Find(items, item => item.IsPage && item.Page.IsPageOf(context));
     }
 
-    private void OpenSearchItem(SearchItem item)
+    private void OpenSearchItem(SettingsSearchItem item)
     {
         object? shown = (frame.Content as Control)?.DataContext;
         if (_viewModel is not { } settings || (item.Row?.Opens?.Invoke(settings) ?? item.Page.GetContext(shown)) is not { } context)
@@ -162,7 +154,10 @@ public sealed partial class SettingsDialog
         }
 
         _openedSearchItem = item;
-        SelectShownItem();
+        SelectShownResult();
+        // Over the page, the pane closes as it does after a click on a page.
+        if (nav.DisplayMode != FANavigationViewDisplayMode.Expanded)
+            nav.IsPaneOpen = false;
         if (item.Row is { Opens: null } row)
         {
             // Once the page has its rows, and they their places.
@@ -215,19 +210,29 @@ public sealed partial class SettingsDialog
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        var items = (List<FANavigationViewItem>)nav.MenuItemsSource;
         switch (e.Key)
         {
             case Key.Escape when !string.IsNullOrEmpty(SearchBox.Text):
                 ClearSearch();
                 e.Handled = true;
                 break;
-            case Key.Enter when items.FirstOrDefault()?.Tag is SearchItem first:
-                OpenSearchItem(first with { Row = first.Page.BestRow });
+            case Key.Enter when ResultList.Items.OfType<SettingsSearchItem>().FirstOrDefault() is { } first:
+                OpenSearchItem(_isResultPicked && ResultList.SelectedItem is SettingsSearchItem picked
+                    ? picked
+                    : first with { Row = first.Page.BestRow });
+                e.Handled = true;
+                break;
+            case Key.Down or Key.Up when IsSearching:
+                // The first press starts at the best match, wherever the page that is shown is among the results.
+                if (!_isResultPicked)
+                    ResultList.SelectedIndex = -1;
+                PickerListNavigation.MoveSelection(ResultList, e);
+                _isResultPicked = true;
                 e.Handled = true;
                 break;
             case Key.Down:
-                items.FirstOrDefault()?.Focus(NavigationMethod.Directional);
+                // Otherwise the box would open its list, which is empty.
+                (nav.SelectedItem as Control)?.Focus(NavigationMethod.Directional);
                 e.Handled = true;
                 break;
         }

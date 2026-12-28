@@ -150,7 +150,7 @@ public sealed partial class SettingsSyncDialogTests
         try
         {
             FAFrame frame = await ShowAsync(dialog, viewModel);
-            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            ListBox results = dialog.FindControl<ListBox>("ResultList")!;
             Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
             dialog.FindControl<AutoCompleteBox>("SearchBox")!.Text = "proxy";
             HeadlessTestHelpers.Render(3);
@@ -159,17 +159,14 @@ public sealed partial class SettingsSyncDialogTests
             await ChooseAsync(frame, mac.EnvironmentId);
             Assert.That(Found(), Does.Not.Contain(SettingsStrings.ProxyStoreRootPath).And.Contain(SettingsStrings.ProxyDefaultPreset));
             HeadlessTestHelpers.Click(
-                nav.MenuItemsSource.OfType<FANavigationViewItem>()
-                    .Single(item => item.Content is SettingsSearchRow row && row.Title == SettingsStrings.ProxyDefaultPreset),
-                ticks: 3);
+                results.ContainerFromIndex(Array.IndexOf(Found(), SettingsStrings.ProxyDefaultPreset))!, ticks: 3);
             Assert.That(frame.Content, Is.TypeOf<PerformanceSettingsPage>());
             Assert.That(((Control)frame.Content!).DataContext, Is.SameAs(viewModel.Performance), "That environment's page.");
 
             await ChooseAsync(frame, null, SettingsSyncEditScope.AllEnvironments);
             Assert.That(Found(), Does.Contain(SettingsStrings.ProxyStoreRootPath));
 
-            string[] Found() => [.. nav.MenuItemsSource.OfType<FANavigationViewItem>().Select(item => item.Content)
-                .OfType<SettingsSearchRow>().Select(row => row.Title)];
+            string[] Found() => [.. results.Items.OfType<SettingsSearchItem>().Select(item => item.Title)];
         }
         finally
         {

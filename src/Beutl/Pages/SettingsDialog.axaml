@@ -5,9 +5,9 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Pages"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
-             xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              d:DesignHeight="450"
              d:DesignWidth="800"
              mc:Ignorable="d">
@@ -19,18 +19,6 @@
             <!--  As wide as the items below the search box, so that its icon is above theirs.  -->
             <Thickness x:Key="NavigationViewAutoSuggestBoxMargin">4,0</Thickness>
         </ui:FANavigationView.Resources>
-        <ui:FANavigationView.DataTemplates>
-            <!--  A setting that the search found, whose name starts where that of its page does.  -->
-            <DataTemplate x:CompileBindings="True" x:DataType="vm:SettingsSearchRow">
-                <StackPanel Margin="24,6,8,6" Spacing="2">
-                    <ctrls:TrimmedTextBlock Description="{Binding Description}" Text="{Binding Title}" />
-                    <ctrls:TrimmedTextBlock Classes="found-setting-section"
-                                            FontSize="12"
-                                            IsVisible="{Binding Section, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                            Text="{Binding Section}" />
-                </StackPanel>
-            </DataTemplate>
-        </ui:FANavigationView.DataTemplates>
         <ui:FANavigationView.Styles>
             <Style Selector="ui|FANavigationView /template/ SplitView Border#ContentGridBorder">
                 <Setter Property="Background" Value="Transparent" />
@@ -46,8 +34,22 @@
                 <Setter Property="Grid.ColumnSpan" Value="3" />
                 <Setter Property="Margin" Value="0,-40,0,0" />
             </Style>
+            <!--  The results of the search take the place of the pages, with the height that is left.  -->
+            <Style Selector="ui|FANavigationView.searching /template/ Grid#ItemsContainerGrid">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="ui|FANavigationView.searching /template/ ContentControl#PaneCustomContentBorder">
+                <Setter Property="Grid.Row" Value="6" />
+            </Style>
+            <!--  Laid out as the items of the pages.  -->
+            <Style Selector="ListBox#ResultList > ListBoxItem">
+                <Setter Property="MinHeight" Value="40" />
+                <Setter Property="Margin" Value="2,0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            </Style>
             <!--  Not on a selected item, whose fill in high contrast needs the color of the item's own text.  -->
-            <Style Selector="ui|FANavigationViewItem[IsSelected=False] TextBlock.found-setting-section">
+            <Style Selector="ListBoxItem:not(:selected) TextBlock.found-setting-section">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             </Style>
         </ui:FANavigationView.Styles>
@@ -87,13 +89,51 @@
             </AutoCompleteBox>
         </ui:FANavigationView.AutoCompleteBox>
         <ui:FANavigationView.PaneCustomContent>
-            <!--  The pane's content is as wide as what is in it, so this is as wide as the items, which reach 1 px out of
+            <!--  The pane's content is as wide as what is in it, so this is as wide as the pages, which reach 1 px out of
                   the pane on both sides.  -->
-            <Panel x:Name="NoSearchResults"
+            <Panel x:Name="SearchResults"
                    Width="{Binding #nav.OpenPaneLength}"
-                   Margin="1,0"
+                   Margin="1,0,1,8"
                    IsVisible="False">
-                <ctrls:EmptyState Title="{x:Static lang:SettingsStrings.SearchSettings_NoResults}">
+                <ListBox x:Name="ResultList"
+                         Margin="-1,0"
+                         AutomationProperties.Name="{x:Static lang:SettingsStrings.SearchSettings}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                    <!--  A virtualizing panel keeps the rows it takes away, which would hold an extension that is unloaded.  -->
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:CompileBindings="True" x:DataType="local:SettingsSearchItem">
+                            <!--  The name of a setting starts where that of its page does, after the icon.  -->
+                            <Panel>
+                                <Viewbox Width="16"
+                                         Height="16"
+                                         Margin="12,0,0,0"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Center"
+                                         IsVisible="{Binding IsPage}">
+                                    <ui:FAIconSourceElement IconSource="{Binding Icon}" />
+                                </Viewbox>
+                                <StackPanel Margin="44,6,8,6"
+                                            VerticalAlignment="Center"
+                                            Spacing="2">
+                                    <ctrls:TrimmedTextBlock Description="{Binding Description}" Text="{Binding Title}" />
+                                    <ctrls:TrimmedTextBlock Classes="found-setting-section"
+                                                            FontSize="12"
+                                                            IsVisible="{Binding Section, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                            Text="{Binding Section}" />
+                                </StackPanel>
+                            </Panel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ctrls:EmptyState x:Name="NoSearchResults"
+                                  Title="{x:Static lang:SettingsStrings.SearchSettings_NoResults}"
+                                  VerticalAlignment="Top">
                     <ctrls:EmptyState.Icon>
                         <icons:FluentIcon Icon="Search" />
                     </ctrls:EmptyState.Icon>

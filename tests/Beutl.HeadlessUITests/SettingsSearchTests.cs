@@ -54,7 +54,7 @@ public sealed class SettingsSearchTests
         Assert.That(host.Titles, Does.Not.Contain(SettingsStrings.EnableFrameCache));
         host.Capture("results");
 
-        HeadlessTestHelpers.Click(host.Item(SettingsStrings.ProxyDefaultPreset), ticks: 3);
+        host.Click(SettingsStrings.ProxyDefaultPreset);
         HeadlessTestHelpers.Render(3);
         var page = (PerformanceSettingsPage)host.Frame.Content!;
         OptionsDisplayItem row = Row(page, SettingsStrings.ProxyDefaultPreset);
@@ -72,7 +72,7 @@ public sealed class SettingsSearchTests
         int visited = host.Frame.BackStack.Count;
         OptionsDisplayItem.HighlightDuration = TimeSpan.FromMilliseconds(1);
         host.Type("gpu");
-        HeadlessTestHelpers.Click(host.Item(SettingsStrings.SelectedGpu), ticks: 3);
+        host.Click(SettingsStrings.SelectedGpu);
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
@@ -108,7 +108,7 @@ public sealed class SettingsSearchTests
         Assert.That(host.Titles, Is.EqualTo(pages));
 
         // The page list works as before.
-        HeadlessTestHelpers.Click(host.Item(Strings.Editor), ticks: 3);
+        host.Click(Strings.Editor);
         Assert.That(host.Frame.Content, Is.TypeOf<EditorSettingsPage>());
         Assert.That(host.Selected, Is.EqualTo(Strings.Editor));
     }
@@ -123,21 +123,56 @@ public sealed class SettingsSearchTests
         host.Dialog.KeyTextInput("proxy");
         HeadlessTestHelpers.Render(3);
         host.Press(PhysicalKey.ArrowDown);
-        Assert.That(host.Item(SettingsStrings.Performance).IsFocused, Is.True);
+        Assert.That(host.Selected, Is.EqualTo(SettingsStrings.Performance));
         host.Press(PhysicalKey.ArrowDown);
+        host.Press(PhysicalKey.ArrowDown);
+        Assert.That(host.Selected, Is.EqualTo(host.Titles[2]));
+        Assert.That(host.Frame.Content, Is.TypeOf<AccountSettingsPage>(), "Choosing opens nothing yet.");
         host.Press(PhysicalKey.Enter);
         Assert.Multiple(() =>
         {
             Assert.That(host.Frame.Content, Is.TypeOf<PerformanceSettingsPage>());
-            Assert.That(host.Selected, Is.EqualTo(host.Titles[1]));
+            Assert.That(host.Selected, Is.EqualTo(host.Titles[2]));
+            Assert.That(host.SearchBox.IsKeyboardFocusWithin, Is.True);
         });
+    }
+
+    // FANavigationView keeps in mind that an item was invoked which was selected already, and failed when the search
+    // replaced its items then.
+    [AvaloniaTest]
+    public async Task Typing_goes_on_after_the_selected_item_is_opened_again()
+    {
+        await using DialogHost host = await DialogHost.OpenAsync();
+        InvokeSelected();
+        host.Type("proxy");
+        Assert.That(host.Titles, Does.Contain(SettingsStrings.ProxyDefaultPreset), "After a page.");
+
+        host.Press(PhysicalKey.Enter);
+        string? opened = host.Selected;
+        InvokeSelected();
+        host.Type("cache");
+        Assert.That(host.Titles, Does.Contain(SettingsStrings.EnableFrameCache), "After a setting.");
+        Assert.That(host.Selected, Is.Not.Null.And.Not.EqualTo(opened));
+
+        host.Press(PhysicalKey.Enter);
+        InvokeSelected();
+        Control page = (Control)host.Frame.Content!;
+        host.Type("");
+        Assert.That(host.Selected, Is.EqualTo(SettingsStrings.Performance));
+        Assert.That(host.Frame.Content, Is.SameAs(page), "The pages come back without opening one.");
+
+        void InvokeSelected()
+        {
+            host.SelectedContainer!.Focus();
+            host.Press(PhysicalKey.Enter);
+        }
     }
 
     [AvaloniaTest]
     public async Task Nothing_found_is_said()
     {
         await using DialogHost host = await DialogHost.OpenAsync();
-        var none = host.Dialog.FindControl<Panel>("NoSearchResults")!;
+        var none = host.Dialog.FindControl<EmptyState>("NoSearchResults")!;
         host.Type("zzzz");
         Assert.That(host.Titles, Is.Empty);
         Assert.That(none.IsEffectivelyVisible, Is.True);
@@ -145,7 +180,7 @@ public sealed class SettingsSearchTests
         host.Capture("nothing");
 
         host.Type("");
-        Assert.That(none.IsVisible, Is.False);
+        Assert.That(none.IsEffectivelyVisible, Is.False);
     }
 
     [AvaloniaTest]
@@ -210,7 +245,7 @@ public sealed class SettingsSearchTests
         await using DialogHost host = await DialogHost.OpenAsync();
         KeyMapSettingsItem command = host.Settings.KeyMap.Group.SelectMany(group => group.Items).First();
         host.Type(command.CommandName);
-        HeadlessTestHelpers.Click(host.Item(SettingsStrings.Keymap), ticks: 3);
+        host.Click(SettingsStrings.Keymap);
         Assert.Multiple(() =>
         {
             Assert.That(host.Frame.Content, Is.TypeOf<KeyMapSettingsPage>());
@@ -219,12 +254,11 @@ public sealed class SettingsSearchTests
         });
 
         // By its own name the page opens with every command.
-        host.Type(SettingsStrings.Keymap);
-        if (!host.Settings.KeyMap.HasMatch(SettingsStrings.Keymap))
-        {
-            HeadlessTestHelpers.Click(host.Item(SettingsStrings.Keymap), ticks: 3);
-            Assert.That(host.Settings.KeyMap.SearchText.Value, Is.Null.Or.Empty);
-        }
+        host.Type("keymap");
+        Assert.That(host.Settings.KeyMap.HasMatch("keymap"), Is.False);
+        // Not with a click, which would be the second one of a double click at this place.
+        host.Press(PhysicalKey.Enter);
+        Assert.That(host.Settings.KeyMap.SearchText.Value, Is.Null.Or.Empty);
     }
 
     [AvaloniaTest]
@@ -234,7 +268,7 @@ public sealed class SettingsSearchTests
         await using DialogHost host = await DialogHost.OpenAsync(extension);
         host.Type("second path");
         Assert.That(host.Titles, Is.EqualTo(new[] { extension.DisplayName, "Second path" }));
-        HeadlessTestHelpers.Click(host.Item("Second path"), ticks: 3);
+        host.Click("Second path");
         HeadlessTestHelpers.Render(3);
         var page = (Control)host.Frame.Content!;
         Assert.That(page, Is.TypeOf<AnExtensionSettingsPage>());
@@ -247,8 +281,7 @@ public sealed class SettingsSearchTests
         // Again on the page that is shown.
         int visited = host.Frame.BackStack.Count;
         host.Type("first path");
-        HeadlessTestHelpers.Click(host.Item("First path"), ticks: 3);
-        HeadlessTestHelpers.Render(3);
+        host.Press(PhysicalKey.Enter);
         Assert.That(host.Frame.BackStack, Has.Count.EqualTo(visited));
         Assert.That(Row(page, "First path").Classes, Does.Contain(":highlighted"));
 
@@ -326,7 +359,7 @@ public sealed class SettingsSearchTests
     {
         await using DialogHost host = await DialogHost.OpenAsync();
         host.Type(SettingsStrings.DecoderPriority);
-        HeadlessTestHelpers.Click(host.Item(SettingsStrings.DecoderPriority), ticks: 3);
+        host.Click(SettingsStrings.DecoderPriority);
         Assert.That(host.Frame.Content, Is.TypeOf<DecoderPriorityPage>());
 
         host.Frame.GoBack();
@@ -351,7 +384,8 @@ public sealed class SettingsSearchTests
         Assert.That(host.Nav.IsPaneOpen, Is.True);
         Assert.That(host.SearchBox.IsKeyboardFocusWithin, Is.True);
         host.Type("proxy");
-        HeadlessTestHelpers.Click(host.Item(SettingsStrings.ProxyDefaultPreset), ticks: 3);
+        Assert.That(host.Nav.IsPaneOpen, Is.True);
+        host.Click(SettingsStrings.ProxyDefaultPreset);
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
@@ -359,6 +393,16 @@ public sealed class SettingsSearchTests
             Assert.That(host.Titles, Is.EqualTo(pages));
             Assert.That(host.Selected, Is.EqualTo(SettingsStrings.Performance));
             Assert.That(IsInView(Row((Control)host.Frame.Content!, SettingsStrings.ProxyDefaultPreset)), Is.True);
+        });
+
+        // The page that is shown is among the results, and selected there, which does not close the pane.
+        host.Press(PhysicalKey.F, RawInputModifiers.Control);
+        host.Type("cache");
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Nav.IsPaneOpen, Is.True);
+            Assert.That(host.Selected, Is.EqualTo(SettingsStrings.Performance));
+            Assert.That(host.Titles, Does.Contain(SettingsStrings.EnableFrameCache));
         });
     }
 
@@ -398,10 +442,22 @@ public sealed class SettingsSearchTests
         // pane on both sides, and have 4 px around their fills.
         public bool IsBoxInItsPlace => Math.Abs(SearchBox.Bounds.Width - (Nav.OpenPaneLength + 2 - 8)) < 0.5;
 
-        // What the pane lists, in its order.
-        public string[] Titles => [.. Nav.MenuItemsSource!.OfType<FANavigationViewItem>().Select(TitleOf)];
+        // What the pane lists, in its order: the results, or else the pages.
+        public string[] Titles => IsSearching
+            ? [.. Results.Items.OfType<SettingsSearchItem>().Select(item => item.Title)]
+            : [.. Pages.Select(item => (string)item.Content!)];
 
-        public string? Selected => Nav.SelectedItem is FANavigationViewItem item ? TitleOf(item) : null;
+        public string? Selected => IsSearching
+            ? (Results.SelectedItem as SettingsSearchItem)?.Title
+            : (Nav.SelectedItem as FANavigationViewItem)?.Content as string;
+
+        public Control? SelectedContainer => IsSearching ? Results.ContainerFromIndex(Results.SelectedIndex) : Nav.SelectedItem as Control;
+
+        private ListBox Results => Dialog.FindControl<ListBox>("ResultList")!;
+
+        private bool IsSearching => Results.IsEffectivelyVisible;
+
+        private IEnumerable<FANavigationViewItem> Pages => Nav.MenuItemsSource!.OfType<FANavigationViewItem>();
 
         public static async Task<DialogHost> OpenAsync(Extension? extension = null)
         {
@@ -438,8 +494,12 @@ public sealed class SettingsSearchTests
             return host;
         }
 
-        public FANavigationViewItem Item(string title)
-            => Nav.MenuItemsSource!.OfType<FANavigationViewItem>().Single(item => TitleOf(item) == title);
+        public void Click(string title)
+        {
+            int index = Array.IndexOf(Titles, title);
+            Assert.That(index, Is.GreaterThanOrEqualTo(0), $"{title} is not in the pane.");
+            HeadlessTestHelpers.Click(IsSearching ? Results.ContainerFromIndex(index)! : Pages.ElementAt(index), ticks: 3);
+        }
 
         // Replaces what is in the box, as typing does.
         public void Type(string text)
@@ -480,8 +540,6 @@ public sealed class SettingsSearchTests
             HeadlessTestHelpers.Settle();
             return ValueTask.CompletedTask;
         }
-
-        private static string TitleOf(FANavigationViewItem item) => item.Content as string ?? ((SettingsSearchRow)item.Content!).Title;
     }
 
     private sealed class SampleComponent : RuntimeComponent
