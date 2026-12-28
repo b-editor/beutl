@@ -15,6 +15,8 @@ internal sealed class FontWeightEditorViewModel : PropertyEditorViewModel<FontWe
 {
     private static readonly FontWeight[] s_named = Enum.GetValues<FontWeight>();
     private readonly SerialDisposable _font = new();
+    // Of the number that is shown, as another font can put a new one in its place.
+    private readonly SerialDisposable _range = new();
     private readonly ReactivePropertySlim<FontAxis?> _axis = new();
     private readonly NamedWeights _names;
 
@@ -55,16 +57,17 @@ internal sealed class FontWeightEditorViewModel : PropertyEditorViewModel<FontWe
         {
             DragSession.Connect(number, this, EndPreview, CompleteElementRepair);
             number.Origin = (int)PropertyAdapter.GetDefaultValue()!;
-            Own(_axis.Subscribe(axis =>
+            _range.Disposable = _axis.Subscribe(axis =>
             {
                 if (axis is not { } shown) return;
 
                 number.Minimum = shown.Minimum;
                 number.Maximum = shown.Maximum;
-            }));
+            });
         }
         else if (visitor is EnumEditor choice)
         {
+            _range.Disposable = null;
             choice.Items = EnumEditorViewModel<FontWeight>.GetItems();
         }
     }
@@ -80,6 +83,7 @@ internal sealed class FontWeightEditorViewModel : PropertyEditorViewModel<FontWe
     protected override void Dispose(bool disposing)
     {
         _font.Dispose();
+        _range.Dispose();
         base.Dispose(disposing);
         _axis.Dispose();
     }

@@ -82,8 +82,9 @@ internal sealed class FontFeaturesEditorViewModel : ValueEditorViewModel<FontFea
 
         FontFeatures set = Shown;
         IReadOnlyList<FontFeatureGroup> groups = FontFeatureCatalog.CreateGroups(_features, set);
-        // The rows stay while an open list changes them.
-        if (!groups.SelectMany(Tags).SequenceEqual(_groups.Value.SelectMany(group => group.Rows).Select(row => row.Choice.Tag)))
+        // The rows stay while an open list changes them. Another font can have other names for the same tags.
+        if (!groups.SelectMany(group => group.Choices).Select(Label)
+            .SequenceEqual(_groups.Value.SelectMany(group => group.Rows).Select(row => Label(row.Choice))))
         {
             _groups.Value =
             [
@@ -107,7 +108,7 @@ internal sealed class FontFeaturesEditorViewModel : ValueEditorViewModel<FontFea
         Description.Value = texts.Count == 0 ? null : _summary.Value;
         _hasContent.Value = groups.Count > 0;
 
-        static IEnumerable<string> Tags(FontFeatureGroup group) => group.Choices.Select(choice => choice.Tag);
+        static (string Tag, string Name) Label(FontFeatureChoice choice) => (choice.Tag, choice.Name);
     }
 }
 

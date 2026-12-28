@@ -23,12 +23,13 @@ internal static class FontFeatureCatalog
     // The groups of what the font has, and of what is set although the font lacks it, so that it can be taken away.
     public static IReadOnlyList<FontFeatureGroup> CreateGroups(ImmutableArray<FontFeatureInfo> features, FontFeatures set)
     {
-        // What sets a column in place of a row comes with the one for a row.
-        HashSet<string> tags = [.. features.Select(feature => feature.Tag), .. set.Items.Select(item => item.Tag)];
+        // What a font has for a column comes with the one for a row.
+        HashSet<string> tags = [.. features.Select(feature => feature.Tag)];
         foreach ((string column, string row) in (ReadOnlySpan<(string, string)>)[("vpal", "palt"), ("vhal", "halt"), ("vkrn", "kern"), ("vkna", "hkna")])
         {
             if (tags.Remove(column)) tags.Add(row);
         }
+        tags.UnionWith(set.Items.Select(item => item.Tag));
 
         var groups = new List<FontFeatureGroup>();
         foreach (FontFeatureGroup group in CreateAll())

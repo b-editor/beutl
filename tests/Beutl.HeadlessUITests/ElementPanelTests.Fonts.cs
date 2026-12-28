@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Text;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
@@ -50,12 +51,22 @@ public sealed partial class ElementPanelTests
             Assert.That(text.FontVariations, Is.Empty, "Showing a text does not change it.");
         });
 
+        var replaced = (NumberSliderEditor<int>)panel.Field(text.FontWeight);
         text.FontFamily.Value = s_plainFont;
         HeadlessTestHelpers.Render(4);
         Assert.Multiple(() =>
         {
             Assert.That(FieldNames(panel), Is.EqualTo(before));
             Assert.That(panel.Field(text.FontWeight), Is.InstanceOf<EnumEditor>());
+        });
+
+        replaced.Maximum = 1;
+        text.FontFamily.Value = s_axesFont;
+        HeadlessTestHelpers.Render(4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(((NumberSliderEditor<int>)panel.Field(text.FontWeight)).Maximum, Is.EqualTo(900));
+            Assert.That(replaced.Maximum, Is.EqualTo(1), "Nothing holds on to a number that has gone.");
         });
     }
 
@@ -226,6 +237,67 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_feature_that_is_set_for_columns_alone_can_be_taken_away()
+    {
+        using Panel_ panel = await OpenTextAsync(s_axesFont);
+        var text = (TextBlock)panel.Object;
+        var editor = (FontFeaturesEditorViewModel)panel.Editor(text.FontFeatures);
+        Assert.That(Tags(), Does.Contain("palt").And.Not.Contain("vpal"), "The one for a row stands for both.");
+
+        text.FontFeatures.Value = new FontFeatures([new("vpal", 1)]);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Tags(), Does.Contain("palt").And.Contain("vpal"));
+
+        editor.Groups.Value.SelectMany(group => group.Rows).Single(row => row.Choice.Tag == "vpal").IsOn = false;
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(text.FontFeatures.Value, Is.EqualTo(FontFeatures.Empty));
+            Assert.That(Tags(), Does.Not.Contain("vpal"));
+        });
+
+        string[] Tags() => [.. editor.Groups.Value.SelectMany(group => group.Rows).Select(row => row.Choice.Tag)];
+    }
+
+    [AvaloniaTest]
+    public async Task Another_font_with_the_same_features_shows_its_own_names_for_them()
+    {
+        using Panel_ panel = await OpenTextAsync(s_axesFont);
+        var text = (TextBlock)panel.Object;
+        text.FontFeatures.Value = new FontFeatures([new("ss01", 1)]);
+        using (var other = new MemoryStream(RenameAxesFont()))
+            panel.EditorContext.GetRequiredService<FontManager>().AddFont(other);
+        HeadlessTestHelpers.Settle();
+        HeadlessTestHelpers.Render(4);
+
+        text.FontFamily.Value = new FontFamily("Beutl Test Cube");
+        HeadlessTestHelpers.Render(4);
+
+        var editor = (FontFeaturesEditorViewModel)panel.Editor(text.FontFeatures);
+        Assert.Multiple(() =>
+        {
+            Assert.That(editor.Groups.Value.SelectMany(group => group.Rows).Single(row => row.Choice.Tag == "ss01").Name,
+                Is.EqualTo("Boxed").Or.EqualTo("\u89D2"));
+            Assert.That(editor.Summary.Value, Is.EqualTo("Boxed").Or.EqualTo("\u89D2"));
+        });
+    }
+
+    // The test font under another name, and with other names for its set.
+    private static byte[] RenameAxesFont()
+    {
+        using Stream stream = typeof(ElementPanelTests).Assembly.GetManifestResourceStream("FontWithAxes.ttf")!;
+        var font = new byte[stream.Length];
+        stream.ReadExactly(font);
+        foreach ((string from, string to) in new[]
+            { ("Beutl Test Axes", "Beutl Test Cube"), ("BeutlTestAxes", "BeutlTestCube"), ("Round", "Boxed"), ("\u4E38", "\u89D2") })
+        {
+            Encoding names = Encoding.BigEndianUnicode;
+            names.GetBytes(to).CopyTo(font, font.AsSpan().IndexOf(names.GetBytes(from)));
+        }
+        return font;
+    }
+
+    [AvaloniaTest]
     public async Task Several_texts_take_an_axis_and_a_feature_together()
     {
         using Panel_ panel = await Panel_.OpenAsync(CreateText, CreateText);
@@ -283,6 +355,24 @@ public sealed partial class ElementPanelTests
         editor.Groups.Value.SelectMany(group => group.Rows).Single(row => row.Choice.Tag == "zero").IsOn = true;
 
         Assert.That(text.FontFeatures.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(new FontFeatures([new("zero", 1)])));
+    }
+
+    [AvaloniaTest]
+    public async Task The_fields_follow_a_font_that_the_scene_gives_to_its_texts()
+    {
+        using Panel_ panel = await OpenTextAsync(s_plainFont);
+        var text = (TextBlock)panel.Object;
+        panel.Editor(text.FontFamily).LinkToNewSceneInput();
+        HeadlessTestHelpers.Render(4);
+        var weight = (FontWeightEditorViewModel)panel.Editor(text.FontWeight);
+        Assert.That(weight.Axis.Value, Is.Null);
+
+        var given = (IProperty<FontFamily>)PropertyLinks.FindEdited(text.FontFamily)!;
+        Assert.That(given, Is.Not.SameAs(text.FontFamily));
+        given.Value = s_axesFont;
+        HeadlessTestHelpers.Render(4);
+        Assert.That(weight.Axis.Value?.Maximum, Is.EqualTo(900));
+        Assert.That(Axes(panel).Fields, Is.Not.Empty);
     }
 
     [AvaloniaTest]

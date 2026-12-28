@@ -729,19 +729,19 @@ internal static class TypefaceCollection
             return typeface;
         }
 
-        int initialWeight = (int)key.Weight;
-
         int weight = (int)key.Weight;
 
         weight -= weight % 50; // make sure we start at a full weight
 
-        for (int i = 0; i < 2; i++)
+        // Any weight in the style asked for comes before another style. A weight that moves passes those the family lacks,
+        // and italic text would turn upright there.
+        foreach (FontStyle style in (ReadOnlySpan<FontStyle>)[key.Style, FontStyle.Normal, FontStyle.Italic])
         {
-            for (int j = 0; j < initialWeight; j += 50)
+            for (int j = 0; j <= 900; j += 50)
             {
                 if (weight - j >= 100)
                 {
-                    if (typefaces.TryGetValue(new Typeface(key.FontFamily, (FontStyle)i, (FontWeight)(weight - j)), out typeface))
+                    if (typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)(weight - j)), out typeface))
                     {
                         return typeface;
                     }
@@ -752,7 +752,7 @@ internal static class TypefaceCollection
                     continue;
                 }
 
-                if (typefaces.TryGetValue(new Typeface(key.FontFamily, (FontStyle)i, (FontWeight)(weight + j)), out typeface))
+                if (typefaces.TryGetValue(new Typeface(key.FontFamily, style, (FontWeight)(weight + j)), out typeface))
                 {
                     return typeface;
                 }

@@ -26,13 +26,19 @@ internal static class TextFont
             return Observable.ReturnThenNever<FontCapabilities?>(null);
         }
 
-        return AnimationOperations.ObserveChanges(text.FontFamily)
-            .Merge(AnimationOperations.ObserveChanges(text.FontStyle))
-            .Merge(AnimationOperations.ObserveChanges(text.FontWeight))
+        return ObserveChanges(text.FontFamily)
+            .Merge(ObserveChanges(text.FontStyle))
+            .Merge(ObserveChanges(text.FontWeight))
             .Merge(ObserveFonts(fonts))
             .CombineLatest(editor.CurrentTime, (_, time) => fonts.GetCapabilities(Resolve(text, fonts, time)))
             .DistinctUntilChanged();
     }
+
+    // A linked property raises nothing when the one it follows is edited.
+    private static IObservable<Unit> ObserveChanges(IProperty property)
+        => PropertyLinks.ObserveEdited(property)
+            .Select(edited => AnimationOperations.ObserveChanges(edited ?? property))
+            .Switch();
 
     private static Typeface Resolve(TextBlock text, FontManager fonts, MediaTime time)
     {
