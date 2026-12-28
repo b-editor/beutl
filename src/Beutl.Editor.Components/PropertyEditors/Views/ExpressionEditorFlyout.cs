@@ -45,7 +45,8 @@ public sealed class ExpressionEditorFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        _presenter = new ExpressionEditorFlyoutPresenter();
+        // The label of the menu, whose ellipsis stands for this popup.
+        _presenter = new ExpressionEditorFlyoutPresenter { Title = Strings.EditExpression.TrimEnd('…') };
         _presenter.ExpressionText = ExpressionText;
         _presenter.ErrorMessage = ErrorMessage;
         _presenter.ExpressionHint = ExpressionHint;

@@ -14,6 +14,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Beutl.HeadlessUITests;
 
@@ -248,9 +249,9 @@ public sealed class SelectLibraryItemSearchTests
             Is.EquivalentTo(new[] { typeof(ConstructibleLibraryPickerProbe), typeof(ValueLibraryPickerProbe) }));
     }
 
-    // A native popup placed at the pointer keeps the size it opened with, so the search box must not grow the picker.
+    // A native popup placed at the pointer keeps the size it opened with.
     [AvaloniaTest]
-    public async Task Showing_the_search_box_keeps_the_picker_height()
+    public async Task Searching_and_switching_the_view_keep_the_size_of_the_picker()
     {
         var host = new Button { Content = "Pick" };
         var window = new Window { Content = host, Width = 320, Height = 480 };
@@ -265,12 +266,16 @@ public sealed class SelectLibraryItemSearchTests
             await viewModel.SearchTask;
             HeadlessTestHelpers.Render(2);
             var presenter = (LibraryItemPickerFlyoutPresenter)flyout.Popup.Child!;
-            double height = presenter.Bounds.Height;
+            Avalonia.Size size = presenter.Bounds.Size;
 
-            presenter.ShowSearchBox = true;
+            presenter.SearchText = viewModel.Items[0].DisplayName;
+            viewModel.FlushSearch();
             HeadlessTestHelpers.Render(2);
+            Assert.That(presenter.Bounds.Size, Is.EqualTo(size));
 
-            Assert.That(presenter.Bounds.Height, Is.EqualTo(height));
+            presenter.ShowTiles = !presenter.ShowTiles;
+            HeadlessTestHelpers.Render(2);
+            Assert.That(presenter.Bounds.Size, Is.EqualTo(size));
         }
         finally
         {
@@ -377,7 +382,7 @@ public sealed class SelectLibraryItemSearchTests
     }
 
     [AvaloniaTest]
-    public async Task Enter_right_after_typing_does_not_pick_what_the_old_list_had_selected()
+    public async Task Enter_right_after_typing_picks_the_best_match_and_not_what_the_old_list_had_selected()
     {
         var host = new Button { Content = "Pick" };
         var window = new Window { Content = host, Width = 320, Height = 480 };
@@ -395,10 +400,58 @@ public sealed class SelectLibraryItemSearchTests
             window.KeyRelease(Key.F, RawInputModifiers.Control, PhysicalKey.F, "f");
             HeadlessTestHelpers.Render();
             Press(window, Key.Down, PhysicalKey.ArrowDown, null);
-            Assert.That(viewModel.SelectedItem.Value, Is.Not.Null);
+            PinnableLibraryItem? old = viewModel.SelectedItem.Value;
+            Assert.That(old, Is.Not.Null);
 
             window.KeyTextInput(word);
             Press(window, Key.Enter, PhysicalKey.Enter, "\r");
+
+            object? result = await picked.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.Items[0], Is.Not.SameAs(old));
+                Assert.That(result, Is.EqualTo(((SingleTypeLibraryItem)viewModel.Items[0].UserData).ImplementationType));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Neither the field nor the list says which item Enter would take.
+    [AvaloniaTest]
+    [TestCase("")]
+    [TestCase("no such effect")]
+    public async Task Enter_without_an_item_to_take_leaves_the_picker_open(string text)
+    {
+        var host = new Button { Content = "Pick" };
+        var window = new Window { Content = host, Width = 320, Height = 480 };
+        var viewModel = new SelectLibraryItemDialogViewModel(TestShell.FontManager, TestShell.Library, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect));
+        using var showAll = viewModel.ShowAll;
+        using var searchText = viewModel.SearchText;
+        try
+        {
+            window.Show();
+            Task<object?> picked = LibraryItemPickerHelper.ShowAsync(host, viewModel, KnownLibraryItemFormats.FilterEffect);
+            await viewModel.SearchTask;
+            HeadlessTestHelpers.Render(3);
+            var presenter = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
+            TextBlock noResults = presenter.GetVisualDescendants().OfType<TextBlock>().Single(message => message.Name == "PART_NoResultsTextBlock");
+
+            window.KeyTextInput(text);
+            Press(window, Key.Enter, PhysicalKey.Enter, "\r");
+            HeadlessTestHelpers.Render();
+
+            Assert.That(picked.IsCompleted, Is.False);
+            Assert.That(noResults.IsEffectivelyVisible, Is.EqualTo(text.Length > 0));
+
+            // The first Escape clears the search, if there is one, and the next one closes the picker.
+            Press(window, Key.Escape, PhysicalKey.Escape, null);
+            Assert.That(presenter.SearchText, Is.Null.Or.Empty);
+            Assert.That(picked.IsCompleted, Is.EqualTo(text.Length == 0));
+            if (text.Length > 0)
+                Press(window, Key.Escape, PhysicalKey.Escape, null);
 
             Assert.That(await picked.WaitAsync(TestLimits.Hang), Is.Null);
         }

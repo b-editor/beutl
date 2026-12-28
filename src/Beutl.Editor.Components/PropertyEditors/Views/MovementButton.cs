@@ -93,7 +93,6 @@ internal sealed class MovementButton : Button
         _window = new Flyout
         {
             Content = new MovementView { DataContext = viewModel },
-            FlyoutPresenterTheme = this.FindResource("PropertyFieldFlyoutPresenter") as ControlTheme,
         };
         viewModel.Ended += (_, _) => _window?.Hide();
         _window.Closed += (_, _) =>

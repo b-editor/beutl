@@ -511,7 +511,7 @@ public sealed class ValueAtPlayheadTests
         row.Show();
         ColorEditor editor = row.Control.GetVisualDescendants().OfType<ColorEditor>().Single();
         AvaColor before = editor.Value;
-        (SimpleColorPickerFlyoutPresenter presenter, SimpleColorPicker picker) = OpenColorPicker(row);
+        (DraggablePickerFlyoutPresenter presenter, SimpleColorPicker picker) = OpenColorPicker(row);
 
         picker.Color = Avalonia.Media.Colors.Teal;
         Assert.That(row.Keys, Has.Length.EqualTo(live ? 4 : 3));
@@ -531,7 +531,7 @@ public sealed class ValueAtPlayheadTests
     {
         using var row = new KeyedRow<Color>(2, Colors.Red, Colors.Blue, Colors.Lime);
         row.Show();
-        (SimpleColorPickerFlyoutPresenter presenter, SimpleColorPicker picker) = OpenColorPicker(row);
+        (DraggablePickerFlyoutPresenter presenter, SimpleColorPicker picker) = OpenColorPicker(row);
 
         picker.Color = Avalonia.Media.Colors.Teal;
         row.MoveTo(4);
@@ -615,13 +615,13 @@ public sealed class ValueAtPlayheadTests
         Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f) }));
     }
 
-    private static (SimpleColorPickerFlyoutPresenter Presenter, SimpleColorPicker Picker) OpenColorPicker(KeyedRow<Color> row)
+    private static (DraggablePickerFlyoutPresenter Presenter, SimpleColorPicker Picker) OpenColorPicker(KeyedRow<Color> row)
     {
         row.Control.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_ColorPickerButton")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);
-        SimpleColorPickerFlyoutPresenter presenter = row.Window.OpenedPopups
-            .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+        DraggablePickerFlyoutPresenter presenter = row.Window.OpenedPopups
+            .Select(popup => popup.Child).OfType<DraggablePickerFlyoutPresenter>().Single();
         return (presenter, presenter.GetVisualDescendants().OfType<SimpleColorPicker>().Single());
     }
 

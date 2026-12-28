@@ -2598,7 +2598,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Salida</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influencia (%)</value>
+    <value>Influencia</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canales</value>
@@ -4570,11 +4570,11 @@ cuando el registro del historial está activado.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revisión {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Categoría</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Tipos</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Todas las categorías</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Referencias</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Inicio {0}   Duración {1}</value>

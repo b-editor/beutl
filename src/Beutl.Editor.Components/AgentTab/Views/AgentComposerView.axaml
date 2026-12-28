@@ -190,8 +190,7 @@
     </views:AgentCardSurface>
     <Popup x:Name="SuggestionsPopup" PlacementTarget="{Binding #ComposerCard}" Placement="TopEdgeAlignedLeft" VerticalOffset="-5"
            ShouldUseOverlayLayer="True" TakesFocusFromNativeControl="False">
-        <Border x:Name="SuggestionsCard" CornerRadius="{DynamicResource OverlayCornerRadius}" BorderThickness="1" Padding="4"
-                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+        <Border x:Name="SuggestionsCard" Theme="{StaticResource PopupBorder}" Padding="4">
             <ListBox x:Name="SuggestionsList" Focusable="False" Background="Transparent" BorderThickness="0" Padding="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="230"
                      AutomationProperties.Name="{x:Static lang:AgentStrings.ComposerSuggestions}">

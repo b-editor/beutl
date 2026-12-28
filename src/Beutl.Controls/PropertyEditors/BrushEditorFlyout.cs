@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using FluentAvalonia.UI.Controls.Primitives;
@@ -39,10 +38,7 @@ public sealed partial class BrushEditorFlyout : FAPickerFlyoutBase
         SolidOpacityProperty,
     ];
 
-    private readonly SimpleColorPicker _picker = new()
-    {
-        [!StyledElement.ThemeProperty] = new DynamicResourceExtension("SimpleColorPickerWithFields"),
-    };
+    private readonly SimpleColorPicker _picker = new();
     // The last color this opening of the flyout applied, if any.
     private Color? _appliedColor;
     private ColorPaletteService? _paletteService;

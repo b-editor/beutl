@@ -539,8 +539,7 @@
                                         Theme="{StaticResource ToolTabBarIconButtonTheme}"
                                         ToolTip.Tip="{x:Static lang:ExportStrings.More}">
                                     <FlyoutBase.AttachedFlyout>
-                                        <Flyout FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}"
-                                                Placement="BottomEdgeAlignedRight">
+                                        <Flyout Placement="BottomEdgeAlignedRight">
                                             <Grid Width="280"
                                                   ColumnDefinitions="*,Auto"
                                                   ColumnSpacing="8">

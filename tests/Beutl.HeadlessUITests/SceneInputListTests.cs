@@ -870,7 +870,7 @@ public sealed class SceneInputListTests
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            popup = host.Window.OpenedPopups.FirstOrDefault(open => open.IsOpen && open.Child is FAPickerFlyoutPresenter);
+            popup = host.Window.OpenedPopups.FirstOrDefault(open => open.IsOpen && open.Child is DraggablePickerFlyoutPresenter);
             return popup is not null;
         }, message: "The rename flyout did not open.");
         TextBox box = popup!.Child!.GetVisualDescendants().OfType<TextBox>().Single();

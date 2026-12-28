@@ -1,9 +1,9 @@
-﻿using System.Globalization;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using Reactive.Bindings.Extensions;
@@ -12,11 +12,14 @@ namespace Beutl.Views;
 
 public partial class PlayerView
 {
-    private bool _updatingCamera3DTextBoxes;
     private bool _editingGizmoHud;
 
     private void SetupCamera3DControls()
     {
+        snapTranslateStepField.Limit(0.001f, 10000, 1);
+        snapRotateStepField.Limit(0.1f, 180, 1);
+        snapScaleStepField.Limit(0.001f, 100, 0.01f);
+        snapTranslateStepField.ShowsRange = snapRotateStepField.ShowsRange = snapScaleStepField.ShowsRange = false;
         ShowShortcutInToolTip(gizmoTranslateButton, SceneEditorExtension.GizmoTranslateCommandId);
         ShowShortcutInToolTip(gizmoRotateButton, SceneEditorExtension.GizmoRotateCommandId);
         ShowShortcutInToolTip(gizmoScaleButton, SceneEditorExtension.GizmoScaleCommandId);
@@ -50,12 +53,11 @@ public partial class PlayerView
                 Dispatcher.UIThread.Post(Refresh);
         }).DisposeWith(_disposables);
 
-        vm.Viewport3DTranslateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
-        vm.Viewport3DRotateSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
-        vm.Viewport3DScaleSnapStep.Subscribe(_ => SyncSnapStepTextBoxes(vm)).DisposeWith(_disposables);
+        snapTranslateStepField.Connect(vm.Viewport3DTranslateSnapStep).DisposeWith(_disposables);
+        snapRotateStepField.Connect(vm.Viewport3DRotateSnapStep).DisposeWith(_disposables);
+        snapScaleStepField.Connect(vm.Viewport3DScaleSnapStep).DisposeWith(_disposables);
 
         SyncGizmoHudEditor(vm, force: true);
-        SyncSnapStepTextBoxes(vm);
     }
 
     // Force also overwrites the box that has the focus.
@@ -70,46 +72,6 @@ public partial class PlayerView
             gizmoHudEditor.SecondValue = vm.GizmoHudY.Value;
         if (force || !gizmoHudEditor.Classes.Contains(":focus-3rd-textbox"))
             gizmoHudEditor.ThirdValue = vm.GizmoHudZ.Value;
-    }
-
-    private void SyncSnapStepTextBoxes(PlayerViewModel vm, bool force = false)
-    {
-        _updatingCamera3DTextBoxes = true;
-        try
-        {
-            if (force || !snapTranslateStepBox.IsFocused)
-                snapTranslateStepBox.Text = FormatHudNumber(vm.Viewport3DTranslateSnapStep.Value);
-            if (force || !snapRotateStepBox.IsFocused)
-                snapRotateStepBox.Text = FormatHudNumber(vm.Viewport3DRotateSnapStep.Value);
-            if (force || !snapScaleStepBox.IsFocused)
-                snapScaleStepBox.Text = FormatHudNumber(vm.Viewport3DScaleSnapStep.Value);
-        }
-        finally
-        {
-            _updatingCamera3DTextBoxes = false;
-        }
-    }
-
-    private static string FormatHudNumber(float value)
-    {
-        if (!float.IsFinite(value))
-            return "0";
-        if (MathF.Abs(value) < 1e-4f)
-            value = 0f;
-        return value.ToString("0.###", CultureInfo.CurrentCulture);
-    }
-
-    private static bool TryParseHudNumber(string? text, out float value)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            value = 0f;
-            return false;
-        }
-
-        string trimmed = text.Trim();
-        return float.TryParse(trimmed, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
-            || float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 
     private void OnGizmoSpaceToggleClick(object? sender, RoutedEventArgs e)
@@ -180,44 +142,5 @@ public partial class PlayerView
         }
 
         SyncGizmoHudEditor(vm, force: true);
-    }
-
-    private void OnSnapStepKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (DataContext is not PlayerViewModel vm)
-            return;
-
-        if (e.Key == Key.Enter)
-        {
-            CommitSnapStepBoxes(vm);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            SyncSnapStepTextBoxes(vm, force: true);
-            e.Handled = true;
-        }
-    }
-
-    private void OnSnapStepLostFocus(object? sender, RoutedEventArgs e)
-    {
-        if (_updatingCamera3DTextBoxes || DataContext is not PlayerViewModel vm)
-            return;
-
-        CommitSnapStepBoxes(vm);
-    }
-
-    private void CommitSnapStepBoxes(PlayerViewModel vm)
-    {
-        if (TryParseHudNumber(snapTranslateStepBox.Text, out float t) && t > 0f)
-            vm.Viewport3DTranslateSnapStep.Value = Math.Clamp(t, 0.001f, 10000f);
-
-        if (TryParseHudNumber(snapRotateStepBox.Text, out float r) && r > 0f)
-            vm.Viewport3DRotateSnapStep.Value = Math.Clamp(r, 0.1f, 180f);
-
-        if (TryParseHudNumber(snapScaleStepBox.Text, out float s) && s > 0f)
-            vm.Viewport3DScaleSnapStep.Value = Math.Clamp(s, 0.001f, 100f);
-
-        SyncSnapStepTextBoxes(vm, force: true);
     }
 }

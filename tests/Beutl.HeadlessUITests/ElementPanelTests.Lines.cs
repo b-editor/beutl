@@ -198,13 +198,16 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (0, 10), (1, 60), (2, 90));
         HeadlessTestHelpers.Render(3);
         var heavy = new List<string>();
+        var headButtons = new List<Thickness>();
         Assert.Multiple(() =>
         {
             Assert.That(new[] { Room<PenField>(), Room<OriginButton>(), Room<MovementButton>() }, Is.All.EqualTo(new Thickness(Edge)));
+            Assert.That(headButtons.Select(room => (room.Top, room.Right)), Is.EqualTo(new[] { (6d, 6d) }),
+                "The button in the head of a stroke is where the close button of other windows is.");
             Assert.That(heavy, Is.Empty, "Every text has the same weight.");
         });
 
-        // What the window that opener opens leaves around everything in it.
+        // What the window that opener opens leaves around everything in it but the button in its head.
         Thickness Room<T>() where T : Control
         {
             T opener = panel.View.GetVisualDescendants().OfType<T>().First(control => control.IsEffectivelyVisible);
@@ -213,14 +216,21 @@ public sealed partial class ElementPanelTests
             FlyoutPresenter window = panel.Window.GetVisualDescendants().OfType<FlyoutPresenter>().Single();
             heavy.AddRange(HeavyTexts(window));
             Rect inside = new Rect(window.Bounds.Size).Deflate(window.BorderThickness);
-            Rect[] parts = [.. window.GetVisualDescendants().OfType<Control>()
-                .Where(control => control is Button or Border { Name: "FieldBorder" }
+            object? headTheme = window.FindResource("PopupHeadButton");
+            ILookup<bool, Rect> parts = window.GetVisualDescendants().OfType<Control>()
+                .Where(control => control is Button or Avalonia.Controls.TextBlock or Border { Name: "FieldBorder" }
                     && control.IsEffectivelyVisible && control.FindAncestorOfType<ScrollBar>() is null)
-                .Select(control => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value))];
-            Rect all = parts.Aggregate((one, other) => one.Union(other));
+                .ToLookup(
+                    control => control is Button && control.Theme == headTheme,
+                    control => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value));
+            Rect all = parts[false].Aggregate((one, other) => one.Union(other));
+            headButtons.AddRange(parts[true].Select(RoomAround));
             panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             HeadlessTestHelpers.Render(4);
-            return new Thickness(all.Left - inside.Left, all.Top - inside.Top, inside.Right - all.Right, inside.Bottom - all.Bottom);
+            return RoomAround(all);
+
+            Thickness RoomAround(Rect part)
+                => new(part.Left - inside.Left, part.Top - inside.Top, inside.Right - part.Right, inside.Bottom - part.Bottom);
         }
     }
 

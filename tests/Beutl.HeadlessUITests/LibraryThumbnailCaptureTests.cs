@@ -150,7 +150,8 @@ public class LibraryThumbnailCaptureTests
             var presenter = new LibraryItemPickerFlyoutPresenter
             {
                 Items = picker.Items,
-                Categories = picker.Categories,
+                HasSections = picker.HasSections,
+                HasPictures = picker.HasPictures,
                 CanShowTiles = picker.HasThumbnails,
                 ShowTiles = true,
                 ShowReferencesTab = picker.HasReferencesTab,

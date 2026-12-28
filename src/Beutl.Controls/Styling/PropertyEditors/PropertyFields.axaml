@@ -27,13 +27,6 @@
     <!--  Where the name in a heading lies, after the grip and the arrow, and where its buttons end.  -->
     <Thickness x:Key="PropertyHeadingContentMargin">43,0,6,0</Thickness>
 
-    <!--  A window with fields leaves as much room around them as the panel.  -->
-    <ControlTheme x:Key="PropertyFieldFlyoutPresenter"
-                  BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
-                  TargetType="FlyoutPresenter">
-        <Setter Property="Padding" Value="8" />
-    </ControlTheme>
-
     <ControlTheme x:Key="PropertyFieldBorder" TargetType="Border">
         <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
         <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
@@ -803,6 +796,16 @@
         <Style Selector="^:disabled">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
+    </ControlTheme>
+
+    <!--  A button with words among fields, as high as they are.  -->
+    <ControlTheme x:Key="PropertyActionButton"
+                  BasedOn="{StaticResource {x:Type Button}}"
+                  TargetType="Button">
+        <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
     </ControlTheme>
 
     <!--  An icon that is switched on and off, or one of a few choices that icons tell apart.  -->

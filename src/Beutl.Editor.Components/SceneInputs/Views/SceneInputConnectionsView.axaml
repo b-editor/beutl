@@ -10,10 +10,10 @@
              x:DataType="viewModel:SceneInputConnectionsViewModel">
     <StackPanel>
         <TextBlock x:Name="titleText"
-                   Margin="0,0,0,4"
-                   FontWeight="SemiBold"
+                   Margin="0,0,0,8"
                    Text="{Binding Name}"
-                   TextWrapping="Wrap" />
+                   TextWrapping="Wrap"
+                   Theme="{StaticResource PopupTitle}" />
         <!--  The entries reach past the title by their own padding, so that their texts start at its edge.  -->
         <ScrollViewer x:Name="scrollViewer"
                       MaxHeight="320"
@@ -33,7 +33,7 @@
                                         Theme="{StaticResource TransparentButton}">
                                     <StackPanel Spacing="1">
                                         <TextBlock Text="{Binding ElementLabel}" TextWrapping="Wrap" />
-                                        <TextBlock FontSize="11"
+                                        <TextBlock FontSize="12"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    Text="{Binding PropertyPath}"
                                                    TextWrapping="Wrap" />
@@ -65,7 +65,7 @@
             </Panel>
         </ScrollViewer>
         <Button x:Name="connectButton"
-                Margin="0,6,0,0"
+                Margin="0,8,0,0"
                 HorizontalAlignment="Left"
                 Click="Connect_Click"
                 Content="{x:Static lang:Strings.ConnectProperties}" />

@@ -3829,7 +3829,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Wychodząca</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Wpływ (%)</value>
+    <value>Wpływ</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kanały</value>
@@ -4569,11 +4569,11 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Rewizja {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Kategoria</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Typy</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Wszystkie kategorie</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Odwołania</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Początek {0}   Długość {1}</value>

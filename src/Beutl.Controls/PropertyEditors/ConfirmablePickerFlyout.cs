@@ -7,7 +7,7 @@ using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Controls.PropertyEditors;
 
-// A picker flyout confirmed by Enter or the checkmark and dismissed by Escape or the close button. A click outside
+// A picker flyout confirmed by Enter, or by its OK button if it has one, and dismissed by Escape or a button. A click outside
 // does not dismiss it. Derived flyouts create the presenter and connect it to their view model.
 public abstract class ConfirmablePickerFlyout<TSelf, TPresenter> : FAPickerFlyoutBase
     where TSelf : ConfirmablePickerFlyout<TSelf, TPresenter>
@@ -26,6 +26,9 @@ public abstract class ConfirmablePickerFlyout<TSelf, TPresenter> : FAPickerFlyou
     protected virtual void FlushPendingSearch()
     {
     }
+
+    // Whether there is something to confirm. Otherwise the picker stays open.
+    protected virtual bool CanConfirm() => true;
 
     protected sealed override Control CreatePresenter()
     {
@@ -65,8 +68,15 @@ public abstract class ConfirmablePickerFlyout<TSelf, TPresenter> : FAPickerFlyou
 
     protected override void OnConfirmed()
     {
-        // Enter, the checkmark and any other way of confirming pick from the results for everything typed.
+        // Enter, the OK button and any other way of confirming pick from the results for everything typed.
         FlushPendingSearch();
+        if (CanConfirm())
+            ConfirmSelection();
+    }
+
+    // Confirms what is selected, whatever was typed since.
+    protected void ConfirmSelection()
+    {
         _confirmed = true;
         Confirmed?.Invoke((TSelf)this, EventArgs.Empty);
         Hide();

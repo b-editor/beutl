@@ -46,18 +46,18 @@ public sealed class PickerToggleTests
             Button button = Part<Button>(editor, "PART_ColorPickerButton");
 
             Click(window, button);
-            ((SimpleColorPicker)Single<SimpleColorPickerFlyoutPresenter>(window).Content!).Color = Colors.Blue;
+            ((SimpleColorPicker)Single<DraggablePickerFlyoutPresenter>(window).Content!).Color = Colors.Blue;
             Click(window, button);
 
             Assert.Multiple(() =>
             {
-                Assert.That(Open<SimpleColorPickerFlyoutPresenter>(window), Is.Empty);
+                Assert.That(Open<DraggablePickerFlyoutPresenter>(window), Is.Empty);
                 Assert.That(editor.Value, Is.EqualTo(Colors.Red));
                 Assert.That(confirmed, Is.Empty);
             });
 
             Click(window, button);
-            Color reopened = ((SimpleColorPicker)Single<SimpleColorPickerFlyoutPresenter>(window).Content!).Color;
+            Color reopened = ((SimpleColorPicker)Single<DraggablePickerFlyoutPresenter>(window).Content!).Color;
             Assert.That(reopened, Is.EqualTo(Colors.Red));
         }
         finally
@@ -79,13 +79,13 @@ public sealed class PickerToggleTests
             Button button = Part<Button>(editor, "PART_ColorPickerButton");
 
             Click(window, button);
-            ((SimpleColorPicker)Single<SimpleColorPickerFlyoutPresenter>(window).Content!).Color = Colors.Blue;
+            ((SimpleColorPicker)Single<DraggablePickerFlyoutPresenter>(window).Content!).Color = Colors.Blue;
             Assert.That(editor.Value, Is.EqualTo(Colors.Blue));
             Click(window, button);
 
             Assert.Multiple(() =>
             {
-                Assert.That(Open<SimpleColorPickerFlyoutPresenter>(window), Is.Empty);
+                Assert.That(Open<DraggablePickerFlyoutPresenter>(window), Is.Empty);
                 Assert.That(editor.Value, Is.EqualTo(Colors.Blue));
                 Assert.That(confirmed.Select(e => (e.NewValue, e.OldValue)), Is.EqualTo(new[] { (Colors.Blue, Colors.Red) }));
             });
@@ -107,7 +107,7 @@ public sealed class PickerToggleTests
         try
         {
             Click(window, Part<Button>(editor, "PART_ColorPickerButton"));
-            var picker = (SimpleColorPicker)Single<SimpleColorPickerFlyoutPresenter>(window).Content!;
+            var picker = (SimpleColorPicker)Single<DraggablePickerFlyoutPresenter>(window).Content!;
             picker.Color = Colors.Lime;
             editor.Value = Colors.Red;
             picker.Color = Colors.Red;
@@ -127,7 +127,7 @@ public sealed class PickerToggleTests
         Window window = Show(editor);
         try
         {
-            AssertToggles<SimpleColorPickerFlyoutPresenter>(window, Part<Button>(editor, "PART_ColorPickerButton"));
+            AssertToggles<DraggablePickerFlyoutPresenter>(window, Part<Button>(editor, "PART_ColorPickerButton"));
         }
         finally
         {

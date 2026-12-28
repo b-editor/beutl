@@ -94,10 +94,7 @@ public sealed class TimelineVirtualizationTests
         try
         {
             HeadlessTestHelpers.Render(3);
-            // The template flyout shows a picker presenter, and the color picker the presenter of Beutl's picker.
-            Popup popup = host.Window.OpenedPopups.Single(open => open.Child
-                is FluentAvalonia.UI.Controls.FAPickerFlyoutPresenter
-                or Beutl.Controls.PropertyEditors.SimpleColorPickerFlyoutPresenter);
+            Popup popup = host.Window.OpenedPopups.Single(open => open.Child is Beutl.Controls.PropertyEditors.DraggablePickerFlyoutPresenter);
             Assert.That(popup.IsOpen, Is.True);
             host.Scroll(MediaTime.FromSeconds(50).TimeToPixel(0.1f), 0);
             Assert.That(popup.IsOpen, Is.True);

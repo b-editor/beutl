@@ -168,39 +168,26 @@
                             ToolTip.Tip="{x:Static lang:Strings.Viewport3D_SnapSettings}">
                         <Button.Flyout>
                             <Flyout Placement="RightEdgeAlignedTop">
-                                <StackPanel Width="190" Spacing="8">
-                                    <TextBlock FontWeight="SemiBold"
-                                               Text="{x:Static lang:Strings.Viewport3D_SnapSettings}" />
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapTranslateStep}" />
-                                        <TextBox Name="snapTranslateStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapRotateStep}" />
-                                        <TextBox Name="snapRotateStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapScaleStep}" />
-                                        <TextBox Name="snapScaleStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
+                                <StackPanel Width="282" Spacing="8">
+                                    <TextBlock Text="{x:Static lang:Strings.Viewport3D_SnapSettings}" Theme="{StaticResource PopupTitle}" />
+                                    <pe:NumberSliderEditor Name="snapTranslateStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapTranslateStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                                    <pe:NumberSliderEditor Name="snapRotateStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapRotateStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                                    <pe:NumberSliderEditor Name="snapScaleStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapScaleStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>

@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 
@@ -15,8 +16,8 @@ internal sealed class BpmEstimateView : UserControl
     private readonly TextBlock _status;
     private readonly Grid _statusRow;
     private readonly StackPanel _fields;
-    private readonly NumericUpDown _bpm;
-    private readonly NumericUpDown _offset;
+    private readonly NumberSliderEditor<decimal> _bpm;
+    private readonly NumberSliderEditor<decimal> _offset;
 
     public BpmEstimateView(BpmGridOptions current)
     {
@@ -42,23 +43,16 @@ internal sealed class BpmEstimateView : UserControl
             Children = { _ring, _status },
         };
         Grid.SetColumn(_status, 1);
-        _bpm = BpmGridFlyout.CreateBpmInput((decimal)current.Bpm);
-        _offset = BpmGridFlyout.CreateOffsetInput((decimal)current.Offset.ToSeconds());
+        _bpm = BpmGridFlyout.CreateBpmField((decimal)current.Bpm);
+        _offset = BpmGridFlyout.CreateOffsetField((decimal)current.Offset.ToSeconds());
         _fields = new StackPanel
         {
             Spacing = 8,
-            Children =
-            {
-                new TextBlock { Text = Strings.BpmValue },
-                _bpm,
-                new TextBlock { Text = Strings.BpmOffset },
-                _offset,
-            },
+            Children = { _bpm, _offset },
         };
         Content = new StackPanel
         {
             Spacing = 8,
-            Margin = new Thickness(4),
             Children = { _statusRow, _fields },
         };
         ShowAnalyzing();
@@ -68,9 +62,9 @@ internal sealed class BpmEstimateView : UserControl
 
     internal bool CanConfirm { get; private set; }
 
-    internal NumericUpDown BpmInput => _bpm;
+    internal NumberSliderEditor<decimal> BpmInput => _bpm;
 
-    internal NumericUpDown OffsetInput => _offset;
+    internal NumberSliderEditor<decimal> OffsetInput => _offset;
 
     internal StackPanel Fields => _fields;
 
@@ -78,13 +72,13 @@ internal sealed class BpmEstimateView : UserControl
 
     internal bool TryCreateOptions(out BpmGridOptions options)
     {
-        if (!CanConfirm || _bpm.Value is not { } bpm || _offset.Value is not { } offset)
+        if (!CanConfirm)
         {
             options = default;
             return false;
         }
 
-        options = BpmEstimateService.ApplyTo(_current, (double)bpm, (double)offset);
+        options = BpmEstimateService.ApplyTo(_current, (double)_bpm.Value, (double)_offset.Value);
         return true;
     }
 

@@ -189,9 +189,10 @@ public sealed class LutLibraryFlyoutTests
 
             ListBoxItem container = presenter.GetVisualDescendants().OfType<ListBoxItem>()
                 .Single(item => ReferenceEquals(item.DataContext, favorite));
-            HeadlessTestHelpers.Click(container, move: true);
-            ToggleButton pin = container.GetVisualDescendants().OfType<ToggleButton>()
-                .Single(toggle => toggle.Name == "ToggleButton");
+            window.MouseMove(HeadlessTestHelpers.Center(container, window));
+            HeadlessTestHelpers.Render();
+            Button pin = container.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "PART_PinButton");
             HeadlessTestHelpers.Click(pin, move: true);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => first.Items.Any(item => item.IsPinned),
@@ -207,7 +208,7 @@ public sealed class LutLibraryFlyoutTests
             }
 
             HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.Name == "DismissButton"));
+                .Single(button => button.Name == "CloseButton"));
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !editor.IsPickerOpen,
                 message: "The picker did not close.");
@@ -278,7 +279,7 @@ public sealed class LutLibraryFlyoutTests
                 message: "The LUT picker did not list the library folder.");
             LutLibraryPickerViewModel picker = editor.PickerViewModel!;
             LibraryItemPickerFlyoutPresenter presenter = FindPresenter(window);
-            ToggleButton addFolder = presenter.GetVisualDescendants().OfType<ToggleButton>()
+            Button addFolder = presenter.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "AddFolderButton");
             Assert.That(addFolder.IsEffectivelyVisible, Is.True);
 
@@ -633,9 +634,9 @@ public sealed class LutLibraryFlyoutTests
 
     private static void AssertToolbar(LibraryItemPickerFlyoutPresenter presenter, bool showAll, bool addFolder)
     {
-        ToggleButton showAllButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        Button showAllButton = presenter.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Name == "ShowAllButton");
-        ToggleButton addFolderButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        Button addFolderButton = presenter.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Name == "AddFolderButton");
         Assert.Multiple(() =>
         {

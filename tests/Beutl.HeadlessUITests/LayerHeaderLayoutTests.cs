@@ -108,8 +108,8 @@ public sealed class LayerHeaderLayoutTests
         HeadlessTestHelpers.Click(
             menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "ColorMenuItem"), move: true);
         HeadlessTestHelpers.Render(2);
-        SimpleColorPickerFlyoutPresenter presenter = host.Window.OpenedPopups
-            .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+        DraggablePickerFlyoutPresenter presenter = host.Window.OpenedPopups
+            .Select(popup => popup.Child).OfType<DraggablePickerFlyoutPresenter>().Single();
         ((SimpleColorPicker)presenter.Content!).Color = Avalonia.Media.Colors.Teal;
         HeadlessTestHelpers.Render(2);
         HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));

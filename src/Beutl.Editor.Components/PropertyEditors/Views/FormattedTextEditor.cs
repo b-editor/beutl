@@ -86,7 +86,6 @@ internal sealed class FormattedTextEditor : StringEditor
         var window = new Flyout
         {
             Content = field,
-            FlyoutPresenterTheme = this.FindResource("PropertyFieldFlyoutPresenter") as ControlTheme,
             Placement = PlacementMode.BottomEdgeAlignedLeft,
         };
         // What the reading is for stays in view.

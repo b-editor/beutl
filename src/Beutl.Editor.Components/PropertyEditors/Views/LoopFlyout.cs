@@ -1,9 +1,6 @@
 ﻿using System.ComponentModel;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using FluentAvalonia.UI.Controls.Primitives;
@@ -28,18 +25,10 @@ internal sealed class LoopFlyout : FAPickerFlyoutBase
     {
         var presenter = new DraggablePickerFlyoutPresenter
         {
+            Title = _viewModel.Title,
             Width = 360,
-            Padding = new Thickness(8, 40, 8, 8),
             Content = new LoopView { DataContext = _viewModel },
         };
-        presenter.TemplateApplied += (_, e) => e.NameScope.Find<Panel>("DragArea")?.Children.Add(new TextBlock
-        {
-            Text = _viewModel.Title,
-            Margin = new Thickness(11, 0, 44, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            IsHitTestVisible = false,
-        });
         presenter.CloseClicked += (_, _) => Hide();
         presenter.KeyDown += (_, e) =>
         {

@@ -2,10 +2,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 using AvaColor = Avalonia.Media.Color;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
@@ -17,8 +17,8 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
 {
     private TextBlock? _captionText;
     private TextBox? _nameBox;
-    private TextBox? _noteBox;
-    private SimpleColorPickerButton? _colorButton;
+    private StringEditor? _noteField;
+    private ColorEditor? _colorField;
     private Button? _sendButton;
     private Button? _deleteButton;
     private MarkerEditValues _initial;
@@ -48,27 +48,27 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         _captionText = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Opacity = 0.7,
             IsVisible = false,
+            [!StyledElement.ThemeProperty] = new DynamicResourceExtension("PopupSectionTitle"),
         };
 
-        _nameBox = new TextBox();
+        _nameBox = PopupFields.CreateText(Strings.Name);
         _nameBox.TextChanged += (_, _) => RaiseValuesChanged();
 
-        _colorButton = new SimpleColorPickerButton
+        _colorField = new ColorEditor
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            EditorStyle = PropertyEditorStyle.Field,
+            Header = Strings.Color,
         };
-        _colorButton.ColorConfirmed += (_, _) => RaiseValuesChanged();
+        _colorField.ValueConfirmed += (_, _) => RaiseValuesChanged();
 
-        _noteBox = new TextBox
+        _noteField = new StringEditor
         {
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            MinHeight = 72,
-            MaxHeight = 140,
+            Classes = { "multiline", "named" },
+            EditorStyle = PropertyEditorStyle.Field,
+            Header = Strings.Note,
         };
-        _noteBox.TextChanged += (_, _) => RaiseValuesChanged();
+        _noteField.GetObservable(StringEditorBase.TextProperty).Skip(1).Subscribe(_ => RaiseValuesChanged());
 
         _sendButton = CreateButton(Icon.Bot, AgentStrings.SendToAgent);
         _sendButton.Name = "SendToAgentButton";
@@ -85,33 +85,20 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
             Hide();
         };
 
-        var content = new StackPanel
+        var pfp = new DraggablePickerFlyoutPresenter
         {
-            Spacing = 8,
-            Margin = new Thickness(4),
-            Children =
+            Title = Strings.EditMarker,
+            Width = 300,
+            ShowHideButtons = true,
+            Content = new StackPanel
             {
-                _captionText,
-                new TextBlock { Text = Strings.Name },
-                _nameBox,
-                new TextBlock { Text = Strings.Color },
-                _colorButton,
-                new TextBlock { Text = Strings.Note },
-                _noteBox,
-                _sendButton,
-                _deleteButton,
+                Spacing = 8,
+                Children = { _captionText, _nameBox, _colorField, _noteField, _sendButton, _deleteButton },
             },
-        };
-
-        var pfp = new FAPickerFlyoutPresenter
-        {
-            Width = 240,
-            Padding = new Thickness(8),
-            Content = content,
             Cursor = Cursors.Arrow,
         };
-        pfp.Confirmed += OnFlyoutConfirmed;
-        pfp.Dismissed += OnFlyoutDismissed;
+        pfp.Confirmed += (_, _) => OnConfirmed();
+        pfp.Dismissed += (_, _) => OnDismissed();
 
         return pfp;
     }
@@ -121,14 +108,14 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         Content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = 8,
             Children =
             {
-                new FluentIcon { Icon = icon, FontSize = 14 },
+                new FluentIcon { Icon = icon, FontSize = 16 },
                 new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
             },
         },
-        HorizontalAlignment = HorizontalAlignment.Stretch,
+        [!StyledElement.ThemeProperty] = new DynamicResourceExtension("PropertyActionButton"),
     };
 
     protected override void OnOpening(CancelEventArgs args)
@@ -144,12 +131,13 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
 
         if (_sendButton != null)
             _sendButton.IsVisible = CanSend;
+        // The note tells of its text at once, so it comes when the others have their values.
         if (_nameBox != null)
-            _nameBox.Text = MarkerName;
-        if (_noteBox != null)
-            _noteBox.Text = Note;
-        if (_colorButton != null)
-            _colorButton.Color = Color;
+            _nameBox.Text = _initial.Name;
+        if (_colorField != null)
+            _colorField.Value = _initial.Color;
+        if (_noteField != null)
+            _noteField.Text = _initial.Note;
     }
 
     protected override void OnConfirmed()
@@ -158,14 +146,7 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         Hide();
     }
 
-    protected override bool ShouldShowConfirmationButtons() => true;
-
-    private void OnFlyoutConfirmed(FAPickerFlyoutPresenter sender, object args)
-    {
-        OnConfirmed();
-    }
-
-    private void OnFlyoutDismissed(FAPickerFlyoutPresenter sender, object args)
+    private void OnDismissed()
     {
         MarkerName = _initial.Name;
         Note = _initial.Note;
@@ -178,10 +159,10 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
     {
         if (_nameBox != null)
             MarkerName = _nameBox.Text ?? string.Empty;
-        if (_noteBox != null)
-            Note = _noteBox.Text ?? string.Empty;
-        if (_colorButton != null)
-            Color = _colorButton.Color;
+        if (_noteField != null)
+            Note = _noteField.Text ?? string.Empty;
+        if (_colorField != null)
+            Color = _colorField.Value;
     }
 
     private void RaiseValuesChanged()

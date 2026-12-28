@@ -86,9 +86,6 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
     [GeneratedStyledProperty]
     public partial GradientStops? BackgroundStops { get; set; }
 
-    [GeneratedStyledProperty]
-    public partial string? Title { get; set; }
-
     // What the button in the head opens.
     [GeneratedStyledProperty]
     public partial FlyoutBase? Menu { get; set; }

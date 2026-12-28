@@ -3829,7 +3829,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Ausgehend</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Einfluss (%)</value>
+    <value>Einfluss</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kanäle</value>
@@ -4569,11 +4569,11 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revision {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Kategorie</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Typen</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Alle Kategorien</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Verweise</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Start {0}   Länge {1}</value>

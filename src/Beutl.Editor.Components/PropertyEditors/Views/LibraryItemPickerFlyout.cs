@@ -14,12 +14,7 @@ internal sealed class LibraryItemPickerFlyout(ILibraryItemPickerViewModel viewMo
     protected override LibraryItemPickerFlyoutPresenter CreatePickerPresenter()
     {
         var pfp = new LibraryItemPickerFlyoutPresenter();
-        pfp.Categories = _viewModel.Categories;
-        pfp.SelectedCategoryIndex = _viewModel.SelectedCategoryIndex.Value;
-        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SelectedCategoryIndexProperty)
-            .Subscribe(v => _viewModel.SelectedCategoryIndex.Value = v);
-        _viewModel.SelectedCategoryIndex.Skip(1)
-            .Subscribe(v => pfp.SelectedCategoryIndex = v);
+        pfp.HasSections = _viewModel.HasSections;
         pfp.ShowAll = _viewModel.ShowAll.Value;
         pfp.CanShowAll = _viewModel.CanShowAll;
         if (_viewModel is ILutLibraryFolderPicker folderPicker)
@@ -31,6 +26,7 @@ internal sealed class LibraryItemPickerFlyout(ILibraryItemPickerViewModel viewMo
         if (_viewModel.ShowsOnlyReferences)
             pfp.ShowReferences = true;
         pfp.ReferenceItems = _viewModel.ReferenceItems;
+        pfp.HasPictures = _viewModel.HasPictures;
         pfp.CanShowTiles = _viewModel.HasThumbnails;
         pfp.ShowTiles = _viewModel.ShowTiles.Value;
         pfp.GetObservable(LibraryItemPickerFlyoutPresenter.ShowTilesProperty)
@@ -39,10 +35,17 @@ internal sealed class LibraryItemPickerFlyout(ILibraryItemPickerViewModel viewMo
         SearchablePickerFlyout.Connect(pfp, _viewModel);
         pfp.GetObservable(LibraryItemPickerFlyoutPresenter.ShowAllProperty)
             .Subscribe(v => _viewModel.ShowAll.Value = v);
+        pfp.GetObservable(LibraryItemPickerFlyoutPresenter.SearchTextProperty)
+            .Subscribe(v => pfp.NoResultsText = string.Format(CultureInfo.CurrentCulture, Strings.Library_NoResults, v?.Trim()));
+        pfp.ItemClicked += ConfirmSelection;
         _viewModel.IsBusy.ObserveOnUIDispatcher()
             .Subscribe(v => pfp.IsBusy = v);
         return pfp;
     }
 
     protected override void FlushPendingSearch() => _viewModel.FlushSearch();
+
+    protected override bool CanConfirm() => Popup.Child is LibraryItemPickerFlyoutPresenter pfp && pfp.HighlightMatch();
+
+    protected override bool ShouldShowConfirmationButtons() => false;
 }

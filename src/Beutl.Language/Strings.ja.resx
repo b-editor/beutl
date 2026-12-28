@@ -3825,7 +3825,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>出る速度</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影響度（%）</value>
+    <value>影響度</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>チャンネル</value>
@@ -4565,11 +4565,11 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>リビジョン {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>カテゴリ</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>種類</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>すべての種類</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>参照</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>開始 {0}　長さ {1}</value>

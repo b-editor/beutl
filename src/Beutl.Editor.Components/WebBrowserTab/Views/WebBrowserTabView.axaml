@@ -266,15 +266,11 @@
                TakesFocusFromNativeControl="False"
                VerticalOffset="4"
                WindowManagerAddShadowHint="True">
-            <Border Padding="4"
-                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10">
+            <Border Padding="4" Theme="{StaticResource PopupBorder}">
                 <StackPanel>
                     <TextBlock x:Name="SearchEngineLabel"
-                               Margin="10,6,10,4"
-                               FontSize="11"
+                               Margin="12,4"
+                               FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="Google" />
                     <ListBox x:Name="SearchSuggestionsList"
@@ -288,19 +284,17 @@
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="Focusable" Value="False" />
-                                <Setter Property="Padding" Value="10,8" />
-                                <Setter Property="CornerRadius" Value="6" />
+                                <Setter Property="Padding" Value="12,8" />
                             </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <icons:FluentIcon VerticalAlignment="Center"
-                                                      FontSize="14"
+                                                      FontSize="16"
                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                       Icon="Search" />
                                     <TextBlock Grid.Column="1"
-                                               FontSize="13"
                                                Text="{Binding}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding}" />
@@ -331,10 +325,8 @@
                     <Border x:Name="ErrorBanner"
                             Padding="12,8"
                             Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Theme="{StaticResource PopupBorder}">
                         <StackPanel Spacing="6">
                             <TextBlock Text="{Binding ErrorMessage.Value}" TextWrapping="Wrap" />
                             <Button x:Name="LinuxRuntimeHelpButton"
@@ -349,11 +341,7 @@
                     </Border>
                     <Grid x:Name="AgentPanel"
                           IsVisible="False">
-                        <Border Padding="12"
-                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="10">
+                        <Border Padding="12" Theme="{StaticResource PopupBorder}">
                             <Grid ColumnDefinitions="Auto,*,Auto"
                                   ColumnSpacing="10"
                                   RowDefinitions="Auto,Auto">
@@ -416,11 +404,7 @@
                     </Grid>
                     <Grid x:Name="DownloadStatusPanel"
                           IsVisible="False">
-                        <Border Padding="12"
-                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="10">
+                        <Border Padding="12" Theme="{StaticResource PopupBorder}">
                             <Grid ColumnDefinitions="Auto,*,Auto"
                                   ColumnSpacing="10"
                                   RowDefinitions="Auto,Auto"
@@ -480,11 +464,8 @@
                         </Border>
                     </Grid>
                     <Border x:Name="FindPanel"
-                            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            IsVisible="False">
+                            IsVisible="False"
+                            Theme="{StaticResource PopupBorder}">
                         <Grid RowDefinitions="Auto,Auto">
                             <Grid Margin="8"
                                   ColumnDefinitions="*,Auto,Auto,Auto"
@@ -573,12 +554,9 @@
             <Border x:Name="DownloadOptionsCard"
                     Margin="8,4,8,8"
                     RenderTransformOrigin="50%,50%"
-                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="12"
                     Focusable="True"
-                    KeyDown="OnDownloadOptionsKeyDown">
+                    KeyDown="OnDownloadOptionsKeyDown"
+                    Theme="{StaticResource PopupBorder}">
                 <ContentControl x:Name="DownloadOptionsContent"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Stretch" />

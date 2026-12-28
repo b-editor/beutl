@@ -11,7 +11,6 @@ internal sealed class LutLibraryPickerViewModel
     : SearchablePickerViewModel<string>, ILibraryItemPickerViewModel, ILutLibraryFolderPicker, IDisposable
 {
     private static readonly TimeSpan s_searchDelay = TimeSpan.FromMilliseconds(100);
-    private static readonly string[] s_noCategories = [];
 
     private readonly LutLibraryStore _store;
     private readonly ILutThumbnailSource _thumbnails;
@@ -48,9 +47,7 @@ internal sealed class LutLibraryPickerViewModel
             .Subscribe(value => Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, value));
     }
 
-    public IReadOnlyList<string> Categories => s_noCategories;
-
-    public ReactiveProperty<int> SelectedCategoryIndex { get; } = new();
+    public bool HasSections => false;
 
     public ReactiveProperty<bool> ShowAll { get; } = new();
 
@@ -61,6 +58,8 @@ internal sealed class LutLibraryPickerViewModel
     public bool ShowsOnlyReferences => false;
 
     public ReactiveCollection<PinnableLibraryItem> ReferenceItems { get; } = [];
+
+    public bool HasPictures => true;
 
     public bool HasThumbnails => true;
 

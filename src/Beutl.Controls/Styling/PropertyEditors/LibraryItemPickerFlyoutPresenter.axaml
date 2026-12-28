@@ -1,338 +1,413 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="using:Beutl.Controls"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
-                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:ui="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
                     x:CompileBindings="True">
     <DataTemplate x:Key="LibraryItemPicker_ItemTemplate" x:DataType="local:PinnableLibraryItem">
         <controls:MarqueeTextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" ToolTip.Tip="{Binding Description}" />
     </DataTemplate>
 
-    <!--  The thumbnail plays while the pointer is over the tile or it is selected, from a style in Styles.axaml.  -->
-    <!--  The name leaves room on the right for the pin, which the tile's template puts there.  -->
-    <DataTemplate x:Key="LibraryItemPicker_TileTemplate" x:DataType="local:PinnableLibraryItem">
-        <StackPanel Spacing="4"
-                    ToolTip.Placement="Top"
-                    ToolTip.Tip="{Binding Description}"
-                    ToolTip.VerticalOffset="0">
-            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    ClipToBounds="True"
-                    CornerRadius="{DynamicResource ControlCornerRadius}">
-                <!--  One pixel tighter than ControlCornerRadius, so the thumbnail sits flush inside the 1px stroke.  -->
-                <Border ClipToBounds="True" CornerRadius="7">
-                    <controls:AnimatedThumbnail Source="{Binding Thumbnail}" />
-                </Border>
-            </Border>
-            <TextBlock Margin="24,0"
-                       HorizontalAlignment="Center"
-                       Text="{Binding DisplayName}"
-                       TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-    </DataTemplate>
-
+    <!--  A row and a tile look like those of the library tab, in LibraryEntryThemes.axaml.  -->
     <ControlTheme x:Key="LibraryItemPicker_ListBoxItem"
-                  BasedOn="{StaticResource PickerListBoxItemBase}"
+                  x:DataType="local:PinnableLibraryItem"
                   TargetType="ListBoxItem">
-        <Setter Property="Padding" Value="16,0,12,0" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="8" />
+        <!--  Some fonts are higher.  -->
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="8,0" />
         <Setter Property="Template">
-            <ControlTemplate>
-                <Border Name="Root"
+            <ControlTemplate x:DataType="local:PinnableLibraryItem">
+                <Border Name="PART_Root"
+                        Padding="0,0,4,0"
                         Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-
-                    <Grid ColumnDefinitions="*,8,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Name="PART_Picture"
+                                Width="40"
+                                Height="22.5"
+                                Margin="4,0,0,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                ClipToBounds="True"
+                                CornerRadius="4">
+                            <Panel>
+                                <controls:AnimatedThumbnail Source="{Binding Thumbnail}" />
+                                <icons:FluentIcon HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  FontSize="14"
+                                                  Icon="{Binding Icon, FallbackValue=Square, TargetNullValue=Square}"
+                                                  IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </Panel>
+                        </Border>
                         <ContentPresenter Name="PART_ContentPresenter"
-                                          Margin="2"
+                                          Grid.Column="1"
                                           Padding="{TemplateBinding Padding}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          VerticalContentAlignment="Center"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
-
-                        <!--  A click toggles the button, and pinning then rebuilds the list, which can hand this row another item.  -->
-                        <!--  One-way, the binding applies that item's pin; two-way, it skips a pin equal to the last item's and the toggle stays.  -->
-                        <ToggleButton Name="ToggleButton"
-                                      Grid.Column="2"
-                                      Margin="0,0,8,0"
-                                      IsChecked="{Binding $self.((local:PinnableLibraryItem)DataContext).IsPinned, Mode=OneWay, FallbackValue=False}"
-                                      IsVisible="False"
-                                      Theme="{StaticResource PickerPinToggleButton}">
-                            <icons:FluentIcon Icon="Pin" />
-                        </ToggleButton>
-
-                        <Rectangle Name="SelectionIndicator"
-                                   Width="3"
-                                   Height="16"
-                                   Margin="2,0,0,0"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Center"
-                                   Fill="{DynamicResource AccentFillColorDefaultBrush}"
-                                   IsVisible="False"
-                                   RadiusX="2"
-                                   RadiusY="2"
-                                   RenderTransform="scaleY(0)"
-                                   UseLayoutRounding="False">
-                            <Rectangle.Transitions>
-                                <Transitions>
-                                    <TransformOperationsTransition Easing="0,0 0,1"
-                                                                   Property="RenderTransform"
-                                                                   Duration="00:00:00.167" />
-                                </Transitions>
-                            </Rectangle.Transitions>
-                        </Rectangle>
+                        <icons:FluentIcon Name="PART_PinnedMark"
+                                          Grid.Column="2"
+                                          Margin="5"
+                                          Classes.pinned="{Binding IsPinned}"
+                                          FontSize="12"
+                                          Icon="Pin"
+                                          IconVariant="Filled"
+                                          IsVisible="False" />
+                        <Button Name="PART_PinButton"
+                                Grid.Column="2"
+                                IsVisible="False"
+                                Theme="{StaticResource LibraryRowButtonTheme}">
+                            <icons:FluentIcon Name="PART_PinIcon"
+                                              Classes.pinned="{Binding IsPinned}"
+                                              FontSize="14"
+                                              Icon="Pin" />
+                        </Button>
                     </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^:pointerover /template/ ToggleButton#ToggleButton">
+        <!--  Not in the template, whose value the theme of the references could not replace.  -->
+        <Style Selector="^ /template/ Border#PART_Picture">
+            <Setter Property="IsVisible" Value="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].HasPictures, FallbackValue=False}" />
+        </Style>
+        <Style Selector="^:pointerover, ^:selected">
+            <Style Selector="^ /template/ Border#PART_Root">
+                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Style>
+            <Style Selector="^ /template/ controls|AnimatedThumbnail">
+                <Setter Property="IsPlaying" Value="True" />
+            </Style>
+        </Style>
+        <Style Selector="^ /template/ icons|FluentIcon#PART_PinnedMark.pinned">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+        <Style Selector="^:pointerover">
+            <Style Selector="^ /template/ icons|FluentIcon#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ Button#PART_PinButton">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+        <Style Selector="^ /template/ icons|FluentIcon#PART_PinIcon.pinned">
+            <Setter Property="IconVariant" Value="Filled" />
+        </Style>
+    </ControlTheme>
 
-        <Style Selector="^ /template/ ToggleButton#ToggleButton:checked">
-            <Setter Property="IsVisible" Value="True" />
+    <!--  An object that is referred to has only its name and cannot be pinned.  -->
+    <ControlTheme x:Key="LibraryItemPicker_ReferenceListBoxItem"
+                  BasedOn="{StaticResource LibraryItemPicker_ListBoxItem}"
+                  TargetType="ListBoxItem">
+        <Style Selector="^ /template/ Border#PART_Picture, ^:pointerover /template/ Button#PART_PinButton">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="LibraryItemPicker_TileListBoxItem"
-                  BasedOn="{StaticResource LibraryItemPicker_ListBoxItem}"
+                  x:DataType="local:PinnableLibraryItem"
                   TargetType="ListBoxItem">
-        <Setter Property="Padding" Value="6,6,6,4" />
-        <Setter Property="Margin" Value="2" />
-        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
         <Setter Property="Template">
-            <ControlTemplate>
-                <Border Name="Root"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}">
+            <ControlTemplate x:DataType="local:PinnableLibraryItem">
+                <DockPanel Background="{TemplateBinding Background}">
+                    <TextBlock Name="PART_Name"
+                               Margin="0,4,0,0"
+                               DockPanel.Dock="Bottom"
+                               FontSize="12"
+                               LineHeight="16"
+                               Text="{Binding DisplayName}"
+                               TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
                     <Panel>
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Padding="{TemplateBinding Padding}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
-
-                        <!--  One-way for the same reason as the list's pin: a rebuilt list can hand this tile another item.  -->
-                        <ToggleButton Name="ToggleButton"
-                                      Margin="0,0,4,1"
-                                      HorizontalAlignment="Right"
-                                      VerticalAlignment="Bottom"
-                                      IsChecked="{Binding $self.((local:PinnableLibraryItem)DataContext).IsPinned, Mode=OneWay, FallbackValue=False}"
-                                      IsVisible="False"
-                                      Theme="{StaticResource PickerPinToggleButton}">
-                            <icons:FluentIcon FontSize="14" Icon="Pin" />
-                        </ToggleButton>
-
-                        <Rectangle Name="SelectionIndicator"
-                                   Width="16"
-                                   Height="3"
-                                   Margin="0,0,0,1"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Bottom"
-                                   Fill="{DynamicResource AccentFillColorDefaultBrush}"
-                                   IsVisible="False"
-                                   RadiusX="2"
-                                   RadiusY="2"
-                                   RenderTransform="scaleY(0)"
-                                   UseLayoutRounding="False">
-                            <Rectangle.Transitions>
-                                <Transitions>
-                                    <TransformOperationsTransition Easing="0,0 0,1"
-                                                                   Property="RenderTransform"
-                                                                   Duration="00:00:00.167" />
-                                </Transitions>
-                            </Rectangle.Transitions>
-                        </Rectangle>
+                        <Border Background="{DynamicResource PropertyFieldBackground}"
+                                ClipToBounds="True"
+                                CornerRadius="8">
+                            <Panel>
+                                <controls:AnimatedThumbnail Source="{Binding Thumbnail}" />
+                                <icons:FluentIcon HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  FontSize="24"
+                                                  Icon="{Binding Icon, FallbackValue=Square, TargetNullValue=Square}"
+                                                  IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </Panel>
+                        </Border>
+                        <Border Name="PART_Ring"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                IsVisible="False" />
+                        <Border Name="PART_PinnedMark"
+                                Width="18"
+                                Height="18"
+                                Margin="7"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                Classes.pinned="{Binding IsPinned}"
+                                CornerRadius="5"
+                                IsHitTestVisible="False"
+                                IsVisible="False">
+                            <icons:FluentIcon FontSize="12"
+                                              Icon="Pin"
+                                              IconVariant="Filled" />
+                        </Border>
+                        <Button Name="PART_PinButton"
+                                Margin="4"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                IsVisible="False"
+                                Theme="{StaticResource LibraryPictureButtonTheme}">
+                            <icons:FluentIcon Name="PART_PinIcon"
+                                              Classes.pinned="{Binding IsPinned}"
+                                              FontSize="14"
+                                              Icon="Pin" />
+                        </Button>
                     </Panel>
-                </Border>
+                    <ToolTip.Tip>
+                        <!--  A tile has no room for a long name.  -->
+                        <StackPanel MaxWidth="260">
+                            <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       Text="{Binding Description}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ToolTip.Tip>
+                </DockPanel>
             </ControlTemplate>
         </Setter>
+
+        <Style Selector="^:pointerover, ^:selected">
+            <Style Selector="^ /template/ Border#PART_Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^ /template/ controls|AnimatedThumbnail">
+                <Setter Property="IsPlaying" Value="True" />
+            </Style>
+        </Style>
+        <!--  The one that Enter takes, apart from the one under the pointer.  -->
+        <Style Selector="^:selected /template/ Border#PART_Ring">
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="^ /template/ Border#PART_PinnedMark.pinned">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pointerover">
+            <Style Selector="^ /template/ Border#PART_PinnedMark">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ /template/ Button#PART_PinButton">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </Style>
+        <Style Selector="^ /template/ icons|FluentIcon#PART_PinIcon.pinned">
+            <Setter Property="IconVariant" Value="Filled" />
+        </Style>
+    </ControlTheme>
+
+    <!--  The search field has the focus from the start, so only the caret shows it.  -->
+    <ControlTheme x:Key="LibraryItemPicker_SearchBox"
+                  BasedOn="{StaticResource ToolTabBarTextBoxTheme}"
+                  TargetType="TextBox">
+        <Style Selector="^:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type local:LibraryItemPickerFlyoutPresenter}"
                   BasedOn="{StaticResource {x:Type local:DraggablePickerFlyoutPresenter}}"
                   TargetType="local:LibraryItemPickerFlyoutPresenter">
-        <Setter Property="Width" Value="240" />
-        <Setter Property="ShowHideButtons" Value="True" />
+        <!--  A native popup at the pointer keeps the size it opened with, so nothing that the picker shows changes it.  -->
+        <Setter Property="Width" Value="352" />
+        <Setter Property="Height" Value="360" />
         <Setter Property="ItemTemplate" Value="{StaticResource LibraryItemPicker_ItemTemplate}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Padding="{DynamicResource FlyoutBorderThemePadding}"
-                        Background="{TemplateBinding Background}"
+                <Border Background="{TemplateBinding Background}"
+                        BackgroundSizing="InnerBorderEdge"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
+                        ClipToBounds="True"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                    <Grid RowDefinitions="Auto,Auto,Auto">
-                        <Grid Name="DragArea"
-                              Height="40"
-                              VerticalAlignment="Top"
-                              Background="Transparent"
-                              ColumnDefinitions="*,Auto">
-                            <WrapPanel Name="TabLayout" Margin="4,4,0,4">
-                                <ToggleButton Name="ShowSearchBoxButton" IsChecked="{TemplateBinding ShowSearchBox, Mode=TwoWay}">
-                                    <icons:FluentIcon Icon="Search" />
-                                </ToggleButton>
-                                <ToggleButton Name="ShowAllButton"
-                                              IsChecked="{TemplateBinding ShowAll, Mode=TwoWay}"
-                                              IsVisible="{TemplateBinding CanShowAll}">
-                                    <icons:FluentIcon Icon="MoreHorizontal" />
-                                </ToggleButton>
-                                <ToggleButton Name="AddFolderButton"
-                                              IsVisible="{TemplateBinding CanAddFolder}"
-                                              ToolTip.Tip="{x:Static lang:Strings.LutLibraryAddFolder}">
-                                    <icons:FluentIcon Icon="FolderAdd" />
-                                </ToggleButton>
-                                <ToggleButton Name="ShowReferencesButton"
-                                              IsVisible="False"
-                                              IsChecked="{TemplateBinding ShowReferences, Mode=TwoWay}">
-                                    <icons:FluentIcon Icon="Link" />
-                                </ToggleButton>
-                                <ToggleButton Name="ShowTilesButton"
-                                              IsVisible="False"
-                                              IsChecked="{TemplateBinding ShowTiles, Mode=TwoWay}">
-                                    <icons:FluentIcon Icon="Grid" />
-                                </ToggleButton>
-                            </WrapPanel>
-
-                            <Button Name="CloseButton"
-                                    Grid.Column="1"
-                                    Width="32"
-                                    Height="32"
-                                    Margin="4"
-                                    Padding="0"
-                                    HorizontalAlignment="Right"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    Theme="{StaticResource TransparentButton}">
-                                <ui:FAFontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE711;" />
-                            </Button>
-                        </Grid>
-
-                        <Border Grid.Row="2"
-                                BorderBrush="{DynamicResource PickerFlyoutPresenterDivider}"
-                                BorderThickness="0,1,0,0">
-
-                            <Panel Name="AcceptDismissContainer"
-                                   Height="{DynamicResource PickerAcceptDismissRegionHeight}"
-                                   IsVisible="False">
-                                <Grid ColumnDefinitions="*,*">
-                                    <Button Name="AcceptButton"
-                                            Margin="4,4,2,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="18" Icon="Checkmark" />
+                    <DockPanel>
+                        <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                BorderThickness="0,0,0,1"
+                                DockPanel.Dock="Top">
+                            <!--  The search field takes the head but for its icon, by which the picker is dragged.  -->
+                            <DockPanel Name="DragArea"
+                                       Height="40"
+                                       Background="Transparent">
+                                <StackPanel Margin="2,6,6,6"
+                                            DockPanel.Dock="Right"
+                                            Orientation="Horizontal">
+                                    <Button Name="ShowTilesButton"
+                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            IsVisible="False"
+                                            Theme="{StaticResource PopupHeadButton}">
+                                        <Panel>
+                                            <icons:FluentIcon FontSize="16"
+                                                              Icon="Grid"
+                                                              IsVisible="{TemplateBinding ShowTiles}" />
+                                            <icons:FluentIcon FontSize="16"
+                                                              Icon="TextBulletList"
+                                                              IsVisible="{TemplateBinding ShowTiles,
+                                                                                          Converter={x:Static BoolConverters.Not}}" />
+                                        </Panel>
                                     </Button>
-                                    <Button Name="DismissButton"
-                                            Grid.Column="1"
-                                            Margin="2,4,4,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                                    <ToggleButton Name="ShowAllButton"
+                                                  IsChecked="{TemplateBinding ShowAll,
+                                                                              Mode=TwoWay}"
+                                                  IsVisible="{TemplateBinding CanShowAll}"
+                                                  Theme="{StaticResource PropertyFieldIconToggleButton}">
+                                        <icons:FluentIcon FontSize="16" Icon="MoreHorizontal" />
+                                    </ToggleButton>
+                                    <Button Name="AddFolderButton"
+                                            AutomationProperties.Name="{x:Static lang:Strings.LutLibraryAddFolder}"
+                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            IsVisible="{TemplateBinding CanAddFolder}"
+                                            Theme="{StaticResource PopupHeadButton}"
+                                            ToolTip.Tip="{x:Static lang:Strings.LutLibraryAddFolder}">
+                                        <icons:FluentIcon FontSize="16" Icon="FolderAdd" />
                                     </Button>
-                                </Grid>
-
-                            </Panel>
+                                    <Button Name="CloseButton"
+                                            Margin="0"
+                                            Theme="{StaticResource PopupCloseButton}" />
+                                </StackPanel>
+                                <icons:FluentIcon Margin="12,0,0,0"
+                                                  VerticalAlignment="Center"
+                                                  DockPanel.Dock="Left"
+                                                  FontSize="16"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Icon="Search"
+                                                  IsHitTestVisible="False" />
+                                <!--  Enter confirms the picker, so it must not move the focus out of the search box first.  -->
+                                <TextBox Name="SearchTextBox"
+                                         Padding="6,0,3,0"
+                                         controls:TextBoxAttachment.EnterDownBehavior="None"
+                                         InputMethod.IsInputMethodEnabled="True"
+                                         PlaceholderText="{x:Static lang:Strings.Search}"
+                                         Text="{TemplateBinding SearchText,
+                                                                Mode=TwoWay}"
+                                         Theme="{StaticResource LibraryItemPicker_SearchBox}">
+                                    <TextBox.InnerRightContent>
+                                        <Button Name="ClearSearchButton"
+                                                Width="22"
+                                                Height="22"
+                                                Margin="0,0,1,0"
+                                                Padding="0"
+                                                AutomationProperties.Name="{x:Static lang:Strings.Library_ClearSearch}"
+                                                CornerRadius="6"
+                                                Focusable="False"
+                                                IsVisible="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                Theme="{StaticResource TransparentButton}"
+                                                ToolTip.Tip="{x:Static lang:Strings.Library_ClearSearch}">
+                                            <icons:FluentIcon FontSize="12" Icon="Dismiss" />
+                                        </Button>
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                            </DockPanel>
                         </Border>
 
-                        <!--  A native popup at the pointer keeps the size it opened with, so the search box takes its row from the list.  -->
-                        <!--  Its height comes from the styles below, which a value set here would override.  -->
-                        <Grid Name="PART_ListArea"
-                              Grid.Row="1"
-                              RowDefinitions="Auto,Auto,*">
-                            <!--  Enter confirms the picker, so it must not move the focus out of the search box first.  -->
-                            <TextBox x:Name="SearchTextBox"
-                                     Margin="4,0,4,4"
-                                     controls:TextBoxAttachment.EnterDownBehavior="None"
-                                     Classes="clearButton"
+                        <Border Height="33"
+                                Padding="1,0"
+                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                BorderThickness="0,0,0,1"
+                                DockPanel.Dock="Top"
+                                IsVisible="{TemplateBinding ShowReferencesTab}">
+                            <TabStrip Name="Tabs"
+                                      Classes="toolTabNavigation"
+                                      KeyboardNavigation.TabNavigation="Once">
+                                <TabStripItem Content="{x:Static lang:Strings.LibraryItemPicker_Types}" />
+                                <TabStripItem Content="{x:Static lang:Strings.LibraryItemPicker_References}" />
+                            </TabStrip>
+                        </Border>
+
+                        <Panel>
+                            <ListBox Name="PART_ListBox"
+                                     Padding="8"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     ItemContainerTheme="{StaticResource LibraryItemPicker_ListBoxItem}"
+                                     ItemTemplate="{TemplateBinding ItemTemplate}"
+                                     ItemsSource="{TemplateBinding ListedItems}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+
+                            <ListBox Name="PART_TileListBox"
+                                     Padding="8"
+                                     Background="Transparent"
+                                     BorderThickness="0"
                                      IsVisible="False"
-                                     Text="{TemplateBinding SearchText, Mode=TwoWay}"
-                                     PlaceholderText="{x:Static lang:Strings.Search}" />
+                                     ItemContainerTheme="{StaticResource LibraryItemPicker_TileListBoxItem}"
+                                     ItemsSource="{TemplateBinding ListedItems}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <local:PickerItemsPanel ColumnSpacing="8"
+                                                                Columns="{x:Static local:LibraryItemPickerFlyoutPresenter.TileColumns}"
+                                                                Groups="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].Groups}"
+                                                                RowSpacing="10" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
 
-                            <ComboBox x:Name="CategoryPicker"
-                                      Grid.Row="1"
-                                      Margin="4,0,4,4"
-                                      HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="{x:Static lang:Strings.EffectCategory}"
-                                      IsVisible="False"
-                                      ItemsSource="{TemplateBinding Categories}"
-                                      SelectedIndex="{TemplateBinding SelectedCategoryIndex, Mode=TwoWay}" />
+                            <ListBox Name="PART_ReferenceListBox"
+                                     Padding="8"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     IsVisible="False"
+                                     ItemContainerTheme="{StaticResource LibraryItemPicker_ReferenceListBoxItem}"
+                                     ItemTemplate="{StaticResource LibraryItemPicker_ItemTemplate}"
+                                     ItemsSource="{TemplateBinding ReferenceItems}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
 
-                            <Panel Grid.Row="2">
-                                <ListBox x:Name="PART_ListBox"
-                                         Margin="4,4,4,0"
-                                         ItemContainerTheme="{StaticResource LibraryItemPicker_ListBoxItem}"
-                                         ItemTemplate="{TemplateBinding ItemTemplate}"
-                                         ItemsSource="{TemplateBinding Items}"
-                                         SelectedItem="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].SelectedItem, Mode=TwoWay}" />
+                            <TextBlock Name="PART_NoResultsTextBlock"
+                                       Margin="16"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       IsVisible="False"
+                                       Text="{TemplateBinding NoResultsText}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
 
-                                <ListBox x:Name="PART_TileListBox"
-                                         Margin="4,4,4,0"
-                                         IsVisible="False"
-                                         ItemContainerTheme="{StaticResource LibraryItemPicker_TileListBoxItem}"
-                                         ItemTemplate="{StaticResource LibraryItemPicker_TileTemplate}"
-                                         ItemsSource="{TemplateBinding Items}"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         SelectedItem="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].SelectedItem, Mode=TwoWay}">
-                                    <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Columns="{x:Static local:LibraryItemPickerFlyoutPresenter.TileColumns}" />
-                                        </ItemsPanelTemplate>
-                                    </ListBox.ItemsPanel>
-                                </ListBox>
-
-                                <ListBox x:Name="PART_ReferenceListBox"
-                                         Margin="4,4,4,0"
-                                         IsVisible="False"
-                                         ItemTemplate="{StaticResource LibraryItemPicker_ItemTemplate}"
-                                         ItemsSource="{TemplateBinding ReferenceItems}"
-                                         SelectedItem="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].SelectedItem, Mode=TwoWay}" />
-
-                                <TextBlock Name="PART_NoResultsTextBlock"
-                                           Margin="16"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           IsVisible="False"
-                                           Text="{TemplateBinding NoResultsText}"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap" />
-                            </Panel>
-                        </Grid>
-
-                        <ProgressRing Name="PART_ProgressRing"
-                                      Grid.RowSpan="3"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      IsIndeterminate="False"
-                                      IsVisible="False" />
-                    </Grid>
+                            <ProgressRing Name="PART_ProgressRing"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          IsIndeterminate="False"
+                                          IsVisible="False" />
+                        </Panel>
+                    </DockPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^ /template/ Grid#PART_ListArea">
-            <Setter Property="Height" Value="254" />
+        <!--  Without headings a list can be long, such as that of the fonts, and only makes the rows in view.  -->
+        <Style Selector="^:has-sections /template/ ListBox#PART_ListBox">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <local:PickerItemsPanel Groups="{Binding $parent[local:LibraryItemPickerFlyoutPresenter].Groups}" />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <!--  The first heading has the room above.  -->
+        <Style Selector="^:grouped /template/ ListBox#PART_ListBox, ^:grouped /template/ ListBox#PART_TileListBox">
+            <Setter Property="Padding" Value="8,0,8,2" />
         </Style>
 
-        <!--  Items with thumbnails open the picker big enough for two columns of tiles, in either view.  -->
         <Style Selector="^:can-show-tiles">
-            <Setter Property="Width" Value="352" />
+            <Setter Property="Height" Value="470" />
         </Style>
-        <Style Selector="^:can-show-tiles /template/ Grid#PART_ListArea">
-            <Setter Property="Height" Value="380" />
-        </Style>
-        <Style Selector="^:can-show-tiles /template/ ToggleButton#ShowTilesButton">
+        <Style Selector="^:can-show-tiles /template/ Button#ShowTilesButton">
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
@@ -340,14 +415,6 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="^:tiles /template/ ListBox#PART_TileListBox">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-
-        <Style Selector="^:search-box /template/ TextBox#SearchTextBox">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-
-        <Style Selector="^:has-categories /template/ ComboBox#CategoryPicker">
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
@@ -360,10 +427,6 @@
             <Setter Property="IsIndeterminate" Value="True" />
         </Style>
 
-        <Style Selector="^:show-references-tab /template/ ToggleButton#ShowReferencesButton">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-
         <Style Selector="^:show-references /template/ ListBox#PART_ListBox">
             <Setter Property="IsVisible" Value="False" />
         </Style>
@@ -371,21 +434,9 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
-        <!-- Not needed for references -->
-        <Style Selector="^:show-references /template/ ToggleButton#ShowAllButton">
+        <!--  Not needed for references.  -->
+        <Style Selector="^:show-references /template/ ToggleButton#ShowAllButton, ^:show-references /template/ Button#ShowTilesButton">
             <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="^:show-references /template/ ComboBox#CategoryPicker">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-
-        <Style Selector="^ /template/ WrapPanel#TabLayout">
-            <Style Selector="^ > ToggleButton">
-                <Setter Property="Width" Value="32" />
-                <Setter Property="Height" Value="32" />
-                <Setter Property="Margin" Value="0,0,4,0" />
-                <Setter Property="Theme" Value="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}" />
-            </Style>
         </Style>
     </ControlTheme>
 </ResourceDictionary>

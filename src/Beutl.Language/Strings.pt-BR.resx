@@ -3829,7 +3829,7 @@ quando o registro do histórico está ativado.</value>
     <value>Saída</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influência (%)</value>
+    <value>Influência</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canais</value>
@@ -4569,11 +4569,11 @@ quando o registro do histórico está ativado.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revisão {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Categoria</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Tipos</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Todas as categorias</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Referências</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Início {0}   Duração {1}</value>

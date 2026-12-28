@@ -504,8 +504,8 @@ public sealed class ColorPaletteViewTests
             HeadlessTestHelpers.Render();
             Button open = editor.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ColorPickerButton");
             ClickWhenReachable(window, open);
-            var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            var presenter = window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Single();
+            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(b => b.Name == "PaletteButton"));
             var palette = presenter.GetVisualDescendants().OfType<ColorPaletteView>().Single();
             Assert.That(palette.Service, Is.Null);
             ColorPaletteItem teal = palette.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
@@ -549,8 +549,8 @@ public sealed class ColorPaletteViewTests
             HeadlessTestHelpers.Render();
             Button open = editor.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_ColorPickerButton");
             ClickWhenReachable(window, open);
-            var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            var presenter = window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Single();
+            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(b => b.Name == "PaletteButton"));
             HeadlessCapture.SaveIfRequested(presenter, nameof(ColorPaletteViewTests), "color-editor-palette-tab");
             ColorPaletteItem teal = presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color == s_teal);
             teal.BringIntoView();
@@ -621,11 +621,7 @@ public sealed class ColorPaletteViewTests
     [AvaloniaTest]
     public void The_colors_used_last_are_in_a_row_that_keeps_the_opacity_and_is_not_there_without_any()
     {
-        var picker = new SimpleColorPicker
-        {
-            Color = Color.FromUInt32(0x80FFFFFF),
-            [!Avalonia.StyledElement.ThemeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SimpleColorPickerWithFields"),
-        };
+        var picker = new SimpleColorPicker { Color = Color.FromUInt32(0x80FFFFFF) };
         var confirmed = new List<Color>();
         picker.ColorConfirmed += (_, e) => confirmed.Add((Color)e.NewValue);
         var window = new Window { Content = picker, Width = 380, Height = 600 };
@@ -673,12 +669,12 @@ public sealed class ColorPaletteViewTests
             window.Show();
             HeadlessTestHelpers.Render();
             ClickWhenReachable(window, button.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Button"));
-            var presenter = window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>().Single();
+            var presenter = window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Single();
             var picker = (SimpleColorPicker)presenter.Content!;
             Assert.That(presenter.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "OpacityBox").IsEffectivelyVisible,
                 Is.False, "A picker without alpha shows no opacity.");
 
-            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Name == "PaletteTabButton"));
+            ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(b => b.Name == "PaletteButton"));
             HeadlessCapture.SaveIfRequested(presenter, nameof(ColorPaletteViewTests), "color-button-palette-tab");
             ClickWhenReachable(window, presenter.GetVisualDescendants().OfType<ColorPaletteItem>().First(i => i.Color.A == 0));
             Assert.That((Color)picker.Color, Is.EqualTo(Color.FromUInt32(0xFFFFFFFF)), "Transparent picks its color, opaque.");
@@ -694,7 +690,7 @@ public sealed class ColorPaletteViewTests
                 Assert.That(button.Color, Is.EqualTo(s_teal));
                 Assert.That(confirmed, Is.EqualTo(new[] { (black, s_teal) }));
                 Assert.That(service.RecentColors, Is.EqualTo(new[] { s_teal }));
-                Assert.That(window.GetVisualDescendants().OfType<SimpleColorPickerFlyoutPresenter>(), Is.Empty);
+                Assert.That(window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
             });
         }
         finally
@@ -707,6 +703,9 @@ public sealed class ColorPaletteViewTests
     // that tooltip can cover a picker that opened under it.
     private static void ClickWhenReachable(Window window, Control control)
     {
+        // The palettes scroll in the picker.
+        control.BringIntoView();
+        HeadlessTestHelpers.Render();
         Point center = HeadlessTestHelpers.Center(control, window);
         window.MouseMove(center);
         TimelineTestHost.WaitForHitTest(window, control, center);

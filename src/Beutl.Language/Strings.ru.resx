@@ -3829,7 +3829,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Исходящая</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Влияние (%)</value>
+    <value>Влияние</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Каналы</value>
@@ -4569,11 +4569,11 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Ревизия {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Категория</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Типы</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Все категории</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Ссылки</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Начало: {0}   Длительность: {1}</value>
