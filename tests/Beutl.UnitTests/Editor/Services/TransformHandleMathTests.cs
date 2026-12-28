@@ -475,14 +475,16 @@ public class TransformHandleMathTests
 
     // ===== ProjectOnDiagonal =====
 
-    [TestCase(2.0, 2.0, 160, 90, 2.0, TestName = "ProjectOnDiagonal_OnTheDiagonal_IsThatRatio")]
-    [TestCase(1.5, 1.0, 100, 100, 1.25, TestName = "ProjectOnDiagonal_SidewaysOnASquare_GoesHalfTheWay")]
-    [TestCase(2.0, 1.0, 300, 100, 1.9, TestName = "ProjectOnDiagonal_AlongTheLongSide_FollowsItMore")]
-    [TestCase(-1.0, -1.0, 160, 90, -1.0, TestName = "ProjectOnDiagonal_BeyondTheOppositeCorner_IsNegative")]
+    [TestCase(2.0, 2.0, 160, 0, 90, 2.0, TestName = "ProjectOnDiagonal_OnTheDiagonal_IsThatRatio")]
+    [TestCase(1.5, 1.0, 100, 0, 100, 1.25, TestName = "ProjectOnDiagonal_SidewaysOnASquare_GoesHalfTheWay")]
+    [TestCase(2.0, 1.0, 300, 0, 100, 1.9, TestName = "ProjectOnDiagonal_AlongTheLongSide_FollowsItMore")]
+    [TestCase(-1.0, -1.0, 160, 0, 90, -1.0, TestName = "ProjectOnDiagonal_BeyondTheOppositeCorner_IsNegative")]
+    [TestCase(2.0, 1.0, 100, 100, 100, 1.4, TestName = "ProjectOnDiagonal_OnTheLongDiagonalOfASkewedBox")]
+    [TestCase(2.0, 1.0, 100, -100, 100, 1.0, TestName = "ProjectOnDiagonal_OnTheShortDiagonalOfASkewedBox")]
     public void ProjectOnDiagonal_IsTheFactorThatIsNearestToThePointer(
-        double ratioX, double ratioY, double width, double height, double expected)
+        double ratioX, double ratioY, float width, float lean, float height, double expected)
     {
-        double factor = TransformHandleMath.ProjectOnDiagonal(ratioX, ratioY, width, height);
+        double factor = TransformHandleMath.ProjectOnDiagonal(ratioX, ratioY, new Vector(width, 0), new Vector(lean, height));
 
         Assert.That(factor, Is.EqualTo(expected).Within(1e-9));
         Assert.Multiple(() =>
@@ -491,6 +493,7 @@ public class TransformHandleMathTests
             Assert.That(Distance(factor), Is.LessThan(Distance(factor - 0.01)));
         });
 
-        double Distance(double ratio) => double.Hypot((ratioX - ratio) * width, (ratioY - ratio) * height);
+        double Distance(double ratio)
+            => double.Hypot(((ratioX - ratio) * width) + ((ratioY - ratio) * lean), (ratioY - ratio) * height);
     }
 }

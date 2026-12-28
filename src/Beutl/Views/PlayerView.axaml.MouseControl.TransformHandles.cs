@@ -599,8 +599,8 @@ public partial class PlayerView
                 BtlMatrix drawn = press.StartUserMatrix;
                 ratioX = ratioY = Math.Max(SmallestCornerRatio, TransformHandleMath.ProjectOnDiagonal(
                     ratioX, ratioY,
-                    press.LocalBounds.Width * double.Hypot(drawn.M11, drawn.M12),
-                    press.LocalBounds.Height * double.Hypot(drawn.M21, drawn.M22)));
+                    new Vector(drawn.M11, drawn.M12) * (grabLeft ? -press.LocalBounds.Width : press.LocalBounds.Width),
+                    new Vector(drawn.M21, drawn.M22) * (grabTop ? -press.LocalBounds.Height : press.LocalBounds.Height)));
             }
 
             float newScaleX = (float)(ensured.StartScaleX * ratioX);
