@@ -703,7 +703,8 @@
         </Setter>
     </ControlTheme>
 
-    <!--  A row of a list in a popup, which a click turns on or chooses: a check mark, the name, and in the Tag what says more.  -->
+    <!--  A row of a list in a popup, which a click turns on or chooses: a check mark, the name, and in the Tag what says more.
+          With the class box the mark is in a box, for a list to choose several from.  -->
     <ControlTheme x:Key="PropertyListToggleButton" TargetType="ToggleButton">
         <Setter Property="Height" Value="32" />
         <Setter Property="Background" Value="Transparent" />
@@ -714,6 +715,14 @@
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                     <Grid Margin="8,0,12,0" ColumnDefinitions="Auto,*,Auto">
+                        <!--  A box this small has smaller corners.  -->
+                        <Border Name="Box"
+                                Width="16"
+                                Height="16"
+                                BorderBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                IsVisible="False" />
                         <icons:FluentIcon Name="Check"
                                           Width="16"
                                           Height="16"
@@ -743,6 +752,17 @@
         </Style>
         <Style Selector="^:checked /template/ icons|FluentIcon#Check">
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^.box /template/ Border#Box">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^.box:checked /template/ Border#Box">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="^.box /template/ icons|FluentIcon#Check">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
         </Style>
         <Style Selector="^:disabled">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />

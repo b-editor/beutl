@@ -440,7 +440,7 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
     <value>Bağlanacak özelliğe tıklayarak bir giriş ekleyin. Bir özelliğin menüsündeki "Sahne girişine bağla" seçeneğini de kullanabilirsiniz.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Bir öğe seçin ve giriş yapılacak özelliklere tıklayın. Bitirmek için Esc tuşuna basın.</value>
+    <value>Giriş yapılacak özellikleri seçin: ön izlemedeki bir öğeye veya seçili öğenin bir alanına tıklayın. Bitirmek için Esc tuşuna basın.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Bir öğe seçin ve "{0}" girişine bağlanacak özelliklere tıklayın. Bitirmek için Esc tuşuna basın.</value>

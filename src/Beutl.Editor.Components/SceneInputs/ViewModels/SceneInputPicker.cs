@@ -37,10 +37,16 @@ internal sealed class SceneInputPicker(IEditorContext editorContext, Scene scene
 
     public void Pick(PropertyEditorViewModel row)
     {
-        if (input is null)
-            row.LinkToNewSceneInput();
-        else
+        if (input is not null)
+        {
             row.LinkToSceneInput(input);
+            return;
+        }
+
+        row.LinkToNewSceneInput();
+        // The list is in sight while no element is selected, as when elements are clicked in the preview.
+        if (SceneInputOperations.FindFollowed(row.EngineProperties) is { } created)
+            ScenePanelHelper.FindShown(editorContext)?.Inputs.Reveal(created);
     }
 
     // The rows of an element have taken the place of the list that the picking started from.

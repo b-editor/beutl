@@ -440,7 +440,7 @@ Riavviare l'applicazione?</value>
     <value>Aggiungi un input facendo clic sulla proprietà da collegare. Puoi usare anche "Collega all'input della scena" nel menu di una proprietà.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selezionare un elemento e fare clic sulle proprietà da trasformare in input. Premere Esc per terminare.</value>
+    <value>Scegliere le proprietà da trasformare in input: fare clic su un elemento nell'anteprima o su un campo dell'elemento selezionato. Premere Esc per terminare.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selezionare un elemento e fare clic sulle proprietà da collegare a "{0}". Premere Esc per terminare.</value>

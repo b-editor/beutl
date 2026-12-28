@@ -208,8 +208,42 @@ internal static class SceneInputOperations
         return [];
     }
 
-    // Adds an input that holds what properties show at time, and their keyframes. It does not link them.
-    public static SceneInput Create(Scene scene, IReadOnlyList<IProperty> properties, MediaTime time)
+    // Gives the properties what they show in place of input, and removes the input when nothing else follows it. Says
+    // whether it did.
+    public static bool Release(Scene scene, SceneInput input, IReadOnlyList<IProperty> properties, MediaTime time)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(input);
+
+        Unlink(properties, time);
+        return FindFollowers(scene, input).Count == 0 && scene.Inputs.Remove(input);
+    }
+
+    // How many inputs of scene the properties of element follow, those of the objects nested in it as well.
+    public static int CountFollowed(Scene scene, Element element)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(element);
+
+        HashSet<Guid> holders = [.. scene.Inputs.Select(input => input.Holder.Value?.Id.Value).OfType<Guid>()];
+        return holders.Count == 0
+            ? 0
+            : ChildObjects.Walk(element.Objects, static obj => obj is ProjectItem)
+                .OfType<CoreObject>()
+                .SelectMany(obj => obj.Properties)
+                .Select(PropertyLinks.FindLinkedObjectId)
+                .OfType<Guid>()
+                .Where(holders.Contains)
+                .Distinct()
+                .Count();
+    }
+
+    // What property shows at time, by its keyframes, its expression, or its value.
+    public static object? Evaluate(IProperty property, MediaTime time) => EvaluateProperty(property, time);
+
+    // Adds an input that holds what properties show at time, and their keyframes. It does not link them. rowName is what
+    // the row that shows them is called, if not by the properties.
+    public static SceneInput Create(Scene scene, IReadOnlyList<IProperty> properties, MediaTime time, string? rowName = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(properties);
@@ -223,7 +257,7 @@ internal static class SceneInputOperations
             TakeValue(shown, target, time);
         }
 
-        var input = new SceneInput { Name = { Value = CreateName(scene, properties) } };
+        var input = new SceneInput { Name = { Value = CreateName(scene, properties, rowName) } };
         foreach (IProperty property in properties)
             input.PropertyNames.Add(property.Name);
         input.Holder.Value = holder;
@@ -315,9 +349,9 @@ internal static class SceneInputOperations
         return string.IsNullOrEmpty(combinedName) ? Property.GetLocalizedName(properties[0]) : combinedName;
     }
 
-    private static string CreateName(Scene scene, IReadOnlyList<IProperty> properties)
+    private static string CreateName(Scene scene, IReadOnlyList<IProperty> properties, string? rowName)
     {
-        string propertyName = GetRowName(properties);
+        string propertyName = rowName ?? GetRowName(properties);
         string name = propertyName;
         if ((properties[0].GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
             is { } element

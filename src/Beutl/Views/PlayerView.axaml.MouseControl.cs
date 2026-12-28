@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -241,7 +242,13 @@ public partial class PlayerView
             return;
         }
 
-        if (e.Key == Key.Escape
+        // The property tab ends the adding of inputs as well, but it can be in another window.
+        if (e.Key == Key.Escape && DataContext is PlayerViewModel { AddsSceneInputs.Value: true } adding)
+        {
+            adding.EditViewModel.GetRequiredService<IPropertyLinkSelection>().FinishLinkSelection();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape
             && DataContext is PlayerViewModel { IsCameraMode.Value: true, HasSelected3DObject.Value: true } vm)
         {
             vm.Clear3DSelection();
@@ -262,6 +269,7 @@ public partial class PlayerView
     {
         if (_mouseState is null)
         {
+            if (ShowInputTargetAt(e)) return;
             if (_textEdit is not null) ShowTextCursor(e);
             else if (!ShowMotionPathCursor(e)) ShowGradientCursor(e);
             return;
@@ -360,6 +368,14 @@ public partial class PlayerView
                 || (viewModel.IsCameraMode.Value && point.Properties.IsRightButtonPressed))
             {
                 framePanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
+            }
+
+            // With any tool but the hand, which still moves the frame.
+            if (point.Properties.IsLeftButtonPressed && CreateInputHandler(viewModel) is { } inputHandler)
+            {
+                _mouseState = inputHandler;
+                inputHandler.OnPressed(e);
+                return;
             }
 
             if (viewModel.IsCameraMode.Value)

@@ -440,7 +440,7 @@ Podrás seguir editando cuando termine.</value>
     <value>Añade una entrada haciendo clic en la propiedad que se vinculará a ella. También puedes usar «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selecciona un elemento y haz clic en las propiedades que quieras convertir en entradas. Pulsa Esc para terminar.</value>
+    <value>Elige las propiedades que quieras convertir en entradas: haz clic en un elemento de la vista previa o en un campo del elemento seleccionado. Pulsa Esc para terminar.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selecciona un elemento y haz clic en las propiedades que quieras conectar a «{0}». Pulsa Esc para terminar.</value>

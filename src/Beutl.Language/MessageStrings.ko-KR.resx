@@ -440,7 +440,7 @@
     <value>연결할 속성을 클릭하여 입력을 추가합니다. 속성 메뉴의 "장면 입력에 연결"에서도 추가할 수 있습니다.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>요소를 선택하고 입력으로 만들 속성을 클릭하세요. Esc 키를 누르면 종료됩니다.</value>
+    <value>입력으로 만들 속성을 선택합니다. 미리 보기의 요소나 선택한 요소의 필드를 클릭하세요. Esc 키를 누르면 종료됩니다.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>요소를 선택하고 "{0}"에 연결할 속성을 클릭하세요. Esc 키를 누르면 종료됩니다.</value>
