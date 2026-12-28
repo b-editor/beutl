@@ -92,7 +92,7 @@ public class ProjectListTests
         List.SelectedItem.Value = Entry(file);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => Registry.ActiveSession.Value?.IsAt(file) == true && ReferenceEquals(List.SelectedItem.Value, Entry(file)),
-            TimeSpan.FromSeconds(20));
+            TestLimits.Hang);
         HeadlessTestHelpers.Settle();
     }
 
@@ -180,7 +180,7 @@ public class ProjectListTests
         HeadlessTestHelpers.Settle();
 
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => Entry(linked).IsLoaded.Value, TimeSpan.FromSeconds(20), "The entry does not show the loaded project.");
+            () => Entry(linked).IsLoaded.Value, TestLimits.Hang, "The entry does not show the loaded project.");
         Assert.Multiple(() =>
         {
             Assert.That(Shown(), Is.EqualTo(new[] { linked, file }));
@@ -260,7 +260,7 @@ public class ProjectListTests
         {
             // Holds a transition, so the clicks below queue up behind it like clicks during a slow switch.
             Task running = TestShell.Project.OpenProject(current);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
             using IDisposable subscription = Registry.ActiveSession.Subscribe(session =>
             {
                 if (session is not null)
@@ -275,8 +275,8 @@ public class ProjectListTests
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
 
             release.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            await running.WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -314,7 +314,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Click(Row(missing));
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => ReferenceEquals(List.SelectedItem.Value, Entry(first)),
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(window, nameof(ProjectListTests), "missing-project-selection");
 
@@ -358,7 +358,7 @@ public class ProjectListTests
         {
             List.SelectedItem.Value = Entry(missing);
             List.SelectedItem.Value = Entry(newer);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.That(
@@ -369,7 +369,7 @@ public class ProjectListTests
             release.TrySetResult();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => Registry.ActiveSession.Value?.IsAt(newer) == true,
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(newer)));
         }
         finally
@@ -532,7 +532,7 @@ public class ProjectListTests
             List.SelectedItem.Value = Entry(target);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => TestShell.Project.CurrentTransition is null && List.SelectedItem.Value is null,
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Settle(5);
             HeadlessTestHelpers.Render();
             EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
@@ -1887,7 +1887,7 @@ public class ProjectListTests
         HeadlessTestHelpers.Settle();
         ViewConfig.RecentProjects.AddRange(new[] { first, second });
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TimeSpan.FromSeconds(10));
+            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TestLimits.Hang);
         var view = new ProjectListView { DataContext = List };
         var window = new Window { Content = view, Width = 300, Height = 400 };
         try
@@ -1910,7 +1910,7 @@ public class ProjectListTests
             });
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => firstEntry.Thumbnail.Value is { } renewed && !ReferenceEquals(renewed, firstBefore),
-                TimeSpan.FromSeconds(10));
+                TestLimits.Hang);
             HeadlessTestHelpers.Render(5);
             CaptureIfRequested(window, "project-list-thumbnail-after.png");
 
@@ -2256,7 +2256,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Render();
             OpenMenu(view.FindControl<ListBox>("projectList")!, Entry(deleted), out FAMenuFlyout menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !File.Exists(deleted) && !Shown().Contains(deleted), TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !File.Exists(deleted) && !Shown().Contains(deleted), TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(confirmations, Is.EqualTo(1), "It asks first, as the start screen does.");
@@ -2326,7 +2326,7 @@ public class ProjectListTests
             OpenMenu(list, Entry(background), out menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !File.Exists(background) && !Shown().Contains(background), TimeSpan.FromSeconds(20));
+                () => !File.Exists(background) && !Shown().Contains(background), TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -2338,7 +2338,7 @@ public class ProjectListTests
             OpenMenu(list, Entry(active), out menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !File.Exists(active) && !Shown().Contains(active), TimeSpan.FromSeconds(20));
+                () => !File.Exists(active) && !Shown().Contains(active), TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -2377,7 +2377,7 @@ public class ProjectListTests
             Assert.That(list.SelectedItem, Is.SameAs(Entry(first)));
 
             HeadlessTestHelpers.Click(secondRow);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
@@ -2431,7 +2431,7 @@ public class ProjectListTests
 
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TimeSpan.FromSeconds(20));
+                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(5);
             CaptureIfRequested(window, "project-list-keyboard-enter.png");

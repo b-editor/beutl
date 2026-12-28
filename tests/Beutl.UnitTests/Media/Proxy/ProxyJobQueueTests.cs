@@ -126,7 +126,7 @@ public class ProxyJobQueueTests
     [Test]
     public async Task Cancellation_callback_can_query_the_queue_without_lock_inversion()
     {
-        TimeSpan timeout = TimeSpan.FromSeconds(5);
+        TimeSpan timeout = TestLimits.Hang;
         var generator = new ControlledBlockingGenerator();
         await using var queue = new ProxyJobQueue(generator);
         var jobCanceled = new TaskCompletionSource(
@@ -172,12 +172,12 @@ public class ProxyJobQueueTests
         ProxyJob job = await queue.EnqueueAsync(
             CreateFingerprint("blocking-cancellation-callback.mov"),
             ProxyPreset.Quarter);
-        await generator.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.Started.Task.WaitAsync(TestLimits.Hang);
 
         Task cancellation = Task.Run(() => queue.Cancel(job.JobId));
         try
         {
-            await callbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await callbackStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(
                 job.Status,
                 Is.Not.EqualTo(ProxyJobStatus.Canceled));
@@ -187,7 +187,7 @@ public class ProxyJobQueueTests
             releaseCallback.Set();
         }
 
-        await cancellation.WaitAsync(TimeSpan.FromSeconds(5));
+        await cancellation.WaitAsync(TestLimits.Hang);
         await WaitForTerminalAsync(job);
         Assert.That(job.Status, Is.EqualTo(ProxyJobStatus.Canceled));
     }
@@ -358,7 +358,7 @@ public class ProxyJobQueueTests
 
         ProxyJob first = await queue.EnqueueAsync(firstSource, ProxyPreset.Quarter);
         ProxyJob second = await queue.EnqueueAsync(secondSource, ProxyPreset.Quarter);
-        await generator.UnavailableHit.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.UnavailableHit.WaitAsync(TestLimits.Hang);
         await Task.Delay(100);
 
         // An unavailable generator must not fail queued work; both jobs stay Queued and no Failed
@@ -398,7 +398,7 @@ public class ProxyJobQueueTests
         ProxyFingerprint source = CreateFingerprint("recover.mov");
 
         ProxyJob job = await queue.EnqueueAsync(source, ProxyPreset.Quarter);
-        await generator.UnavailableHit.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.UnavailableHit.WaitAsync(TestLimits.Hang);
 
         // Restore availability WITHOUT firing AvailabilityChanged: only the backoff re-probe can
         // discover it. This is the transient-recovery-without-the-install-wizard path.
@@ -528,7 +528,7 @@ public class ProxyJobQueueTests
             return jobs;
         });
 
-        List<ProxyJob> queued = await enqueueAll.WaitAsync(TimeSpan.FromSeconds(5));
+        List<ProxyJob> queued = await enqueueAll.WaitAsync(TestLimits.Hang);
         Assert.That(queued, Has.Count.EqualTo(32));
 
         generator.SetAvailable();
@@ -552,7 +552,7 @@ public class ProxyJobQueueTests
         };
 
         ProxyJob job = await queue.EnqueueAsync(source, ProxyPreset.Quarter);
-        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await failed.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -659,7 +659,7 @@ public class ProxyJobQueueTests
         };
 
         ProxyJob first = await queue.EnqueueAsync(source, ProxyPreset.Quarter);
-        await reenqueued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await reenqueued.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -735,7 +735,7 @@ public class ProxyJobQueueTests
             maxUnavailableBackoff: TimeSpan.FromSeconds(30));
 
         ProxyJob job = await queue.EnqueueAsync(parked, ProxyPreset.Quarter);
-        await generator.FirstUnavailable.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.FirstUnavailable.WaitAsync(TestLimits.Hang);
 
         // The requeue happens after FirstUnavailable fires (inside GenerateAsync), so poll briefly.
         await WaitUntilAsync(() => job.StatusMessage is not null);
@@ -761,7 +761,7 @@ public class ProxyJobQueueTests
             maxUnavailableBackoff: TimeSpan.FromSeconds(30));
 
         ProxyJob parkedJob = await queue.EnqueueAsync(parked, ProxyPreset.Quarter);
-        await generator.FirstUnavailable.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.FirstUnavailable.WaitAsync(TestLimits.Hang);
         await WaitUntilAsync(() => parkedJob.Status == ProxyJobStatus.Queued);
         ProxyJob followerJob = await queue.EnqueueAsync(follower, ProxyPreset.Quarter);
 
@@ -798,7 +798,7 @@ public class ProxyJobQueueTests
         };
 
         ProxyJob parkedJob = await queue.EnqueueAsync(parked, ProxyPreset.Quarter);
-        await generator.FirstUnavailable.WaitAsync(TimeSpan.FromSeconds(5));
+        await generator.FirstUnavailable.WaitAsync(TestLimits.Hang);
         if (cancelAll)
             queue.CancelAll();
         else
@@ -842,13 +842,13 @@ public class ProxyJobQueueTests
                 releaseCallback.Wait();
             });
             cancellation = Task.Run(() => queue.Cancel(e.Job.JobId));
-            callbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            callbackStarted.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
         };
 
         ProxyJob job = await queue.EnqueueAsync(CreateFingerprint("retry-callback.mov"), ProxyPreset.Quarter);
         try
         {
-            await callbackStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await callbackStarted.Task.WaitAsync(TestLimits.Hang);
             await Task.WhenAny(terminal.Task, Task.Delay(100));
             Assert.Multiple(() =>
             {
@@ -860,11 +860,11 @@ public class ProxyJobQueueTests
         finally
         {
             releaseCallback.Set();
-            await cancellation.WaitAsync(TimeSpan.FromSeconds(5));
+            await cancellation.WaitAsync(TestLimits.Hang);
             registration.Dispose();
         }
 
-        await terminal.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await terminal.Task.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(job.Status, Is.EqualTo(ProxyJobStatus.Canceled));
@@ -1088,7 +1088,7 @@ public class ProxyJobQueueTests
     {
         // 10 s: generous against the suite's worst observed scheduling stall — the queue logic
         // under test completes in tens of milliseconds.
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cts = new CancellationTokenSource(TestLimits.Hang);
         while (!cts.IsCancellationRequested
                && job.Status is not (ProxyJobStatus.Succeeded or ProxyJobStatus.Failed or ProxyJobStatus.Canceled or ProxyJobStatus.Skipped))
         {
@@ -1098,7 +1098,7 @@ public class ProxyJobQueueTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var cts = new CancellationTokenSource(TestLimits.Hang);
         while (!condition())
         {
             await Task.Delay(10, cts.Token);
@@ -1139,8 +1139,9 @@ public class ProxyJobQueueTests
 
         public async ValueTask GenerateAsync(ProxyJob job)
         {
-            using CancellationTokenRegistration registration =
-                job.CancellationToken.Register(callback);
+            // Not disposed here: the canceled delay below can end this method before the callback has run, which
+            // would then never be called.
+            _ = job.CancellationToken.Register(callback);
             Started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, job.CancellationToken);
         }
@@ -1174,7 +1175,7 @@ public class ProxyJobQueueTests
             return ValueTask.CompletedTask;
         }
 
-        public Task WaitForTwoGenerationsAsync() => _two.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        public Task WaitForTwoGenerationsAsync() => _two.Task.WaitAsync(TestLimits.Hang);
     }
 
     private sealed class BlockingGenerator : IProxyGenerator
@@ -1415,7 +1416,7 @@ public class ProxyJobQueueTests
                     waitTask = _startedChanged.Task;
                 }
 
-                await waitTask.WaitAsync(TimeSpan.FromSeconds(5));
+                await waitTask.WaitAsync(TestLimits.Hang);
             }
         }
 

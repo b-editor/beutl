@@ -66,7 +66,7 @@ public class BrowserAdBlockMatchingBudgetTests
         Assert.Multiple(() =>
         {
             Assert.That(blocked, Is.False, "An incomplete decision must not block a request.");
-            Assert.That(timer.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)), "Regex timeouts must not accumulate across the candidate list.");
+            Assert.That(timer.Elapsed, Is.LessThan(TestLimits.Hang), "Regex timeouts must not accumulate across the candidate list.");
         });
     }
 

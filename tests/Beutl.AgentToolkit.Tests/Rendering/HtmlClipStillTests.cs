@@ -633,7 +633,7 @@ public sealed class HtmlClipStillTests
         });
         try
         {
-            Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True, "The render thread did not start the work that keeps it busy.");
+            Assert.That(started.Wait(TestLimits.Hang), Is.True, "The render thread did not start the work that keeps it busy.");
 
             ValueTask preparing = HtmlOutputPreparation.PrepareAsync(
                 scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), frameRate: null, decoders, CancellationToken.None);

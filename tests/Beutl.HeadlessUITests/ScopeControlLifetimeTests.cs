@@ -25,10 +25,10 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await first.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await first.Entered.Task.WaitAsync(TestLimits.Hang);
             scope.Refresh();
             first.Release();
-            await second.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await second.Entered.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -58,7 +58,7 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await render.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.Entered.Task.WaitAsync(TestLimits.Hang);
             scope.SourceBitmap = null;
             scope.Refresh();
             render.Release();
@@ -118,7 +118,7 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await render.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.Entered.Task.WaitAsync(TestLimits.Hang);
             window.Content = null;
             render.Release();
             await WaitUntilAsync(() => source.RefCount == 1);
@@ -159,7 +159,7 @@ public sealed class ScopeControlLifetimeTests
 
             window.Content = scope;
             render.Release();
-            await render.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.Entered.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() => source.RefCount == 1);
             Assert.That(scope.CurrentBitmap, Is.SameAs(render.Bitmap));
         }
@@ -193,7 +193,7 @@ public sealed class ScopeControlLifetimeTests
             reattachedRender.Release();
 
             window.Content = scope;
-            await reattachedRender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await reattachedRender.Entered.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() => replacement.RefCount == 1);
             Assert.Multiple(() =>
             {
@@ -224,13 +224,13 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await render.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.Entered.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() => source.RefCount == 1);
             await RenderAsync(scope, source);
             var blockedRender = scope.QueueRender();
             render = blockedRender;
             scope.Refresh();
-            await blockedRender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await blockedRender.Entered.Task.WaitAsync(TestLimits.Hang);
             Assert.That(blockedRender.ExistingBitmap, Is.Not.Null);
 
             window.Content = null;
@@ -267,13 +267,13 @@ public sealed class ScopeControlLifetimeTests
             var second = await RenderAsync(scope, source);
             blockedRender = scope.QueueRender();
             scope.Refresh();
-            await blockedRender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await blockedRender.Entered.Task.WaitAsync(TestLimits.Hang);
             Assert.That(blockedRender.ExistingBitmap, Is.SameAs(first.Bitmap));
 
             queuedRender = scope.QueueRender();
             scope.Refresh();
             blockedRender.Release();
-            await queuedRender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await queuedRender.Entered.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -307,14 +307,14 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await first.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await first.Entered.Task.WaitAsync(TestLimits.Hang);
             scope.SourceBitmap = replacement;
             source.Dispose();
             Assert.That(oldBitmap.IsDisposed, Is.False, "The running request must hold its own source reference.");
 
             scope.Refresh();
             first.Release();
-            await second.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await second.Entered.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(first.Failure, Is.Null);
@@ -345,7 +345,7 @@ public sealed class ScopeControlLifetimeTests
         try
         {
             scope.Refresh();
-            await active.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await active.Entered.Task.WaitAsync(TestLimits.Hang);
             scope.Refresh();
             Assert.That(source.RefCount, Is.EqualTo(3));
 
@@ -394,7 +394,7 @@ public sealed class ScopeControlLifetimeTests
         var render = scope.QueueRender();
         render.Release();
         scope.Refresh();
-        await render.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await render.Entered.Task.WaitAsync(TestLimits.Hang);
         await WaitUntilAsync(() => source.RefCount == 1);
         return render;
     }
@@ -424,7 +424,7 @@ public sealed class ScopeControlLifetimeTests
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         await HeadlessTestHelpers.WaitUntilAsync(
-            condition, TimeSpan.FromSeconds(5), "Timed out waiting for the background scope render to finish.");
+            condition, TestLimits.Hang, "Timed out waiting for the background scope render to finish.");
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -444,7 +444,7 @@ public sealed class ScopeControlLifetimeTests
 
         public void Release() => _release.TrySetResult();
 
-        public void WaitForRelease() => _release.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        public void WaitForRelease() => _release.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
     }
 
     private sealed class TestScope : ScopeControlBase

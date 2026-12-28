@@ -104,7 +104,7 @@ public sealed class LiveMcpTokenStoreTests
             while (Enumerable.Range(0, Count).Any(index => !File.Exists(Path.Combine(_directory, $"ready-{index}"))))
             {
                 if (workers.Any(task => task.IsFaulted)) await Task.WhenAll(workers);
-                Assert.That(deadline.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "Workers did not reach token acquisition.");
+                Assert.That(deadline.Elapsed, Is.LessThan(TestLimits.Hang), "Workers did not reach token acquisition.");
                 await Task.Delay(20);
             }
             Assert.That(File.Exists(Path.Combine(_directory, LiveMcpTokenStore.FileName)), Is.False,

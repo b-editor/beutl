@@ -113,7 +113,7 @@ public sealed class SessionSecurityTests
 
         try
         {
-            Assert.That(SpinWait.SpinUntil(() => renderJobs.Get(jobId)?.State == "running", 2000), Is.True);
+            Assert.That(SpinWait.SpinUntil(() => renderJobs.Get(jobId)?.State == "running", TestLimits.Hang), Is.True);
 
             ToolResult<OperationStatusResponse> status = sessionTools.ReadOperationStatus();
 

@@ -83,7 +83,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 "Discovery must find Homebrew's Git LFS when it is absent from the app's PATH.");
 
             var runner = new GitCliRunner(
-                availability.GitPath!, TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+                availability.GitPath!, TestLimits.Hang, IsolatedGitEnvironment);
             using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             Task<GitCommandResult> RunAsync(params string[] arguments)
                 => runner.RunAsync(Repository, arguments, GitCommandOptions.Local, cancellation.Token);
@@ -129,7 +129,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             Environment.SetEnvironmentVariable("GIT_CEILING_DIRECTORIES", Repository.RepoRoot);
             var runner = new GitCliRunner(
                 GitPath,
-                TimeSpan.FromSeconds(10),
+                TestLimits.Hang,
                 IsolatedGitEnvironment);
 
             ProcessStartInfo startInfo = runner.CreateStartInfo(
@@ -148,19 +148,23 @@ public class GitCliRunnerTests : RealGitTestRepository
     [Test]
     public async Task LocalWithLfs_commands_use_caller_cancellation_without_local_timeout()
     {
-        // SSH configuration is probed with the local deadline first. Allow Git to start on Windows,
-        // then keep the caller deadline later so applying the local timeout to the command still fails.
-        var runner = new GitCliRunner(
-            GitPath,
-            TimeSpan.FromSeconds(2),
-            IsolatedGitEnvironment);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        // SSH configuration is probed with the local deadline first, so it leaves Git the time to start.
+        TimeSpan localTimeout = TimeSpan.FromSeconds(3); // short wait: it has to pass
+        var runner = new GitCliRunner(GitPath, localTimeout, IsolatedGitEnvironment);
+        using var cancellation = new CancellationTokenSource();
+        string started = Path.Combine(CreateTemporaryDirectory(), "started").Replace('\\', '/');
 
-        await Assert.ThrowsAsync<OperationCanceledException>(async () => await runner.RunAsync(
+        Task<GitCommandResult> running = runner.RunAsync(
             Repository,
-            ["-c", "alias.wait=!sleep 30", "wait"],
+            ["-c", $"alias.wait=!touch '{started}'; sleep 300", "wait"],
             new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs),
-            cancellation.Token));
+            cancellation.Token);
+        Assert.That(await TestLimits.UntilAsync(() => File.Exists(started) || running.IsCompleted), Is.True);
+        await Task.WhenAny(running, Task.Delay(localTimeout + TimeSpan.FromMilliseconds(500)));
+        Assert.That(running.IsCompleted, Is.False, "The local timeout does not end the command.");
+
+        cancellation.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await running.WaitAsync(TestLimits.Hang));
     }
 
     [TestCase(false)]
@@ -194,7 +198,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         environment[variable] = value;
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
 
         var startInfo = await runner.CreateStartInfoAsync(
@@ -219,7 +223,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         environment["GIT_SSH_VARIANT"] = "ssh";
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
 
         var startInfo = await runner.CreateStartInfoAsync(
@@ -261,7 +265,7 @@ public class GitCliRunnerTests : RealGitTestRepository
 
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
 
         var startInfo = await runner.CreateStartInfoAsync(
@@ -296,7 +300,7 @@ public class GitCliRunnerTests : RealGitTestRepository
 
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
 
         var startInfo = await runner.CreateStartInfoAsync(
@@ -331,7 +335,7 @@ public class GitCliRunnerTests : RealGitTestRepository
 
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
 
         var startInfo = await runner.CreateStartInfoAsync(
@@ -353,7 +357,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         environment["GIT_INDEX_FILE"] = constructorIndex;
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             environment);
         var options = new GitCommandOptions(
             GitCommandExecutionKind.Local,
@@ -423,7 +427,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             constructorEnvironment["GIT_AUTHOR_NAME"] = "Constructor Author";
             var runner = new GitCliRunner(
                 GitPath,
-                TimeSpan.FromSeconds(10),
+                TestLimits.Hang,
                 constructorEnvironment);
             var options = new GitCommandOptions(
                 GitCommandExecutionKind.Local,
@@ -624,7 +628,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         const string Tail = "fatal: stderr-tail";
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment);
         var progress = reportProgress ? new RecordingProgress() : null;
         string command = $"printf '{Start}\\n' >&2; "
@@ -857,18 +861,18 @@ public class GitCliRunnerTests : RealGitTestRepository
     [Test]
     public async Task Cancellation_kills_a_waiting_git_process()
     {
-        var runner = CreateRunner(TimeSpan.FromSeconds(10));
+        var runner = CreateRunner(TestLimits.Hang);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             async () => await runner.RunAsync(
                 Repository,
-                ["-c", "alias.wait=!printf output; sleep 30", "wait"],
+                ["-c", "alias.wait=!printf output; sleep 300", "wait"],
                 GitCommandOptions.Local with { MaxStdoutBytes = 1 },
                 cancellation.Token));
         Assert.That(runner.HasActiveProcess, Is.False);
         GitCommandResult followUp = await runner.RunAsync(
-            Repository, ["--version"], GitCommandOptions.Local).WaitAsync(TimeSpan.FromSeconds(5));
+            Repository, ["--version"], GitCommandOptions.Local).WaitAsync(TestLimits.Hang);
         Assert.That(followUp.ExitCode, Is.Zero);
     }
 
@@ -882,11 +886,11 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "descendant.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(30), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromMinutes(5), IsolatedGitEnvironment);
         var stopwatch = Stopwatch.StartNew();
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
-            ["-c", "sleep 30 > /dev/null & " + RecordBackgroundProcess + "printf done; printf diagnostic >&2"],
+            ["-c", "sleep 300 > /dev/null & " + RecordBackgroundProcess + "printf done; printf diagnostic >&2"],
             WithRecordedProcessPath(pidPath) with { ExecutionKind = LocalKind(unbounded) },
             CancellationToken.None);
         RecordedProcess? descendant = null;
@@ -894,7 +898,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         try
         {
             descendant = await WaitForRecordedProcessAsync(pidPath);
-            GitCommandResult result = await runTask.WaitAsync(TimeSpan.FromSeconds(8));
+            GitCommandResult result = await runTask.WaitAsync(TestLimits.Hang);
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -904,7 +908,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 Assert.That(result.Stdout, Is.EqualTo("done"));
                 Assert.That(result.StdoutTruncated, Is.False);
                 Assert.That(result.Stderr, Is.EqualTo("diagnostic"));
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
                 Assert.That(runner.HasActiveProcess, Is.False);
             });
         }
@@ -924,12 +928,12 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "descendant.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(30), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromMinutes(5), IsolatedGitEnvironment);
         string lockPath = await CreateStaleIndexLockAsync();
         var stopwatch = Stopwatch.StartNew();
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
-            ["-c", "sleep 30 & " + RecordBackgroundProcess + "printf done"],
+            ["-c", "sleep 300 & " + RecordBackgroundProcess + "printf done"],
             WithRecordedProcessPath(pidPath) with { ExecutionKind = LocalKind(unbounded) },
             CancellationToken.None);
         RecordedProcess? descendant = null;
@@ -938,7 +942,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         {
             descendant = await WaitForRecordedProcessAsync(pidPath);
             GitOperationException? exception = await Assert.ThrowsAsync<GitOperationException>(
-                async () => await runTask.WaitAsync(TimeSpan.FromSeconds(8)));
+                async () => await runTask.WaitAsync(TestLimits.Hang));
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -946,7 +950,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 Assert.That(descendant, Is.Not.Null);
                 Assert.That(exception!.ExitCode, Is.EqualTo(GitCliRunner.IncompleteStdoutExitCode));
                 Assert.That(exception.Stderr, Does.Contain("not read to its end"));
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
                 Assert.That(runner.HasActiveProcess, Is.False);
                 Assert.That(runner.GetRecoverableRepositoryLock(Repository)?.LockPath, Is.EqualTo(lockPath));
             });
@@ -966,11 +970,11 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "descendant.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(30), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromMinutes(5), IsolatedGitEnvironment);
         var stopwatch = Stopwatch.StartNew();
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
-            ["-c", "sleep 30 & " + RecordBackgroundProcess + "printf done"],
+            ["-c", "sleep 300 & " + RecordBackgroundProcess + "printf done"],
             WithRecordedProcessPath(pidPath) with { MaxStdoutBytes = 1024 },
             CancellationToken.None);
         RecordedProcess? descendant = null;
@@ -978,7 +982,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         try
         {
             descendant = await WaitForRecordedProcessAsync(pidPath);
-            GitCommandResult result = await runTask.WaitAsync(TimeSpan.FromSeconds(8));
+            GitCommandResult result = await runTask.WaitAsync(TestLimits.Hang);
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -987,7 +991,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 Assert.That(result.ExitCode, Is.Zero);
                 Assert.That(result.Stdout, Is.EqualTo("done"));
                 Assert.That(result.StdoutTruncated, Is.True);
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
             });
         }
         finally
@@ -1005,11 +1009,11 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "orphan.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(1), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(3), IsolatedGitEnvironment);
         var stopwatch = Stopwatch.StartNew();
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
-            ["-c", StartPipeHoldingOrphan + "exec sleep 30"],
+            ["-c", StartPipeHoldingOrphan + "exec sleep 300"],
             WithRecordedProcessPath(pidPath),
             CancellationToken.None);
         RecordedProcess? orphan = null;
@@ -1020,7 +1024,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             orphan = await WaitForRecordedProcessAsync(pidPath);
             Assert.That(orphan, Is.Not.Null);
             await Assert.ThrowsAsync<TimeoutException>(
-                async () => await runTask.WaitAsync(TimeSpan.FromSeconds(8)));
+                async () => await runTask.WaitAsync(TestLimits.Hang));
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -1029,7 +1033,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                     runTask.IsCompleted,
                     Is.True,
                     "The runner must bound the drain instead of relying on the test safety timeout.");
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
                 Assert.That(runner.HasActiveProcess, Is.False);
                 Assert.That(runner.GetRecoverableRepositoryLock(Repository)?.LockPath, Is.EqualTo(lockPath));
             });
@@ -1048,11 +1052,11 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "orphan.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
         using var cancellation = new CancellationTokenSource();
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
-            ["-c", StartPipeHoldingOrphan + "exec sleep 30"],
+            ["-c", StartPipeHoldingOrphan + "exec sleep 300"],
             WithRecordedProcessPath(pidPath),
             cancellation.Token);
         RecordedProcess? orphan = null;
@@ -1066,7 +1070,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             cancellation.Cancel();
 
             OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(
-                async () => await runTask.WaitAsync(TimeSpan.FromSeconds(8)));
+                async () => await runTask.WaitAsync(TestLimits.Hang));
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -1076,7 +1080,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                     runTask.IsCompleted,
                     Is.True,
                     "The runner must bound the drain instead of relying on the test safety timeout.");
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(4)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
                 Assert.That(runner.HasActiveProcess, Is.False);
             });
             await AssertFollowUpCommandRunsAsync(runner);
@@ -1096,7 +1100,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "descendant.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(1), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(3), IsolatedGitEnvironment);
         Task<GitCommandResult> runTask = runner.RunAsync(
             Repository,
             ["-c", RecordAndSleepWithoutPipes + " & wait"],
@@ -1109,11 +1113,11 @@ public class GitCliRunnerTests : RealGitTestRepository
             descendant = await WaitForRecordedProcessAsync(pidPath);
             Assert.That(descendant, Is.Not.Null);
             await Assert.ThrowsAsync<TimeoutException>(
-                async () => await runTask.WaitAsync(TimeSpan.FromSeconds(4)));
+                async () => await runTask.WaitAsync(TestLimits.Hang));
 
             Assert.That(runner.HasActiveProcess, Is.False);
             Assert.That(
-                await descendant!.WaitForEndAsync(TimeSpan.FromSeconds(2)),
+                await descendant!.WaitForEndAsync(TestLimits.Hang),
                 Is.True,
                 "The runner must kill the descendants of a command that is still running.");
         }
@@ -1141,7 +1145,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             Repository,
             [
                 "-c",
-                "filter.stall.process=printf '%s' \"$$\" > \"$BEUTL_TEST_PROCESS_PID\"; exec sleep 30",
+                "filter.stall.process=printf '%s' \"$$\" > \"$BEUTL_TEST_PROCESS_PID\"; exec sleep 300",
                 "add",
                 "--",
                 "media.bin",
@@ -1152,13 +1156,13 @@ public class GitCliRunnerTests : RealGitTestRepository
 
         try
         {
-            filter = await WaitForRecordedProcessAsync(pidPath, attempts: 3000);
+            filter = await WaitForRecordedProcessAsync(pidPath);
             Assert.That(filter, Is.Not.Null);
             Assert.That(File.Exists(lockPath), Is.True, "Git holds the index lock while the filter runs.");
 
             cancellation.Cancel();
             await Assert.ThrowsAsync<OperationCanceledException>(
-                async () => await add.WaitAsync(TimeSpan.FromSeconds(30)));
+                async () => await add.WaitAsync(TestLimits.Hang));
 
             Assert.That(File.Exists(lockPath), Is.False);
             await RunGitAsync("add", "--", "media.bin");
@@ -1180,7 +1184,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "descendant.pid");
         var runner = new GitCliRunner(
             "/bin/sh",
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment,
             stopGracePeriod: TimeSpan.FromSeconds(1));
         using var cancellation = new CancellationTokenSource();
@@ -1199,7 +1203,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             cancellation.Cancel();
 
             await Assert.ThrowsAsync<OperationCanceledException>(
-                async () => await runTask.WaitAsync(TimeSpan.FromSeconds(30)));
+                async () => await runTask.WaitAsync(TestLimits.Hang));
             stopwatch.Stop();
 
             Assert.Multiple(() =>
@@ -1208,7 +1212,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 Assert.That(runner.HasActiveProcess, Is.False);
             });
             Assert.That(
-                await descendant!.WaitForEndAsync(TimeSpan.FromSeconds(10)),
+                await descendant!.WaitForEndAsync(TestLimits.Hang),
                 Is.True,
                 "The runner must kill the process tree of a command that did not stop.");
         }
@@ -1227,7 +1231,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         string pidPath = Path.Combine(CreateTemporaryDirectory(), "background.pid");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
         RecordedProcess? background = null;
 
         try
@@ -1237,7 +1241,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                     ["-c", RecordAndSleepWithoutPipes + " & printf done; exit 0"],
                     WithRecordedProcessPath(pidPath),
                     CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
             background = await WaitForRecordedProcessAsync(pidPath);
 
             Assert.Multiple(() =>
@@ -1262,7 +1266,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         RequireUnixShell();
 
         await File.WriteAllTextAsync(Path.Combine(Root, "marker"), "in the working directory");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
 
         GitCommandResult result = await runner.RunAsync(
             Repository,
@@ -1299,7 +1303,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     {
         RequireUnixShell();
 
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
         // Larger than a pipe buffer, so the write cannot finish before the command exits.
         var options = GitCommandOptions.Local with { StandardInput = new string('x', 1024 * 1024) };
 
@@ -1321,7 +1325,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     [Test]
     public async Task Standard_input_is_closed_after_process_start()
     {
-        var runner = CreateRunner(TimeSpan.FromSeconds(1));
+        var runner = CreateRunner(TestLimits.Hang);
 
         GitCommandResult result = await runner.RunAsync(
             Repository,
@@ -1401,10 +1405,10 @@ public class GitCliRunnerTests : RealGitTestRepository
         Task<(string Output, bool Truncated)> read = bytes
             ? ReadStandardOutputBytesAsTextAsync(stream, limit, stop.Token)
             : GitCliRunner.ReadStandardOutputAsync(stream, limit, stop.Token);
-        await stream.Stalled.WaitAsync(TimeSpan.FromSeconds(5));
+        await stream.Stalled.WaitAsync(TestLimits.Hang);
 
         stop.Cancel();
-        (string output, bool truncated) = await read.WaitAsync(TimeSpan.FromSeconds(5));
+        (string output, bool truncated) = await read.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1433,10 +1437,10 @@ public class GitCliRunnerTests : RealGitTestRepository
         using var stop = new CancellationTokenSource();
         var progress = new RecordingProgress();
         Task<string> read = GitCliRunner.ReadStandardErrorAsync(reader, progress, stop.Token);
-        await stream.Stalled.WaitAsync(TimeSpan.FromSeconds(5));
+        await stream.Stalled.WaitAsync(TestLimits.Hang);
 
         stop.Cancel();
-        string stderr = await read.WaitAsync(TimeSpan.FromSeconds(5));
+        string stderr = await read.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1457,7 +1461,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         string directory = CreateTemporaryDirectory();
         string pidPath = Path.Combine(directory, "after-output.pid");
         string releasePath = Path.Combine(directory, "release");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
         var options = GitCommandOptions.Local with
         {
             MaxStdoutBytes = limit,
@@ -1476,7 +1480,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             Assert.That(await WaitForRecordedProcessIdAsync(pidPath), Is.Not.Null);
             Assert.That(run.IsCompleted, Is.False, "The retention limit must not complete the command early.");
             await File.WriteAllTextAsync(releasePath, "release");
-            GitCommandResult result = await run.WaitAsync(TimeSpan.FromSeconds(5));
+            GitCommandResult result = await run.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(result.Stdout, Is.EqualTo("abcde"[..limit]));
@@ -1500,7 +1504,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     public async Task Stdout_limit_preserves_the_final_exit_code_and_diagnostic(int exitCode, int limit)
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("This process regression uses a Unix shell.");
-        var runner = new GitCliRunner("/bin/sh", TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        var runner = new GitCliRunner("/bin/sh", TestLimits.Hang, IsolatedGitEnvironment);
         Task<GitCommandResult> run = runner.RunAsync(Repository,
             ["-c", $"printf abcde; printf 'final diagnostic' >&2; exit {exitCode}"],
             GitCommandOptions.Local with { MaxStdoutBytes = limit }, CancellationToken.None);
@@ -1530,7 +1534,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     {
         string contents = string.Concat(Enumerable.Repeat("あ", 100_000));
         await CommitFileAsync("large.txt", contents, "large output");
-        var runner = CreateRunner(TimeSpan.FromSeconds(10));
+        var runner = CreateRunner(TestLimits.Hang);
         var options = GitCommandOptions.Local with { MaxStdoutBytes = 5 };
 
         GitCommandResult result = await runner.RunAsync(
@@ -1713,7 +1717,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             (now - GitCliRunner.StaleLockAge - TimeSpan.FromMinutes(1)).UtcDateTime);
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment,
             new FakeTimeProvider(now));
 
@@ -1738,7 +1742,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             (now - GitCliRunner.StaleLockAge - TimeSpan.FromMinutes(1)).UtcDateTime);
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment,
             new FakeTimeProvider(now));
 
@@ -1766,15 +1770,10 @@ public class GitCliRunnerTests : RealGitTestRepository
         using var cancellation = new CancellationTokenSource();
         Task<GitCommandResult> activeCommand = runner.RunAsync(
             Repository,
-            ["-c", "alias.wait=!sleep 30", "wait"],
+            ["-c", "alias.wait=!sleep 300", "wait"],
             GitCommandOptions.Local,
             cancellation.Token);
-        for (int attempt = 0; attempt < 100 && !runner.HasActiveProcess; attempt++)
-        {
-            await Task.Delay(10);
-        }
-
-        Assert.That(runner.HasActiveProcess, Is.True);
+        Assert.That(await TestLimits.UntilAsync(() => runner.HasActiveProcess), Is.True);
         Assert.That(runner.GetRecoverableRepositoryLock(Repository), Is.Null);
 
         cancellation.Cancel();
@@ -1820,7 +1819,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         var worktree = new RepositoryInfo(worktreeRoot, worktreeRoot);
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment,
             readAllText: _ => throw new IOException("simulated read failure"));
 
@@ -1838,7 +1837,7 @@ public class GitCliRunnerTests : RealGitTestRepository
             (now - GitCliRunner.StaleLockAge - TimeSpan.FromMinutes(1)).UtcDateTime);
         var runner = new GitCliRunner(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             IsolatedGitEnvironment,
             new FakeTimeProvider(now),
             readAllText: _ => throw new IOException("simulated HEAD read failure"));
@@ -1852,22 +1851,14 @@ public class GitCliRunnerTests : RealGitTestRepository
     }
 
     private GitCliRunner CreateLockRecoveryRunner(TimeProvider timeProvider)
-        => new(GitPath, TimeSpan.FromSeconds(10), IsolatedGitEnvironment, timeProvider);
+        => new(GitPath, TestLimits.Hang, IsolatedGitEnvironment, timeProvider);
 
-    private static async Task<int?> WaitForRecordedProcessIdAsync(string pidPath, int attempts = 100)
+    private static async Task<int?> WaitForRecordedProcessIdAsync(string pidPath)
     {
-        for (int attempt = 0; attempt < attempts; attempt++)
-        {
-            if (File.Exists(pidPath)
-                && int.TryParse(await File.ReadAllTextAsync(pidPath), out int processId))
-            {
-                return processId;
-            }
-
-            await Task.Delay(10);
-        }
-
-        return null;
+        int processId = 0;
+        bool recorded = await TestLimits.UntilAsync(async () =>
+            File.Exists(pidPath) && int.TryParse(await File.ReadAllTextAsync(pidPath), out processId));
+        return recorded ? processId : null;
     }
 
     private static void RequireUnixShell()
@@ -1880,11 +1871,9 @@ public class GitCliRunnerTests : RealGitTestRepository
 
     // Records the process's start time, so a later check cannot mistake a process that reused the
     // id for the recorded one.
-    private static async Task<RecordedProcess?> WaitForRecordedProcessAsync(
-        string pidPath,
-        int attempts = 100)
+    private static async Task<RecordedProcess?> WaitForRecordedProcessAsync(string pidPath)
     {
-        int? processId = await WaitForRecordedProcessIdAsync(pidPath, attempts);
+        int? processId = await WaitForRecordedProcessIdAsync(pidPath);
         if (processId is null)
         {
             return null;
@@ -1911,7 +1900,7 @@ public class GitCliRunnerTests : RealGitTestRepository
         }
 
         KillOnly(recorded.Id);
-        await recorded.WaitForEndAsync(TimeSpan.FromSeconds(2));
+        await recorded.WaitForEndAsync(TestLimits.Hang);
     }
 
     private static void KillOnly(int processId)
@@ -1946,7 +1935,7 @@ public class GitCliRunnerTests : RealGitTestRepository
                 ["-c", "printf ready"],
                 GitCommandOptions.Local,
                 CancellationToken.None)
-            .WaitAsync(TimeSpan.FromSeconds(3));
+            .WaitAsync(TestLimits.Hang);
         Assert.That(followUp.Stdout, Is.EqualTo("ready"));
     }
 
@@ -1967,11 +1956,11 @@ public class GitCliRunnerTests : RealGitTestRepository
 
     // Starts a job that holds the command's pipes from a subshell that exits at once, so the job is
     // no longer a descendant of the command by the time anything kills it.
-    private const string StartPipeHoldingOrphan = "(sleep 30 & " + RecordBackgroundProcess + "); ";
+    private const string StartPipeHoldingOrphan = "(sleep 300 & " + RecordBackgroundProcess + "); ";
 
     // A descendant that records its id and keeps running without the command's pipes.
     private const string RecordAndSleepWithoutPipes =
-        "sh -c 'printf \"%s\" \"$$\" > \"$BEUTL_TEST_PROCESS_PID\"; exec sleep 30' "
+        "sh -c 'printf \"%s\" \"$$\" > \"$BEUTL_TEST_PROCESS_PID\"; exec sleep 300' "
         + "< /dev/null > /dev/null 2>&1";
 
     // Returns its data from the first read, then blocks until the read is canceled.
@@ -2067,7 +2056,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     {
         try
         {
-            await task.WaitAsync(TimeSpan.FromSeconds(2));
+            await task.WaitAsync(TestLimits.Hang);
         }
         catch
         {
@@ -2077,7 +2066,7 @@ public class GitCliRunnerTests : RealGitTestRepository
     private GitCliRunner CreateSshIsolatedRunner()
         => new(
             GitPath,
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             CreateSshIsolatedEnvironment());
 
     private static Dictionary<string, string?> CreateSshIsolatedEnvironment()

@@ -39,18 +39,18 @@ public sealed class LifetimeCancellationSourceTests
         Task reentry = Task.CompletedTask;
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             Action operation = dispose ? source.Dispose : source.Cancel;
             reentry = Task.Run(operation);
 
             // A callback may wait for a worker which also cancels or disposes this lifetime.
-            await reentry.WaitAsync(TimeSpan.FromSeconds(5));
+            await reentry.WaitAsync(TestLimits.Hang);
             Assert.That(source.Token.IsCancellationRequested, Is.True);
         }
         finally
         {
             release.TrySetResult();
-            await Task.WhenAll(cancellation, reentry).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(cancellation, reentry).WaitAsync(TestLimits.Hang);
             source.Dispose();
         }
     }

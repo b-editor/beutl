@@ -31,7 +31,7 @@ public class MediaThumbnailThreadingTests
         {
             openedOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!openedOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         var decoders = new DecoderRegistry(new());
@@ -45,7 +45,7 @@ public class MediaThumbnailThreadingTests
         Task loading = ReadAsync();
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(openedOnUi, Is.False);
             Assert.That(loading.IsCompleted, Is.False);
             release.Set();

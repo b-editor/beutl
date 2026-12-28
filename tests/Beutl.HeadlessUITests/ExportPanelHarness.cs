@@ -126,7 +126,7 @@ internal sealed class ExportPanelHarness : IDisposable
     }
 
     public Task WaitUntilIdleAsync()
-        => HeadlessTestHelpers.WaitUntilAsync(() => !Panel.IsQueueRunning.Value, TimeSpan.FromSeconds(20), "The queue did not end.");
+        => HeadlessTestHelpers.WaitUntilAsync(() => !Panel.IsQueueRunning.Value, TestLimits.Hang, "The queue did not end.");
 
     // Exports stand still half way from now on, until the result is set or the test ends.
     public TaskCompletionSource Hold()
@@ -138,7 +138,7 @@ internal sealed class ExportPanelHarness : IDisposable
 
     public Task WaitUntilHalfWayAsync()
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0), TimeSpan.FromSeconds(20), "The export did not get half way.");
+            () => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0), TestLimits.Hang, "The export did not get half way.");
 
     public static void RemoveEncoders() => TestShell.Extensions.RemoveExtensions(PackageId);
 

@@ -49,7 +49,7 @@ public sealed class AgentTabLiveStatusTests
         finally
         {
             end.TrySetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -92,7 +92,7 @@ public sealed class AgentTabLiveStatusTests
         finally
         {
             end.TrySetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -124,7 +124,7 @@ public sealed class AgentTabLiveStatusTests
         finally
         {
             end.TrySetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class AgentTabLiveStatusTests
         finally
         {
             end.TrySetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class AgentTabLiveStatusTests
         finally
         {
             end.TrySetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -210,7 +210,7 @@ public sealed class AgentTabLiveStatusTests
         };
         model.Prompt = "Check the cut.";
         Task run = model.SendAsync();
-        AgentTurnRequest request = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        AgentTurnRequest request = await started.Task.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => model.DisplayTimeline.OfType<AgentTurnWorkItem>().Any(section => section.Header.IsRunning));
         return (request.ThreadId, request.TurnId, run);
     }

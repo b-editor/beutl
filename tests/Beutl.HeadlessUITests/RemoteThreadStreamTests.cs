@@ -392,7 +392,7 @@ public sealed class RemoteThreadStreamTests
         Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference, cancel.Token);
         await observed.Task.WaitAsync(s_timeout);
         cancel.Cancel();
-        Assert.CatchAsync<OperationCanceledException>(() => subscribe);
+        await Assert.CatchAsync<OperationCanceledException>(() => subscribe);
         await cancelledOnHost.Task.WaitAsync(s_timeout);
 
         await Task.Delay(500);
@@ -423,7 +423,7 @@ public sealed class RemoteThreadStreamTests
         await reading.Task.WaitAsync(s_timeout);
         await harness.ReconnectAsync();
         release.SetResult();
-        Assert.CatchAsync<Exception>(() => subscribe);
+        await Assert.CatchAsync<Exception>(() => subscribe);
 
         var deadline = DateTime.UtcNow + s_timeout;
         while (harness.Streams.HeldSessions > 0 && DateTime.UtcNow < deadline)
@@ -476,7 +476,7 @@ public sealed class RemoteThreadStreamTests
         Task<RemoteThreadSubscribed> last = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
         await lastReading.Task.WaitAsync(s_timeout);
         releaseFirst.SetResult();
-        Assert.CatchAsync<Exception>(() => first);
+        await Assert.CatchAsync<Exception>(() => first);
         releaseLast.SetResult();
         await last;
 

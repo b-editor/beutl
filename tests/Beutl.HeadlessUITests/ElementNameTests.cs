@@ -213,7 +213,7 @@ public sealed class ElementNameTests
             {
                 HeadlessTestHelpers.Render();
                 return IsDimmed("film") == film && IsDimmed("sound") == sound && IsDimmed("box") == box;
-            }, TimeSpan.FromSeconds(5), $"film {Veil(host, "film")}, sound {Veil(host, "sound")}, box {Veil(host, "box")}");
+            }, TestLimits.Hang, $"film {Veil(host, "film")}, sound {Veil(host, "sound")}, box {Veil(host, "box")}");
         }
 
         bool? IsDimmed(string name) => Veil(host, name) switch { 0 => false, > 0.619 => true, _ => null };

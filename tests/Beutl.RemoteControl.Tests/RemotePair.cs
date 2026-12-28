@@ -7,7 +7,7 @@ namespace Beutl.RemoteControl.Tests;
 // A host and a client over memory transports, with a few methods to call.
 internal sealed class RemotePair : IAsyncDisposable
 {
-    internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    internal static readonly TimeSpan Timeout = TestLimits.Hang;
 
     private readonly List<MemoryTransport> _transports = [];
     private readonly bool _ownsHostIdentity;

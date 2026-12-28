@@ -244,7 +244,7 @@ public class BrowserDownloadDragBehaviorTests
             window.MouseMove(point + new Point(10, 10), RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Settle();
 
-            var result = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            var result = await pending.WaitAsync(TestLimits.Hang);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(result, Is.Not.Null);
@@ -291,7 +291,7 @@ public class BrowserDownloadDragBehaviorTests
 
         await view.DownloadMediaAsync(uri, "clip.mp4", source: new MemoryDownloadSource("clip.mp4", [1, 2, 3]));
 
-        string? file = await dragged.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        string? file = await dragged.Task.WaitAsync(TestLimits.Hang);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(file, Is.Not.Null);

@@ -279,7 +279,7 @@ public sealed class TitleBarStatusViewModelTests
             // The frame cache is counted off the UI thread.
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => status.FrameCacheText.Value != StatusStrings.Loading,
-                TimeSpan.FromSeconds(1));
+                TestLimits.Hang);
         }
         finally
         {

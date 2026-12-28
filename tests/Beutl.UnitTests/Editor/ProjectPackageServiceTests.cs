@@ -557,13 +557,13 @@ public class ProjectPackageServiceTests
         {
             if (value.Progress != 0.3) return;
             arrived.Signal();
-            if (!release.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
         });
         Task<Project?> firstTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(package, _importDir, Gate(releaseFirst)));
         Task<Project?> secondTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(secondPackage, _importDir, Gate(releaseSecond)));
         try
         {
-            Assert.That(arrived.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(arrived.Wait(TestLimits.Hang), Is.True);
             releaseFirst.Set();
             Project? first = await firstTask;
             Assert.That(first, Is.Not.Null);

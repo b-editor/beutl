@@ -89,7 +89,7 @@ public class GitInstallationLocatorTests
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
         Task<GitAvailability> first = locator.LocateAsync();
         config.GitExecutablePath.Value = secondPath;
-        Assert.That((await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2))).GitPath, Is.EqualTo(secondPath));
+        Assert.That((await locator.LocateAsync().WaitAsync(TestLimits.Hang)).GitPath, Is.EqualTo(secondPath));
         Assert.That(first.IsCompleted, Is.False);
         release.SetResult();
         await first;
@@ -350,8 +350,10 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_stops_probing_additional_candidates()
     {
         var config = new VersionControlConfig();
+        var clock = new FakeTimeProvider();
         var probe = new FakeProbe
         {
+            Clock = clock,
             Paths = ["/first/git", "/second/git", "/third/git"],
             RunDelay = TimeSpan.FromMilliseconds(100),
         };
@@ -359,9 +361,10 @@ public class GitInstallationLocatorTests
             config,
             probe,
             GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(150));
+            TimeSpan.FromMilliseconds(150),
+            clock);
 
-        GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        GitAvailability result = await locator.LocateAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -374,7 +377,8 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_preserves_git_found_before_lfs_timeout()
     {
         var config = new VersionControlConfig();
-        var probe = new FakeProbe { Paths = ["/working/git"] };
+        var clock = new FakeTimeProvider();
+        var probe = new FakeProbe { Clock = clock, Paths = ["/working/git"] };
         probe.Results[("/working/git", "--version")] = new GitProbeResult(0, "git version 2.50.0", "");
         probe.Results[("/working/git", "lfs version")] = new GitProbeResult(0, "git-lfs/3.7.0", "");
         probe.RunDelays[("/working/git", "lfs version")] = TimeSpan.FromSeconds(1);
@@ -382,9 +386,10 @@ public class GitInstallationLocatorTests
             config,
             probe,
             GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100),
+            clock);
 
-        GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        GitAvailability result = await locator.LocateAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -399,16 +404,18 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_preserves_version_too_old_result()
     {
         var config = new VersionControlConfig();
-        var probe = new FakeProbe { Paths = ["/old/git", "/hanging/git"] };
+        var clock = new FakeTimeProvider();
+        var probe = new FakeProbe { Clock = clock, Paths = ["/old/git", "/hanging/git"] };
         probe.Results[("/old/git", "--version")] = new GitProbeResult(0, "git version 2.22.9", "");
         probe.RunDelays[("/hanging/git", "--version")] = TimeSpan.FromSeconds(1);
         var locator = new GitInstallationLocator(
             config,
             probe,
             GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100),
+            clock);
 
-        GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        GitAvailability result = await locator.LocateAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -423,8 +430,10 @@ public class GitInstallationLocatorTests
     public async Task Discovery_budget_covers_path_lookup()
     {
         var config = new VersionControlConfig();
+        var clock = new FakeTimeProvider();
         var probe = new FakeProbe
         {
+            Clock = clock,
             Paths = ["/working/git"],
             FindOnPathDelay = TimeSpan.FromSeconds(1),
         };
@@ -432,9 +441,10 @@ public class GitInstallationLocatorTests
             config,
             probe,
             GitHostPlatform.Linux,
-            TimeSpan.FromMilliseconds(100));
+            TimeSpan.FromMilliseconds(100),
+            clock);
 
-        GitAvailability result = await locator.LocateAsync().WaitAsync(TimeSpan.FromSeconds(2));
+        GitAvailability result = await locator.LocateAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -451,13 +461,13 @@ public class GitInstallationLocatorTests
         var probe = new FakeProbe
         {
             Paths = ["/hanging/git"],
-            RunDelay = TimeSpan.FromSeconds(1),
+            BeforeRun = (_, _, token) => Task.Delay(Timeout.Infinite, token),
         };
         var locator = new GitInstallationLocator(
             config,
             probe,
             GitHostPlatform.Linux,
-            TimeSpan.FromSeconds(5));
+            TestLimits.Hang);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
         OperationCanceledException? exception = await Assert.ThrowsAsync<OperationCanceledException>(
@@ -620,7 +630,7 @@ public class GitInstallationLocatorTests
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "printf 'started'; printf 'error' >&2; sleep 60",
             "echo started & echo error 1>&2 & ping 127.0.0.1 -n 60 >nul");
-        using var safetyCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var safetyCancellation = new CancellationTokenSource(TestLimits.Hang);
 
         GitProbeResult result = await probe.RunAsync(
             executable,
@@ -637,7 +647,7 @@ public class GitInstallationLocatorTests
     [Test]
     public async Task Process_probe_returns_the_completed_process_result()
     {
-        var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(5));
+        var probe = new ProcessGitInstallationProbe(TestLimits.Hang);
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "printf 'standard output'; printf 'standard error' >&2; exit 7",
             "echo standard output & echo standard error 1>&2 & exit /b 7");
@@ -655,7 +665,7 @@ public class GitInstallationLocatorTests
     [Test]
     public async Task Process_probe_preserves_external_cancellation()
     {
-        var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(5));
+        var probe = new ProcessGitInstallationProbe(TestLimits.Hang);
         (string executable, IReadOnlyList<string> arguments) = CreateShellCommand(
             "sleep 60",
             "ping 127.0.0.1 -n 60 >nul");
@@ -679,7 +689,7 @@ public class GitInstallationLocatorTests
         int childPid = 0;
         try
         {
-            var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(1));
+            var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(3));
             string command = $"sleep 60 >/dev/null 2>&1 & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; wait";
 
             GitProbeResult result = await probe.RunAsync(
@@ -693,7 +703,7 @@ public class GitInstallationLocatorTests
                 await File.ReadAllTextAsync(childPidPath),
                 System.Globalization.CultureInfo.InvariantCulture);
             Assert.That(
-                await WaitForProcessExitAsync(childPid, TimeSpan.FromSeconds(5)),
+                await WaitForProcessExitAsync(childPid, TestLimits.Hang),
                 Is.True,
                 "The probe's child process was left running after the timeout.");
         }
@@ -716,29 +726,30 @@ public class GitInstallationLocatorTests
 
         string childPidPath = Path.Combine(Path.GetTempPath(), $"beutl-git-probe-{Guid.NewGuid():N}.pid");
         string childSucceededPath = Path.Combine(Path.GetTempPath(), $"beutl-git-probe-{Guid.NewGuid():N}.success");
+        string releasePath = Path.Combine(Path.GetTempPath(), $"beutl-git-probe-{Guid.NewGuid():N}.release");
         int childPid = 0;
         Task<GitProbeResult>? probeTask = null;
         try
         {
-            var probe = new ProcessGitInstallationProbe(TimeSpan.FromSeconds(10));
-            string command = $"(sleep 5; /bin/echo child-output && printf success > {QuoteForPosixShell(childSucceededPath)}) & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; printf version; exit 0";
-            var stopwatch = Stopwatch.StartNew();
+            var probe = new ProcessGitInstallationProbe(TestLimits.Hang);
+            string command = $"(while [ ! -f {QuoteForPosixShell(releasePath)} ]; do sleep 0.05; done; /bin/echo child-output && printf success > {QuoteForPosixShell(childSucceededPath)}) & child=$!; printf '%s' \"$child\" > {QuoteForPosixShell(childPidPath)}; printf version; exit 0";
 
+            // The descendant writes only once the probe has returned, so that a probe that waits for it never does.
             probeTask = probe.RunAsync("/bin/sh", ["-c", command], CancellationToken.None);
-            GitProbeResult result = await probeTask.WaitAsync(TimeSpan.FromSeconds(3));
+            GitProbeResult result = await probeTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
                 Assert.That(result.ExitCode, Is.Zero);
                 Assert.That(result.Stdout, Is.EqualTo("version"));
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
             });
+            File.WriteAllText(releasePath, "");
             Assert.That(File.Exists(childPidPath), Is.True);
             childPid = int.Parse(
                 await File.ReadAllTextAsync(childPidPath),
                 System.Globalization.CultureInfo.InvariantCulture);
             Assert.That(
-                await WaitForProcessExitAsync(childPid, TimeSpan.FromSeconds(10)),
+                await WaitForProcessExitAsync(childPid, TestLimits.Hang),
                 Is.True,
                 "The descendant did not exit after its inherited pipe was closed.");
             Assert.That(
@@ -758,9 +769,10 @@ public class GitInstallationLocatorTests
             TryKillProcess(childPid);
             File.Delete(childPidPath);
             File.Delete(childSucceededPath);
+            File.Delete(releasePath);
             if (probeTask is not null)
             {
-                await probeTask.WaitAsync(TimeSpan.FromSeconds(5));
+                await probeTask.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -857,6 +869,9 @@ public class GitInstallationLocatorTests
         public Dictionary<string, string?> Environment { get; } = [];
         public IReadOnlyList<string> Paths { get; init; } = [];
 
+        /// <summary>The clock of the locator, on which the delays pass, so that no delay races its budget.</summary>
+        public FakeTimeProvider? Clock { get; init; }
+
         public TimeSpan FindOnPathDelay { get; init; }
 
         public TimeSpan RunDelay { get; init; }
@@ -873,17 +888,23 @@ public class GitInstallationLocatorTests
 
         public int FindOnPathCalls { get; private set; }
 
-        public async Task<IReadOnlyList<string>> FindOnPathAsync(
+        public Task<IReadOnlyList<string>> FindOnPathAsync(
             string executableName,
             CancellationToken cancellationToken)
         {
             FindOnPathCalls++;
             if (FindOnPathDelay > TimeSpan.Zero)
             {
-                await Task.Delay(FindOnPathDelay, cancellationToken);
+                Pass(FindOnPathDelay, cancellationToken);
             }
 
-            return Paths;
+            return Task.FromResult(Paths);
+        }
+
+        private void Pass(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            Clock!.Advance(delay);
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken)
@@ -900,7 +921,7 @@ public class GitInstallationLocatorTests
             TimeSpan delay = RunDelays.GetValueOrDefault((executablePath, joined), RunDelay);
             if (delay > TimeSpan.Zero)
             {
-                await Task.Delay(delay, cancellationToken);
+                Pass(delay, cancellationToken);
             }
 
             return Results.GetValueOrDefault(

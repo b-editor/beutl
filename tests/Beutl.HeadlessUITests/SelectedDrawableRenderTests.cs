@@ -199,7 +199,7 @@ public class SelectedDrawableRenderTests
             try
             {
                 using Bitmap unexpected = await editor.Player.DrawSelectedDrawable(drawable)
-                    .WaitAsync(TimeSpan.FromSeconds(5));
+                    .WaitAsync(TestLimits.Hang);
                 Assert.Fail("An empty selected drawable must not produce a bitmap.");
             }
             catch (InvalidOperationException ex)

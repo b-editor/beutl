@@ -146,7 +146,7 @@ public class LibraryThumbnailCaptureTests
     {
         try
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => picker.Items.Count > 0, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => picker.Items.Count > 0, TestLimits.Hang);
             var presenter = new LibraryItemPickerFlyoutPresenter
             {
                 Items = picker.Items,
@@ -214,7 +214,7 @@ public class LibraryThumbnailCaptureTests
                 HeadlessTestHelpers.Render();
                 return (thumbnail.FrameIndex - start + 48) % 48 >= 12;
             },
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             "The thumbnail did not play.");
     }
 

@@ -499,7 +499,7 @@ public class IpcProviderContractTests
 
         // Let the prefetch actually fault before we drop it, so we exercise the faulted-task path.
         await WaitUntil(() => provider.IsPrefetchFaultedForTest(),
-            TimeSpan.FromSeconds(5), "the in-flight frame prefetch faults");
+            TestLimits.Hang, "the in-flight frame prefetch faults");
 
         provider.Dispose();
         provider.Dispose(); // idempotent: a second Dispose must be a no-op.
@@ -526,7 +526,7 @@ public class IpcProviderContractTests
             Assert.That(ReadSampleSignature(chunk0), Is.EqualTo(0L), "chunk 0 loads and arms the prefetch of chunk 1");
 
         await WaitUntil(() => provider.IsPrefetchFaultedForTest(),
-            TimeSpan.FromSeconds(5), "the in-flight sample prefetch faults");
+            TestLimits.Hang, "the in-flight sample prefetch faults");
 
         provider.Dispose();
         provider.Dispose(); // idempotent: a second Dispose must be a no-op.

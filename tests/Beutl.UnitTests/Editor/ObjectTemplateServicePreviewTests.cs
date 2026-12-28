@@ -47,9 +47,7 @@ public class ObjectTemplateServicePreviewTests
             Directory.Move(staging, destination);
             string file = Path.Combine(destination, "item.json");
             bool Found() => service.FindByBaseType(item.BaseType).Any(candidate => candidate.FilePath == file);
-            for (int attempt = 0; attempt < 40 && !Found(); attempt++)
-                await Task.Delay(100);
-            Assert.That(Found(), Is.True, "Moving a populated package directory must publish its templates.");
+            Assert.That(await TestLimits.UntilAsync(Found, 100), Is.True, "Moving a populated package directory must publish its templates.");
         }
         finally
         {

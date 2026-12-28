@@ -195,7 +195,7 @@ public class ContextCommandManagerTests
             new OtherViewExtension<int>(), new OtherViewExtension<long>(), new OtherViewExtension<string>(),
             new OtherViewExtension<double>(), new OtherViewExtension<decimal>(), new OtherViewExtension<Guid>(),
         ];
-        using var listing = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var listing = new CancellationTokenSource(TestLimits.Hang);
         Task registering = Task.Run(() =>
         {
             while (!listing.IsCancellationRequested)

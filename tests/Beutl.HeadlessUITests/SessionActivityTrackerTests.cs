@@ -23,7 +23,7 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class SessionActivityTrackerTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private bool _oldAutoSaveSuppressed;
     private bool _oldAutoCommitOnClose;
 

@@ -213,7 +213,7 @@ public sealed class GradientStopPreviewLifetimeTests
 
     private static void DrainPreviewUpdates()
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, timeout.Token);
         AvaDispatcher.UIThread.RunJobs();
     }

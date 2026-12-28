@@ -129,11 +129,11 @@ public class ExtensionsStoreCaptureTests
     // Waits for the page's data and images, then lets the navigation transition finish.
     private static async Task SettleAsync(Window window, Func<bool> ready)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(ready, TimeSpan.FromSeconds(20));
+        await HeadlessTestHelpers.WaitUntilAsync(ready, TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => window.GetVisualDescendants().OfType<AdvancedImage>()
                 .All(image => image.Source is null || !image.IsLoading),
-            TimeSpan.FromSeconds(20));
+            TestLimits.Hang);
         for (int i = 0; i < 30; i++)
         {
             await Task.Delay(30);

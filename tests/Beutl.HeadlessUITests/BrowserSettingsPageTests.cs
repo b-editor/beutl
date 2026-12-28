@@ -63,7 +63,7 @@ public class BrowserSettingsPageTests
         {
             // Hold the UI thread until the worker has queued its notification, then close the page.
             Task update = Task.Run(() => filters.UpdateAsync([BrowserAdBlockFilterStore.EasyListUrl], CancellationToken.None));
-            Assert.That(update.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(update.Wait(TestLimits.Hang), Is.True);
             vm.Dispose();
             Dispatcher.UIThread.RunJobs();
             Assert.That(notifications, Is.Zero);

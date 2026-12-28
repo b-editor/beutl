@@ -350,7 +350,7 @@ public sealed class CornerPinEditingHandleTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             Editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
         }
 

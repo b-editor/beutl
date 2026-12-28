@@ -44,7 +44,7 @@ public class SharedApiStateSubscriptionTests
         using var readerHoldingGate = new ManualResetEventSlim();
         using var callbackEntered = new ManualResetEventSlim();
         var consumerGate = new object();
-        TimeSpan timeout = TimeSpan.FromSeconds(5);
+        TimeSpan timeout = TestLimits.Hang;
         int expectedValue = initialReplay ? 1 : 2;
         IDisposable? subscription = initialReplay ? null : state.Subscribe(OnValue);
 

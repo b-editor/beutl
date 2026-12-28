@@ -30,9 +30,9 @@ public sealed class PausedAudioWindowTests
         IPreviewPlayer preview = editor.Player;
 
         AudioFrameSnapshot? first = await preview.ComposeAudioWindowAsync(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5))
-            .WaitAsync(TimeSpan.FromSeconds(10));
+            .WaitAsync(TestLimits.Hang);
         AudioFrameSnapshot? second = await preview.ComposeAudioWindowAsync(MediaTime.FromSeconds(3), MediaTime.FromSeconds(0.5))
-            .WaitAsync(TimeSpan.FromSeconds(10));
+            .WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -110,8 +110,8 @@ public sealed class PausedAudioWindowTests
         IPreviewPlayer preview = editor.Player;
         MediaTime start = MediaTime.FromSeconds(0.9);
         MediaTime duration = MediaTime.FromSeconds(0.1);
-        AudioFrameSnapshot? window = await preview.ComposeAudioWindowAsync(start, duration).WaitAsync(TimeSpan.FromSeconds(10));
-        AudioFrameSnapshot? sceneEnd = await preview.ComposeAudioAsync(start, duration).WaitAsync(TimeSpan.FromSeconds(10));
+        AudioFrameSnapshot? window = await preview.ComposeAudioWindowAsync(start, duration).WaitAsync(TestLimits.Hang);
+        AudioFrameSnapshot? sceneEnd = await preview.ComposeAudioAsync(start, duration).WaitAsync(TestLimits.Hang);
         Assert.That(window, Is.Not.Null);
         Assert.That(sceneEnd, Is.Not.Null);
         return (window!.Interleaved, sceneEnd!.Interleaved);

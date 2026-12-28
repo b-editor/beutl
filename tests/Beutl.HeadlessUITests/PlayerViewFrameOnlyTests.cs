@@ -143,7 +143,7 @@ public sealed class PlayerViewFrameOnlyTests
             Panel bar = Part<Panel>(player, "PART_FooterHost");
             Assert.That(shown, Is.True, "Entering shows the bar a moment, to say where it went.");
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TestLimits.Hang,
                 "The bar should hide once the pointer is still.");
             Assert.That(bar.IsHitTestVisible, Is.False, "A hidden bar takes no clicks.");
 
@@ -202,7 +202,7 @@ public sealed class PlayerViewFrameOnlyTests
             HeadlessTestHelpers.Render(2);
             Player player = view.Player;
             var loop = Part<ToggleButton>(player, "PART_LoopButton");
-            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TestLimits.Hang);
 
             // Tab from outside the view reaches the hidden bar without a key passing through the view.
             loop.Focus(NavigationMethod.Tab);
@@ -217,7 +217,7 @@ public sealed class PlayerViewFrameOnlyTests
             view.framePanel.Focus();
             loop.Focus(NavigationMethod.Pointer);
             Assert.That(loop.IsFocused, Is.True);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TimeSpan.FromSeconds(5),
+            await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsFooterRevealed, TestLimits.Hang,
                 "The bar should hide when a click gave the focus.");
         }
         finally
@@ -406,7 +406,7 @@ public sealed class PlayerViewFrameOnlyTests
             {
                 HeadlessTestHelpers.Render();
                 return !view.Player.IsFooterRevealed && bar.Opacity == 0;
-            }, TimeSpan.FromSeconds(5), "The bar never hid.");
+            }, TestLimits.Hang, "The bar never hid.");
             HeadlessCapture.SaveIfRequested(view, nameof(PlayerViewFrameOnlyTests), $"frame-only-{theme}");
             Assert.That(view.editingOverlays.IsEffectivelyVisible, Is.False);
 

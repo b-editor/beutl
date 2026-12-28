@@ -650,13 +650,13 @@ public sealed class ExportPanelSettingsTests
 
         async Task<Avalonia.Media.IImage?> WaitForAnotherAsync(Avalonia.Media.IImage? before)
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Thumbnail.Image.Value != before, TimeSpan.FromSeconds(20), "The picture stayed.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Thumbnail.Image.Value != before, TestLimits.Hang, "The picture stayed.");
             return harness.Panel.Thumbnail.Image.Value;
         }
 
         Task WaitForPictureAsync(PixelSize size) => HeadlessTestHelpers.WaitUntilAsync(
             () => harness.Panel.Thumbnail.Image.Value is { } image && (image.Size.Width, image.Size.Height) == (size.Width, size.Height),
-            TimeSpan.FromSeconds(20), $"There is no picture of {size}.");
+            TestLimits.Hang, $"There is no picture of {size}.");
     }
 
     // What was set in the details is not theirs to change.
@@ -1020,7 +1020,7 @@ public sealed class ExportPanelSettingsTests
     private static async Task WaitForSceneAsync(ExportPanelHarness harness)
     {
         int version = harness.Panel.SceneVersion.Value;
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TimeSpan.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TestLimits.Hang);
         await harness.SettleAsync();
     }
 }

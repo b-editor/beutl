@@ -91,7 +91,7 @@ public sealed class NotificationLayoutTests
         {
             cancellation.Cancel();
             window.Close();
-            await Task.WhenAll(t1, t2, t3).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(t1, t2, t3).WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class NotificationLayoutTests
             flyout?.Hide();
             cancellation.Cancel();
             window.Close();
-            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+            await showing.WaitAsync(TestLimits.Hang);
         }
     }
 

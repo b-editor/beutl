@@ -215,7 +215,7 @@ public class VersionControlRestoreTests
 
             Task<bool> restore = Task.Run(() => coordinator.RestoreAsync(
                 "2222222222222222222222222222222222222222"));
-            await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposeStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -224,7 +224,7 @@ public class VersionControlRestoreTests
             });
 
             releaseDispose.TrySetResult();
-            Assert.That(await restore.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await restore.WaitAsync(TestLimits.Hang), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(backend.RestoreProjectTreeCalls, Has.Count.EqualTo(1));
@@ -427,7 +427,7 @@ public class VersionControlRestoreTests
             };
 
             Task<bool> operation = coordinator.SwitchBranchAsync("blocked-branch");
-            await confirmationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await confirmationStarted.Task.WaitAsync(TestLimits.Hang);
             coordinator.Dispose();
             releaseConfirmation.TrySetResult(false);
 
@@ -576,9 +576,9 @@ public class VersionControlRestoreTests
             var menu = new MenuBarViewModel(TestShell.Project, session.EditorService, coordinator);
 
             Task<RemoteOpResult> push = coordinator.PushAsync(progress: null);
-            await pushStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            await menu.Save.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await pushStarted.Task.WaitAsync(TestLimits.Hang);
+            await menu.Save.ExecuteAsync().WaitAsync(TestLimits.Hang);
+            await menu.Save.ExecuteAsync().WaitAsync(TestLimits.Hang);
 
             using (IProjectFileWriteLease? fileOperation = session.EditorService.ActiveWorkspace.Value.TryBeginProjectFileWrite())
             {
@@ -591,7 +591,7 @@ public class VersionControlRestoreTests
             // Auto-save waits for the same reservation.
             using (await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None)
                        .AsTask()
-                       .WaitAsync(TimeSpan.FromSeconds(10)))
+                       .WaitAsync(TestLimits.Hang))
             {
             }
 
@@ -606,12 +606,12 @@ public class VersionControlRestoreTests
             IProjectFileWriteLease stillWriting = await session.EditorService
                 .BeginProjectFileWriteAsync(CancellationToken.None)
                 .AsTask()
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestLimits.Hang);
             try
             {
                 releasePush.TrySetResult();
                 Assert.That(
-                    await push.WaitAsync(TimeSpan.FromSeconds(10)),
+                    await push.WaitAsync(TestLimits.Hang),
                     Is.TypeOf<RemoteOpResult.Success>());
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
@@ -671,12 +671,12 @@ public class VersionControlRestoreTests
                 && coordinator.IsTracked.Value);
 
             Task<RemoteOpResult> push = coordinator.PushAsync(progress: null);
-            await pushStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await pushStarted.Task.WaitAsync(TestLimits.Hang);
             write = await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
-            await coordinator.NotifySavedAsync(write).WaitAsync(TimeSpan.FromSeconds(10));
+            await coordinator.NotifySavedAsync(write).WaitAsync(TestLimits.Hang);
 
             releasePush.TrySetResult();
-            await push.WaitAsync(TimeSpan.FromSeconds(10));
+            await push.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.That(backend.CommitAllCalls, Is.Zero);
@@ -722,7 +722,7 @@ public class VersionControlRestoreTests
 
         using (IDisposable outputOperation = session.EditorService.ActiveWorkspace.Value.BeginObservedOutputOperation())
         {
-            await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await TestShell.Project.CloseProjectAsync().WaitAsync(TestLimits.Hang);
         }
 
         Assert.Multiple(() =>
@@ -824,7 +824,7 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
                 candidate => candidate is null ? discovery : tracked);
-            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await hygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             IProjectVersionControlService? coordinatorServiceAtDiscoveryRetirement = discovery;
             IProjectVersionControlService? editorServiceAtDiscoveryRetirement = discovery;
@@ -840,7 +840,7 @@ public class VersionControlRestoreTests
             Task closing = TestShell.Project.CloseProjectAsync();
             Assert.That(closing.IsCompleted, Is.False);
             releaseHygiene.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
 
             ProjectVersionControlFinalSnapshot? finalSnapshot =
                 tracked.RetirementSnapshots.Single();
@@ -894,7 +894,7 @@ public class VersionControlRestoreTests
                     releaseDispose.Task)));
 
             Task closing = TestShell.Project.CloseProjectAsync();
-            await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposeStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -904,7 +904,7 @@ public class VersionControlRestoreTests
             });
 
             releaseDispose.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1054,7 +1054,7 @@ public class VersionControlRestoreTests
                 && coordinator.IsTracked.Value);
 
             await TestShell.Project.CloseProjectAsync(closeCancellation.Token)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() =>
                 backend.RetirementCalls == 1
                 && backend.DisposeCalls == 1);
@@ -1126,7 +1126,7 @@ public class VersionControlRestoreTests
             };
 
             Task<CommitResult> commit = coordinator.CommitManualAsync("suspended commit");
-            await commitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await commitStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1141,7 +1141,7 @@ public class VersionControlRestoreTests
 
             releaseCommit.TrySetResult();
             Assert.That(
-                await commit.WaitAsync(TimeSpan.FromSeconds(5)),
+                await commit.WaitAsync(TestLimits.Hang),
                 Is.TypeOf<CommitResult.NoChanges>());
             Assert.That(context.IsEnabled.Value, Is.True);
         }
@@ -1189,7 +1189,7 @@ public class VersionControlRestoreTests
                 return Task.FromResult<GitIdentity?>(null);
             };
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
-            await initializeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await initializeStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1208,7 +1208,7 @@ public class VersionControlRestoreTests
 
             releaseInitialize.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
 
             Assert.Multiple(() =>
@@ -1280,7 +1280,7 @@ public class VersionControlRestoreTests
                     new GitIdentity("Identity Retry", "identity-retry@example.invalid"));
             };
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
-            await retryStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retryStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1299,7 +1299,7 @@ public class VersionControlRestoreTests
 
             releaseRetry.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
 
             Assert.Multiple(() =>
@@ -1507,7 +1507,7 @@ public class VersionControlRestoreTests
             // The call moves to the UI thread before it touches the editors, so the progress and the
             // suspension still appear together.
             Task<bool> initialization = Task.Run(() => coordinator.InitializeCurrentProjectAsync(session.Project));
-            await initializeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await initializeStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.That(
                 presentation.EditorStates,
@@ -1515,7 +1515,7 @@ public class VersionControlRestoreTests
 
             releaseInitialize.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
             HeadlessTestHelpers.Settle();
 
@@ -1578,16 +1578,16 @@ public class VersionControlRestoreTests
             await WaitUntilAsync(() => ReferenceEquals(coordinator.CurrentService, backend));
 
             initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
-            await initializeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await initializeStarted.Task.WaitAsync(TestLimits.Hang);
 
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
                 ProjectService.ProjectCloseIntent.SaveChanges);
-            Assert.That(await close.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await close.WaitAsync(TestLimits.Hang), Is.True);
             HeadlessTestHelpers.Settle();
 
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TestLimits.Hang));
 
             Assert.Multiple(() =>
             {
@@ -1617,7 +1617,7 @@ public class VersionControlRestoreTests
             {
                 try
                 {
-                    await initialization.WaitAsync(TimeSpan.FromSeconds(5));
+                    await initialization.WaitAsync(TestLimits.Hang);
                 }
                 catch (OperationCanceledException)
                 {
@@ -1626,7 +1626,7 @@ public class VersionControlRestoreTests
 
             if (close is not null)
             {
-                await close.WaitAsync(TimeSpan.FromSeconds(5));
+                await close.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -1762,10 +1762,10 @@ public class VersionControlRestoreTests
             coordinator.RequestIdentityAsync = identity.AnswerLateAsync;
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
-            await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Started.Task.WaitAsync(TestLimits.Hang);
 
             Task disposal = coordinator.DisposeAsync().AsTask();
-            await identity.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Cancelled.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(disposal.IsCompleted, Is.False);
@@ -1774,9 +1774,9 @@ public class VersionControlRestoreTests
 
             identity.Release(new GitIdentity("Disposal Test", "disposal@example.invalid"));
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TestLimits.Hang));
 
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposal.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1832,8 +1832,8 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(
                 TestShell.Configuration.VersionControlConfig,
                 candidate => candidate is null ? discovery : tracked);
-            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await activationTokenObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await hygieneStarted.Task.WaitAsync(TestLimits.Hang);
+            await activationTokenObserved.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, discovery)
                 && ReferenceEquals(
@@ -1851,7 +1851,7 @@ public class VersionControlRestoreTests
             }
 
             disposal ??= coordinator.DisposeAsync().AsTask();
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposal.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -1909,14 +1909,15 @@ public class VersionControlRestoreTests
                 candidate => candidate is null
                     ? discoveries.Dequeue()
                     : trackedBackends.Dequeue());
-            await staleHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await staleHygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             coordinator.OnProjectChanged(session.Project);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, currentTracked)
                 && coordinator.IsTracked.Value);
             releaseStaleHygiene.TrySetResult();
-            await WaitUntilAsync(() => staleTracked.DisposeCalls == 1);
+            // The backend that found the repository can go after the one that tracks it.
+            await WaitUntilAsync(() => staleTracked.DisposeCalls == 1 && staleDiscovery.RetirementCalls == 1);
 
             Assert.Multiple(() =>
             {
@@ -2023,10 +2024,10 @@ public class VersionControlRestoreTests
             coordinator.RequestIdentityAsync = identity.AnswerLateAsync;
             initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
-            await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Started.Task.WaitAsync(TestLimits.Hang);
 
             closing = TestShell.Project.CloseProjectAsync();
-            await identity.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Cancelled.Task.WaitAsync(TestLimits.Hang);
 
             await Assert.ThrowsAsync<InvalidOperationException>(async () => await coordinator.NotifySavedAsync());
 
@@ -2038,9 +2039,9 @@ public class VersionControlRestoreTests
 
             identity.Release(new GitIdentity("Close Barrier Test", "close-barrier@example.invalid"));
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)));
+                await initialization.WaitAsync(TestLimits.Hang));
 
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -2057,7 +2058,7 @@ public class VersionControlRestoreTests
             {
                 try
                 {
-                    await initialization.WaitAsync(TimeSpan.FromSeconds(5));
+                    await initialization.WaitAsync(TestLimits.Hang);
                 }
                 catch (Exception ex)
                 {
@@ -2069,7 +2070,7 @@ public class VersionControlRestoreTests
             {
                 try
                 {
-                    await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                    await closing.WaitAsync(TestLimits.Hang);
                 }
                 catch (Exception ex)
                 {
@@ -2103,12 +2104,12 @@ public class VersionControlRestoreTests
             subsequentClosingFinalizer = async (_, _) =>
             {
                 subsequentHandlerStarted.TrySetResult();
-                await releaseSubsequentHandler.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await releaseSubsequentHandler.Task.WaitAsync(TestLimits.Hang);
             };
             TestShell.Project.ClosingFinalizing += subsequentClosingFinalizer;
 
             closing = TestShell.Project.CloseProjectAsync();
-            await subsequentHandlerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await subsequentHandlerStarted.Task.WaitAsync(TestLimits.Hang);
 
             IProjectVersionControlService? coordinatorServiceDuringClose =
                 coordinator.CurrentService;
@@ -2119,7 +2120,7 @@ public class VersionControlRestoreTests
                     GitRemoteUrl.Parse("https://example.invalid/rejected-close.git"), null, CancellationToken.None));
 
             RemoteOpResult rejectedPull = await coordinator.PullAsync(null, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -2135,7 +2136,7 @@ public class VersionControlRestoreTests
             });
 
             releaseSubsequentHandler.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
@@ -2148,7 +2149,7 @@ public class VersionControlRestoreTests
             releaseSubsequentHandler.TrySetResult();
             if (closing is not null)
             {
-                await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                await closing.WaitAsync(TestLimits.Hang);
             }
 
             if (subsequentClosingFinalizer is not null)
@@ -2221,14 +2222,14 @@ public class VersionControlRestoreTests
             });
 
             releaseRetirement.TrySetResult();
-            await closing!.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing!.WaitAsync(TestLimits.Hang);
         }
         finally
         {
             releaseRetirement.TrySetResult();
             if (closing is not null)
             {
-                await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                await closing.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -2265,11 +2266,11 @@ public class VersionControlRestoreTests
             };
             TestShell.Project.Closing += blockingClosing;
             closing = TestShell.Project.CloseProjectAsync(closeCancellation.Token);
-            await closingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await closingStarted.Task.WaitAsync(TestLimits.Hang);
             closeCancellation.Cancel();
 
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await closing!.WaitAsync(TimeSpan.FromSeconds(5)));
+                await closing!.WaitAsync(TestLimits.Hang));
 
             Assert.Multiple(() =>
             {
@@ -2305,7 +2306,7 @@ public class VersionControlRestoreTests
             {
                 try
                 {
-                    await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                    await closing.WaitAsync(TestLimits.Hang);
                 }
                 catch (OperationCanceledException)
                 {
@@ -2408,7 +2409,7 @@ public class VersionControlRestoreTests
             Assert.That(backend.RetirementSnapshots[0]?.Kind, Is.EqualTo(SnapshotKind.Close));
         });
 
-        await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(backend.RetirementCalls, Is.EqualTo(1));
@@ -2447,7 +2448,7 @@ public class VersionControlRestoreTests
             };
             initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
-            await identity.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Started.Task.WaitAsync(TestLimits.Hang);
 
             Exception? synchronousDisposalFailure = null;
             Task? disposal = null;
@@ -2460,7 +2461,7 @@ public class VersionControlRestoreTests
                 synchronousDisposalFailure = ex;
             }
 
-            await identity.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identity.Cancelled.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(synchronousDisposalFailure, Is.Null);
@@ -2469,8 +2470,8 @@ public class VersionControlRestoreTests
             });
 
             identity.Release(null);
-            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
-            await disposal!.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(await initialization.WaitAsync(TestLimits.Hang), Is.False);
+            await disposal!.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -2485,7 +2486,7 @@ public class VersionControlRestoreTests
             identity.Release(null);
             if (initialization is not null)
             {
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5));
+                await initialization.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -2520,11 +2521,11 @@ public class VersionControlRestoreTests
             coordinator.WarnConflictMarkersAsync = async _ =>
             {
                 warningStarted.TrySetResult();
-                await releaseWarning.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await releaseWarning.Task.WaitAsync(TestLimits.Hang);
             };
 
             opening = TestShell.Project.OpenProject(session.Project.Uri!.LocalPath);
-            await warningStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await warningStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task disposal = coordinator.DisposeAsync().AsTask();
             Task completed = await Task.WhenAny(disposal, Task.Delay(TimeSpan.FromMilliseconds(500)));
@@ -2535,8 +2536,8 @@ public class VersionControlRestoreTests
             });
 
             releaseWarning.TrySetResult();
-            await opening.WaitAsync(TimeSpan.FromSeconds(5));
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await opening.WaitAsync(TestLimits.Hang);
+            await disposal.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -2549,7 +2550,7 @@ public class VersionControlRestoreTests
             releaseWarning.TrySetResult();
             if (opening is not null)
             {
-                await opening.WaitAsync(TimeSpan.FromSeconds(5));
+                await opening.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -2583,7 +2584,7 @@ public class VersionControlRestoreTests
                 && coordinator.IsTracked.Value);
 
             closing = TestShell.Project.CloseProjectAsync();
-            await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retirementStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task disposal = coordinator.DisposeAsync().AsTask();
             Task completed = await Task.WhenAny(disposal, Task.Delay(TimeSpan.FromMilliseconds(500)));
@@ -2595,8 +2596,8 @@ public class VersionControlRestoreTests
             });
 
             releaseRetirement.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
+            await disposal.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -2611,7 +2612,7 @@ public class VersionControlRestoreTests
             releaseRetirement.TrySetResult();
             if (closing is not null)
             {
-                await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                await closing.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -2786,7 +2787,7 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(
                 config,
                 candidate => candidate is null ? discovery : backend);
-            await firstHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstHygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             config.UseLfsWhenAvailable.Value = true;
             releaseFirstHygiene.TrySetResult();
@@ -2934,7 +2935,7 @@ public class VersionControlRestoreTests
                 && !coordinator.IsGitAvailable.Value);
 
             config.GitExecutablePath.Value = Path.Combine(Path.GetTempPath(), "beutl-newer-other-invalid-git");
-            await firstProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstProbeStarted.Task.WaitAsync(TestLimits.Hang);
             config.GitExecutablePath.Value = validGitPath;
             releaseFirstProbe.TrySetResult();
             await WaitUntilAsync(() => coordinator.IsTracked.Value);
@@ -3034,7 +3035,7 @@ public class VersionControlRestoreTests
                 && !coordinator.IsGitAvailable.Value);
 
             config.GitExecutablePath.Value = Path.Combine(Path.GetTempPath(), "beutl-runs-other-invalid-git");
-            await firstProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstProbeStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
@@ -3045,7 +3046,7 @@ public class VersionControlRestoreTests
             Task firstActivation = await Task.WhenAny(
                     latestActivationStarted.Task,
                     staleInitializationStarted.Task)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -3056,9 +3057,9 @@ public class VersionControlRestoreTests
 
             releaseLatestActivation.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
-            await latestInitializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await latestInitializationStarted.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -3116,7 +3117,7 @@ public class VersionControlRestoreTests
             int callsBeforeDisposal = Volatile.Read(ref factoryCalls);
 
             disposal = coordinator.DisposeAsync().AsTask();
-            await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retirementStarted.Task.WaitAsync(TestLimits.Hang);
             config.GitExecutablePath.Value = validGitPath;
 
             Assert.Multiple(() =>
@@ -3128,14 +3129,14 @@ public class VersionControlRestoreTests
             });
 
             releaseRetirement.TrySetResult();
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposal.WaitAsync(TestLimits.Hang);
         }
         finally
         {
             releaseRetirement.TrySetResult();
             if (disposal is not null)
             {
-                await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+                await disposal.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -3183,7 +3184,7 @@ public class VersionControlRestoreTests
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
-            await initializeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await initializeStarted.Task.WaitAsync(TestLimits.Hang);
 
             config.GitExecutablePath.Value = validGitPath;
 
@@ -3196,7 +3197,7 @@ public class VersionControlRestoreTests
 
             releaseInitialize.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, initialService)
@@ -3257,7 +3258,7 @@ public class VersionControlRestoreTests
                 && !coordinator.IsTracked.Value);
 
             config.GitExecutablePath.Value = validGitPath;
-            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await hygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task<bool> initialization = coordinator.InitializeCurrentProjectAsync(
                 TestShell.Project.CurrentProject.Value!);
@@ -3266,7 +3267,7 @@ public class VersionControlRestoreTests
 
             releaseHygiene.TrySetResult();
             Assert.That(
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5)),
+                await initialization.WaitAsync(TestLimits.Hang),
                 Is.True);
             var trackedBackend = (PullCycleTestBackend)coordinator.CurrentService!;
 
@@ -3335,7 +3336,7 @@ public class VersionControlRestoreTests
                 && !coordinator.IsTracked.Value);
 
             config.GitExecutablePath.Value = validGitPath;
-            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await hygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task<bool> branch = coordinator.SwitchBranchAsync("configuration-ready");
 
@@ -3346,8 +3347,8 @@ public class VersionControlRestoreTests
             });
 
             releaseHygiene.TrySetResult();
-            Assert.That(await branch.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
-            await branchStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(await branch.WaitAsync(TestLimits.Hang), Is.True);
+            await branchStarted.Task.WaitAsync(TestLimits.Hang);
             var trackedBackend = (PullCycleTestBackend)coordinator.CurrentService!;
 
             Assert.Multiple(() =>
@@ -3425,7 +3426,7 @@ public class VersionControlRestoreTests
             int hygieneCallsBeforeBranch = Volatile.Read(ref hygieneCalls);
 
             Task<bool> branch = coordinator.SwitchBranchAsync("config-change");
-            await branchStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await branchStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
 
             config.GitExecutablePath.Value = invalidGitPath;
@@ -3442,7 +3443,7 @@ public class VersionControlRestoreTests
             });
 
             releaseBranch.TrySetResult();
-            Assert.That(await branch.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await branch.WaitAsync(TestLimits.Hang), Is.True);
             await WaitUntilAsync(() =>
                 ReferenceEquals(coordinator.CurrentService, backend)
                 && !coordinator.IsGitAvailable.Value
@@ -3532,7 +3533,7 @@ public class VersionControlRestoreTests
             };
             TestShell.Project.Closing += blockingClosing;
             abortedClose = TestShell.Project.CloseProjectAsync(closeCancellation.Token);
-            await closingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await closingStarted.Task.WaitAsync(TestLimits.Hang);
 
             config.GitExecutablePath.Value = validGitPath;
 
@@ -3545,8 +3546,8 @@ public class VersionControlRestoreTests
 
             closeCancellation.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(async () =>
-                await abortedClose.WaitAsync(TimeSpan.FromSeconds(5)));
-            await trackedHygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await abortedClose.WaitAsync(TestLimits.Hang));
+            await trackedHygieneStarted.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() =>
                 coordinator.CurrentService is { Repository: not null }
                 && coordinator.IsTracked.Value);
@@ -3560,7 +3561,7 @@ public class VersionControlRestoreTests
             blockingClosing = null;
             int callsBeforeSuccessfulClose = createdBackends.Count;
             Task successfulClose = TestShell.Project.CloseProjectAsync();
-            await trackedRetirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await trackedRetirementStarted.Task.WaitAsync(TestLimits.Hang);
 
             config.GitExecutablePath.Value = invalidGitPath;
 
@@ -3575,7 +3576,7 @@ public class VersionControlRestoreTests
             });
 
             releaseTrackedRetirement.TrySetResult();
-            await successfulClose.WaitAsync(TimeSpan.FromSeconds(5));
+            await successfulClose.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -3597,7 +3598,7 @@ public class VersionControlRestoreTests
             {
                 try
                 {
-                    await abortedClose.WaitAsync(TimeSpan.FromSeconds(5));
+                    await abortedClose.WaitAsync(TestLimits.Hang);
                 }
                 catch (OperationCanceledException)
                 {
@@ -3626,11 +3627,11 @@ public class VersionControlRestoreTests
         try
         {
             Task<GitAvailability> explicitProbe = coordinator.GetAvailabilityAsync();
-            await probe.ProbeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await probe.ProbeStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(probe.StartCount, Is.EqualTo(1), "Availability callers share one discovery.");
 
             // Disposal ends the waits only; the probe runs on until it finishes or the discovery times out.
-            await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
             await Assert.CatchAsync<OperationCanceledException>(async () => await explicitProbe);
 
@@ -3723,10 +3724,10 @@ public class VersionControlRestoreTests
             };
 
             Task disposal = coordinator.DisposeAsync().AsTask();
-            await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retirementStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(disposal.IsCompleted, Is.False);
             releaseRetirement.TrySetResult();
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposal.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -3768,7 +3769,7 @@ public class VersionControlRestoreTests
                 });
 
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
-            await disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await disposed.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -3807,7 +3808,7 @@ public class VersionControlRestoreTests
                 });
 
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
-            await throwingPublication.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await throwingPublication.Task.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() => editorService.ProjectVersionControlService.Value is not null);
 
             coordinator.Dispose();
@@ -3866,7 +3867,7 @@ public class VersionControlRestoreTests
                 {
                     cancellation.Cancel();
                     await Assert.CatchAsync<OperationCanceledException>(
-                        async () => await creation.WaitAsync(TimeSpan.FromSeconds(5)));
+                        async () => await creation.WaitAsync(TestLimits.Hang));
                 }
             }
             if (cancelWhileWaiting)
@@ -3874,7 +3875,7 @@ public class VersionControlRestoreTests
                 // Cancelling before the write finishes must free both the operation and transition gates.
                 creation = TestShell.VersionControl.CreateBranchAsync("kept-open");
             }
-            Assert.That(await creation.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(await creation.WaitAsync(TestLimits.Hang), Is.True);
             HeadlessTestHelpers.Settle();
 
             WorkspaceStatus status = await TestShell.VersionControl.CurrentService!
@@ -4385,7 +4386,7 @@ public class VersionControlRestoreTests
             Assert.That(invalidCreation.IsCompleted, Is.False);
             Assert.That(notifications.All, Is.Empty);
         }
-        bool invalid = await invalidCreation.WaitAsync(TimeSpan.FromSeconds(10));
+        bool invalid = await invalidCreation.WaitAsync(TestLimits.Hang);
         bool existing = await TestShell.VersionControl.CreateBranchAsync("existing");
         bool shorthand = await TestShell.VersionControl.CreateBranchAsync("@{-1}");
         HeadlessTestHelpers.Settle();
@@ -4615,7 +4616,7 @@ public class VersionControlRestoreTests
             };
 
             Task<bool> branch = TestShell.VersionControl.SwitchBranchAsync("close-race");
-            await confirmationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await confirmationEntered.Task.WaitAsync(TestLimits.Hang);
             Task close = TestShell.Project.CloseProjectAsync();
 
             Assert.Multiple(() =>
@@ -4625,8 +4626,8 @@ public class VersionControlRestoreTests
             });
 
             releaseConfirmation.TrySetResult(true);
-            Assert.That(await branch.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
-            await close.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(await branch.WaitAsync(TestLimits.Hang), Is.True);
+            await close.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             await Assert.MultipleAsync(async () =>
@@ -4823,10 +4824,10 @@ public class VersionControlRestoreTests
             coordinator.ConfirmPullAsync = confirmation.AnswerAsync;
 
             Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
-            await confirmation.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            await confirmation.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            RemoteOpResult result = await pull.WaitAsync(TimeSpan.FromSeconds(5));
+            await confirmation.Started.Task.WaitAsync(TestLimits.Hang);
+            await TestShell.Project.CloseProjectAsync().WaitAsync(TestLimits.Hang);
+            await confirmation.Cancelled.Task.WaitAsync(TestLimits.Hang);
+            RemoteOpResult result = await pull.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -4871,9 +4872,9 @@ public class VersionControlRestoreTests
             };
 
             Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
-            await preflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await TestShell.Project.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            RemoteOpResult result = await pull.WaitAsync(TimeSpan.FromSeconds(5));
+            await preflightStarted.Task.WaitAsync(TestLimits.Hang);
+            await TestShell.Project.CloseProjectAsync().WaitAsync(TestLimits.Hang);
+            RemoteOpResult result = await pull.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -4908,13 +4909,13 @@ public class VersionControlRestoreTests
             coordinator.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
 
             Task<RemoteOpResult> pull = coordinator.PullAsync(null, CancellationToken.None);
-            await confirmation.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await confirmation.Started.Task.WaitAsync(TestLimits.Hang);
             bool branchCreated = await coordinator.CreateBranchAsync(
                     "cancel-pull-confirmation",
                     CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(5));
-            await confirmation.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            RemoteOpResult pullResult = await pull.WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
+            await confirmation.Cancelled.Task.WaitAsync(TestLimits.Hang);
+            RemoteOpResult pullResult = await pull.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -5243,7 +5244,7 @@ public class VersionControlRestoreTests
         {
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5363,7 +5364,7 @@ public class VersionControlRestoreTests
         {
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5439,7 +5440,7 @@ public class VersionControlRestoreTests
         {
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5512,7 +5513,7 @@ public class VersionControlRestoreTests
             projectService.Opened -= failOpening;
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5588,12 +5589,12 @@ public class VersionControlRestoreTests
                         throw;
                     }
                 });
-            await identityRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identityRequested.Task.WaitAsync(TestLimits.Hang);
 
             // Closing the window asks for the close while the creation still waits on the user.
             close = projectService.CloseProjectAsync();
-            Project? created = await creation.WaitAsync(TimeSpan.FromSeconds(5));
-            await close.WaitAsync(TimeSpan.FromSeconds(5));
+            Project? created = await creation.WaitAsync(TestLimits.Hang);
+            await close.WaitAsync(TestLimits.Hang);
             await WaitUntilAsync(() => backends.FirstOrDefault()?.DisposeCalls == 1);
 
             Assert.Multiple(() =>
@@ -5614,17 +5615,17 @@ public class VersionControlRestoreTests
         {
             if (creation is not null)
             {
-                await creation.WaitAsync(TimeSpan.FromSeconds(5));
+                await creation.WaitAsync(TestLimits.Hang);
             }
 
             if (close is not null)
             {
-                await close.WaitAsync(TimeSpan.FromSeconds(5));
+                await close.WaitAsync(TestLimits.Hang);
             }
 
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5677,11 +5678,11 @@ public class VersionControlRestoreTests
                         await activeSetup.InitializeAsync(created, cancellationToken));
                     await releaseOpening.Task;
                 });
-            Assert.That(await initialized.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await initialized.Task.WaitAsync(TestLimits.Hang), Is.True);
 
             // The app shuts down before the project opens: the repository the creation prepared is
             // released with the coordinator rather than left with a live watcher.
-            await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -5695,7 +5696,7 @@ public class VersionControlRestoreTests
             releaseOpening.TrySetResult();
             if (creation is not null)
             {
-                await creation.WaitAsync(TimeSpan.FromSeconds(5));
+                await creation.WaitAsync(TestLimits.Hang);
             }
 
             if (setup is not null)
@@ -5705,7 +5706,7 @@ public class VersionControlRestoreTests
 
             if (coordinator is not null)
             {
-                await coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -5753,7 +5754,7 @@ public class VersionControlRestoreTests
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
                 ProjectService.ProjectCloseIntent.SaveChanges);
-            await retirementStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retirementStarted.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -5768,7 +5769,7 @@ public class VersionControlRestoreTests
             });
 
             releaseRetirement.TrySetResult();
-            Assert.That(await close.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await close.WaitAsync(TestLimits.Hang), Is.True);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -5784,7 +5785,7 @@ public class VersionControlRestoreTests
             releaseRetirement.TrySetResult();
             if (close is not null)
             {
-                await close.WaitAsync(TimeSpan.FromSeconds(5));
+                await close.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -5830,7 +5831,7 @@ public class VersionControlRestoreTests
                 return identity.Task;
             };
             initialization = coordinator.InitializeCurrentProjectAsync(session.Project);
-            await identityRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await identityRequested.Task.WaitAsync(TestLimits.Hang);
 
             close = TestShell.Project.TryCloseProjectAsync(
                 session.Project,
@@ -5840,8 +5841,8 @@ public class VersionControlRestoreTests
             Assert.That(close.IsCompleted, Is.False);
 
             identity.TrySetResult(null);
-            Assert.That(await initialization.WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
-            Assert.That(await close.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await initialization.WaitAsync(TestLimits.Hang), Is.False);
+            Assert.That(await close.WaitAsync(TestLimits.Hang), Is.True);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -5857,12 +5858,12 @@ public class VersionControlRestoreTests
             identity.TrySetResult(null);
             if (initialization is not null)
             {
-                await initialization.WaitAsync(TimeSpan.FromSeconds(5));
+                await initialization.WaitAsync(TestLimits.Hang);
             }
 
             if (close is not null)
             {
-                await close.WaitAsync(TimeSpan.FromSeconds(5));
+                await close.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -6140,7 +6141,7 @@ public class VersionControlRestoreTests
         try
         {
             result = await coordinator.PullAsync(null, CancellationToken.None)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
         }
         catch (InvalidOperationException ex)
         {
@@ -6702,7 +6703,7 @@ public class VersionControlRestoreTests
             return releaseConfirmation.Task;
         };
         Task<bool> pendingRestore = TestShell.VersionControl.RestoreAsync(target.Sha);
-        await confirmationStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await confirmationStarted.Task.WaitAsync(TestLimits.Hang);
         releaseConfirmation.SetResult(false);
         Assert.That(await pendingRestore, Is.False);
 
@@ -6837,7 +6838,7 @@ public class VersionControlRestoreTests
         Task<RemoteOpResult> pull = coordinator.PullAsync(null, cancellation.Token);
         try
         {
-            await pullStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await pullStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
             Assert.That(session.EditorService.LifecycleActivity.Value, Is.EqualTo(ProjectLifecycleActivity.ApplyingPull));
 
@@ -6850,7 +6851,7 @@ public class VersionControlRestoreTests
             releasePull.TrySetResult();
         }
 
-        RemoteOpResult result = await pull.WaitAsync(TimeSpan.FromSeconds(5));
+        RemoteOpResult result = await pull.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -6976,7 +6977,7 @@ public class VersionControlRestoreTests
             VersionControlCoordinator coordinator = session.Start(
                 new VersionControlConfig { AutoCommitOnSave = { Value = true }, AutoCommitOnClose = { Value = false } },
                 candidate => candidate is null ? discovery : tracked);
-            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await hygieneStarted.Task.WaitAsync(TestLimits.Hang);
 
             firstWrite = await session.EditorService.BeginProjectFileWriteAsync(CancellationToken.None);
             await File.WriteAllTextAsync(statePath, "one");
@@ -6994,10 +6995,10 @@ public class VersionControlRestoreTests
             });
 
             releaseHygiene.TrySetResult();
-            await firstSnapshot.WaitAsync(TimeSpan.FromSeconds(5));
-            secondWrite = await secondWriteTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstSnapshot.WaitAsync(TestLimits.Hang);
+            secondWrite = await secondWriteTask.WaitAsync(TestLimits.Hang);
             await File.WriteAllTextAsync(statePath, "two");
-            await coordinator.NotifySavedAsync(secondWrite).WaitAsync(TimeSpan.FromSeconds(5));
+            await coordinator.NotifySavedAsync(secondWrite).WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -7221,7 +7222,7 @@ public class VersionControlRestoreTests
 
             if (response == "close")
             {
-                await session.ProjectService.CloseProjectAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                await session.ProjectService.CloseProjectAsync().WaitAsync(TestLimits.Hang);
                 Assert.That(session.ProjectService.CurrentProject.Value, Is.Null);
             }
             else
@@ -7461,7 +7462,7 @@ public class VersionControlRestoreTests
         {
             if (_coordinator is not null)
             {
-                await _coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                await _coordinator.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
             }
 
             await TestReset.ResetShellAsync();
@@ -7659,7 +7660,7 @@ public class VersionControlRestoreTests
                 Cancelled.TrySetResult();
             }
 
-            return await _release.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            return await _release.Task.WaitAsync(TestLimits.Hang);
         }
     }
 

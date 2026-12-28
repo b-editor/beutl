@@ -344,7 +344,7 @@ public class DispatcherTests
             // Join the thread rather than poll HasShutdownFinished: the thread exits only when the
             // dispatcher loop ends, the exact condition under test. A timeout here means deadlock.
             Assert.That(
-                dispatcher.Thread.Join(TimeSpan.FromSeconds(5)),
+                dispatcher.Thread.Join(TestLimits.Hang),
                 Is.True,
                 $"Iteration {i}: dispatcher deadlocked in WaitForPendingOperations after Shutdown");
         }
@@ -362,7 +362,7 @@ public class DispatcherTests
 
         dispatcher.Schedule(TimeSpan.FromMilliseconds(15), () => tcs.SetResult());
 
-        Assert.That(tcs.Task.Wait(TimeSpan.FromSeconds(5)), Is.True,
+        Assert.That(tcs.Task.Wait(TestLimits.Hang), Is.True,
             "Scheduled operation did not run; the dispatcher likely crashed on CancelAfter with a negative delay.");
 
         dispatcher.Shutdown();

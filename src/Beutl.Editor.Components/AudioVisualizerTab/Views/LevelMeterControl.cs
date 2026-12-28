@@ -166,9 +166,12 @@ public sealed class LevelMeterControl : AudioVisualizerControlBase
         DrawSurroundLoudnessAndTruePeakText(context, BarPadding, topInset + barHeight + 4);
     }
 
+    /// <summary>The clock that the holds and the ballistics follow.</summary>
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
     private (DateTime Now, double Elapsed) AdvanceClock()
     {
-        DateTime now = DateTime.UtcNow;
+        DateTime now = TimeProvider.GetUtcNow().UtcDateTime;
         double elapsed = Math.Clamp((now - _lastRenderTime).TotalSeconds, 0, 0.5);
         _lastRenderTime = now;
         return (now, elapsed);

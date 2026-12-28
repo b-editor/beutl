@@ -99,7 +99,7 @@ public class HtmlRecoveryTests
         var watch = Stopwatch.StartNew();
         HtmlRenderException? error = await Assert.ThrowsAsync<HtmlRenderException>(() => stuck.RenderAsync(1));
 
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(15)));
+        Assert.That(watch.Elapsed, Is.LessThan(TestLimits.Hang));
         Assert.That(error!.Message, Does.Contain("Timed out"));
         // A page that timed out is not used again: it says so at once.
         HtmlRenderException? again = await Assert.ThrowsAsync<HtmlRenderException>(() => stuck.RenderAsync(0));
@@ -155,7 +155,7 @@ public class HtmlRecoveryTests
     {
         try
         {
-            await task.WaitAsync(TimeSpan.FromSeconds(15));
+            await task.WaitAsync(TestLimits.Hang);
             return null;
         }
         catch (TimeoutException ex)
@@ -274,7 +274,7 @@ public class HtmlRecoveryTests
         var deadline = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.That(deadline.Elapsed, Is.LessThan(TimeSpan.FromSeconds(15)), "timed out waiting");
+            Assert.That(deadline.Elapsed, Is.LessThan(TestLimits.Hang), "timed out waiting");
             await Task.Delay(25);
         }
     }

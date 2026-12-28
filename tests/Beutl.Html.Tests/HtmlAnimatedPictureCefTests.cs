@@ -13,8 +13,8 @@ namespace Beutl.Html.Tests;
 public class HtmlAnimatedPictureCefTests
 {
     // A frame of these pages takes milliseconds (more on a machine that is busy); one that stalls waits for the frame timeout.
-    private static readonly TimeSpan s_frameTimeout = TimeSpan.FromSeconds(6);
-    private static readonly TimeSpan s_slowest = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan s_frameTimeout = TestLimits.Hang * 2;
+    private static readonly TimeSpan s_slowest = TestLimits.Hang;
 
     private HtmlWorkerProcess? _process;
 

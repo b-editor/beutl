@@ -52,7 +52,7 @@ public class PackagePublicationFailureTests
                 Directory.CreateDirectory(registrationFile);
             }
             Exception? failure = null;
-            try { await operation.ActivateInstalledPackageAsync(newId, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10)); }
+            try { await operation.ActivateInstalledPackageAsync(newId, CancellationToken.None).WaitAsync(TestLimits.Hang); }
             catch (Exception ex) { failure = ex; }
             Assert.That(failure, Is.Not.Null.And.Not.TypeOf<TimeoutException>());
             Assert.Multiple(() =>
@@ -102,11 +102,11 @@ public class PackagePublicationFailureTests
         {
             if (value is null) return;
             nested = Task.Run(() => installer.UninstallDataPackage(name + ".absent"));
-            completedInCallback = nested.Wait(TimeSpan.FromSeconds(3));
+            completedInCallback = nested.Wait(TestLimits.Hang);
         });
         try
         {
-            await operation.ActivateInstalledPackageAsync(identity, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+            await operation.ActivateInstalledPackageAsync(identity, CancellationToken.None).WaitAsync(TestLimits.Hang);
             Assert.That(completedInCallback, Is.True, "Repository observers must run after releasing the payload gate.");
             Assert.That(repository.ExistsPackage(identity), Is.True);
         }

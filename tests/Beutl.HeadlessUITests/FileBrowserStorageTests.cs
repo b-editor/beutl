@@ -378,7 +378,7 @@ public sealed class FileBrowserStorageTests
             handler.Requests[2].Complete(failure ? "{\"error_code\":\"storageInvalidMove\"}" : "{\"affected\":1}", failure ? HttpStatusCode.Conflict : HttpStatusCode.OK);
             await WaitFor(() => handler.Requests.Count == 4);
             handler.Requests[3].Complete(Response(folder: sourceFolder, empty: !failure, fileSize: 8));
-            await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await consumption.Completion.WaitAsync(TestLimits.Hang);
             await WaitFor(() => !Directory.Exists(staging));
             Assert.That(handler.Requests, Has.Count.EqualTo(4));
             Assert.That(browser.ActionError.Value != null, Is.EqualTo(failure));
@@ -389,7 +389,7 @@ public sealed class FileBrowserStorageTests
             window.Close();
             vm.Dispose();
             foreach (var request in handler.Requests.Where(x => !x.Completion.Task.IsCompleted)) request.Complete(Response(empty: true));
-            if (consumption is { IsClaimed: true }) await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            if (consumption is { IsClaimed: true }) await consumption.Completion.WaitAsync(TestLimits.Hang);
             if (staging != null && Directory.Exists(staging)) Directory.Delete(staging, true);
         }
     }

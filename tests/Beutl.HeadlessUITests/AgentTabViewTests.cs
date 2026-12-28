@@ -505,7 +505,7 @@ public sealed class AgentTabViewTests
             Assert.That(textbox.PasswordChar, Is.EqualTo('•'));
             window.KeyTextInput("review-code");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            await send.WaitAsync(TimeSpan.FromSeconds(10));
+            await send.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(answers!["tone"], Is.EqualTo(new[] { "Neutral" }));
@@ -551,7 +551,7 @@ public sealed class AgentTabViewTests
             Click(window, card.FindControl<Button>("QuestionAdvance")!);
             HeadlessTestHelpers.Render(4);
             Click(window, card.FindControl<Button>("QuestionSkip")!);
-            await send.WaitAsync(TimeSpan.FromSeconds(10));
+            await send.WaitAsync(TestLimits.Hang);
             Assert.That(answers, Is.Not.Null);
             Assert.That(answers!.ContainsKey("tone"), Is.True);
             Assert.That(answers["tone"], Is.EqualTo(new[] { "Warm" }));
@@ -583,7 +583,7 @@ public sealed class AgentTabViewTests
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.HasActiveQuestion);
             FrameClock.SkipMotion(window);
             Click(window, VisibleAction(view, AgentStrings.Stop)!);
-            await send.WaitAsync(TimeSpan.FromSeconds(10));
+            await send.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible);
             Assert.That(viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
         }

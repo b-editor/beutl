@@ -1075,18 +1075,7 @@ public sealed class Scene3DTabTests
         return new WeakReference(editor.FindToolTab<Scene3DTabViewModel>()!);
     }
 
-    private static async Task<bool> IsCollectedAsync(WeakReference reference)
-    {
-        for (int i = 0; reference.IsAlive && i < 10; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(50);
-            HeadlessTestHelpers.Settle();
-        }
-
-        return !reference.IsAlive;
-    }
+    private static Task<bool> IsCollectedAsync(WeakReference reference) => ClosedToolTabReleaseTests.IsCollectedAsync(reference);
 
     private static T RowControl<T>(Control view, Scene3DItemViewModel row, string name) where T : Control
         => view.GetVisualDescendants().OfType<T>().SingleOrDefault(item => item.Name == name && item.DataContext == row)

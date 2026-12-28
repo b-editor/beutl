@@ -135,7 +135,7 @@ public sealed class HostedGitDialogsTests
             vm.Picker.Search.Value = "";
             await vm.Picker.RefreshAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => vm.Picker.SelectedRepository.Value?.Id == id,
-                TimeSpan.FromSeconds(10), "The repository link was not preselected after sign-in.");
+                TestLimits.Hang, "The repository link was not preselected after sign-in.");
             await vm.CheckGitAsync();
             HeadlessTestHelpers.Render(4);
 
@@ -308,12 +308,12 @@ public sealed class HostedGitDialogsTests
             if (fails)
             {
                 request.SetException(new IOException("The deletion request failed."));
-                await Assert.ThrowsAsync<IOException>(() => shown.WaitAsync(TimeSpan.FromSeconds(5)));
+                await Assert.ThrowsAsync<IOException>(() => shown.WaitAsync(TestLimits.Hang));
             }
             else
             {
                 request.SetResult();
-                await shown.WaitAsync(TimeSpan.FromSeconds(5));
+                await shown.WaitAsync(TestLimits.Hang);
             }
 
             Assert.That(dialog.IsAttachedToVisualTree(), Is.False);

@@ -66,7 +66,7 @@ public sealed class EncoderOptionsEditorTests
 
             reply.SetResult(new OptionsQueryResult<EncoderOptionInfo>(schema, false));
             await query;
-            await applied.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await applied.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(2);
 
             Assert.That(settings.Options.Value.Single().Name.Value, Is.EqualTo(editName ? text : "crf"));

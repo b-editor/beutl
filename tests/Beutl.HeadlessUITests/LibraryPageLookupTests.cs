@@ -49,7 +49,7 @@ public sealed class LibraryPageLookupTests
             using var library = new LibraryPageViewModel(null, app, main.EditorService, main.ProjectService);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !library.IsBusy.Value && library.Packages.OfType<IUserPackageViewModel>().Count() == 2,
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -88,7 +88,7 @@ public sealed class LibraryPageLookupTests
             using var library = new LibraryPageViewModel(null, app, main.EditorService, main.ProjectService);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !library.IsBusy.Value && library.Packages.OfType<LocalUserPackageViewModel>().Any(row => row.Name == identity.Id),
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             LocalUserPackageViewModel[] rows =
             [
                 .. library.LocalPackages.Concat(library.Packages.OfType<LocalUserPackageViewModel>()).Where(row => row.Name == identity.Id)

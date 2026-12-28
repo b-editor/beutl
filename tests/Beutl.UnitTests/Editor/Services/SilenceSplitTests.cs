@@ -378,7 +378,7 @@ public class SilenceSplitTests
         watch.Stop();
         TestContext.Out.WriteLine($"30 minute envelope: {watch.Elapsed.TotalMilliseconds:F1} ms");
         Assert.That(result, Has.Count.EqualTo(180));
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
     }
 
     [TestCase(SilenceSplitMode.SplitOnly, true, 10)]

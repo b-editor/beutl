@@ -51,6 +51,6 @@ public sealed class SettingsSyncTemplatesWatchTests
         document.StartWatching();
         File.WriteAllText(Path.Combine(_nodes, "Glow.json"), "{ \"Nodes\": [] }");
 
-        Assert.That(noticed.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(noticed.Wait(TestLimits.Hang), Is.True);
     }
 }

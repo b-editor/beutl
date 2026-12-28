@@ -301,7 +301,7 @@ public class PreviewRenderTests
             });
             try
             {
-                await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await entered.Task.WaitAsync(TestLimits.Hang);
                 config.ToneMappingMode.Value = UIToneMappingOperator.Reinhard;
                 Assert.That(player.QueuedFrames, Is.EqualTo(ReadAheadFrames));
             }

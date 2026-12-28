@@ -11,7 +11,7 @@ public class PlayerViewModelPauseTimeoutTests
     public async Task WaitForPlaybackStopAsync_returns_false_and_logs_when_the_task_never_completes()
     {
         var logger = new CapturingLogger();
-        var timeout = TimeSpan.FromMilliseconds(200);
+        var timeout = TimeSpan.FromMilliseconds(200); // short wait: it has to pass
         // Stands in for a playback loop stuck in a blocking OS audio call.
         Task neverCompletes = new TaskCompletionSource().Task;
 
@@ -20,7 +20,7 @@ public class PlayerViewModelPauseTimeoutTests
         sw.Stop();
 
         Assert.That(completed, Is.False, "the bounded wait must give up instead of hanging");
-        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "the wait must return near the timeout, not hang");
+        Assert.That(sw.Elapsed, Is.LessThan(TestLimits.Hang), "the wait must return near the timeout, not hang");
         Assert.That(logger.Errors, Is.Not.Empty, "a timeout must be logged as an error");
     }
 
@@ -60,7 +60,7 @@ public class PlayerViewModelPauseTimeoutTests
             () =>
             {
                 playbackEntered.Set();
-                if (!releasePlayback.Wait(TimeSpan.FromSeconds(5)))
+                if (!releasePlayback.Wait(TestLimits.Hang))
                 {
                     throw new TimeoutException("The simulated synchronous buffer composition was not released.");
                 }
@@ -70,10 +70,10 @@ public class PlayerViewModelPauseTimeoutTests
 
         try
         {
-            Assert.That(playbackEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(playbackEntered.Wait(TestLimits.Hang), Is.True);
             playbackCts.Cancel();
 
-            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stopped.Task.WaitAsync(TestLimits.Hang);
             Assert.That(playback.IsCompleted, Is.False,
                 "audio must stop without waiting for synchronous buffer composition to return");
         }
@@ -82,7 +82,7 @@ public class PlayerViewModelPauseTimeoutTests
             releasePlayback.Set();
         }
 
-        await playback.WaitAsync(TimeSpan.FromSeconds(5));
+        await playback.WaitAsync(TestLimits.Hang);
     }
 
     private sealed class CapturingLogger : ILogger

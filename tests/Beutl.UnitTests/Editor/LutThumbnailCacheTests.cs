@@ -17,7 +17,7 @@ public sealed class LutThumbnailCacheTests
             if (path == firstPath)
             {
                 firstStarted.Set();
-                releaseFirst.Wait(TimeSpan.FromSeconds(10));
+                releaseFirst.Wait(TestLimits.Hang);
             }
 
             return Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(null);
@@ -26,7 +26,7 @@ public sealed class LutThumbnailCacheTests
         try
         {
             Task<Avalonia.Media.Imaging.Bitmap?> first = cache.GetAsync(firstPath, CancellationToken.None);
-            Assert.That(firstStarted.Wait(TimeSpan.FromSeconds(5)), Is.True, "The first load did not start.");
+            Assert.That(firstStarted.Wait(TestLimits.Hang), Is.True, "The first load did not start.");
 
             using var cancellation = new CancellationTokenSource();
             Task<Avalonia.Media.Imaging.Bitmap?> cancelled = cache.GetAsync(secondPath, cancellation.Token);

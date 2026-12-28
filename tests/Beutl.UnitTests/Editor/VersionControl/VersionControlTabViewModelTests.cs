@@ -40,7 +40,7 @@ public class VersionControlTabViewModelTests
             source.Value = service.Object;
             await viewModel.Initialization;
             await viewModel.SelectCommitAsync(viewModel.Commits[0]);
-            await viewModel.CommitChangesComputation.WaitAsync(TimeSpan.FromSeconds(2));
+            await viewModel.CommitChangesComputation.WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -856,14 +856,14 @@ public class VersionControlTabViewModelTests
         RaiseStatus();
         Task staleHistoryRefresh = viewModel.Initialization;
         Assert.That(remoteToken.IsCancellationRequested, Is.True);
-        await staleRemoteRefresh.WaitAsync(TimeSpan.FromSeconds(2));
+        await staleRemoteRefresh.WaitAsync(TestLimits.Hang);
 
         service.Setup(x => x.GetHistoryAsync(0, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
         RaiseStatus();
         Assert.That(historyToken.IsCancellationRequested, Is.True);
-        await staleHistoryRefresh.WaitAsync(TimeSpan.FromSeconds(2));
-        await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(2));
+        await staleHistoryRefresh.WaitAsync(TestLimits.Hang);
+        await viewModel.Initialization.WaitAsync(TestLimits.Hang);
 
         void RaiseStatus() => service.Raise(
             x => x.StatusChanged += null,
@@ -924,7 +924,7 @@ public class VersionControlTabViewModelTests
             service.Object,
             new WorkspaceStatus("old-branch", 1, 0, [], false));
         Task staleRefresh = viewModel.Initialization;
-        await staleRemoteStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await staleRemoteStarted.Task.WaitAsync(TestLimits.Hang);
 
         commits = [latestTip, .. commits];
         service.Raise(
@@ -1605,7 +1605,7 @@ public class VersionControlTabViewModelTests
 
         Task<bool> restore = viewModel.RestoreAsync(commit);
         CancellationToken coordinatorToken = await coordinatorStarted.Task
-            .WaitAsync(TimeSpan.FromSeconds(2));
+            .WaitAsync(TestLimits.Hang);
         if (disposeViewModel)
         {
             viewModel.Dispose();
@@ -1617,7 +1617,7 @@ public class VersionControlTabViewModelTests
         }
 
         coordinatorRelease.TrySetResult();
-        bool restored = await restore.WaitAsync(TimeSpan.FromSeconds(2));
+        bool restored = await restore.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1711,7 +1711,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task<bool> restore = viewModel.RestoreToNewBranchAsync(commit);
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await promptStarted.Task.WaitAsync(TestLimits.Hang);
         if (disposeViewModel)
         {
             viewModel.Dispose();
@@ -1724,7 +1724,7 @@ public class VersionControlTabViewModelTests
 
         promptCompletion.TrySetResult("restored-version");
 
-        Assert.That(await restore.WaitAsync(TimeSpan.FromSeconds(2)), Is.False);
+        Assert.That(await restore.WaitAsync(TestLimits.Hang), Is.False);
         coordinator.Verify(
             x => x.RestoreToNewBranchAsync(
                 It.IsAny<string>(),
@@ -1768,11 +1768,11 @@ public class VersionControlTabViewModelTests
 
         Task<bool> restore = viewModel.RestoreToNewBranchAsync(commit);
         CancellationToken coordinatorToken = await coordinatorStarted.Task
-            .WaitAsync(TimeSpan.FromSeconds(2));
+            .WaitAsync(TestLimits.Hang);
         serviceSource.Value = replacementService.Object;
         await viewModel.Initialization;
         coordinatorRelease.TrySetResult();
-        bool restored = await restore.WaitAsync(TimeSpan.FromSeconds(2));
+        bool restored = await restore.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1895,7 +1895,7 @@ public class VersionControlTabViewModelTests
         viewModel.CommitMessage.Value = " submitted message ";
 
         Task submission = viewModel.CommitManualAsync();
-        await submissionStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await submissionStarted.Task.WaitAsync(TestLimits.Hang);
         viewModel.CommitMessage.Value = "next draft";
         submissionCompletion.SetResult(
             new CommitResult.Committed(CreateCommit(1, SnapshotKind.Manual).Sha));
@@ -2144,7 +2144,7 @@ public class VersionControlTabViewModelTests
         Task push = viewModel.PushAsync();
         viewModel.Dispose();
         pushResult.SetResult(new RemoteOpResult.Offline(string.Empty));
-        await push.WaitAsync(TimeSpan.FromSeconds(2));
+        await push.WaitAsync(TestLimits.Hang);
 
         Assert.That(notificationCalls, Is.Zero);
     }
@@ -2212,7 +2212,7 @@ public class VersionControlTabViewModelTests
 
         await viewModel.PushAsync();
         Task secondPush = viewModel.PushAsync();
-        await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await secondStarted.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(queuedUiActions, Has.Count.EqualTo(2));
         queuedUiActions[1]();
@@ -2236,7 +2236,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PullCommand.Execute(null);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.PullCommand);
 
         Assert.Multiple(() =>
@@ -2260,7 +2260,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PullCommand.Execute(null);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.PullCommand);
 
         Assert.Multiple(() =>
@@ -2321,7 +2321,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PushCommand.Execute(null);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.PushCommand);
 
         Assert.Multiple(() =>
@@ -2352,10 +2352,10 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PushCommand.Execute(null);
-        await refreshStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await refreshStarted.Task.WaitAsync(TestLimits.Hang);
         viewModel.CancelRemoteOperationCommand.Execute();
         releaseRefresh.TrySetResult([]);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.PushCommand);
 
         Assert.That(viewModel.StatusMessage.Value,
@@ -2391,12 +2391,12 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PushCommand.Execute(null);
-        await refreshStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await refreshStarted.Task.WaitAsync(TestLimits.Hang);
         viewModel.CancelRemoteOperationCommand.Execute();
         source.Value = replacement.Object;
         await viewModel.Initialization;
         releaseRefresh.TrySetResult([]);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
 
         Assert.That(
             viewModel.StatusMessage.Value,
@@ -2427,11 +2427,11 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PushCommand.Execute(null);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await started.Task.WaitAsync(TestLimits.Hang);
         source.Value = replacement.Object;
         await viewModel.Initialization;
         release.TrySetResult();
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
 
         Assert.That(viewModel.StatusMessage.Value, Is.Not.EqualTo(Strings.VersionControl_RemoteOperationSucceeded));
     }
@@ -2452,7 +2452,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.PublishBranchCommand.Execute(null);
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.PushCommand);
 
         Assert.Multiple(() =>
@@ -2684,7 +2684,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task first = viewModel.SetRemoteAsync();
-        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TestLimits.Hang);
         Task duplicate = viewModel.SetRemoteAsync();
         Task blockedPush = viewModel.PushAsync();
 
@@ -2696,8 +2696,8 @@ public class VersionControlTabViewModelTests
         });
 
         releaseDialog.TrySetResult();
-        await first.WaitAsync(TimeSpan.FromSeconds(2));
-        await duplicate.WaitAsync(TimeSpan.FromSeconds(2));
+        await first.WaitAsync(TestLimits.Hang);
+        await duplicate.WaitAsync(TestLimits.Hang);
 
         Assert.That(setRemoteCalls, Is.EqualTo(1));
     }
@@ -2731,7 +2731,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task publish = viewModel.PublishBranchAsync();
-        await refreshStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await refreshStarted.Task.WaitAsync(TestLimits.Hang);
         Task duplicateConfigure = viewModel.SetRemoteAsync();
         Task duplicatePush = viewModel.PushAsync();
         Assert.Multiple(() =>
@@ -2741,7 +2741,7 @@ public class VersionControlTabViewModelTests
         });
 
         releaseRefresh.TrySetResult([]);
-        await publish.WaitAsync(TimeSpan.FromSeconds(2));
+        await publish.WaitAsync(TestLimits.Hang);
         await duplicateConfigure;
         await duplicatePush;
         coordinator.Verify(
@@ -2871,7 +2871,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TestLimits.Hang);
         if (disposeViewModel)
         {
             viewModel.Dispose();
@@ -2883,7 +2883,7 @@ public class VersionControlTabViewModelTests
         }
 
         releaseDialog.TrySetResult();
-        await configure.WaitAsync(TimeSpan.FromSeconds(2));
+        await configure.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -2924,12 +2924,12 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TestLimits.Hang);
         viewModel.Dispose();
 
-        await dialogCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await configure.WaitAsync(TimeSpan.FromSeconds(2));
-        await viewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogCanceled.Task.WaitAsync(TestLimits.Hang);
+        await configure.WaitAsync(TestLimits.Hang);
+        await viewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
         coordinator.Verify(
             x => x.SetRemoteAsync(
                 It.IsAny<GitRemoteUrl>(),
@@ -2982,11 +2982,11 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TestLimits.Hang);
         source.Value = replacement.Object;
         await viewModel.Initialization;
-        await dialogCanceled.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await configure.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogCanceled.Task.WaitAsync(TestLimits.Hang);
+        await configure.WaitAsync(TestLimits.Hang);
 
         await viewModel.SetRemoteAsync();
 
@@ -3031,10 +3031,10 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await dialogStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await dialogStarted.Task.WaitAsync(TestLimits.Hang);
         source.Value = replacement.Object;
         await viewModel.Initialization;
-        await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await cancellationObserved.Task.WaitAsync(TestLimits.Hang);
 
         Task blockedReplacement = viewModel.SetRemoteAsync();
         Assert.That(blockedReplacement.IsCompleted, Is.True);
@@ -3046,7 +3046,7 @@ public class VersionControlTabViewModelTests
             Times.Never);
 
         releaseDialog.TrySetResult(false);
-        await configure.WaitAsync(TimeSpan.FromSeconds(2));
+        await configure.WaitAsync(TestLimits.Hang);
         await viewModel.SetRemoteAsync();
         coordinator.Verify(
             x => x.SetRemoteAsync(
@@ -3084,11 +3084,11 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task configure = viewModel.SetRemoteAsync();
-        await setRemoteStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await setRemoteStarted.Task.WaitAsync(TestLimits.Hang);
         source.Value = replacement.Object;
         await viewModel.Initialization;
         setRemoteCompletion.TrySetException(new ArgumentException("stale validation"));
-        await configure.WaitAsync(TimeSpan.FromSeconds(2));
+        await configure.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -3220,7 +3220,7 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         Task pull = viewModel.PullAsync();
-        await pullStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await pullStarted.Task.WaitAsync(TestLimits.Hang);
         viewModel.CancelRemoteOperationCommand.Execute();
         await pull;
 
@@ -3259,8 +3259,8 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
-        await invoked.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await viewModel.ConfigureRemoteCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await invoked.Task.WaitAsync(TestLimits.Hang);
+        await viewModel.ConfigureRemoteCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.SetRemoteCommand);
 
         Assert.Multiple(() =>
@@ -3298,8 +3298,8 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
-        await setRemoteInvoked.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        await viewModel.ConfigureRemoteCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await setRemoteInvoked.Task.WaitAsync(TestLimits.Hang);
+        await viewModel.ConfigureRemoteCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.SetRemoteCommand);
 
         Assert.Multiple(() =>
@@ -3346,11 +3346,11 @@ public class VersionControlTabViewModelTests
         await viewModel.Initialization;
 
         viewModel.SetRemoteCommand.Execute();
-        await refreshStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await refreshStarted.Task.WaitAsync(TestLimits.Hang);
         serviceSource.Value = replacement.Object;
         await viewModel.Initialization;
         refreshCompletion.TrySetCanceled();
-        await viewModel.ConfigureRemoteCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+        await viewModel.ConfigureRemoteCompletion.WaitAsync(TestLimits.Hang);
         await WaitForCommandReadyAsync(viewModel.SetRemoteCommand);
 
         Assert.Multiple(() =>
@@ -3468,11 +3468,11 @@ public class VersionControlTabViewModelTests
 
         try
         {
-            await vm.Initialization.WaitAsync(TimeSpan.FromSeconds(5));
+            await vm.Initialization.WaitAsync(TestLimits.Hang);
             Assert.That(vm.RemoteUrl.Value, Is.EqualTo(repository.Url));
             Assert.That(vm.HostedRepositoryId.Value, Is.Null);
             reply.SetResult(HostedGitRepositoryServiceTests.Json(repository));
-            Assert.That(await recognized.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(repository.Id));
+            Assert.That(await recognized.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(repository.Id));
         }
         finally
         {
@@ -3563,16 +3563,8 @@ public class VersionControlTabViewModelTests
 
     private static async Task WaitForCommandReadyAsync(AsyncReactiveCommand command)
     {
-        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(2);
-        while (!command.CanExecute())
-        {
-            if (DateTime.UtcNow >= deadline)
-            {
-                Assert.Fail("The command did not become executable after the operation completed.");
-            }
-
-            await Task.Delay(10);
-        }
+        Assert.That(await TestLimits.UntilAsync(() => command.CanExecute()), Is.True,
+            "The command did not become executable after the operation completed.");
     }
 
     // Stands in for the connect dialog: applies url, as its custom URL tab does, and reports the connection.

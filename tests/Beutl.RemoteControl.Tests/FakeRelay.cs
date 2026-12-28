@@ -137,7 +137,7 @@ internal sealed class FakeRelay : IAsyncDisposable
         await DropAllAsync();
         Task[] loops;
         lock (_gate) loops = [.. _loops];
-        await Task.WhenAll(loops).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(loops).WaitAsync(TestLimits.Hang);
     }
 
     private sealed record Device(WebSocket Socket, string Role, string Key, string Fingerprint, string Name, string Platform)

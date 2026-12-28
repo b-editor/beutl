@@ -576,6 +576,7 @@ public sealed partial class ElementPanelTests
 
         var editor = (BrushEditorViewModel)panel.Editor(shape.Fill);
         editor.SetTarget(red);
+        RenderThreadDrain.DrainEvaluations();
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {

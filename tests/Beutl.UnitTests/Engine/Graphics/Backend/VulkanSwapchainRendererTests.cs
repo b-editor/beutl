@@ -162,7 +162,7 @@ public class VulkanSwapchainRendererTests
                         new Bitmap(16, 9, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb),
                         presented.Set),
                     new RenderParams(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true));
-                Assert.That(presented.Wait(TimeSpan.FromSeconds(10)), Is.True, "The frame was not presented.");
+                Assert.That(presented.Wait(TestLimits.Hang), Is.True, "The frame was not presented.");
 
                 renderer.Resize(64, 36);
                 Thread.Sleep(s_rebuildTime);

@@ -109,7 +109,7 @@ public class NativeOAuthTests
     {
         string uri = $"http://127.0.0.1:{LoopbackAuthorizationListener.GetRandomUnusedPort()}/__/auth/handler/";
         using var listener = LoopbackAuthorizationListener.StartListener(uri);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         Task<string> code = LoopbackAuthorizationListener.GetResponseFromListener(listener, "expected", "https://example.test/api/auth", timeout.Token);
         using var client = new HttpClient();
         using var invalidState = await client.GetAsync($"{uri}?state=wrong&iss=https%3A%2F%2Fexample.test%2Fapi%2Fauth&code=stolen", timeout.Token);
@@ -158,7 +158,7 @@ public class NativeOAuthTests
         ApiTestAuthentication.SignIn(app, user);
         var captured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         async Task<HttpStatusCode> Send(string authorization, CancellationToken token)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v3/user");
@@ -298,7 +298,7 @@ public class NativeOAuthTests
         await using var app = CreateApp(transport, user => saved.Add(user.GetAuthenticationState().Response.RefreshToken));
         AuthenticatedUser user = SignInExpired(app, DateTime.MaxValue);
         using var caller = new CancellationTokenSource();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
 
         Task refresh = user.RefreshAsync(caller.Token).AsTask();
         await sent.Task.WaitAsync(timeout.Token);
@@ -357,7 +357,7 @@ public class NativeOAuthTests
         try
         {
             AuthenticatedUser user = SignInExpired(app, DateTime.UtcNow.AddMinutes(-1));
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             Task refresh;
             using (PackageFileLock.Acquire(UserFile + ".lock"))
             {
@@ -964,7 +964,7 @@ public class NativeOAuthTests
             await app.RestoreUserAsync(null, CancellationToken.None);
             AuthenticatedUser user = app.AuthenticatedUser.Value!;
             string saved = File.ReadAllText(UserFile);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             Task refresh;
             using (PackageFileLock.Acquire(UserFile + ".lock"))
             {
@@ -1084,12 +1084,12 @@ public class NativeOAuthTests
         try
         {
             File.WriteAllText(UserFile, SavedUser("old", NativeProofKey.Create()).ToJsonString());
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             Task restore;
             using (PackageFileLock.Acquire(UserFile + ".lock"))
             {
                 restore = app.RestoreUserAsync(null, timeout.Token);
-                await TestWait.UntilAsync(() => app.AuthenticatedUser.Value is not null, TimeSpan.FromSeconds(5));
+                await TestWait.UntilAsync(() => app.AuthenticatedUser.Value is not null, TestLimits.Hang);
                 File.Delete(UserFile);
             }
 
@@ -1115,7 +1115,7 @@ public class NativeOAuthTests
     public async Task Restore_EndsSignedOutWithoutAnErrorWhenAnotherRefreshFindsTheSignOut()
     {
         BeutlApiApplication? restoring = null;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         using var transport = new HttpClient(new CallbackHandler(async request =>
         {
             if (IsTokenRequest(request))

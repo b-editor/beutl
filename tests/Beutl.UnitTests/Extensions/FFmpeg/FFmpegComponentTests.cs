@@ -29,7 +29,7 @@ public sealed class FFmpegComponentTests
     {
         FFmpegLibraryState.MarkInstalled();
         _home = Directory.CreateTempSubdirectory("beutl-ffmpeg-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]

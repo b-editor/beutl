@@ -133,7 +133,7 @@ public sealed class PackageChangesQueueTests
             var viewModel = new PackageToolsMainViewModel(
                 httpClient, app, new ChangesModel(), [], [], disposeResources: () => ValueTask.CompletedTask);
 
-            await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.InitializationTask.WaitAsync(TestLimits.Hang);
 
             Assert.That(
                 viewModel.UninstallItems.Select(item => new PackageIdentity(item.Id, item.Version)),

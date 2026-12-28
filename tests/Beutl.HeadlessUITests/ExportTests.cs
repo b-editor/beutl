@@ -123,7 +123,7 @@ public class ExportTests
         {
             Interlocked.Increment(ref _disposeCount);
             DisposeStarted?.TrySetResult();
-            DisposeRelease?.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            DisposeRelease?.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
             if (DisposeFailure is not null)
             {
                 throw DisposeFailure;
@@ -267,7 +267,7 @@ public class ExportTests
         HeadlessTestHelpers.Settle();
 
         Assert.That(output.Encoders, Is.Empty);
-        Assert.ThrowsAsync<InvalidOperationException>(() => output.RunAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => output.RunAsync(CancellationToken.None));
     }
 
     [AvaloniaTest]
@@ -602,7 +602,7 @@ public class ExportTests
         using var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        await StartOutput(item).WaitAsync(TimeSpan.FromSeconds(10));
+        await StartOutput(item).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -689,12 +689,12 @@ public class ExportTests
 
         try
         {
-            await extension.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await extension.Started.Task.WaitAsync(TestLimits.Hang);
             item.Cancel();
 
             try
             {
-                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+                await execution.WaitAsync(TestLimits.Hang);
             }
             catch (OperationCanceledException)
             {
@@ -713,7 +713,7 @@ public class ExportTests
             item.Cancel();
             try
             {
-                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+                await execution.WaitAsync(TestLimits.Hang);
             }
             catch (OperationCanceledException)
             {
@@ -766,7 +766,7 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(leaseHeldAtEntry, Is.True);
@@ -777,7 +777,7 @@ public class ExportTests
             AssertWorkspaceMutationBlocked();
 
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -786,13 +786,13 @@ public class ExportTests
             });
             AssertWorkspaceMutationAvailable();
 
-            await StartOutput(item).WaitAsync(TimeSpan.FromSeconds(5));
+            await StartOutput(item).WaitAsync(TestLimits.Hang);
             Assert.That(context.RunCount, Is.EqualTo(2));
         }
         finally
         {
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -867,20 +867,20 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             item.Cancel();
 
             Assert.That(execution.IsCompleted, Is.False);
             AssertWorkspaceMutationBlocked();
 
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             AssertWorkspaceMutationAvailable();
         }
         finally
         {
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -896,12 +896,12 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             item.Cancel();
 
             try
             {
-                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+                await execution.WaitAsync(TestLimits.Hang);
             }
             catch (OperationCanceledException)
             {
@@ -929,7 +929,7 @@ public class ExportTests
         bool secondStarted = item.TryStart(out Task? second);
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(firstStarted, Is.True);
@@ -939,13 +939,13 @@ public class ExportTests
             });
 
             context.Finish();
-            await Task.WhenAll(first!, second!).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(first!, second!).WaitAsync(TestLimits.Hang);
             AssertWorkspaceMutationAvailable();
         }
         finally
         {
             context.Finish();
-            await first!.WaitAsync(TimeSpan.FromSeconds(5));
+            await first!.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -965,16 +965,16 @@ public class ExportTests
         try
         {
             await Task.WhenAll(firstContext.Started, secondContext.Started)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
             AssertWorkspaceMutationBlocked();
 
             firstContext.Finish();
-            await firstExecution.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstExecution.WaitAsync(TestLimits.Hang);
 
             AssertWorkspaceMutationBlocked();
 
             secondContext.Finish();
-            await secondExecution.WaitAsync(TimeSpan.FromSeconds(5));
+            await secondExecution.WaitAsync(TestLimits.Hang);
 
             Assert.That(editor.IsEnabled.Value, Is.True);
             AssertWorkspaceMutationAvailable();
@@ -983,7 +983,7 @@ public class ExportTests
         {
             firstContext.Finish();
             secondContext.Finish();
-            await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TestLimits.Hang);
             firstItem.Dispose();
             secondItem.Dispose();
         }
@@ -1012,7 +1012,7 @@ public class ExportTests
         try
         {
             await Task.WhenAll(firstContext.Started, secondContext.Started)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1026,7 +1026,7 @@ public class ExportTests
         {
             firstContext.Finish();
             secondContext.Finish();
-            await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstExecution, secondExecution).WaitAsync(TestLimits.Hang);
             firstItem.Dispose();
             secondItem.Dispose();
         }
@@ -1062,7 +1062,7 @@ public class ExportTests
                 Assert.That(first.TryStart(out execution), Is.True);
             }
 
-            await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await encoder.Started.Task.WaitAsync(TestLimits.Hang);
             using var notifications = new NotificationCapture(TestShell.Notifications);
             reopened = new OutputService(editor);
             reopened.RestoreItems();
@@ -1091,7 +1091,7 @@ public class ExportTests
 
             HeadlessTestHelpers.Settle();
             TestShell.Editor.RunningOutputs.Value.Single().Stop();
-            await Task.WhenAny(execution!).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAny(execution!).WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1105,14 +1105,14 @@ public class ExportTests
             if (refusedExecution is { IsCompleted: false })
             {
                 ((IRunningOutput?)reopened?.Items.SingleOrDefault())?.Stop();
-                await Task.WhenAny(refusedExecution).WaitAsync(TimeSpan.FromSeconds(10));
+                await Task.WhenAny(refusedExecution).WaitAsync(TestLimits.Hang);
             }
 
             reopened?.Dispose();
             if (execution is { IsCompleted: false })
             {
                 ((IRunningOutput?)first)?.Stop();
-                await Task.WhenAny(execution).WaitAsync(TimeSpan.FromSeconds(10));
+                await Task.WhenAny(execution).WaitAsync(TestLimits.Hang);
             }
 
             TestShell.Extensions.RemoveExtensions(packageId);
@@ -1181,7 +1181,7 @@ public class ExportTests
         {
             context.Finish();
             if (execution is not null)
-                await execution.WaitAsync(TimeSpan.FromSeconds(5));
+                await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -1215,7 +1215,7 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             item.Dispose();
 
             Assert.Multiple(() =>
@@ -1226,7 +1226,7 @@ public class ExportTests
             AssertWorkspaceMutationBlocked();
 
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
 
             Assert.That(context.DisposeCount, Is.EqualTo(1));
             AssertWorkspaceMutationAvailable();
@@ -1234,7 +1234,7 @@ public class ExportTests
         finally
         {
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -1258,11 +1258,11 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             item.Dispose();
             Task observeBlockedDisposal = Task.Run(async () =>
             {
-                await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await disposeStarted.Task.WaitAsync(TestLimits.Hang);
                 try
                 {
                     Assert.Multiple(() =>
@@ -1279,15 +1279,15 @@ public class ExportTests
                 }
             });
             context.Finish();
-            await observeBlockedDisposal.WaitAsync(TimeSpan.FromSeconds(5));
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await observeBlockedDisposal.WaitAsync(TestLimits.Hang);
+            await execution.WaitAsync(TestLimits.Hang);
             AssertWorkspaceMutationAvailable();
         }
         finally
         {
             releaseDispose.TrySetResult();
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -1323,14 +1323,14 @@ public class ExportTests
 
         try
         {
-            await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+            await context.Started.WaitAsync(TestLimits.Hang);
             // Context disposal blocks the UI thread until released. Observe it from another
             // thread so the release does not depend on that same UI thread resuming.
             Task observeBlockedDisposal = Task.Run(async () =>
             {
                 try
                 {
-                    await disposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    await disposeStarted.Task.WaitAsync(TestLimits.Hang);
                     Assert.Multiple(() =>
                     {
                         Assert.That(execution.IsCompleted, Is.False);
@@ -1343,8 +1343,8 @@ public class ExportTests
                 }
             });
             context.Finish();
-            await observeBlockedDisposal.WaitAsync(TimeSpan.FromSeconds(5));
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await observeBlockedDisposal.WaitAsync(TestLimits.Hang);
+            await execution.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1357,7 +1357,7 @@ public class ExportTests
         {
             releaseDispose.TrySetResult();
             context.Finish();
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
             item.Dispose();
         }
     }
@@ -1374,14 +1374,14 @@ public class ExportTests
         };
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         Task execution = StartOutput(item);
-        await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        await context.Started.WaitAsync(TestLimits.Hang);
 
         item.Dispose();
         context.Finish();
         Exception? actual = null;
         try
         {
-            await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution.WaitAsync(TestLimits.Hang);
         }
         catch (Exception ex)
         {
@@ -1406,7 +1406,7 @@ public class ExportTests
         var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
         using var gate = new ManualResetEventSlim();
         Task execution = StartOutput(item);
-        await context.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        await context.Started.WaitAsync(TestLimits.Hang);
 
         Task disposeTask = Task.Run(() =>
         {
@@ -1420,7 +1420,7 @@ public class ExportTests
         });
 
         gate.Set();
-        await Task.WhenAll(disposeTask, finishTask, execution).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(disposeTask, finishTask, execution).WaitAsync(TestLimits.Hang);
         item.Dispose();
         context.Finish();
 

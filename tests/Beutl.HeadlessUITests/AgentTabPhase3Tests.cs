@@ -1273,7 +1273,7 @@ public sealed class AgentTabPhase3Tests
             window.Show();
             model.Prompt = "Inspect the cut";
             Task run = model.SendAsync();
-            var request = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var request = await started.Task.WaitAsync(TestLimits.Hang);
             var (thread, turn, _, _) = request;
             await HeadlessTestHelpers.WaitUntilAsync(() => TryFind<TextBlock>(view, "TurnWorkTime") is { IsEffectivelyVisible: true }
                 && view.GetVisualDescendants().OfType<TextBlock>()
@@ -1314,7 +1314,7 @@ public sealed class AgentTabPhase3Tests
             workspace.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "The opening cut is ready."));
             workspace.Bridge.Emit(new AgentTurnUsageUpdated(thread, turn, now, 800, 400, 200, "Claude Sonnet"));
             finish.SetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
             FrameClock.SkipMotion(window);
             Assert.That(Live(), Is.Null);
             Click(Find<ToggleButton>(view, "TurnStatsToggle"));
@@ -1479,7 +1479,7 @@ public sealed class AgentTabPhase3Tests
             Assert.That(requested, Is.EqualTo(new[] { "command" }));
             Assert.That(model.IsRunning, Is.True);
             Click(stopTurn);
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
             Assert.That(model.IsRunning, Is.False);
             flyout.Hide();
 
@@ -1489,7 +1489,7 @@ public sealed class AgentTabPhase3Tests
                 && model.Timeline.OfType<AgentUserItem>().LastOrDefault()?.Text == "Render a second reference.");
             HeadlessTestHelpers.Render(4);
             Click(composerStop);
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
             Assert.That(model.IsRunning, Is.False);
         }
         finally
@@ -1558,7 +1558,7 @@ public sealed class AgentTabPhase3Tests
         {
             await model.StopAsync();
             if (run is not null)
-                await run.WaitAsync(TimeSpan.FromSeconds(10));
+                await run.WaitAsync(TestLimits.Hang);
             window.Close();
             HeadlessTestHelpers.Settle();
             TestAppBuilder.HeadlessOptions.OverlayPopups = overlays;

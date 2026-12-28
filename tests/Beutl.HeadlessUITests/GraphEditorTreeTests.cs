@@ -224,7 +224,7 @@ public class GraphEditorTreeTests
             Capture("before");
 
             int undoCount = history.UndoCount;
-            scope.Base.Click(button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), scope.Base.Window)!.Value);
+            HeadlessTestHelpers.Click(button, move: true);
             var split = (IComponentAnimation)scope.Brush.Color.GetPropertyAnimation()!;
             Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
             Assert.That(color.Children.Select(x => x.Property!.Name), Is.EqualTo(new[] { "R", "G", "B", "A" }));

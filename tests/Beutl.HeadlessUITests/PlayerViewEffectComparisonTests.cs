@@ -174,13 +174,13 @@ public sealed class PlayerViewEffectComparisonTests
             player.ToggleEffectComparison();
             Assert.That(player.IsSelectingEffectForComparison.Value, Is.True);
             Assert.That(player.PuppetPlacementEffect.Value, Is.Null);
-            Assert.That(await placement.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(await placement.WaitAsync(TestLimits.Hang), Is.True);
             Assert.That(player.PointPick.Value, Is.Null);
         }
         finally
         {
             cancel.Cancel();
-            await placement.WaitAsync(TimeSpan.FromSeconds(10));
+            await placement.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -294,14 +294,14 @@ public sealed class PlayerViewEffectComparisonTests
             Edit(blur, fill, 1);
             for (int revision = 1; revision < s_editColors.Length - 1; revision++)
             {
-                await gate.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+                await gate.Entered.WaitAsync(TestLimits.Hang);
                 using var previous = gate;
                 gate = probe.BlockNextPair();
                 Edit(blur, fill, revision + 1);
                 previous.Dispose();
 
                 // The pending edit has started drawing. Its predecessor must already be visible.
-                await gate.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+                await gate.Entered.WaitAsync(TestLimits.Hang);
                 using var split = player.EffectComparisonImage.Value!.Clone();
                 AssertRevision(split.Value, split.Value, revision);
                 Assert.That(ComparisonMatchesNormal(player, expected: false), Is.True);
@@ -398,7 +398,7 @@ public sealed class PlayerViewEffectComparisonTests
             buffer.Start(new PlaybackRange(0, 30));
             for (int revision = 0; revision < s_editColors.Length - 1; revision++)
             {
-                await gate.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+                await gate.Entered.WaitAsync(TestLimits.Hang);
                 using var previous = gate;
                 gate = probe.BlockNextPair();
                 EditPlaybackRevision(revision + 1);
@@ -652,7 +652,7 @@ public sealed class PlayerViewEffectComparisonTests
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using IDisposable subscription = player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await rendered.Task.WaitAsync(TestLimits.Hang);
     }
 
     private static Task WaitForComparison(PlayerView view)
@@ -830,7 +830,7 @@ internal sealed partial class ComparisonRenderProbe : Drawable
         public void WaitForEdit()
         {
             _entered.TrySetResult();
-            _release.Task.WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+            _release.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
         }
 
         public void Dispose()

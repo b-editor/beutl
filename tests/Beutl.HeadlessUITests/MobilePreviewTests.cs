@@ -206,7 +206,7 @@ public sealed class MobilePreviewTests
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         server.RelayDisconnected += (_, _) => disconnected.TrySetResult();
         await relay.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Test complete", CancellationToken.None);
-        await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await disconnected.Task.WaitAsync(TestLimits.Hang);
         Assert.That(server.GetClients(), Is.Empty);
     }
 
@@ -1097,7 +1097,7 @@ public sealed class MobilePreviewTests
         try
         {
             await Control("one", 1);
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             await Control("two", 2);
             server.Disconnect("two");
             release.TrySetResult();
@@ -1299,7 +1299,7 @@ public sealed class MobilePreviewTests
 
         internal async Task<WebSocket> AcceptAsync()
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             return await _sockets.Reader.ReadAsync(timeout.Token);
         }
 
@@ -1367,7 +1367,7 @@ public sealed class MobilePreviewTests
 
     private static async Task WaitUntil(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         while (!condition()) await Task.Delay(10, timeout.Token);
     }
 }

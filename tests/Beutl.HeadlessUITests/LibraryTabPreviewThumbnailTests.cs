@@ -62,7 +62,7 @@ public class LibraryTabPreviewThumbnailTests
         // An edit makes the preview draw another frame, which they are drawn on again.
         player.Frame.Value = second;
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => source.Generation == 1, TimeSpan.FromSeconds(5), "A new frame was not taken.");
+            () => source.Generation == 1, TestLimits.Hang, "A new frame was not taken.");
     }
 
     private static Ref<Bitmap> CreateFrame()

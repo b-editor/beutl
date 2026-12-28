@@ -181,7 +181,7 @@ public class BrowserNewTabReferrerTests
             var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
             Assert.That(confirm.IsVisible, Is.True);
             confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
 
             Assert.That(handler.Referrer, Is.EqualTo(s_origin));
         }
@@ -301,7 +301,7 @@ public class BrowserNewTabReferrerTests
             var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
             Assert.That(confirm.IsVisible, Is.True);
             confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
 
             Assert.That(handler.Referrer, Is.EqualTo(s_origin));
         }

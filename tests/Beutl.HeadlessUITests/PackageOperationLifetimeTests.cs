@@ -38,11 +38,11 @@ public sealed class PackageOperationLifetimeTests
         try
         {
             Assert.That(SpinWait.SpinUntil(() => Directory.GetDirectories(Helper.AppRoot, ".data-install-*")
-                .Any(path => !existing.Contains(path)), TimeSpan.FromSeconds(5)), Is.True);
+                .Any(path => !existing.Contains(path)), TestLimits.Hang), Is.True);
             cancellation.Cancel();
             // The dispatcher is not pumped here: cancellation must complete the queued
             // operation without depending on the callback ever being executed.
-            Assert.That(SpinWait.SpinUntil(() => task.IsCompleted, TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(SpinWait.SpinUntil(() => task.IsCompleted, TestLimits.Hang), Is.True);
             await Assert.CatchAsync<OperationCanceledException>(async () => await task);
             Assert.That(Directory.Exists(Path.Combine(BeutlEnvironment.GetMaterialsDirectoryPath(), name)), Is.False);
             Assert.That(app.GetResource<InstalledPackageRepository>().ExistsPackage(name, "1.0.0"), Is.False);
@@ -67,18 +67,18 @@ public sealed class PackageOperationLifetimeTests
         Release release = TestStore.CreateRelease(app, "1.0.0", fileId: "archive", name: "LifetimeTest." + Guid.NewGuid().ToString("N"));
         Task install = operation.DownloadAndLoadPackage(release,
             new PackageIdentity(release.Package.Name, NuGetVersion.Parse("1.0.0")), CancellationToken.None);
-        await downloadHandler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await downloadHandler.Entered.Task.WaitAsync(TestLimits.Hang);
         Task shutdown = app.DisposeAsync().AsTask();
         try
         {
-            await downloadHandler.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await downloadHandler.Cancelled.Task.WaitAsync(TestLimits.Hang);
             Assert.That(install.IsCompletedSuccessfully, Is.False);
         }
         finally
         {
             downloadHandler.Abort.Cancel();
             try { await install; } catch (OperationCanceledException) { }
-            await shutdown.WaitAsync(TimeSpan.FromSeconds(10));
+            await shutdown.WaitAsync(TestLimits.Hang);
         }
     }
 

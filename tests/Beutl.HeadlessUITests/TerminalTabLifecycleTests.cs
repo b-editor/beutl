@@ -59,7 +59,7 @@ public class TerminalTabLifecycleTests
 
             firstTerminal = FindTerminal(view);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => firstTerminal.HasActiveSession, TimeSpan.FromSeconds(5), "the terminal shell did not start");
+                () => firstTerminal.HasActiveSession, TestLimits.Hang, "the terminal shell did not start");
             int pid = firstTerminal.Pty!.ChildPid;
             Assert.That(ToolWork(editor), Is.EqualTo(1), "The running shell keeps the project loaded.");
 

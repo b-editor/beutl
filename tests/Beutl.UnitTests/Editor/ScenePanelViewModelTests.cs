@@ -27,12 +27,12 @@ public class ScenePanelViewModelTests
             scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player, isPlaying);
 
         Task<bool> applying = panel.SetFrameSizeAsync(new PixelSize(800, 600));
-        await player.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await player.PauseStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.That(service.CallCount, Is.Zero);
         scene.SampleRate.Value = 96000;
         player.CompletePause();
 
-        Assert.That(await applying.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(await applying.WaitAsync(TestLimits.Hang), Is.True);
         Assert.Multiple(() =>
         {
             Assert.That(service.CallCount, Is.EqualTo(1));
@@ -48,11 +48,11 @@ public class ScenePanelViewModelTests
             CreateScene(), out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
 
         Task<bool> applying = panel.SetFrameSizeAsync(new PixelSize(800, 600));
-        await player.PauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await player.PauseStarted.Task.WaitAsync(TestLimits.Hang);
         panel.Dispose();
         player.CompletePause();
 
-        Assert.That(await applying.WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
+        Assert.That(await applying.WaitAsync(TestLimits.Hang), Is.False);
         Assert.That(service.CallCount, Is.Zero);
     }
 

@@ -77,7 +77,7 @@ public sealed class AgentTabPhase4Tests
 
             model.Prompt = "/compact";
             Click(Find<Button>(view, "SendButton"));
-            await compacting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await compacting.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
@@ -323,7 +323,7 @@ public sealed class AgentTabPhase4Tests
             await model.SelectThreadAsync(background);
             model.Prompt = "カラーを調整して";
             var running = model.SendAsync();
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             await model.SelectThreadAsync(pinned);
             end.SetResult();
             await running;
@@ -411,7 +411,7 @@ public sealed class AgentTabPhase4Tests
         {
             model.Prompt = "冒頭のシーンを点検して、タイトルの位置とフェードを整えて";
             Task running = model.SendAsync();
-            await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await ready.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")?.ShimmerMaskBrush is not null
                 && Visible<ToggleButton>(view, "ToolGroupToggle") is not null
                 && Visible<Button>(view, "ToolImageThumbnail") is not null);
@@ -450,7 +450,7 @@ public sealed class AgentTabPhase4Tests
             Capture(view, "phase4-turn-layout");
 
             finish.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            await running.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<StackPanel>(view, "AssistantFooter")?.DataContext is AgentAssistantItem { IsFinalTurnResponse: true });
             FrameClock.SkipMotion(window);
             var summary = (AgentAssistantItem)model.DisplayTimeline.Last();

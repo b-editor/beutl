@@ -72,7 +72,7 @@ public abstract class RealGitTestRepository
     }
 
     private protected GitCliRunner CreateRunner(TimeSpan? timeout = null)
-        => new(GitPath, timeout ?? TimeSpan.FromSeconds(10), IsolatedGitEnvironment);
+        => new(GitPath, timeout ?? TestLimits.Hang, IsolatedGitEnvironment);
 
     protected string CreateTemporaryDirectory()
     {

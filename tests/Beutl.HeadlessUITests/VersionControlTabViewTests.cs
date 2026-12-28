@@ -72,7 +72,7 @@ public class VersionControlTabViewTests
             Assert.That(bar.IsEffectivelyVisible, Is.False);
 
             tab.ViewModel.PullCommand.Execute();
-            IProgress<string> progress = await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            IProgress<string> progress = await started.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
@@ -111,7 +111,7 @@ public class VersionControlTabViewTests
             HeadlessCapture.SaveIfRequested(window, nameof(VersionControlTabViewTests), "pull-downloading-lfs");
 
             tab.ViewModel.CancelRemoteOperationCommand.Execute();
-            await tab.ViewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+            await tab.ViewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.That(bar.IsEffectivelyVisible, Is.False);
         }

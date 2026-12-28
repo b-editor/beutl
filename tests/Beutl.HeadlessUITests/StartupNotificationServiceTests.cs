@@ -30,14 +30,14 @@ public sealed class StartupNotificationServiceTests
         Task showing = new NotificationServiceHandler(() => mainView).ShowCoreAsync(notification);
         try
         {
-            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+            DateTime deadline = DateTime.UtcNow + TestLimits.Hang;
             while ((persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children.Count == 0
                    && !showing.IsCompleted && DateTime.UtcNow < deadline)
                 await Task.Delay(10);
             Assert.That((persistent ? mainView.NotificationPanel : mainView.HiddenNotificationPanel).Children, Has.Count.EqualTo(1));
             Assert.That(showing.IsCompleted, Is.False);
             cancellation.Cancel();
-            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+            await showing.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(mainView.NotificationPanel.Children, Is.Empty);
@@ -49,7 +49,7 @@ public sealed class StartupNotificationServiceTests
         finally
         {
             cancellation.Cancel();
-            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+            await showing.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -427,7 +427,7 @@ public sealed class StartupNotificationServiceTests
             OnShowFailed: () => failed.TrySetResult());
 
         new NotificationServiceHandler().Show(notification);
-        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await failed.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(closed, Is.Zero);
     }

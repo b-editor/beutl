@@ -18,7 +18,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class DialogsOfSeveralWindowsTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     public async Task A_dialog_ends_with_the_window_that_shows_it()

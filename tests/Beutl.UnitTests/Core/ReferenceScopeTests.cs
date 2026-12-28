@@ -116,7 +116,7 @@ public class ReferenceScopeTests
         Assert.That(resolving.IsCompleted, Is.False);
         RectShape own = AddShape(holderScene, id);
 
-        Assert.That(await resolving.WaitAsync(TimeSpan.FromSeconds(5)), Is.SameAs(own));
+        Assert.That(await resolving.WaitAsync(TestLimits.Hang), Is.SameAs(own));
         GC.KeepAlive(app);
     }
 

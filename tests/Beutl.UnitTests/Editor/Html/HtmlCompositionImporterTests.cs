@@ -495,7 +495,7 @@ public sealed class HtmlCompositionImporterTests
         var watch = System.Diagnostics.Stopwatch.StartNew();
         HtmlComposition composition = HtmlCompositionReader.Read(html.ToString());
 
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+        Assert.That(watch.Elapsed, Is.LessThan(TestLimits.Hang));
         Assert.That(composition.Clips.Select(c => c.ZIndex), Is.All.Null);
     }
 

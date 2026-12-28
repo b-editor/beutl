@@ -64,7 +64,7 @@ public sealed class ProfileTests
         using var cancellationTokenSource = new CancellationTokenSource();
 
         Task refresh = profile.RefreshAsync(cancellationTokenSource.Token, self: true);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
         cancellationTokenSource.Cancel();
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await refresh);
@@ -100,9 +100,9 @@ public sealed class ProfileTests
         var profile = new Profile(CreateProfileResponse("test", "Original"), app);
 
         Task olderRefresh = profile.RefreshAsync(CancellationToken.None);
-        await firstRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await firstRequestStarted.Task.WaitAsync(TestLimits.Hang);
         Task newerRefresh = profile.RefreshAsync(CancellationToken.None);
-        await secondRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await secondRequestStarted.Task.WaitAsync(TestLimits.Hang);
 
         secondResponse.TrySetResult(TestHttp.Json(HttpStatusCode.OK, ProfileJson("newest", "Newest")));
         await newerRefresh;
@@ -152,7 +152,7 @@ public sealed class ProfileTests
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         var profile = new Profile(CreateProfileResponse("test", "Test User"), app);
 
-        Package[] packages = await profile.GetPackagesAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        Package[] packages = await profile.GetPackagesAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.That(packages.Select(package => package.Name), Is.EqualTo(new[] { "package-name" }));
         Assert.That(packages[0].Owner, Is.SameAs(profile));

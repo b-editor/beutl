@@ -101,7 +101,7 @@ public class DrawableBrushThumbnailTests
         try
         {
             scope.Handler.Update();
-            await staleDrawable.RenderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await staleDrawable.RenderEntered.Task.WaitAsync(TestLimits.Hang);
 
             scope.DrawableBrush.Drawable.Value = CreateRectangle(72, 36, Colors.Blue);
             UpdateResource(scope.Resource, scope.DrawableBrush);
@@ -164,7 +164,7 @@ public class DrawableBrushThumbnailTests
                     releaseBlocker.Wait();
                 },
                 DispatchPriority.High);
-            Assert.That(blockerEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(blockerEntered.Wait(TestLimits.Hang), Is.True);
 
             var drawableBrush = new DisposalTrackingDrawableBrush();
             using var clock = new BehaviorSubject<MediaTime>(MediaTime.Zero);

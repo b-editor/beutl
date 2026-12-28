@@ -138,7 +138,7 @@ public class NodePreviewPictureTests
                 }
             });
             renderThread.Start();
-            Assert.That(renderThread.Join(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(renderThread.Join(TestLimits.Hang), Is.True);
             Assert.That(failure, Is.Null);
             Assert.That(monitorViewModel.DisplayBitmap!.Value, Is.SameAs(firstBitmap), "The UI thread has not run yet.");
 

@@ -589,7 +589,7 @@ public partial class ShaderNodeRenderingTests
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < (start + 1) * 4; frame++)
         {
-            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang);
             Assert.That(bitmap, Is.Not.Null);
             if (frame >= start * 4)
                 Assert.That(bitmap!.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(frames[frame - start * 4]));
@@ -673,7 +673,7 @@ public partial class ShaderNodeRenderingTests
         using var provider = new FrameProviderImpl(restored, new Rational(4), exporter, progress);
         for (int frame = 0; frame < 4; frame++)
         {
-            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang);
             Assert.That(bitmap, Is.Not.Null);
             ushort[] actualPixels = bitmap!.GetPixelSpan<ushort>().ToArray();
             if (scale == 1f)

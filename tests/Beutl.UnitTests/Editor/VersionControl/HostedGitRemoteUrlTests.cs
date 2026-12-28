@@ -58,7 +58,7 @@ public sealed class HostedGitRemoteUrlTests
     {
         const string origin = "https://git.example.invalid/api/v3/git/" + Id + ".git";
         var repository = HostedGitRepositoryServiceTests.Repository() with { Url = origin };
-        var timeout = TimeSpan.FromSeconds(3);
+        TimeSpan timeout = TestLimits.Hang;
         var firstRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var firstReply = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         int requests = 0;

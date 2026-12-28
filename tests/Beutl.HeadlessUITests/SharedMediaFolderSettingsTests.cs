@@ -1338,7 +1338,7 @@ public sealed class SharedMediaFolderSettingsTests
                 FAMenuFlyoutItem destinationItem = menu.Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, destination));
                 destinationItem.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await started.Task.WaitAsync(TestLimits.Hang);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == true,
                     message: "The hosted row did not show the download.");
@@ -1553,7 +1553,7 @@ public sealed class SharedMediaFolderSettingsTests
                     .Single(button => Equals(button.Content, Strings.Cancel));
                 Assert.That(cancelButton.IsEffectivelyVisible, Is.True);
                 cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await canceled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await canceled.Task.WaitAsync(TestLimits.Hang);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsCanceling == true,
                     message: "The hosted row did not show that the download is canceling.");
@@ -1571,7 +1571,7 @@ public sealed class SharedMediaFolderSettingsTests
                 });
 
                 releaseAfterCancel.SetResult();
-                await download.WaitAsync(TimeSpan.FromSeconds(10));
+                await download.WaitAsync(TestLimits.Hang);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault()?.IsDownloading == false
                         && service.FindDownload("footage") is null,
@@ -1608,11 +1608,13 @@ public sealed class SharedMediaFolderSettingsTests
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration, service, api.Application, requestIdentity: null, notifications: null);
             int listCalls = 0;
-            // Takes some time, but well under the 0.5 s after which the loading row may show.
+            // The list is there before the time after which the loading row may show has passed.
+            var passed = new TaskCompletionSource();
+            viewModel.WaitBeforeLoadingRow = passed.Task.WaitAsync;
             viewModel.ListHostedMediaFoldersForTesting = async (cancellationToken, _) =>
             {
                 listCalls++;
-                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken);
                 return [Repository(Guid.NewGuid().ToString("D"), "footage")];
             };
             bool loadingRowShown = false;
@@ -1626,14 +1628,14 @@ public sealed class SharedMediaFolderSettingsTests
                 HeadlessTestHelpers.Render(3);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => listCalls == 1 && viewModel.HostedMediaFolderRows.Count == 1);
-                // Past the moment a delayed loading row would have shown.
-                await Task.Delay(TimeSpan.FromMilliseconds(600));
+                passed.SetResult();
+                HeadlessTestHelpers.Settle();
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem loadingRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListLoadingRow");
                 Assert.Multiple(() =>
                 {
-                    Assert.That(loadingRowShown, Is.False, "The loading row showed for a list that took 0.1 s.");
+                    Assert.That(loadingRowShown, Is.False, "The loading row showed for a quick list.");
                     Assert.That(viewModel.HostedListState.Value, Is.TypeOf<HostedListState.Idle>());
                     Assert.That(viewModel.IsHostedListLoadingRowVisible.Value, Is.False);
                     Assert.That(loadingRow.IsEffectivelyVisible, Is.False);
@@ -1651,7 +1653,7 @@ public sealed class SharedMediaFolderSettingsTests
     }
 
     [AvaloniaTest]
-    public async Task A_slow_hosted_list_shows_the_loading_row_after_half_a_second()
+    public async Task A_slow_hosted_list_shows_the_loading_row_after_a_moment()
     {
         string work = Directory.CreateTempSubdirectory("beutl-shared-settings-slow-load-").FullName;
         try
@@ -1675,6 +1677,8 @@ public sealed class SharedMediaFolderSettingsTests
                     Repository(Guid.NewGuid().ToString("D"), "footage"),
                 };
             };
+            var passed = new TaskCompletionSource();
+            viewModel.WaitBeforeLoadingRow = passed.Task.WaitAsync;
             var page = new EditorSettingsPage { DataContext = viewModel };
             var window = new Window { Content = page, Width = 900, Height = 900 };
             try
@@ -1687,10 +1691,11 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(viewModel.IsHostedListLoadingRowVisible.Value, Is.False);
                 });
 
+                passed.SetResult();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.IsHostedListLoadingRowVisible.Value,
-                    TimeSpan.FromSeconds(3),
-                    "The loading row did not appear after 500 ms.");
+                    TestLimits.Hang,
+                    "The loading row did not appear.");
                 HeadlessTestHelpers.Render(2);
                 OptionsDisplayItem loadingRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListLoadingRow");
@@ -1711,7 +1716,7 @@ public sealed class SharedMediaFolderSettingsTests
                     () => Volatile.Read(ref listCalls) == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Any(row => row.Name == "footage"),
-                    TimeSpan.FromSeconds(5),
+                    TestLimits.Hang,
                     "The hosted rows did not appear after the slow load.");
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
@@ -1853,7 +1858,7 @@ public sealed class SharedMediaFolderSettingsTests
                 FAMenuFlyoutItem elsewhere = menu.Items.OfType<FAMenuFlyoutItem>()
                     .Single(item => item.Text == Strings.SharedMediaFolder_DownloadElsewhere);
                 elsewhere.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-                string destination = await cloned.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                string destination = await cloned.Task.WaitAsync(TestLimits.Hang);
                 string expectedDestination = Path.Combine(Path.TrimEndingDirectorySeparator(chosen), "footage");
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => configuration.EditorConfig.SharedMediaFolders.TryGetValue("footage", out string? location)
@@ -1977,7 +1982,7 @@ public sealed class SharedMediaFolderSettingsTests
             try
             {
                 window.Show();
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await started.Task.WaitAsync(TestLimits.Hang);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.SingleOrDefault() is { Name: "clips", IsDownloading: true },
                     message: "The running download got no row.");
@@ -1997,7 +2002,7 @@ public sealed class SharedMediaFolderSettingsTests
                 });
 
                 cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                Assert.That(await download.WaitAsync(TestLimits.Hang),
                     Is.TypeOf<SharedMediaCloneResult.Canceled>());
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.Count == 0,
@@ -2070,7 +2075,7 @@ public sealed class SharedMediaFolderSettingsTests
                 });
 
                 release.SetResult();
-                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                Assert.That(await download.WaitAsync(TestLimits.Hang),
                     Is.TypeOf<SharedMediaCloneResult.Failed>());
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: false, HasFailure: true },

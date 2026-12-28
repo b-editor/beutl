@@ -74,7 +74,7 @@ public sealed class AgentTabViewModelTests
         Task sending = viewModel.SendAsync();
         try
         {
-            await firstChunk.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await firstChunk.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentAssistantItem>().Any());
             Assert.That(viewModel.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Hello"));
             Assert.That(viewModel.Timeline.OfType<AgentAssistantItem>().Single().CanCopy, Is.False);
@@ -82,7 +82,7 @@ public sealed class AgentTabViewModelTests
         finally
         {
             continued.TrySetResult();
-            await sending.WaitAsync(TimeSpan.FromSeconds(10));
+            await sending.WaitAsync(TestLimits.Hang);
         }
         Assert.Multiple(() =>
         {
@@ -118,7 +118,7 @@ public sealed class AgentTabViewModelTests
         await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentPlanItem>().Any());
         Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Single().Steps, Has.Count.EqualTo(2));
         given.SetResult();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.Timeline.OfType<AgentPlanItem>(), Is.Empty);
     }
 
@@ -145,7 +145,7 @@ public sealed class AgentTabViewModelTests
         });
 
         opening.SetResult();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.Timeline.OfType<AgentUserItem>().Single(), Is.SameAs(message));
         Assert.That(viewModel.DisplayTimeline, Has.None.InstanceOf<AgentLiveStatusItem>());
     }
@@ -165,7 +165,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(viewModel.QueuedMessages, Is.Empty);
 
         opening.SetException(new IOException("The provider did not answer."));
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.Timeline.OfType<AgentUserItem>(), Is.Empty);
@@ -254,7 +254,7 @@ public sealed class AgentTabViewModelTests
         question.Advance();
         question.Questions[2].Text = "secret-value";
         question.Advance();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -358,7 +358,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(rightCard.ToolName, Is.EqualTo("Second permission"));
         leftCard.Respond(AgentPermissionDecision.RejectOnce);
         rightCard.Respond(AgentPermissionDecision.AllowOnce);
-        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
         Assert.That(results["First permission"], Is.EqualTo(AgentPermissionDecision.RejectOnce));
         Assert.That(results["Second permission"], Is.EqualTo(AgentPermissionDecision.AllowOnce));
     }
@@ -387,7 +387,7 @@ public sealed class AgentTabViewModelTests
         var firstCard = viewModel.ActivePermission!;
         Assert.That(firstCard.ToolName, Is.EqualTo("First tool"));
         askNext.SetResult();
-        await nextRequested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await nextRequested.Task.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.PendingPermissions.Count == 2);
         Assert.That(viewModel.ActivePermission, Is.SameAs(firstCard));
         Assert.That(viewModel.PermissionQueuePosition, Is.EqualTo("1 / 2"));
@@ -400,7 +400,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(firstCard.IsPending, Is.False);
         secondCard.Respond(AgentPermissionDecision.RejectOnce);
 
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.HasActivePermission, Is.False);
         Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>(), Is.EqualTo(new[] { firstCard, secondCard }));
         Assert.That(decisions, Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce }));
@@ -596,7 +596,7 @@ public sealed class AgentTabViewModelTests
         await viewModel.NewThreadAsync();
         Assert.That(sessions.Find(first.Id), Is.Not.Null);
         release.SetResult();
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(first.Id) is null);
     }
 
@@ -658,7 +658,7 @@ public sealed class AgentTabViewModelTests
             Task opening = viewModel.OpenModelPickerAsync();
             var rows = viewModel.ModelRows;
             answer.SetResult();
-            await opening.WaitAsync(TimeSpan.FromSeconds(10));
+            await opening.WaitAsync(TestLimits.Hang);
             return (rows, viewModel.ModelRows);
         }
     }
@@ -729,7 +729,7 @@ public sealed class AgentTabViewModelTests
         var card = viewModel.ActivePermission!;
         Assert.That(viewModel.CanStop, Is.True);
         await viewModel.StopAsync();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.HasActivePermission, Is.False);
         Assert.That(card.IsPending, Is.False);
         Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
@@ -762,7 +762,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(reattached.ActivePermission, Is.SameAs(card));
         Assert.That(card.IsPending, Is.True);
         card.Respond(AgentPermissionDecision.AllowOnce);
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]
@@ -952,7 +952,7 @@ public sealed class AgentTabViewModelTests
             await Task.WhenAny(opening, Task.Delay(100));
         }
 
-        await using var window = await opening.WaitAsync(TimeSpan.FromSeconds(5));
+        await using var window = await opening.WaitAsync(TestLimits.Hang);
         var queued = await workspace.SavePastedTextAsync("Queued", default);
         AgentAttachmentSweep.Run(path);
         Assert.That(File.Exists(queued.Path), Is.True);

@@ -93,7 +93,7 @@ public sealed class SettingsSyncExtensionsNotifierTests
         {
             cancellation.Cancel();
             window.Close();
-            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+            await showing.WaitAsync(TestLimits.Hang);
         }
     }
 }

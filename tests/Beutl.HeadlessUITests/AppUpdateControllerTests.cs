@@ -106,7 +106,7 @@ public sealed class AppUpdateControllerTests
         {
             setting.Value = ExtensionUpdateMode.WithAppUpdate;
             vm.Start();
-            CancellationToken transfer = await reading.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            CancellationToken transfer = await reading.Task.WaitAsync(TestLimits.Hang);
             clock.Advance(TimeSpan.FromSeconds(29));
             Assert.That(transfer.IsCancellationRequested, Is.False);
             Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Preparing));
@@ -115,12 +115,12 @@ public sealed class AppUpdateControllerTests
 
             if (cancelUpdate)
             {
-                await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(2));
+                await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
                 Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Canceled));
             }
             else
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() => vm.Phase.Value == AppUpdatePhase.Ready, TimeSpan.FromSeconds(2));
+                await HeadlessTestHelpers.WaitUntilAsync(() => vm.Phase.Value == AppUpdatePhase.Ready, TestLimits.Hang);
                 Assert.That(vm.IsPrimaryButtonEnabled.Value, Is.True);
             }
             Assert.That(transfer.IsCancellationRequested, Is.True);
@@ -207,7 +207,7 @@ public sealed class AppUpdateControllerTests
         Notification available = _shown.Single();
         Assert.That(available.Title, Is.EqualTo(mustLatest ? MessageStrings.UpgradeRequired : MessageStrings.NewVersionAvailable));
         available.Actions!.Single(action => action.Text == MessageStrings.UpdateAction_Download).Callback();
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Notification ready = _shown[^1];
@@ -242,7 +242,7 @@ public sealed class AppUpdateControllerTests
             window.Show();
             window.Content = view;
             await CheckForUpdatesTask.HandleUpdateCheckAsync(null, Update(mustLatest: mustLatest), controller, _notifications)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             async Task<Notification> VisibleNotice(string title)
             {
@@ -267,7 +267,7 @@ public sealed class AppUpdateControllerTests
             });
 
             release.SetResult();
-            await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
             Notification ready = await VisibleNotice(MessageStrings.UpdateReady_Title);
             Assert.That(ready.Message, Is.EqualTo(message));
             Assert.That(downloading.CancellationToken.IsCancellationRequested, Is.True);
@@ -309,7 +309,7 @@ public sealed class AppUpdateControllerTests
         var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
 
         controller.StartInBackground(Update("https://example.test/releases/2.0.0"));
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         NotificationAction[] actions = [.. _shown[^1].Actions!];
@@ -334,7 +334,7 @@ public sealed class AppUpdateControllerTests
         var controller = new AppUpdateController(update => vm = ViewModel(update, new Handler(HttpStatusCode.OK)), _notifications);
 
         controller.StartInBackground(Update());
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.That(_shown.Select(n => n.Title), Is.EqualTo(new[] { MessageStrings.UpdateDownloading_Title, MessageStrings.UpdateReady_Title }));
@@ -350,7 +350,7 @@ public sealed class AppUpdateControllerTests
         using IDisposable subscription = controller.Status.Subscribe(status => progress.Add(status.Progress));
 
         controller.StartInBackground(Update());
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
 
         Assert.That(progress, Does.Contain((double?)1.0));
         Assert.That(progress[^1], Is.Null);
@@ -364,7 +364,7 @@ public sealed class AppUpdateControllerTests
             vm = ViewModel(update, new Handler(HttpStatusCode.InternalServerError, HttpStatusCode.OK)), _notifications);
 
         controller.StartInBackground(Update());
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Notification failed = _shown[^1];
@@ -372,7 +372,7 @@ public sealed class AppUpdateControllerTests
         Assert.That(failed.Message, Does.StartWith(MessageStrings.DownloadFailed));
 
         failed.Actions!.Single().Callback();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
@@ -393,7 +393,7 @@ public sealed class AppUpdateControllerTests
         using IDisposable subscription = controller.Status.Subscribe(value => status = value);
 
         controller.StartInBackground(Update());
-        await created[0].UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await created[0].UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
         Assert.That(status!.IsActive, Is.True);
         CancellationToken offer = _shown[^1].CancellationToken;
@@ -408,7 +408,7 @@ public sealed class AppUpdateControllerTests
         });
 
         controller.StartInBackground(Update());
-        await created[1].UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await created[1].UpdateTask!.WaitAsync(TestLimits.Hang);
         Assert.That(created[1].Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
     }
 
@@ -429,11 +429,11 @@ public sealed class AppUpdateControllerTests
             Assert.That(secondary.Content, Is.EqualTo(MessageStrings.UpdateAction_RunInBackground));
 
             secondary.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await closed.WaitAsync(TimeSpan.FromSeconds(5));
+            await closed.WaitAsync(TestLimits.Hang);
 
             Assert.That(vm.CancellationToken.IsCancellationRequested, Is.False);
             release.SetResult();
-            await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
             Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
         }
         finally
@@ -450,7 +450,7 @@ public sealed class AppUpdateControllerTests
     {
         var vm = ViewModel(Update(), new Handler(HttpStatusCode.OK));
         vm.Start();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
         Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
         // Scheduling needs the window's shell and the platform's installer, which the headless host has neither of.
         typeof(UpdateDialogViewModel).GetField("_installOnQuit", BindingFlags.NonPublic | BindingFlags.Instance)!
@@ -464,7 +464,7 @@ public sealed class AppUpdateControllerTests
             HeadlessTestHelpers.Render();
             Button close = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloseButton");
             close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await closed.WaitAsync(TimeSpan.FromSeconds(5));
+            await closed.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -487,7 +487,7 @@ public sealed class AppUpdateControllerTests
             loadMetadata: () => throw new IOException("metadata is unreadable"));
 
         vm.Start();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -507,7 +507,7 @@ public sealed class AppUpdateControllerTests
             loadMetadata: () => Task.FromResult<AssetMetadataJson?>(null));
 
         vm.Start();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -531,7 +531,7 @@ public sealed class AppUpdateControllerTests
             vm = ViewModel(update, handler, type: "app", claimUpdateFolders: () => claimed), _notifications);
 
         controller.StartInBackground(Update());
-        await vm!.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm!.UpdateTask!.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -544,7 +544,7 @@ public sealed class AppUpdateControllerTests
 
         claimed = true;
         _shown[^1].Actions!.Single().Callback();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
 
         Assert.That(handler.Requests, Is.EqualTo(1), "the retry downloads");
     }
@@ -561,7 +561,7 @@ public sealed class AppUpdateControllerTests
         });
 
         vm.Start();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {

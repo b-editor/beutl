@@ -770,7 +770,7 @@ public sealed partial class ElementPanelTests
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
         using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             // Between where the playhead was and where it goes back to.
@@ -798,7 +798,7 @@ public sealed partial class ElementPanelTests
             await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
 
         movement.Dispose();
-        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        await playing.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaying.Value);
         HeadlessTestHelpers.Settle(4);
         Assert.Multiple(() =>
@@ -819,7 +819,7 @@ public sealed partial class ElementPanelTests
         panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(end);
         Animate(shape.Width, (1.6, 10), (2, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That((panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value), Is.EqualTo((false, MediaTime.Zero)));
     }
 
@@ -832,7 +832,7 @@ public sealed partial class ElementPanelTests
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         Task first = movement.PlayAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That((first.IsCompletedSuccessfully, panel.Clock.CurrentTime.Value), Is.EqualTo((true, MediaTime.Zero)));
     }
 
@@ -844,7 +844,7 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (1, 10), (1.8, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         panel.EditorContext.IsEnabled.Value = false;
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
     }
 
@@ -865,7 +865,7 @@ public sealed partial class ElementPanelTests
         try
         {
             playing = movement.PlayAsync();
-            await arrival.WaitAsync(TimeSpan.FromSeconds(20));
+            await arrival.WaitAsync(TestLimits.Hang);
             await Task.Delay(800);
         }
         finally
@@ -873,7 +873,7 @@ public sealed partial class ElementPanelTests
             gate.Open();
         }
 
-        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        await playing.WaitAsync(TestLimits.Hang);
         Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.4)));
     }
 

@@ -556,6 +556,9 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ListHostedMediaFoldersForTesting
     { get; set; }
 
+    // How long a list may take before the row that says so shows. A test ends the wait itself.
+    internal Func<CancellationToken, Task> WaitBeforeLoadingRow { get; set; } = static token => Task.Delay(500, token);
+
     internal Func<string, string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
         CloneHostedMediaFolderForTesting
     { get; set; }
@@ -921,7 +924,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     {
         try
         {
-            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            await WaitBeforeLoadingRow(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

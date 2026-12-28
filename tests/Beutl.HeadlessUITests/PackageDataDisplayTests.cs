@@ -302,7 +302,7 @@ public sealed class PackageDataDisplayTests
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.ViewMode.Value = FileBrowserViewMode.List;
         vm.RootPath.Value = TemplatesRoot;
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TestLimits.Hang);
         FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == package);
         // Until then the nuspec's title, the name of a release, is not shown in its place.
         Assert.That(ShownOrder(), Is.EqualTo(new[] { _id, Path.GetFileName(folder) }));
@@ -331,7 +331,7 @@ public sealed class PackageDataDisplayTests
             TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.RootPath.Value = package;
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TestLimits.Hang);
         Assert.That(ShownNames(), Is.EqualTo((_id, _id)));
 
         PackageDisplayNames.Default.Remember(_id, StoreName);

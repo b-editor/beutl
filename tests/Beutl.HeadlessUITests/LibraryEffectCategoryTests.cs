@@ -305,7 +305,7 @@ public sealed class LibraryEffectCategoryTests
             window.KeyTextInput(nameof(RadialBlur));
             Press(Key.Down, PhysicalKey.ArrowDown);
             Press(Key.Enter, PhysicalKey.Enter);
-            Assert.That(await picked.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(typeof(RadialBlur)));
+            Assert.That(await picked.WaitAsync(TestLimits.Hang), Is.EqualTo(typeof(RadialBlur)));
         }
         finally
         {
@@ -342,7 +342,7 @@ public sealed class LibraryEffectCategoryTests
 
             picker.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
             presenter.ShowAll = true;
-            await viewModel.SearchTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.SearchTask.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.That(picker.Items.Last(), Is.EqualTo(Strings.Others));
             Assert.That(picker.SelectedItem, Is.EqualTo(GraphicsStrings.FilterEffectCategory_BlurAndSharpen));

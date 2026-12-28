@@ -50,7 +50,7 @@ public class BitmapViewSourceLifetimeTests
                 }
             });
             worker.Start();
-            Assert.That(worker.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(worker.Join(TestLimits.Hang), Is.True);
             Assert.That(workerError, Is.Null);
             AssertCenterPixel(window, red: true);
         }

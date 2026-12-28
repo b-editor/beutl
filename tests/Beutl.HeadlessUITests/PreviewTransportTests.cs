@@ -17,7 +17,7 @@ public sealed class PreviewTransportTests
             if (message.Kind != PreviewTransportEventKind.Error) return;
             // Emulate the UI publishing while signaling reports an error to the server.
             playback = Task.Run(() => current!.SendPlayback("phone", new PreviewPlaybackState(0, "{}")));
-            playbackCompleted = playback.Wait(TimeSpan.FromSeconds(2));
+            playbackCompleted = playback.Wait(TestLimits.Hang);
         });
         current = transport;
         transport.Offer("phone", "hdr", Offer, true, [], false);
@@ -60,7 +60,7 @@ public sealed class PreviewTransportTests
     {
         var messages = Channel.CreateUnbounded<PreviewTransportEvent>();
         await using var transport = new PreviewTransport(message => messages.Writer.TryWrite(message));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         async Task<PreviewTransportEvent> Read(PreviewTransportEventKind kind, string connection)
         {
             await foreach (var message in messages.Reader.ReadAllAsync(timeout.Token))

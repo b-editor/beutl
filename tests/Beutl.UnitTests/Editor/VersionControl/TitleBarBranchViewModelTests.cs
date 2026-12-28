@@ -131,7 +131,7 @@ public class TitleBarBranchViewModelTests
         statusRead.TrySetResult(old);
         branchRead.TrySetResult([new BranchInfo("old", true)]);
         await refresh;
-        await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.Initialization.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.Branches.Select(x => x.Name), Is.EqualTo(new[] { "new" }));
     }
 
@@ -160,7 +160,7 @@ public class TitleBarBranchViewModelTests
         await viewModel.PrepareFlyoutAsync();
         older.SetResult([new BranchInfo("feature", false), new BranchInfo("main", true)]);
         await refresh;
-        await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.Initialization.WaitAsync(TestLimits.Hang);
 
         Assert.That(viewModel.Branches.Select(x => x.Name),
             Is.EqualTo(new[] { "feature", "flyout-refresh", "main" }));
@@ -531,14 +531,14 @@ public class TitleBarBranchViewModelTests
             .Returns(() => { started.TrySetResult(); return release.Task; })
             .ReturnsAsync(new WorkspaceStatus("latest", 2, 0, [], false));
         service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("main", 0, 0, [], false));
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TestLimits.Hang);
         for (int i = 0; i < 20; i++)
         {
             service.Raise(x => x.StatusChanged += null, service.Object, new WorkspaceStatus("latest", 2, 0, [], false));
         }
 
         release.SetResult(new WorkspaceStatus("stale", 0, 0, [], false));
-        await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.Initialization.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.DisplayText.Value, Is.EqualTo("latest ↑2"));
         service.Verify(x => x.GetStatusAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
         service.Verify(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -625,7 +625,7 @@ public class TitleBarBranchViewModelTests
         await viewModel.Initialization;
 
         Task refresh = viewModel.RefreshAsync();
-        await branchReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await branchReadStarted.Task.WaitAsync(TestLimits.Hang);
         service.Raise(
             item => item.StatusChanged += null,
             service.Object,
@@ -881,7 +881,7 @@ public class TitleBarBranchViewModelTests
         await viewModel.Initialization;
 
         Task operation = viewModel.CreateBranchAsync();
-        await promptStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await promptStarted.Task.WaitAsync(TestLimits.Hang);
         serviceSource.Value = replacementService.Object;
         await viewModel.Initialization;
         branchName.SetResult("late-branch");
@@ -935,14 +935,7 @@ public class TitleBarBranchViewModelTests
         Assert.That(viewModel.DisplayText.Value, Is.EqualTo("feature"));
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var timeout = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition() && timeout.Elapsed < TimeSpan.FromSeconds(5))
-        {
-            await Task.Delay(10);
-        }
-    }
+    private static Task WaitUntilAsync(Func<bool> condition) => TestLimits.UntilAsync(condition);
 
     private static Mock<IProjectVersionControlService> CreateServiceMock()
     {

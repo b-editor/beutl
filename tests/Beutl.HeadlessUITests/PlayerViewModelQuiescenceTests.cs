@@ -28,7 +28,7 @@ public class PlayerViewModelQuiescenceTests
         bool mutated = false;
         try
         {
-            await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await sound.Entered.Task.WaitAsync(TestLimits.Hang);
             mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () =>
             {
                 mutated = true;
@@ -50,9 +50,9 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             sound.Release.Set();
-            await playback.WaitAsync(TimeSpan.FromSeconds(5));
+            await playback.WaitAsync(TestLimits.Hang);
             if (mutation is not null)
-                await mutation.WaitAsync(TimeSpan.FromSeconds(5));
+                await mutation.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
 
@@ -94,7 +94,7 @@ public class PlayerViewModelQuiescenceTests
             // queued worker must stop without initializing scene buffers or an audio backend.
             // A loaded CI runner can delay the worker; the ordering, not the 5-second budget,
             // is what this test checks.
-            bool stopped = playback.Wait(TimeSpan.FromSeconds(15));
+            bool stopped = playback.Wait(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(stopped, Is.True);
@@ -106,7 +106,7 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             if (pause is not null)
-                await pause.WaitAsync(TimeSpan.FromSeconds(10));
+                await pause.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -120,7 +120,7 @@ public class PlayerViewModelQuiescenceTests
         bool mutated = false;
         try
         {
-            await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await sound.Entered.Task.WaitAsync(TestLimits.Hang);
             SetPlaybackTask(editor.Player, Task.FromException(new InvalidOperationException("Playback failed.")));
             mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () =>
             {
@@ -141,14 +141,14 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             sound.Release.Set();
-            await composition.WaitAsync(TimeSpan.FromSeconds(5));
+            await composition.WaitAsync(TestLimits.Hang);
             if (mutation is not null)
-                await mutation.WaitAsync(TimeSpan.FromSeconds(5));
+                await mutation.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
 
         Assert.That(mutated, Is.True, "a backend failure must not prevent a safe history operation");
-        await editor.Player.Pause().WaitAsync(TimeSpan.FromSeconds(5));
+        await editor.Player.Pause().WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]
@@ -177,12 +177,12 @@ public class PlayerViewModelQuiescenceTests
                     editor.Player.ShuttleForward();
                 else
                     editor.Player.ShuttleBackward();
-                await moved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await moved.Task.WaitAsync(TestLimits.Hang);
                 Assert.That(editor.Player.IsPlaying.Value, Is.True);
             }
             finally
             {
-                await editor.Player.Pause().WaitAsync(TimeSpan.FromSeconds(5));
+                await editor.Player.Pause().WaitAsync(TestLimits.Hang);
             }
 
             MediaTime stoppedTime = clock.CurrentTime.Value;
@@ -209,7 +209,7 @@ public class PlayerViewModelQuiescenceTests
         Task? closing = null;
         try
         {
-            await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await sound.Entered.Task.WaitAsync(TestLimits.Hang);
             closing = TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false).AsTask();
 
             await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(6)));
@@ -223,9 +223,9 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             sound.Release.Set();
-            await playback.WaitAsync(TimeSpan.FromSeconds(5));
+            await playback.WaitAsync(TestLimits.Hang);
             if (closing is not null)
-                await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                await closing.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
 
@@ -241,9 +241,9 @@ public class PlayerViewModelQuiescenceTests
         SetPlaybackTask(editor.Player, backend.Task);
         try
         {
-            await editor.Player.Pause().WaitAsync(TimeSpan.FromSeconds(8));
+            await editor.Player.Pause().WaitAsync(TestLimits.Hang);
             Assert.That(backend.Task.IsCompleted, Is.False, "only the backend may be abandoned");
-            await editor.Player.Pause().WaitAsync(TimeSpan.FromSeconds(1));
+            await editor.Player.Pause().WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -260,13 +260,13 @@ public class PlayerViewModelQuiescenceTests
         Task render = RenderThread.Dispatcher.InvokeAsync(() =>
         {
             entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            if (!release.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release rendering.");
         });
         Task? pause = null;
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             pause = editor.Player.Pause();
             Assert.That(editor.Player.Pause(), Is.SameAs(pause));
             editor.Player.Play();
@@ -282,9 +282,9 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             release.Set();
-            await render.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.WaitAsync(TestLimits.Hang);
             if (pause is not null)
-                await pause.WaitAsync(TimeSpan.FromSeconds(5));
+                await pause.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -297,7 +297,7 @@ public class PlayerViewModelQuiescenceTests
         Task render = RenderThread.Dispatcher.InvokeAsync(() =>
         {
             renderEntered.TrySetResult();
-            if (!releaseRender.Wait(TimeSpan.FromSeconds(15)))
+            if (!releaseRender.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release rendering.");
         });
         using var callersStarted = new CountdownEvent(2);
@@ -321,7 +321,7 @@ public class PlayerViewModelQuiescenceTests
         { IsBackground = true }).ToArray();
         try
         {
-            await renderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await renderEntered.Task.WaitAsync(TestLimits.Hang);
             object requestLock = typeof(PlayerViewModel)
                 .GetField("_renderRequestLock", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .GetValue(editor.Player)!;
@@ -329,16 +329,16 @@ public class PlayerViewModelQuiescenceTests
             {
                 foreach (Thread thread in threads)
                     thread.Start();
-                Assert.That(callersStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                Assert.That(callersStarted.Wait(TestLimits.Hang), Is.True);
                 // Hold startup before its first await. Both callers must reach the contended
                 // lock before releasing it, so the check-then-start race is deterministic.
                 Assert.That(SpinWait.SpinUntil(() => threads.All(thread =>
                     (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0),
-                    TimeSpan.FromSeconds(5)), Is.True);
+                    TestLimits.Hang), Is.True);
             }
 
-            Task first = await calls[0].Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Task second = await calls[1].Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Task first = await calls[0].Task.WaitAsync(TestLimits.Hang);
+            Task second = await calls[1].Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(first, Is.SameAs(second));
@@ -349,14 +349,14 @@ public class PlayerViewModelQuiescenceTests
         finally
         {
             releaseRender.Set();
-            await render.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.WaitAsync(TestLimits.Hang);
             foreach (var call in calls)
             {
-                Task pause = await call.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                await pause.WaitAsync(TimeSpan.FromSeconds(5));
+                Task pause = await call.Task.WaitAsync(TestLimits.Hang);
+                await pause.WaitAsync(TestLimits.Hang);
             }
             foreach (Thread thread in threads)
-                Assert.That(thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+                Assert.That(thread.Join(TestLimits.Hang), Is.True);
         }
     }
 
@@ -374,7 +374,7 @@ public class PlayerViewModelQuiescenceTests
         Task blocker = ComposeThread.Dispatcher.InvokeAsync(() =>
         {
             entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            if (!release.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release the compose dispatcher.");
         });
         Task? pause = null;
@@ -382,7 +382,7 @@ public class PlayerViewModelQuiescenceTests
         bool bufferWasComposed = false;
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             int generation = GetSessionGuard(editor.Player).Claim(static () => { });
             buffer = ComposeThread.Dispatcher.InvokeAsync(() =>
                 editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, cts.Token));
@@ -401,14 +401,14 @@ public class PlayerViewModelQuiescenceTests
             // may still be queued on the UI dispatcher, but the stop request must already apply.
             if (pause is not null)
                 ComposeThread.Dispatcher.Invoke(static () => { });
-            await blocker.WaitAsync(TimeSpan.FromSeconds(5));
+            await blocker.WaitAsync(TestLimits.Hang);
             if (buffer is not null)
             {
-                using var audio = (await buffer.WaitAsync(TimeSpan.FromSeconds(5))).Audio;
+                using var audio = (await buffer.WaitAsync(TestLimits.Hang)).Audio;
                 bufferWasComposed = audio is not null;
             }
             if (pause is not null)
-                await pause.WaitAsync(TimeSpan.FromSeconds(5));
+                await pause.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
         Assert.That(bufferWasComposed, Is.False);
@@ -433,13 +433,13 @@ public class PlayerViewModelQuiescenceTests
         Task blocker = ComposeThread.Dispatcher.InvokeAsync(() =>
         {
             entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            if (!release.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release the compose dispatcher.");
         });
 
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             int generation = GetSessionGuard(editor.Player).Claim(static () => { });
             var firstRead = ComposeThread.Dispatcher.InvokeAsync(() =>
                 editor.Player.FillAudioData(MediaTime.Zero, editor.Scene, generation, CancellationToken.None));
@@ -450,9 +450,9 @@ public class PlayerViewModelQuiescenceTests
             SetPlaybackTask(editor.Player, devicePlayback.Task);
             release.Set();
 
-            using var first = (await firstRead.WaitAsync(TimeSpan.FromSeconds(5))).Audio;
-            var queuedSnapshot = await queuedAuxiliary.WaitAsync(TimeSpan.FromSeconds(5));
-            var activeSnapshot = await preview.ComposeAudioAsync(twoSeconds, second).WaitAsync(TimeSpan.FromSeconds(5));
+            using var first = (await firstRead.WaitAsync(TestLimits.Hang)).Audio;
+            var queuedSnapshot = await queuedAuxiliary.WaitAsync(TestLimits.Hang);
+            var activeSnapshot = await preview.ComposeAudioAsync(twoSeconds, second).WaitAsync(TestLimits.Hang);
             int graphCount = sound.BlockStartsByGraph.Count;
             using var next = editor.Player.FillAudioData(second, editor.Scene, generation, CancellationToken.None).Audio;
 
@@ -476,7 +476,7 @@ public class PlayerViewModelQuiescenceTests
         {
             release.Set();
             devicePlayback.TrySetResult();
-            await blocker.WaitAsync(TimeSpan.FromSeconds(5));
+            await blocker.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -495,22 +495,22 @@ public class PlayerViewModelQuiescenceTests
                 var requested = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
                 request = Task.Run(() => requested.SetResult(((IPreviewPlayer)editor.Player)
                     .ComposeAudioAsync(MediaTime.Zero, MediaTime.FromSeconds(1))));
-                audio = requested.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                audio = requested.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
                 // Flush any audio work already admitted by the background caller, while the UI
                 // thread is still executing this synchronous history mutation.
                 ComposeThread.Dispatcher.Invoke(static () => { });
                 Assert.That(sound.Entered.Task.IsCompleted, Is.False);
                 return true;
             });
-            await audio!.WaitAsync(TimeSpan.FromSeconds(5));
+            await audio!.WaitAsync(TestLimits.Hang);
             Assert.That(sound.Entered.Task.IsCompleted, Is.True);
         }
         finally
         {
             if (request is not null)
-                await request.WaitAsync(TimeSpan.FromSeconds(5));
+                await request.WaitAsync(TestLimits.Hang);
             if (audio is not null)
-                await audio.WaitAsync(TimeSpan.FromSeconds(5));
+                await audio.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
     }
@@ -526,19 +526,19 @@ public class PlayerViewModelQuiescenceTests
         bool mutated = false;
         try
         {
-            await sound.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await sound.Entered.Task.WaitAsync(TestLimits.Hang);
             mutation = editor.ExecuteGuardedHistoryMutationAsync(() => true, () => mutated = true).AsTask();
             closing = TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false).AsTask();
         }
         finally
         {
             sound.Release.Set();
-            await playback.WaitAsync(TimeSpan.FromSeconds(5));
+            await playback.WaitAsync(TestLimits.Hang);
             if (mutation is not null)
                 await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
-                    await mutation.WaitAsync(TimeSpan.FromSeconds(5)));
+                    await mutation.WaitAsync(TestLimits.Hang));
             if (closing is not null)
-                await closing.WaitAsync(TimeSpan.FromSeconds(5));
+                await closing.WaitAsync(TestLimits.Hang);
             sound.Release.Dispose();
         }
         Assert.That(mutated, Is.False);
@@ -609,7 +609,7 @@ public sealed partial class BlockingPlaybackSound : Sound
     public override void Compose(AudioContext context, Sound.Resource resource)
     {
         Entered.TrySetResult();
-        if (!Release.Wait(TimeSpan.FromSeconds(20)))
+        if (!Release.Wait(TestLimits.Hang))
             throw new TimeoutException("The test did not release audio composition.");
         context.Clear();
     }

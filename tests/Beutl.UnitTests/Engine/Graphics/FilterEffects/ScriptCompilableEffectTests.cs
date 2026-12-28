@@ -101,14 +101,14 @@ public sealed class ScriptCompilableEffectTests
                 Assert.That(resource._scriptRunner, Is.Not.Null);
                 context.ApplyTransactional(resource);
                 Assert.That(context._items, Has.Count.EqualTo(1));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+            }).WaitAsync(TestLimits.Hang);
 
-            await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 

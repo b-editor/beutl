@@ -75,7 +75,7 @@ public class EditorPersistenceLifetimeReviewTests
             }
 
             Exception? error = await Assert.CatchAsync<Exception>(async () =>
-                await service.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+                await service.CloseTabItem(tab, saveChanges: false).AsTask().WaitAsync(TestLimits.Hang));
             Assert.That(error, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
             Assert.That(error!.StackTrace, Does.Contain("SaveState"), "Preserve the view-state failure ahead of subscriber failures.");
             Assert.Multiple(() =>
@@ -101,7 +101,7 @@ public class EditorPersistenceLifetimeReviewTests
             service.SelectedTabItem.Value = null;
             service.TabItems.Remove(tab);
             if (editor.Scene is not null)
-                await tab.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+                await tab.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 }

@@ -214,7 +214,7 @@ public sealed class FlatpakUpdaterTests
                 HeadlessCapture.SaveIfRequested(dialog, nameof(FlatpakUpdaterTests), "ready");
                 Button later = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SecondaryButton");
                 HeadlessTestHelpers.Click(later);
-                await closed.WaitAsync(TimeSpan.FromSeconds(5));
+                await closed.WaitAsync(TestLimits.Hang);
                 Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Ready));
                 Assert.That(hostCalls, Is.Zero);
                 dialog = new UpdateDialog { DataContext = vm };
@@ -230,13 +230,13 @@ public sealed class FlatpakUpdaterTests
                 Button install = dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PrimaryButton");
                 Assert.That(install.Content, Is.EqualTo(ExtensionsStrings.Install));
                 HeadlessTestHelpers.Click(install);
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await started.Task.WaitAsync(TestLimits.Hang);
                 Assert.That(vm.Phase.Value, Is.EqualTo(AppUpdatePhase.Installing));
                 if (outcome == "cancel") dialog.Hide();
                 else finish.SetResult();
             }
 
-            await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
             Assert.That(preparations, Is.EqualTo(1));
             HeadlessTestHelpers.Render();
             Assert.That(Bundles(), Is.Empty);
@@ -266,7 +266,7 @@ public sealed class FlatpakUpdaterTests
         vm.Start();
         await HeadlessTestHelpers.WaitUntilAsync(() => vm.Phase.Value == AppUpdatePhase.Ready);
         await vm.HandlePrimaryButtonClick();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(vm.ProgressText.Value, Is.EqualTo("install failed"));
@@ -275,7 +275,7 @@ public sealed class FlatpakUpdaterTests
         });
 
         vm.Retry();
-        await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(installs, Is.EqualTo(2));
@@ -324,7 +324,7 @@ public sealed class FlatpakUpdaterTests
             });
 
             await vm.HandlePrimaryButtonClick();
-            await vm.UpdateTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            await vm.UpdateTask!.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(vm.ProgressText.Value, Is.EqualTo(MessageStrings.FlatpakUpdateCompleted));
@@ -385,10 +385,10 @@ public sealed class FlatpakUpdaterTests
             }
             else
             {
-                await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await ready.Task.WaitAsync(TestLimits.Hang);
                 using var process = System.Diagnostics.Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(pidFile)));
                 cancellation.Cancel();
-                await Assert.CatchAsync<OperationCanceledException>(async () => await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+                await Assert.CatchAsync<OperationCanceledException>(async () => await operation.WaitAsync(TestLimits.Hang));
                 Assert.That(process.HasExited, Is.True);
             }
         }

@@ -249,7 +249,7 @@ public class SpringEasingTests
         finally
         {
             stopped.Set();
-            writer.Wait(TimeSpan.FromSeconds(10));
+            writer.Wait(TestLimits.Hang);
         }
     }
 

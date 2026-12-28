@@ -151,7 +151,7 @@ public class FrameCacheManagerTests
             Add(manager, i);
         }
 
-        Assert.That(evicted.Wait(TimeSpan.FromSeconds(10)), Is.True,
+        Assert.That(evicted.Wait(TestLimits.Hang), Is.True,
             "eviction must report the surviving blocks; the timeline has no other source for them.");
         Assert.That(TotalCachedFrames(reported), Is.LessThan(AddedFrames));
     }
@@ -427,7 +427,7 @@ public class FrameCacheManagerTests
 
         manager.EnqueueAdd(frame, Ref<Bitmap>.Create(CreateFrame()), default, invalidations);
 
-        Assert.That(drained.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(drained.Wait(TestLimits.Hang), Is.True);
         Assert.That(Contains(manager, frame), Is.EqualTo(added));
     }
 }

@@ -21,7 +21,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class ExportPanelExtensionTests
 {
     private const int PackageId = 619101;
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [TearDown]
     public void RemoveExtension()

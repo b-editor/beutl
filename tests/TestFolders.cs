@@ -3,11 +3,12 @@
 /// <summary>Removes what a test made on disk.</summary>
 /// <remarks>
 /// Windows refuses two things that other systems allow: deleting a read-only file, as Git's objects are, and deleting a
-/// file that is still open, as a worker process keeps it for a moment after its reader is disposed.
+/// file that is still open, as a worker process keeps it for a moment after its reader is disposed. On every system a
+/// file that is written while the folder is deleted leaves the folder behind, "not empty".
 /// </remarks>
 internal static class TestFolders
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10); // short wait: a file that stays open is left
 
     public static void Delete(string directory)
     {
@@ -45,7 +46,7 @@ internal static class TestFolders
                 delete();
                 return;
             }
-            catch (IOException) when (OperatingSystem.IsWindows()
+            catch (IOException ex) when (ex is not DirectoryNotFoundException
                 && Environment.TickCount64 - start < s_timeout.TotalMilliseconds)
             {
                 Thread.Sleep(50);

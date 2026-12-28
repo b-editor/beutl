@@ -60,7 +60,7 @@ public class BrowserSessionViewTests
         view.DownloadCookiesProvider = (_, token) => pending.Task.WaitAsync(token);
         Task download = view.DownloadMediaAsync(new Uri("https://media.test/media.mp4"), null);
         view.DataContext = null;
-        await download.WaitAsync(TimeSpan.FromSeconds(5));
+        await download.WaitAsync(TestLimits.Hang);
         Assert.That(handler.Cookies, Is.Null);
         Assert.That(Directory.Exists(root), Is.False);
     }
@@ -86,7 +86,7 @@ public class BrowserSessionViewTests
             Task download = view.DownloadMediaAsync(new Uri("https://media.test/media.mp4"), null);
             Assert.That(host.Held, Is.EqualTo(1));
             cookies.SetResult([]);
-            await download.WaitAsync(TimeSpan.FromSeconds(5));
+            await download.WaitAsync(TestLimits.Hang);
             Assert.That(host.Held, Is.Zero);
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }

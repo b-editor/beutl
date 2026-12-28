@@ -148,7 +148,7 @@ public sealed class SessionScopedEditorServicesTests
                 Assert.That(waitingWrite.IsCompleted, Is.False, "A write waits until the shared files are replaced.");
             }
 
-            using IProjectFileWriteLease write = await waitingWrite.AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            using IProjectFileWriteLease write = await waitingWrite.AsTask().WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -491,7 +491,7 @@ public sealed class SessionScopedEditorServicesTests
             using var output = new OutputProfileItem(
                 outputContext, backgroundEditor, backgroundWorkspace);
             Assert.That(output.TryStart(out Task? execution), Is.True);
-            await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await outputContext.Started.Task.WaitAsync(TestLimits.Hang);
             try
             {
                 Assert.Multiple(() =>
@@ -506,7 +506,7 @@ public sealed class SessionScopedEditorServicesTests
             finally
             {
                 outputContext.Finish();
-                await execution!.WaitAsync(TimeSpan.FromSeconds(5));
+                await execution!.WaitAsync(TestLimits.Hang);
             }
 
             Assert.That(TestShell.Editor.RunningOutputs.Value, Is.Empty);

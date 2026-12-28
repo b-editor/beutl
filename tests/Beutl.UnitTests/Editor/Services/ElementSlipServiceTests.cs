@@ -89,7 +89,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [back], MediaTime.FromFrames(-200, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
     }
 
@@ -122,7 +122,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-60, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         // 30 frames at 100% from the first key frame uses the 1 s of source before the offset.
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -158,7 +158,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-500, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
     }
@@ -191,7 +191,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-200, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         // 1 s of offset at 50% speed is 60 frames of left slip.
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));

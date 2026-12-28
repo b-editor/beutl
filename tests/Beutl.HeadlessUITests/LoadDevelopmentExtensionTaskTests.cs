@@ -16,7 +16,7 @@ public sealed class LoadDevelopmentExtensionTaskTests
         var loaded = new List<LocalPackage>();
         var task = CreateTask([package], restricted: false, loaded.Add, _ => { });
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(loaded, Is.EqualTo(new[] { package }));
     }
@@ -27,7 +27,7 @@ public sealed class LoadDevelopmentExtensionTaskTests
         var loaded = new List<LocalPackage>();
         var task = CreateTask([new LocalPackage { Name = "DevProbe" }], restricted: true, loaded.Add, _ => { });
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(loaded, Is.Empty);
     }
@@ -49,7 +49,7 @@ public sealed class LoadDevelopmentExtensionTaskTests
             },
             failures => shown = failures);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {

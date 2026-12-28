@@ -92,7 +92,7 @@ public class ContextCommandDispatchTests
 
             Assert.That(operation.IsCompleted, Is.False);
             gate.SetResult();
-            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            await operation.WaitAsync(TestLimits.Hang);
             Assert.That(operation.IsCompletedSuccessfully, Is.True);
         }
         finally
@@ -138,7 +138,7 @@ public class ContextCommandDispatchTests
 
             Assert.That(operation.IsCompleted, Is.False);
             gate.SetResult();
-            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            await operation.WaitAsync(TestLimits.Hang);
             Assert.That(operation.IsCompletedSuccessfully, Is.True);
         }
         finally

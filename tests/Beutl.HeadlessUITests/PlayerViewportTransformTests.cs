@@ -55,7 +55,7 @@ public class PlayerViewportTransformTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
             PlayerViewportTransform first = view.ViewportTransform!;
             Assert.That(first, Is.Not.Null);

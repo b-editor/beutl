@@ -483,7 +483,7 @@ public sealed class ExportPanelQueueTests
         await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: true);
         Assert.That(TestShell.MainViewModel.Status.HasRunningOutputs.Value, Is.True, "It can still be stopped.");
         release.SetResult();
-        await HeadlessTestHelpers.WaitUntilAsync(() => ReadEnds(queue)[0] is not null, TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => ReadEnds(queue)[0] is not null, TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {

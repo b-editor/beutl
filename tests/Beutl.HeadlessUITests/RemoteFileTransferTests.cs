@@ -131,12 +131,7 @@ public sealed class RemoteFileTransferTests
         string filesDir = Path.Combine(_directory, "files");
         Assert.That(Directory.GetFiles(filesDir, $".upload-{pending.TransferId}"), Has.Length.EqualTo(1));
         await session.CloseAsync();
-        for (int attempt = 0;
-             attempt < 200 && Directory.GetFiles(filesDir, ".upload-*").Length != 0;
-             attempt++)
-        {
-            await Task.Delay(10);
-        }
+        await TestLimits.UntilAsync(() => Directory.GetFiles(filesDir, ".upload-*").Length == 0);
         Assert.That(Directory.GetFiles(filesDir, ".upload-*"), Is.Empty);
     }
 

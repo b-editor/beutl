@@ -105,7 +105,7 @@ public class FileBrowserWatchingTests
         {
             browser.ViewMode.Value = mode;
             browser.RootPath.Value = root;
-            await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             var items = mode == FileBrowserViewMode.Tree ? browser.TreeRootItems : browser.Items;
             var textItem = items.Single(item => item.FullPath == file);
             var imageItem = items.Single(item => item.FullPath == image);
@@ -153,7 +153,7 @@ public class FileBrowserWatchingTests
         var window = new Window { Content = new FileBrowserTabView { DataContext = browser }, Width = 480, Height = 600 };
         try
         {
-            await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value);
             var projectItems = browser.ProjectDirectoryItems.ToArray();
             var favorites = browser.FavoriteItems.ToArray();
@@ -227,7 +227,7 @@ public class FileBrowserWatchingTests
         {
             browser.ViewMode.Value = mode;
             browser.RootPath.Value = root;
-            await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             var folder = tree ? browser.TreeRootItems.Single() : null;
             if (folder is not null) folder.IsExpanded.Value = true;
             var items = folder?.Children ?? browser.Items;
@@ -278,7 +278,7 @@ public class FileBrowserWatchingTests
         browser.AddPathsToFavorites([kept, removedDirectory]);
         try
         {
-            await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => !browser.IsLoadingMediaFiles.Value);
             var collections = new[] { browser.FavoriteItems, browser.ProjectDirectoryItems, browser.MediaFileItems };
             var retained = collections.Select(items => items.Single(item => item.FullPath == kept)).ToArray();
@@ -332,7 +332,7 @@ public class FileBrowserWatchingTests
         {
             browser.ViewMode.Value = mode;
             browser.RootPath.Value = root;
-            var watcher = await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var watcher = await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             var items = mode == FileBrowserViewMode.Tree ? browser.TreeRootItems : browser.Items;
             browser.SelectedItems.Add(items.Single());
             window.Show();
@@ -344,7 +344,7 @@ public class FileBrowserWatchingTests
                 startup.Service.Changed += () => delivered.SetResult();
                 startup.Service.OnWatcherError(watcher, new ErrorEventArgs(new DirectoryNotFoundException(root)));
                 startup.Resume();
-                await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await delivered.Task.WaitAsync(TestLimits.Hang);
             }
             else
             {
@@ -389,7 +389,7 @@ public class FileBrowserWatchingTests
             catch (UnauthorizedAccessException) { }
             browser.ViewMode.Value = FileBrowserViewMode.Tree;
             browser.RootPath.Value = root;
-            await startup.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await startup.Entered.Task.WaitAsync(TestLimits.Hang);
             var sibling = browser.TreeRootItems.Single(item => item.FullPath == readable);
             sibling.IsExpanded.Value = true;
             var keptChild = sibling.Children!.Single();
@@ -431,7 +431,7 @@ public class FileBrowserWatchingTests
             Service = new DirectoryWatcherService(TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), watcher =>
             {
                 Entered.TrySetResult(watcher);
-                if (!_release.Task.Wait(TimeSpan.FromSeconds(10)))
+                if (!_release.Task.Wait(TestLimits.Hang))
                     throw new TimeoutException("The test did not release watcher startup.");
                 if (enableNativeWatcher) watcher.EnableRaisingEvents = true;
             });
@@ -461,7 +461,7 @@ public class FileBrowserWatchingTests
                     entered.SetResult();
                     try
                     {
-                        if (!release.Wait(TimeSpan.FromSeconds(5)))
+                        if (!release.Wait(TestLimits.Hang))
                             throw new TimeoutException("The UI did not release watcher startup.");
                         instance.EnableRaisingEvents = true;
                     }
@@ -482,7 +482,7 @@ public class FileBrowserWatchingTests
         try
         {
             browser.RootPath.Value = root;
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             window.Show();
             HeadlessTestHelpers.Render();
             Assert.That(finished.Task.IsCompleted, Is.False, "Rendering must run while watcher startup is still blocked.");
@@ -512,7 +512,7 @@ public class FileBrowserWatchingTests
         finally
         {
             release.Set();
-            await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await finished.Task.WaitAsync(TestLimits.Hang);
             window.Close();
             browser.Dispose();
             Directory.Delete(root, recursive: true);

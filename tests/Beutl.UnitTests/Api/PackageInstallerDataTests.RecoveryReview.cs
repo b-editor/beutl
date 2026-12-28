@@ -20,15 +20,15 @@ public partial class PackageInstallerDataTests
             step => { if (step == "waiting-for-lock") waiting.TrySetResult(); }, cancellation.Token));
         try
         {
-            await waiting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await waiting.Task.WaitAsync(TestLimits.Hang);
             cancellation.Cancel();
-            await Assert.ThrowsAsync<OperationCanceledException>(async () => await recovery.WaitAsync(TimeSpan.FromSeconds(5)));
+            await Assert.ThrowsAsync<OperationCanceledException>(async () => await recovery.WaitAsync(TestLimits.Hang));
         }
         finally
         {
             cancellation.Cancel();
             held.Dispose();
-            try { await recovery.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try { await recovery.WaitAsync(TestLimits.Hang); }
             catch (OperationCanceledException) { }
         }
     }
@@ -45,14 +45,14 @@ public partial class PackageInstallerDataTests
         });
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TestLimits.Hang);
             await Task.Delay(150);
             Assert.That(recovery.IsCompleted, Is.False, "Startup should wait for the publisher, rather than fault or bypass recovery.");
         }
         finally
         {
             held.Dispose();
-            await recovery.WaitAsync(TimeSpan.FromSeconds(5));
+            await recovery.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -110,11 +110,11 @@ public partial class PackageInstallerDataTests
             string journal = Path.Combine(staging, "install.json");
             observedTerminalState = !File.Exists(journal) || JsonNode.Parse(File.ReadAllText(journal))!["Phase"]!.GetValue<int>() == 3;
             observerWork = Task.Run(() => _installer.UninstallDataPackage(name + ".Observer"));
-            completedInsideObserver = observerWork.Wait(TimeSpan.FromSeconds(2));
+            completedInsideObserver = observerWork.Wait(TestLimits.Hang);
         });
         PackageInstaller.RecoverDataPackageInstalls(_repository);
         Assert.That(observerWork, Is.Not.Null);
-        await observerWork!.WaitAsync(TimeSpan.FromSeconds(5));
+        await observerWork!.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(observedTerminalState, Is.True);

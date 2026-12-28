@@ -229,7 +229,7 @@ public class FilterEffectInputRenderTests
         using var provider = new FrameProviderImpl(scene, new Rational(2, 1), renderer, progress);
         for (int i = 0; i < 2; i++)
         {
-            using var image = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+            using var image = await provider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang);
             Assert.That(image, Is.Not.Null);
             Assert.That(image!.GetPixelSpan<ushort>().ToArray(), Is.EqualTo(expected[i]));
         }

@@ -31,7 +31,7 @@ public class OutputFileSafetyTests
         Task<Exception?> execution = CaptureFailure(output.RunAsync(cancellation.Token));
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(File.ReadAllText(destination), Is.EqualTo("previous complete output"));
             cancellation.Cancel();
             Assert.That(await execution, Is.InstanceOf<OperationCanceledException>());

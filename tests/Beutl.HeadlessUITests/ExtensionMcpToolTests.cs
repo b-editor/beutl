@@ -223,15 +223,15 @@ public sealed class ExtensionMcpToolTests
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
             Task<CallToolResult> call = client.CallToolAsync("Test.Slow.slow").AsTask();
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await entered.Task.WaitAsync(TestLimits.Hang);
 
             Task drain = provider.RemoveExtensions(-45003).DrainAsync().AsTask();
             await Task.Delay(100);
             Assert.That(drain.IsCompleted, Is.False);
 
             release.TrySetResult();
-            Assert.That(Text(await call.WaitAsync(TimeSpan.FromSeconds(10))), Is.EqualTo("finished"));
-            await drain.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(Text(await call.WaitAsync(TestLimits.Hang)), Is.EqualTo("finished"));
+            await drain.WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -528,13 +528,13 @@ public sealed class ExtensionMcpToolTests
     public async Task Removed_extension_can_unload_while_its_tool_snapshot_is_retained()
     {
         var (catalog, tool, assembly) = CreateRetiredCollectibleCatalog();
-        for (int i = 0; i < 20 && assembly.IsAlive; i++)
+        await TestLimits.UntilAsync(() =>
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            await Task.Delay(10);
-        }
+            return !assembly.IsAlive;
+        });
 
         Assert.Multiple(() =>
         {

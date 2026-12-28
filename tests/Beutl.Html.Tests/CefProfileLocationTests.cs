@@ -164,10 +164,10 @@ public class CefProfileLocationTests
             using Process worker = Process.GetProcessById(pid);
             process.Dispose();
 
-            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await worker.WaitForExitAsync().WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
-                Assert.That(worker.ExitCode, Is.EqualTo(0), "The worker was killed instead of exiting cleanly.");
+                Assert.That(process.ExitCode, Is.EqualTo(0), "The worker was killed instead of exiting cleanly.");
                 Assert.That(Directory.Exists(profile), Is.False, "The profile folder was left behind.");
             });
         }

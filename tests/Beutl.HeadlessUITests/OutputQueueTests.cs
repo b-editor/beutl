@@ -21,7 +21,7 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class OutputQueueTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     public async Task Outputs_run_in_the_order_they_were_asked_for()

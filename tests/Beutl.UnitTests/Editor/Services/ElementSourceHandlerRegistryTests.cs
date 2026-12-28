@@ -94,7 +94,7 @@ public sealed class ElementSourceHandlerRegistryTests
             lease!.Dispose();
         }
 
-        await drain.WaitAsync(TimeSpan.FromSeconds(5));
+        await drain.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -233,7 +233,7 @@ public sealed class ElementSourceHandlerRegistryTests
         ]);
 
         Task addition = Task.Run(() => provider.AddExtensions(4, [extension]));
-        Assert.That(invalidGetterEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(invalidGetterEntered.Wait(TestLimits.Hang), Is.True);
         Task<bool> acquisition = Task.Run(() =>
         {
             bool acquired = registry.TryAcquire(
@@ -243,12 +243,12 @@ public sealed class ElementSourceHandlerRegistryTests
             return acquired;
         });
         Assert.That(
-            await acquisition.WaitAsync(TimeSpan.FromSeconds(2)),
+            await acquisition.WaitAsync(TestLimits.Hang),
             Is.False,
             "Plugin getters must run before the registry gate is acquired.");
 
         releaseInvalidGetter.Set();
-        await addition.WaitAsync(TimeSpan.FromSeconds(5));
+        await addition.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -337,7 +337,7 @@ public sealed class ElementSourceHandlerRegistryTests
             get
             {
                 entered.Set();
-                if (!release.Wait(TimeSpan.FromSeconds(5)))
+                if (!release.Wait(TestLimits.Hang))
                     throw new TimeoutException("The invalid handler getter was not released.");
                 return typeof(string);
             }

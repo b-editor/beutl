@@ -79,7 +79,7 @@ public sealed class ScenePanelTests
         {
             Task rendered = editor.Player.AfterRendered.Take(1).ToTask();
             editor.Player.QueuePreviewRender();
-            await rendered.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(2);
 
             Click(new Point(preview.image.Bounds.Width / 2, preview.image.Bounds.Height / 2));
@@ -284,9 +284,11 @@ public sealed class ScenePanelTests
             onTheWay = host.Scene.MasterVolume.Value;
             host.Window.MouseUp(press + new Point(14, 0), MouseButton.Left);
             HeadlessTestHelpers.Settle();
+            // The sample rate is set a moment after the drag, and has to be the step before that of the volume.
+            if (name == "sampleRateEditor")
+                await host.WaitForAsync(() => host.Scene.SampleRate.Value > before.SampleRate);
         }
 
-        await host.WaitForAsync(() => host.Scene.SampleRate.Value > before.SampleRate);
         Assert.Multiple(() =>
         {
             Assert.That(Values().Layers, Is.GreaterThan(before.Layers));

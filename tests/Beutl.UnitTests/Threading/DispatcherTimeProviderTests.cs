@@ -22,16 +22,16 @@ public sealed class DispatcherTimeProviderTests
                 executed.TrySetResult(dispatcher.CheckAccess());
             });
             // Advance only after the dispatcher has armed its wait, so posting cannot wake it.
-            await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5));
+            await time.TimerCreated.WaitAsync(TestLimits.Hang);
 
             time.Advance(TimeSpan.FromMinutes(1));
 
-            Assert.That(await executed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await executed.Task.WaitAsync(TestLimits.Hang), Is.True);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 
@@ -49,14 +49,14 @@ public sealed class DispatcherTimeProviderTests
             {
                 executed.TrySetResult(dispatcher.CheckAccess());
             });
-            await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5));
+            await time.TimerCreated.WaitAsync(TestLimits.Hang);
 
-            Assert.That(await executed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await executed.Task.WaitAsync(TestLimits.Hang), Is.True);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 
@@ -74,7 +74,7 @@ public sealed class DispatcherTimeProviderTests
         try
         {
             dispatcher.Schedule(delay, () => executed.TrySetResult(dispatcher.CheckAccess()));
-            Assert.That(await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(maximumWait));
+            Assert.That(await time.TimerCreated.WaitAsync(TestLimits.Hang), Is.EqualTo(maximumWait));
 
             if (!advanceBeforeFirstTimer)
                 time.Advance(maximumWait);
@@ -82,18 +82,18 @@ public sealed class DispatcherTimeProviderTests
             TimeSpan nextWait;
             do
             {
-                nextWait = await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5));
+                nextWait = await time.TimerCreated.WaitAsync(TestLimits.Hang);
             } while (nextWait == maximumWait);
             Assert.That(nextWait, Is.EqualTo(delay - maximumWait));
             Assert.That(executed.Task.IsCompleted, Is.False);
 
             time.Advance(delay - maximumWait);
-            Assert.That(await executed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await executed.Task.WaitAsync(TestLimits.Hang), Is.True);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 
@@ -118,28 +118,28 @@ public sealed class DispatcherTimeProviderTests
 
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             // Finish posting before the dispatcher arms its first timed wait.
             dispatcher.Schedule(TimeSpan.FromMinutes(1), () => executed.TrySetResult(dispatcher.CheckAccess()));
             release.TrySetResult();
-            await initial.WaitAsync(TimeSpan.FromSeconds(5));
-            await time.ClockCheckedAfterTimer.WaitAsync(TimeSpan.FromSeconds(5));
+            await initial.WaitAsync(TestLimits.Hang);
+            await time.ClockCheckedAfterTimer.WaitAsync(TestLimits.Hang);
 
             TimeSpan remaining;
             do
             {
-                remaining = await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5));
+                remaining = await time.TimerCreated.WaitAsync(TestLimits.Hang);
             } while (remaining != advance - rearmAdvance);
 
             time.Advance(advance - rearmAdvance);
 
-            Assert.That(await executed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await executed.Task.WaitAsync(TestLimits.Hang), Is.True);
         }
         finally
         {
             release.TrySetResult();
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 

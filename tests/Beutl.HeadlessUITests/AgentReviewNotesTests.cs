@@ -104,7 +104,9 @@ public sealed class AgentReviewNotesTests
         ui.Capture("4-range");
         await WriteAsync(ui.Timeline.NoteFlyout!, "Speed this up");
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 4);
-        await SettleAsync();
+        // The tab takes each note once it is ready for it.
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.Notes.Count == 4 && tab.CanSend);
+        SkipMotion(ui);
         ui.Capture("5-composer");
         Assert.Multiple(() =>
         {
@@ -260,7 +262,7 @@ public sealed class AgentReviewNotesTests
         AgentReviewNotesBar bar = null!;
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Window.GetVisualDescendants().OfType<AgentReviewNotesBar>().SingleOrDefault() is { } found
             && (bar = found).GetVisualDescendants().OfType<Button>().Count(button => button.Name == "GoToNote") == 2);
-        await SettleAsync();
+        SkipMotion(ui);
         T Row<T>(int index, string name) where T : Control
             => bar.GetVisualDescendants().OfType<T>().Where(control => control.Name == name).ElementAt(index);
 
@@ -293,7 +295,7 @@ public sealed class AgentReviewNotesTests
 
         HeadlessTestHelpers.Click(Row<Button>(0, "RemoveNote"), move: true, ticks: 3);
         Assert.That(tab.Notes.Select(item => (item.Number, item.Text)), Is.EqualTo(new[] { (1, "Shorter") }));
-        await SettleAsync();
+        SkipMotion(ui);
         HeadlessTestHelpers.Click(bar.RemoveAllNotes, move: true, ticks: 3);
         Assert.That((tab.HasNotes, ui.Notes.Length), Is.EqualTo((false, 0)));
         await tab.StopAsync();
@@ -375,11 +377,11 @@ public sealed class AgentReviewNotesTests
         Assert.That(AgentReviewSession.SenderOf(ui.Editor, pin), Is.Null);
     }
 
-    // Waits until the rows have moved into place.
-    private static async Task SettleAsync()
+    // Lets the rows move into place.
+    private static void SkipMotion(EditorWindow ui)
     {
-        await Task.Delay(500);
-        HeadlessTestHelpers.Render(10);
+        HeadlessTestHelpers.Settle();
+        FrameClock.SkipMotion(ui.Window);
     }
 
     private static bool Near(AgentNoteRegion a, AgentNoteRegion b)
@@ -503,7 +505,7 @@ public sealed class AgentReviewNotesTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             Editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
         }
 

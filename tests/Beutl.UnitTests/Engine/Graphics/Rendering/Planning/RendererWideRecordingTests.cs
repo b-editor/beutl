@@ -140,7 +140,7 @@ public sealed class RendererWideRecordingTests
                 dispatcher: dispatcher);
 
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
 
             Assert.DoesNotThrow(renderer.Dispose);
             Assert.Multiple(() =>
@@ -153,7 +153,7 @@ public sealed class RendererWideRecordingTests
         {
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcher.Thread.Join(TestLimits.Hang);
             renderer?.Dispose();
         }
     }
@@ -173,17 +173,17 @@ public sealed class RendererWideRecordingTests
                 () => new DispatcherDisposalProbeRenderTarget(disposalState));
             renderer = new ConcurrentDisposeProbeRenderer(dispatcher, surface, hookState);
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
 
             Task[] disposals = Enumerable.Range(0, 8)
                 .Select(_ => Task.Run(() =>
                 {
-                    start.Wait(TimeSpan.FromSeconds(5));
+                    start.Wait(TestLimits.Hang);
                     renderer.Dispose();
                 }))
                 .ToArray();
             start.Set();
-            Assert.That(Task.WaitAll(disposals, TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(Task.WaitAll(disposals, TestLimits.Hang), Is.True);
 
             Assert.Multiple(() =>
             {
@@ -196,7 +196,7 @@ public sealed class RendererWideRecordingTests
             start.Set();
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcher.Thread.Join(TestLimits.Hang);
             renderer?.Dispose();
         }
     }
@@ -226,7 +226,7 @@ public sealed class RendererWideRecordingTests
                 {
                     Task task = Task.Run(operation);
                     Assert.That(
-                        SpinWait.SpinUntil(() => task.IsCompleted, TimeSpan.FromSeconds(1)),
+                        SpinWait.SpinUntil(() => task.IsCompleted, TestLimits.Hang),
                         Is.True,
                         "a cache API waited on a dispatcher that can no longer accept work");
                     Assert.That(task.Exception?.GetBaseException(), Is.TypeOf<InvalidOperationException>());
@@ -245,14 +245,14 @@ public sealed class RendererWideRecordingTests
                 dispatcher.Shutdown();
                 AssertCacheApisAreRejected();
             });
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
             AssertCacheApisAreRejected();
         }
         finally
         {
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcher.Thread.Join(TestLimits.Hang);
             renderer?.Dispose();
         }
     }
@@ -275,7 +275,7 @@ public sealed class RendererWideRecordingTests
                 entered.Set();
                 release.Wait(TimeSpan.FromSeconds(30));
             }, DispatchPriority.High);
-            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(entered.Wait(TestLimits.Hang), Is.True);
 
             dispatcher.Shutdown();
             GC.Collect();
@@ -287,7 +287,7 @@ public sealed class RendererWideRecordingTests
             release.Set();
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcherJoined = dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcherJoined = dispatcher.Thread.Join(TestLimits.Hang);
         }
 
         GC.Collect();
@@ -428,27 +428,27 @@ public sealed class RendererWideRecordingTests
                     }
                 },
                 DispatchPriority.High);
-            renderThreadWasBlocked = renderThreadBlocked.Task.Wait(TimeSpan.FromSeconds(5));
+            renderThreadWasBlocked = renderThreadBlocked.Task.Wait(TestLimits.Hang);
 
             clearThread.Start();
-            clearDidStart = clearStarted.Task.Wait(TimeSpan.FromSeconds(5));
+            clearDidStart = clearStarted.Task.Wait(TestLimits.Hang);
             clearWasQueued = SpinWait.SpinUntil(
                 () => (clearThread.ThreadState & ThreadState.WaitSleepJoin) != 0,
-                TimeSpan.FromSeconds(5));
+                TestLimits.Hang);
 
             RenderThread.Dispatcher.Dispatch(renderer.Dispose, DispatchPriority.High);
         }
         finally
         {
             releaseRenderThread.TrySetResult();
-            blockerWasDrained = blockerCompleted.Task.Wait(TimeSpan.FromSeconds(5));
+            blockerWasDrained = blockerCompleted.Task.Wait(TestLimits.Hang);
             clearCompleted = (clearThread.ThreadState & ThreadState.Unstarted) != 0
-                || clearThread.Join(TimeSpan.FromSeconds(5));
+                || clearThread.Join(TestLimits.Hang);
             if (blockerWasDrained)
             {
                 renderThreadWasDrained = RenderThread.Dispatcher
                     .InvokeAsync(static () => { })
-                    .Wait(TimeSpan.FromSeconds(5));
+                    .Wait(TestLimits.Hang);
             }
         }
 
@@ -878,7 +878,7 @@ public sealed class RendererWideRecordingTests
             dispatcher: dispatcher);
         dispatcher.Invoke(() => renderer.UpdateFrame(frame));
         dispatcher.Shutdown();
-        if (!dispatcher.Thread.Join(TimeSpan.FromSeconds(5)))
+        if (!dispatcher.Thread.Join(TestLimits.Hang))
             throw new TimeoutException("The test dispatcher did not stop.");
 
         root.Detach(drawable);

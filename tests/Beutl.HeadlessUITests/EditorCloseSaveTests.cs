@@ -84,7 +84,7 @@ public class EditorCloseSaveTests
         using IDisposable faults = StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
         {
             if (step != StorageWriteStep.Replace || path != elementPath || !replacingElement.TrySetResult()) return;
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
         });
 
         try
@@ -96,7 +96,7 @@ public class EditorCloseSaveTests
             bool autoSaveStartedDuringSave;
             try
             {
-                await replacingElement.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await replacingElement.Task.WaitAsync(TestLimits.Hang);
                 using (IDisposable? competingWrite = TestShell.Editor.ActiveWorkspace.Value.TryBeginProjectFileWrite())
                     writerWasHeld = competingWrite is null;
 
@@ -111,8 +111,8 @@ public class EditorCloseSaveTests
                 release.Set();
             }
 
-            Assert.That(await save.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
-            Assert.That(await autoSaveCompleted.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.Null);
+            Assert.That(await save.WaitAsync(TestLimits.Hang), Is.True);
+            Assert.That(await autoSaveCompleted.Task.WaitAsync(TestLimits.Hang), Is.Null);
             Assert.Multiple(() =>
             {
                 Assert.That(writerWasHeld, Is.True);
@@ -139,14 +139,14 @@ public class EditorCloseSaveTests
         {
             if (step != StorageWriteStep.Replace || path != uri.LocalPath || Interlocked.Increment(ref writes) != 1) return;
             started.SetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
         });
         try
         {
             EditViewModel.IsAutoSaveSuppressedForTesting = false;
             editor.Scene.Duration.Value = MediaTime.FromSeconds(71);
             editor.HistoryManager.Commit("First edit");
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(Avalonia.Threading.Dispatcher.UIThread.CheckAccess(), Is.True);
 
             editor.Scene.Duration.Value = MediaTime.FromSeconds(72);
@@ -159,7 +159,7 @@ public class EditorCloseSaveTests
             HeadlessTestHelpers.Render();
 
             release.Set();
-            Assert.That(await explicitSave.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(await explicitSave.WaitAsync(TestLimits.Hang), Is.True);
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!);
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(72)));
         }
@@ -336,12 +336,12 @@ public class EditorCloseSaveTests
         try
         {
             editor.ScheduleMediaFingerprints();
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             Task close = closeProject ? TestShell.Project.CloseProjectAsync()
                 : TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!).AsTask();
             Assert.That(close.IsCompleted, Is.False);
             release.SetResult();
-            await close.WaitAsync(TimeSpan.FromSeconds(10));
+            await close.WaitAsync(TestLimits.Hang);
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(sceneUri).MediaFingerprints.ContainsKey(new Uri(media).AbsoluteUri), Is.True);
         }
         finally { release.TrySetResult(); await TestReset.ResetShellAsync(); }
@@ -398,7 +398,7 @@ public class EditorCloseSaveTests
             writer.Dispose();
         }
 
-        await close.WaitAsync(TimeSpan.FromSeconds(10));
+        await close.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
     }
@@ -473,7 +473,7 @@ public class EditorCloseSaveTests
         }
         finally { writer.Dispose(); }
 
-        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
 
         Assert.That(TestShell.Editor.TabItems, Does.Not.Contain(tab));
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(uri).Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
@@ -565,7 +565,7 @@ public class EditorCloseSaveTests
             elements[1].Name.Value = "Two edited";
             editor.HistoryManager.Commit();
 
-            await autoSaveFinished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await autoSaveFinished.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             int errorToasts = notifications.All.Count(
