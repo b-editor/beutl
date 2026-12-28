@@ -180,6 +180,14 @@ public partial class PlayerView
                 return;
             }
 
+            // The mark is on the object, as far as its selection goes.
+            if (Kind == TransformHandlesOverlay.HandleKind.Center && _shift && View.transformHandlesOverlay.Element is { } marked)
+            {
+                ViewModel.SelectHere(() => EditorSelection.Toggle(marked));
+                e.Handled = true;
+                return;
+            }
+
             _press = CreatePressOnHandles(pp.Position);
             _ensured = null;
 

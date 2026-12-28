@@ -298,7 +298,7 @@ internal sealed class TextCharacterMap
                 known = known is { } wider ? (MathF.Min(wider.Start, a), MathF.Max(wider.End, b)) : (a, b);
             }
 
-            bool isRightToLeft = glyphs.Length > 1 && glyphs[0].Cluster > glyphs[^1].Cluster;
+            bool isRightToLeft = run.Text.IsRightToLeft();
             float right = origin;
             for (int i = 0; i < characters.Length;)
             {

@@ -71,6 +71,7 @@ public partial class PlayerView
         Matrix matrix = transformHandlesOverlay.UserMatrix;
         int generation = _transformHandleGeneration;
         SceneRenderer renderer = ((PlayerViewModel)DataContext!).EditViewModel.Renderer.Value;
+        bool isOfStroke = brush.IsOfStroke;
         _ = UpdateAsync();
 
         async Task UpdateAsync()
@@ -78,7 +79,7 @@ public partial class PlayerView
             try
             {
                 (Rect Box, Matrix Transform)? found = await RenderThread.Dispatcher.InvokeAsync(
-                    () => renderer.IsDisposed ? null : renderer.TryGetRenderedDrawableResource(drawable)?.FindBrushBox());
+                    () => renderer.IsDisposed ? null : renderer.TryGetRenderedDrawableResource(drawable)?.FindBrushBox(isOfStroke));
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != _transformHandleGeneration) return;

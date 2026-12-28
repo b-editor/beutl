@@ -194,6 +194,53 @@ public sealed class PreviewSelectionBarTests
     }
 
     [AvaloniaTest]
+    public async Task Duplicates_of_linked_elements_and_of_a_group_keep_their_layout()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        Scene scene = host.Editor.Scene;
+        scene.Groups.Add([host.Elements[1].Id.Value, host.Elements[2].Id.Value]);
+        await host.PressAsync(s_title);
+        await host.PressBarAsync(PreviewAction.Duplicate);
+        Element text = host.Selection.SelectedElements.Single();
+        Element band = scene.Children.Except(host.Elements).Single(element => element != text);
+        Assert.Multiple(() =>
+        {
+            Assert.That((Place(text).X.Value, Place(text).Y.Value), Is.EqualTo((32f, -88f)));
+            Assert.That((Place(band).X.Value, Place(band).Y.Value), Is.EqualTo((32f, 132f)), "linked, but not selected");
+        });
+
+        // Linked elements go into a group together, which then has the place.
+        await host.PressBarAsync(PreviewAction.Delete);
+        await host.PressAsync(s_title);
+        await host.PressAsync(s_band, RawInputModifiers.Shift);
+        await host.PressBarAsync(PreviewAction.Group);
+        Element[] before = [.. scene.Children];
+        await host.PressBarAsync(PreviewAction.Duplicate);
+        Element group = host.Selection.SelectedElements.Single();
+        Element[] held = [.. scene.Children.Except(before).Where(element => element != group)];
+        Assert.Multiple(() =>
+        {
+            Assert.That((Place(group).X.Value, Place(group).Y.Value), Is.EqualTo((32f, 32f)));
+            Assert.That(held.Select(element => (Place(element).X.Value, Place(element).Y.Value)), Is.EquivalentTo(new[] { (0f, 100f), (0f, -120f) }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Shift_takes_an_element_out_again_also_on_the_mark_in_its_middle()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        await host.PressAsync(s_band);
+        Point mark = host.View.transformHandlesOverlay.PivotImage / host.View.transformHandlesOverlay.FrameScale;
+        Assert.That(host.View.transformHandlesOverlay.HitTest(host.View.transformHandlesOverlay.PivotImage), Is.EqualTo(TransformHandlesOverlay.HandleKind.Center));
+        int steps = host.History.UndoCount;
+        await host.PressAsync(mark, RawInputModifiers.Shift);
+        Assert.That((host.Selection.SelectedElements.Count, host.ShowsBar, host.History.UndoCount), Is.EqualTo((0, false, steps)));
+
+        await host.PressAsync(mark, RawInputModifiers.Shift);
+        Assert.That(host.Selection.SelectedElements, Is.EqualTo(new[] { host.Elements[1] }));
+    }
+
+    [AvaloniaTest]
     public async Task The_bar_centers_turns_over_groups_and_deletes_each_in_one_step()
     {
         using PreviewEditingHost host = await OpenAsync();
@@ -294,7 +341,7 @@ public sealed class PreviewSelectionBarTests
         Rect frame = Bounds(host, host.View.image);
         double Off() => Bounds(host, host.View.transformHandlesOverlay).Y + host.View.transformHandlesOverlay.SelectedBounds!.Value.Center.Y - frame.Center.Y;
         Assert.That(Off(), Is.Zero.Within(0.6));
-        TranslateTransform place = ((TransformGroup)group.Objects.OfType<Drawable>().Single().Transform.Value!).Children.OfType<TranslateTransform>().Single();
+        TranslateTransform place = Place(group);
         float middle = place.Y.Value;
 
         Point from = host.ToWindow(PreviewEditingHost.Middle + new Vector(-200, 100 + middle));
@@ -433,7 +480,7 @@ public sealed class PreviewSelectionBarTests
     }
 
     private static TranslateTransform Place(Element element)
-        => ((TransformGroup)((Drawable)element.Objects.Single()).Transform.Value!).Children.OfType<TranslateTransform>().Single();
+        => ((TransformGroup)element.Objects.OfType<Drawable>().Single().Transform.Value!).Children.OfType<TranslateTransform>().Single();
 
     private static BrushEditorViewModel FindFill(PreviewEditingHost host)
         => (BrushEditorViewModel)host.Editor.FindToolTab<ElementPropertyTabViewModel>()!

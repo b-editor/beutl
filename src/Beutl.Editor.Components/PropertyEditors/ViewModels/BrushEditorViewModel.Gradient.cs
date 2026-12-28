@@ -31,6 +31,9 @@ public sealed partial class BrushEditorViewModel
             _ => null,
         };
 
+    // Whether the brush is that of a stroke.
+    internal bool IsOfStroke => PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is Pen;
+
     // The colors with their places at the playhead, in the order of the brush.
     internal IReadOnlyList<ImmutableGradientStop> ReadStops()
     {
@@ -120,13 +123,19 @@ public sealed partial class BrushEditorViewModel
     internal void MoveStop(float offset)
     {
         int index = SelectedStop.Value;
-        if (Value.Value is not GradientBrush { GradientStops: { } stops } || index >= stops.Count) return;
+        if (Value.Value is not GradientBrush { GradientStops: { } stops } || index >= stops.Count
+            || PropertyLinks.FindEditable(stops[index].Offset) is not { } edited)
+        {
+            return;
+        }
 
         BeginPreview();
-        stops[index].Offset.Value = offset;
+        WriteAtPlayhead(edited, offset, AddedKeyFrames);
+        // An expression can give the others their places.
+        IReadOnlyList<ImmutableGradientStop> placed = ReadStops();
         int place = index;
-        while (place > 0 && stops[place - 1].Offset.Value > offset) place--;
-        while (place < stops.Count - 1 && stops[place + 1].Offset.Value < offset) place++;
+        while (place > 0 && placed[place - 1].Offset > offset) place--;
+        while (place < stops.Count - 1 && placed[place + 1].Offset < offset) place++;
         if (place != index) stops.Move(index, place);
         SelectedStop.Value = place;
         InvalidateFrameCache();

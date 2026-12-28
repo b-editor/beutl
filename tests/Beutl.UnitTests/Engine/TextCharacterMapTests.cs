@@ -327,6 +327,10 @@ public class TextCharacterMapTests
         Assert.That(carets, Is.Ordered.Descending);
         Assert.That(carets[3], Is.Zero.Within(0.01));
         Assert.That(map.HitTest(new Point(carets[1], 20)), Is.EqualTo((1, false)));
+
+        // A letter alone has the same direction as in a word.
+        TextCharacterMap letter = Map(Create("א"));
+        Assert.That((letter.GetCaret(0).X, letter.GetCaret(1).X), Is.EqualTo((letter.Size.Width, 0f)).Within(0.5));
     }
 
     [Test]
