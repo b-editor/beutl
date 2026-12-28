@@ -56,6 +56,106 @@ public sealed class ElementSplitSpeedTests
         return element;
     }
 
+    [Test]
+    public void SplitPlayback_ThreeDimensions([Range(0, 5)] int layout, [Values] bool batch)
+    {
+        PutSceneInAProject();
+        var start = MediaTime.FromSeconds(5);
+        var video = CreateGroupedVideo(125, 0.25);
+        var card = new DrawableObject3D();
+        if (layout != 5) card.Children.Add(layout == 1 ? new DrawableGroup { Children = { video } } : video);
+        var scene = new Scene3D();
+        if (layout == 2) scene.Objects.Add(new Group3D { Children = { card } });
+        else if (layout == 3)
+        {
+            card.Children.Clear();
+            scene.Objects.Add(new Extrusion3D { Children = { video } });
+        }
+        else if (layout < 4) scene.Objects.Add(card);
+        Element element = AddElement(start, MediaTime.FromSeconds(4), layout switch
+        {
+            4 => [card, scene],
+            5 => [video, card, scene],
+            _ => [scene]
+        });
+        var times = FramesFrom(start, 0, 120, new Rational(30));
+        var before = VideoPositions(times);
+        var cut = MediaTime.FromSeconds(6);
+        if (batch)
+            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+                .Apply(_harness.Scene, element, [new TimeRange(cut, MediaTime.FromSeconds(1))], SilenceSplitMode.SplitOnly, false);
+        else
+        {
+            _service.Split(_harness.Scene, [element], cut);
+            _service.Split(_harness.Scene, [Back()], MediaTime.FromSeconds(7));
+        }
+        Assert.That(_harness.Scene.Children.Count, Is.EqualTo(3));
+        Assert.That(VideoPositions(times), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void SplitPlayback_NegativeSceneStart()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(static scene => new Scene3D { Objects = { new DrawableObject3D { Children = { scene } } } },
+            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void SplitPlayback_AnchoredCardKeepsItsSubtree()
+    {
+        var moving = new RectShape { FilterEffect = { Value = new SteppedMotion() } };
+        var fixedVideo = CreateGroupedVideo(offset: 1);
+        fixedVideo.FilterEffect.Value = new SteppedMotion();
+        var anchored = new DrawableObject3D { Children = { fixedVideo } };
+        var scene = new Scene3D { Objects = { new DrawableObject3D { Children = { moving } }, anchored } };
+        Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), scene);
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = TimeRange.FromSeconds(2, 9);
+        new CutDetectionService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+            .ApplySplit(_harness.Scene, element, [MediaTime.FromSeconds(6), MediaTime.FromSeconds(7)], false);
+        var back = BackObject<Scene3D>(Back());
+        var first = ((DrawableObject3D)back.Objects[0]).Children[0];
+        var second = (SourceVideo)((DrawableObject3D)back.Objects[1]).Children[0];
+        Assert.That(((SteppedMotion)first.FilterEffect.Value!).GridOffset.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(second.Start, Is.EqualTo(fixedVideo.Start));
+        Assert.That(second.OffsetPosition.Value, Is.EqualTo(fixedVideo.OffsetPosition.Value));
+        Assert.That(((SteppedMotion)second.FilterEffect.Value!).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
+    [TestCase(false, 100, 0, false)]
+    [TestCase(false, 150, 12, true)]
+    [TestCase(true, 100, 12, false)]
+    public void SplitPlayback_Portal(bool both, float speed, float grid, bool reverse)
+    {
+        PutSceneInAProject();
+        var controller = new DrawableTimeController
+        {
+            Speed = { Value = speed }, FrameRate = { Value = grid },
+            Reverse = { Value = reverse }, Loop = { Value = reverse }
+        };
+        if (reverse) controller.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(0.25)");
+        var upper = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), new PortalObject { Count = { Value = 5 } }, controller);
+        var lower = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), 1);
+        var shape = new RectShape();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 10f } });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = 410f } });
+        shape.Width.SetKeyFrameAnimation(animation);
+        lower.AddObject(shape);
+        _harness.History.Commit("Setup");
+        var rate = new Rational(30);
+        var times = FramesFrom(MediaTime.Zero, 0, 120, rate);
+        var before = ShapeWidths(times);
+        Assert.That(before.Distinct().Count(), Is.GreaterThan(10));
+        _service.Split(_harness.Scene, both ? [upper, lower] : [upper], MediaTime.FromFrames(31, rate));
+        Assert.That(ShapeWidths(times), Is.EqualTo(before));
+        _harness.History.Undo();
+        Assert.That(ShapeWidths(times), Is.EqualTo(before));
+        _harness.History.Redo();
+        Assert.That(ShapeWidths(times), Is.EqualTo(before));
+    }
+
     private static T BackObject<T>(Element back) where T : class
         => back.Objects.OfType<T>().Single();
 
@@ -3119,6 +3219,22 @@ public sealed class ElementSplitSpeedTests
         yield return resource;
         switch (resource)
         {
+            case Scene3D.Resource scene:
+                foreach (var item in scene.Objects)
+                    foreach (var child in Descendants(item)) yield return child;
+                break;
+            case Group3D.Resource group3D:
+                foreach (var item in group3D.Children)
+                    foreach (var child in Descendants(item)) yield return child;
+                break;
+            case DrawableObject3D.Resource card:
+                foreach (var item in card.Children)
+                    foreach (var child in Descendants(item)) yield return child;
+                break;
+            case Extrusion3D.Resource extrusion:
+                foreach (var item in extrusion.Children)
+                    foreach (var child in Descendants(item)) yield return child;
+                break;
             case DrawableTimeController.Resource controller when controller.Target is { } target:
                 foreach (EngineObject.Resource child in Descendants(target))
                     yield return child;
