@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
@@ -204,36 +205,43 @@ public sealed class ExportPanelExtensionTests
         }
     }
 
-    [AvaloniaTest]
-    public async Task Details_bind_the_extension_control_to_the_current_editor()
+    public enum ContextSource
     {
-        var extension = new TextEditor();
-        TestShell.Extensions.AddExtensions(PackageId, [extension]);
+        Inherited,
+        Local,
+        NestedBinding,
+        RootBinding
+    }
+
+    [AvaloniaTest]
+    public async Task Details_bind_the_extension_control_to_the_current_editor([Values] ContextSource source)
+    {
+        TestShell.Extensions.AddExtensions(PackageId, [new TextEditor(source)]);
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("extension-editor");
         harness.Panel.Draft.Value.SelectedEncoder.Value = new TextEncoder();
         var settings = (TextEncoder.TextSettings)harness.Video;
         harness.Panel.ShowDetails();
         using PanelWindow window = new(harness.Panel);
-        ExportEditorHost host = window.Editors.Single(item => item.Editor is TextEditor.Context { Value: "first" });
-        IPropertyEditorContext second = window.Editors.Single(item => item.Editor is TextEditor.Context { Value: "second" }).Editor!;
-        IPropertyEditorContext first = host.Editor!;
+        ExportEditorHost host = window.Editors.Single(item => item.Editor is TextEditor.Context { Inner.Value: "first" });
+        var first = (ExportEditorFieldViewModel)host.DataContext!;
+        var second = (ExportEditorFieldViewModel)window.Editors.Single(item => item.Editor is TextEditor.Context { Inner.Value: "second" }).DataContext!;
 
-        var box = (TextBox)host.Child!;
-        Assert.That(box.Text, Is.EqualTo(settings.First.Value));
-        box.SetCurrentValue(TextBox.TextProperty, "edited");
-        Assert.That(settings.First.Value, Is.EqualTo("edited"));
-
-        host.Editor = second;
-        var replacement = (TextBox)host.Child!;
-        Assert.That(replacement.Text, Is.EqualTo(settings.Second.Value));
-        replacement.SetCurrentValue(TextBox.TextProperty, "changed");
-        Assert.That((settings.First.Value, settings.Second.Value), Is.EqualTo(("edited", "changed")));
-
-        extension.LocalContext = new object();
-        host.Editor = first;
-        Assert.That(host.Child!.DataContext, Is.SameAs(extension.LocalContext));
-        host.Editor = null;
+        Edit(settings.First, settings.Second, "edited");
+        host.DataContext = second;
+        Edit(settings.Second, settings.First, "changed");
+        host.DataContext = null;
         Assert.That(host.Child, Is.Null);
+        host.DataContext = first;
+        Edit(settings.First, settings.Second, "restored");
+
+        void Edit(IProperty<string> current, IProperty<string> other, string value)
+        {
+            string previous = other.Value;
+            var box = host.GetVisualDescendants().OfType<TextBox>().Single();
+            Assert.That(box.Text, Is.EqualTo(current.Value), value);
+            box.SetCurrentValue(TextBox.TextProperty, value);
+            Assert.That((current.Value, other.Value), Is.EqualTo((value, previous)), value);
+        }
     }
 
     private sealed class TextEncoder : ControllableEncodingExtension
@@ -261,28 +269,38 @@ public sealed class ExportPanelExtensionTests
         }
     }
 
-    private sealed class TextEditor : PropertyEditorExtension
+    private sealed class TextEditor(ContextSource source) : PropertyEditorExtension
     {
-        public object? LocalContext { get; set; }
-
         protected internal override void RegisterEditors(PropertyEditorRegistry registry)
-            => registry.Register<string, Context>(property => new Context(this, property), _ =>
-            {
-                if (LocalContext is not null) return new Border { DataContext = LocalContext };
-                var box = new TextBox();
-                box.Bind(TextBox.TextProperty, new Binding(nameof(Context.Value)) { Mode = BindingMode.TwoWay });
-                return box;
-            }, new PropertyEditorOptions { Match = property => property.ImplementedType == typeof(TextEncoder.TextSettings) });
+            => registry.Register<string, Context>(property => new Context(this, property), CreateControl,
+                new PropertyEditorOptions { Match = property => property.ImplementedType == typeof(TextEncoder.TextSettings) });
 
-        public sealed class Context(TextEditor extension, IPropertyAdapter<string> property) : IPropertyEditorContext
+        private Control CreateControl(Context context)
         {
-            public PropertyEditorExtension Extension => extension;
+            var box = new TextBox();
+            string path = source == ContextSource.Inherited ? "Inner.Value" : nameof(Setting.Value);
+            box.Bind(TextBox.TextProperty, new Binding(path) { Mode = BindingMode.TwoWay });
+            if (source == ContextSource.Local)
+                box.DataContext = context.Inner;
+            if (source is ContextSource.RootBinding or ContextSource.NestedBinding)
+                box.Bind(Control.DataContextProperty, new Binding(nameof(Context.Inner)));
+            return source == ContextSource.NestedBinding ? new Border { Child = box } : box;
+        }
 
+        public sealed class Setting(IPropertyAdapter<string> property)
+        {
             public string? Value
             {
                 get => property.GetValue();
                 set => property.SetValue(value);
             }
+        }
+
+        public sealed class Context(TextEditor extension, IPropertyAdapter<string> property) : IPropertyEditorContext
+        {
+            public PropertyEditorExtension Extension => extension;
+
+            public Setting Inner { get; } = new(property);
 
             public void Accept(IPropertyEditorContextVisitor visitor) => visitor.Visit(this);
 

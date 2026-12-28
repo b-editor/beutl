@@ -30,8 +30,8 @@ internal sealed class ExportEditorHost : Decorator
             PropertyEditorViewModel => PropertyEditorContextToViewConverter.FieldWithoutMenu.Build(Editor),
             _ => PropertyEditorContextToViewConverter.Field.Build(Editor),
         };
-        if (child is not null && !child.IsSet(DataContextProperty)) child.DataContext = Editor;
-        Child = child;
+        // The host binds Editor against the field row. The control may bind its own DataContext against the editor.
+        Child = child is null ? null : new Decorator { DataContext = Editor, Child = child };
         if (child is PropertyEditor row) row.EditorStyle = PropertyEditorStyle.Field;
     }
 }
