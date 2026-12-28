@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media.Encoding;
@@ -244,6 +245,29 @@ public sealed class ExportPanelExtensionTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Details_give_a_plain_extension_control_its_editor_and_apply_edits_to_the_encoder()
+    {
+        var row = new StringEditor();
+        TestShell.Extensions.AddExtensions(PackageId, [new TextEditor(ContextSource.Inherited, row)]);
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("extension-plain-control");
+        harness.Panel.Draft.Value.SelectedEncoder.Value = new TextEncoder();
+        var settings = (TextEncoder.TextSettings)harness.Video;
+        harness.Panel.ShowDetails();
+        using PanelWindow window = new(harness.Panel);
+
+        ExportEditorHost host = window.Editors.Single(item => item.Editor is TextEditor.Context { Inner.Value: "first" });
+        var box = host.GetVisualDescendants().OfType<TextBox>().Single();
+        Assert.That(box.IsEffectivelyVisible, Is.True);
+        Assert.That(box.DataContext, Is.SameAs(host.Editor));
+        Assert.That(box.Text, Is.EqualTo(settings.First.Value));
+        Assert.That(row.EditorStyle, Is.EqualTo(PropertyEditorStyle.Field));
+
+        box.SetCurrentValue(TextBox.TextProperty, "edited");
+        Assert.That(settings.First.Value, Is.EqualTo("edited"));
+        Assert.That(settings.Second.Value, Is.EqualTo("second"));
+    }
+
     private sealed class TextEncoder : ControllableEncodingExtension
     {
         public override IEnumerable<string> SupportExtensions() => [".mp4"];
@@ -269,7 +293,7 @@ public sealed class ExportPanelExtensionTests
         }
     }
 
-    private sealed class TextEditor(ContextSource source) : PropertyEditorExtension
+    private sealed class TextEditor(ContextSource source, StringEditor? secondEditor = null) : PropertyEditorExtension
     {
         protected internal override void RegisterEditors(PropertyEditorRegistry registry)
             => registry.Register<string, Context>(property => new Context(this, property), CreateControl,
@@ -277,6 +301,9 @@ public sealed class ExportPanelExtensionTests
 
         private Control CreateControl(Context context)
         {
+            if (secondEditor is not null && context.Inner.Value == "second")
+                return secondEditor;
+
             var box = new TextBox();
             string path = source == ContextSource.Inherited ? "Inner.Value" : nameof(Setting.Value);
             box.Bind(TextBox.TextProperty, new Binding(path) { Mode = BindingMode.TwoWay });
