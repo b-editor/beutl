@@ -113,6 +113,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             return;
 
         ReconcileCurrentView();
+        SearchFolderAgain();
     }
 
     private void OnRootPathChanged(string path)
@@ -189,6 +190,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             _logger.LogWarning(ex, "Failed to reconcile file browser entries");
         }
         RemoveDisposedSelections();
+        // A file that was written again has another size and time, and with them another place in the order.
+        QueueGroups();
     }
 
     public ToolTabExtension Extension => FileBrowserTabExtension.Instance;

@@ -495,6 +495,15 @@ public sealed partial class FileBrowserTabViewModel
         if (await PlanFilesAsync(entries, plannedTargetDir, move, duplicates) is not { } destinations)
             return;
 
+        // The document can have begun to use one of the files while the menu was open.
+        (string, bool)[] atStake =
+        [
+            .. move ? entries : [],
+            .. destinations.Values.Where(file => file.Replaces).Select(file => (Path.Combine(plannedTargetDir, file.Name), false)),
+        ];
+        if (atStake.Length > 0 && !CanMutateAll(atStake))
+            return;
+
         var notMoved = new List<string>();
         Func<IReadOnlyList<(string LocalPath, bool IsDirectory)>, string, CancellationToken, int> transfer = move
             ? (items, target, token) => MoveFilesToDirectoryCore(items, target, notMoved, destinations, token)

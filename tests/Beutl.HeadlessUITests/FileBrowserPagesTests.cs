@@ -202,6 +202,56 @@ public sealed class FileBrowserPagesTests
     }
 
     [AvaloniaTest]
+    public async Task Found_files_and_their_order_follow_the_files()
+    {
+        string small = Write("take small.txt");
+        File.WriteAllText(Write("take large.txt"), new string('x', 100));
+        using Scope scope = await OpenAsync(folder: true);
+        scope.Browser.FolderSort.Value = FileBrowserSort.Size;
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Listed is ["take large.txt", "take small.txt"]);
+        File.WriteAllText(small, new string('x', 1000));
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Listed is ["take small.txt", "take large.txt"]);
+
+        scope.Browser.SearchText.Value = "large";
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Listed is ["take large.txt"]);
+        Write("other large.txt");
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Listed.Length == 2);
+    }
+
+    [AvaloniaTest]
+    public async Task Linked_folders_are_searched_once_and_not_without_end()
+    {
+        string outside = Directory.CreateTempSubdirectory("beutl-linked-").FullName;
+        try
+        {
+            WriteImage(Path.Combine(outside, "linked.png"));
+            Image("own", "a.png");
+            try
+            {
+                Directory.CreateSymbolicLink(Path.Combine(_root, "footage"), outside);
+                Directory.CreateSymbolicLink(Path.Combine(outside, "back"), _root);
+                Directory.CreateSymbolicLink(Path.Combine(_root, "own", "loop"), _root);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Assert.Ignore("This system does not let the test make links.");
+            }
+
+            using Scope scope = await OpenAsync();
+            Assert.That(scope.Browser.MediaFileItems.Select(item => item.FileName), Is.EquivalentTo(new[] { "a.png", "linked.png" }));
+        }
+        finally
+        {
+            foreach (string link in new[] { Path.Combine(_root, "footage"), Path.Combine(outside, "back"), Path.Combine(_root, "own", "loop") })
+            {
+                if (Directory.Exists(link)) Directory.Delete(link);
+            }
+
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clicks_and_keys_select_files()
     {
         foreach (string name in (string[])["1.txt", "2.txt", "3.txt", "4.txt"]) Write(name);

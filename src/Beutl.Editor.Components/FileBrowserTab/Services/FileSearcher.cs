@@ -53,7 +53,8 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
             var results = new List<FileEntry>();
             try
             {
-                SearchRecursive(new DirectoryInfo(directory), matches, results, token);
+                var followed = new HashSet<string>(StringComparer.Ordinal) { FilePathComparison.ResolveCanonicalPath(directory) };
+                SearchRecursive(new DirectoryInfo(directory), matches, results, followed, token);
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (token.IsCancellationRequested)
@@ -89,7 +90,7 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
     }
 
     private void SearchRecursive(
-        DirectoryInfo directory, Func<FileSystemInfo, bool> matches, List<FileEntry> results, CancellationToken token)
+        DirectoryInfo directory, Func<FileSystemInfo, bool> matches, List<FileEntry> results, HashSet<string> followed, CancellationToken token)
     {
         try
         {
@@ -104,12 +105,12 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
 
                 if (matches(entry))
                     results.Add(FileEntry.From(entry));
-                if (entry is DirectoryInfo folder && !LeadsBack(folder))
+                if (entry is DirectoryInfo folder && !LeadsBack(folder, followed))
                     folders.Add(folder);
             }
 
             foreach (DirectoryInfo folder in folders)
-                SearchRecursive(folder, matches, results, token);
+                SearchRecursive(folder, matches, results, followed, token);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException or FileNotFoundException)
         {
@@ -117,15 +118,17 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
         }
     }
 
-    // A link to a folder that it is in would be followed without end.
-    private static bool LeadsBack(DirectoryInfo folder)
+    // A link to a folder that it is in would be followed without end, and so would two folders with links to each other, so
+    // the target of a link is searched only once.
+    private static bool LeadsBack(DirectoryInfo folder, HashSet<string> followed)
     {
         if ((folder.Attributes & FileAttributes.ReparsePoint) == 0) return false;
 
         try
         {
             return folder.ResolveLinkTarget(returnFinalTarget: true) is { } target
-                && FilePathComparison.IsSameOrDescendant(target.FullName, folder.FullName);
+                && (FilePathComparison.IsSameOrDescendant(target.FullName, folder.Parent!.FullName)
+                    || !followed.Add(FilePathComparison.ResolveCanonicalPath(target.FullName)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
