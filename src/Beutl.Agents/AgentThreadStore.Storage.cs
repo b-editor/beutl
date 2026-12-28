@@ -281,8 +281,8 @@ public sealed partial class AgentThreadStore
             number++;
             try
             {
-                entries.Add(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions)
-                    ?? throw new JsonException("Expected a timeline event."));
+                entries.Add(ThreadFilePaths.Resolve(JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions)
+                    ?? throw new JsonException("Expected a timeline event.")));
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
