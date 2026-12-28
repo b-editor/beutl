@@ -730,6 +730,24 @@ public sealed class RemoteComputerLinkTests
         Assert.That(await first.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
     }
 
+    [TestCase("Studio PC", "Studio PC")]
+    [TestCase("  Studio\r\n\tPC \n", "Studio PC")]
+    [TestCase("Studio\u2028\u2029PC", "Studio PC")]
+    [TestCase("スタジオ　PC", "スタジオ　PC")]
+    [TestCase("Studio                    1234", "Studio 1234")]
+    [TestCase("\u202E4321\u202C \u20664321\u2069\u200F", "4321 4321")]
+    [TestCase("👩‍💻 laptop", "👩‍💻 laptop")]
+    [TestCase(" \n\u202E", "")]
+    public void AShownNameIsOneLineInItsOwnOrder(string name, string shown)
+        => Assert.That(RemoteLabel.Clean(name), Is.EqualTo(shown));
+
+    [Test]
+    public void AShownNameIsNotCutInsideACharacter()
+    {
+        Assert.That(RemoteLabel.Clean(new string('x', 99) + "💻"), Is.EqualTo(new string('x', 99)));
+        Assert.That(RemoteLabel.Clean(new string('x', 98) + "💻y"), Is.EqualTo(new string('x', 98) + "💻"));
+    }
+
     [Test]
     public async Task ANameFromAnotherComputerIsOneShortLine()
     {

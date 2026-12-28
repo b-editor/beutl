@@ -868,7 +868,7 @@
     <value>Подключить «{0}»?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Подключайте, только если на «{0}» показан тот же ключ.</value>
+    <value>Подключайте, только если другой компьютер показывает тот же ключ.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Ожидает подтверждения</value>
@@ -877,7 +877,7 @@
     <value>«{0}» разрешён</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Чтобы завершить подключение, подтвердите на «{0}», что ключи совпадают.</value>
+    <value>Чтобы завершить подключение, подтвердите на другом компьютере, что ключи совпадают.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Подключено: «{0}»</value>

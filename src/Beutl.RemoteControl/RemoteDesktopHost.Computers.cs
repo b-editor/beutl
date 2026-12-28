@@ -34,7 +34,6 @@ public enum RemoteLinkResult
 // end the link. Every connection goes over the relay socket that this desktop has open anyway.
 public sealed partial class RemoteDesktopHost
 {
-    private const int MaxLabelLength = 100;
     private const int MaxReconnects = 3;
     private readonly List<PendingLink> _links = [];
     // Computers that this one is asking for the link. They are told nothing meanwhile, as that would end the question.
@@ -293,7 +292,7 @@ public sealed partial class RemoteDesktopHost
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, $"{RemoteComputerMethods.Link} needs RemoteComputerLinkParams.");
 
         var question = new PendingLink(
-            new RemoteLinkRequest(session.Peer, Label(asked.Name), Label(asked.Platform), session.VerificationCode));
+            new RemoteLinkRequest(session.Peer, RemoteLabel.Clean(asked.Name), RemoteLabel.Clean(asked.Platform), session.VerificationCode));
         PendingLink? replaced;
         lock (_gate)
         {
@@ -320,15 +319,6 @@ public sealed partial class RemoteDesktopHost
         // The computer closes the session once its user has compared the code.
         session.Closed += (_, _) => Withdraw(question);
         if (session.IsClosed) Withdraw(question);
-    }
-
-    // The computer wrote these about itself, and they are shown before anyone trusts it: one line, and not too long.
-    private static string Label(string value)
-    {
-        value = string.Concat(value.Select(c => char.IsControl(c) ? ' ' : c)).Trim();
-        if (value.Length <= MaxLabelLength) return value;
-        int length = char.IsHighSurrogate(value[MaxLabelLength - 1]) ? MaxLabelLength - 1 : MaxLabelLength;
-        return value[..length];
     }
 
     // Tells the computers whose link was ended here while they could not be told, as soon as each is online.

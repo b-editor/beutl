@@ -1010,7 +1010,7 @@
     <value>{0}에 연결할까요?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>{0}에 같은 키가 표시되어 있을 때만 연결하세요.</value>
+    <value>상대 컴퓨터에 같은 키가 표시되어 있을 때만 연결하세요.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>확인 대기 중</value>
@@ -1019,7 +1019,7 @@
     <value>{0}을(를) 허용했습니다</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>{0}에서 키가 일치하는지 확인하면 연결이 완료됩니다.</value>
+    <value>상대 컴퓨터에서도 키를 확인하면 연결이 완료됩니다.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>{0}에 연결했습니다</value>

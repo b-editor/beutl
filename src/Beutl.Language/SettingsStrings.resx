@@ -1009,7 +1009,7 @@
     <value>Connect to {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Connect only if {0} shows the same key.</value>
+    <value>Connect only if the other computer shows the same key.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Awaiting confirmation</value>
@@ -1018,7 +1018,7 @@
     <value>{0} is allowed</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>To finish connecting, confirm on {0} that the keys match.</value>
+    <value>To finish connecting, confirm on the other computer that the keys match.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Connected to {0}</value>

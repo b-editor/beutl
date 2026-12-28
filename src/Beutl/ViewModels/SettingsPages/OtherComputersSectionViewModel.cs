@@ -233,8 +233,8 @@ internal sealed class OtherComputerViewModel
             RemoteComputerState.Unreachable => SettingsStrings.OtherComputers_Unreachable,
             RemoteComputerState.Outdated => SettingsStrings.OtherComputers_Outdated,
             RemoteComputerState.Asking => SettingsStrings.OtherComputers_AskingDetails,
-            RemoteComputerState.Confirming => string.Format(SettingsStrings.OtherComputers_ConfirmMessage, computer.Name),
-            RemoteComputerState.Allowed => string.Format(SettingsStrings.OtherComputers_AllowedMessage, computer.Name),
+            RemoteComputerState.Confirming => SettingsStrings.OtherComputers_ConfirmMessage,
+            RemoteComputerState.Allowed => SettingsStrings.OtherComputers_AllowedMessage,
             RemoteComputerState.Offline => Join(computer.Platform, computer.LastConnectedAt is { } at
                 ? string.Format(SettingsStrings.OtherComputers_LastConnected, ExportFormat.Moment(at)) : ""),
             _ => Join(computer.Platform, computer.Version),

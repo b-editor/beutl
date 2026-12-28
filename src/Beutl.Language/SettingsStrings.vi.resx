@@ -868,7 +868,7 @@
     <value>Kết nối với {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Chỉ kết nối nếu {0} hiển thị cùng khóa.</value>
+    <value>Chỉ kết nối nếu máy tính kia hiển thị cùng khóa.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Đang chờ xác nhận</value>
@@ -877,7 +877,7 @@
     <value>Đã cho phép {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Để hoàn tất kết nối, hãy xác nhận trên {0} rằng các khóa khớp nhau.</value>
+    <value>Để hoàn tất kết nối, hãy xác nhận trên máy tính kia rằng các khóa khớp nhau.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Đã kết nối với {0}</value>

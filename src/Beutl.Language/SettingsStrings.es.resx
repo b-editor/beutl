@@ -1010,7 +1010,7 @@
     <value>¿Conectar con {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Conecta solo si {0} muestra la misma clave.</value>
+    <value>Conecta solo si el otro equipo muestra la misma clave.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Pendiente de confirmación</value>
@@ -1019,7 +1019,7 @@
     <value>{0} está permitido</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Para terminar de conectar, confirma en {0} que las claves coinciden.</value>
+    <value>Para terminar de conectar, confirma en el otro equipo que las claves coinciden.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Conectado con {0}</value>

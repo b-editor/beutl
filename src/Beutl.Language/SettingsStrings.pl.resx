@@ -868,7 +868,7 @@
     <value>Połączyć: {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Połącz tylko wtedy, gdy na komputerze {0} widać ten sam klucz.</value>
+    <value>Połącz tylko wtedy, gdy drugi komputer pokazuje ten sam klucz.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Czeka na potwierdzenie</value>
@@ -877,7 +877,7 @@
     <value>Zezwolono: {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Aby dokończyć łączenie, potwierdź na komputerze {0}, że klucze się zgadzają.</value>
+    <value>Aby dokończyć łączenie, potwierdź na drugim komputerze, że klucze się zgadzają.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Połączono: {0}</value>

@@ -92,13 +92,13 @@ public sealed class OtherComputersSectionTests
             "the answer alone connects nothing");
         Notification question = stage.Notifications.Single();
         Assert.That(question.Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_ConfirmTitle, "Studio PC")));
-        Assert.That(question.Message, Is.EqualTo($"{string.Format(SettingsStrings.OtherComputers_ConfirmMessage, "Studio PC")}\n{request.Code}"));
+        Assert.That(question.Message, Is.EqualTo($"{SettingsStrings.OtherComputers_ConfirmMessage}\n{request.Code}"));
         Assert.That(question.Actions!.Select(action => (action.Text, action.IsPrimary)), Is.EqualTo(new[]
         {
             (SettingsStrings.OtherComputers_Connect, true), (Strings.Cancel, false),
         }));
         Assert.That(stage.View.FindControl<OptionsDisplayItem>("Item")!.IsExpanded, Is.True, "the row with the buttons comes into view");
-        Assert.That(row.Details.Value, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_ConfirmMessage, "Studio PC")));
+        Assert.That(row.Details.Value, Is.EqualTo(SettingsStrings.OtherComputers_ConfirmMessage));
         Assert.That(row.Code.Value, Is.EqualTo(request.Code));
         Assert.That(stage.VisibleButtons(row), Is.EqualTo(new[] { SettingsStrings.OtherComputers_Connect, Strings.Cancel }));
         await stage.CaptureAsync("3-confirm");
@@ -122,6 +122,28 @@ public sealed class OtherComputersSectionTests
         stage.Window.MouseMove(new(1, 1));
         await stage.CaptureAsync("3-linked");
         await stage.CaptureNotificationAsync(linked, "3-linked-notification");
+    }
+
+    [AvaloniaTest]
+    public async Task A_name_from_Beutl_Web_cannot_pass_for_the_key()
+    {
+        Stage stage = await OpenAsync();
+        RemoteDesktopHost studio = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", "Studio PC\n\n0000 0000 0000 0000\n\n");
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanConnect.Value: true }]);
+        OtherComputerViewModel row = stage.Section.Computers.Single();
+        const string name = "Studio PC 0000 0000 0000 0000";
+        Assert.That(row.Name.Value, Is.EqualTo(name));
+
+        row.Connect();
+        await stage.SettleAsync(() => studio.LinkRequests.Count == 1);
+        string code = studio.LinkRequests.Single().Code;
+        studio.AllowLink(studio.LinkRequests.Single());
+        await stage.SettleAsync(() => row.CanConfirm.Value && !stage.Notifications.All.IsEmpty);
+
+        Notification question = stage.Notifications.Single();
+        Assert.That(question.Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_ConfirmTitle, name)));
+        Assert.That(question.Message, Is.EqualTo($"{SettingsStrings.OtherComputers_ConfirmMessage}\n{code}"));
+        Assert.That(row.Details.Value, Is.EqualTo(SettingsStrings.OtherComputers_ConfirmMessage));
     }
 
     [AvaloniaTest]

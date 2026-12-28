@@ -131,7 +131,8 @@ the host's user for the link (see [Linking computers](#linking-computers-compute
 
 Beutl Web only distributes keys here as well. Someone between the two computers, such as a compromised Beutl Web, has a
 handshake of its own with each, so the codes differ. It could also answer A itself without asking anyone, and A cannot
-tell that from a real answer. The last step is there for that reason: B then shows another code, or none.
+tell that from a real answer. The last step is there for that reason: B then shows another code, or none. The names of
+the computers come from the same source, so they are shown as one short line, and apart from the code.
 
 Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
 the other computer, or does so as soon as that one is online. The same goes for A when its user gives up in the last

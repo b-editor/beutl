@@ -1010,7 +1010,7 @@
     <value>连接到 {0} 吗？</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>仅当 {0} 上显示相同的密钥时才连接。</value>
+    <value>仅当对方电脑显示相同的密钥时才连接。</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>等待确认</value>
@@ -1019,7 +1019,7 @@
     <value>已允许 {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>在 {0} 上确认密钥一致后，连接即完成。</value>
+    <value>在对方电脑上也确认密钥后，连接即完成。</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>已连接到 {0}</value>

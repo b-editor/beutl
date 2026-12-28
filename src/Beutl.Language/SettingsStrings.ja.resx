@@ -1005,7 +1005,7 @@
     <value>{0} と接続しますか？</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>{0} に同じ鍵が表示されているときだけ、接続してください。</value>
+    <value>相手の PC に同じ鍵が表示されているときだけ、接続してください。</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>確認待ち</value>
@@ -1014,7 +1014,7 @@
     <value>{0} を許可しました</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>{0} でも鍵を確認すると、接続が完了します。</value>
+    <value>相手の PC でも鍵を確認すると、接続が完了します。</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>{0} と接続しました</value>

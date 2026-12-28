@@ -425,6 +425,7 @@ internal sealed class RemoteComputers : IDisposable
     {
         string? published;
         lock (_gate) published = _published?.FirstOrDefault(device => device.Key == request.Key.Value)?.Name;
+        // Stands in the title only: nobody but Beutl decides what the text with the code says.
         string name = ComputerName(published, request.Name);
         Notification notification = request.Step switch
         {
@@ -439,7 +440,7 @@ internal sealed class RemoteComputers : IDisposable
                 ]),
             RemoteLinkStep.Confirm => new Notification(
                 string.Format(SettingsStrings.OtherComputers_ConfirmTitle, name),
-                $"{string.Format(SettingsStrings.OtherComputers_ConfirmMessage, name)}\n{request.Code}",
+                $"{SettingsStrings.OtherComputers_ConfirmMessage}\n{request.Code}",
                 NotificationType.Warning,
                 Actions:
                 [
@@ -448,7 +449,7 @@ internal sealed class RemoteComputers : IDisposable
                 ]),
             _ => new Notification(
                 string.Format(SettingsStrings.OtherComputers_AllowedTitle, name),
-                $"{string.Format(SettingsStrings.OtherComputers_AllowedMessage, name)}\n{request.Code}",
+                $"{SettingsStrings.OtherComputers_AllowedMessage}\n{request.Code}",
                 NotificationType.Success),
         };
         _notifications.Show(notification with { Expiration = Timeout.InfiniteTimeSpan, CancellationToken = dismissed });
@@ -458,7 +459,7 @@ internal sealed class RemoteComputers : IDisposable
     {
         foreach (string? name in names)
         {
-            if (!string.IsNullOrWhiteSpace(name)) return name;
+            if (name is not null && RemoteLabel.Clean(name) is { Length: > 0 } label) return label;
         }
         return SettingsStrings.OtherComputers_Unknown;
     }

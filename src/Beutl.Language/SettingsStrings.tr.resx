@@ -868,7 +868,7 @@
     <value>Bağlanılsın mı: {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Yalnızca şu bilgisayarda aynı anahtar görünüyorsa bağlanın: {0}.</value>
+    <value>Yalnızca diğer bilgisayar aynı anahtarı gösteriyorsa bağlanın.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Onay bekliyor</value>
@@ -877,7 +877,7 @@
     <value>İzin verildi: {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Bağlantıyı tamamlamak için şu bilgisayarda anahtarların eşleştiğini onaylayın: {0}.</value>
+    <value>Bağlantıyı tamamlamak için diğer bilgisayarda anahtarların eşleştiğini onaylayın.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Bağlandı: {0}</value>

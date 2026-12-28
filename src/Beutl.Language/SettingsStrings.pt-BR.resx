@@ -868,7 +868,7 @@
     <value>Conectar a {0}?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Conecte somente se {0} mostrar a mesma chave.</value>
+    <value>Conecte somente se o outro computador mostrar a mesma chave.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Aguardando confirmação</value>
@@ -877,7 +877,7 @@
     <value>{0} foi permitido</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Para concluir a conexão, confirme em {0} que as chaves correspondem.</value>
+    <value>Para concluir a conexão, confirme no outro computador que as chaves correspondem.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Conectado a {0}</value>

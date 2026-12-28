@@ -868,7 +868,7 @@
     <value>Mit {0} verbinden?</value>
   </data>
   <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
-    <value>Verbinden Sie nur, wenn {0} denselben Schlüssel zeigt.</value>
+    <value>Verbinden Sie nur, wenn der andere Computer denselben Schlüssel zeigt.</value>
   </data>
   <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
     <value>Wartet auf Bestätigung</value>
@@ -877,7 +877,7 @@
     <value>{0} ist erlaubt</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Bestätigen Sie auf {0}, dass die Schlüssel übereinstimmen, um die Verbindung abzuschließen.</value>
+    <value>Bestätigen Sie auf dem anderen Computer, dass die Schlüssel übereinstimmen, um die Verbindung abzuschließen.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Mit {0} verbunden</value>
