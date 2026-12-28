@@ -29,7 +29,7 @@ internal static partial class FileTrash
         if (OperatingSystem.IsWindows())
             return RunOnShellThread(path);
         if (OperatingSystem.IsMacOS())
-            return Task.Run(() => MoveOnMacOS(path));
+            return RunOnMacOS(path);
 
         return MoveOnLinuxAsync(path);
     }
@@ -89,6 +89,9 @@ internal static partial class FileTrash
             return error == 0 && operation.AnyOperationsAborted != 0 ? FileTrashResult.Refused : FileTrashResult.Failed;
         }
     }
+
+    [SupportedOSPlatform("macos")]
+    private static Task<FileTrashResult> RunOnMacOS(string path) => Task.Run(() => MoveOnMacOS(path));
 
     [SupportedOSPlatform("macos")]
     private static unsafe FileTrashResult MoveOnMacOS(string path)

@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -248,6 +249,29 @@ public sealed class FileBrowserPagesTests
             }
 
             Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    [Platform(Exclude = "Win", Reason = "Windows has no such permission.")]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Files_are_found_in_a_folder_whose_parent_cannot_be_listed()
+    {
+        string file = Write("closed", "open", "a.txt");
+        string open = Path.GetDirectoryName(file)!, closed = Path.GetDirectoryName(open)!;
+        File.SetUnixFileMode(closed, UnixFileMode.UserExecute);
+        try
+        {
+            if (Environment.IsPrivilegedProcess) Assert.Ignore("The permission does not hold for this user.");
+
+            using var searcher = new FileSearcher(TestShell.Thumbnails, 10);
+            searcher.Search(open, _ => true);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !searcher.IsSearching.Value);
+            Assert.That(searcher.Items.Select(item => item.FileName), Is.EqualTo(new[] { "a.txt" }));
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 

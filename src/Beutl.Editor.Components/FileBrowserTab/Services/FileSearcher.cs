@@ -53,7 +53,7 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
             var results = new List<FileEntry>();
             try
             {
-                var followed = new HashSet<string>(StringComparer.Ordinal) { FilePathComparison.ResolveCanonicalPath(directory) };
+                var followed = new HashSet<string>(StringComparer.Ordinal) { ResolvePath(directory) };
                 SearchRecursive(new DirectoryInfo(directory), matches, results, followed, token);
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -131,13 +131,28 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
 
         try
         {
-            return folder.ResolveLinkTarget(returnFinalTarget: true) is { } target
-                && (FilePathComparison.IsSameOrDescendant(target.FullName, folder.Parent!.FullName)
-                    || !followed.Add(FilePathComparison.ResolveCanonicalPath(target.FullName)));
+            if (folder.ResolveLinkTarget(returnFinalTarget: true) is not { } link) return false;
+
+            string target = ResolvePath(link.FullName);
+            return FilePathComparison.IsSameOrDescendantCanonicalPath(target, ResolvePath(folder.Parent!.FullName))
+                || !followed.Add(target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return true;
+        }
+    }
+
+    // A folder can be read although the one that it is in does not tell what is in it, and then the path stays as it is.
+    private static string ResolvePath(string path)
+    {
+        try
+        {
+            return FilePathComparison.ResolveCanonicalPath(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         }
     }
 
