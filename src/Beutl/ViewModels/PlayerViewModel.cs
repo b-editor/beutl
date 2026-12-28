@@ -81,6 +81,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private volatile bool _stopRequested;
     // The part that is played instead of the scene, or null.
     private volatile PartPlayback? _part;
+    // IsPlaying for what waits for a playback to stop. Its worker subscribes while the UI thread does, and
+    // ReactivePropertySlim, which has no lock, loses one of two observers that are added at the same time.
+    private readonly BehaviorSubject<bool> _playing = new(false);
     // A snapshot is published when its buffer is queued, ahead of the playhead, so the recent ones are
     // replayed to a visualizer tab opened mid-playback.
     private readonly ReplaySubject<AudioFrameSnapshot> _audioFramePushed = new(bufferSize: 8);
@@ -92,6 +95,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         _editorSelection = editViewModel.GetRequiredService<IEditorSelection>();
         Scene = editViewModel.Scene;
         _isEnabled = editViewModel.IsEnabled;
+        IsPlaying.Subscribe(_playing);
 
         // Reapply panel-derived cache size to every rebuilt FrameCacheManager instance.
         editViewModel.FrameCacheManager
@@ -573,7 +577,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         Play(part);
         if (_part != part) return false;
 
-        await IsPlaying.Where(static playing => !playing).Take(1).DefaultIfEmpty();
+        await _playing.Where(static playing => !playing).Take(1).DefaultIfEmpty();
         return part.IsPlayed;
     }
 
@@ -604,7 +608,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             do
             {
                 using var playbackCts = new CancellationTokenSource();
-                using IDisposable cancelPlayback = IsPlaying
+                using IDisposable cancelPlayback = _playing
                     .Where(static value => !value)
                     .Take(1)
                     .Subscribe(value => _ = CancelPlaybackAsync(playbackCts));
@@ -755,7 +759,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     playerImpl = new BufferedPlayer(
                         EditViewModel, IsPlaying, rate, playbackToken, loop,
                         // A part behind the end of the scene has no frame to wait for.
-                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame)))
+                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame, playing: _playing)))
                 return false;
             using var playerLifetime = playerImpl;
             if (!_sessionGuard.TryApply(generation, () => playerImpl.Start(range)))

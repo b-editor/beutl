@@ -68,7 +68,7 @@ public sealed class BrushEditorGradientColorTests
             window.Show();
             HeadlessTestHelpers.Render(3);
             editor.BrushPreviewButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            HeadlessTestHelpers.Render(3);
+            SettleEngineChange();
             GradientStopsSlider slider = window.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
             HeadlessCapture.SaveIfRequested(window, nameof(BrushEditorGradientColorTests), $"mixes-in-{space}");
 
@@ -118,8 +118,7 @@ public sealed class BrushEditorGradientColorTests
     // A change reaches the swatch through the render thread.
     private static void SettleEngineChange()
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, timeout.Token);
+        RenderThreadDrain.DrainEvaluations();
         HeadlessTestHelpers.Render(3);
     }
 
@@ -189,7 +188,7 @@ public sealed class BrushEditorGradientColorTests
         try
         {
             window.Show();
-            HeadlessTestHelpers.Render(3);
+            SettleEngineChange();
             GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
 
             Assert.That(ColorAt(slider.BackgroundStops!, 0.5).R, Is.EqualTo(128).Within(1));
@@ -223,7 +222,7 @@ public sealed class BrushEditorGradientColorTests
     }
 
     [AvaloniaTest]
-    public void Switching_from_solid_to_gradient_shows_the_first_stops_opacity()
+    public async Task Switching_from_solid_to_gradient_shows_the_first_stops_opacity()
     {
         var shape = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } };
         using var history = new HistoryScope(shape);
@@ -242,8 +241,10 @@ public sealed class BrushEditorGradientColorTests
             TabStrip kinds = presenter.GetVisualDescendants().OfType<TabStrip>().Single(tabs => tabs.Name == "KindTabs");
 
             HeadlessTestHelpers.Click(kinds.ContainerFromIndex(2)!);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            RenderThread.Dispatcher.Invoke(static () => { }, DispatchPriority.Low, timeout.Token);
+            // The picker of the gradient takes the place of the other, and follows once the render thread has evaluated the new stops.
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => presenter.Content is SimpleColorPicker shown && (Avalonia.Media.Color)shown.Color == AvaColors.White,
+                message: "The picker did not show the first stop.");
             HeadlessTestHelpers.Render(3);
 
             if (Environment.GetEnvironmentVariable("BEUTL_THEME_CAPTURE_DIR") is not null)

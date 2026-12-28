@@ -89,10 +89,12 @@ internal sealed class BufferedPlayer : IDisposable
 
     private bool ShouldStopProducing => IsCanceled || !_isPlaying.Value;
 
+    // playing tells of the changes of isPlaying where other threads subscribe to those at the same time.
     public BufferedPlayer(
         EditViewModel editViewModel,
         IReactiveProperty<bool> isPlaying, Rational rate,
-        CancellationToken playbackToken, LoopPlayback? loop = null, bool signalsFirstFrame = false)
+        CancellationToken playbackToken, LoopPlayback? loop = null, bool signalsFirstFrame = false,
+        IObservable<bool>? playing = null)
     {
         _editViewModel = editViewModel;
         _isPlaying = isPlaying;
@@ -103,7 +105,7 @@ internal sealed class BufferedPlayer : IDisposable
         _playbackToken = playbackToken;
         _waitRenderGate = new(() => _isDisposed || _producerStopped || _playbackToken.IsCancellationRequested || !_isPlaying.Value);
 
-        _disposable = isPlaying.Where(v => !v).Subscribe(_ =>
+        _disposable = (playing ?? isPlaying).Where(v => !v).Subscribe(_ =>
         {
             _waitRenderGate.Cancel();
             Wake();

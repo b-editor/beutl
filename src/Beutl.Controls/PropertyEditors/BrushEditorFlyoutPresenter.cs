@@ -139,6 +139,8 @@ public partial class BrushEditorFlyoutPresenter : DraggablePickerFlyoutPresenter
             // The other page is about the kind of brush it was opened for.
             if (change.OldValue?.GetType() != change.NewValue?.GetType()) IsDetailsOpen = false;
             ShowKind();
+            // The preview's stops come before this, when the picker still belongs to the kind of brush shown until now.
+            if (SelectedStop is { } stop) OnSelectedStopColorChanged(stop.Color);
         }
         else if (change.Property == SolidOpacityProperty)
         {

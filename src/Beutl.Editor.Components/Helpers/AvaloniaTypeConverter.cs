@@ -46,7 +46,8 @@ public static partial class AvaloniaTypeConverter
     public static (Avalonia.Media.GradientStop, IDisposable) ToAvaGradientStopSync(
         this Media.GradientStop obj, IObservable<MediaTime> time)
     {
-        var s = new Avalonia.Media.GradientStop();
+        // The render thread evaluates the stop a moment later. Until then a stop without these is transparent and at the start.
+        var s = new Avalonia.Media.GradientStop(obj.Color.Value.ToAvaColor(), obj.Offset.Value);
         var d = AdaptEngineObject(
             obj, time,
             (o, rc) => o.ToResource(rc),
