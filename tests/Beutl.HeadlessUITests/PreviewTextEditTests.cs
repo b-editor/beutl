@@ -150,7 +150,9 @@ public sealed class PreviewTextEditTests
         using PreviewEditingHost host = await OpenAsync(PreviewEditingHost.Text(size: 120, y: -200));
         host.Elements[1].AddObject(second);
         await host.RenderAsync();
-        await host.PressAsync(PreviewEditingHost.Middle + new Vector(0, 200), times: 2);
+        Point pressed = PreviewEditingHost.Middle + new Vector(0, 200);
+        await host.PressAsync(pressed);
+        await host.PressAsync(pressed, times: 2);
         Assert.That(Edit(host)?.Target, Is.SameAs(second));
         await host.PressKeyAsync(Key.Escape);
         await host.RenderAsync();
@@ -593,6 +595,7 @@ public sealed class PreviewTextEditTests
         TextBlock text = PreviewEditingHost.Text(size: 160);
         using PreviewEditingHost host = await OpenAsync(text);
         host.Elements[1].IsLocked.Value = true;
+        await host.PressAsync(PreviewEditingHost.Middle);
         await host.PressAsync(PreviewEditingHost.Middle, times: 2);
         Assert.That(Edit(host), Is.Null);
 
