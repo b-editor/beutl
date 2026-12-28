@@ -98,8 +98,8 @@ public partial class PlayerView
                     () => renderer.IsDisposed ? null : renderer.GetDrawnTransforms(drawable));
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    // It can have been switched off meanwhile.
-                    if (generation != _transformHandleGeneration || !viewModel.ShowsMotionPath.Value) return;
+                    // It can have been switched off meanwhile, or a text be edited.
+                    if (generation != _transformHandleGeneration || !viewModel.ShowsMotionPath.Value || transformHandlesOverlay.HidesHandles) return;
 
                     _motionDrawn = drawn is null ? null : (drawable, element, drawn);
                     ShowMotionPath();

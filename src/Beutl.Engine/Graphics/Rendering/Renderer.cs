@@ -999,8 +999,9 @@ public class Renderer : IRenderer
     internal DrawnTransform[]? GetDrawnTransforms(Drawable drawable)
     {
         _dispatcher.VerifyAccess();
-        if (FindMeasuredNode(drawable) is not { } drawn || ReadDrawnTransform(drawn.Node) is not { IsGroup: false } own) return null;
+        if (FindMeasuredNode(drawable) is not { } drawn || ReadDrawnTransforms(drawn.Node) is not [{ IsGroup: false } own]) return null;
 
+        var way = new HashSet<RenderNode>(drawn.Path, ReferenceEqualityComparer.Instance) { drawn.Node };
         var transforms = new List<DrawnTransform>();
         DrawableRenderNode? holder = null;
         foreach (RenderNode node in drawn.Path)
@@ -1011,14 +1012,14 @@ public class Renderer : IRenderer
                     holder = outer;
                     break;
                 case DrawableGroup.CustomTransformRenderNode group:
-                    transforms.Add(holder is not null && ReadDrawnTransform(holder) is { IsGroup: true } whole
-                        ? whole with { Contents = [.. FindHeldNodes(group).Select(ReadDrawnTransform).OfType<DrawnTransform>()] }
-                        : new DrawnTransform(null, group.Matrix));
+                    transforms.Add(ReadDrawnTransform(holder?.Drawable?.Resource, group) with
+                    {
+                        Others = [.. FindHeldNodes(group).SelectMany(held => ReadDrawnTransforms(held, way))],
+                    });
                     break;
                 case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
-                    transforms.Add(holder is not null && IsOwnTransform(holder, transform) && ReadDrawnTransform(holder) is { } placed
-                        ? placed
-                        : new DrawnTransform(null, transform.Transform));
+                    transforms.Add(ReadDrawnTransform(
+                        holder is not null && FindTransformNodes(holder).Contains(transform) ? holder.Drawable?.Resource : null, transform));
                     break;
             }
         }
@@ -1034,45 +1035,55 @@ public class Renderer : IRenderer
             });
     }
 
-    // Drawable.Resource.RenderCore pushes the blend mode, then the transform its content is drawn under.
-    private static bool IsOwnTransform(DrawableRenderNode node, RenderNode transform)
-        => node.Children is [.., BlendModeRenderNode { Children: [var first] }] && ReferenceEquals(first, transform);
+    // Drawable.Resource.RenderCore pushes the blend mode, then the transform its content is drawn under. A decorator does so for each
+    // drawable in it.
+    private static IEnumerable<RenderNode> FindTransformNodes(DrawableRenderNode node)
+        => node.Children.OfType<BlendModeRenderNode>().Where(blend => blend.Children.Count == 1).Select(blend => blend.Children[0]);
 
-    // The transform of the drawable itself, without those it is in.
-    private DrawnTransform? ReadDrawnTransform(DrawableRenderNode node)
-    {
-        if (node is not { Drawable.Resource: { } resource, Children: [.., BlendModeRenderNode { Children: [var first] }] }) return null;
+    // The transforms of the drawable itself, without those it is in. Of a drawable among except, only those of its other branches.
+    private DrawnTransform[] ReadDrawnTransforms(DrawableRenderNode node, HashSet<RenderNode>? except = null)
+        => except?.Contains(node) == true && !FindTransformNodes(node).Any(except.Contains)
+            ? []
+            : [.. FindTransformNodes(node).Where(item => except?.Contains(item) != true)
+                .Select(item => ReadDrawnTransform(node.Drawable?.Resource, item)).OfType<DrawnTransform>()];
 
-        Drawable? owner = resource.GetOriginal();
-        switch (first)
+    // It is of no drawable when resource is null.
+    private DrawnTransform? ReadDrawnTransform(Drawable.Resource? resource, RenderNode node)
+        => node switch
         {
-            case DrawableGroup.CustomTransformRenderNode group:
-                return new DrawnTransform(owner, group.Matrix)
-                {
-                    Transform = group.Transform?.Resource.Matrix ?? Matrix.Identity,
-                    TransformOrigin = group.TransformOrigin,
-                    Bounds = group.Bounds.Value,
-                    IsGroup = true,
-                };
-            case TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform:
-                Rect bounds = default;
-                foreach (RenderNode content in transform.Children)
-                {
-                    using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
-                    bounds = bounds.Union(renderer.Measure().QueryBounds);
-                }
+            DrawableGroup.CustomTransformRenderNode group => ReadDrawnTransform(resource, group),
+            TransformRenderNode { TransformOperator: TransformOperator.Prepend } transform => ReadDrawnTransform(resource, transform),
+            _ => null,
+        };
 
-                // The origin is within what the drawable measures, and what it draws can go beyond.
-                Point origin = resource.TransformOrigin.ToPixels(resource.Measure(FrameSize.ToSize(1)));
-                return new DrawnTransform(owner, transform.Transform)
-                {
-                    Transform = resource.Transform?.Matrix ?? Matrix.Identity,
-                    TransformOrigin = new RelativePoint(origin, RelativeUnit.Absolute),
-                    Bounds = bounds,
-                };
-            default:
-                return null;
+    private static DrawnTransform ReadDrawnTransform(Drawable.Resource? resource, DrawableGroup.CustomTransformRenderNode node)
+        => new(resource?.GetOriginal(), node.Matrix)
+        {
+            Transform = node.Transform?.Resource.Matrix ?? Matrix.Identity,
+            TransformOrigin = node.TransformOrigin,
+            Bounds = node.Bounds.Value,
+            IsGroup = true,
+        };
+
+    private DrawnTransform ReadDrawnTransform(Drawable.Resource? resource, TransformRenderNode node)
+    {
+        if (resource is null) return new DrawnTransform(null, node.Transform);
+
+        Rect bounds = default;
+        foreach (RenderNode content in node.Children)
+        {
+            using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
+            bounds = bounds.Union(renderer.Measure().QueryBounds);
         }
+
+        // The origin is within what the drawable measures, and what it draws can go beyond.
+        Point origin = resource.TransformOrigin.ToPixels(resource.Measure(FrameSize.ToSize(1)));
+        return new DrawnTransform(resource.GetOriginal(), node.Transform)
+        {
+            Transform = resource.Transform?.Matrix ?? Matrix.Identity,
+            TransformOrigin = new RelativePoint(origin, RelativeUnit.Absolute),
+            Bounds = bounds,
+        };
     }
 
     private (DrawableRenderNode Node, RenderNode[] Path)? FindMeasuredNode(Drawable drawable)

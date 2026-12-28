@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Collections;
 using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -205,16 +206,29 @@ public sealed class PreviewMotionPathTests
 
     // A group turns around the middle of what is in it, which moves with it.
     [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task The_path_of_an_object_in_a_group_has_the_movement_of_the_group(bool withOthers)
+    [TestCase("alone")]
+    [TestCase("with others")]
+    [TestCase("beside another in a decorator")]
+    public async Task The_path_of_an_object_in_a_group_has_the_movement_of_the_group(string place)
     {
         RectShape child = Moving(Box(), s_x, s_y);
-        DrawableGroup inner = Group(child, MovingRotation());
-        if (withOthers)
+        Drawable inner;
+        if (place == "beside another in a decorator")
         {
-            inner.Children.Add(Moving(Box(60, 200), [(0, 300), (3, -500)], null, new RotationTransform(30)));
-            inner.Children.Add(PreviewEditingHost.Rect(40, 40, -200, 120));
+            // It turns each of them around its own middle.
+            inner = new DrawableDecorator { Children = { child, PreviewEditingHost.Rect(300, 40, -200, 120) } };
+            inner.Transform.Value = new TransformGroup { Children = { MovingRotation() } };
+        }
+        else
+        {
+            DrawableGroup group = Group(child, MovingRotation());
+            if (place == "with others")
+            {
+                group.Children.Add(Moving(Box(60, 200), [(0, 300), (3, -500)], null, new RotationTransform(30)));
+                group.Children.Add(PreviewEditingHost.Rect(40, 40, -200, 120));
+            }
+
+            inner = group;
         }
 
         using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(
@@ -242,6 +256,17 @@ public sealed class PreviewMotionPathTests
         }
 
         T Read<T>(Func<T> read) => RenderThread.Dispatcher.Invoke(read);
+    }
+
+    [AvaloniaTest]
+    public async Task The_path_goes_on_as_long_as_another_move_of_the_object_and_not_for_a_turn()
+    {
+        using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), [(0, -300), (1, 0)], null, MovingTranslate()));
+        Assert.That(Shown(host).Frames, Has.Count.EqualTo(121));
+        ICoreList<Transform> transforms = ((TransformGroup)host.Elements[0].Objects.OfType<Drawable>().Single().Transform.Value!).Children;
+        transforms[1] = MovingRotation();
+        await host.RenderAsync();
+        Assert.That(Shown(host).Frames, Has.Count.EqualTo(31));
     }
 
     [AvaloniaTest]
@@ -557,6 +582,17 @@ public sealed class PreviewMotionPathTests
             HeadlessTestHelpers.Render(3);
             setting.Value = false;
             HeadlessTestHelpers.Render(3);
+            answers.Set();
+            RenderThreadDrain.Drain(TestLimits.Hang);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(host.View.motionPathOverlay.Shown, Is.Null);
+
+            // Or when a text is edited by then.
+            answers.Reset();
+            RenderThread.Dispatcher.Dispatch(() => answers.Wait(TestLimits.Hang));
+            setting.Value = true;
+            HeadlessTestHelpers.Render(3);
+            host.View.transformHandlesOverlay.HidesHandles = true;
             answers.Set();
             RenderThreadDrain.Drain(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);

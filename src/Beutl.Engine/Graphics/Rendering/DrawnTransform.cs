@@ -11,8 +11,8 @@ internal sealed record DrawnTransform(Drawable? Owner, Matrix Matrix)
 
     public Rect Bounds { get; init; }
 
-    // What a group holds, whose places together are its bounds. Empty for others.
-    public IReadOnlyList<DrawnTransform> Contents { get; init; } = [];
+    // What a group holds beside the drawable, or beside the group that has it. The places of them all together are its bounds.
+    public IReadOnlyList<DrawnTransform> Others { get; init; } = [];
 
     // Whether the origin is measured from the bounds, as a group does, or from the start of the content.
     public bool IsGroup { get; init; }

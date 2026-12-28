@@ -155,8 +155,7 @@ internal sealed class MotionPath
             for (int i = 0; i < groups.Length; i++)
             {
                 needsBounds |= HoldingGroup.TurnsOrScales(drawn[i]);
-                Drawable? inside = drawn.Skip(i + 1).Select(item => item.Owner).FirstOrDefault(owner => owner is not null);
-                groups[^(i + 1)] = new HoldingGroup(drawn[i], inside, needsBounds);
+                groups[^(i + 1)] = new HoldingGroup(drawn[i], needsBounds);
             }
 
             var drawnParts = new List<Rect> { own.Bounds.TransformToAABB(own.Matrix) };
@@ -164,8 +163,9 @@ internal sealed class MotionPath
             return new MotionPlacement(parts[..index], translate, parts[(index + 1)..], held, groups);
         }
 
-        // Whether more than the position takes the object somewhere else.
-        public bool IsMovedByOthers => after.Any(IsMoving) || groups.Any(group => group.IsMoving);
+        // Whether more than the position takes the object somewhere else. What it turns and scales around stays in its place.
+        public bool IsMovedByOthers => after.Any(IsMoving) || groups.Any(group => group.IsMoving)
+            || before.Any(item => item is not (RotationTransform or ScaleTransform or SkewTransform) && IsMoving(item));
 
         public MotionPathKey CreateKey(MediaTime time, KeyFrame<float>? x, KeyFrame<float>? y)
         {
@@ -239,14 +239,12 @@ internal sealed class MotionPath
         // What the parts do not tell of the bounds, as effects and strokes reach beyond them.
         private Vector _correction;
 
-        // inside is what is in the group on the way to the object.
-        public HoldingGroup(DrawnTransform drawn, Drawable? inside, bool needsBounds)
+        public HoldingGroup(DrawnTransform drawn, bool needsBounds)
         {
             _drawn = drawn;
             _held = HeldObject.Create(drawn);
             _alignment = Matrix.CreateTranslation(-_held.Origin.X, -_held.Origin.Y) * _held.AfterTransform;
-            HeldObject[] others = [.. drawn.Contents.Where(item => !ReferenceEquals(item.Owner, inside)).Select(HeldObject.Create)];
-            if (needsBounds && others.Length < drawn.Contents.Count) _others = others;
+            if (needsBounds && drawn.IsGroup) _others = [.. drawn.Others.Select(HeldObject.Create)];
         }
 
         // parts are the places of what is inside in the frame, as in FindMatrix.
