@@ -220,6 +220,17 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         return field;
     }
 
+    // For a row that puts another editor in its place, after the panel has the row.
+    internal static void RefitField(IPropertyEditorContext context, Control row)
+    {
+        FitField(context, row, isInPlace: true);
+        if (row.Parent is PropertyLinkRow links)
+        {
+            PropertyFieldsPanel.SetSharedRow(links, PropertyFieldsPanel.GetSharedRow(row));
+            PropertyFieldsPanel.SetNumbersRow(links, PropertyFieldsPanel.GetNumbersRow(row));
+        }
+    }
+
     // A field whose value moves draws how behind its name, and while the pointer is on it the time line above shows its keyframes
     // alone.
     internal static void ShowMovement(PropertyEditor field, PropertyEditorViewModel viewModel)

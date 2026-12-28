@@ -118,6 +118,8 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             FontFamily = _curFontFamily,
             FontStyle = _curFontStyle,
             FontWeight = _curFontWeight,
+            FontAxes = initialOptions.Axes ?? FontAxisValues.Empty,
+            FontFeatures = initialOptions.Features ?? FontFeatures.Empty,
             Size = _curSize,
             Brush = _curBrush,
             Spacing = _curSpacing,

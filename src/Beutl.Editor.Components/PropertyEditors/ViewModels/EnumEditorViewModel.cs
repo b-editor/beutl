@@ -17,7 +17,12 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
 
     public EnumEditorViewModel(IPropertyAdapter<T> property) : base(property)
     {
-        _enumItems = s_enumItemsByCulture.GetOrAdd(CultureInfo.CurrentUICulture, static _ =>
+        _enumItems = GetItems();
+    }
+
+    // The values with their names in the language of the user.
+    internal static EnumItem[] GetItems()
+        => s_enumItemsByCulture.GetOrAdd(CultureInfo.CurrentUICulture, static _ =>
             Enum.GetNames<T>()
                 .Select(name => typeof(T).GetField(name)!)
                 .Zip(s_enumValues)
@@ -26,7 +31,6 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
                     TypeDisplayHelpers.GetLocalizedDescription(t.First),
                     t.Second))
                 .ToArray());
-    }
 
     protected override int ToEdit(T value) => s_enumValues.IndexOf(value);
 

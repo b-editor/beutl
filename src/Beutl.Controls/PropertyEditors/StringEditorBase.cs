@@ -16,7 +16,7 @@ namespace Beutl.Controls.PropertyEditors;
 // The text box and theme that StringEditor, the value editors that parse text and StorageFileEditor share.
 [TemplatePart("PART_InnerTextBox", typeof(TextBox))]
 [PseudoClasses(TextFocused)]
-public abstract class StringEditorBase : PropertyEditor
+public abstract partial class StringEditorBase : PropertyEditor
 {
     public static readonly DirectProperty<StringEditorBase, string> TextProperty =
         AvaloniaProperty.RegisterDirect<StringEditorBase, string>(
@@ -37,6 +37,10 @@ public abstract class StringEditorBase : PropertyEditor
         get => _text;
         set => SetAndRaise(TextProperty, ref _text, value ?? string.Empty);
     }
+
+    // What the field style shows between the value and the button for keyframes, such as the arrow of a list of values.
+    [GeneratedStyledProperty]
+    internal partial object? ValueListContent { get; set; }
 
     protected TextBox? InnerTextBox { get; set; }
 

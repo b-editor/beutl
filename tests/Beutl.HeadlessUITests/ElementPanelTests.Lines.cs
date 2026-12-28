@@ -374,8 +374,8 @@ public sealed partial class ElementPanelTests
                 double first = X(control, shown.start);
                 double last = X(control, shown.end);
                 // A title starts at the edge of the fields, a text in one at its inset, behind a grip or an arrow, or behind both, and
-                // the name of the element behind its tile. Values end at the other edge, or before an icon.
-                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5))
+                // the name of the element behind its tile. Values end at the other edge, or before an icon or two.
+                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5, -62.5))
                     off.Add($"{(control as Avalonia.Controls.TextBlock)?.Text ?? ((TextPresenter)control).Text} {first:0.#}..{last:0.#}");
             }
             else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })

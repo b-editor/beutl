@@ -12,6 +12,7 @@ public static class TypefaceProvider
         string[] array =
         [
             "BeutlTestVariable.ttf",
+            "BeutlTestAxes.ttf",
             "BeutlTestColorEmoji.ttf",
             "BeutlTestSeparateEmoji.ttf",
             "BeutlTestComposedText.otf",

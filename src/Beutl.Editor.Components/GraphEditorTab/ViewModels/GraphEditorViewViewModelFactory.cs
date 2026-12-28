@@ -69,6 +69,10 @@ public abstract class GraphEditorViewViewModelFactory
             new("Z", v => v.Z, (v, n) => new Vector4(v.X, v.Y, float.CreateTruncating(n), v.W)),
             new("W", v => v.W, (v, n) => new Vector4(v.X, v.Y, v.Z, float.CreateTruncating(n))));
 
+        // The weights of a font, which are numbers between the ones that have a name.
+        Register<Media.FontWeight>(1, 1000,
+            new VectorLikeFactory<Media.FontWeight>.Field("Self", v => (int)v, (_, n) => (Media.FontWeight)Math.Clamp((int)Math.Round(n), 1, 1000)));
+
         s_registry[typeof(Media.Color)] = new ColorFactory();
 
         // A color's red, green and blue are edited in linear light, as ColorFactory edits them; its alpha is a plain byte.

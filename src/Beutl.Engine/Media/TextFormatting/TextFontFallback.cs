@@ -8,7 +8,8 @@ internal static class TextFontFallback
 {
     internal readonly record struct Run(SKTypeface Typeface, int Start, int Length);
 
-    public static List<Run> GetRuns(FontManager manager, ReadOnlySpan<char> text, SKFont primary, FontStyle style, FontWeight weight)
+    public static List<Run> GetRuns(FontManager manager, ReadOnlySpan<char> text, SKFont primary, FontStyle style, FontWeight weight,
+        FontAxisValues? axes = null)
     {
         (FontFamily[] families, FontFamily? emoji) = manager.GetFallbackFamilies();
         if (families.Length == 0 && emoji is null)
@@ -140,7 +141,7 @@ internal static class TextFontFallback
         {
             if (!fonts.TryGetValue(typeface, out SKFont? font))
             {
-                font = manager.TryResolveSkia(typeface, out SKTypeface face) ? new SKFont(face) : null;
+                font = manager.TryResolveSkia(typeface, out SKTypeface face, axes) ? new SKFont(face) : null;
                 fonts.Add(typeface, font);
             }
             return font;
