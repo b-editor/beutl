@@ -330,7 +330,7 @@
     <value>Режим редактирования</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Выбрать несколько</value>
+    <value>Выбрать</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Следующие элементы</value>
@@ -833,14 +833,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Завершить редактирование</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>На передний план</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Показать все</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Нет анимаций</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Проектов пока нет.</value>
@@ -1064,11 +1058,14 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Изменить анимацию во встроенном виде</value>
   </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Закрыть встроенный вид</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Переместить встроенный вид наверх</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Включить живой предпросмотр</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Отключить миниатюры</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Не поддерживается</value>
@@ -1199,8 +1196,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Связать выбранные элементы</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Разорвать связь выбранных элементов</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Связать</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Разорвать связь</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Перетащите элементы сюда</value>
@@ -1564,6 +1564,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Включить элемент</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Включено</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Миниатюры</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Видимый</value>

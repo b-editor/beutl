@@ -330,7 +330,7 @@
     <value>Editing Mode</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Select Multiple</value>
+    <value>Select</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Following Elements</value>
@@ -833,14 +833,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Finish Editing</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Bring to the Top</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Show All</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>No animations</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>No projects yet.</value>
@@ -1064,11 +1058,14 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Edit Animation in Inline View</value>
   </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Close Inline View</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Move Inline View to the Top</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Enable Live Preview</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Disable Thumbnails</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Unsupported</value>
@@ -1199,8 +1196,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Link Selected Elements</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Unlink Selected Elements</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Unlink</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Drag elements here</value>
@@ -1564,6 +1564,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Enable Element</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Thumbnails</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Visible</value>

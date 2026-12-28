@@ -66,7 +66,6 @@ public sealed partial class ElementView : UserControl
                 _pointerPosition = e.GetPosition(this).X.PixelToTime(viewModel.Timeline.Options.Value.Scale);
         }, RoutingStrategies.Tunnel, true);
         LostFocus += (_, _) => _timeline?.InvalidateElementViewport();
-        TimelineEditingModeMenu.Populate(editingModeMenu, "Timeline.");
 
         var cm = AppHelper.GetContextCommandManager?.Invoke();
         cm?.Attach(this, TimelineTabExtension.Instance);
@@ -122,55 +121,74 @@ public sealed partial class ElementView : UserControl
         }
     }
 
+    // The menu lists only what can be done with the element.
     private void OnContextFlyoutOpening(object? sender, EventArgs e)
     {
         if (DataContext is not ElementViewModel viewModel) return;
 
-        TimelineSelectionMenu.Populate(bulkSelectionMenu, viewModel.Timeline,
-            _pointerPosition, viewModel.Model.ZIndex.Value, viewModel.Model);
+        TimelineTabViewModel timeline = viewModel.Timeline;
+        Element model = viewModel.Model;
         bool editable = viewModel.IsEditable.Value;
-        change2OriginalDuration.IsEnabled = editable && viewModel.HasOriginalDuration();
-        splitByCurrent.IsEnabled = editable && viewModel.Model.Range.Contains(viewModel.Timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        bool several = IsAmongSeveralSelected(viewModel);
+        // A locked element alone does not offer what would act only on the elements linked with it.
+        bool actsOnSelection = editable || several;
+
+        closeInlines.IsVisible = editable && viewModel.HasInlines;
+        split.IsVisible = editable;
+        splitByCurrent.IsVisible = editable
+                                   && model.Range.Contains(timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        cut.IsVisible = editable;
+        duplicate.IsVisible = actsOnSelection && timeline.CanDuplicateSelectedElements();
+        // Recovery protection makes an element read-only but still lets it be removed.
+        delete.IsVisible = !viewModel.IsLockedByUser.Value;
+
+        autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
+        estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
+        detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
+        change2OriginalDuration.IsVisible = editable && viewModel.HasOriginalDuration();
+        addMarker.IsVisible = editable && !several;
+
         // Not gated by `editable`: these act on the selection's editable members, so they
         // stay valid from a locked element's menu when other selected elements are editable.
         // The checks already filter.
-        groupSelectedElements.IsEnabled = viewModel.Timeline.CanGroupSelection();
-        ungroupSelectedElements.IsEnabled = viewModel.Timeline.CanUngroupSelection();
-        linkSelectedElements.IsEnabled = viewModel.CanGroupSelectedElements();
-        unlinkSelectedElements.IsEnabled = viewModel.CanUngroupSelectedElements();
-        var toggleLinkAction = TimelineTabExtension.GetGroupToggleAction(viewModel.Timeline);
+        bool canUngroup = timeline.CanUngroupSelection();
+        // The bar of a group alone goes into another group only by its key.
+        groupSelectedElements.IsVisible = actsOnSelection && timeline.CanGroupSelection() && (several || !canUngroup);
+        ungroupSelectedElements.IsVisible = canUngroup;
+        linkSelectedElements.IsVisible = viewModel.CanGroupSelectedElements();
+        unlinkSelectedElements.IsVisible = viewModel.CanUngroupSelectedElements();
+        var toggleLinkAction = TimelineTabExtension.GetGroupToggleAction(timeline);
         KeyGesture? toggleLinkGesture = GetCommandGestureExtension.GetKeyGesture(
             typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
         linkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: false } ? toggleLinkGesture : null;
         unlinkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: true } ? toggleLinkGesture : null;
-        split.IsEnabled = editable;
-        // A clip with nothing for an analysis to read hides it rather than showing it disabled. A clip
-        // that only cannot be edited keeps the item visible and disabled, like the other actions.
-        autoSplitBySilence.IsVisible = SilenceWaveform.HasAnalyzableAudio(viewModel.Model);
-        autoSplitBySilence.IsEnabled = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, viewModel.Model);
-        estimateBpm.IsVisible = BpmEstimateService.CanAnalyze(viewModel.Model);
-        estimateBpm.IsEnabled = editable;
-        detectCuts.IsVisible = CutDetectionService.FindVideo(viewModel.Model) is not null;
-        detectCuts.IsEnabled = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, viewModel.Model);
-        cut.IsEnabled = editable;
-        duplicate.IsEnabled = viewModel.Timeline.CanDuplicateSelectedElements();
-        // Recovery protection makes a clip read-only but still lets it be removed.
-        delete.IsEnabled = !viewModel.IsLockedByUser.Value;
-        finishEditingAnimation.IsEnabled = editable;
-        rename.IsEnabled = editable;
-        addMarker.IsEnabled = editable;
-        sendToAgent.IsEnabled = AgentComposerLauncher.IsAvailable(viewModel.Timeline.EditorContext);
-        enableElement.IsEnabled = editable;
-        changeColor.IsEnabled = editable;
-        // With the layer locked, clearing the element flag has no visible effect
-        // (IsEditable stays false), so the toggle would read as broken. A clip that recovery
-        // protects cannot be locked either (ElementAttributeService.SetLocked refuses it).
-        lockElement.IsEnabled = viewModel.CanToggleLock.Value
-                                && viewModel.LayerHeader.Value?.IsLocked.Value != true;
+        alignMenu.IsVisible = several && timeline.CanAlignSelection();
+        transitionMenu.IsVisible = editable && !several;
+        PopulateTrackMatteMenu(viewModel, editable);
+        PopulateAnimationMenu(viewModel, editable && !several);
         PopulateFollowMenu(viewModel);
-        PopulateTrackMatteMenu(viewModel);
-        PopulateTransitionMenu(viewModel, editable);
-        PopulateAnimationMenu(viewModel, editable);
+
+        rename.IsVisible = editable && !several;
+        changeColor.IsVisible = editable;
+        enableElement.IsVisible = editable;
+        enableElement.IsChecked = viewModel.IsEnabled.Value;
+        // With the layer locked, clearing the element flag has no visible effect
+        // (IsEditable stays false), so the toggle would read as broken. An element that recovery
+        // protects cannot be locked either (ElementAttributeService.SetLocked refuses it).
+        lockElement.IsVisible = viewModel.CanToggleLock.Value
+                                && viewModel.LayerHeader.Value?.IsLocked.Value != true;
+        lockElement.IsChecked = viewModel.IsLocked.Value;
+        showThumbnails.IsVisible = TimelineTabViewModel.HasThumbnails(model);
+        showThumbnails.IsChecked = !viewModel.IsThumbnailsDisabled.Value;
+
+        TimelineSelectionMenu.Populate(bulkSelectionMenu, timeline, _pointerPosition, model.ZIndex.Value, model);
+        sendToAgent.IsVisible = AgentComposerLauncher.IsAvailable(timeline.EditorContext);
+    }
+
+    private static bool IsAmongSeveralSelected(ElementViewModel viewModel)
+    {
+        var selection = viewModel.Timeline.EditorContext.GetRequiredService<IEditorSelection>().SelectedElements;
+        return selection.Count > 1 && selection.Contains(viewModel.Model);
     }
 
     private void PopulateFollowMenu(ElementViewModel viewModel)
@@ -178,7 +196,7 @@ public sealed partial class ElementView : UserControl
         string[] names = viewModel.Scene.GetMarkerNamesInTimeOrder();
         Element[] targets = viewModel.GetEditableFollowTargets();
         // Nearest beat needs no marker, and Stop following stays available after the followed marker is deleted.
-        followMenu.IsEnabled = targets.Length > 0;
+        followMenu.IsVisible = targets.Length > 0;
         followMenu.Items.Clear();
         foreach (string name in names)
         {
@@ -194,12 +212,14 @@ public sealed partial class ElementView : UserControl
             followMenu.Items.Add(new FAMenuFlyoutSeparator());
 
         followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.FollowNearestBeat, Command = viewModel.FollowNearestBeat });
-        followMenu.Items.Add(new FAMenuFlyoutItem
-        {
-            Text = Strings.StopFollowing,
-            Command = viewModel.StopFollowing,
-            IsEnabled = targets.Any(element => element.FollowMarker.Value is not null || element.FollowBeat.Value is not null),
-        });
+        if (targets.Any(element => element.FollowMarker.Value is not null || element.FollowBeat.Value is not null))
+            followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.StopFollowing, Command = viewModel.StopFollowing });
+    }
+
+    private void Align_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel && sender is Control { Tag: ElementAlignment alignment })
+            viewModel.Timeline.AlignSelection(alignment);
     }
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)
@@ -207,8 +227,9 @@ public sealed partial class ElementView : UserControl
         if (DataContext is not ElementViewModel viewModel) return;
 
         var editor = viewModel.Timeline.EditorContext;
-        var selection = editor.GetRequiredService<IEditorSelection>().SelectedElements;
-        Element[] elements = selection.Count > 1 && selection.Contains(viewModel.Model) ? [.. selection] : [viewModel.Model];
+        Element[] elements = IsAmongSeveralSelected(viewModel)
+            ? [.. editor.GetRequiredService<IEditorSelection>().SelectedElements]
+            : [viewModel.Model];
         await AgentComposerLauncher.SendElementsAsync(editor, elements);
     }
 
@@ -246,25 +267,10 @@ public sealed partial class ElementView : UserControl
         await flyout.AnalyzeAsync();
     }
 
-    // One item per edge, which opens its transition in the property tab, adding the default one first
-    // when there is none; its type and properties are changed there.
-    private void PopulateTransitionMenu(ElementViewModel viewModel, bool editable)
+    private void Transition_Click(object? sender, RoutedEventArgs e)
     {
-        transitionMenu.Items.Clear();
-        transitionMenu.Items.Add(CreateTransitionEdgeItem(viewModel, ElementEdge.Start, Strings.EnterTransition, editable));
-        transitionMenu.Items.Add(CreateTransitionEdgeItem(viewModel, ElementEdge.End, Strings.ExitTransition, editable));
-    }
-
-    private FAMenuFlyoutItem CreateTransitionEdgeItem(
-        ElementViewModel viewModel, ElementEdge edge, string text, bool editable)
-    {
-        var item = new FAMenuFlyoutItem
-        {
-            Text = text,
-            IsEnabled = editable || viewModel.GetTransitionType(edge) != null,
-        };
-        item.Click += (_, _) => (DataContext as ElementViewModel)?.OpenTransition(edge);
-        return item;
+        if (DataContext is ElementViewModel viewModel && sender is Control { Tag: ElementEdge edge })
+            viewModel.OpenTransition(edge);
     }
 
     private void OnTransitionHandlePressed(object? sender, PointerPressedEventArgs e)
@@ -519,6 +525,12 @@ public sealed partial class ElementView : UserControl
         float scale = ViewModel.Timeline.Options.Value.Scale;
         _pointerPosition = point.X.PixelToTime(scale);
         UpdateHoveredName(e);
+    }
+
+    private void ShowThumbnails_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel)
+            viewModel.IsThumbnailsDisabled.Value = !viewModel.IsThumbnailsDisabled.Value;
     }
 
     private void EnableElementClick(object? sender, RoutedEventArgs e)

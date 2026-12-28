@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Components.TimelineTab.ViewModels;
+﻿using Beutl.Composition;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Graphics;
 using Beutl.ProjectSystem;
 using FluentAvalonia.UI.Controls;
@@ -7,8 +8,9 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 
 public sealed partial class ElementView
 {
-    private void PopulateTrackMatteMenu(ElementViewModel viewModel)
+    private void PopulateTrackMatteMenu(ElementViewModel viewModel, bool editable)
     {
+        trackMatteMenu.IsVisible = editable && HasPicture(viewModel.Model);
         trackMatteMenu.Items.Clear();
         var sourceMenu = new FAMenuFlyoutSubItem { Text = Strings.MatteSource };
         MatteSourceKind kind = viewModel.Model.MatteSourceKind.Value;
@@ -54,6 +56,9 @@ public sealed partial class ElementView
         trackMatteMenu.Items.Add(CreateMatteItem(Strings.IsVisibleInOutput, viewModel.Model.IsVisibleInOutput.Value,
             model => model.ToggleOutputVisibility()));
     }
+
+    private static bool HasPicture(Element element)
+        => element.Objects.Count == 0 || element.Objects.Any(obj => obj.GetCompositionTarget() != CompositionTarget.Audio);
 
     private FAToggleMenuFlyoutItem CreateMatteItem(string text, bool isChecked, Action<ElementViewModel> action)
     {

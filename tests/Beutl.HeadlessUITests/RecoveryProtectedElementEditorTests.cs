@@ -123,7 +123,7 @@ public sealed class RecoveryProtectedElementEditorTests
             {
                 menu.ShowAt(border);
                 HeadlessTestHelpers.Render();
-                lockOffered.Add(lockItem.IsEnabled);
+                lockOffered.Add(menu.Items.Contains(lockItem));
                 menu.Hide();
                 HeadlessTestHelpers.Settle();
             }

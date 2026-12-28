@@ -84,12 +84,14 @@ public sealed partial class TimelineTabViewModel
     }
 
     // Whether the element has pictures or a waveform that show once it is wide enough for them.
-    internal bool ShowsMedia(Element element)
+    internal bool ShowsMedia(Element element) => HasThumbnails(element) && !IsThumbnailsDisabled(element);
+
+    internal static bool HasThumbnails(Element element)
     {
         IListProperty<EngineObject> objects = element.Objects;
         for (int i = 0; i < objects.Count; i++)
         {
-            if (objects[i] is IThumbnailsProvider) return !IsThumbnailsDisabled(element);
+            if (objects[i] is IThumbnailsProvider) return true;
         }
 
         return false;
