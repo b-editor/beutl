@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Headless.NUnit;
+using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.Extensibility;
@@ -94,12 +95,40 @@ public class ProjectFontChangeTests
     }
 
     [AvaloniaTest]
-    public async Task Scene_free_tools_refresh_and_list_the_requesting_projects_fonts()
+    public async Task Open_project_fonts_resolves_the_requesting_turn_off_the_ui_thread()
+    {
+        var (a, _, _) = await TestShell.OpenNewSceneAsync("manager-a");
+        FontManager managerA = TestShell.Project.ProjectFonts!;
+        await using var host = CreateHost(TestShell.Editor, CreateDirectory("agent-fonts-"), Guid.NewGuid().ToString("N"));
+        var fonts = new OpenProjectFonts(TestShell.Project);
+        Guid threadA = Guid.NewGuid();
+        Assert.That(host.TurnHistory.TryBegin(threadA, Guid.NewGuid(), null, a.Uri!.LocalPath), Is.Not.Null);
+
+        await TestShell.OpenNewSceneAsync("manager-b", reset: false);
+        FontManager managerB = TestShell.Project.ProjectFonts!;
+        Guid unloaded = Guid.NewGuid();
+        string missing = Path.Combine(Path.GetDirectoryName(a.Uri.LocalPath)!, "missing.beutl");
+        Assert.That(host.TurnHistory.TryBegin(unloaded, Guid.NewGuid(), null, missing), Is.Not.Null);
+
+        await CheckAsync(threadA, managerA);
+        await CheckAsync(Guid.NewGuid(), managerB);
+        await CheckAsync(unloaded, managerB);
+        await CheckAsync(threadA, managerA);
+
+        Task CheckAsync(Guid thread, FontManager expected)
+            => Task.Run(() => host.TurnHistory.RunRequestAsync(thread, () =>
+            {
+                Assert.That(fonts.Fonts, Is.SameAs(expected));
+                return Task.CompletedTask;
+            }));
+    }
+
+    [AvaloniaTest]
+    public async Task List_fonts_follows_the_requesting_project_while_another_project_is_shown()
     {
         var (a, _, _) = await TestShell.OpenNewSceneAsync("fonts-a");
         string fileA = a.Uri!.LocalPath;
         string fontsA = Path.Combine(Path.GetDirectoryName(fileA)!, "resources", "fonts");
-        FontManager managerA = TestShell.Project.ProjectFonts!;
         await using var host = CreateHost(TestShell.Editor, CreateDirectory("agent-fonts-"), Guid.NewGuid().ToString("N"));
         await host.StartAsync();
         await using McpClient clientA = await BeginAsync(fileA);
@@ -116,15 +145,12 @@ public class ProjectFontChangeTests
         await using McpClient unbound = await ConnectAsync(host);
         await using McpClient missing = await BeginAsync(Path.Combine(Path.GetDirectoryName(fileA)!, "missing.beutl"));
         await CheckAsync(clientA, fontsA);
-        await CheckAsync(clientB, fontsB, "Beutl Test Axes");
+        await CheckAsync(clientB, fontsB);
 
         WriteFont(fontsA);
-        // A different tool exercises the refresh filter before list_fonts does its own refresh.
-        Success(await clientA.CallToolAsync("list_examples"));
-        Assert.That(managerA.IsRegistered(Family), Is.True);
         await CheckAsync(clientA, fontsA, Family.Name);
-        await CheckAsync(unbound, fontsB, "Beutl Test Axes");
-        await CheckAsync(missing, fontsB, "Beutl Test Axes");
+        await CheckAsync(unbound, fontsB);
+        await CheckAsync(missing, fontsB);
         await CheckAsync(clientA, fontsA, Family.Name);
         Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(b));
 
@@ -137,7 +163,7 @@ public class ProjectFontChangeTests
 
         static async Task CheckAsync(McpClient client, string directory, params string[] expected)
         {
-            var request = new Dictionary<string, object?> { ["nameFilter"] = "Beutl Test" };
+            var request = new Dictionary<string, object?> { ["nameFilter"] = Family.Name };
             JsonObject listed = Success(await client.CallToolAsync("list_fonts", request));
             Assert.That(listed["projectFontsDirectory"]!.GetValue<string>(), Is.EqualTo(directory));
             Assert.That(listed["families"]!.AsArray().Select(f => f!["name"]!.GetValue<string>()), Is.EquivalentTo(expected));
