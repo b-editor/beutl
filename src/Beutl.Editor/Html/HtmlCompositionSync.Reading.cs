@@ -285,7 +285,7 @@ internal sealed partial class HtmlCompositionSync
     // The file that the picture of each clip was laid out for, for the pictures that Beutl draws. One that was given another file here and not
     // laid out for it, as the page was not asked or did not say, has none: the page is asked again when the file is read the next time.
     private Dictionary<string, LaidOutPicture> ReadLaidOut(
-        Placement placement, HtmlCompositionPlan plan, HashSet<string> placed, HashSet<string> kept, HashSet<string> given)
+        Placement placement, HtmlCompositionPlan plan, HashSet<string> placed, HashSet<string> kept, HashSet<string> given, bool asked)
     {
         var laidOut = new Dictionary<string, LaidOutPicture>(StringComparer.Ordinal);
         HashSet<string> drawn =
@@ -303,11 +303,17 @@ internal sealed partial class HtmlCompositionSync
             }
             else if (given.Contains(clip.Id))
             {
-                laidOut[clip.Id] = new LaidOutPicture(null, IsStep: before.IsStep || !HistoryReplay.IsActive);
+                // The page was asked about a picture whose file changed, and gave it no place: it waits no more. A page that was not asked
+                // leaves the picture waiting for it.
+                bool waits = !asked || !isKnown || before.Source == clip.Source;
+                laidOut[clip.Id] = new LaidOutPicture(null, IsStep: before.IsStep || !HistoryReplay.IsActive, Waits: waits);
             }
             else if (isKnown)
             {
-                laidOut[clip.Id] = before;
+                // A picture that waits for another file goes on waiting, unless the prepared plan asked the page and it gave no place.
+                bool noPlace = asked && plan.Elements.Any(item =>
+                    item is { Role: HtmlElementRole.Clip, Clip: not null } && item.ClipId == clip.Id && item.Layout is null);
+                laidOut[clip.Id] = noPlace && before.Waits ? before with { Waits = false } : before;
             }
             else if (!kept.Contains(clip.Id))
             {
@@ -384,12 +390,21 @@ internal sealed partial class HtmlCompositionSync
         {
             Skip(clip.Item.ClipId);
             Guid id = element.Id.Value;
-            if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, element, clip.Item.Clip!, out ClipRaw previous))
+            if (clip.Reading == HtmlClipReading.Relayered)
             {
-                // Where its media was held back too, it stays compared with all that it was last given.
-                deferred.TryAdd(id, new DeferredEdit(
-                    RawAfterUpdate(clip.Item, previous, pending) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
-                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults));
+                DeferredEdit? waiting = placement.Deferred.GetValueOrDefault(id);
+                if (waiting is { Raw: null })
+                {
+                    // An entry whose baseline was not known keeps it so: what the file says now is not what the element was given.
+                    deferred.TryAdd(id, waiting);
+                }
+                else if (TryGetPrevious(placement, element, clip.Item.Clip!, out ClipRaw previous))
+                {
+                    // Where its media was held back too, it stays compared with all that it was last given.
+                    deferred.TryAdd(id, new DeferredEdit(
+                        RawAfterUpdate(clip.Item, previous, pending) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
+                        waiting?.Defaults ?? placement.Defaults));
+                }
             }
         }
 
@@ -493,7 +508,7 @@ internal sealed partial class HtmlCompositionSync
                 if (_scene.IsElementLocked(existing.Element))
                 {
                     // What the file asks of a locked element it keeps as it is, and is said only where the file would change it.
-                    if (WouldChangeLockedElement(placement, existing, item, plan, pending, relayered, comparesLayers, newDefaults))
+                    if (WouldChangeLockedElement(placement, existing, item, plan, pending, relayered, prepared is not null, newDefaults))
                     {
                         Skip(item.ClipId, existing.Element);
                     }
@@ -528,11 +543,9 @@ internal sealed partial class HtmlCompositionSync
                 {
                     // What a person is changing of the media is written first, and what the file says of it is read after that.
                     DeferredEdit? waiting = placement.Deferred.GetValueOrDefault(existing.Element.Id.Value);
-                    ClipRaw? previous = waiting?.Raw;
-                    if (previous is null && placement.Raw.TryGetValue(item.ClipId, out ClipRaw known))
-                    {
-                        previous = known;
-                    }
+                    ClipRaw? previous = waiting is not null
+                        ? waiting.Raw
+                        : placement.Raw.TryGetValue(item.ClipId, out ClipRaw known) ? known : null;
 
                     deferred[existing.Element.Id.Value] = new DeferredEdit(
                         previous is { } acceptedFrom ? RawAfterUpdate(item, acceptedFrom, pending) : null,
@@ -709,7 +722,10 @@ internal sealed partial class HtmlCompositionSync
                         && VariablesWouldChange(placement, t, plan.Variables, newDefaults, waiting.Defaults)
                         && deferred.TryAdd(
                             t.Element.Id.Value,
-                            new DeferredEdit(placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : null, waiting.Defaults)))
+                            new DeferredEdit(
+                                waiting.Raw is null ? null
+                                    : placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : waiting.Raw,
+                                waiting.Defaults)))
                     {
                         skipped.Add(NameOf(path, t.ClipId));
                     }
@@ -723,7 +739,7 @@ internal sealed partial class HtmlCompositionSync
                 _scene.SourceParts.Set(path, plan.Elements.Select(PartOf).Except(unremembered));
             }
 
-            Dictionary<string, LaidOutPicture> laidOut = ReadLaidOut(placement, plan, placed, kept, given);
+            Dictionary<string, LaidOutPicture> laidOut = ReadLaidOut(placement, plan, placed, kept, given, asked: prepared is not null);
             lock (_gate)
             {
                 placement.Deferred = deferred;
@@ -1152,19 +1168,9 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionPlan plan,
         DirtyKinds pending,
         bool relayered,
-        bool comparesLayers,
+        bool asked,
         Dictionary<string, JsonElement> newDefaults)
     {
-        // What was deferred earlier waits for as long as the file differs from what the element was last given, also where what the
-        // person did to it in the meantime asks nothing of the file.
-        if (item is { Role: HtmlElementRole.Clip, Clip: not null }
-            && placement.Deferred.TryGetValue(existing.Element.Id.Value, out DeferredEdit? waiting)
-            && waiting.Raw is { } baseline
-            && ClipBaselineDiffers(baseline, item, comparesLayers))
-        {
-            return true;
-        }
-
         // The file asks for the layer when its track index or z-index changed, even where the arrangement would give the clip the same layer;
         // no trial run of the arrangement is made.
         if (relayered || UpdateElement(placement, existing, item, plan, pending, given: null, placed: null, apply: false))
@@ -1177,8 +1183,11 @@ internal sealed partial class HtmlCompositionSync
             return true;
         }
 
-        // A picture that still waits to be laid out for another file has something of the file that it has not taken.
-        if (HasAnotherPicture(item, placement.LaidOut))
+        // A picture that still waits to be laid out for another file has something of the file that it has not taken. The page asked about
+        // one that it gave no place to, or gives a place to in the prepared plan, which UpdateElement has asked about.
+        if (!asked && item is { Role: HtmlElementRole.Clip, Clip: not null }
+            && placement.LaidOut.TryGetValue(item.ClipId, out LaidOutPicture waiting) && waiting.Waits
+            && waiting.Source != item.Clip.Source)
         {
             return true;
         }
@@ -1188,29 +1197,6 @@ internal sealed partial class HtmlCompositionSync
                && placement.PageLength is null
                && !item.LengthIsGuess
                && !SameTime(existing.Element.Length.Value, item.Length);
-    }
-
-    // Whether the clip of the file differs from what the element was last given, which a lock held back.
-    private static bool ClipBaselineDiffers(ClipRaw baseline, HtmlPlannedElement item, bool comparesLayers)
-    {
-        HtmlClipInfo clip = item.Clip!;
-        if (comparesLayers && (baseline.TrackIndex != clip.TrackIndex || baseline.ZIndex != clip.ZIndex))
-        {
-            return true;
-        }
-
-        if (baseline.Source != clip.Source || baseline.MediaStart != clip.MediaStart
-            || baseline.PlaybackRate != clip.PlaybackRate || baseline.Volume != clip.Volume)
-        {
-            return true;
-        }
-
-        if (baseline.Start is { } start && !SameTime(new MediaTime(start), item.Start))
-        {
-            return true;
-        }
-
-        return baseline.Length is { } length && !item.LengthIsGuess && !SameTime(new MediaTime(length), item.Length);
     }
 
     private static bool WouldUpdateMedia(
