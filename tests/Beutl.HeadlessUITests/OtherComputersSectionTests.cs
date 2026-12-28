@@ -46,8 +46,10 @@ public sealed class OtherComputersSectionTests
     [TearDown]
     public async Task TearDown()
     {
-        for (int i = _cleanup.Count - 1; i >= 0; i--) await _cleanup[i]();
+        // Taken out first: what fails here is not tried again after every other test.
+        Func<ValueTask>[] cleanup = [.. _cleanup.AsEnumerable().Reverse()];
         _cleanup.Clear();
+        foreach (Func<ValueTask> clean in cleanup) await clean();
         await _relay.DisposeAsync();
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
     }
@@ -239,8 +241,7 @@ public sealed class OtherComputersSectionTests
         laptop.AllowLink(laptop.LinkRequests.Single());
 
         Assert.That(await link.WaitAsync(TestLimits.Hang), Is.EqualTo(RemoteLinkResult.Linked));
-        await stage.SettleAsync(() => row.Code.Value is null);
-        Assert.That(allowed.CancellationToken.IsCancellationRequested, Is.True);
+        await stage.SettleAsync(() => row.Code.Value is null && allowed.CancellationToken.IsCancellationRequested);
         Assert.That(row.StateText.Value, Is.EqualTo(SettingsStrings.OtherComputers_Online));
     }
 
@@ -472,6 +473,8 @@ public sealed class OtherComputersSectionTests
         Assert.That(stage.Section.Message.Value, Is.EqualTo(SettingsStrings.OtherComputers_LoadFailed));
         await studio.StopAsync();
         await stage.SettleAsync(() => stage.Section.Computers.Count == 0);
+        // The list was read again when the computer left. That is over before it can be read.
+        await stage.Section.RetryAsync();
 
         _list.Fails = false;
         Button retry = stage.View.GetVisualDescendants().OfType<Button>()
@@ -489,7 +492,11 @@ public sealed class OtherComputersSectionTests
         var gate = new TaskCompletionSource();
         _list.Gate = gate.Task;
         int changes = 0;
-        stage.Service.Computers.Changed += (_, _) => changes++;
+        int thread = Environment.CurrentManagedThreadId;
+        stage.Service.Computers.Changed += (_, _) =>
+        {
+            if (Environment.CurrentManagedThreadId == thread) changes++;
+        };
 
         Task loading = stage.Service.Computers.RefreshAsync();
 
@@ -539,14 +546,14 @@ public sealed class OtherComputersSectionTests
         RemoteDesktopHost shared = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", name);
         AddOfflineComputer("Living room PC", linkedTo: stage);
         await stage.Section.RetryAsync();
-        await stage.SettleAsync(() => stage.Section.Computers.Count == 2 && Row(stage, name).CanConnect.Value);
+        await stage.SettleAsync(() => stage.Section.Computers.Count == 2 && Has(stage, name, row => row.CanConnect.Value));
         await stage.CaptureAsync("17-narrow");
         CheckButtons();
 
         Row(stage, name).Connect();
         await stage.SettleAsync(() => shared.LinkRequests.Count == 1);
         shared.AllowLink(shared.LinkRequests.Single());
-        await stage.SettleAsync(() => Row(stage, name).CanConfirm.Value);
+        await stage.SettleAsync(() => Has(stage, name, row => row.CanConfirm.Value));
         await stage.CaptureAsync("17-narrow-confirm");
         CheckButtons();
 
@@ -571,12 +578,13 @@ public sealed class OtherComputersSectionTests
         RemoteDesktopHost laptop = await StartComputerAsync(stage, "MacBook", "MacBook Pro");
         AddOfflineComputer("Living room PC", linkedTo: stage);
         await stage.Section.RetryAsync();
-        await stage.SettleAsync(() => stage.Section.Computers.Count == 3 && Row(stage, "MacBook Pro").CanConnect.Value);
+        await stage.SettleAsync(() => stage.Section.Computers.Count == 3 && Has(stage, "MacBook Pro", row => row.CanConnect.Value));
         Row(stage, "Studio PC").Connect();
         Row(stage, "MacBook Pro").Connect();
         await stage.SettleAsync(() => studio.LinkRequests.Count == 1 && laptop.LinkRequests.Count == 1);
         laptop.DenyLink(laptop.LinkRequests.Single());
-        await stage.SettleAsync(() => Row(stage, "MacBook Pro").IsDenied.Value && Row(stage, "Studio PC").Code.Value is not null);
+        await stage.SettleAsync(() => Has(stage, "MacBook Pro", row => row.IsDenied.Value)
+            && Has(stage, "Studio PC", row => row.Code.Value is not null));
 
         foreach ((ThemeVariant theme, string name) in new[]
                  {
@@ -632,7 +640,7 @@ public sealed class OtherComputersSectionTests
         // Before the relay of the account before has closed.
         question.Actions![0].Callback();
 
-        Assert.That(question.CancellationToken.IsCancellationRequested, Is.True);
+        await stage.SettleAsync(() => question.CancellationToken.IsCancellationRequested);
         await stage.Service.UpdateCompletion.WaitAsync(TestLimits.Hang);
         Assert.That(stage.Service.Store.Computers, Is.Empty);
         await link.WaitAsync(TestLimits.Hang);
@@ -679,6 +687,10 @@ public sealed class OtherComputersSectionTests
 
     private static OtherComputerViewModel Row(Stage stage, string name)
         => stage.Section.Computers.Single(row => row.Name.Value == name);
+
+    // For waiting: a computer that is online is there before the account's list with its name is.
+    private static bool Has(Stage stage, string name, Func<OtherComputerViewModel, bool> state)
+        => stage.Section.Computers.Any(row => row.Name.Value == name && state(row));
 
     // The page of this computer, "MacBook Air", signed in and online.
     private async Task<Stage> OpenAsync(bool waitForList = true, double width = 720)
