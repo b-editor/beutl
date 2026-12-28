@@ -81,8 +81,8 @@ internal sealed class MotionPath
 
         MotionPathKey[] allKeys = [.. times.Values.Select(point => placement.CreateKey(point.Time, point.X, point.Y))];
         MotionPathKey[] keys = [.. allKeys.Where(key => key.Time >= shown.Start && key.Time <= shown.End)];
-        // An expression can go on moving it before and after the keyframes.
-        bool goesOn = x.HasExpression || y.HasExpression;
+        // An expression, or a group that it is in, can go on moving it before and after the keyframes.
+        bool goesOn = x.HasExpression || y.HasExpression || placement.IsMovedByOthers;
         MediaTime from = goesOn ? shown.Start : Max(shown.Start, allKeys[0].Time);
         MediaTime to = goesOn ? shown.End : Min(shown.End, allKeys[^1].Time);
         if (from > to) return null;
@@ -139,7 +139,7 @@ internal sealed class MotionPath
         public static MotionPlacement? Create(Drawable drawable, IReadOnlyList<DrawnTransform> drawn, CompositionContext context)
         {
             Transform? transform = drawable.Transform.Evaluate(context);
-            if (drawn is not [.., var own] || !ReferenceEquals(own.Owner, drawable)
+            if (drawn is not [.., var own] || !ReferenceEquals(own.Owner, drawable) || transform?.IsEnabled.Value != true
                 || CanonicalTransformLayout.FindCanonicalTransforms(transform).Translate is not { } translate
                 || HeldObject.Create(own) is not { Owner: not null } held)
             {
@@ -163,6 +163,9 @@ internal sealed class MotionPath
             foreach (HoldingGroup outer in groups) outer.Calibrate(drawnParts);
             return new MotionPlacement(parts[..index], translate, parts[(index + 1)..], held, groups);
         }
+
+        // Whether more than the position takes the object somewhere else.
+        public bool IsMovedByOthers => after.Any(IsMoving) || groups.Any(group => group.IsMoving);
 
         public MotionPathKey CreateKey(MediaTime time, KeyFrame<float>? x, KeyFrame<float>? y)
         {
@@ -197,6 +200,9 @@ internal sealed class MotionPath
             => transforms.Aggregate(Matrix.Identity, (matrix, transform) => transform.CreateMatrix(context) * matrix);
     }
 
+    private static Matrix CreateMatrix(Transform transform, CompositionContext context)
+        => transform.IsEnabled.Value ? transform.CreateMatrix(context) : Matrix.Identity;
+
     private static bool IsMoving(Transform transform)
         => transform is TransformGroup group
             ? group.Children.Any(IsMoving)
@@ -218,7 +224,7 @@ internal sealed class MotionPath
 
         public Rect FindPlace(CompositionContext context)
             => Bounds.TransformToAABB(_isMoving && Owner!.Transform.Evaluate(context) is { } transform
-                ? Matrix.CreateTranslation(-Origin.X, -Origin.Y) * transform.CreateMatrix(context) * AfterTransform
+                ? Matrix.CreateTranslation(-Origin.X, -Origin.Y) * CreateMatrix(transform, context) * AfterTransform
                 : Matrix);
     }
 
@@ -255,6 +261,8 @@ internal sealed class MotionPath
             Move(parts, _drawn.Matrix);
         }
 
+        public bool IsMoving => _drawn.Owner?.Transform.Value is { IsEnabled.Value: true } transform && MotionPath.IsMoving(transform);
+
         // Whether it matters what the transform turns around.
         public static bool TurnsOrScales(DrawnTransform drawn)
             => drawn.Owner?.Transform.Value is { } transform
@@ -276,7 +284,7 @@ internal sealed class MotionPath
                     origin = _drawn.FindOrigin(Unite(parts)) + _correction;
                 }
 
-                matrix = Matrix.CreateTranslation(-origin.X, -origin.Y) * transform.CreateMatrix(context)
+                matrix = Matrix.CreateTranslation(-origin.X, -origin.Y) * CreateMatrix(transform, context)
                     * Matrix.CreateTranslation(origin.X, origin.Y) * _alignment;
             }
 

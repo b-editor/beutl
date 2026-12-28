@@ -244,6 +244,26 @@ public sealed class PreviewMotionPathTests
         T Read<T>(Func<T> read) => RenderThread.Dispatcher.Invoke(read);
     }
 
+    [AvaloniaTest]
+    public async Task The_path_goes_on_as_long_as_the_group_moves()
+    {
+        RectShape child = Moving(Box(), [(0, -300), (1, 0)], null);
+        DrawableGroup group = Group(child, MovingTranslate());
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => group);
+        await SeekAsync(host, 0.5);
+        Assert.That(Create().Frames, Has.Count.EqualTo(121));
+        group.Transform.Value!.IsEnabled.Value = false;
+        await host.RenderAsync();
+        Assert.That(Create().Frames, Has.Count.EqualTo(31), "The group stays where it is.");
+
+        MotionPath Create()
+        {
+            SceneRenderer renderer = host.Editor.Renderer.Value;
+            DrawnTransform[] drawn = RenderThread.Dispatcher.Invoke(() => renderer.GetDrawnTransforms(child))!;
+            return MotionPath.Create(child, host.Elements[0].Range, new Rational(30, 1), drawn, MediaTime.FromSeconds(0.5))!;
+        }
+    }
+
     // The middle that the group turns around moves with what is dragged.
     [AvaloniaTest]
     [TestCase(false)]
@@ -530,6 +550,13 @@ public sealed class PreviewMotionPathTests
             setting.Value = true;
         }
 
+        await host.RenderAsync();
+        Assert.That(host.View.motionPathOverlay.Shown, Is.Not.Null);
+        Transform transform = host.Elements[0].Objects.OfType<Drawable>().Single().Transform.Value!;
+        transform.IsEnabled.Value = false;
+        await host.RenderAsync();
+        Assert.That(host.View.motionPathOverlay.Shown, Is.Null, "The object does not move.");
+        transform.IsEnabled.Value = true;
         await host.RenderAsync();
         Assert.That(host.View.motionPathOverlay.Shown, Is.Not.Null);
         host.Selection.SelectOnly([]);
