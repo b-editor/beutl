@@ -32,8 +32,6 @@ public partial class PlayerView
     // Whether the last press went to another time. The second press of a double click is then not for what came under the pointer.
     private bool _soughtKeyFrame;
 
-    private Cursor? _motionPathCursor;
-
     // The menu that is open on a keyframe.
     internal FAMenuFlyout? KeyFrameMenu { get; private set; }
 
@@ -100,7 +98,8 @@ public partial class PlayerView
                     () => renderer.IsDisposed ? null : renderer.GetDrawnTransforms(drawable));
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    if (generation != _transformHandleGeneration) return;
+                    // It can have been switched off meanwhile.
+                    if (generation != _transformHandleGeneration || !viewModel.ShowsMotionPath.Value) return;
 
                     _motionDrawn = drawn is null ? null : (drawable, element, drawn);
                     ShowMotionPath();
@@ -160,15 +159,11 @@ public partial class PlayerView
     private bool ShowMotionPathCursor(PointerEventArgs e)
     {
         MotionPathOverlay.Key? key = FindMotionPathKey(e.GetPosition(image));
-        Cursor? cursor = key is null ? null : Cursors.Hand;
-        if (cursor != _motionPathCursor)
-        {
-            _motionPathCursor = cursor;
-            framePanel.Cursor = cursor;
-        }
-
         ShowKeyFrameTip(framePanel, key);
-        return key is not null;
+        if (key is null) return false;
+
+        ShowEditCursor(Cursors.Hand);
+        return true;
     }
 
     private static void ShowKeyFrameTip(Control control, MotionPathOverlay.Key? key)

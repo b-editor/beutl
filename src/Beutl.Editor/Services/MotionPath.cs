@@ -11,14 +11,10 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-// One frame at which X, Y or both have a keyframe. Position is where the object is then, which ToFrame makes of Origin and the
-// translation, and X and Y are what the translation is.
+// One frame at which X, Y or both have a keyframe. Position is where the object is then, and Map where it would be with another
+// translation.
 internal sealed record MotionPathKey(
-    MediaTime Time, Point Position, Matrix ToFrame, Point Origin, Vector Translation, KeyFrame<float>? X, KeyFrame<float>? Y)
-{
-    // Where a change of the translation takes the object.
-    public Point Map(Vector translation) => ToFrame.Transform(Origin + translation);
-}
+    MediaTime Time, Point Position, Vector Translation, Func<Vector, Point> Map, KeyFrame<float>? X, KeyFrame<float>? Y);
 
 // The way that an object takes through the frame by the keyframes of its position. All that moves it besides is in it too: the rest
 // of its transform, and the groups that it is in. Points are those of the frame.
@@ -91,8 +87,8 @@ internal sealed class MotionPath
         MediaTime to = goesOn ? shown.End : Min(shown.End, allKeys[^1].Time);
         if (from > to) return null;
 
-        x.Check(allKeys.Where(key => key.X is not null).Select(key => (key.X!, key.Translation.X)));
-        y.Check(allKeys.Where(key => key.Y is not null).Select(key => (key.Y!, key.Translation.Y)));
+        x.Check();
+        y.Check();
         long first = from.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
         long last = to.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
         int step = (int)Math.Max(1, (last - first + MaxFrames) / MaxFrames);
@@ -127,7 +123,7 @@ internal sealed class MotionPath
         var y = PropertyLinks.FindEdited(translate.Y) as IProperty<float>;
         // Of two that follow the same property, each would take back what the other does.
         bool isShared = x is not null && ReferenceEquals(x, y);
-        return (new MotionPathAxis(x, !isShared), new MotionPathAxis(y, !isShared));
+        return (new MotionPathAxis(translate.X, x, !isShared), new MotionPathAxis(translate.Y, y, !isShared));
     }
 
     private static bool IsFinite(Point point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
@@ -170,20 +166,21 @@ internal sealed class MotionPath
 
         public MotionPathKey CreateKey(MediaTime time, KeyFrame<float>? x, KeyFrame<float>? y)
         {
-            (Point origin, Vector translation, Matrix toFrame) = Read(time);
-            return new MotionPathKey(time, toFrame.Transform(origin + translation), toFrame, origin, translation, x, y);
+            var context = new CompositionContext(time);
+            Vector translation = ReadTranslation(context);
+            return new MotionPathKey(time, Find(context, translation), translation, other => Find(context, other), x, y);
         }
 
         public Point Find(MediaTime time)
         {
-            (Point origin, Vector translation, Matrix toFrame) = Read(time);
-            return toFrame.Transform(origin + translation);
+            var context = new CompositionContext(time);
+            return Find(context, ReadTranslation(context));
         }
 
-        private (Point Origin, Vector Translation, Matrix ToFrame) Read(MediaTime time)
+        private Vector ReadTranslation(CompositionContext context) => new(translate.X.Evaluate(context), translate.Y.Evaluate(context));
+
+        private Point Find(CompositionContext context, Vector translation)
         {
-            var context = new CompositionContext(time);
-            var translation = new Vector(translate.X.Evaluate(context), translate.Y.Evaluate(context));
             Matrix first = Combine(before, context);
             Matrix toFrame = Combine(after, context) * own.AfterTransform;
             if (groups.Count > 0)
@@ -193,7 +190,7 @@ internal sealed class MotionPath
                 foreach (HoldingGroup group in groups) toFrame *= group.FindMatrix(context, parts);
             }
 
-            return (first.Transform(default(Point)), translation, toFrame);
+            return toFrame.Transform(first.Transform(default(Point)) + translation);
         }
 
         private static Matrix Combine(Transform[] transforms, CompositionContext context)
@@ -299,9 +296,9 @@ internal sealed class MotionPath
     }
 }
 
-// X or Y of the position. Edited is the property that an edit changes, which is another one when it is linked, or null when the link
-// leads nowhere.
-internal sealed class MotionPathAxis(IProperty<float>? edited, bool isAlone)
+// X or Y of the position, which shown is. Edited is the property that an edit changes, which is another one when it is linked, or
+// null when the link leads nowhere.
+internal sealed class MotionPathAxis(IExpressionProperty<float> shown, IProperty<float>? edited, bool isAlone)
 {
     public IProperty<float>? Edited { get; } = edited;
 
@@ -319,12 +316,15 @@ internal sealed class MotionPathAxis(IProperty<float>? edited, bool isAlone)
             : [];
 
     // One that a loop or the like makes goes through its keyframes all the same.
-    public void Check(IEnumerable<(KeyFrame<float> Key, float Shown)> keys)
+    public void Check()
     {
         if (HasExpression && Animation is not null)
         {
-            CanEdit = isAlone && IsUnlocked(Edited!)
-                && keys.All(item => Math.Abs(item.Key.Value.Value - item.Shown) <= 1e-3f * Math.Max(1, Math.Abs(item.Shown)));
+            CanEdit = isAlone && IsUnlocked(Edited!) && ReadKeys().All(item =>
+            {
+                float value = shown.Evaluate(new CompositionContext(item.Time));
+                return Math.Abs(item.Key.Value.Value - value) <= 1e-3f * Math.Max(1, Math.Abs(value));
+            });
         }
     }
 

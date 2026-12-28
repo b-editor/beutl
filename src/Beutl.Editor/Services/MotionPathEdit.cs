@@ -69,12 +69,30 @@ internal sealed class MotionPathEdit
         _y.Remove(_pressed);
     }
 
+    // The change of the translation that takes the object that far. What a group turns around moves with what is in it, so how far a
+    // translation goes can depend on the translation. Each round gets closer by what a step in both directions does there.
     private static Vector Convert(MotionPathKey key, Vector byFrame)
     {
-        if (!key.ToFrame.TryInvert(out Matrix fromFrame)) return new Vector(float.NaN, float.NaN);
+        const int Rounds = 8;
+        const float Close = 0.01f;
+        Point target = key.Position + byFrame;
+        Vector translation = key.Translation;
+        for (int i = 0; i < Rounds; i++)
+        {
+            Point there = key.Map(translation);
+            (float x, float y) = (target.X - there.X, target.Y - there.Y);
+            if (Math.Abs(x) < Close && Math.Abs(y) < Close) break;
 
-        Point translated = fromFrame.Transform(key.Position + byFrame);
-        return new Vector(translated.X - key.Origin.X, translated.Y - key.Origin.Y) - key.Translation;
+            Point right = key.Map(translation + new Vector(1, 0)), down = key.Map(translation + new Vector(0, 1));
+            (float rightX, float rightY, float downX, float downY) = (right.X - there.X, right.Y - there.Y, down.X - there.X, down.Y - there.Y);
+            float area = (rightX * downY) - (rightY * downX);
+            // Seen from the side, it goes nowhere.
+            if (Math.Abs(area) < 1e-6f) return new Vector(float.NaN, float.NaN);
+
+            translation += new Vector(((x * downY) - (y * downX)) / area, ((rightX * y) - (rightY * x)) / area);
+        }
+
+        return translation - key.Translation;
     }
 
     private static MotionPathKey[] FindTogether(MotionPath path, MotionPathKey pressed)
@@ -96,6 +114,10 @@ internal sealed class MotionPathEdit
         MotionPath path, MotionPathAxis axis, MotionPathAxis other, Func<MotionPathKey, KeyFrame<float>?> read,
         Func<MotionPathKey, KeyFrame<float>?> readOther, Func<MotionPathKey, float> start, Scene? scene, ILogger logger)
     {
+        // X and Y can have their keyframes at two times within one frame, so the value of one is not always that of the point.
+        private readonly Dictionary<MotionPathKey, float> _starts = path.AllKeys.Where(key => read(key) is not null)
+            .ToDictionary(key => key, key => read(key)!.Value.Value);
+
         private readonly Dictionary<MotionPathKey, KeyFrame<float>> _added = [];
         private readonly HashSet<MotionPathKey> _written = [];
         private AddedKeyFrames? _inserted;
@@ -112,7 +134,7 @@ internal sealed class MotionPathEdit
 
             foreach (MotionPathKey key in _written.Where(key => !steps.ContainsKey(key)).ToArray())
             {
-                read(key)!.Value.Value = start(key);
+                read(key)!.Value.Value = _starts[key];
                 _written.Remove(key);
             }
 
@@ -121,7 +143,8 @@ internal sealed class MotionPathEdit
                 if ((read(key) ?? _added.GetValueOrDefault(key)) is not { } keyFrame) continue;
 
                 // Without what the calculation leaves behind the comma.
-                keyFrame.Value.Value = step == 0 ? start(key) : MathF.Round(start(key) + step, 3) + 0f;
+                float from = _starts.GetValueOrDefault(key, start(key));
+                keyFrame.Value.Value = step == 0 ? from : MathF.Round(from + step, 3) + 0f;
                 if (read(key) is not null) _written.Add(key);
             }
         }

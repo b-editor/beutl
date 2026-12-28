@@ -22,6 +22,7 @@ using Beutl.Testing.Headless;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Point = Avalonia.Point;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 using Vector = Avalonia.Vector;
@@ -241,6 +242,43 @@ public sealed class PreviewMotionPathTests
         }
 
         T Read<T>(Func<T> read) => RenderThread.Dispatcher.Invoke(read);
+    }
+
+    // The middle that the group turns around moves with what is dragged.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_drag_in_a_group_that_turns_and_scales_goes_with_the_pointer(bool withOthers)
+    {
+        RectShape child = Moving(Box(), s_x, s_y);
+        DrawableGroup inner = Group(child, new RotationTransform(90));
+        if (withOthers) inner.Children.Add(PreviewEditingHost.Rect(300, 40, -200, 120));
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => Group(inner, new ScaleTransform(50, 80), new RotationTransform(20)));
+        await SeekAsync(host, 0.5);
+        SceneRenderer renderer = host.Editor.Renderer.Value;
+        DrawnTransform[] drawn = RenderThread.Dispatcher.Invoke(() => renderer.GetDrawnTransforms(child))!;
+        MotionPath path = Create();
+        Point start = path.Keys[1].Position.ToAvaPoint();
+        new MotionPathEdit(path, path.Keys[1], host.Editor.Scene, NullLogger.Instance).Move(new Beutl.Graphics.Vector(70, -30), 12, onlyPressed: false);
+        Assert.That(Point.Distance(Create().Keys[1].Position.ToAvaPoint(), start + new Vector(70, -30)), Is.LessThan(0.1));
+
+        MotionPath Create()
+            => MotionPath.Create(child, host.Elements[0].Range, new Rational(30, 1), drawn, MediaTime.FromSeconds(0.5))!;
+    }
+
+    // Both are at frame 30, a hundredth of a second before and after it.
+    [AvaloniaTest]
+    public async Task Keyframes_of_X_and_Y_within_one_frame_keep_their_own_values()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -400), (0.99, 0), (4, 400)], [(0, 150), (1.01, -200), (1.2, 100), (4, -100)]));
+        Assert.That(Shown(host).Keys.Select(key => key.Axis), Is.EqualTo(new[] { null, null, "Y", null }));
+        await DragAsync(host, At(host, 1), new Vector(80, 0));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(TranslateOf(host).X)[1], Is.EqualTo(80).Within(1));
+            Assert.That(Values(TranslateOf(host).Y)[1], Is.EqualTo(-200).Within(1));
+        });
     }
 
     [AvaloniaTest]
@@ -472,6 +510,18 @@ public sealed class PreviewMotionPathTests
         try
         {
             setting.Value = false;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(host.View.motionPathOverlay.Shown, Is.Null);
+
+            // Also when the renderer answers only after that.
+            using var answers = new ManualResetEventSlim();
+            RenderThread.Dispatcher.Dispatch(() => answers.Wait(TestLimits.Hang));
+            setting.Value = true;
+            HeadlessTestHelpers.Render(3);
+            setting.Value = false;
+            HeadlessTestHelpers.Render(3);
+            answers.Set();
+            RenderThreadDrain.Drain(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
             Assert.That(host.View.motionPathOverlay.Shown, Is.Null);
         }
