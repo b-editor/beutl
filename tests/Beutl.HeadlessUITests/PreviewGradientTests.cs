@@ -100,6 +100,20 @@ public sealed class PreviewGradientTests
         ["vertical text"] = () => Letters(false, WritingMode.VerticalRl),
     };
 
+    [AvaloniaTest]
+    public async Task The_line_follows_a_transform_that_the_brush_takes_from_another_object()
+    {
+        TestGpu.RequireAnyDevice();
+        LinearGradientBrush gradient = Linear(0.2f, 0.5f, 0.6f, 0.5f);
+        var followed = new TranslateTransform(100, 0);
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => Shape(gradient), () => PreviewEditingHost.Rect(80, 80, -560, -280));
+        ((TransformGroup)((Drawable)host.Elements[1].Objects.Single()).Transform.Value!).Children.Add(followed);
+        gradient.Transform.Expression = new ReferenceExpression<Transform?>(followed.Id.Value);
+        await OpenFillAsync(host);
+        Point start = host.View.gradientOverlay.Shown!.From / host.View.transformHandlesOverlay.FrameScale;
+        Assert.That((start.X, start.Y), Is.EqualTo((340 + 120 + 100, 360)).Within(0.5));
+    }
+
     // Spaces are drawn apart from the letters after a tag, and have no box.
     [AvaloniaTest]
     public async Task A_text_that_starts_with_a_space_has_a_line([Values] bool split)
