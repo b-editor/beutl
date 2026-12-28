@@ -1205,9 +1205,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>이미지로 복사</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>항상 표시</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>메모리 사용량</value>
   </data>
@@ -4707,5 +4704,83 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>최고</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>요소</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>트랜지션</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>도형</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>텍스트 및 미디어</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>제너레이터</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>그룹 및 참조</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>썸네일 보기</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>재생 헤드 위치에 추가</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>"{0}"에 적용</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>선택한 요소 {0}개에 적용</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>"{0}"의 시작 부분에 적용</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>"{0}"의 끝 부분에 적용</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>선택한 키프레임에 적용</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>적용하려면 요소를 선택하세요</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>적용하려면 요소를 하나만 선택하세요</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>적용하려면 키프레임을 선택하세요</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}"에는 영상이 없습니다</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}"에는 소리가 없습니다</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}"이(가) 잠겨 있습니다</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>사용할 위치로 드래그하세요</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>"{0}"과(와) 일치하는 항목이 없습니다</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>확장 기능 찾기</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>이지 인</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>이지 아웃</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>이지 인아웃</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>검색 지우기</value>
   </data>
 </root>

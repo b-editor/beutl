@@ -85,32 +85,22 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         if (sender is not FAMenuFlyoutItem { Tag: LibraryElementItem item }) return;
 
-        bool joinsGroups = IsClickInGroup(ViewModel);
-        AddEngineObjectAtClick(
-            ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type,
-            description => description with { JoinsGroups = joinsGroups });
+        ViewModel.AddElement.Execute(
+            DescribeObjectAtClick(ViewModel, item.LibraryItemId, item.Type) with { JoinsGroups = IsClickInGroup(ViewModel) });
     }
 
     // An empty group shows a row below it, and what is added there goes into the group.
     private static bool IsClickInGroup(TimelineTabViewModel viewModel)
         => viewModel.IsInGroupBox(viewModel.CalculateClickedLayer(), viewModel.ClickedFrame);
 
-    private static void AddEngineObjectAtClick(
-        TimelineTabViewModel viewModel,
-        LibraryService libraryService,
-        string? libraryItemId,
-        Type type,
-        Func<ElementDescription, ElementDescription> place)
-    {
-        ElementDescription description = LibraryElementDescription.Create(
-            libraryService,
+    private static ElementDescription DescribeObjectAtClick(TimelineTabViewModel viewModel, string? libraryItemId, Type type)
+        => LibraryElementDescription.Create(
+            viewModel.GetRequiredService<LibraryService>(),
             libraryItemId,
             type,
             viewModel.ClickedFrame,
             s_defaultElementLength,
             viewModel.CalculateClickedLayer());
-        viewModel.AddElement.Execute(place(description));
-    }
 
     // An HTML file whose clips become the elements of the timeline, or a page that is one element: the same as dropping it.
     private async void AddHtmlCompositionClick(object? sender, RoutedEventArgs e)

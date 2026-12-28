@@ -271,4 +271,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>カットで自動分割</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>エフェクトを追加</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>トランスフォームを追加</value>
+  </data>
 </root>

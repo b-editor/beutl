@@ -1,10 +1,13 @@
 ﻿using Beutl.Composition;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Lighting;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -56,9 +59,9 @@ internal sealed record LibraryThumbnailSheet(Bitmap Bitmap, LibraryThumbnailLayo
 }
 
 /// <summary>
-/// Draws the moving thumbnails of filter effects and transitions: an effect, with its
+/// Draws the moving thumbnails of filter effects, transitions and objects: an effect, with its
 /// <see cref="LibraryThumbnailRecipes">recipe</see>, over the project's content or the sample picture the recipe picks,
-/// and a transition between the project's content or the sample clips.
+/// a transition between the project's content or the sample clips, and an object that has a recipe on its own.
 /// </summary>
 /// <remarks>
 /// Content keeps the size it has in the project: an effect applies to it at that size, in the units a project
@@ -88,14 +91,24 @@ internal static class LibraryThumbnailRenderer
     public static bool CanRender(Type type, bool hasInstanceFactory)
     {
         return type is { IsAbstract: false, ContainsGenericParameters: false }
-               && (type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(ClipTransition)))
+               && (ShowsContent(type) || CanRenderObject(type))
                && (hasInstanceFactory || type.GetConstructor(Type.EmptyTypes) != null);
     }
 
-    // Whether the types a picker lists under baseType have thumbnails.
-    public static bool HasThumbnails(Type baseType)
+    // An object draws nothing much at its defaults, or needs a file, so only one with a recipe is drawn.
+    private static bool CanRenderObject(Type type)
     {
-        return baseType.IsAssignableTo(typeof(FilterEffect)) || baseType.IsAssignableTo(typeof(ClipTransition));
+        return (type.IsAssignableTo(typeof(Drawable)) || type.IsAssignableTo(typeof(Object3D)) || type.IsAssignableTo(typeof(Light3D)))
+               && LibraryThumbnailRecipes.Find(type) != null;
+    }
+
+    // Whether the types a picker lists under baseType have thumbnails.
+    public static bool HasThumbnails(Type baseType) => ShowsContent(baseType);
+
+    // Whether a type is shown on the project's content. An object is shown alone.
+    public static bool ShowsContent(Type type)
+    {
+        return type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(ClipTransition));
     }
 
     // A transition rests a third of the way through going out, where a dip or a fade still shows the side it hides by
@@ -203,7 +216,7 @@ internal static class LibraryThumbnailRenderer
         DrawableGroup target;
         PixelSize frame;
         Size content;
-        if (subject?.EffectPicture is { } picture)
+        if (subject?.EffectPicture is { } picture && !(subject.IsWholeFrame && recipe is { NeedsCutOut: true }))
         {
             frame = FrameAround(subject.EffectArea);
             content = picture.Size;
@@ -229,6 +242,36 @@ internal static class LibraryThumbnailRenderer
             CreateElement(target, MediaTime.Zero, EffectLength, 1));
     }
 
+    // An object on its own over the backdrop. A solid gets a light and the 3D scene that shows it, and a light a scene
+    // with something to shine on.
+    private static Scene CreateObjectScene(Type type, Func<object>? createInstance)
+    {
+        object created = createInstance?.Invoke()
+                         ?? Activator.CreateInstance(type)
+                         ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+        var obj = (EngineObject)created;
+        PixelSize frame = LibraryThumbnailSamples.FrameSize;
+        var context = new LibraryThumbnailContext(null, EffectLength, frame.ToSize(1));
+        if (createInstance == null)
+            LibraryThumbnailRecipes.Find(type)?.Apply(obj, context);
+
+        EngineObject[] objects = obj switch
+        {
+            Light3D light => [LibraryThumbnailSamples.CreateLitScene(light)],
+            Object3D solid => [.. context.Inputs, solid, .. LibraryThumbnailSamples.CreateStage()],
+            _ => [.. context.Inputs, obj],
+        };
+        var element = new Element { Length = { Value = EffectLength }, ZIndex = { Value = 1 } };
+        foreach (EngineObject item in objects)
+            element.AddObject(item);
+
+        return CreateScene(
+            frame,
+            EffectLength,
+            CreateElement(LibraryThumbnailSamples.CreateBackdrop(frame), MediaTime.Zero, EffectLength, 0),
+            element);
+    }
+
     // Out, in and out again. Two sides go back and forth: the first goes out to the other by the transition, which
     // shows and goes out the same way back to the first. The way out is the first side's exit transition and the way
     // back the returning side's enter transition, so no element transitions at both ends, which would halve both
@@ -237,12 +280,22 @@ internal static class LibraryThumbnailRenderer
         Type type, LibraryThumbnailSubject? subject, Func<object>? createInstance)
     {
         MediaTime loop = TransitionHold + TransitionLength + TransitionHold + TransitionLength;
-        if (subject is { HasTransitionSides: true } && (subject.TransitionFrom == null || subject.TransitionTo == null))
+        if (subject is { HasTransitionSides: true, IsWholeFrame: false }
+            && (subject.TransitionFrom == null || subject.TransitionTo == null))
+        {
             return CreateOneSideScene(type, subject, loop, createInstance);
+        }
 
         Func<Drawable> createFirst, createOther;
         PixelSize frame;
-        if (subject is { TransitionFrom: { } from, TransitionTo: { } to })
+        if (subject is { IsWholeFrame: true, TransitionFrom: { } preview })
+        {
+            // The project has no second clip to go to, so a sample takes its place.
+            frame = FrameAround(preview.Size);
+            createFirst = () => CreateImage(preview);
+            createOther = () => LibraryThumbnailSamples.CreateClip(incoming: true, frame);
+        }
+        else if (subject is { TransitionFrom: { } from, TransitionTo: { } to })
         {
             frame = FrameAround(from.Size);
             createFirst = () => CreateImage(from);
@@ -440,7 +493,9 @@ internal static class LibraryThumbnailRenderer
             {
                 (Scene scene, Func<int, MediaTime>? timeOf) = type.IsAssignableTo(typeof(ClipTransition))
                     ? CreateTransitionScene(type, subject, createInstance)
-                    : (CreateEffectScene(type, subject, configureEffect, createInstance), null);
+                    : type.IsAssignableTo(typeof(FilterEffect))
+                        ? (CreateEffectScene(type, subject, configureEffect, createInstance), null)
+                        : (CreateObjectScene(type, createInstance), null);
                 return new Session(services, type, scene, timeOf, stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize);
             }
             catch (Exception ex)

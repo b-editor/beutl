@@ -1259,9 +1259,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copiar como imagem</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Sempre exibir</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Uso de memória</value>
   </data>
@@ -4706,5 +4703,83 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Máxima</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Elementos</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Transições</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Formas</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Texto e mídia</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Geradores</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Grupos e referências</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Exibição em miniaturas</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Adicionar na agulha de reprodução</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Aplicar a "{0}"</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Aplicar aos {0} elementos selecionados</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Aplicar ao início de "{0}"</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Aplicar ao fim de "{0}"</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Aplicar aos quadros-chave selecionados</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Selecione um elemento para aplicar</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Selecione um único elemento para aplicar</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Selecione um quadro-chave para aplicar</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}" não tem imagem</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}" não tem som</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}" está bloqueado</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Arraste até onde quiser usar</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Nada corresponde a "{0}"</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Procurar extensões</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>Suavizar entrada</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>Suavizar saída</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>Entrada e saída</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Limpar a pesquisa</value>
   </data>
 </root>

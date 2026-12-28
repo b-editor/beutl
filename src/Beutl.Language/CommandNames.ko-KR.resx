@@ -275,4 +275,10 @@
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>컷 기준 자동 분할</value>
   </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>효과 추가</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>변형 추가</value>
+  </data>
 </root>

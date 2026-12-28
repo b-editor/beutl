@@ -92,11 +92,11 @@
     "Viewport3DRotateSnapStep": 15,
     "Viewport3DScaleSnapStep": 0.1,
     "LibraryTabDisplayModes": {
-      "Search": 0,
-      "Easings": 0,
       "Library": 0,
       "Effects": 0,
       "Transitions": 0,
+      "Audio": 0,
+      "Easings": 0,
       "Nodes": 1
     },
     "SharedMediaFolders": {

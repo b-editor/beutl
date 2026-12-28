@@ -267,7 +267,7 @@ public sealed class ClosedToolTabReleaseTests
         return new WeakReference(context);
     }
 
-    private static async Task<bool> IsCollectedAsync(WeakReference reference)
+    internal static async Task<bool> IsCollectedAsync(WeakReference reference)
     {
         for (int i = 0; reference.IsAlive && i < 10; i++)
         {

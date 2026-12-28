@@ -1,5 +1,12 @@
-﻿using Beutl.Graphics;
+﻿using System.Numerics;
+using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Serialization;
@@ -44,10 +51,79 @@ internal static class LibraryThumbnailSamples
 
     // One side of a transition: a whole frame of colors of its own, so where each side is and which way a transition
     // moves read at a glance.
-    public static Drawable CreateClip(bool incoming)
+    public static Drawable CreateClip(bool incoming) => CreateClip(incoming, FrameSize);
+
+    // The same, for a frame of 16:9 in another size.
+    public static Drawable CreateClip(bool incoming, PixelSize frame)
     {
-        return CreateImage(GetClipFileName(incoming));
+        return CreateImage(GetClipFileName(incoming), frame.Width / (float)FrameSize.Width);
     }
+
+    // The light and the scene that a solid is shown in.
+    public static EngineObject[] CreateStage()
+    {
+        return [CreateStudioLight(), new Scene3D { AmbientIntensity = { Value = 0.3f } }];
+    }
+
+    public static DirectionalLight3D CreateStudioLight()
+    {
+        return new DirectionalLight3D
+        {
+            Direction = { Value = new Vector3(0.6f, 1, 0.9f) },
+            Intensity = { Value = 1.6f },
+        };
+    }
+
+    // A ball on a floor, lit by light alone but for a little of the surroundings.
+    public static Scene3D CreateLitScene(Light3D light)
+    {
+        var scene = new Scene3D { AmbientIntensity = { Value = 0.13f } };
+        scene.Objects.Add(new Plane3D
+        {
+            Scale = { Value = new Vector3(14) },
+            Position = { Value = new Vector3(0, 230, 0) },
+            Rotation = { Value = new Vector3(180, 0, 0) },
+            Material =
+            {
+                Value = new PBRMaterial
+                {
+                    Albedo = { Value = Color.FromRgb(0x6E, 0x74, 0x82) },
+                    Roughness = { Value = 0.8f },
+                    DoubleSided = { Value = true },
+                }
+            },
+        });
+        scene.Objects.Add(new Sphere3D
+        {
+            Scale = { Value = new Vector3(2.3f) },
+            Material = { Value = CreateClay(Clay) },
+        });
+        light.CastsShadow.Value = true;
+        scene.Lights.Add(light);
+        scene.Camera.Value = new PerspectiveCamera
+        {
+            Position = { Value = new Vector3(0, -420, -1050) },
+            Target = { Value = new Vector3(0, 40, 0) },
+        };
+        return scene;
+    }
+
+    public static readonly Color Clay = Color.FromRgb(0xE4, 0xE7, 0xEE);
+
+    // The plain material of the sample solids.
+    public static PBRMaterial CreateClay(Color color)
+    {
+        return new PBRMaterial
+        {
+            Albedo = { Value = color },
+            Roughness = { Value = 0.42f },
+            DoubleSided = { Value = true },
+        };
+    }
+
+    // The landscape on its own, for an object that holds a picture.
+    public static SourceImage CreatePicture()
+        => LibraryThumbnailRenderer.CreateImage(GetSource(LibraryThumbnailSample.Landscape), 100, 100);
 
     // The source of a sample's picture, for tests.
     internal static ImageSource GetSource(LibraryThumbnailSample sample) => GetSource(GetFileName(sample));
@@ -71,9 +147,9 @@ internal static class LibraryThumbnailSamples
     }
 
     // A picture at the size it covers in the frame, centred; thumbnails share one decoded copy while any draws it.
-    private static SourceImage CreateImage(string fileName)
+    private static SourceImage CreateImage(string fileName, float scale = 1)
     {
-        return LibraryThumbnailRenderer.CreateImage(GetSource(fileName), 100 / PixelsPerUnit, 100 / PixelsPerUnit);
+        return LibraryThumbnailRenderer.CreateImage(GetSource(fileName), scale * 100 / PixelsPerUnit, scale * 100 / PixelsPerUnit);
     }
 
     // The picture is read into memory once, and thumbnails decode it from there, as captured content is.

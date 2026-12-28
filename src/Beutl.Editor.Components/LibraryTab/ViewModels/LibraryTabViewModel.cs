@@ -16,34 +16,30 @@ using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.LibraryTab.ViewModels;
 
-public sealed class LibraryTabViewModel : IDisposable, IToolContext
+public sealed partial class LibraryTabViewModel : IDisposable, IToolContext
 {
-    private readonly CompositeDisposable _disposables = [];
-    private readonly SemaphoreSlim _asyncLock = new(1, 1);
-    private readonly CancellationTokenSource _lifetimeCancellation = new();
-    private readonly LibraryPreviewCapture? _preview;
-    private readonly CancellationToken _lifetimeToken;
-    private int _disposed;
-    private int _searchVersion;
-    private int _refreshQueued;
-    private string? _query;
+    private static readonly TimeSpan PreviewSettleTime = TimeSpan.FromMilliseconds(400);
 
+    private readonly CompositeDisposable _disposables = [];
+    private readonly LibraryPreviewCapture? _preview;
     private readonly LibraryService _libraryService;
     private readonly EditorConfig _configuration;
     private readonly IServiceProvider? _editor;
+    private readonly LibraryPins _pins = new();
+    private int _disposed;
+    private int _refreshQueued;
 
     public LibraryTabViewModel(IServiceProvider editor)
         : this(editor.GetRequiredService<Beutl.Media.FontManager>(), editor.GetRequiredService<LibraryService>(), editor.GetRequiredService<GlobalConfiguration>().EditorConfig, editor)
     {
     }
 
-    // The editor gives the gallery's thumbnails the frame its preview shows; without one they show the samples.
+    // The editor gives the thumbnails the frame its preview shows; without one they show the samples.
     public LibraryTabViewModel(Beutl.Media.FontManager fonts, LibraryService libraryService, EditorConfig configuration, IServiceProvider? editor = null)
     {
         _libraryService = libraryService;
         _configuration = configuration;
         _editor = editor;
-        _lifetimeToken = _lifetimeCancellation.Token;
         _preview = LibraryPreviewCapture.Create(editor);
         SceneRenderServices renderServices = editor?.GetService(typeof(SceneRenderServices)) as SceneRenderServices
             ?? new SceneRenderServices(fonts, ExtensionGuard.FindService<DecoderRegistry>(editor));
@@ -51,28 +47,44 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         _disposables.Add(Thumbnails);
         ObservePreview();
 
+        Kinds =
+        [
+            new(LibraryKind.Elements, "Library", Strings.Library_Elements),
+            new(LibraryKind.Effects, "Effects", GraphicsStrings.Effects),
+            new(LibraryKind.Transitions, "Transitions", Strings.Library_Transitions),
+            new(LibraryKind.Audio, "Audio", Strings.Audio),
+            new(LibraryKind.Easings, "Easings", Strings.Easings),
+            new(LibraryKind.Nodes, "Nodes", Strings.NodeGraph),
+        ];
+
         // Subscribed before the items are read, so that nothing registered in between is missed.
         _libraryService.ItemsChanged += OnLibraryItemsChanged;
         _disposables.Add(Disposable.Create(() => _libraryService.ItemsChanged -= OnLibraryItemsChanged));
         GraphNodeRegistry.Changed += OnLibraryItemsChanged;
         _disposables.Add(Disposable.Create(() => GraphNodeRegistry.Changed -= OnLibraryItemsChanged));
 
-        IReadOnlyList<LibraryItem> libItems = _libraryService.Items;
-        LibraryItems = new CoreList<LibraryItemViewModel>(libItems.Count);
-        LibraryItems.AddRange(libItems.Select(x => LibraryItemViewModel.CreateFromLibraryItem(x)));
-
         IList<GraphNodeRegistry.BaseRegistryItem> nodes = NodeMenuCatalog.GetItems(_libraryService);
         Nodes = new CoreList<LibraryItemViewModel>(nodes.Count);
         Nodes.AddRange(nodes.Select(x => LibraryItemViewModel.CreateFromGraphNodeRegistryItem(x)));
 
-        AllItems = new(CreateAllItems());
-        UpdateGalleries(libItems);
-        UpdateEasings();
+        ShowTiles = new ReactivePropertySlim<bool>(_pins.ShowTiles);
+        UpdateKinds();
+
+        _pins.Changed += OnPinsChanged;
+        _disposables.Add(_pins);
+        SearchText.Skip(1)
+            .Select(text => text?.Trim() ?? string.Empty)
+            .DistinctUntilChanged()
+            .Subscribe(Search)
+            .DisposeWith(_disposables);
+        LibraryTabDisplayModes.CollectionChangedAsObservable()
+            .Subscribe(_ => UpdateSearchResults())
+            .DisposeWith(_disposables);
     }
 
     // The thumbnails take the preview's frame again once it has drawn a new one and stopped playing for a moment;
     // until then each keeps what it shows, and one off screen is drawn when it comes back. The frame the preview
-    // draws when a gallery starts holding it is the one the thumbnails were first drawn on, so it is not taken again.
+    // draws when a page starts holding it is the one the thumbnails were first drawn on, so it is not taken again.
     private void ObservePreview()
     {
         if (_preview is not { } preview)
@@ -90,56 +102,57 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
     }
 
     /// <summary>
-    /// Keeps the preview drawing the clean frame the galleries show effects on, until the returned handle is disposed.
-    /// A gallery holds one while it is on screen.
+    /// Keeps the preview drawing the clean frame that the library shows effects and transitions on, until the returned
+    /// handle is disposed. A page that shows them holds one while it is on screen.
     /// </summary>
     public IDisposable AcquirePreview()
     {
         return _preview?.Player.AcquireCleanPreview() ?? Disposable.Empty;
     }
 
-    private static readonly TimeSpan PreviewSettleTime = TimeSpan.FromMilliseconds(400);
-
-    // The thumbnails of the galleries, on the frame the preview shows.
+    // The moving pictures of the entries; those of effects and transitions are on the frame the preview shows.
     internal LibraryThumbnailSet Thumbnails { get; }
 
-    public ReactiveCollection<Easing> Easings { get; } = [];
+    // The tabs, in their order.
+    internal IReadOnlyList<LibraryKindViewModel> Kinds { get; }
 
-    public CoreList<LibraryItemViewModel> LibraryItems { get; }
+    // Kept while the view is away, as when the tab is moved in the dock.
+    internal ReactivePropertySlim<LibraryKind> SelectedKind { get; } = new();
 
+    // The tree of the Nodes tab.
     public CoreList<LibraryItemViewModel> Nodes { get; }
 
-    public CoreList<LibraryItemViewModel> AllItems { get; }
+    internal ReactivePropertySlim<string?> SearchText { get; } = new(string.Empty);
 
-    // The effect and transition galleries by category; each keeps the library's order of its tiles.
-    internal CoreList<LibraryGallerySection> EffectSections { get; } = [];
+    // While something is searched for, the results take the place of the tabs.
+    internal ReactivePropertySlim<bool> IsSearching { get; } = new();
 
-    internal CoreList<LibraryGallerySection> TransitionSections { get; } = [];
+    // What the search finds in every tab that is shown, with the kind that has the best match first.
+    internal CoreList<LibrarySection> SearchResults { get; } = [];
 
-    public ReactiveCollection<LibraryItemViewModel> SearchResult { get; } = [];
-
-
-    public int SelectedTab { get; set; } = 2;
+    // Tiles with pictures, or rows. The pickers of the property panel follow it, and it them.
+    internal ReactivePropertySlim<bool> ShowTiles { get; }
 
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes
         => _configuration.LibraryTabDisplayModes;
 
-    private List<LibraryItemViewModel> CreateAllItems(int capacity = 0)
-    {
-        var allItems = new List<LibraryItemViewModel>(capacity);
-        AddAllItems(allItems, LibraryItems);
-        AddAllItems(allItems, Nodes);
-        return allItems;
-    }
+    internal bool IsShown(LibraryKindViewModel kind)
+        => LibraryTabDisplayModes.TryGetValue(kind.Id, out LibraryTabDisplayMode mode)
+            ? mode == LibraryTabDisplayMode.Show
+            : kind.Kind != LibraryKind.Nodes;
 
-    private static void AddAllItems(List<LibraryItemViewModel> allItems,
-        IEnumerable<LibraryItemViewModel> items)
+    internal void ToggleShowTiles() => _pins.SetShowTiles(!ShowTiles.Value);
+
+    internal void SetPinned(LibraryEntryViewModel entry, bool isPinned) => _pins.SetPinned(entry.PinName, isPinned);
+
+    // Settings sync brings pins without a notice, so they are read again when the library comes into view.
+    internal void RefreshPins() => _pins.Refresh();
+
+    private void OnPinsChanged()
     {
-        foreach (LibraryItemViewModel innerItem in items)
-        {
-            allItems.Add(innerItem);
-            AddAllItems(allItems, innerItem.Children);
-        }
+        ShowTiles.Value = _pins.ShowTiles;
+        foreach (LibraryKindViewModel kind in Kinds)
+            SetCategories(kind, [.. kind.Sections.Where(section => !section.IsPinned)]);
     }
 
     // Raised on the thread that registered or unregistered the items.
@@ -158,11 +171,6 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         if (Volatile.Read(ref _disposed) != 0)
             return;
 
-        IReadOnlyList<LibraryItem> registeredItems = _libraryService.Items;
-        SyncItems(LibraryItems, registeredItems, null,
-            item => item,
-            LibraryItemViewModel.CreateFromLibraryItem,
-            item => (item as GroupLibraryItem)?.Items);
         // The registry hands out copies of its groups, so match them by ID or display name.
         SyncItems<GraphNodeRegistry.BaseRegistryItem>(Nodes, [.. NodeMenuCatalog.GetItems(_libraryService)], null,
             item => item is GraphNodeRegistry.GroupableRegistryItem group
@@ -170,92 +178,192 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
                 : item,
             LibraryItemViewModel.CreateFromGraphNodeRegistryItem,
             item => (item as GraphNodeRegistry.GroupableRegistryItem)?.Items);
-        var retainedItems = new HashSet<LibraryItem>();
-        CollectRetainedItems(LibraryItems, retainedItems);
-        CollectRetainedItems(Nodes, retainedItems);
-        AllItems.Replace(CreateAllItems(AllItems.Count));
-        UpdateGalleries(registeredItems);
-        UpdateEasings();
-        Thumbnails.RetainItems(retainedItems);
-        if (_query is { } query)
-            _ = SearchCore(query, CancellationToken.None, recordUsage: false);
+        UpdateKinds();
+        Thumbnails.RetainItems(Kinds.SelectMany(kind => kind.Entries).Select(entry => entry.Item.Data).OfType<LibraryItem>());
+        UpdateSearchResults();
     }
 
-    private static void CollectRetainedItems(
-        IEnumerable<LibraryItemViewModel> items, HashSet<LibraryItem> retained)
+    private void UpdateKinds()
     {
-        foreach (LibraryItemViewModel item in items)
+        IReadOnlyList<LibraryItem> items = _libraryService.Items;
+        var others = new LibraryEffectCategory(null, Strings.Others, null);
+        foreach (LibraryKindViewModel kind in Kinds)
         {
-            if (item.Data is LibraryItem libraryItem)
-                retained.Add(libraryItem);
-            CollectRetainedItems(item.Children, retained);
-        }
-    }
+            // Entries that stay are kept with their pictures, and sections that stay keep their views.
+            var existing = new Dictionary<(object, Type), LibraryEntryViewModel>();
+            foreach (LibraryEntryViewModel entry in kind.Entries)
+                existing.TryAdd((KeyOf(entry.Item.Data, entry.Type, kind.Kind), entry.Type), entry);
 
-    private void UpdateEasings()
-    {
-        // Reuse previews for types that are still offered, including when unrelated library items change.
-        int index = 0;
-        foreach (Type type in EasingItems.GetLibraryTypes(_libraryService))
-        {
-            int existingIndex = index;
-            while (existingIndex < Easings.Count && Easings[existingIndex].GetType() != type)
-                existingIndex++;
+            LibraryEntryViewModel Reuse(LibraryItem item, Type type, Func<LibraryEntryViewModel> create)
+                => existing.TryGetValue((KeyOf(item, type, kind.Kind), type), out LibraryEntryViewModel? entry)
+                   && entry.DisplayName == item.DisplayName
+                    ? entry
+                    : create();
 
-            if (existingIndex == Easings.Count)
+            IEnumerable<LibrarySection> sections = kind.Kind switch
             {
-                var item = EasingItems.TryCreateItem(
-                    type, EasingItems.FindTypeBasedItem(type, _libraryService));
-                if (item == null)
-                    continue;
+                LibraryKind.Elements => LibraryElementCategories.Collect(items)
+                    .Select(category => Section(category.Category, category.Items, item =>
+                        (KnownLibraryItemFormats.EngineObject, LibraryElementCategories.FindType(item)!))),
+                LibraryKind.Effects => [.. EffectSections(KnownLibraryItemFormats.FilterEffect), .. TransformSections()],
+                LibraryKind.Transitions => EffectSections(KnownLibraryItemFormats.ClipTransition),
+                LibraryKind.Audio => EffectSections(KnownLibraryItemFormats.AudioEffect),
+                LibraryKind.Easings => EasingSections(),
+                _ => [],
+            };
+            // What has no category comes last, after the transforms too.
+            SetCategories(kind, [.. sections.OrderBy(section => section.Key == others.Key)]);
 
-                Easings.Insert(index, item.Preview);
-            }
-            else if (existingIndex != index)
+            LibrarySection Section(
+                LibraryEffectCategory category, IReadOnlyList<LibraryItem> categoryItems, Func<LibraryItem, (string Format, Type Type)> typeOf)
             {
-                Easings.Move(existingIndex, index);
+                string? description = string.IsNullOrEmpty(category.Description) ? null : category.Description;
+                return new LibrarySection(category.Key, category.Title, description,
+                    [.. categoryItems.Select(item =>
+                    {
+                        (string format, Type type) = typeOf(item);
+                        return Reuse(item, type, () => new LibraryEntryViewModel(
+                            kind.Kind,
+                            LibraryItemViewModel.CreateFromLibraryItem(item, $"{kind.Title} / {category.Title}"),
+                            format, type, Thumbnails));
+                    })]);
             }
 
-            index++;
+            IEnumerable<LibrarySection> EffectSections(string format)
+            {
+                Dictionary<LibraryItem, LibraryEffectCategory?> categories = LibraryEffectCategories.Collect(items, format);
+                return _libraryService.GetItemsFromFormat(format)
+                    .GroupBy(item => (categories.GetValueOrDefault(item) ?? others).Key)
+                    .Select(group => Section(
+                        categories.GetValueOrDefault(group.First()) ?? others, [.. group], item => (format, TypeOf(item, format))));
+            }
+
+            IEnumerable<LibrarySection> TransformSections()
+            {
+                IReadOnlyList<LibraryItem> transforms = _libraryService.GetItemsFromFormat(KnownLibraryItemFormats.Transform);
+                if (transforms.Count > 0)
+                {
+                    yield return Section(
+                        new LibraryEffectCategory(KnownLibraryGroupIds.Transform, GraphicsStrings.Transform, null),
+                        transforms, item => (KnownLibraryItemFormats.Transform, TypeOf(item, KnownLibraryItemFormats.Transform)));
+                }
+            }
+
+            IEnumerable<LibrarySection> EasingSections()
+            {
+                LibraryEntryViewModel[] easings =
+                [
+                    .. EasingItems.CreateLibraryItems(_libraryService)
+                        .OrderBy(pair => (uint)Array.IndexOf(LibraryEasingNames.Basic, pair.Type))
+                        .Select(pair => Reuse(pair.Item, pair.Type, () => new LibraryEntryViewModel(
+                            kind.Kind, LibraryItemViewModel.CreateFromLibraryItem(pair.Item, kind.Title),
+                            KnownLibraryItemFormats.Easing, pair.Type, null, pair.Preview))),
+                ];
+                if (easings.Length > 0)
+                    yield return new LibrarySection(default, null, null, easings);
+            }
         }
-
-        while (Easings.Count > index)
-            Easings.RemoveAt(Easings.Count - 1);
     }
 
-    private void UpdateGalleries(IReadOnlyList<LibraryItem> registeredItems)
+    // An easing that is not registered gets a new item on every update, so its type identifies it.
+    private static object KeyOf(object? item, Type type, LibraryKind kind)
+        => kind == LibraryKind.Easings && item is not SingleTypeLibraryItem { IsConfigured: true } ? type : item ?? type;
+
+    private static Type TypeOf(LibraryItem item, string format)
+        => item is MultipleTypeLibraryItem multiple ? multiple.Types[format] : ((SingleTypeLibraryItem)item).ImplementationType;
+
+    // The pinned entries come first, and are in their categories too.
+    private void SetCategories(LibraryKindViewModel kind, LibrarySection[] categories)
+        => SetSections(kind.Sections, [.. PinnedSection(categories), .. categories]);
+
+    private IEnumerable<LibrarySection> PinnedSection(LibrarySection[] categories)
     {
-        UpdateGallery(registeredItems, KnownLibraryItemFormats.FilterEffect, EffectSections);
-        UpdateGallery(registeredItems, KnownLibraryItemFormats.ClipTransition, TransitionSections);
+        List<string> names = [.. _pins.Names];
+        LibraryEntryViewModel[] entries = [.. categories.SelectMany(section => section.Items)];
+        foreach (LibraryEntryViewModel entry in entries)
+            entry.IsPinned.Value = names.Contains(entry.PinName);
+
+        LibraryEntryViewModel[] pinned =
+        [
+            .. entries.Where(entry => entry.IsPinned.Value)
+                .OrderBy(entry => names.IndexOf(entry.PinName)),
+        ];
+        if (pinned.Length > 0)
+            yield return new LibrarySection(default, Strings.NewToolTab_Pinned, null, pinned) { IsPinned = true };
     }
 
-    private void UpdateGallery(IReadOnlyList<LibraryItem> registeredItems, string format, CoreList<LibraryGallerySection> sections)
+    // Replaces only what differs, so that the views of the other sections stay as they are.
+    private static void SetSections(CoreList<LibrarySection> sections, IReadOnlyList<LibrarySection> next)
     {
-        List<LibraryGalleryItemViewModel> tiles = LibraryGalleryItemViewModel.Collect(
-            LibraryItems, format, Thumbnails, sections.SelectMany(section => section.Items));
-        var categories = LibraryEffectCategories.Collect(registeredItems, format);
-        var groups = tiles
-            .Select(tile => (Tile: tile, Category: categories.GetValueOrDefault((LibraryItem)tile.Item.Data!)))
-            .GroupBy(item => item.Category?.Key ?? default)
-            .OrderBy(group => group.Key == default);
-        var nextSections = new List<LibraryGallerySection>();
-        foreach (var group in groups)
+        LibrarySection[] kept = [.. next.Select(section => sections.FirstOrDefault(section.HasSameContent) ?? section)];
+        for (int i = sections.Count - 1; i >= 0; i--)
         {
-            LibraryEffectCategory? category = group.First().Category;
-            string title = category?.Title ?? Strings.Others;
-            string? description = category?.Description;
-            if (string.IsNullOrEmpty(description))
-                description = null;
-
-            IEnumerable<LibraryGalleryItemViewModel> sectionTiles = group.Select(item => item.Tile);
-            LibraryGallerySection? previous = sections.FirstOrDefault(section => section.Key == group.Key);
-            nextSections.Add(previous != null && previous.Title == title && previous.Description == description
-                && previous.Items.SequenceEqual(sectionTiles)
-                ? previous
-                : new LibraryGallerySection(group.Key, title, description, [.. sectionTiles]));
+            if (!kept.Any(section => ReferenceEquals(section, sections[i])))
+                sections.RemoveAt(i);
         }
 
-        sections.Replace(nextSections);
+        for (int i = 0; i < kept.Length; i++)
+        {
+            if (i < sections.Count && ReferenceEquals(sections[i], kept[i]))
+                continue;
+
+            int index = sections.IndexOf(kept[i]);
+            if (index >= 0)
+                sections.Move(index, i);
+            else
+                sections.Insert(i, kept[i]);
+        }
+    }
+
+    private void Search(string text)
+    {
+        bool wasSearching = IsSearching.Value;
+        UpdateSearchResults();
+        IsSearching.Value = text.Length > 0;
+        if (IsSearching.Value && !wasSearching)
+            UsageTelemetry.Current?.Record("tool.command", "Library", "Search");
+    }
+
+    private void UpdateSearchResults()
+    {
+        string text = SearchText.Value?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+        {
+            SearchResults.Clear();
+            return;
+        }
+
+        Regex[] regexes = RegexHelper.CreateRegexes(text);
+        var results = Kinds.Where(IsShown)
+            .Select(kind => (Kind: kind, Matches: EntriesToSearch(kind)
+                .Select(entry => (Entry: entry, Score: entry.Item.Match(regexes)))
+                .Where(match => match.Score > 0)
+                .OrderByDescending(match => match.Score)
+                .ToArray()))
+            .Where(result => result.Matches.Length > 0)
+            .OrderByDescending(result => result.Matches[0].Score)
+            .Select(result => new LibrarySection(
+                new LibraryCategoryKey(result.Kind.Id, null), result.Kind.Title, null,
+                [.. result.Matches.Select(match => match.Entry)]));
+        SetSections(SearchResults, [.. results]);
+    }
+
+    // The nodes are a tree of their own, and become entries only for a search.
+    private IEnumerable<LibraryEntryViewModel> EntriesToSearch(LibraryKindViewModel kind)
+    {
+        return kind.Kind == LibraryKind.Nodes ? Walk(Nodes) : kind.Entries;
+
+        static IEnumerable<LibraryEntryViewModel> Walk(IEnumerable<LibraryItemViewModel> items)
+        {
+            foreach (LibraryItemViewModel item in items)
+            {
+                if (item.Data is GraphNodeRegistry.RegistryItem node)
+                    yield return new LibraryEntryViewModel(LibraryKind.Nodes, item, KnownLibraryItemFormats.GraphNode, node.Type, null);
+
+                foreach (LibraryEntryViewModel child in Walk(item.Children))
+                    yield return child;
+            }
+        }
     }
 
     // Brings `viewModels` in line with `items`. The view models of the items that stay are kept, with their
@@ -301,126 +409,16 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         }
     }
 
-    // The search box was emptied, so a library change no longer searches again.
-    public void ClearSearch()
-    {
-        _query = null;
-        // A search still running, such as one a library change started, must not fill the results again.
-        Interlocked.Increment(ref _searchVersion);
-        SearchResult.Clear();
-    }
-
-    public Task Search(string str, CancellationToken cancellationToken)
-    {
-        return SearchCore(str, cancellationToken, recordUsage: true);
-    }
-
-    // A search that only follows a library change is not a search by the user, so it records no usage.
-    private async Task SearchCore(string str, CancellationToken cancellationToken, bool recordUsage)
-    {
-        if (Volatile.Read(ref _disposed) != 0)
-            return;
-
-        // Searched again when the library changes, so that the results show what is registered now.
-        _query = str;
-
-        UsageTelemetry? usage = UsageTelemetry.Current;
-        long epoch = 0;
-        bool collect = recordUsage && usage?.TryGetCollectionEpoch(out epoch) == true;
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeToken);
-        CancellationToken token = cancellation.Token;
-        // Taken before waiting, so that a later search or a clear makes this one stale while it is still queued.
-        int searchVersion = Interlocked.Increment(ref _searchVersion);
-        try
-        {
-            await _asyncLock.WaitAsync(token);
-        }
-        catch (OperationCanceledException) when (_lifetimeToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            PublishSearchResult([], searchVersion, cancellationToken);
-            LibraryItemViewModel[] items = AllItems.ToArray();
-            LibraryItemViewModel[] results = await Task.Run(() =>
-            {
-                var matches = new List<KeyValuePair<int, LibraryItemViewModel>>();
-                Regex[] regices = RegexHelper.CreateRegexes(str);
-                foreach (LibraryItemViewModel item in items)
-                {
-                    token.ThrowIfCancellationRequested();
-                    int score = item.Match(regices);
-                    token.ThrowIfCancellationRequested();
-                    if (score > 0)
-                    {
-                        matches.Add(new(score, item));
-                    }
-                }
-
-                return matches.OrderByDescending(x => x.Key).Select(x => x.Value).ToArray();
-            }, token);
-            token.ThrowIfCancellationRequested();
-            PublishSearchResult(results, searchVersion, cancellationToken);
-            if (collect) usage!.Record("tool.command", "Library", "Search", epoch: epoch);
-        }
-        catch (OperationCanceledException)
-        {
-            PublishSearchResult([], searchVersion, CancellationToken.None);
-        }
-        finally
-        {
-            _asyncLock.Release();
-        }
-    }
-
-    private void PublishSearchResult(IReadOnlyList<LibraryItemViewModel> results,
-        int searchVersion, CancellationToken cancellationToken)
-    {
-        void Publish()
-        {
-            if (IsStale())
-                return;
-
-            SearchResult.Clear();
-            foreach (LibraryItemViewModel item in results)
-            {
-                if (IsStale())
-                    return;
-
-                SearchResult.Add(item);
-            }
-        }
-
-        bool IsStale()
-        {
-            return Volatile.Read(ref _disposed) != 0 || cancellationToken.IsCancellationRequested
-                || searchVersion != Volatile.Read(ref _searchVersion);
-        }
-
-        if (Dispatcher.UIThread.CheckAccess())
-            Publish();
-        else
-            Dispatcher.UIThread.Post(Publish);
-    }
-
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
-        _lifetimeCancellation.Cancel();
-        _lifetimeCancellation.Dispose();
         _disposables.Dispose();
-        Easings.Clear();
-        LibraryItems.Clear();
         Nodes.Clear();
-        AllItems.Clear();
-        EffectSections.Clear();
-        TransitionSections.Clear();
-        SearchResult.Clear();
+        SearchResults.Clear();
+        foreach (LibraryKindViewModel kind in Kinds)
+            kind.Sections.Clear();
     }
 
     public void WriteToJson(JsonObject json)

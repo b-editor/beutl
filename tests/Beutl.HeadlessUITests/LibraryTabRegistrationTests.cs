@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Reflection;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Beutl.Collections;
+using Beutl.Configuration;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
@@ -77,7 +79,7 @@ public sealed class LibraryTabRegistrationTests
     [TestCase("zh-CN", "adjustment", typeof(SourceBackdrop))]
     [TestCase("zh-CN", "deform", typeof(Puppet))]
     [TestCase("zh-CN", "四点变形", typeof(CornerPin))]
-    public async Task Built_in_items_are_searchable_by_terms_from_other_editors(string cultureName, string query, Type expectedType)
+    public void Built_in_items_are_searchable_by_terms_from_other_editors(string cultureName, string query, Type expectedType)
     {
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         try
@@ -86,10 +88,10 @@ public sealed class LibraryTabRegistrationTests
             LibraryRegistrar.RegisterAll(_library);
             using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
 
-            await viewModel.Search(query, CancellationToken.None);
+            viewModel.SearchText.Value = query;
 
-            IEnumerable<Type> resultTypes = viewModel.SearchResult
-                .SelectMany(item => item.TryDragDrop())
+            IEnumerable<Type> resultTypes = Found(viewModel)
+                .SelectMany(entry => entry.Item.TryDragDrop())
                 .Select(binding => binding.Item2);
             Assert.That(resultTypes, Has.Member(expectedType));
         }
@@ -103,10 +105,7 @@ public sealed class LibraryTabRegistrationTests
     public void Every_built_in_item_has_a_description()
     {
         LibraryRegistrar.RegisterAll(_library);
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-        LibraryItemViewModel[] items = viewModel.AllItems
-            .Where(item => item.Data is SingleTypeLibraryItem or MultipleTypeLibraryItem)
-            .ToArray();
+        LibraryItemViewModel[] items = RegisteredItems().ToArray();
 
         Assert.That(items, Is.Not.Empty);
         Assert.That(items.Where(item => string.IsNullOrWhiteSpace(item.Description)).Select(item => item.FullDisplayName),
@@ -117,7 +116,6 @@ public sealed class LibraryTabRegistrationTests
     public void The_English_library_and_type_metadata_share_title_case_names()
     {
         LibraryRegistrar.RegisterAll(_library);
-        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
         (Type Type, string Name)[] names =
         [
             (typeof(ChromaKey), "Chroma Key"),
@@ -138,12 +136,10 @@ public sealed class LibraryTabRegistrationTests
         {
             foreach ((Type type, string name) in names)
             {
-                AssertLibraryAndTypeName(viewModel, type, name);
+                AssertLibraryAndTypeName(type, name);
             }
 
-            IEnumerable<string> libraryNames = viewModel.AllItems
-                .Where(item => item.Data is SingleTypeLibraryItem or MultipleTypeLibraryItem)
-                .Select(item => item.DisplayName);
+            IEnumerable<string> libraryNames = RegisteredItems().Select(item => item.DisplayName);
             Assert.That(libraryNames, Is.SupersetOf(new[]
             {
                 "Node Graph (Video)", "Node Graph (Effect)",
@@ -165,13 +161,13 @@ public sealed class LibraryTabRegistrationTests
             LibraryRegistrar.RegisterAll(_library);
             _library.RegisterGroup(GraphicsStrings.LibraryGroup3D, group => group.Add<LateItem>(LateFormat, LateName));
             using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-            LibraryItemViewModel group = viewModel.LibraryItems.Single(item => item.DisplayName == groupName);
+            LibrarySection group = Elements(viewModel).Single(section => section.Title == groupName);
 
             Assert.Multiple(() =>
             {
-                Assert.That(group.Children.Select(item => item.DisplayName), Has.Member(GraphicsStrings.Scene3D));
-                Assert.That(group.Children.Select(item => item.DisplayName), Has.Member(LateName));
-                AssertLibraryAndTypeName(viewModel, typeof(LumaColor), lumaColor);
+                Assert.That(group.Items.Select(entry => entry.DisplayName), Has.Member(GraphicsStrings.Scene3D));
+                Assert.That(group.Items.Select(entry => entry.DisplayName), Has.Member(LateName));
+                AssertLibraryAndTypeName(typeof(LumaColor), lumaColor);
                 Assert.That(TypeLabel(KnownLibraryItemFormats.Sound), Is.EqualTo(sound));
                 Assert.That(TypeLabel(KnownLibraryItemFormats.Geometry), Is.EqualTo(geometry));
                 Assert.That(TypeLabel(KnownLibraryItemFormats.Pen), Is.EqualTo(pen));
@@ -186,9 +182,24 @@ public sealed class LibraryTabRegistrationTests
             .CreateFromLibraryItem(new SingleTypeLibraryItem(format, typeof(LateItem), LateName)).Type;
     }
 
-    private static void AssertLibraryAndTypeName(LibraryTabViewModel viewModel, Type type, string name)
+    // What the library has registered, outside its groups and inside them.
+    private IEnumerable<LibraryItemViewModel> RegisteredItems()
     {
-        LibraryItemViewModel item = viewModel.AllItems.Single(item =>
+        return Walk(_library.Items.Select(item => LibraryItemViewModel.CreateFromLibraryItem(item)));
+
+        static IEnumerable<LibraryItemViewModel> Walk(IEnumerable<LibraryItemViewModel> items)
+            => items.SelectMany(item => item.Data is GroupLibraryItem ? Walk(item.Children) : [item]);
+    }
+
+    private static CoreList<LibrarySection> Elements(LibraryTabViewModel viewModel)
+        => viewModel.Kinds[(int)LibraryKind.Elements].Sections;
+
+    private static IEnumerable<LibraryEntryViewModel> Found(LibraryTabViewModel viewModel)
+        => viewModel.SearchResults.SelectMany(section => section.Items);
+
+    private void AssertLibraryAndTypeName(Type type, string name)
+    {
+        LibraryItemViewModel item = RegisteredItems().Single(item =>
             item.TryDragDrop().Any(binding => binding.Item2 == type));
         Assert.That(item.DisplayName, Is.EqualTo(name), $"Library name for {type.Name}");
         Assert.That(type.GetCustomAttribute<DisplayAttribute>()?.GetName(), Is.EqualTo(name),
@@ -234,20 +245,20 @@ public sealed class LibraryTabRegistrationTests
     [AvaloniaTest]
     public void An_item_registered_after_the_tab_opens_is_listed_until_its_type_unloads()
     {
+        _library.Register<EarlierItem>(LateFormat, "Earlier");
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-        LibraryItemViewModel[] before = [.. viewModel.LibraryItems];
+        LibraryKindViewModel elements = viewModel.Kinds[(int)LibraryKind.Elements];
+        LibraryEntryViewModel[] before = [.. elements.Entries];
         try
         {
             _library.Register<LateItem>(LateFormat, LateName);
             Dispatcher.UIThread.RunJobs();
 
-            LibraryItemViewModel added = viewModel.LibraryItems.Last();
             Assert.Multiple(() =>
             {
-                Assert.That(added.DisplayName, Is.EqualTo(LateName));
-                Assert.That(viewModel.LibraryItems.Take(before.Length), Is.EqualTo(before),
-                    "the items already listed keep their view models, so their nodes stay expanded");
-                Assert.That(viewModel.AllItems, Has.Member(added));
+                Assert.That(elements.Entries.Last().DisplayName, Is.EqualTo(LateName));
+                Assert.That(elements.Entries.Take(before.Length), Is.EqualTo(before),
+                    "the entries already listed are kept with their pictures");
             });
         }
         finally
@@ -256,11 +267,7 @@ public sealed class LibraryTabRegistrationTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.LibraryItems, Is.EqualTo(before));
-            Assert.That(viewModel.AllItems.Select(item => item.DisplayName), Has.No.Member(LateName));
-        });
+        Assert.That(elements.Entries, Is.EqualTo(before));
     }
 
     [AvaloniaTest]
@@ -279,7 +286,6 @@ public sealed class LibraryTabRegistrationTests
                 Assert.That(added.DisplayName, Is.EqualTo(LateName));
                 Assert.That(viewModel.Nodes.Take(before.Length), Is.EqualTo(before),
                     "the nodes already listed keep their view models, so their nodes in the tree stay expanded");
-                Assert.That(viewModel.AllItems, Has.Member(added));
             });
         }
         finally
@@ -288,11 +294,7 @@ public sealed class LibraryTabRegistrationTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(viewModel.Nodes, Is.EqualTo(before));
-            Assert.That(viewModel.AllItems.Select(item => item.DisplayName), Has.No.Member(LateName));
-        });
+        Assert.That(viewModel.Nodes, Is.EqualTo(before));
     }
 
     [AvaloniaTest]
@@ -357,16 +359,22 @@ public sealed class LibraryTabRegistrationTests
     public async Task A_search_runs_again_when_a_node_is_registered()
     {
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-        await viewModel.Search(LateName, CancellationToken.None);
-        Assert.That(viewModel.SearchResult, Is.Empty);
+        KeyValuePair<string, LibraryTabDisplayMode>[] modes = viewModel.LibraryTabDisplayModes.ToArray();
         try
         {
+            // A search leaves out the tabs that are hidden, as the Nodes tab is by default.
+            viewModel.LibraryTabDisplayModes["Nodes"] = LibraryTabDisplayMode.Show;
+            viewModel.SearchText.Value = LateName;
+            Assert.That(viewModel.SearchResults, Is.Empty);
+
             GraphNodeRegistry.RegisterNode<LateNode>(LateName);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SearchResult.Any(item => item.DisplayName == LateName));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Found(viewModel).Any(entry => entry.DisplayName == LateName));
         }
         finally
         {
+            foreach (KeyValuePair<string, LibraryTabDisplayMode> mode in modes)
+                viewModel.LibraryTabDisplayModes[mode.Key] = mode.Value;
             TypeUnloadNotifier.NotifyUnloading([typeof(LateNode)]);
             Dispatcher.UIThread.RunJobs();
         }
@@ -376,17 +384,17 @@ public sealed class LibraryTabRegistrationTests
     public void An_item_registered_into_a_group_goes_with_its_type()
     {
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-        LibraryItemViewModel[] before = [.. viewModel.LibraryItems];
+        LibrarySection[] before = [.. Elements(viewModel)];
         try
         {
             _library.RegisterGroup(LateGroupName, group => group.Add<LateItem>(LateFormat, LateName));
             Dispatcher.UIThread.RunJobs();
 
-            LibraryItemViewModel group = viewModel.LibraryItems.Last();
+            LibrarySection group = Elements(viewModel).Last();
             Assert.Multiple(() =>
             {
-                Assert.That(group.DisplayName, Is.EqualTo(LateGroupName));
-                Assert.That(group.Children.Select(child => child.DisplayName), Is.EqualTo(new[] { LateName }));
+                Assert.That(group.Title, Is.EqualTo(LateGroupName));
+                Assert.That(group.Items.Select(entry => entry.DisplayName), Is.EqualTo(new[] { LateName }));
             });
         }
         finally
@@ -395,20 +403,20 @@ public sealed class LibraryTabRegistrationTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        Assert.That(viewModel.LibraryItems, Is.EqualTo(before), "unloading the type empties the group, so the group goes too");
+        Assert.That(Elements(viewModel), Is.EqualTo(before), "unloading the type empties the group, so its category goes too");
     }
 
     [AvaloniaTest]
     public async Task A_search_runs_again_when_an_item_is_registered()
     {
         using var viewModel = new LibraryTabViewModel(TestShell.FontManager, _library, TestShell.Configuration.EditorConfig);
-        await viewModel.Search(LateName, CancellationToken.None);
-        Assert.That(viewModel.SearchResult, Is.Empty);
+        viewModel.SearchText.Value = LateName;
+        Assert.That(viewModel.SearchResults, Is.Empty);
         try
         {
             _library.Register<LateItem>(LateFormat, LateName);
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.SearchResult.Any(item => item.DisplayName == LateName));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Found(viewModel).Any(entry => entry.DisplayName == LateName));
         }
         finally
         {
@@ -418,6 +426,8 @@ public sealed class LibraryTabRegistrationTests
     }
 
     private sealed class LateItem;
+
+    private sealed class EarlierItem;
 }
 
 internal sealed partial class LateNode : GraphNode;

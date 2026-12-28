@@ -1,0 +1,187 @@
+﻿using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Beutl.Editor.Components.LibraryTab.ViewModels;
+using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
+
+namespace Beutl.Editor.Components.LibraryTab.Views;
+
+// An entry of the library: a tile, a row, or a cell of the easings' table, as its theme says. It plays its picture under
+// the pointer, is dragged to where it goes, and is added by its button, a double click or Enter. Its other button pins it.
+[TemplatePart("PART_AddButton", typeof(Button))]
+[TemplatePart("PART_PinButton", typeof(Button))]
+[PseudoClasses(":pinned")]
+internal sealed partial class LibraryEntryControl : TemplatedControl
+{
+    private const double DragThreshold = 5;
+
+    private Button? _addButton;
+    private Button? _pinButton;
+    private PointerPressedEventArgs? _pressed;
+    private IDisposable? _pinSubscription;
+
+    static LibraryEntryControl()
+    {
+        FocusableProperty.OverrideDefaultValue<LibraryEntryControl>(true);
+    }
+
+    // Set by the theme, under the pointer and while the keyboard is on the entry.
+    [GeneratedStyledProperty]
+    public partial bool IsPlaying { get; set; }
+
+    private LibraryEntryViewModel? Entry => DataContext as LibraryEntryViewModel;
+
+    private LibraryTabViewModel? Library => this.FindAncestorOfType<LibraryTabView>()?.DataContext as LibraryTabViewModel;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        _addButton?.Click -= OnAddClick;
+        _pinButton?.Click -= OnPinClick;
+        _addButton = e.NameScope.Find<Button>("PART_AddButton");
+        _pinButton = e.NameScope.Find<Button>("PART_PinButton");
+        _addButton?.Click += OnAddClick;
+        _pinButton?.Click += OnPinClick;
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        AutomationProperties.SetName(this, Entry?.DisplayName);
+        if (VisualRoot != null)
+            FollowPin();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowPin();
+    }
+
+    // The entry stays while the tab is open, and would keep a control that is gone.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _pinSubscription?.Dispose();
+        _pinSubscription = null;
+    }
+
+    private void FollowPin()
+    {
+        _pinSubscription?.Dispose();
+        _pinSubscription = Entry?.IsPinned.Subscribe(isPinned => PseudoClasses.Set(":pinned", isPinned));
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsPlayingProperty && IsPlaying)
+            UpdateButtons();
+    }
+
+    // The selection decides what the button does, so it is asked for when the button shows.
+    private void UpdateButtons()
+    {
+        if (Entry is not { } entry || Library is not { } library) return;
+
+        if (_addButton is { } add)
+        {
+            LibraryAddTarget target = library.FindAddTarget(entry);
+            add.IsEnabled = target.CanAdd;
+            ToolTip.SetTip(add, target.Text);
+            AutomationProperties.SetName(add, target.Text);
+        }
+
+        if (_pinButton is { } pin)
+        {
+            string text = entry.IsPinned.Value ? Strings.NewToolTab_Unpin : Strings.NewToolTab_Pin;
+            ToolTip.SetTip(pin, text);
+            AutomationProperties.SetName(pin, text);
+        }
+    }
+
+    private async void OnAddClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        await AddAsync();
+    }
+
+    private void OnPinClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (Entry is not { } entry) return;
+
+        Library?.SetPinned(entry, !entry.IsPinned.Value);
+        UpdateButtons();
+    }
+
+    private async Task AddAsync()
+    {
+        if (Entry is not { } entry || Library is not { } library) return;
+
+        // A double click where nothing can be added says why, as the button does.
+        if (!await library.AddAsync(entry) && _addButton is { IsEffectivelyVisible: true } add)
+        {
+            UpdateButtons();
+            ToolTip.SetIsOpen(add, true);
+        }
+    }
+
+    protected override async void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || !ReferenceEquals(e.Source, this)) return;
+
+        e.Handled = true;
+        await AddAsync();
+    }
+
+    protected override async void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (e.Handled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsOnButton(e.Source)) return;
+
+        if (e.ClickCount == 2)
+        {
+            _pressed = null;
+            e.Handled = true;
+            await AddAsync();
+            return;
+        }
+
+        _pressed = e;
+    }
+
+    protected override async void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_pressed is not { } pressed) return;
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _pressed = null;
+            return;
+        }
+
+        Point moved = e.GetPosition(this) - pressed.GetPosition(this);
+        if (Math.Abs(moved.X) <= DragThreshold && Math.Abs(moved.Y) <= DragThreshold) return;
+
+        _pressed = null;
+        if (Entry?.CreateDragData() is { } data)
+            await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Link);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        _pressed = null;
+    }
+
+    private bool IsOnButton(object? source)
+        => source is Visual visual && visual.FindAncestorOfType<Button>(includeSelf: true) is { } button && this.IsVisualAncestorOf(button);
+}
