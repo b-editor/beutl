@@ -36,17 +36,26 @@ internal sealed class MotionPathEdit
         Vector by = Convert(_pressed, byFrame);
         if (!float.IsFinite(by.X) || !float.IsFinite(by.Y)) return;
 
-        bool movesX = _path.X.CanEdit && (_pressed.X is not null || Measure(new Vector(by.X, 0)) > reach);
-        bool movesY = _path.Y.CanEdit && (_pressed.Y is not null || Measure(new Vector(0, by.Y)) > reach);
+        bool movesX = _path.X.CanEdit && (_pressed.X is not null || MeasureFrom(new Vector(0, 1)) > reach);
+        bool movesY = _path.Y.CanEdit && (_pressed.Y is not null || MeasureFrom(new Vector(1, 0)) > reach);
         MotionPathKey[] moved = onlyPressed ? [_pressed] : _together;
-        Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, key => ReferenceEquals(key, _pressed) ? by : Convert(key, byFrame));
+        Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, FindStep);
         _x.Apply(movesX ? steps.ToDictionary(step => step.Key, step => step.Value.X) : []);
         _y.Apply(movesY ? steps.ToDictionary(step => step.Key, step => step.Value.Y) : []);
 
-        float Measure(Vector translation)
+        // Where one that rests with it is scaled to nothing, any place in the frame is out of its reach. It goes on to rest there.
+        Vector FindStep(MotionPathKey key)
+            => !ReferenceEquals(key, _pressed) && Convert(key, byFrame) is var step && float.IsFinite(step.X) && float.IsFinite(step.Y) ? step : by;
+
+        // How far the pointer is from the line that the axis takes the object along.
+        float MeasureFrom(Vector axis)
         {
-            Point there = _pressed.Map(_pressed.Translation + translation);
-            return MathF.Sqrt(MathF.Pow(there.X - _pressed.Position.X, 2) + MathF.Pow(there.Y - _pressed.Position.Y, 2));
+            Point along = _pressed.Map(_pressed.Translation + axis);
+            (float x, float y) = (along.X - _pressed.Position.X, along.Y - _pressed.Position.Y);
+            float length = MathF.Sqrt((x * x) + (y * y));
+            return length < 1e-6f
+                ? MathF.Sqrt((byFrame.X * byFrame.X) + (byFrame.Y * byFrame.Y))
+                : MathF.Abs((byFrame.X * y) - (byFrame.Y * x)) / length;
         }
     }
 

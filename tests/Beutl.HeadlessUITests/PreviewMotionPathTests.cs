@@ -482,6 +482,41 @@ public sealed class PreviewMotionPathTests
     }
 
     [AvaloniaTest]
+    public async Task A_keyframe_that_rests_where_the_object_is_scaled_to_nothing_moves_with_the_other_one()
+    {
+        var scale = new ScaleTransform();
+        Animate(scale.ScaleX, (0, 100), (1, 100), (2, 0), (4, 100));
+        using PreviewEditingHost host = await OpenAsync(() =>
+        {
+            RectShape shape = Moving(Box(), [(0, -400), (1, 0), (2, 0), (4, 400)], [(0, 100), (1, 0), (2, 0), (4, -200)]);
+            ((TransformGroup)shape.Transform.Value!).Children.Insert(0, scale);
+            return shape;
+        });
+        await DragAsync(host, At(host, 1), new Vector(50, 60));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(TranslateOf(host).X), Is.EqualTo(new[] { -400f, 50, 50, 400 }).Within(1));
+            Assert.That(Values(TranslateOf(host).Y), Is.EqualTo(new[] { 100f, 60, 60, -200 }).Within(1));
+        });
+    }
+
+    // Y goes nearly along the line of X, so that a little beside it is much of Y.
+    [AvaloniaTest]
+    public async Task The_distance_from_the_line_counts_for_a_skewed_object_too()
+    {
+        using PreviewEditingHost host = await OpenAsync(() =>
+        {
+            RectShape shape = Moving(Box(), [(0, -300), (1, -100), (2, 100)], null);
+            ((TransformGroup)shape.Transform.Value!).Children.Insert(0, new SkewTransform(80, 0));
+            return shape;
+        });
+        await DragAsync(host, At(host, 1), new Vector(0, 12));
+        Assert.That(TranslateOf(host).Y.GetKeyFrameAnimation(), Is.Null);
+        await DragAsync(host, At(host, 1), new Vector(0, 40));
+        Assert.That(TranslateOf(host).Y.GetKeyFrameAnimation()?.KeyFrames, Has.Count.EqualTo(3));
+    }
+
+    [AvaloniaTest]
     public async Task A_press_on_a_keyframe_goes_to_its_time()
     {
         using PreviewEditingHost host = await OpenAsync(() => Moving(PreviewEditingHost.Text(size: 70), s_x, s_y));
