@@ -149,6 +149,11 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
+## The preview
+
+- What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
+- Lines and handles have the same size at any zoom. A line over the picture has a literal color, and one that has to be found has a thin edge in white or black as well, since the picture can have any color.
+
 ## The timeline
 
 - An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.

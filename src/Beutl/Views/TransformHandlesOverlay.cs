@@ -177,6 +177,7 @@ internal sealed partial class TransformHandlesOverlay : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        RenderSnapLines(context);
         if (!HasShape) return;
         if (!ShowsTransformHandles)
         {

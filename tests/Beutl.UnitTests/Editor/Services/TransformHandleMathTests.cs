@@ -473,34 +473,27 @@ public class TransformHandleMathTests
         Assert.That(result, Is.EqualTo(userMatrix));
     }
 
-    // ===== LockAspect =====
+    // ===== ProjectOnDiagonal =====
 
-    // The smaller magnitude wins on both axes, each axis keeps its own sign, and a zero side zeroes both.
-    [TestCase(2.0, 3.0, 2.0, 2.0, TestName = "LockAspect_BothPositive_TakesMinMagnitude")]
-    [TestCase(-1.5, 2.0, -1.5, 1.5, TestName = "LockAspect_NegativeX_PreservesSignAndMinMagnitude")]
-    [TestCase(-2.0, -3.0, -2.0, -2.0, TestName = "LockAspect_BothNegative_PreservesBothFlips")]
-    [TestCase(0.0, 5.0, 0.0, 0.0, TestName = "LockAspect_ZeroInput_ReturnsZeroMagnitudeForBoth")]
-    public void LockAspect_TakesTheSmallerMagnitudeAndKeepsEachSign(
-        double x, double y, double expectedX, double expectedY)
+    [TestCase(2.0, 2.0, 160, 0, 90, 2.0, TestName = "ProjectOnDiagonal_OnTheDiagonal_IsThatRatio")]
+    [TestCase(1.5, 1.0, 100, 0, 100, 1.25, TestName = "ProjectOnDiagonal_SidewaysOnASquare_GoesHalfTheWay")]
+    [TestCase(2.0, 1.0, 300, 0, 100, 1.9, TestName = "ProjectOnDiagonal_AlongTheLongSide_FollowsItMore")]
+    [TestCase(-1.0, -1.0, 160, 0, 90, -1.0, TestName = "ProjectOnDiagonal_BeyondTheOppositeCorner_IsNegative")]
+    [TestCase(2.0, 1.0, 100, 100, 100, 1.4, TestName = "ProjectOnDiagonal_OnTheLongDiagonalOfASkewedBox")]
+    [TestCase(2.0, 1.0, 100, -100, 100, 1.0, TestName = "ProjectOnDiagonal_OnTheShortDiagonalOfASkewedBox")]
+    public void ProjectOnDiagonal_IsTheFactorThatIsNearestToThePointer(
+        double ratioX, double ratioY, float width, float lean, float height, double expected)
     {
-        var (rx, ry) = TransformHandleMath.LockAspect(x, y);
+        double factor = TransformHandleMath.ProjectOnDiagonal(ratioX, ratioY, new Vector(width, 0), new Vector(lean, height));
+
+        Assert.That(factor, Is.EqualTo(expected).Within(1e-9));
         Assert.Multiple(() =>
         {
-            Assert.That(rx, Is.EqualTo(expectedX));
-            Assert.That(ry, Is.EqualTo(expectedY));
+            Assert.That(Distance(factor), Is.LessThan(Distance(factor + 0.01)));
+            Assert.That(Distance(factor), Is.LessThan(Distance(factor - 0.01)));
         });
-    }
 
-    [Test]
-    public void LockAspect_NaN_Propagates()
-    {
-        // Public API contract: with NaN input, do not throw and propagate NaN to both axes
-        // (the caller is expected to gate on `IsFinite`; same pattern as NormalizeAngleDelta_NaN_Propagates).
-        var (rx, ry) = TransformHandleMath.LockAspect(double.NaN, 2.0);
-        Assert.Multiple(() =>
-        {
-            Assert.That(double.IsNaN(rx), Is.True);
-            Assert.That(double.IsNaN(ry), Is.True);
-        });
+        double Distance(double ratio)
+            => double.Hypot(((ratioX - ratio) * width) + ((ratioY - ratio) * lean), (ratioY - ratio) * height);
     }
 }

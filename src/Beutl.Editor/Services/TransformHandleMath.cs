@@ -92,14 +92,18 @@ internal static class TransformHandleMath
     }
 
     /// <summary>
-    /// Aspect-ratio lock used while Shift is held: snaps |rx|, |ry| to the smaller magnitude while
-    /// keeping each axis' sign.
+    /// The one factor by which a corner drag that keeps the aspect ratio scales the box: how far the pointer is along the
+    /// diagonal from the opposite corner to the dragged one, so that the corner stays as near the pointer as it can.
     /// </summary>
-    public static (double rx, double ry) LockAspect(double rx, double ry)
+    /// <param name="ratioX">The pointer's distance from the opposite corner, by the width of the box.</param>
+    /// <param name="ratioY">The same by its height.</param>
+    /// <param name="sideX">The width of the box as it is drawn, from the opposite corner towards the dragged one.</param>
+    /// <param name="sideY">The same of its height. In a skewed box the two do not meet at a right angle.</param>
+    public static double ProjectOnDiagonal(double ratioX, double ratioY, Vector sideX, Vector sideY)
     {
-        double signX = rx < 0 ? -1.0 : 1.0;
-        double signY = ry < 0 ? -1.0 : 1.0;
-        double mag = Math.Min(Math.Abs(rx), Math.Abs(ry));
-        return (signX * mag, signY * mag);
+        double between = Vector.Dot(sideX, sideY);
+        double w = Vector.Dot(sideX, sideX) + between;
+        double h = Vector.Dot(sideY, sideY) + between;
+        return ((ratioX * w) + (ratioY * h)) / (w + h);
     }
 }
