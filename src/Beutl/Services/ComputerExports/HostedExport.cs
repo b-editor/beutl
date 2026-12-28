@@ -410,17 +410,9 @@ internal sealed class HostedExport : IRunningOutput
             _logger.LogWarning(ex, "Could not keep the export of another computer for the next start.");
         }
 
-        try
-        {
-            // The media is of no use any more, and can take a lot of room once the store has let go of it.
-            Delete(Path.Combine(_folder, FilesFolder));
-            if (results is null) Delete(Path.Combine(_folder, ResultsFolder));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(ex, "Could not delete the media of an export for another computer.");
-        }
-
+        // The media is of no use any more, and can take a lot of room once the store has let go of it.
+        Delete(Path.Combine(_folder, FilesFolder));
+        if (results is null) Delete(Path.Combine(_folder, ResultsFolder));
         _ended.TrySetResult();
         Changed?.Invoke(this);
     }
@@ -482,14 +474,21 @@ internal sealed class HostedExport : IRunningOutput
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Someone has a file of it open. The next start deletes it.
             _logger.LogWarning(ex, "Could not delete the export of another computer.");
         }
     }
 
-    private static void Delete(string folder)
+    private void Delete(string folder)
     {
-        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Someone has a file of it open. It goes with the export, or with the next start.
+            _logger.LogWarning(ex, "Could not delete the files of an export for another computer.");
+        }
     }
 
     private sealed record Record(
