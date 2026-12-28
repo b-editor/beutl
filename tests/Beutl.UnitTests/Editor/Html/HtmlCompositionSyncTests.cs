@@ -3480,7 +3480,7 @@ public sealed class HtmlCompositionSyncTests
     {
         const int rounds = 20;
         var failures = new List<string>();
-        int shifts = 0, undos = 0, deletedShifts = 0;
+        int shifts = 0, undos = 0, deletedShifts = 0, trims = 0;
         for (int seed = 1000; seed < 1000 + rounds; seed++)
         {
             var random = new Random(seed);
@@ -3543,7 +3543,7 @@ public sealed class HtmlCompositionSyncTests
                 int? Boundary() => scene.Children.FirstOrDefault(e => e.Name.Value == "film")?.ZIndex.Value
                     ?? scene.SourceParts.ReadingOf(file)?["PageLayer"]?.GetValue<int>();
                 string State() => $"page {Boundary()}: " + string.Join(" ", scene.Children.OrderBy(e => e.Name.Value, StringComparer.Ordinal)
-                    .Select(e => $"{e.Name.Value}@{e.ZIndex.Value}+{FormattableString.Invariant($"{e.Start.Value.ToSeconds()}")}"));
+                    .Select(e => $"{e.Name.Value}@{e.ZIndex.Value}+{FormattableString.Invariant($"{e.Start.Value.ToSeconds()}")}/{FormattableString.Invariant($"{e.Length.Value.ToSeconds()}")}"));
                 var states = new List<string> { State() };
                 int index = 0;
                 trace.Add("start " + states[0]);
@@ -3592,6 +3592,17 @@ public sealed class HtmlCompositionSyncTests
                         history.History.Commit();
                         sync.Flush();
                     }
+                    else if (kind == 8)
+                    {
+                        Element[] candidates = [.. scene.Children.Where(e => !scene.IsElementLocked(e))];
+                        Element target = candidates[random.Next(candidates.Length)];
+                        int length = random.Next(1, 9);
+                        what = $"trim {target.Name.Value} to {length}";
+                        target.Length.Value = MediaTime.FromSeconds(length);
+                        history.History.Commit();
+                        sync.Flush();
+                        trims++;
+                    }
                     else
                     {
                         string text = File.ReadAllText(file);
@@ -3601,12 +3612,13 @@ public sealed class HtmlCompositionSyncTests
                         text = System.Text.RegularExpressions.Regex.Replace(text, $"(id=\"{id}\"[^>]*data-start=\")[^\"]*", m => m.Groups[1].Value + start);
                         File.WriteAllText(file, text);
                         sync.Reconcile(file);
-                        if (boundary != Boundary())
-                        {
-                            shifts++;
-                            if (!tied)
-                                deletedShifts++;
-                        }
+                    }
+
+                    if (boundary != Boundary())
+                    {
+                        shifts++;
+                        if (!tied)
+                            deletedShifts++;
                     }
 
                     int made = history.History.UndoCount - before;
@@ -3634,7 +3646,7 @@ public sealed class HtmlCompositionSyncTests
             }
         }
 
-        TestContext.Out.WriteLine($"ROUNDS {rounds}, page shifts {shifts} ({deletedShifts} with the page deleted), undos {undos}, failures {failures.Count}");
+        TestContext.Out.WriteLine($"ROUNDS {rounds}, page shifts {shifts} ({deletedShifts} with the page deleted), undos {undos}, trims {trims}, failures {failures.Count}");
         foreach (string failure in failures.Take(3))
             TestContext.Out.WriteLine(failure);
         Assert.That(failures, Is.Empty);
