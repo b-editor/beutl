@@ -842,21 +842,25 @@ public sealed class RemoteComputerLinkTests
         using var identity = RemoteIdentity.Create();
         foreach (RemoteTrust trust in new[] { RemoteTrust.ApprovalRequired, RemoteTrust.ControlOff })
         {
-            await using var host = new RemoteHost(identity, new RemoteHostOptions
+            await using (var host = new RemoteHost(identity, new RemoteHostOptions
             {
                 Trust = _ => trust,
                 Info = new RemotePeerInfo("Beutl", "2.0.0-preview.24"),
-            });
-            await using var relay = new RemoteRelayClient(
-                await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Old PC", "Test OS"));
-            relay.TransportOpened += transport => _ = host.AcceptAsync(transport);
-            _ = relay.Start();
-            await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+            }))
+            await using (var relay = new RemoteRelayClient(
+                await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Old PC", "Test OS")))
+            {
+                relay.TransportOpened += transport => _ = host.AcceptAsync(transport);
+                _ = relay.Start();
+                await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
 
-            RemoteLinkResult result = await laptop.Host.LinkAsync(identity.PublicKey, "Old PC", "Test OS",
-                new RemoteComputerLinkParams("MacBook Air", "Test OS")).WaitAsync(s_timeout);
+                RemoteLinkResult result = await laptop.Host.LinkAsync(identity.PublicKey, "Old PC", "Test OS",
+                    new RemoteComputerLinkParams("MacBook Air", "Test OS")).WaitAsync(s_timeout);
 
-            Assert.That(result, Is.EqualTo(RemoteLinkResult.Unsupported));
+                Assert.That(result, Is.EqualTo(RemoteLinkResult.Unsupported));
+            }
+            // The next one is asked, not this one, which would still be listed for a moment.
+            await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 0);
         }
         Assert.That(laptop.Store.Computers, Is.Empty);
     }

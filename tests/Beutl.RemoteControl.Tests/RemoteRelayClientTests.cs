@@ -73,7 +73,11 @@ public sealed class RemoteRelayClientTests
         using var phoneKey = RemoteIdentity.Create();
         using var absent = RemoteIdentity.Create();
         await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        var listed = RemotePair.NewSource<bool>();
+        phone.PeersChanged += () => listed.TrySetResult(true);
         phone.Start();
+        // The list of the devices, which ends connections to those that are not on it, would come first otherwise.
+        await listed.Task.WaitAsync(s_timeout);
 
         var transport = phone.Open(absent.PublicKey.Fingerprint);
         await transport.SendAsync("hello", default);
