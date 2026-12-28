@@ -57,6 +57,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.FileBrowserTab.IProjectAssetHost>(() => Workspace.ProjectAssets)
         .Add<Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost>(() => EditorService.AgentWorkspaceHost)
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentReviewSession>(() => new Beutl.Editor.Components.AgentTab.AgentReviewSession(this))
+        .AddOwned<Beutl.Editor.Components.AgentTab.AgentEditMarks>(() => AgentHost.AgentEditObserver.CreateMarks(this))
         .Add<Scene>(() => Scene)
         .Add<EditViewModel>(() => this)
         .Add<IEditorContext>(() => this)

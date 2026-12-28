@@ -8,6 +8,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PreviewSettingsTab;
@@ -18,8 +19,11 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
+using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -341,6 +345,47 @@ public sealed class AgentEditFollowerTests
                 Assert.That(fixture.Clock.Value, Is.EqualTo(MediaTime.Zero));
                 Assert.That(fixture.Timeline.Options.Value.Offset.X, Is.Zero);
                 Assert.That(flashes.Targets, Is.Empty);
+            });
+        }
+        finally
+        {
+            fixture.Window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // An edit replaces the transform and the brushes of what it writes, also those that it leaves as they were.
+    [AvaloniaTest]
+    public async Task An_edit_is_marked_by_what_it_changed_also_while_following_is_off()
+    {
+        Fixture fixture = await CreateFixtureAsync(follow: false);
+        try
+        {
+            AgentEditMarks marks = fixture.Editor.GetRequiredService<AgentEditMarks>();
+            await using AgentHostEndpoint host = fixture.CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Width"] = 200 })));
+            AgentElementEdit edit = marks.Marks.Value.Single().Latest.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(edit.Element, Is.SameAs(fixture.Near));
+                Assert.That(edit.Properties, Is.EqualTo(new[] { GraphicsStrings.Width }));
+                Assert.That(fixture.Selection.Value, Is.Null);
+            });
+
+            JsonObject translate = CoreSerializer.SerializeToJsonObject(new TranslateTransform(30, 0));
+            translate.Remove("Id");
+            var moved = new JsonObject { ["Children"] = new JsonArray(translate) };
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Transform"] = moved })));
+            Assert.That(marks.Marks.Value.Single().Latest.Single().Properties, Is.EqualTo(new[] { GraphicsStrings.Position }));
+
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Height"] = 50 })));
+            Assert.Multiple(() =>
+            {
+                Assert.That(marks.Marks.Value.Single().Latest.Single().Element, Is.SameAs(fixture.Far));
+                Assert.That(marks.Marks.Value.Single().Touched.Keys, Is.EquivalentTo(new[] { fixture.Near, fixture.Far }));
             });
         }
         finally

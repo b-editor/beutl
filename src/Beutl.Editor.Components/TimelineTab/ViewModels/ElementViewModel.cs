@@ -72,6 +72,7 @@ public sealed partial class ElementViewModel : IDisposable
 
         InitializeElementGroup();
         InitializeGroupDisplay();
+        InitializeAgentMark();
         FollowMarker.Subscribe(name => TimelineTabExtension.FollowMarker(this, name)).AddTo(_disposables);
         FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
         StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
