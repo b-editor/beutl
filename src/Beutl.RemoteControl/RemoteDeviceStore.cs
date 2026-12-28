@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Beutl.RemoteControl;
 
-// A phone this desktop's user approved.
+// A phone this desktop's user approved, or a computer that this one is linked with.
 public sealed record RemoteTrustedDevice(
     [property: JsonPropertyName("key")] string Key,
     [property: JsonPropertyName("name")] string Name,
@@ -11,8 +11,8 @@ public sealed record RemoteTrustedDevice(
     [property: JsonPropertyName("approvedAt")] DateTimeOffset ApprovedAt);
 
 // What remote control keeps on this desktop, in one folder of the Beutl home: the desktop's key pair (identity.key,
-// PKCS#8) and state.json (whether control from a phone is allowed, and the approved phones). Nothing here is synced
-// between machines: each desktop has its own key and approves its own phones.
+// PKCS#8) and state.json (whether control from a phone is allowed, the approved phones and the linked computers).
+// Nothing here is synced between machines: each desktop has its own key and approves its own phones and computers.
 public sealed class RemoteDeviceStore
 {
     private const string IdentityFile = "identity.key";
@@ -33,15 +33,28 @@ public sealed class RemoteDeviceStore
 
     public bool AllowControl { get { lock (_gate) return _state.AllowControl; } }
 
+    // The approved phones.
     public IReadOnlyList<RemoteTrustedDevice> Devices { get { lock (_gate) return _state.Devices; } }
 
+    // The linked computers.
+    public IReadOnlyList<RemoteTrustedDevice> Computers { get { lock (_gate) return _state.Computers; } }
+
+    // The keys of computers that may count on a link which is not here: they are still to be told.
+    public IReadOnlyList<string> UnlinkedComputers { get { lock (_gate) return _state.Unlinked; } }
+
+    // Whether the key is an approved phone's.
     public bool IsTrusted(RemotePublicKey key)
     {
         lock (_gate) return _state.Devices.Any(device => device.Key == key.Value);
     }
 
-    // Approved phones belong to the signed-in account. Signing in to another account forgets them, so a later
-    // account does not inherit the earlier account's trusted phones; signing out keeps them for the same account.
+    public bool IsLinked(RemotePublicKey key)
+    {
+        lock (_gate) return _state.Computers.Any(computer => computer.Key == key.Value);
+    }
+
+    // Approved phones and linked computers belong to the signed-in account. Signing in to another account forgets
+    // them, so a later account does not inherit the earlier account's; signing out keeps them for the same account.
     // A state file written before accounts were recorded keeps its phones for the first account that signs in.
     public void SetAccount(string? account)
     {
@@ -58,8 +71,8 @@ public sealed class RemoteDeviceStore
             if (string.Equals(_state.Account, account, StringComparison.Ordinal)) return;
             State next = _state.Account is null
                 ? _state with { Account = account }
-                : new State { AllowControl = _state.AllowControl, Account = account, Devices = [] };
-            devicesChanged = next.Devices.Count != _state.Devices.Count;
+                : new State { AllowControl = _state.AllowControl, Account = account };
+            devicesChanged = next.Devices.Count != _state.Devices.Count || next.Computers.Count != _state.Computers.Count;
             _state = next;
             try
             {
@@ -129,6 +142,62 @@ public sealed class RemoteDeviceStore
         return true;
     }
 
+    // A key belongs to one device, so it is no approved phone any more. What an earlier end of the link left to tell
+    // is taken back.
+    public void Link(RemoteTrustedDevice computer)
+    {
+        lock (_gate)
+        {
+            Reload();
+            Save(_state with
+            {
+                Devices = [.. _state.Devices.Where(device => device.Key != computer.Key)],
+                Computers = [.. _state.Computers.Where(c => c.Key != computer.Key), computer],
+                Unlinked = [.. _state.Unlinked.Where(key => key != computer.Key)],
+            });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // With tell, the computer stays in UnlinkedComputers until it has been told.
+    public bool Unlink(string key, bool tell)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (_state.Computers.All(computer => computer.Key != key)) return false;
+            Save(_state with
+            {
+                Computers = [.. _state.Computers.Where(computer => computer.Key != key)],
+                Unlinked = tell ? [.. _state.Unlinked.Where(k => k != key), key] : _state.Unlinked,
+            });
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    // The computer may count on a link that has not been made here. Link takes this back.
+    public void RememberUnlinked(string key)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (!_state.Unlinked.Contains(key) && _state.Computers.All(computer => computer.Key != key))
+                Save(_state with { Unlinked = [.. _state.Unlinked, key] });
+        }
+    }
+
+    // The computer knows that there is no link.
+    public void ForgetUnlinked(string key)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (_state.Unlinked.Contains(key))
+                Save(_state with { Unlinked = [.. _state.Unlinked.Where(k => k != key)] });
+        }
+    }
+
     // Another Beutl process with the same home may have changed the file since; build each change on what it holds.
     private void Reload() => _state = Read();
 
@@ -189,5 +258,11 @@ public sealed class RemoteDeviceStore
 
         [JsonPropertyName("devices")]
         public IReadOnlyList<RemoteTrustedDevice> Devices { get; init; } = [];
+
+        [JsonPropertyName("computers")]
+        public IReadOnlyList<RemoteTrustedDevice> Computers { get; init; } = [];
+
+        [JsonPropertyName("unlinked")]
+        public IReadOnlyList<string> Unlinked { get; init; } = [];
     }
 }

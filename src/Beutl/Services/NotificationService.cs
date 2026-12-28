@@ -219,6 +219,9 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     Content = action.Text,
                     Margin = new Thickness(4)
                 };
+                if (action.IsPrimary)
+                    actionButton.Classes.Add("accent");
+
                 actionButton.Click += (_, _) =>
                 {
                     InvokeCallback(action.Callback, notification, "Action");

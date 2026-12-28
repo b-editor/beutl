@@ -797,6 +797,103 @@
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
   </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Altri computer</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Usa Beutl sui computer con accesso allo stesso account per esportare, sincronizzare e operare. Ogni computer va consentito una volta.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Nome di questo computer</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>I computer con accesso allo stesso account compaiono qui.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Impossibile caricare l'elenco dei computer.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Riprova</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>In attesa di consenso</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Rifiutato</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Ultima connessione: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Connetti</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Riconnetti</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Consentilo nella notifica su {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>La richiesta è stata rifiutata sull'altro computer.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Impossibile connettersi all'altro computer.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Per connetterti, aggiorna Beutl sull'altro computer.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Chiede di usare Beutl su questo computer.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Scollega</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Rimuovi dall'elenco</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Consentire {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Potrà esportare, sincronizzare i progetti e gestire gli agenti con Beutl su questo computer. Consenti solo se è il tuo computer e le chiavi corrispondono.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Connettersi a {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Connetti solo se l'altro computer mostra la stessa chiave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>In attesa di conferma</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} è consentito</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Per completare la connessione, conferma sull'altro computer che le chiavi corrispondono.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Connesso a {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Puoi scollegarlo in qualsiasi momento nelle impostazioni, in Altri computer.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Computer sconosciuto</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Impossibile modificare il nome. Controlla la connessione e riprova.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Impossibile rimuovere il computer dall'elenco. Controlla la connessione e riprova.</value>
+  </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Sincronizzazione delle impostazioni</value>
   </data>

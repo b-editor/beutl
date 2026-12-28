@@ -12,7 +12,11 @@ public sealed record RemoteRelayPeer(
     [property: JsonPropertyName("fingerprint")] string Fingerprint,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("platform")] string Platform,
-    [property: JsonPropertyName("version")] string Version);
+    [property: JsonPropertyName("version")] string Version)
+{
+    // The role of a desktop. A phone has the role "client".
+    public const string HostRole = "host";
+}
 
 // This device's socket to the Beutl Web relay. The relay forwards frames between the devices of one account and lists
 // which of them are online (docs/remote-control/README.md, "Beutl Web relay"). Each (peer, connection ID) pair is one
@@ -29,15 +33,25 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     private readonly Channel<byte[]> _outgoing = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Dictionary<(string Peer, string Connection), RemoteRelayTransport> _transports = [];
     private readonly CancellationTokenSource _stop = new();
+    // Connections of earlier sockets that their peers have not been told about yet. Only the sending loop uses it.
+    private readonly Queue<(string Peer, string Connection)> _leftOpen;
+    private IReadOnlyList<(string Peer, string Connection)> _lost;
     private IReadOnlyList<RemoteRelayPeer> _peers = [];
     // Messages posted and not yet handed to the socket.
     private int _unsent;
     private Task? _completion;
     private int? _closeStatus;
 
-    public RemoteRelayClient(WebSocket socket)
+    public RemoteRelayClient(WebSocket socket) : this(socket, [])
+    {
+    }
+
+    // leftOpen are the LostConnections of this device's socket before. Their peers are told first that they have ended.
+    internal RemoteRelayClient(WebSocket socket, IReadOnlyList<(string Peer, string Connection)> leftOpen)
     {
         _socket = socket;
+        _leftOpen = new(leftOpen);
+        _lost = leftOpen;
     }
 
     public IReadOnlyList<RemoteRelayPeer> Peers { get { lock (_gate) return _peers; } }
@@ -47,6 +61,9 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     // The close code the relay sent, such as ReplacedCloseCode, or null when the socket was dropped.
     public int? CloseStatus { get { lock (_gate) return _closeStatus; } }
+
+    // Once the socket has closed: the connections that were open then, whose peers may not know that they have ended.
+    internal IReadOnlyList<(string Peer, string Connection)> LostConnections { get { lock (_gate) return _lost; } }
 
     // Starts receiving and sending. Subscribe to the events first; a socket that is not started receives nothing.
     public Task Start()
@@ -62,7 +79,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
 
     public event Action? PeersChanged;
 
-    // Starts a connection to a peer, as a phone does. Exposed for tests and for the mobile apps' reference.
+    // Starts a connection to a peer, as a phone does and a computer that uses another one.
     public RemoteRelayTransport Open(string peerFingerprint)
     {
         var transport = new RemoteRelayTransport(this, peerFingerprint, RemoteSession.NewId());
@@ -93,11 +110,15 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     {
         bool removed;
         lock (_gate) removed = _transports.Remove((transport.Peer, transport.Connection), out var current) && current == transport;
-        if (removed && notifyPeer) Post(new { type = "close", to = transport.Peer, connection = transport.Connection });
+        if (removed && notifyPeer) Post(CloseEnvelope(transport.Peer, transport.Connection));
     }
+
+    private static object CloseEnvelope(string peer, string connection) => new { type = "close", to = peer, connection };
 
     private async Task RunAsync()
     {
+        // Start holds the lock. What has arrived already would be received at once, and its handlers would run under it.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         Task send = SendAsync();
         try
         {
@@ -117,6 +138,7 @@ public sealed class RemoteRelayClient : IAsyncDisposable
             lock (_gate)
             {
                 transports = [.. _transports.Values];
+                _lost = [.. _leftOpen, .. _transports.Keys];
                 _transports.Clear();
                 _peers = [];
             }
@@ -130,6 +152,12 @@ public sealed class RemoteRelayClient : IAsyncDisposable
     {
         try
         {
+            while (_leftOpen.TryPeek(out var ended))
+            {
+                byte[] close = JsonSerializer.SerializeToUtf8Bytes(CloseEnvelope(ended.Peer, ended.Connection));
+                await _socket.SendAsync(close, WebSocketMessageType.Text, true, _stop.Token).ConfigureAwait(false);
+                _leftOpen.Dequeue();
+            }
             await foreach (byte[] bytes in _outgoing.Reader.ReadAllAsync(_stop.Token).ConfigureAwait(false))
             {
                 await _socket.SendAsync(bytes, WebSocketMessageType.Text, true, _stop.Token).ConfigureAwait(false);
