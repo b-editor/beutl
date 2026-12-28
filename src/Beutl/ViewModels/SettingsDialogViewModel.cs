@@ -120,6 +120,9 @@ public sealed class SettingsDialogViewModel : IDisposable
 
     public ComponentsSettingsPageViewModel Components => _components.Value;
 
+    // Every extension that is loaded. They come and go while the dialog is open.
+    internal ICoreReadOnlyList<Extension> LoadedExtensions => _extensionProvider.AllExtensions;
+
     // The page with the settings of an extension.
     internal AnExtensionSettingsPageViewModel CreateExtensionSettingsPage(Extension extension)
         => new(extension, _extensionProvider, _services);

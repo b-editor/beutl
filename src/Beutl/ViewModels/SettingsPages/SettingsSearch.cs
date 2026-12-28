@@ -1,7 +1,9 @@
-﻿using Beutl.Api.Services;
+﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Logging;
 using Beutl.Services;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels.SettingsPages;
 
@@ -42,6 +44,8 @@ internal sealed class SettingsSearchResult(
 // kept here could not be unloaded.
 internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnlyList<SettingsSearchTarget> targets)
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<SettingsSearch>();
+
     public SettingsSearchResult[] Find(string? text)
     {
         var query = new Query(SearchWords.Fold(text), SearchWords.Parse(text).Words);
@@ -124,8 +128,23 @@ internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnly
         => settings.SettingsSync.IsEditingOtherEnvironment
             ? []
             : settings.ExtensionsPage.Extensions
-                .Select(extension => ExtensionGuard.Call(extension, null, () => ReadExtension(extension)))
+                .Select(TryReadExtension)
                 .OfType<IndexedPage>();
+
+    // An extension whose settings cannot be read is left out. ExtensionGuard would turn it off everywhere else too, which
+    // a search must not do.
+    private IndexedPage? TryReadExtension(Extension extension)
+    {
+        try
+        {
+            return ReadExtension(extension);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogDebug(ex, "The settings of {Extension} could not be searched.", extension.GetType().FullName);
+            return null;
+        }
+    }
 
     private IndexedPage ReadExtension(Extension extension)
     {
@@ -138,7 +157,10 @@ internal sealed class SettingsSearch(SettingsDialogViewModel settings, IReadOnly
             typeof(AnExtensionSettingsPageViewModel),
             [
                 .. CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(extension.Settings!)
-                    .Select(property => new SettingsSearchRow(property.DisplayName, property.Description)),
+                    .Select(property => new SettingsSearchRow(property.DisplayName, property.Description)
+                    {
+                        Section = property.GetAttributes().OfType<DisplayAttribute>().FirstOrDefault()?.GetGroupName(),
+                    }),
             ]));
     }
 

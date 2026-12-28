@@ -151,6 +151,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             Dispatcher.UIThread.Post(settingsSync.Close, DispatcherPriority.Background);
         frame.Loaded -= OnFrameLoaded;
         _pendingNavigation = null;
+        StopSearch();
         frame.SetNavigationState("|\n0\n0");
     }
 

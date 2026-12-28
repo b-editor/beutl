@@ -1,4 +1,6 @@
-﻿namespace Beutl.ViewModels.SettingsPages;
+﻿using Beutl.Editor.Components.AgentTab.ViewModels;
+
+namespace Beutl.ViewModels.SettingsPages;
 
 // A row of a settings page, as the search of the settings dialog finds it. The title is the row's header, by which the
 // page finds the row again.
@@ -50,7 +52,7 @@ internal static class SettingsSearchIndex
             {
                 Choices = [SettingsStrings.Dark, SettingsStrings.Light, SettingsStrings.AppIcon_FollowTheme],
             },
-            new(SettingsStrings.Language),
+            new(SettingsStrings.Language) { Choices = [.. LocalizeService.Instance.SupportedCultures().Select(culture => culture.NativeName)] },
             new(SettingsStrings.AccentColor)
             {
                 Choices = [SettingsStrings.UseCustomAccentColor, SettingsStrings.ColorPalette, SettingsStrings.CustomColor],
@@ -221,7 +223,7 @@ internal static class SettingsSearchIndex
                 }),
             .. Section(SettingsStrings.AiAgents_NewThreads,
                 new(AgentStrings.Model),
-                new(AgentStrings.PermissionMode)),
+                new(AgentStrings.PermissionMode) { Choices = [.. AgentPermissionChoiceItem.CreateAll().Select(choice => choice.Label)] }),
             .. Section(SettingsStrings.AiAgents_Messages,
                 new(SettingsStrings.AiAgents_RuntimeComposerSendKey) { Choices = [SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter] },
                 new(AgentStrings.ActiveRunSendAction) { Choices = [AgentStrings.QueueMessage, AgentStrings.SteerNow] },
@@ -241,7 +243,7 @@ internal static class SettingsSearchIndex
         new(typeof(BrowserSettingsPageViewModel),
         [
             .. Section(Strings.BrowserSearchSection,
-                new(Strings.BrowserSearchEngine, Strings.BrowserSearchEngineDescription),
+                new(Strings.BrowserSearchEngine, Strings.BrowserSearchEngineDescription) { Choices = BrowserSettingsPageViewModel.AllEngines },
                 new(Strings.BrowserSuggestionsTitle, Strings.BrowserRemoteSuggestions)),
             .. Section(Strings.BrowserPrivacySection,
                 new(Strings.BrowserBlockAds, Strings.BrowserBlockAdsDescription),

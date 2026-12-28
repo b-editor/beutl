@@ -194,6 +194,10 @@ public sealed class SettingsSearchTests
         // A choice of a list.
         host.Type("reinhard");
         Assert.That(host.Titles, Is.EqualTo(new[] { Strings.Preview, SettingsStrings.ToneMappingMode }));
+        host.Type("bing");
+        Assert.That(host.Titles, Does.Contain(Strings.BrowserSearchEngine));
+        host.Type("deutsch");
+        Assert.That(host.Titles, Does.Contain(SettingsStrings.Language));
     }
 
     [AvaloniaTest]
@@ -250,20 +254,19 @@ public sealed class SettingsSearchTests
         Assert.That(host.Frame.Content, Is.TypeOf<ExtensionsSettingsPage>());
     }
 
-    // An extension that is unloaded while the dialog is open, as a development build is when it is built again, is gone
-    // from the search too, and the search does not keep it in memory.
+    // An extension that is unloaded while its settings are listed, as a development build is when it is built again, leaves
+    // the results at once, and nothing in the dialog keeps it in memory.
     [AvaloniaTest]
     public async Task An_extension_that_is_unloaded_is_let_go()
     {
-        await using DialogHost host = await DialogHost.OpenAsync();
-        var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        using var settings = new SettingsDialogViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel._beutlClients, provider);
-        var search = new SettingsSearch(settings, []);
-        WeakReference extension = SearchWithExtension(provider, search);
-        Assert.That(search.Find("second path"), Is.Empty);
+        await using DialogHost host = await DialogHost.OpenAsync(new FailingExtension());
+        WeakReference extension = SearchForAddedExtension(host);
+        UnloadAddedExtension(host);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Titles, Is.Empty);
         for (int i = 0; i < 10 && extension.IsAlive; i++)
         {
-            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render();
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
@@ -271,13 +274,20 @@ public sealed class SettingsSearchTests
         Assert.That(extension.IsAlive, Is.False);
     }
 
+    // By itself, since the result has the extension.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference SearchWithExtension(ExtensionProvider provider, SettingsSearch search)
+    private static void UnloadAddedExtension(DialogHost host) => host.Extensions!.RemoveExtensions(903);
+
+    // The settings of an extension are found when it is loaded, beside one whose settings cannot be read.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference SearchForAddedExtension(DialogHost host)
     {
+        host.Type("zebra");
+        Assert.That(host.Titles, Is.Empty);
         var extension = new SampleExtension();
-        provider.AddExtensions(902, [extension]);
-        Assert.That(search.Find("second path"), Has.Length.EqualTo(1));
-        provider.RemoveExtensions(902);
+        host.Extensions!.AddExtensions(903, [extension]);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Titles, Is.EqualTo(new[] { extension.DisplayName, "Second path" }), "By the title above its group.");
         return new WeakReference(extension);
     }
 
@@ -371,6 +381,9 @@ public sealed class SettingsSearchTests
 
         public SettingsDialogViewModel Settings { get; }
 
+        // The dialog's own extensions, when it was opened with one.
+        public ExtensionProvider? Extensions { get; private init; }
+
         public FANavigationView Nav => Dialog.FindControl<FANavigationView>("nav")!;
 
         public FAFrame Frame => Dialog.FindControl<FAFrame>("frame")!;
@@ -391,13 +404,14 @@ public sealed class SettingsSearchTests
             await TestReset.ResetShellAsync();
             MainViewModel main = TestShell.MainViewModel;
             SettingsDialogViewModel settings;
+            ExtensionProvider? provider = null;
             if (extension is null)
             {
                 settings = main.CreateSettingsDialog();
             }
             else
             {
-                var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+                provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
                 provider.AddExtensions(901, main.ExtensionProvider.GetExtensions<PropertyEditorExtension>());
                 provider.AddExtensions(902, [extension]);
                 settings = new SettingsDialogViewModel(main.AppServices, main._beutlClients, provider);
@@ -408,7 +422,7 @@ public sealed class SettingsSearchTests
             dialog.Width = 1080;
             dialog.Height = 800;
             dialog.RequestedThemeVariant = ThemeVariant.Dark;
-            var host = new DialogHost(dialog, settings);
+            var host = new DialogHost(dialog, settings) { Extensions = provider };
             dialog.Show();
             host.Nav.PaneDisplayMode = FANavigationViewPaneDisplayMode.Left;
             host.Nav.IsPaneOpen = true;
@@ -479,6 +493,13 @@ public sealed class SettingsSearchTests
             => throw new NotSupportedException();
     }
 
+    private sealed class FailingExtension : Extension
+    {
+        public override string DisplayName => throw new InvalidOperationException("No name.");
+
+        public override SampleSettings Settings { get; } = new();
+    }
+
     private sealed class SampleExtension : Extension
     {
         public override string DisplayName => "Sample settings";
@@ -493,7 +514,7 @@ public sealed class SettingsSearchTests
         [Display(Name = "First path")]
         public IProperty<string> FirstPath { get; } = new ValueOnlyProperty<string>("first");
 
-        [Display(Name = "Second path")]
+        [Display(Name = "Second path", GroupName = "Zebra")]
         public IProperty<string> SecondPath { get; } = new ValueOnlyProperty<string>("second");
     }
 }

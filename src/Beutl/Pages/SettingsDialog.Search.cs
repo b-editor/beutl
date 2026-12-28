@@ -12,6 +12,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media.Animation;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Pages;
 
@@ -23,6 +24,7 @@ public sealed partial class SettingsDialog
     private const double RevealMargin = 96;
 
     private SettingsSearch? _search;
+    private IDisposable? _extensionsSubscription;
     // What was last opened from the results, whose item stays selected while the results change.
     private SearchItem? _openedSearchItem;
     private bool _isOpeningSearchResult;
@@ -56,7 +58,29 @@ public sealed partial class SettingsDialog
             ? new SettingsSearch(settings, [.. s_pages.OfType<SettingsPaneEntry>()
                 .Select(page => new SettingsSearchTarget(page.ContextType, page.GetTitle, () => page.GetContext(settings)))])
             : null;
+        _extensionsSubscription?.Dispose();
+        _extensionsSubscription = _viewModel?.LoadedExtensions.CollectionChangedAsObservable()
+            .Subscribe(_ => Dispatcher.UIThread.Post(OnExtensionsChanged));
         ClearSearch();
+    }
+
+    private void StopSearch()
+    {
+        _extensionsSubscription?.Dispose();
+        _extensionsSubscription = null;
+        _search = null;
+    }
+
+    // The results of an extension go with it, such as those of a development build that is built again: they would keep it
+    // in memory, and open settings that nothing reads any more.
+    private void OnExtensionsChanged()
+    {
+        if (ReferenceEquals(nav.MenuItemsSource, _pageItems))
+            return;
+
+        if (_openedSearchItem?.Page.Key is Extension)
+            _openedSearchItem = null;
+        UpdateSearch();
     }
 
     private void ClearSearch() => SearchBox.Text = string.Empty;
@@ -65,7 +89,11 @@ public sealed partial class SettingsDialog
     {
         bool isSearching = _search is not null && !string.IsNullOrWhiteSpace(SearchBox.Text);
         SettingsSearchResult[] results = isSearching ? _search!.Find(SearchBox.Text) : [];
+        var previous = (List<FANavigationViewItem>)nav.MenuItemsSource;
         nav.MenuItemsSource = isSearching ? CreateSearchItems(results) : _pageItems;
+        // The navigation view holds on to items that it no longer shows, and they would hold an extension that is unloaded.
+        if (!ReferenceEquals(previous, _pageItems))
+            previous.ForEach(item => item.Tag = null);
         NoSearchResults.IsVisible = isSearching && results.Length == 0;
         if (!isSearching)
             _openedSearchItem = null;
