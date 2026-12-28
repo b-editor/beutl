@@ -3,8 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              d:DesignHeight="450"
              d:DesignWidth="800"
              mc:Ignorable="d">
@@ -12,6 +15,22 @@
                        IsBackButtonVisible="True"
                        IsBackEnabled="{Binding #frame.CanGoBack}"
                        IsSettingsVisible="False">
+        <ui:FANavigationView.Resources>
+            <!--  As wide as the items below the search box, so that its icon is above theirs.  -->
+            <Thickness x:Key="NavigationViewAutoSuggestBoxMargin">4,0</Thickness>
+        </ui:FANavigationView.Resources>
+        <ui:FANavigationView.DataTemplates>
+            <!--  A setting that the search found, whose name starts where that of its page does.  -->
+            <DataTemplate x:CompileBindings="True" x:DataType="vm:SettingsSearchRow">
+                <StackPanel Margin="24,6,8,6" Spacing="2">
+                    <ctrls:TrimmedTextBlock Description="{Binding Description}" Text="{Binding Title}" />
+                    <ctrls:TrimmedTextBlock Classes="found-setting-section"
+                                            FontSize="12"
+                                            IsVisible="{Binding Section, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                            Text="{Binding Section}" />
+                </StackPanel>
+            </DataTemplate>
+        </ui:FANavigationView.DataTemplates>
         <ui:FANavigationView.Styles>
             <Style Selector="ui|FANavigationView /template/ SplitView Border#ContentGridBorder">
                 <Setter Property="Background" Value="Transparent" />
@@ -27,12 +46,60 @@
                 <Setter Property="Grid.ColumnSpan" Value="3" />
                 <Setter Property="Margin" Value="0,-40,0,0" />
             </Style>
+            <!--  Not on a selected item, whose fill in high contrast needs the color of the item's own text.  -->
+            <Style Selector="ui|FANavigationViewItem[IsSelected=False] TextBlock.found-setting-section">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
         </ui:FANavigationView.Styles>
         <ui:FANavigationView.PaneHeader>
             <!--  A drag area for the pane's title row; the back and toggle buttons are drawn above it (ZIndex 100).  -->
             <Border x:Name="PaneTitleBarDragArea"
                     Background="Transparent" />
         </ui:FANavigationView.PaneHeader>
+        <ui:FANavigationView.AutoCompleteBox>
+            <!--  It completes nothing: what it finds takes the place of the pages below it. A pane that is narrowed to its
+                  icons has a button in its place, which opens the pane.  -->
+            <AutoCompleteBox x:Name="SearchBox"
+                             AutomationProperties.Name="{x:Static lang:SettingsStrings.SearchSettings}"
+                             PlaceholderText="{x:Static lang:SettingsStrings.SearchSettings}">
+                <AutoCompleteBox.InnerLeftContent>
+                    <icons:FluentIcon Margin="10,0,7,0"
+                                      FontSize="16"
+                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                      Icon="Search" />
+                </AutoCompleteBox.InnerLeftContent>
+                <AutoCompleteBox.InnerRightContent>
+                    <Button x:Name="ClearSearchButton"
+                            Width="24"
+                            Height="24"
+                            Margin="0,0,4,0"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Static lang:Strings.Library_ClearSearch}"
+                            Click="OnClearSearchClick"
+                            CornerRadius="6"
+                            IsTabStop="False"
+                            IsVisible="{Binding #SearchBox.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.Library_ClearSearch}">
+                        <icons:FluentIcon FontSize="12" Icon="Dismiss" />
+                    </Button>
+                </AutoCompleteBox.InnerRightContent>
+            </AutoCompleteBox>
+        </ui:FANavigationView.AutoCompleteBox>
+        <ui:FANavigationView.PaneCustomContent>
+            <!--  The pane's content is as wide as what is in it, so this is as wide as the items, which reach 1 px out of
+                  the pane on both sides.  -->
+            <Panel x:Name="NoSearchResults"
+                   Width="{Binding #nav.OpenPaneLength}"
+                   Margin="1,0"
+                   IsVisible="False">
+                <ctrls:EmptyState Title="{x:Static lang:SettingsStrings.SearchSettings_NoResults}">
+                    <ctrls:EmptyState.Icon>
+                        <icons:FluentIcon Icon="Search" />
+                    </ctrls:EmptyState.Icon>
+                </ctrls:EmptyState>
+            </Panel>
+        </ui:FANavigationView.PaneCustomContent>
         <Panel>
             <!--  A drag area for the page title row, which shares the window's title bar. Page content is drawn above it, so it only takes the room left empty.  -->
             <Border x:Name="ContentTitleBarDragArea"

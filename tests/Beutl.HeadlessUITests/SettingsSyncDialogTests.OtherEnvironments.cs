@@ -139,6 +139,45 @@ public sealed partial class SettingsSyncDialogTests
         }
     }
 
+    // What the pages hide for another environment is not found either.
+    [AvaloniaTest]
+    public async Task The_search_finds_what_the_pages_show_for_the_chosen_environment()
+    {
+        await TestReset.ResetShellAsync();
+        (DialogEnvironment here, SettingsSyncTestProcess mac, _) = await LaunchThreeEnvironmentsAsync();
+        using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
+        SettingsDialog dialog = CreateDialog(viewModel);
+        try
+        {
+            FAFrame frame = await ShowAsync(dialog, viewModel);
+            FANavigationView nav = dialog.FindControl<FANavigationView>("nav")!;
+            Navigate(frame, typeof(EditorSettingsPage), viewModel.Editor);
+            dialog.FindControl<AutoCompleteBox>("SearchBox")!.Text = "proxy";
+            HeadlessTestHelpers.Render(3);
+            Assert.That(Found(), Does.Contain(SettingsStrings.ProxyStoreRootPath).And.Contain(SettingsStrings.ProxyDefaultPreset));
+
+            await ChooseAsync(frame, mac.EnvironmentId);
+            Assert.That(Found(), Does.Not.Contain(SettingsStrings.ProxyStoreRootPath).And.Contain(SettingsStrings.ProxyDefaultPreset));
+            HeadlessTestHelpers.Click(
+                nav.MenuItemsSource.OfType<FANavigationViewItem>()
+                    .Single(item => item.Content is SettingsSearchRow row && row.Title == SettingsStrings.ProxyDefaultPreset),
+                ticks: 3);
+            Assert.That(frame.Content, Is.TypeOf<PerformanceSettingsPage>());
+            Assert.That(((Control)frame.Content!).DataContext, Is.SameAs(viewModel.Performance), "That environment's page.");
+
+            await ChooseAsync(frame, null, SettingsSyncEditScope.AllEnvironments);
+            Assert.That(Found(), Does.Contain(SettingsStrings.ProxyStoreRootPath));
+
+            string[] Found() => [.. nav.MenuItemsSource.OfType<FANavigationViewItem>().Select(item => item.Content)
+                .OfType<SettingsSearchRow>().Select(row => row.Title)];
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // A settings page writes settings while it is created, loaded and left, without the user's doing: its view model
     // puts a number back into its range and falls back to a choice this PC has, and its boxes drop a selection their
     // lists lack. None of that is an edit of the other environment.

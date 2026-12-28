@@ -120,6 +120,10 @@ public sealed class SettingsDialogViewModel : IDisposable
 
     public ComponentsSettingsPageViewModel Components => _components.Value;
 
+    // The page with the settings of an extension.
+    internal AnExtensionSettingsPageViewModel CreateExtensionSettingsPage(Extension extension)
+        => new(extension, _extensionProvider, _services);
+
     public void GoToBrowserSettingsPage() => _navigateRequested.OnNext(Browser);
     public void GoToComponentsSettingsPage() => _navigateRequested.OnNext(Components);
     public void GoToAiAgentSettingsPage() => _navigateRequested.OnNext(AiAgent);

@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Controls;
@@ -169,6 +170,14 @@ public partial class OptionsDisplayItem : TemplatedControl
         }
     }
 
+    // Lights the row up for a moment, for the eye to find it, such as the one that a search led to.
+    internal void Highlight()
+    {
+        _highlight?.Dispose();
+        PseudoClasses.Set(":highlighted", true);
+        _highlight = DispatcherTimer.RunOnce(() => PseudoClasses.Set(":highlighted", false), s_highlightDuration);
+    }
+
     private bool IsHeaderClickable => Clickable && (Expands || Navigates);
 
     private void UpdateClickability()
@@ -219,7 +228,10 @@ public partial class OptionsDisplayItem : TemplatedControl
         PseudoClasses.Set(":pressed", false);
     }
 
+    private static readonly TimeSpan s_highlightDuration = TimeSpan.FromSeconds(1.5);
+
     private bool _isPressed;
+    private IDisposable? _highlight;
     private Border? _layoutRoot;
     private CancellationTokenSource? _lastTransitionCts;
 }

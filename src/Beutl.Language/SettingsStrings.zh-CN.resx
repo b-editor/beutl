@@ -457,6 +457,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>键位映射</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>搜索设置</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>没有匹配的设置</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>搜索快捷键</value>
   </data>

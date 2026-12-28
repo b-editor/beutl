@@ -22,6 +22,7 @@ namespace Beutl.Pages;
 public sealed partial class SettingsDialog : FAAppWindow
 {
     private readonly PageResolver _pageResolver;
+    private readonly List<FANavigationViewItem> _pageItems;
     private readonly ILogger _logger = Log.CreateLogger<SettingsDialog>();
     private object? _pendingNavigation;
     private SettingsDialogViewModel? _viewModel;
@@ -95,16 +96,16 @@ public sealed partial class SettingsDialog : FAAppWindow
         _pageResolver = new PageResolver();
         _ = new NavigationProvider(frame, _pageResolver);
 
-        List<FANavigationViewItem> items = GetItems();
-        nav.MenuItemsSource = items;
-        FANavigationViewItem selected = items[0];
+        _pageItems = GetItems();
+        nav.MenuItemsSource = _pageItems;
 
         frame.Navigating += Frame_Navigating;
         frame.Navigated += Frame_Navigated;
         nav.ItemInvoked += Nav_ItemInvoked;
         nav.BackRequested += Nav_BackRequested;
 
-        nav.SelectedItem = selected;
+        nav.SelectedItem = _pageItems[0];
+        InitializeSearch();
         frame.Loaded += OnFrameLoaded;
         Activated += OnActivated;
         Closed += OnClosed;
@@ -166,6 +167,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             settingsPage.SyncedPagesReplaced += OnSyncedPagesReplaced;
         }
 
+        ResetSearch();
         SettingsSyncScopeViewModel? settingsSync = _viewModel?.SettingsSync;
         if (!ReferenceEquals(_settingsSync, settingsSync))
         {
@@ -193,104 +195,79 @@ public sealed partial class SettingsDialog : FAAppWindow
         frame.Navigate(pageType, obj, transitionInfo);
     }
 
-    // Each settings page with the type name of its view model and its place in the navigation pane; pages that
-    // share an order select the same item. A sub page is opened from another page. The pane's own pages also
-    // have the item to show and the view model to open them with.
-    private sealed record SettingsPageEntry(
+    // Each settings page with the type of its view model and its place in the navigation pane; pages that
+    // share an order select the same item. A sub page is opened from another page.
+    private record SettingsPageEntry(Type PageType, Type ContextType, int Order);
+
+    // A page of the pane itself, with the title and the icon of its item and the view model to open it with.
+    private sealed record SettingsPaneEntry(
         Type PageType,
-        string ContextTypeName,
+        Type ContextType,
         int Order,
-        bool IsSubPage = false,
-        Func<FANavigationViewItem>? CreateItem = null,
-        Func<SettingsDialogViewModel, object?>? GetContext = null);
+        Func<string> GetTitle,
+        Func<FAIconSource> CreateIcon,
+        Func<SettingsDialogViewModel, object?> GetContext) : SettingsPageEntry(PageType, ContextType, Order);
 
     private static readonly SettingsPageEntry[] s_pages =
     [
-        new(typeof(AccountSettingsPage), "AccountSettingsPageViewModel", 0,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Account, typeof(AccountSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.People }),
-            GetContext: settings => settings.Account),
-        new(typeof(ViewSettingsPage), "ViewSettingsPageViewModel", 1,
-            CreateItem: () => NavigationItem(
-                Strings.View, typeof(ViewSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye }),
-            GetContext: settings => settings.View),
-        new(typeof(EditorSettingsPage), nameof(EditorSettingsPageViewModel), 2,
-            CreateItem: () => NavigationItem(
-                Strings.Editor, typeof(EditorSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit }),
-            GetContext: settings => settings.Editor),
-        new(typeof(PreviewSettingsPage), nameof(PreviewSettingsPageViewModel), 3,
-            CreateItem: () => NavigationItem(
-                Strings.Preview, typeof(PreviewSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Video }),
-            GetContext: settings => settings.Preview),
-        new(typeof(PerformanceSettingsPage), nameof(PerformanceSettingsPageViewModel), 4,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Performance, typeof(PerformanceSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed }),
-            GetContext: settings => settings.Performance),
-        new(typeof(VersionControlSettingsPage), nameof(VersionControlSettingsPageViewModel), 5,
-            CreateItem: () => NavigationItem(
-                Strings.VersionControl, typeof(VersionControlSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork }),
-            GetContext: settings => settings.VersionControl),
-        new(typeof(KeyMapSettingsPage), "KeyMapSettingsPageViewModel", 6,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Keymap, typeof(KeyMapSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Keyboard }),
-            GetContext: settings => settings.KeyMap),
-        new(typeof(FontSettingsPage), "FontSettingsPageViewModel", 7,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Font, typeof(FontSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.TextFont }),
-            GetContext: settings => settings.Font),
-        new(typeof(ExtensionsSettingsPage), "ExtensionsSettingsPageViewModel", 8,
-            CreateItem: () => NavigationItem(
-                Strings.Extensions, typeof(ExtensionsSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece }),
-            GetContext: settings => settings.ExtensionsPage),
-        new(typeof(EditorExtensionPriorityPage), "EditorExtensionPriorityPageViewModel", 8, IsSubPage: true),
-        new(typeof(DecoderPriorityPage), "DecoderPriorityPageViewModel", 8, IsSubPage: true),
-        new(typeof(AnExtensionSettingsPage), "AnExtensionSettingsPageViewModel", 8, IsSubPage: true),
-        new(typeof(ComponentsSettingsPage), nameof(ComponentsSettingsPageViewModel), 9,
-            CreateItem: () => NavigationItem(
-                ComponentStrings.Title, typeof(ComponentsSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn }),
-            GetContext: settings => settings.Components),
-        new(typeof(AiAgentSettingsPage), "AiAgentSettingsPageViewModel", 10,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.AiAgents, typeof(AiAgentSettingsPage),
-                new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }),
-            GetContext: settings => settings.AiAgent),
-        new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 11,
-            CreateItem: () => NavigationItem(
-                Strings.WebBrowser, typeof(BrowserSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Globe }),
-            GetContext: settings => settings.Browser),
-        new(typeof(TerminalSettingsPage), nameof(TerminalSettingsPageViewModel), 12,
-            CreateItem: () => NavigationItem(
-                Strings.Terminal, typeof(TerminalSettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }),
-            GetContext: settings => settings.Terminal),
-        new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 13,
-            CreateItem: () => NavigationItem(
-                SettingsStrings.Privacy, typeof(PrivacySettingsPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.LockClosed }),
-            GetContext: settings => settings.Privacy),
-        new(typeof(InformationPage), "InformationPageViewModel", 14,
-            CreateItem: () => NavigationItem(
-                Strings.Info, typeof(InformationPage),
-                new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }),
-            GetContext: settings => settings.Information),
+        new SettingsPaneEntry(typeof(AccountSettingsPage), typeof(AccountSettingsPageViewModel), 0,
+            () => SettingsStrings.Account, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.People },
+            settings => settings.Account),
+        new SettingsPaneEntry(typeof(ViewSettingsPage), typeof(ViewSettingsPageViewModel), 1,
+            () => Strings.View, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Eye },
+            settings => settings.View),
+        new SettingsPaneEntry(typeof(EditorSettingsPage), typeof(EditorSettingsPageViewModel), 2,
+            () => Strings.Editor, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Edit },
+            settings => settings.Editor),
+        new SettingsPaneEntry(typeof(PreviewSettingsPage), typeof(PreviewSettingsPageViewModel), 3,
+            () => Strings.Preview, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Video },
+            settings => settings.Preview),
+        new SettingsPaneEntry(typeof(PerformanceSettingsPage), typeof(PerformanceSettingsPageViewModel), 4,
+            () => SettingsStrings.Performance, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.TopSpeed },
+            settings => settings.Performance),
+        new SettingsPaneEntry(typeof(VersionControlSettingsPage), typeof(VersionControlSettingsPageViewModel), 5,
+            () => Strings.VersionControl, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.BranchFork },
+            settings => settings.VersionControl),
+        new SettingsPaneEntry(typeof(KeyMapSettingsPage), typeof(KeyMapSettingsPageViewModel), 6,
+            () => SettingsStrings.Keymap, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Keyboard },
+            settings => settings.KeyMap),
+        new SettingsPaneEntry(typeof(FontSettingsPage), typeof(FontSettingsPageViewModel), 7,
+            () => SettingsStrings.Font, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.TextFont },
+            settings => settings.Font),
+        new SettingsPaneEntry(typeof(ExtensionsSettingsPage), typeof(ExtensionsSettingsPageViewModel), 8,
+            () => Strings.Extensions, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece },
+            settings => settings.ExtensionsPage),
+        new(typeof(EditorExtensionPriorityPage), typeof(EditorExtensionPriorityPageViewModel), 8),
+        new(typeof(DecoderPriorityPage), typeof(DecoderPriorityPageViewModel), 8),
+        new(typeof(AnExtensionSettingsPage), typeof(AnExtensionSettingsPageViewModel), 8),
+        new SettingsPaneEntry(typeof(ComponentsSettingsPage), typeof(ComponentsSettingsPageViewModel), 9,
+            () => ComponentStrings.Title, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn },
+            settings => settings.Components),
+        new SettingsPaneEntry(typeof(AiAgentSettingsPage), typeof(AiAgentSettingsPageViewModel), 10,
+            () => SettingsStrings.AiAgents, () => new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat },
+            settings => settings.AiAgent),
+        new SettingsPaneEntry(typeof(BrowserSettingsPage), typeof(BrowserSettingsPageViewModel), 11,
+            () => Strings.WebBrowser, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Globe },
+            settings => settings.Browser),
+        new SettingsPaneEntry(typeof(TerminalSettingsPage), typeof(TerminalSettingsPageViewModel), 12,
+            () => Strings.Terminal, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole },
+            settings => settings.Terminal),
+        new SettingsPaneEntry(typeof(PrivacySettingsPage), typeof(PrivacySettingsPageViewModel), 13,
+            () => SettingsStrings.Privacy, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.LockClosed },
+            settings => settings.Privacy),
+        new SettingsPaneEntry(typeof(InformationPage), typeof(InformationPageViewModel), 14,
+            () => Strings.Info, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.Info },
+            settings => settings.Information),
     ];
 
-    private static FANavigationViewItem NavigationItem(string content, Type pageType, FAIconSource icon)
-        => new() { Content = content, Tag = pageType, IconSource = icon };
-
     private static List<FANavigationViewItem> GetItems()
-        => [.. s_pages.Where(page => page.CreateItem is not null).Select(page => page.CreateItem!())];
+        =>
+        [
+            .. s_pages.OfType<SettingsPaneEntry>().Select(page => new FANavigationViewItem
+            {
+                Content = page.GetTitle(), Tag = page.PageType, IconSource = page.CreateIcon(),
+            }),
+        ];
 
     private void Nav_BackRequested(object? sender, FANavigationViewBackRequestedEventArgs e)
     {
@@ -299,7 +276,11 @@ public sealed partial class SettingsDialog : FAAppWindow
 
     private void Nav_ItemInvoked(object? sender, FANavigationViewItemInvokedEventArgs e)
     {
-        if (e.InvokedItemContainer is FANavigationViewItem nvi)
+        if (e.InvokedItemContainer is FANavigationViewItem { Tag: SearchItem item })
+        {
+            OpenSearchItem(item);
+        }
+        else if (e.InvokedItemContainer is FANavigationViewItem nvi)
         {
             OnItemInvoked(nvi);
         }
@@ -311,8 +292,8 @@ public sealed partial class SettingsDialog : FAAppWindow
             && DataContext is SettingsDialogViewModel settingsPage)
         {
             FANavigationTransitionInfo transitionInfo = SharedNavigationTransitionInfo.Instance;
-            object? parameter = s_pages.FirstOrDefault(page => page.PageType.Name == typ.Name)
-                ?.GetContext?.Invoke(settingsPage);
+            object? parameter = s_pages.OfType<SettingsPaneEntry>().FirstOrDefault(page => page.PageType == typ)
+                ?.GetContext(settingsPage);
 
             frame.Navigate(typ, parameter, transitionInfo);
         }
@@ -343,31 +324,26 @@ public sealed partial class SettingsDialog : FAAppWindow
         Type? shown = frame.Content?.GetType();
         frame.SetNavigationState("|\n0\n0");
         // A sub page was opened from a page that was replaced, so its place is taken by that page.
-        SettingsPageEntry? entry = s_pages.FirstOrDefault(page => page.PageType == shown);
-        if (entry is { IsSubPage: true })
-            entry = s_pages.FirstOrDefault(page => page.Order == entry.Order && page.GetContext is not null);
+        if (FindPaneEntry(shown) is { } entry)
+            frame.Navigate(entry.PageType, entry.GetContext(viewModel), new FASuppressNavigationTransitionInfo());
 
-        if (entry is { GetContext: { } getContext })
-            frame.Navigate(entry.PageType, getContext(viewModel), new FASuppressNavigationTransitionInfo());
+        UpdateSearch();
     }
+
+    // The page of the pane that a page belongs to: itself, or the one a sub page is opened from.
+    private static SettingsPaneEntry? FindPaneEntry(Type? pageType)
+        => s_pages.FirstOrDefault(page => page.PageType == pageType) is { } entry
+            ? s_pages.OfType<SettingsPaneEntry>().FirstOrDefault(page => page.Order == entry.Order)
+            : null;
 
     private void Frame_Navigated(object sender, FANavigationEventArgs e)
     {
         _logger.LogInformation("Navigate to '{PageName}'.", e.SourcePageType.Name);
 
-        foreach (FANavigationViewItem nvi in nav.MenuItemsSource)
+        if (!_isOpeningSearchResult)
         {
-            if (nvi.Tag is Type tag)
-            {
-                int order1 = _pageResolver.GetOrder(tag);
-                int order2 = _pageResolver.GetOrder(e.SourcePageType);
-
-                if (order1 == order2)
-                {
-                    nav.SelectedItem = nvi;
-                    break;
-                }
-            }
+            _openedSearchItem = null;
+            SelectShownItem();
         }
     }
 
@@ -379,14 +355,14 @@ public sealed partial class SettingsDialog : FAAppWindow
         }
 
         private static bool IsSubPage(Type pagetype)
-            => s_pages.Any(page => page.IsSubPage && page.PageType == pagetype);
+            => s_pages.Any(page => page is not SettingsPaneEntry && page.PageType == pagetype);
 
         // The first navigation has no current page, so pagetype can be null; it counts as order 0.
         public int GetOrder(Type pagetype)
             => s_pages.FirstOrDefault(page => page.PageType.Name == pagetype?.Name)?.Order ?? 0;
 
         public Type GetPageType(Type contextType)
-            => s_pages.FirstOrDefault(page => page.ContextTypeName == contextType?.Name)?.PageType
+            => s_pages.FirstOrDefault(page => page.ContextType == contextType)?.PageType
                ?? typeof(InformationPage);
     }
 }

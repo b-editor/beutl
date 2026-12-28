@@ -149,6 +149,19 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
         }
     }
 
+    private static KeyMapSettingsItem[] FindItems(KeyMapSettingsGroup group, SearchWords words)
+        => words.Match(group.Extension.DisplayName)
+            ? group.Items
+            : [.. group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
+                item.Command.Definition.Id, item.Command.Definition.Description, item.KeyGesture.Value?.ToString()))];
+
+    // Whether a search for the text would show a command.
+    internal bool HasMatch(string? text)
+    {
+        SearchWords words = SearchWords.Parse(text);
+        return Array.Exists(_allGroups, group => FindItems(group, words).Length > 0);
+    }
+
     private void FilterGroups()
     {
         SearchWords words = SearchWords.Parse(SearchText.Value);
@@ -158,11 +171,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
             KeyMapSettingsGroup result = group;
             if (!words.IsEmpty)
             {
-                var matches = words.Match(group.Extension.DisplayName)
-                    ? group.Items
-                    : group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
-                        item.Command.Definition.Id, item.Command.Definition.Description,
-                        item.KeyGesture.Value?.ToString())).ToArray();
+                KeyMapSettingsItem[] matches = FindItems(group, words);
                 if (matches.Length == 0) continue;
 
                 result = new KeyMapSettingsGroup(group.Extension, matches) { IsExpanded = new(true) };

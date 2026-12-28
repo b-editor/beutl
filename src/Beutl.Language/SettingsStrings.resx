@@ -457,6 +457,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Keymap</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Search settings</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>No matching settings</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Search shortcuts</value>
   </data>
