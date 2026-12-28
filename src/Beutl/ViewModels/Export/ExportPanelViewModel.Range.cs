@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using Beutl.Editor.Components.OutputTab;
+using Beutl.Media;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Reactive.Bindings;
@@ -102,7 +103,7 @@ internal sealed partial class ExportPanelViewModel
         if (!IsOpen.Value || !ShowsPicture.Value || Draft.Value is not { } draft) return;
 
         TimeRange range = ExportedRange;
-        MediaTime time = IsEndDragged.Value ? range.End - MediaTime.FromFrames(1, Scene.GetFrameRate()) : FrameToShow(range, _range is not null);
+        MediaTime time = IsEndDragged.Value ? range.End - MediaTime.FromFrames(1, Scene.GetFrameRate()) : ExportPicture.GetTime(range, _range is not null);
         PixelSize output = draft.Controller.Value?.VideoSettings.DestinationSize.Value ?? Scene.FrameSize.Value;
         var picture = (SceneVersion.Value, time, output, draft.FrameFit.Value);
         if (_picture == picture) return;
@@ -113,8 +114,4 @@ internal sealed partial class ExportPanelViewModel
 
     // What the picture shows, so that the settings that change nothing of it leave it alone.
     private (int, MediaTime, PixelSize, FrameFitMode) _picture;
-
-    // The start of a whole scene is often still empty.
-    private static MediaTime FrameToShow(TimeRange range, bool isPart)
-        => isPart ? range.Start : range.Start + new MediaTime(range.Duration.Flicks / 3);
 }

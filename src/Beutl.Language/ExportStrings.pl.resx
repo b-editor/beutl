@@ -226,4 +226,127 @@
   <data name="FromComputer" xml:space="preserve">
     <value>Z {0}</value>
   </data>
+  <data name="ExportOn" xml:space="preserve">
+    <value>Eksportuj na</value>
+  </data>
+  <data name="ThisComputer" xml:space="preserve">
+    <value>Ten komputer</value>
+  </data>
+  <data name="ManageComputers" xml:space="preserve">
+    <value>Zarządzaj innymi komputerami…</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Przygotowywanie…</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Wysyłanie: {0}</value>
+  </data>
+  <data name="Receiving" xml:space="preserve">
+    <value>Odbieranie: {0}</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Ponowne łączenie…</value>
+  </data>
+  <data name="ToSend" xml:space="preserve">
+    <value>Do wysłania  {0}</value>
+  </data>
+  <data name="ToSendWithTime" xml:space="preserve">
+    <value>Do wysłania  {0} ({1})</value>
+  </data>
+  <data name="NothingToSend" xml:space="preserve">
+    <value>Nic do wysłania</value>
+  </data>
+  <data name="CheckingComputer" xml:space="preserve">
+    <value>Sprawdzanie: {0}…</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>Możesz dalej edytować na tym komputerze.</value>
+  </data>
+  <data name="Computer_Offline" xml:space="preserve">
+    <value>Komputer {0} jest offline.</value>
+  </data>
+  <data name="Computer_Offline_Detail" xml:space="preserve">
+    <value>Włącz go i uruchom na nim Beutl.</value>
+  </data>
+  <data name="Computer_Waiting" xml:space="preserve">
+    <value>Oczekiwanie na zgodę na komputerze {0}.</value>
+  </data>
+  <data name="Computer_Waiting_Detail" xml:space="preserve">
+    <value>Zezwól w powiadomieniu na komputerze {0}. Klucz: {1}</value>
+  </data>
+  <data name="Computer_Confirm" xml:space="preserve">
+    <value>Komputer {0} zezwala na połączenie.</value>
+  </data>
+  <data name="Computer_Confirm_Detail" xml:space="preserve">
+    <value>Połącz tylko wtedy, gdy komputer {0} pokazuje ten sam klucz. Klucz: {1}</value>
+  </data>
+  <data name="Computer_Allowed" xml:space="preserve">
+    <value>Oczekiwanie na potwierdzenie na komputerze {0}.</value>
+  </data>
+  <data name="Computer_Denied" xml:space="preserve">
+    <value>Na komputerze {0} odmówiono połączenia.</value>
+  </data>
+  <data name="Computer_NoAnswer" xml:space="preserve">
+    <value>Komputer {0} nie odpowiedział.</value>
+  </data>
+  <data name="Computer_TooOld" xml:space="preserve">
+    <value>Beutl na komputerze {0} jest zbyt stary, aby eksportować dla tego komputera.</value>
+  </data>
+  <data name="Computer_CannotOpen" xml:space="preserve">
+    <value>Beutl na komputerze {0} jest zbyt stary, aby otworzyć ten projekt.</value>
+  </data>
+  <data name="Computer_Update" xml:space="preserve">
+    <value>Zaktualizuj Beutl na komputerze {0} do wersji {1}.</value>
+  </data>
+  <data name="Computer_NoExtension" xml:space="preserve">
+    <value>Na komputerze {0} brakuje rozszerzenia „{1}”.</value>
+  </data>
+  <data name="Computer_NoExtension_Detail" xml:space="preserve">
+    <value>Zainstaluj tam wersję z tego komputera.</value>
+  </data>
+  <data name="Computer_Names" xml:space="preserve">
+    <value>”, „</value>
+  </data>
+  <data name="Computer_NoFFmpeg" xml:space="preserve">
+    <value>Na komputerze {0} brakuje FFmpeg.</value>
+  </data>
+  <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
+    <value>Zainstaluj go tam w ustawieniach Beutl.</value>
+  </data>
+  <data name="Computer_NoFormat" xml:space="preserve">
+    <value>Komputer {0} nie może eksportować w tym formacie.</value>
+  </data>
+  <data name="Computer_NoMedia" xml:space="preserve">
+    <value>Komputer {0} nie może otworzyć „{1}”.</value>
+  </data>
+  <data name="Computer_NoSpace" xml:space="preserve">
+    <value>Na komputerze {0} brakuje wolnego miejsca.</value>
+  </data>
+  <data name="Computer_NoSpace_Detail" xml:space="preserve">
+    <value>Potrzeba ok. {0}, wolne miejsce: {1}.</value>
+  </data>
+  <data name="Computer_NotReached" xml:space="preserve">
+    <value>Nie można połączyć się bezpośrednio z komputerem {0}.</value>
+  </data>
+  <data name="Computer_NotReached_Detail" xml:space="preserve">
+    <value>Połącz oba komputery z tą samą siecią. Beutl musi też być dozwolony w zaporze, a na Macu w ustawieniach systemowych w sekcji Sieć lokalna.</value>
+  </data>
+  <data name="Computer_Unlinked" xml:space="preserve">
+    <value>Ten komputer nie jest już połączony z komputerem {0}.</value>
+  </data>
+  <data name="Computer_Stopped" xml:space="preserve">
+    <value>Eksport zatrzymano na komputerze {0}.</value>
+  </data>
+  <data name="Computer_Gone" xml:space="preserve">
+    <value>Komputer {0} nie ma już tego eksportu. Wyeksportuj ponownie.</value>
+  </data>
+  <data name="Computer_FilesChanged" xml:space="preserve">
+    <value>Pliki projektu zmieniły się podczas wysyłania.</value>
+  </data>
+  <data name="Computer_Failed" xml:space="preserve">
+    <value>Komputer {0} nie mógł wyeksportować sceny.</value>
+  </data>
+  <data name="ExportOn_Tip" xml:space="preserve">
+    <value>Inny komputer otrzymuje projekt z multimediami i czcionkami, eksportuje go i wysyła plik do wybranego tutaj folderu.</value>
+  </data>
 </root>

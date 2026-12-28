@@ -15,6 +15,8 @@ internal sealed partial class ExportPanelViewModel
         Draft.Value.WriteToJson(json);
         json[nameof(OutputViewModel.Name)] = Path.GetFileName(Draft.Value.DestinationFile.Value);
         json[nameof(OutputViewModel.PanelState)] = SaveState();
+        // The entry gets one of its own.
+        (json[nameof(OutputViewModel.Computer)] as JsonObject)?.Remove(nameof(OutputViewModel.Id));
         return _service.Create(SceneOutputExtension.Instance, json);
     }
 
@@ -61,6 +63,8 @@ internal sealed partial class ExportPanelViewModel
             SetFolder(folder);
         }
 
+        // Another computer that has left the account cannot be chosen any more.
+        UseComputer(output.Computer is { } computer ? FindComputer(computer.Key) : null);
         _range = output.Range.Value;
         SelectPurpose(purpose);
         ShowRange();
@@ -72,6 +76,7 @@ internal sealed partial class ExportPanelViewModel
         var json = new JsonObject();
         output.WriteToJson(json);
         Quietly(() => Draft.Value.ReadFromJson(json));
+        Draft.Value.Computer = ExportsOn;
         ApplyChoices();
 
         T Read<T>(string key, T standard) => state?[key] is JsonValue value && value.TryGetValue(out T? found) ? found : standard;

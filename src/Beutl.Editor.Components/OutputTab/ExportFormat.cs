@@ -1,8 +1,7 @@
-﻿using Beutl.Editor.Components.OutputTab;
-using Beutl.Media;
+﻿using Beutl.Media;
 using Beutl.Media.Encoding;
 
-namespace Beutl.ViewModels.Export;
+namespace Beutl.Editor.Components.OutputTab;
 
 // How the export panel writes times, sizes and rates.
 internal static class ExportFormat
@@ -17,10 +16,36 @@ internal static class ExportFormat
 
     public static string Progress(OutputProgress progress) => progress switch
     {
+        { Elsewhere: { } step } => Step(step, progress.Remaining),
+        { Stage: OutputStage.Waiting } => ExportStrings.Waiting,
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
-        { Ratio: { } ratio, Remaining: { } remaining } => string.Format(ExportStrings.PercentAndRemaining, Percent(ratio), Time(remaining)),
-        { Ratio: { } ratio } => Percent(ratio),
-        _ => Percent(0),
+        _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),
+    };
+
+    private static string PercentAndRemaining(double ratio, TimeSpan? remaining)
+        => remaining is { } time ? string.Format(ExportStrings.PercentAndRemaining, Percent(ratio), Time(time)) : Percent(ratio);
+
+    // What another computer is at.
+    private static string Step(OutputStepProgress step, TimeSpan? remaining)
+    {
+        string text = step switch
+        {
+            { IsCutOff: true } => ExportStrings.Reconnecting,
+            { Step: OutputStep.Preparing } => ExportStrings.Preparing,
+            { Step: OutputStep.Sending } => string.Format(ExportStrings.Sending, Part(step.Done, step.Total)),
+            { Step: OutputStep.Waiting } => ExportStrings.Waiting,
+            { Step: OutputStep.Receiving } => string.Format(ExportStrings.Receiving, Percent(step.Ratio ?? 0)),
+            _ => PercentAndRemaining(step.Ratio ?? 0, remaining),
+        };
+        return step.WasMadeMeanwhile ? ExportStrings.Completed + Separator + text : text;
+    }
+
+    // Both in the unit of the whole.
+    private static string Part(double done, double total) => total switch
+    {
+        < 999_500 => $"{done / 1e3:0} / {total / 1e3:0} KB",
+        < 9.995e8 => $"{done / 1e6:0} / {total / 1e6:0} MB",
+        _ => $"{done / 1e9:0.0} / {total / 1e9:0.0} GB",
     };
 
     // A time that something takes.

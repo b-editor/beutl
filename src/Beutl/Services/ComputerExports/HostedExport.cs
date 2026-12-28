@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Beutl.AgentToolkit.Rendering;
+using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.FFmpegIpc;
@@ -14,6 +15,8 @@ using Beutl.RemoteControl;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
+using Dispatcher = Avalonia.Threading.Dispatcher;
+using IImage = Avalonia.Media.IImage;
 
 namespace Beutl.Services.ComputerExports;
 
@@ -44,6 +47,7 @@ internal sealed class HostedExport : IRunningOutput
     private readonly Func<RemotePublicKey, IReadOnlyList<RemoteContentFile>, IDisposable> _offer;
     private readonly string _folder;
     private readonly OutputProgressTracker _progress = new();
+    private readonly ReactivePropertySlim<IImage?> _picture = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _gate = new();
@@ -101,6 +105,8 @@ internal sealed class HostedExport : IRunningOutput
     public string Computer => string.Format(ExportStrings.FromComputer, _computerName);
 
     public bool IsOfApp => true;
+
+    public IReadOnlyReactiveProperty<IImage?> Picture => _picture;
 
     public IReadOnlyReactiveProperty<OutputProgress> Progress => _progress.Progress;
 
@@ -228,11 +234,13 @@ internal sealed class HostedExport : IRunningOutput
         fonts.LoadExportFonts(project, job.Fonts is { } known ? ReadFonts(known) : null);
         ChosenEncoder encoder = await _services.ChooseEncoderAsync(job.Format, job.VideoSettings, job.AudioSettings, cancellationToken).ConfigureAwait(false);
         CheckMedia(job, scene, cancellationToken);
-        if (job.Format.Video is not null)
+        FrameFitMode fit = Enum.TryParse(job.FrameFit, out FrameFitMode mode) ? mode : FrameFitMode.Letterbox;
+        if (job.Format.Video is { } video)
         {
             CheckSize(scene, job.Supersampling);
             // Without it, the export would succeed with the 3D objects missing.
             await StillRenderer.ThrowIfGpuContextUnavailableAsync(scene, null, cancellationToken).ConfigureAwait(false);
+            await DrawPictureAsync(scene, fonts, new PixelSize(video.Width, video.Height), fit).ConfigureAwait(false);
         }
 
         string folder = Path.Combine(_folder, ResultsFolder);
@@ -242,7 +250,7 @@ internal sealed class HostedExport : IRunningOutput
             FrameRate = Rational.TryParse(job.Format.Video?.FrameRate, CultureInfo.InvariantCulture, out Rational rate) ? rate : scene.GetFrameRate(),
             SampleRate = job.Format.Audio?.SampleRate ?? scene.GetSampleRate(),
             RenderScale = Math.Max(1, job.Supersampling),
-            FrameFit = Enum.TryParse(job.FrameFit, out FrameFitMode fit) ? fit : FrameFitMode.Letterbox,
+            FrameFit = fit,
             Video = encoder.Video,
             Audio = encoder.Audio,
             SizeLimit = job.SizeLimit,
@@ -325,6 +333,28 @@ internal sealed class HostedExport : IRunningOutput
         {
             throw new ComputerExportException(new RemoteComputerExportProblem(
                 RemoteComputerExportProblemKind.Media, [.. unreadable.Distinct().Take(MaxNames)]));
+        }
+    }
+
+    // For the lists of exports. Nothing else draws the scene yet.
+    private async Task DrawPictureAsync(Scene scene, FontManager fonts, PixelSize output, FrameFitMode fit)
+    {
+        try
+        {
+            Bitmap picture = await RenderThread.Dispatcher.InvokeAsync(() =>
+            {
+                using SceneRenderer renderer = ExportRendererFactory.Create(
+                    scene, fonts, _services.Decoders, ExportPicture.GetScale(scene.FrameSize.Value));
+                return ExportPicture.Draw(renderer, ExportPicture.GetTime(new TimeRange(scene.Start.Value, scene.Duration.Value), isPart: false), output, fit);
+            }).ConfigureAwait(false);
+            Dispatcher.UIThread.Post(() =>
+            {
+                using (picture) _picture.Value = picture.ToAvaWriteableBitmap();
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "A picture of an export for another computer could not be drawn.");
         }
     }
 

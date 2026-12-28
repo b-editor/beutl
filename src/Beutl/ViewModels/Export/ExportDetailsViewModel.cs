@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.ProjectSystem;

@@ -126,7 +126,8 @@ internal sealed class RemotePartialContent : IAsyncDisposable
     }
 
     // The hash in the name keeps what arrived earlier from going on with other contents.
-    internal static string GetPath(string path, RemoteContent content) => $"{path}.{content.Sha256[..16]}.part";
+    internal static string GetPath(string path, RemoteContent content)
+        => content.IsValid ? $"{path}.{content.Sha256[..16]}.part" : throw new ArgumentException("These are no contents.", nameof(content));
 
     // Whether a part of the contents was here before.
     internal bool WasStarted { get; private set; }

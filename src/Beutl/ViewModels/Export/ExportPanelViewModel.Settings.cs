@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -208,7 +209,7 @@ internal sealed partial class ExportPanelViewModel
     private void StartDraft()
     {
         OutputViewModel? before = Draft.Value;
-        var draft = new OutputViewModel(_editor);
+        var draft = new OutputViewModel(_editor) { Computer = ExportsOn };
         Draft.Value = draft;
         _given.Clear();
         _draftChanges.Disposable = new CompositeDisposable(

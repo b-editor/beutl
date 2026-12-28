@@ -27,6 +27,7 @@ internal sealed record PackedFile(string Path, string Source, MediaMode? Streams
 internal sealed class ComputerExportPackage
 {
     public const string ProjectPath = "project.bep";
+    public const string JobPath = "job.json";
     // A page can only reach what is in its folder. One this large holds other things too, such as a whole project.
     private const long LargePageFolder = 500_000_000;
     private const int ManyPageFiles = 2000;
@@ -105,7 +106,7 @@ internal sealed class ComputerExportPackage
     public async Task<(RemoteContent Job, IReadOnlyList<RemoteContentFile> Files)> PackAsync(
         string folder, ComputerExportSettings settings, DecoderRegistry decoders, ContentHashes hashes, CancellationToken cancellationToken)
     {
-        string projectFile = Path.Combine(folder, ProjectPath), jobFile = Path.Combine(folder, "job.json");
+        string projectFile = Path.Combine(folder, ProjectPath), jobFile = Path.Combine(folder, JobPath);
         await File.WriteAllBytesAsync(projectFile, Project, cancellationToken).ConfigureAwait(false);
         var packed = new RemoteComputerExportFile[_files.Count + 1];
         packed[^1] = new RemoteComputerExportFile(ProjectPath, await ContentHashes.ComputeAsync(projectFile, cancellationToken).ConfigureAwait(false));

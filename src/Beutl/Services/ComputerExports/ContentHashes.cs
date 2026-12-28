@@ -43,6 +43,9 @@ internal sealed class ContentHashes(string? path)
         return content;
     }
 
+    // For a file whose size and time tell nothing of its contents.
+    public void Forget(string file) => _entries.Value.TryRemove(Path.GetFullPath(file), out _);
+
     public void Save()
     {
         if (path is null || !_entries.IsValueCreated) return;

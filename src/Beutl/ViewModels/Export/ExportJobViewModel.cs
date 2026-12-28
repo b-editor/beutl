@@ -35,6 +35,9 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
 
     public ReactivePropertySlim<double> Ratio { get; } = new();
 
+    // Nothing is heard of the other computer that makes it.
+    public ReactivePropertySlim<bool> IsCutOff { get; } = new();
+
     // A frame of what it exports, or an icon where there is none.
     public ReactivePropertySlim<Avalonia.Media.IImage?> Image { get; } = new();
 
@@ -70,8 +73,12 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
         if (State != ExportJobState.Running) return;
 
         Ratio.Value = progress.Ratio ?? 0;
-        Status.Value = ExportFormat.Progress(progress);
+        Status.Value = Join(ComputerName, ExportFormat.Progress(progress));
+        IsCutOff.Value = progress.Elsewhere is { IsCutOff: true };
     }
+
+    // Of another computer that makes it.
+    private string? ComputerName => item.Elsewhere?.ComputerName;
 
     public void Update(ExportJobState state)
     {
@@ -99,21 +106,25 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
         if (goesOn) return;
 
         Ratio.Value = 0;
+        IsCutOff.Value = false;
         Status.Value = state switch
         {
-            ExportJobState.Running => ExportFormat.Percent(0),
+            ExportJobState.Running => Join(ComputerName, ComputerName is null ? ExportFormat.Percent(0) : ExportStrings.Preparing),
+            ExportJobState.Waiting or ExportJobState.Added when ComputerName is { } computer => Join(computer, ExportStrings.Waiting),
             ExportJobState.Waiting or ExportJobState.Added => output is not null && panel.Estimate(output) is { } time
                 ? string.Format(ExportStrings.WaitingAbout, ExportFormat.About(ExportFormat.Time(time)))
                 : ExportStrings.Waiting,
             _ when end == OutputEnd.Failed => result!.Error ?? ExportStrings.Failed,
-            _ when end == OutputEnd.Finished => Join(ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null),
+            _ when end == OutputEnd.Finished => Join(
+                ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null, result.Computer),
             _ => ExportStrings.Stopped,
         };
     }
 
     private static string DescribeFacts(OutputResult result) => Join(
         result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null,
-        ExportFormat.Time(result.Took),
+        // Not known of one that was made while Beutl was closed.
+        result.Took > TimeSpan.Zero ? ExportFormat.Time(result.Took) : null,
         result.File is { } path ? Path.GetFileName(Path.GetDirectoryName(path)) : null);
 
     private static string Join(params string?[] parts) => string.Join(ExportFormat.Separator, parts.Where(part => !string.IsNullOrEmpty(part)));

@@ -1,5 +1,7 @@
-﻿using System.Net;
+﻿using System.Collections.Concurrent;
+using System.Net;
 using System.Reactive.Disposables;
+using System.Text.Json;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
@@ -30,9 +32,11 @@ internal sealed class LinkedComputers : IAsyncDisposable
         return (all, laptop, studio);
     }
 
-    public async Task<LinkedComputer> StartAsync(string name, params ControllableEncodingExtension[] encoders)
+    public Task<LinkedComputer> StartAsync(string name, params ControllableEncodingExtension[] encoders) => StartAsync(name, null, encoders);
+
+    public async Task<LinkedComputer> StartAsync(string name, RemoteContentRoute? route, params ControllableEncodingExtension[] encoders)
     {
-        var computer = new LinkedComputer(this, name, encoders);
+        var computer = new LinkedComputer(this, name, encoders) { Route = route };
         _computers.Add(computer);
         await computer.StartAsync();
         return computer;
@@ -44,6 +48,15 @@ internal sealed class LinkedComputers : IAsyncDisposable
         second.Store.Link(new RemoteTrustedDevice(first.Key.Value, first.Name, "macOS 27.2.0", DateTimeOffset.UtcNow));
         Assert.That(await TestLimits.UntilAsync(() => first.Sees(second) && second.Sees(first)), Is.True, "The computers did not see each other.");
     }
+
+    // Nobody is asked by a firewall there.
+    public static RemoteContentRoute CreateRoute(Func<Stream, Stream>? wrap = null) => new()
+    {
+        OnlyAddress = IPAddress.Loopback,
+        DialTimeout = TestLimits.Hang,
+        ListenTimeout = TestLimits.Hang,
+        Wrap = wrap ?? (static stream => stream),
+    };
 
     public async ValueTask DisposeAsync()
     {
@@ -84,6 +97,15 @@ internal sealed class LinkedComputer
     // Takes effect when it is started again.
     public DecoderRegistry Decoders { get; set; } = TestShell.Decoders;
 
+    // How it reaches the others.
+    public RemoteContentRoute? Route { get; init; }
+
+    // What it says that it lacks for an export, in place of what it finds itself.
+    public RemoteComputerExportProblem[]? Problems { get; set; }
+
+    // The methods that others have called here.
+    public ConcurrentQueue<string> Answered { get; } = new();
+
     public RemoteDesktopHost Host { get; private set; } = null!;
 
     public ComputerExportHost Exports { get; private set; } = null!;
@@ -105,10 +127,21 @@ internal sealed class LinkedComputer
             Info = new RemotePeerInfo("Beutl", "test"),
             Capabilities = methods.Capabilities,
             ComputerCapabilities = methods.ComputerCapabilities,
-            SessionInitialized = methods.Attach,
+            SessionInitialized = session =>
+            {
+                methods.Attach(session);
+                RemoteRequestHandler handle = session.RequestHandler!;
+                session.RequestHandler = async (current, method, parameters, token) =>
+                {
+                    JsonElement? answer = method == RemoteComputerExportMethods.Check && Problems is { } problems
+                        ? RemoteJson.ToElement(new RemoteComputerExportProblems(problems))
+                        : await handle(current, method, parameters, token);
+                    Answered.Enqueue(method);
+                    return answer;
+                };
+            },
             Contents = Contents,
-            // Nobody is asked by a firewall there.
-            ContentRoute = new RemoteContentRoute { OnlyAddress = IPAddress.Loopback, DialTimeout = TestLimits.Hang, ListenTimeout = TestLimits.Hang },
+            ContentRoute = Route ?? LinkedComputers.CreateRoute(),
             MinRetryDelay = TimeSpan.FromMilliseconds(20),
             MaxRetryDelay = TimeSpan.FromMilliseconds(100),
             PeerTimeout = TestLimits.Hang,

@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Editor;
@@ -13,16 +14,20 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
+using Beutl.Serialization;
 using Beutl.Services;
+using Beutl.Services.ComputerExports;
 using Beutl.Services.PrimitiveImpls;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Tools;
 
-public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination, IOutputRunReport
+public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination, IOutputRunReport, IOutputElsewhere
 {
     /// <summary>
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
@@ -46,6 +51,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private readonly CompositeDisposable _disposable = [];
     private readonly OutputProgressTracker _progress = new();
     private (string File, long Bytes)? _written;
+    // Of the run on another computer.
+    private TaskCompletionSource _sent = new();
+    private TaskCompletionSource _left = new();
+    private bool _stopsQueue;
 
     public OutputViewModel(EditViewModel editViewModel)
     {
@@ -145,6 +154,28 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// <summary>How many bytes the file may have, or null for any number. One that has more is encoded again.</summary>
     internal long? SizeLimit { get; set; }
 
+    /// <summary>The computer that exports, or null for this one.</summary>
+    internal ExportComputer? Computer { get; set; }
+
+    string? IOutputElsewhere.ComputerKey => Computer?.Key.Value;
+
+    string? IOutputElsewhere.ComputerName => Computer?.Name;
+
+    private SentExports? SentExports => _editViewModel.GetService<RemoteControlService>()?.SentExports;
+
+    /// <summary>Tells the exports that another computer makes for this output from all others. It is saved with the output.</summary>
+    public Guid Id { get; private set; } = Guid.NewGuid();
+
+    bool IOutputElsewhere.WasSent => SentExports?.Find(Id)?.GoesOnElsewhere == true;
+
+    Task IOutputElsewhere.Sent => _sent.Task;
+
+    bool IOutputElsewhere.HasLeft => _left.Task.IsCompleted;
+
+    bool IOutputElsewhere.StopsQueue => _stopsQueue;
+
+    void IOutputElsewhere.Leave() => _left.TrySetResult();
+
     /// <summary>Export supersampling factor: Off (1) / 2x / 4x.</summary>
     public int[] SupersampleFactors { get; } = [1, 2, 4];
 
@@ -181,6 +212,11 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         _written = null;
         _progress.Start();
         cancellationToken.ThrowIfCancellationRequested();
+        if (Computer is { } computer)
+        {
+            await RunElsewhereAsync(computer, cancellationToken);
+            return;
+        }
 
         // Read once: the output can be set to something else during the export, and the export must use what it validated.
         int supersampleFactor = SupersampleFactor.Value;
@@ -191,13 +227,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         if (videoEnabled)
             EnsureSupersamplingFits();
 
-        // An output that an earlier version saved can lack either.
-        if (destinationFile == null)
-            throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
-        if (selectedEncoder == null)
-            throw ReportMissingSetting(Strings.Output_EncoderMissing, nameof(SelectedEncoder));
-        if (settingsController == null)
-            throw new InvalidOperationException(MessageStrings.UnexpectedError);
+        EnsureHasSettings(destinationFile, selectedEncoder, settingsController);
 
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
@@ -256,6 +286,87 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
+    // Has the other computer export, or goes on with what it is making already for this output, as after Beutl was started again.
+    private async Task RunElsewhereAsync(ExportComputer computer, CancellationToken cancellationToken)
+    {
+        (_sent, _left, _stopsQueue) = (new(TaskCreationOptions.RunContinuationsAsynchronously), new(TaskCreationOptions.RunContinuationsAsynchronously), false);
+        SentExport? export = null;
+        try
+        {
+            SentExports exports = SentExports!;
+            export = exports.Find(Id) ?? exports.Start(await CreateRequestAsync(computer, cancellationToken));
+            _ = FollowSentAsync(export.Sent, _sent);
+            using IDisposable progress = export.Progress.ObserveOnUIDispatcher().Subscribe(_progress.Follow);
+            // Its editor closes, and the export goes on without it.
+            if (await Task.WhenAny(export.Completion, _left.Task).WaitAsync(cancellationToken) == _left.Task) return;
+
+            try
+            {
+                _written = await export.Completion;
+            }
+            finally
+            {
+                exports.TakeResult(Id);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested) export?.Stop();
+            // Beutl closes, and the next start goes on with it.
+            else if (export is { WasStopped: false }) _left.TrySetResult();
+            _stopsQueue = export?.StopsQueue == true;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // The user hears of it from the export itself, as it can fail without its editor too.
+            if (export is not null) OutputFailureReporting.MarkFailureAsReported(ex);
+            throw;
+        }
+        finally
+        {
+            _sent.TrySetCanceled(CancellationToken.None);
+        }
+    }
+
+    private static async Task FollowSentAsync(Task sent, TaskCompletionSource completion)
+    {
+        await sent.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (sent.IsCompletedSuccessfully) completion.TrySetResult();
+    }
+
+    // The scene is copied here, on the UI thread, so edits made from now on do not reach the export.
+    private async Task<SentExportRequest> CreateRequestAsync(ExportComputer computer, CancellationToken cancellationToken)
+    {
+        string? file = DestinationFile.Value;
+        ControllableEncodingExtension? encoder = SelectedEncoder.Value;
+        EncodingController? controller = Controller.Value;
+        EnsureHasSettings(file, encoder, controller);
+        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
+            Model, Range.Value is { } range ? ExportRange.From(Model, range) : ExportRange.From(Model), controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
+        var request = new SentExportRequest(
+            Id, computer, file, SceneSnapshot.Capture(Model), Model.Id.Value, _editViewModel.GetRequiredService<Beutl.Media.FontManager>(), Range.Value,
+            new ComputerExportSettings(
+                Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
+                EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
+                FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit),
+            Model.FindHierarchicalParent<Project>()?.MinAppVersion ?? FileFormat.Floor);
+        EnsureNoSourceIsMissing(await Task.Run(() => ExportSourceValidator.GetMissingPaths(sources), cancellationToken));
+        return request;
+    }
+
+    // An output that an earlier version saved can lack some.
+    private void EnsureHasSettings(
+        [NotNull] string? destinationFile, [NotNull] ControllableEncodingExtension? encoder, [NotNull] EncodingController? controller)
+    {
+        if (destinationFile == null)
+            throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
+        if (encoder == null)
+            throw ReportMissingSetting(Strings.Output_EncoderMissing, nameof(SelectedEncoder));
+        if (controller == null)
+            throw new InvalidOperationException(MessageStrings.UnexpectedError);
+    }
+
     private void EnsureSupersamplingFits()
     {
         if (SupersampleWarning.Value is { } supersampleWarning)
@@ -312,6 +423,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     }
 
     string? IOutputRunReport.DescribeFailure(Exception failure) => ExportFailures.Describe(failure);
+
+    string? IOutputRunReport.DescribeDetail(Exception failure) => (failure as SentExportException)?.Detail;
 
     private static Exception CreateReportedFailure(string message)
     {
@@ -395,6 +508,15 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         if (PanelState is not null) json[nameof(PanelState)] = PanelState.DeepClone();
         if (SizeLimit is { } limit) json[nameof(SizeLimit)] = limit;
+        if (Computer is { } computer)
+        {
+            json[nameof(Computer)] = new JsonObject
+            {
+                [nameof(ExportComputer.Key)] = computer.Key.Value,
+                [nameof(ExportComputer.Name)] = computer.Name,
+                [nameof(Id)] = Id,
+            };
+        }
 
         _logger.LogInformation("State written to JSON.");
     }
@@ -466,6 +588,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 : null;
             PanelState = json[nameof(PanelState)]?.DeepClone() as JsonObject;
             SizeLimit = json.TryGetPropertyValueAsJsonValue(nameof(SizeLimit), out long limit) ? limit : null;
+            Computer = null;
+            if (json[nameof(Computer)] is JsonObject computer
+                && computer.TryGetPropertyValueAsJsonValue(nameof(ExportComputer.Key), out string? value) && RemotePublicKey.TryParse(value, out RemotePublicKey? key)
+                && computer.TryGetPropertyValueAsJsonValue(nameof(ExportComputer.Name), out string? computerName))
+            {
+                Computer = new ExportComputer(key, computerName);
+                if (computer.TryGetPropertyValueAsJsonValue(nameof(Id), out Guid id)) Id = id;
+            }
         }
 
         FrameFit.Value = json.TryGetPropertyValueAsJsonValue(nameof(FrameFit), out string? fit) && Enum.TryParse(fit, out FrameFitMode mode)

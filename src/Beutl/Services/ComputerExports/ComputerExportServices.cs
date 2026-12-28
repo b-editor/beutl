@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Runtime.Loader;
+using System.Text.Json;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
@@ -11,11 +12,11 @@ using Beutl.Serialization;
 
 namespace Beutl.Services.ComputerExports;
 
-// What an export for another computer is made with here. showOutput lists a running export in every window until the result is
-// disposed.
+// What the exports for other computers and those on them need of the app. showOutput lists a running export in every window until
+// the result is disposed.
 internal sealed class ComputerExportServices(
     ExtensionProvider extensions, FontManager fonts, DecoderRegistry decoders, RuntimeComponentManager? components,
-    Func<IRunningOutput, IDisposable> showOutput)
+    Func<IRunningOutput, IDisposable> showOutput, PackageManager? packages = null)
 {
     public const string FFmpegId = "ffmpeg";
 
@@ -24,6 +25,18 @@ internal sealed class ComputerExportServices(
     public DecoderRegistry Decoders => decoders;
 
     public IDisposable ShowOutput(IRunningOutput output) => showOutput(output);
+
+    // The name of the extension that brings a type, or null for a type of Beutl.
+    public Func<string, string?> FindPackage { get => field ?? (type => TypeFormat.ToType(type) is { } found ? FindPackageOf(found) : null); init; }
+
+    private string? FindPackageOf(Type type)
+    {
+        if (type.GetGenericArguments().Select(FindPackageOf).FirstOrDefault(name => name is not null) is { } inner) return inner;
+
+        AssemblyLoadContext? context = AssemblyLoadContext.GetLoadContext(type.Assembly);
+        LocalPackage? package = packages?.LoadedPackage.FirstOrDefault(package => packages.GetLoadContext(package) is { } own && own == context);
+        return package is null ? null : string.IsNullOrEmpty(package.DisplayName) ? package.Name : package.DisplayName;
+    }
 
     // Everything that can be told before the project and its files are here.
     public async Task<IReadOnlyList<RemoteComputerExportProblem>> FindProblemsAsync(RemoteComputerExportNeeds needs, CancellationToken cancellationToken)

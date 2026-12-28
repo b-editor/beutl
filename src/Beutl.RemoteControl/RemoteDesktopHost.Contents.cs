@@ -16,6 +16,13 @@ public sealed partial class RemoteDesktopHost
     private readonly List<Offer> _offers = [];
     private readonly Dictionary<RemoteSession, DirectConnection> _connections = [];
 
+    // Whether linked computers have a direct connection to this one, on which they send and get files. Theirs would break off if this
+    // computer went to sleep.
+    public bool HasDirectConnections { get { lock (_gate) return _connections.Count > 0; } }
+
+    // Raised on any thread.
+    public event EventHandler? DirectConnectionsChanged;
+
     // Lets a linked computer get these contents until the result is disposed.
     public IDisposable OfferContents(RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files)
     {
@@ -97,6 +104,7 @@ public sealed partial class RemoteDesktopHost
             _connections.Remove(session, out previous);
             _connections[session] = connection;
         }
+        DirectConnectionsChanged?.Invoke(this, EventArgs.Empty);
         if (previous is null) session.Closed += (_, _) => _ = DisconnectAsync(session);
         else await previous.DisposeAsync().ConfigureAwait(false);
         if (session.IsClosed) await DisconnectAsync(session).ConfigureAwait(false);
@@ -114,6 +122,8 @@ public sealed partial class RemoteDesktopHost
         {
             if (_connections.GetValueOrDefault(session) == connection) _connections.Remove(session);
         }
+
+        DirectConnectionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task ReceiveContentsAsync(RemoteContentStore store, RemoteSession session, string id, IReadOnlyList<RemoteContent> contents,

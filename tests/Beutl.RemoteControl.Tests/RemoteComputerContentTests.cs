@@ -248,6 +248,25 @@ public sealed class RemoteComputerContentTests
         Assert.That(laptop.Connections, Is.EqualTo(1));
     }
 
+    // It must not go to sleep then.
+    [Test]
+    public async Task AComputerKnowsWhileOthersAreConnectedToItDirectly()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        var told = new ConcurrentQueue<bool>();
+        studio.Host.DirectConnectionsChanged += (_, _) => told.Enqueue(studio.Host.HasDirectConnections);
+        Assert.That(studio.Host.HasDirectConnections, Is.False);
+
+        await using (RemoteComputerConnection connection = await ConnectAsync(laptop, studio))
+        {
+            await connection.SendAsync([CreateFile("video.mp4", 1000)]).WaitAsync(TestLimits.Hang);
+            Assert.That((studio.Host.HasDirectConnections, laptop.Host.HasDirectConnections), Is.EqualTo((true, false)));
+        }
+
+        Assert.That(await TestLimits.UntilAsync(() => !studio.Host.HasDirectConnections && told.Count == 2), Is.True);
+        Assert.That(told, Is.EqualTo(new[] { true, false }));
+    }
+
     // What had been sent and did not arrive is sent again, and does not count twice.
     [Test]
     public async Task ADroppedConnectionGoesOnByItself([Values] bool there)

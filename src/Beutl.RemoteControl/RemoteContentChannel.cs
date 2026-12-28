@@ -4,7 +4,11 @@ using System.Threading.Channels;
 namespace Beutl.RemoteControl;
 
 // Contents and the file on this computer that has them, or that is to get them.
-public sealed record RemoteContentFile(RemoteContent Content, string Path);
+public sealed record RemoteContentFile(RemoteContent Content, string Path)
+{
+    // Where the contents are while they arrive. What is there stays when the connection drops, for the next attempt.
+    public string PartPath => RemotePartialContent.GetPath(Path, Content);
+}
 
 // Is told about contents that are being got.
 internal interface IRemoteContentTarget

@@ -1,10 +1,12 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -12,6 +14,7 @@ using Beutl.Services.SleepPrevention;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views;
 
@@ -152,9 +155,18 @@ internal sealed class MainWindows : IDisposable
 
     private static IDisposable KeepAwakeWhileOutputsRun(EditorService editors)
         => new OutputSleepBlocker(
-            editors.RunningOutputs,
+            FindAtWork(editors.RunningOutputs),
             static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
             OutputSleepBlocker.DefaultReleaseDelay);
+
+    // Without those that wait for another computer to come back, which can take days.
+    internal static IObservable<ImmutableArray<IRunningOutput>> FindAtWork(IObservable<ImmutableArray<IRunningOutput>> outputs) => outputs
+        .ObserveOnUIDispatcher()
+        .Select(running => running.IsEmpty
+            ? Observable.Return(running)
+            : running.Select(output => output.Progress.Select(progress => progress.Elsewhere is { IsCutOff: true }).DistinctUntilChanged())
+                .CombineLatest(waits => running.Where((_, i) => !waits[i]).ToImmutableArray()))
+        .Switch();
 
     private void OnClosed(MainWindowEntry entry)
     {

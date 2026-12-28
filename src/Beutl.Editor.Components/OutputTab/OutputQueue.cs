@@ -6,21 +6,23 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.OutputTab;
 
-// Exports the outputs of a scene one after another, in the order they were asked for. More can be asked for while it runs.
-// Used on the UI thread only.
+// Exports the outputs of a scene one after another, in the order they were asked for. More can be asked for while it runs. Every
+// computer makes one at a time, so those of different computers run side by side. Used on the UI thread only.
 internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotificationService notifications)
 {
     private readonly ILogger _logger = Log.CreateLogger<OutputQueue>();
     private readonly CoreList<OutputProfileItem> _waiting = [];
-    private readonly ReactivePropertySlim<OutputProfileItem?> _current = new();
+    private readonly CoreList<OutputProfileItem> _running = [];
     private readonly Dictionary<OutputProfileItem, TaskCompletionSource> _awaited = [];
-    private bool _isRunning;
+    // The computers that are at work, where an empty key is this one.
+    private readonly HashSet<string> _computers = [];
     private bool _stopsAfterCurrent;
 
     // Those that wait for their turn, in order.
     internal ICoreList<OutputProfileItem> Waiting => _waiting;
 
-    internal IReadOnlyReactiveProperty<OutputProfileItem?> Current => _current;
+    // Those that are exported now, one of each computer at the most.
+    internal ICoreList<OutputProfileItem> Running => _running;
 
     // An output that ran to its end, failed or was stopped. Its Result says which.
     internal event Action<OutputProfileItem>? Ended;
@@ -30,11 +32,16 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
         _stopsAfterCurrent = false;
         foreach (OutputProfileItem item in items)
         {
-            if (item != _current.Value && !_waiting.Contains(item)) _waiting.Add(item);
+            if (!_running.Contains(item) && !_waiting.Contains(item)) _waiting.Add(item);
         }
 
-        if (!_isRunning) _ = RunAsync();
+        foreach (string computer in _waiting.Select(ComputerOf).Distinct().ToArray())
+        {
+            if (_computers.Add(computer)) _ = RunAsync(computer);
+        }
     }
+
+    private static string ComputerOf(OutputProfileItem item) => item.Elsewhere?.ComputerKey ?? "";
 
     // The same for one output, with a task that completes as the output does.
     internal Task AddAndWaitAsync(OutputProfileItem item)
@@ -53,7 +60,7 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
     internal void Remove(OutputProfileItem item)
     {
         if (_waiting.Remove(item)) Complete(item, null, stopped: true);
-        else if (item == _current.Value) item.Cancel();
+        else if (_running.Contains(item)) item.Cancel();
     }
 
     // Gives the turn of an output that waits to another one.
@@ -69,43 +76,62 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
     internal void StopAll()
     {
         StopWaiting();
-        _current.Value?.Cancel();
+        foreach (OutputProfileItem item in _running.ToArray()) item.Cancel();
     }
 
-    // Takes everything out that has not started. The running output goes on.
-    internal void StopWaiting()
+    // Takes everything out that has not started. The running outputs go on.
+    internal void StopWaiting() => StopWaiting(static _ => true);
+
+    private void StopWaiting(Func<OutputProfileItem, bool> which)
     {
-        OutputProfileItem[] waiting = [.. _waiting];
-        _waiting.Clear();
+        OutputProfileItem[] waiting = [.. _waiting.Where(which)];
+        foreach (OutputProfileItem item in waiting) _waiting.Remove(item);
         foreach (OutputProfileItem item in waiting) Complete(item, null, stopped: true);
     }
 
-    // Lets the running output finish. Those behind it stay where they are until more is asked for.
+    // Lets the running outputs finish. Those behind them stay where they are until more is asked for.
     internal void StopAfterCurrent() => _stopsAfterCurrent = true;
 
-    private async Task RunAsync()
+    // Lets go of the outputs that other computers make. They go on without the queue.
+    internal void Leave()
     {
-        _isRunning = true;
-        // Held between the exports too, so that nothing else takes the workspace from those that still wait.
+        foreach (OutputProfileItem item in _running.ToArray()) item.Elsewhere?.Leave();
+    }
+
+    private async Task RunAsync(string computer)
+    {
         IDisposable? lease = null;
         try
         {
-            lease = leases.TryBeginOutputOperation();
-            if (lease is null)
+            // Held between the exports too, so that nothing else takes the workspace from those that still wait. One that another
+            // computer makes needs it only until everything has been sent, and has its own for that.
+            if (computer.Length == 0)
             {
-                _logger.LogWarning("Could not reserve the workspace before exporting the outputs of the queue.");
-                notifications.ShowWarning(ExportStrings.Title, Strings.Output_WorkspaceBusy);
-                StopAll();
-                return;
+                lease = leases.TryBeginOutputOperation();
+                if (lease is null)
+                {
+                    _logger.LogWarning("Could not reserve the workspace before exporting the outputs of the queue.");
+                    notifications.ShowWarning(ExportStrings.Title, Strings.Output_WorkspaceBusy);
+                    StopWaiting(static item => ComputerOf(item).Length == 0);
+                    return;
+                }
             }
 
-            while (_waiting.Count > 0 && !_stopsAfterCurrent)
+            while (!_stopsAfterCurrent && _waiting.FirstOrDefault(item => ComputerOf(item) == computer) is { } item)
             {
-                OutputProfileItem item = _waiting[0];
-                _waiting.RemoveAt(0);
-                _current.Value = item;
-                bool ran = await RunAsync(item);
-                _current.Value = null;
+                _waiting.Remove(item);
+                _running.Add(item);
+                bool ran;
+                try
+                {
+                    ran = await RunAsync(item);
+                }
+                finally
+                {
+                    _running.Remove(item);
+                }
+
+                if (item.Elsewhere?.StopsQueue == true) _stopsAfterCurrent = true;
                 if (ran) TellEnded(item);
             }
         }
@@ -116,8 +142,7 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
         finally
         {
             lease?.Dispose();
-            _isRunning = false;
-            _current.Value = null;
+            _computers.Remove(computer);
         }
     }
 

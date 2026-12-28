@@ -76,6 +76,29 @@ public sealed class ComputerExportHostTests
             "where the files are on this computer is not told");
     }
 
+    // In the shape of the video, as in the queue of the other computer.
+    [AvaloniaTest]
+    public async Task The_list_of_exports_shows_a_picture_of_it()
+    {
+        TestGpu.RequireAnyDevice();
+        var release = new TaskCompletionSource();
+        var encoder = new FrameEncoder { Release = release.Task };
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("picture-elsewhere", 96, 54, duration: MediaTime.FromSeconds(0.2));
+        await AddAsync(editor, new SourceImage { Source = { Value = ImageSource.Open(WritePicture("lime.png", Colors.Lime)) } }, 0);
+        scene.Duration.Value = MediaTime.FromSeconds(0.2);
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        (_, RemoteComputerExportStartParams start) = await SendAsync(connection, scene, encoder, TestShell.FontManager);
+        await StartAsync(connection, start);
+
+        await UntilAsync(() => encoder.Started == 1 && studio.Outputs.Single().Picture?.Value is not null);
+
+        Assert.That(studio.Outputs.Single().Picture!.Value!.Size, Is.EqualTo(new Avalonia.Size(96, 54)));
+        release.SetResult();
+        Assert.That((await WaitUntilEndedAsync(connection, start.Id)).State, Is.EqualTo(RemoteComputerExportState.Completed));
+    }
+
     // As between two systems that read the families of a font in different ways.
     [AvaloniaTest]
     public async Task A_text_finds_its_font_under_the_name_that_the_asking_computer_has_for_it()
@@ -658,7 +681,7 @@ public sealed class ComputerExportHostTests
     private static RemoteComputerExportJob ReadJob(LinkedComputer computer, RemoteContent job)
         => JsonSerializer.Deserialize<RemoteComputerExportJob>(File.ReadAllBytes(computer.Contents.GetPath(job)), RemoteJson.Options)!;
 
-    private static SoundSource OpenSound(string file)
+    internal static SoundSource OpenSound(string file)
     {
         var source = new SoundSource();
         source.ReadFrom(new Uri(file));
@@ -678,13 +701,14 @@ public sealed class ComputerExportHostTests
         return file;
     }
 
-    // A second of a tone.
-    internal static string WriteSound(string file)
+    // A tone.
+    internal static string WriteSound(string file, int seconds = 1)
     {
         const int rate = 44100;
+        int length = rate * seconds;
         using var writer = new BinaryWriter(File.Create(file));
         writer.Write("RIFF"u8);
-        writer.Write(36 + rate * 2);
+        writer.Write(36 + length * 2);
         writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
@@ -694,8 +718,8 @@ public sealed class ComputerExportHostTests
         writer.Write((short)2);
         writer.Write((short)16);
         writer.Write("data"u8);
-        writer.Write(rate * 2);
-        for (int i = 0; i < rate; i++) writer.Write((short)(Math.Sin(i * 2 * Math.PI * 440 / rate) * 10000));
+        writer.Write(length * 2);
+        for (int i = 0; i < length; i++) writer.Write((short)(Math.Sin(i * 2 * Math.PI * 440 / rate) * 10000));
         return file;
     }
 

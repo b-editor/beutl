@@ -108,6 +108,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, _app.SessionId);
         _editorService.AgentHost = _agentHostEndpoint;
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
+        _editorService.CreateSettings = CreateSettingsDialog;
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(notifications, _beutlClients, CreateSettingsDialog));
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());

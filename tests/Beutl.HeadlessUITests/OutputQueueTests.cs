@@ -42,7 +42,7 @@ public sealed class OutputQueueTests
             queue.Add([items[2], items[0], items[1]]);
             Assert.Multiple(() =>
             {
-                Assert.That(queue.Current.Value, Is.SameAs(items[0]));
+                Assert.That(queue.Running, Is.EqualTo(new[] { items[0] }));
                 Assert.That(queue.Waiting, Is.EqualTo(new[] { items[1], items[2] }));
             });
 
@@ -171,7 +171,7 @@ public sealed class OutputQueueTests
             Assert.That(contexts[0].CancellationRequested, Is.False);
 
             contexts[0].Finish();
-            await WaitForAsync(() => queue.Current.Value is null);
+            await WaitForAsync(() => queue.Running.Count == 0);
 
             Assert.Multiple(() =>
             {
@@ -216,7 +216,7 @@ public sealed class OutputQueueTests
                 ((IRunningOutput)current).StopWithItsQueue();
             else
                 queue.StopAll();
-            await WaitForAsync(() => queue.Current.Value is null);
+            await WaitForAsync(() => queue.Running.Count == 0);
 
             Assert.Multiple(() =>
             {
@@ -284,7 +284,7 @@ public sealed class OutputQueueTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(queue.Current.Value, Is.Null);
+            Assert.That(queue.Running, Is.Empty);
             Assert.That(queue.Waiting, Is.Empty);
             Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 0, 0 }));
             Assert.That(notifications.All.Select(notification => (notification.Type, notification.Message)),
@@ -355,7 +355,7 @@ public sealed class OutputQueueTests
         Task waited = queue.AddAndWaitAsync(item);
         try
         {
-            Assert.That(queue.Current.Value, Is.SameAs(item));
+            Assert.That(queue.Running, Is.EqualTo(new[] { item }));
             context.Finish();
             await execution!.WaitAsync(s_timeout);
             await waited.WaitAsync(s_timeout);
@@ -380,11 +380,11 @@ public sealed class OutputQueueTests
         bool? mutationBlockedBetween = null;
         // The queue names the next output before starting it: the first has given back its own lease by then, and the
         // second has not taken one yet.
-        using IDisposable probe = queue.Current.Subscribe(item =>
+        queue.Running.CollectionChanged += (_, _) =>
         {
-            if (ReferenceEquals(item, second))
-                mutationBlockedBetween = !CanBeginWorkspaceMutation();
-        });
+            if (queue.Running.Contains(second))
+                mutationBlockedBetween ??= !CanBeginWorkspaceMutation();
+        };
 
         queue.Add([first, second]);
         try
@@ -398,6 +398,137 @@ public sealed class OutputQueueTests
             contexts[1].Finish();
             await WaitForIdleAsync(queue);
             AssertWorkspaceMutationAvailable();
+        }
+        finally
+        {
+            await EndAsync(queue, contexts);
+        }
+    }
+
+    // ---- outputs that other computers make
+
+    [AvaloniaTest]
+    public async Task Every_computer_makes_one_output_at_a_time()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-computers");
+        var started = new List<string>();
+        FakeOutputContext[] contexts =
+            [new("a", started) { Computer = "studio" }, new("b", started) { Computer = "studio" }, new("c", started), new("d", started), new("e", started) { Computer = "living" }];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+
+        queue.Add(items);
+        try
+        {
+            Assert.That(queue.Running, Is.EqualTo(new[] { items[0], items[2], items[4] }));
+            contexts[0].Finish();
+            await WaitForAsync(() => queue.Running.Contains(items[1]));
+            Assert.That(queue.Waiting, Is.EqualTo(new[] { items[3] }));
+
+            // One that is asked for later joins those of its computer.
+            queue.StopAfterCurrent();
+            contexts[2].Finish();
+            await WaitForAsync(() => !queue.Running.Contains(items[2]));
+            Assert.That(queue.Waiting, Is.EqualTo(new[] { items[3] }), "Nothing starts after the ones that run.");
+            queue.Add([items[3]]);
+            Assert.That(queue.Running, Is.EqualTo(new[] { items[4], items[1], items[3] }));
+        }
+        finally
+        {
+            await EndAsync(queue, contexts);
+        }
+
+        Assert.That(started, Is.EqualTo(new[] { "a", "c", "e", "b", "d" }));
+        Assert.That(items.Select(item => item.Result?.Computer), Is.EqualTo(new[] { "studio", "studio", null, null, "living" }));
+    }
+
+    [AvaloniaTest]
+    public async Task An_output_of_another_computer_holds_the_workspace_until_everything_was_sent()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-sent");
+        var context = new FakeOutputContext("a") { Computer = "studio" };
+        OutputQueue queue = CreateQueue();
+        queue.Add([CreateItem(editor, context)]);
+        try
+        {
+            AssertWorkspaceMutationBlocked();
+
+            context.Send();
+            await WaitForAsync(CanBeginWorkspaceMutation);
+            Assert.That(queue.Running, Has.Count.EqualTo(1));
+        }
+        finally
+        {
+            await EndAsync(queue, [context]);
+        }
+    }
+
+    // As when its project opens while the other computer makes it.
+    [AvaloniaTest]
+    public async Task An_output_that_was_sent_before_does_not_wait_for_the_workspace()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-resumed");
+        FakeOutputContext[] contexts = [new("a") { Computer = "studio", WasSent = true }, new("b") { Computer = "living" }];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+        using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())
+        {
+            Assert.That(mutation, Is.Not.Null);
+            queue.Add(items);
+            await WaitForAsync(() => queue.Waiting.Count == 0);
+            Assert.That((contexts[0].RunCount, contexts[1].RunCount), Is.EqualTo((1, 0)));
+        }
+
+        await EndAsync(queue, contexts);
+    }
+
+    [AvaloniaTest]
+    public async Task Leaving_the_queue_lets_the_other_computers_go_on()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-leave");
+        FakeOutputContext[] contexts = [new("a") { Computer = "studio" }, new("b")];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+        var ended = new List<OutputProfileItem>();
+        queue.Ended += ended.Add;
+        queue.Add(items);
+        try
+        {
+            queue.Leave();
+            await WaitForAsync(() => ended.Count == 1);
+
+            Assert.That(ended, Is.EqualTo(new[] { items[0] }));
+            Assert.That((contexts[0].CancellationRequested, items[0].Result), Is.EqualTo((false, (OutputResult?)null)), "Nothing has come of it yet.");
+            Assert.That(queue.Running, Is.EqualTo(new[] { items[1] }));
+        }
+        finally
+        {
+            await EndAsync(queue, contexts);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_output_that_is_stopped_with_its_queue_keeps_those_behind_it_from_starting()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("queue-stop-elsewhere");
+        FakeOutputContext[] contexts = [new("a") { Computer = "studio" }, new("b") { Computer = "studio" }];
+        OutputProfileItem[] items = [.. contexts.Select(context => CreateItem(editor, context))];
+        OutputQueue queue = CreateQueue();
+        queue.Add(items);
+        try
+        {
+            // The other computer's row stands for it in the lists, so the queue hears of it afterwards.
+            contexts[0].StopsQueue = true;
+            contexts[0].Fail(new OperationCanceledException());
+            await WaitForAsync(() => queue.Running.Count == 0);
+
+            Assert.That((items[0].Result?.End, contexts[1].RunCount), Is.EqualTo(((OutputEnd?)OutputEnd.Stopped, 0)));
+            Assert.That(queue.Waiting, Is.EqualTo(new[] { items[1] }));
         }
         finally
         {
@@ -436,7 +567,7 @@ public sealed class OutputQueueTests
             AssertWorkspaceMutationBlocked();
 
             contexts[0].Finish();
-            await WaitForAsync(() => queue.Current.Value is null);
+            await WaitForAsync(() => queue.Running.Count == 0);
 
             Assert.Multiple(() =>
             {
@@ -684,7 +815,7 @@ public sealed class OutputQueueTests
 
     // The queue gives back its lease as it goes idle, on the UI thread that looks here.
     private static Task WaitForIdleAsync(OutputQueue queue)
-        => WaitForAsync(() => queue.Current.Value is null && queue.Waiting.Count == 0);
+        => WaitForAsync(() => queue.Running.Count == 0 && queue.Waiting.Count == 0);
 
     private static Task WaitForAsync(Func<bool> condition)
         => HeadlessTestHelpers.WaitUntilAsync(condition, s_timeout);
@@ -769,8 +900,10 @@ public sealed class OutputQueueTests
         }
     }
 
-    private sealed class FakeOutputContext(string name, List<string>? started = null) : IOutputContext
+    // Computer is another one that makes the output, or null for this one.
+    private sealed class FakeOutputContext(string name, List<string>? started = null) : IOutputContext, IOutputElsewhere
     {
+        private readonly TaskCompletionSource _sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private CancellationToken _cancellationToken;
@@ -799,6 +932,30 @@ public sealed class OutputQueueTests
         public bool CompletesAtOnce { get; init; }
 
         public Exception? AsynchronousFailure { get; init; }
+
+        public string? Computer { get; init; }
+
+        public bool WasSent { get; init; }
+
+        public bool HasLeft { get; private set; }
+
+        public bool StopsQueue { get; set; }
+
+        string? IOutputElsewhere.ComputerKey => Computer;
+
+        string? IOutputElsewhere.ComputerName => Computer;
+
+        Guid IOutputElsewhere.Id { get; } = Guid.NewGuid();
+
+        Task IOutputElsewhere.Sent => _sent.Task;
+
+        public void Send() => _sent.TrySetResult();
+
+        void IOutputElsewhere.Leave()
+        {
+            HasLeft = true;
+            Finish();
+        }
 
         public void Finish() => _finish.TrySetResult();
 
