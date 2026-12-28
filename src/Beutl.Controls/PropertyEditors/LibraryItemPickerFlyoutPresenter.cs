@@ -391,6 +391,8 @@ public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPre
             PseudoClasses.Set(TilesPseudoClass, IsShowingTiles);
             _tabs?.SelectedIndex = ShowReferences ? 1 : 0;
             SelectedItem = null;
+            // The list of this tab can still have the item that was selected before the other tab was opened.
+            HighlightSelectedItem();
             UpdateNoResults();
         }
         else if (change.Property == CanShowTilesProperty || change.Property == ShowTilesProperty)

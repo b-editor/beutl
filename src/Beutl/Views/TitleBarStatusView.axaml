@@ -40,8 +40,15 @@
             <Flyout Closed="OnFlyoutClosed"
                     Opening="OnFlyoutOpening"
                     Placement="BottomEdgeAlignedRight">
+                <!--  The scroll bar has the room at the edge, so that it is not over the buttons that end the rows.  -->
+                <Flyout.FlyoutPresenterTheme>
+                    <ControlTheme BasedOn="{StaticResource {x:Type FlyoutPresenter}}" TargetType="FlyoutPresenter">
+                        <Setter Property="Padding" Value="0" />
+                    </ControlTheme>
+                </Flyout.FlyoutPresenterTheme>
                 <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Width="320"
+                                Margin="8"
                                 Grid.IsSharedSizeScope="True"
                                 Spacing="16">
                         <TextBlock Text="{x:Static lang:StatusStrings.Title}" Theme="{StaticResource PopupTitle}" />

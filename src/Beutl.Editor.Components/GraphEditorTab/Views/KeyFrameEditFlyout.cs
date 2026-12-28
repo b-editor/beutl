@@ -51,7 +51,7 @@ internal abstract class KeyFrameEditFlyout<TValues> : FAPickerFlyoutBase
 
     protected override void OnConfirmed()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || !PopupFields.CanConfirm(Popup.Child!)) return;
         IsConfirmed = true;
         Hide();
     }

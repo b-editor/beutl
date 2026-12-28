@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -184,11 +185,38 @@ public class LibraryItemPickerTileTests
             Assert.That(focused, Is.InstanceOf<TextBox>());
 
             Control control = presenter.GetVisualDescendants().OfType<Control>().Single(control => control.Name == part);
-            HeadlessTestHelpers.Click(control, part == "Tabs" ? new Point(50, 16) : null, move: true);
+            if (control is TabStrip tabs)
+                control = tabs.ContainerFromIndex(1)!;
+
+            HeadlessTestHelpers.Click(control, move: true);
 
             Assert.That(window.FocusManager!.GetFocusedElement(), Is.SameAs(focused));
             Assert.That((presenter.ShowTiles, presenter.ShowAll, presenter.ShowReferences),
                 Is.EqualTo((part == "ShowTilesButton", part == "ShowAllButton", part == "Tabs")));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Otherwise the item looks selected and Enter does not take it.
+    [AvaloniaTest]
+    public void Going_to_the_references_and_back_leaves_nothing_highlighted()
+    {
+        (Window window, LibraryItemPickerFlyoutPresenter presenter) = Show(canShowTiles: true, showTiles: true);
+        try
+        {
+            presenter.ShowReferencesTab = true;
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Assert.That(presenter.SelectedItem, Is.SameAs(presenter.Items![0]));
+
+            Press(window, Key.Tab, PhysicalKey.Tab);
+            Press(window, Key.Tab, PhysicalKey.Tab);
+            Assert.That((presenter.ShowReferences, presenter.SelectedItem, Shown(presenter).SelectedItem), Is.EqualTo((false, (object?)null, (object?)null)));
+
+            Press(window, Key.Down, PhysicalKey.ArrowDown);
+            Assert.That(presenter.SelectedItem, Is.SameAs(presenter.Items![0]));
         }
         finally
         {

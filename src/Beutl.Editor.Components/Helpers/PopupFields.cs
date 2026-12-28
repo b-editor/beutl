@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Extensibility;
 using Reactive.Bindings;
@@ -54,6 +55,15 @@ internal static class PopupFields
         field.SmallChange = step;
         field.LargeChange = step * T.CreateTruncating(10);
         field.ValueChanged += (_, _) => field.Value = T.Clamp(field.Value, min, max);
+    }
+
+    // Whether every number of a popup can be confirmed. A text that is no number stays in its box with the value from before
+    // it, so the first of those boxes gets the focus instead.
+    public static bool CanConfirm(Control popup)
+    {
+        TextBox? invalid = popup.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(DataValidationErrors.GetHasErrors);
+        invalid?.Focus();
+        return invalid is null;
     }
 
     // Shows a setting and applies each change to it at once.

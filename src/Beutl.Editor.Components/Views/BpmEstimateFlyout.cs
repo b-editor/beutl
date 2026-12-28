@@ -2,6 +2,7 @@
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -70,7 +71,7 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
 
     protected override void OnConfirmed()
     {
-        if (_view.TryCreateOptions(out BpmGridOptions options))
+        if (PopupFields.CanConfirm(_view) && _view.TryCreateOptions(out BpmGridOptions options))
         {
             _apply(options);
             Hide();

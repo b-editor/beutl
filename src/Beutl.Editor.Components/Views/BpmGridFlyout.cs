@@ -107,6 +107,8 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
 
     protected override void OnConfirmed()
     {
+        if (!PopupFields.CanConfirm(Popup.Child!)) return;
+
         SyncPropertiesFromControls();
         Hide();
     }

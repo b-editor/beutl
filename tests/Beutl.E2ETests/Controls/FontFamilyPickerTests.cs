@@ -556,11 +556,14 @@ public class FontFamilyPickerTests
     [AvaloniaTest]
     public void A_trimmed_name_ends_in_an_ellipsis_even_when_its_font_has_none()
     {
-        // The light test font has no ellipsis, and the row is too narrow for its name.
+        // The light test font has no ellipsis.
         using var fonts = ProjectFonts.Load("BeutlTestBlocks.ttf", "BeutlTestBlocksLight.ttf");
         var light = new FontFamily("Beutl Test Blocks Light");
         Assume.That(TestFonts.Manager.IsRegistered(light), Is.True, "Needs a font stack that gives the light font a family of its own.");
         using var picker = PickerHost.Open(new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [new FontFamily("Beutl Test Blocks"), light], TimeSpan.Zero));
+        // Too narrow for the name.
+        picker.Presenter.Width = 160;
+        HeadlessTestHelpers.Render(2);
 
         TextBlock name = NameText(picker.List.GetRealizedContainers().Single(row => FontOf(row) == light));
         ShapedTextRun ellipsis = name.TextLayout.TextLines.Single().TextRuns.OfType<ShapedTextRun>().Last();

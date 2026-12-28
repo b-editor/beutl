@@ -138,6 +138,30 @@ public sealed class PopupDesignTests
         Assert.That(cut, Is.Empty);
     }
 
+    // The box keeps the value from before the text, which nobody sees.
+    [AvaloniaTest]
+    [TestCase("bpm-grid")]
+    [TestCase("bpm-estimate")]
+    [TestCase("scale")]
+    [TestCase("velocity")]
+    [TestCase("spring")]
+    public void A_number_that_was_cleared_is_not_confirmed(string name)
+    {
+        using var scope = new PopupScope(name);
+        TextBox box = scope.Shown<TextBox>().First();
+        Button accept = scope.Part<Button>("AcceptButton")!;
+
+        box.Focus();
+        box.Text = "";
+        HeadlessTestHelpers.Click(accept, move: true);
+        Assert.That(scope.IsOpen, Is.True);
+        Assert.That(box.IsKeyboardFocusWithin, Is.True);
+
+        box.Text = "2";
+        HeadlessTestHelpers.Click(accept, move: true);
+        Assert.That(scope.IsOpen, Is.False);
+    }
+
     // Without a head of its own, a popup has the same room around its fields.
     [AvaloniaTest]
     public void A_plain_flyout_has_the_room_of_a_panel_around_it()
@@ -197,6 +221,8 @@ public sealed class PopupDesignTests
         }
 
         public DraggablePickerFlyoutPresenter Presenter { get; }
+
+        public bool IsOpen => _flyout.IsOpen;
 
         public IEnumerable<T> Shown<T>() where T : Control
             => Presenter.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
