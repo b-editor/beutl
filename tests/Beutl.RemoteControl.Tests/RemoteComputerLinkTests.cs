@@ -447,51 +447,111 @@ public sealed class RemoteComputerLinkTests
     public async Task ARefusalDoesNotCountAsTold(RemoteTrust refusal, bool isAskedOnce)
     {
         Computer laptop = await StartAsync("MacBook Air");
-        using var identity = RemoteIdentity.Create();
-        RemoteTrust trust = refusal;
-        int refused = 0;
-        var told = RemotePair.NewSource<string>();
-        await using var host = new RemoteHost(identity, new RemoteHostOptions
-        {
-            Trust = _ =>
-            {
-                if (trust == refusal) Interlocked.Increment(ref refused);
-                return trust;
-            },
-            Info = new RemotePeerInfo("Beutl", "test"),
-            Capabilities = [RemoteComputerMethods.Capability],
-            SessionInitialized = session => session.RequestHandler = (_, method, _, _) =>
-            {
-                told.TrySetResult(method);
-                return Task.FromResult<JsonElement?>(null);
-            },
-        });
-        laptop.Store.Link(new RemoteTrustedDevice(identity.PublicKey.Value, "Studio PC", "Test OS", DateTimeOffset.UtcNow));
-        await using var relay = new RemoteRelayClient(
-            await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Studio PC", "Test OS"));
-        relay.TransportOpened += transport => _ = host.AcceptAsync(transport);
-        _ = relay.Start();
+        await using var studio = new StandIn(_relay, refusal);
+        await studio.ConnectAsync();
         await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+        laptop.Store.Link(studio.Device);
 
-        await laptop.Host.UnlinkAsync(identity.PublicKey);
-        await WaitUntilAsync(() => Volatile.Read(ref refused) == 1 && !laptop.Host.IsTelling);
-        Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { identity.PublicKey.Value }),
+        await laptop.Host.UnlinkAsync(studio.Key);
+        await WaitUntilAsync(() => studio.Refused == 1 && !laptop.Host.IsTelling);
+        Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { studio.Key.Value }),
             "anyone on the way could have refused, so the other computer may still count on the link");
 
         // The devices on the relay change, which is when the computers are told again.
-        trust = RemoteTrust.Trusted;
+        studio.Trust = RemoteTrust.Trusted;
         await StartAsync("Another PC");
         if (isAskedOnce)
         {
             // The list with the third computer is only read once the one with the second has been dealt with.
             await StartAsync("A third PC");
             await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 3);
-            Assert.That(laptop.Host.IsTelling || told.Task.IsCompleted, Is.False, "its user is not asked again and again");
+            Assert.That(laptop.Host.IsTelling || studio.Called.Task.IsCompleted, Is.False, "its user is not asked again and again");
             Assert.That(laptop.Store.UnlinkedComputers, Has.Count.EqualTo(1));
-            return;
+
+            // Back on the relay, as after an update.
+            await studio.DisconnectAsync();
+            await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 2);
+            await studio.ConnectAsync();
         }
-        Assert.That(await told.Task.WaitAsync(s_timeout), Is.EqualTo(RemoteComputerMethods.Unlink));
+        Assert.That(await studio.Called.Task.WaitAsync(s_timeout), Is.EqualTo(RemoteComputerMethods.Unlink));
         await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
+    }
+
+    [Test]
+    public async Task ALinkThatIsEndedAgainIsToldAgain()
+    {
+        Computer laptop = await StartAsync("MacBook Air");
+        await using var studio = new StandIn(_relay, RemoteTrust.ApprovalRequired);
+        await studio.ConnectAsync();
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+        laptop.Store.Link(studio.Device);
+        await laptop.Host.UnlinkAsync(studio.Key);
+        await WaitUntilAsync(() => studio.Refused == 1 && !laptop.Host.IsTelling);
+
+        studio.Trust = RemoteTrust.Trusted;
+        laptop.Store.Link(studio.Device);
+        await laptop.Host.UnlinkAsync(studio.Key);
+
+        Assert.That(await studio.Called.Task.WaitAsync(s_timeout), Is.EqualTo(RemoteComputerMethods.Unlink));
+        await WaitUntilAsync(() => laptop.Store.UnlinkedComputers.Count == 0);
+    }
+
+    // Another computer whose answers are in the test's hands, such as one that refuses.
+    private sealed class StandIn : IAsyncDisposable
+    {
+        private readonly RemoteIdentity _identity = RemoteIdentity.Create();
+        private readonly FakeRelay _relay;
+        private readonly RemoteHost _host;
+        private RemoteRelayClient? _client;
+        private int _refused;
+
+        public StandIn(FakeRelay relay, RemoteTrust trust)
+        {
+            _relay = relay;
+            Trust = trust;
+            _host = new RemoteHost(_identity, new RemoteHostOptions
+            {
+                Trust = _ =>
+                {
+                    if (Trust != RemoteTrust.Trusted) Interlocked.Increment(ref _refused);
+                    return Trust;
+                },
+                Info = new RemotePeerInfo("Beutl", "test"),
+                Capabilities = [RemoteComputerMethods.Capability],
+                SessionInitialized = session => session.RequestHandler = (_, method, _, _) =>
+                {
+                    Called.TrySetResult(method);
+                    return Task.FromResult<JsonElement?>(null);
+                },
+            });
+        }
+
+        public RemotePublicKey Key => _identity.PublicKey;
+
+        public RemoteTrustedDevice Device => new(Key.Value, "Studio PC", "Test OS", DateTimeOffset.UnixEpoch);
+
+        public RemoteTrust Trust { get; set; }
+
+        public int Refused => Volatile.Read(ref _refused);
+
+        // The first method that was called.
+        public TaskCompletionSource<string> Called { get; } = RemotePair.NewSource<string>();
+
+        public async Task ConnectAsync()
+        {
+            _client = new RemoteRelayClient(await _relay.ConnectAsync(RemoteRelayPeer.HostRole, Key, "Studio PC", "Test OS"));
+            _client.TransportOpened += transport => _ = _host.AcceptAsync(transport);
+            _ = _client.Start();
+        }
+
+        public async Task DisconnectAsync() => await _client!.DisposeAsync();
+
+        public async ValueTask DisposeAsync()
+        {
+            await _host.DisposeAsync();
+            if (_client is not null) await _client.DisposeAsync();
+            _identity.Dispose();
+        }
     }
 
     [Test]

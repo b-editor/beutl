@@ -27,7 +27,8 @@ public sealed partial class RemoteDesktopHost
     private readonly Dictionary<RemotePublicKey, PendingLink> _linkRequests = [];
     // Computers that are being told right now that the link has ended.
     private readonly HashSet<RemotePublicKey> _telling = [];
-    // Computers that took this one for a phone when they were told, and asked their user about it.
+    // Computers that took this one for a phone when they were told, and asked their user about it. They are left alone
+    // until they come back to the relay, as after an update, or the user ends a link with them again.
     private readonly HashSet<RemotePublicKey> _tookForPhone = [];
 
     // The computers that wait for this one's user.
@@ -132,6 +133,7 @@ public sealed partial class RemoteDesktopHost
     public async Task UnlinkAsync(RemotePublicKey computer)
     {
         await EndLinkAsync(computer, tell: true).ConfigureAwait(false);
+        lock (_gate) _tookForPhone.Remove(computer);
         TellUnlinkedComputers();
     }
 
@@ -252,6 +254,7 @@ public sealed partial class RemoteDesktopHost
     // Tells the computers whose link was ended here while they could not be told, as soon as each is online.
     private void TellUnlinkedComputers()
     {
+        lock (_gate) _tookForPhone.RemoveWhere(computer => !IsOnline(computer));
         foreach (string value in _store.UnlinkedComputers)
         {
             if (!RemotePublicKey.TryParse(value, out RemotePublicKey? computer) || !IsOnline(computer)) continue;
@@ -284,7 +287,7 @@ public sealed partial class RemoteDesktopHost
         }
         catch (RemoteRejectedException ex) when (ex.Reason == RemoteRejectReason.ApprovalRequired)
         {
-            // It runs a Beutl from before there were links. It is told again after this one has restarted.
+            // It runs a Beutl from before there were links, and would ask its user each time.
             lock (_gate) _tookForPhone.Add(computer);
         }
         catch (Exception ex)
