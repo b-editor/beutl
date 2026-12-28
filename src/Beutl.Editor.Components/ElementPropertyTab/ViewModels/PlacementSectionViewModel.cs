@@ -75,9 +75,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
     {
-        // The transform as a whole, as after an agent has replaced it.
+        // The transform as a whole, as after an agent has replaced it. The fit before it is a property of its own.
         if (propertyName == _property.Name && ReferenceEquals(target, _property.GetOwnerObject()))
-            return Fields.FirstOrDefault();
+            return Fields.FirstOrDefault(field => !ReferenceEquals(field, _fit));
 
         // A side of the scale that is set apart, as by whoever asks for it, shows its field from now on.
         if (ReferenceEquals(target, _scale.Target) && propertyName is nameof(ScaleTransform.ScaleX) or nameof(ScaleTransform.ScaleY))

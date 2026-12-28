@@ -32,6 +32,11 @@ public sealed partial class ElementPanelTests
             Assert.That(panel.Placement.Fields, Has.Count.EqualTo(5));
             Assert.That(panel.Placement.Fields[0], Is.InstanceOf<FrameFitEditorViewModel>());
 
+            IPropertyEditorContext? revealed = null;
+            using IDisposable subscription = panel.Tab.RevealRequested.Subscribe(request => revealed = request.Property);
+            Assert.That(panel.Tab.Reveal(panel.Object, nameof(Drawable.Transform)), Is.True);
+            Assert.That(revealed, Is.SameAs(panel.Placement.Fields[1]), "The fit is no part of the transform.");
+
             panel.Tab.ShowsAllProperties.Value = true;
             HeadlessTestHelpers.Render(4);
             FrameFitEditor inList = panel.View.GetVisualDescendants().OfType<FrameFitEditor>()
