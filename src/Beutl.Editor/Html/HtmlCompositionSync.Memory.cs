@@ -88,11 +88,6 @@ internal sealed partial class HtmlCompositionSync
     // Puts the layer that the lanes are counted from back or forward with undo and redo, leaving the rest of the reading as it is.
     private void SetPageLayer(Placement placement, int pageLayer)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         lock (_gate)
         {
             if (!_placements.TryGetValue(placement.Path, out Placement? current) || !ReferenceEquals(current, placement))
