@@ -443,9 +443,15 @@ public sealed partial class RemoteDesktopHost
             RemoteConnection opened = await client.ConnectAsync(OpenTransport(computer), cancellationToken).ConfigureAwait(false);
             if (!opened.Session.Supports(RemoteComputerMethods.Capability)) throw new RemoteComputerException(RemoteComputerError.NotLinked);
             var connection = new RemoteComputerConnection(this, computer, client, _options);
-            lock (_gate) _used.Add(connection);
-            // The link can have ended meanwhile, and nobody knew of the connection.
+            bool isRunning;
+            lock (_gate)
+            {
+                _used.Add(connection);
+                isRunning = _run is not null;
+            }
+            // The link can have ended meanwhile, or this computer left the relay, and nobody knew of the connection.
             if (!_store.IsLinked(computer)) await connection.LoseAsync(RemoteComputerError.NotLinked).ConfigureAwait(false);
+            else if (!isRunning) await connection.LoseAsync(RemoteComputerError.Offline).ConfigureAwait(false);
             return connection;
         }
         catch (Exception ex)

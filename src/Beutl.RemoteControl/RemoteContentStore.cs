@@ -89,7 +89,7 @@ public sealed class RemoteContentStore : IRemoteContentTarget
         }
     }
 
-    void IRemoteContentTarget.Arrive(long bytes) { }
+    void IRemoteContentTarget.Arrive(RemoteContentFile file, long there) { }
 
     void IRemoteContentTarget.End(RemoteContentFile file, bool isHere)
     {
@@ -119,6 +119,9 @@ internal sealed class RemotePartialContent : IAsyncDisposable
 
     // The hash in the name keeps what arrived earlier from going on with other contents.
     internal static string GetPath(string path, RemoteContent content) => $"{path}.{content.Sha256[..16]}.part";
+
+    // Whether a part of the contents was here before.
+    internal bool WasStarted { get; private set; }
 
     // How many bytes are here.
     internal long Received { get; private set; }
@@ -160,6 +163,7 @@ internal sealed class RemotePartialContent : IAsyncDisposable
         {
             _hash.AppendData(buffer, 0, read);
             Received += read;
+            WasStarted = true;
         }
     }
 

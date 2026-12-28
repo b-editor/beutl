@@ -49,6 +49,7 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _directGate = new(1);
     private readonly List<Sending> _sendings = [];
+    private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _keeping;
     // Completes when another session has taken the place of one that has closed.
     private TaskCompletionSource _renewed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -154,18 +155,32 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         _ => null
     };
 
-    // Ends it for good, and what is being sent over it with that.
+    // Ends it for good, and what is being sent over it with that. No file is written any more afterwards.
     internal async Task LoseAsync(RemoteComputerError reason)
     {
+        bool isEnding;
         lock (_sendings)
         {
-            if (LostReason is not null) return;
-            LostReason = reason;
+            isEnding = LostReason is not null;
+            LostReason ??= reason;
         }
-        _owner.Forget(this);
-        await _stop.CancelAsync().ConfigureAwait(false);
-        await _client.DisposeAsync().ConfigureAwait(false);
-        await DisconnectDirectlyAsync().ConfigureAwait(false);
+        if (isEnding)
+        {
+            await _ended.Task.ConfigureAwait(false);
+            return;
+        }
+        try
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+            await _client.DisposeAsync().ConfigureAwait(false);
+            await DisconnectDirectlyAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            // Listed until then, so that a host that stops waits for it.
+            _owner.Forget(this);
+            _ended.SetResult();
+        }
         Lost?.Invoke(this, EventArgs.Empty);
     }
 
@@ -208,15 +223,25 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         try
         {
             var left = new Queue<RemoteContent[]>(missing.Select(pair => pair.File.Content).Chunk(RemoteContentList.MaxCount));
+            var changed = new List<string>();
             await TransferAsync(async (session, id, _) =>
             {
                 while (left.TryPeek(out RemoteContent[]? some))
                 {
-                    await session.RequestAsync(RemoteContentMethods.Receive, RemoteJson.ToElement(new RemoteContentReceiveParams(id, some)), cancellationToken)
-                        .ConfigureAwait(false);
+                    try
+                    {
+                        await session.RequestAsync(RemoteContentMethods.Receive, RemoteJson.ToElement(new RemoteContentReceiveParams(id, some)), cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (RemoteRpcException ex) when (ex.Code == RemoteErrorCodes.ContentsChanged)
+                    {
+                        // The others have arrived, and the rest is still to come.
+                        changed.AddRange(RemoteJson.FromElement<RemoteContentsChanged>(ex.ErrorData)?.Contents ?? []);
+                    }
                     left.Dequeue();
                 }
             }, () => sending.Done, cancellationToken).ConfigureAwait(false);
+            if (changed.Count > 0) throw new RemoteComputerException(RemoteComputerError.ContentsChanged) { Contents = changed };
             sending.Finish();
             return true;
         }
@@ -234,7 +259,6 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
             var receiving = new Receiving(files, progress);
             await TransferAsync(async (_, _, channel) =>
             {
-                receiving.Restart();
                 IReadOnlyList<RemoteContent> changed = await channel.GetAsync(files, receiving, ending).ConfigureAwait(false);
                 if (changed.Count > 0)
                     throw new RemoteComputerException(RemoteComputerError.ContentsChanged) { Contents = [.. changed.Select(content => content.Sha256)] };
@@ -290,10 +314,6 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         RemoteErrorCodes.StorageFull => new RemoteComputerException(RemoteComputerError.StorageFull, error)
         {
             Shortage = RemoteJson.FromElement<RemoteStorageShortage>(error.ErrorData)
-        },
-        RemoteErrorCodes.ContentsChanged => new RemoteComputerException(RemoteComputerError.ContentsChanged, error)
-        {
-            Contents = RemoteJson.FromElement<RemoteContentsChanged>(error.ErrorData)?.Contents ?? []
         },
         _ => error
     };
@@ -471,28 +491,24 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
     {
         private readonly long _total = files.Sum(file => file.Content.Size);
         private readonly HashSet<string> _here = [];
-        private long _arrived;
+        private readonly Dictionary<string, long> _there = [];
+        private long _sum;
 
         internal long Done { get; private set; }
-
-        // Every file counts from the start again, with what is there of it.
-        internal void Restart()
-        {
-            lock (_here) _arrived = 0;
-        }
 
         Task<bool> IRemoteContentTarget.BeginAsync(RemoteContentFile file, CancellationToken cancellationToken)
         {
             lock (_here) return Task.FromResult(!_here.Contains(file.Path));
         }
 
-        void IRemoteContentTarget.Arrive(long bytes)
+        void IRemoteContentTarget.Arrive(RemoteContentFile file, long there)
         {
             lock (_here)
             {
-                _arrived += bytes;
-                if (_arrived <= Done) return;
-                Done = _arrived;
+                _sum += there - _there.GetValueOrDefault(file.Path);
+                _there[file.Path] = there;
+                if (_sum <= Done) return;
+                Done = _sum;
                 progress?.Report(new RemoteContentProgress(Done, _total));
             }
         }

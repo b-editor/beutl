@@ -184,6 +184,22 @@ public sealed class RemoteComputerContentTests
         Assert.That((await connection.CheckAsync([.. files.Select(file => file.Content)]).WaitAsync(TestLimits.Hang)).Missing, Is.All.Null);
     }
 
+    [Test]
+    public async Task AFileThatWasChangedDoesNotKeepTheNextMessageBack()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        RemoteContentFile[] files = [.. Enumerable.Range(0, RemoteContentList.MaxCount + 50).Select(i => CreateFile($"{i}", 40, i))];
+        RemoteContentFile[] changed = [files[3], files[^2]];
+        foreach (RemoteContentFile file in changed) File.Delete(file.Path);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+
+        RemoteComputerException failure = await FailAsync(() => connection.SendAsync(files));
+
+        Assert.That(failure.Error, Is.EqualTo(RemoteComputerError.ContentsChanged));
+        Assert.That(failure.Contents, Is.EqualTo(changed.Select(file => file.Content.Sha256)));
+        AssertHas(studio, [.. files.Except(changed)]);
+    }
+
     // As when a firewall lets nobody connect to one of them.
     [TestCase(false, true)]
     [TestCase(true, false)]
@@ -575,6 +591,8 @@ public sealed class RemoteComputerContentTests
         var progress = new Progress();
         studio.Next = stream => new MeddlingStream(stream) { CutAfter = 3_000_000 };
         await using RemoteComputerConnection another = await ConnectAsync(laptop, studio);
+        // A part of it is there from before, and damaged.
+        File.WriteAllBytes(RemotePartialContent.GetPath(target.Path, target.Content), new byte[1_000_000]);
         using (studio.Host.OfferContents([result]))
             await another.ReceiveAsync([target], progress).WaitAsync(TestLimits.Hang);
 
@@ -584,6 +602,31 @@ public sealed class RemoteComputerContentTests
         Assert.That(progress.Reports.Last(), Is.EqualTo(new RemoteContentProgress(5_000_000, 5_000_000)));
         File.Delete(target.Path);
         Assert.That((await FailAsync(() => another.ReceiveAsync([target]))).Error, Is.EqualTo(RemoteComputerError.ContentsChanged), "it is not offered any more");
+    }
+
+    // As when Beutl closes, or its user signs out.
+    [Test]
+    public async Task NothingIsWrittenAnyMoreOnceTheHostHasStopped()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        RemoteContentFile result = CreateFile("result.mp4", 5_000_000);
+        RemoteContentFile target = result with { Path = Path.Combine(_directory, "Movies", "trip.mp4") };
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+        laptop.Next = stream => new MeddlingStream(stream) { StallAfter = 2_000_000 };
+        var isArriving = RemotePair.NewSource<bool>();
+        var progress = new Progress { Reported = _ => isArriving.TrySetResult(true) };
+        using IDisposable offer = studio.Host.OfferContents([result]);
+        Task receiving = connection.ReceiveAsync([target], progress);
+        await isArriving.Task.WaitAsync(TestLimits.Hang);
+
+        await laptop.Host.StopAsync().WaitAsync(TestLimits.Hang);
+
+        using (File.Open(RemotePartialContent.GetPath(target.Path, target.Content), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            // Nobody else has it open.
+        }
+        Assert.That((await FailAsync(() => receiving)).Error, Is.EqualTo(RemoteComputerError.Offline));
+        Assert.That(connection.LostReason, Is.EqualTo(RemoteComputerError.Offline));
     }
 
     [Test]

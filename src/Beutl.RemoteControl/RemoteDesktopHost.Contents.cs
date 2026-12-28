@@ -129,11 +129,6 @@ public sealed partial class RemoteDesktopHost
             IReadOnlyList<RemoteContent> changed = await channel.GetAsync(files, store, cancellationToken).ConfigureAwait(false);
             if (changed.Count > 0)
             {
-                // What arrived earlier can have been damaged, as by a power cut. It is gone now, and all of it comes again.
-                changed = await channel.GetAsync([.. files.Where(file => changed.Contains(file.Content))], store, cancellationToken).ConfigureAwait(false);
-            }
-            if (changed.Count > 0)
-            {
                 throw new RemoteRpcException(RemoteErrorCodes.ContentsChanged, "The contents are not what they were said to be.",
                     RemoteJson.ToElement(new RemoteContentsChanged([.. changed.Select(content => content.Sha256)])));
             }

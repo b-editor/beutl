@@ -159,11 +159,17 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         }
         if (run is null) return;
         RemoteHost? host;
-        lock (_gate) host = _host;
-        // Tell the phones first, while the relay socket can still carry the close.
+        RemoteComputerConnection[] used;
+        lock (_gate)
+        {
+            host = _host;
+            used = [.. _used];
+        }
+        // Tell the phones and the computers first, while the relay socket can still carry the close.
         if (host is not null)
             await Task.WhenAll(host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
             .ConfigureAwait(false);
+        await Task.WhenAll(used.Select(connection => connection.LoseAsync(RemoteComputerError.Offline))).ConfigureAwait(false);
         RemoteRelayClient? relay;
         lock (_gate) relay = _relay;
         // The closes are queued on the relay socket; let them leave before it closes.

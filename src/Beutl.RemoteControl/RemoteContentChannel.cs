@@ -12,8 +12,8 @@ internal interface IRemoteContentTarget
     // False when the contents are here already. End follows for each one that begins, whatever becomes of it.
     Task<bool> BeginAsync(RemoteContentFile file, CancellationToken cancellationToken);
 
-    // Bytes that are here now, first of all those from an earlier attempt.
-    void Arrive(long bytes);
+    // How many bytes of the contents are here now. That can become less, when what arrived earlier turns out to be damaged.
+    void Arrive(RemoteContentFile file, long there);
 
     void End(RemoteContentFile file, bool isHere);
 }
@@ -64,18 +64,18 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
             _getGate.Release();
             throw new RemoteContentConnectionException(_failure);
         }
-        var gets = new List<Task<bool>>();
+        var gets = new List<Task<Arrival>>();
         CancellationTokenRegistration cancelling = cancellationToken.UnsafeRegister(static channel => ((RemoteContentChannel)channel!).Stop(), this);
         try
         {
-            foreach (RemoteContentFile file in files)
+            Arrival[] arrivals = await GetAllAsync(files).ConfigureAwait(false);
+            int[] damaged = [.. Enumerable.Range(0, files.Count).Where(i => arrivals[i] == Arrival.Damaged)];
+            if (damaged.Length > 0)
             {
-                gets.Add(await StartAsync(file, target).ConfigureAwait(false));
-                // The rest would only fail as well.
-                if (gets.Exists(get => get.IsFaulted)) break;
+                Arrival[] again = await GetAllAsync([.. damaged.Select(i => files[i])]).ConfigureAwait(false);
+                for (int i = 0; i < damaged.Length; i++) arrivals[damaged[i]] = again[i];
             }
-            bool[] isHere = await Task.WhenAll(gets).ConfigureAwait(false);
-            return [.. files.Zip(isHere).Where(pair => !pair.Second).Select(pair => pair.First.Content)];
+            return [.. files.Where((_, i) => arrivals[i] != Arrival.Here).Select(file => file.Content)];
         }
         catch (Exception ex)
         {
@@ -95,15 +95,27 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
             await cancelling.DisposeAsync().ConfigureAwait(false);
             _getGate.Release();
         }
+
+        async Task<Arrival[]> GetAllAsync(IReadOnlyList<RemoteContentFile> some)
+        {
+            gets.Clear();
+            foreach (RemoteContentFile file in some)
+            {
+                gets.Add(await StartAsync(file, target).ConfigureAwait(false));
+                // The rest would only fail as well.
+                if (gets.Exists(get => get.IsFaulted)) break;
+            }
+            return await Task.WhenAll(gets).ConfigureAwait(false);
+        }
     }
 
     // Asks for the contents. The task that it returns ends once they are in place, or are known to be missing.
-    private async Task<Task<bool>> StartAsync(RemoteContentFile file, IRemoteContentTarget target)
+    private async Task<Task<Arrival>> StartAsync(RemoteContentFile file, IRemoteContentTarget target)
     {
         if (!await target.BeginAsync(file, _stop.Token).ConfigureAwait(false))
         {
-            target.Arrive(file.Content.Size);
-            return Task.FromResult(true);
+            target.Arrive(file, file.Content.Size);
+            return Task.FromResult(Arrival.Here);
         }
         RemotePartialContent? partial = null;
         bool hasSlot = false;
@@ -112,11 +124,11 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
             await _slots.WaitAsync(_stop.Token).ConfigureAwait(false);
             hasSlot = true;
             partial = await RemotePartialContent.OpenAsync(file.Content, file.Path, _stop.Token).ConfigureAwait(false);
-            target.Arrive(partial.Received);
+            target.Arrive(file, partial.Received);
             Task<bool> arrival = Task.FromResult(true);
             if (partial.Missing > 0)
             {
-                var arriving = new Arriving(partial, target);
+                var arriving = new Arriving(file, partial, target);
                 lock (_arriving)
                 {
                     if (_closed) throw new RemoteContentConnectionException(_failure);
@@ -137,19 +149,23 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
         }
     }
 
-    private async Task<bool> FinishAsync(RemoteContentFile file, RemotePartialContent partial, Task<bool> arrival, IRemoteContentTarget target)
+    private async Task<Arrival> FinishAsync(RemoteContentFile file, RemotePartialContent partial, Task<bool> arrival, IRemoteContentTarget target)
     {
-        bool isHere = false;
+        var result = Arrival.Missing;
         try
         {
-            isHere = await arrival.ConfigureAwait(false) && await partial.CompleteAsync().ConfigureAwait(false);
-            return isHere;
+            if (await arrival.ConfigureAwait(false))
+            {
+                result = await partial.CompleteAsync().ConfigureAwait(false) ? Arrival.Here
+                    : partial.WasStarted ? Arrival.Damaged : Arrival.Missing;
+            }
+            return result;
         }
         finally
         {
             await partial.DisposeAsync().ConfigureAwait(false);
             _slots.Release();
-            target.End(file, isHere);
+            target.End(file, result == Arrival.Here);
         }
     }
 
@@ -210,7 +226,7 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
             arriving.End.TrySetException(ex);
             throw;
         }
-        arriving.Target.Arrive(data.Length);
+        arriving.Target.Arrive(arriving.File, arriving.Partial.Received);
         if (arriving.Partial.Missing > 0) return;
         lock (_arriving) _arriving.Dequeue();
         arriving.End.TrySetResult(true);
@@ -282,7 +298,17 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
         _getGate.Release();
     }
 
-    private sealed record Arriving(RemotePartialContent Partial, IRemoteContentTarget Target)
+    private enum Arrival
+    {
+        Here,
+        // The other computer does not have the contents, or sent something else.
+        Missing,
+        // What came earlier and what came now are not the contents together, as when the first part was damaged by a power cut.
+        // It is gone now, so all of it can come again.
+        Damaged,
+    }
+
+    private sealed record Arriving(RemoteContentFile File, RemotePartialContent Partial, IRemoteContentTarget Target)
     {
         // True once all of it is here, and false when the other computer does not have it.
         public TaskCompletionSource<bool> End { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

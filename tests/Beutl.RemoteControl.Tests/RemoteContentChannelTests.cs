@@ -64,13 +64,21 @@ public sealed class RemoteContentChannelTests
     // Takes everything, and remembers what it was told.
     private sealed class RecordingTarget : IRemoteContentTarget
     {
-        public long Arrived;
+        private readonly ConcurrentDictionary<string, long> _there = new();
+
+        public long Arrived => _there.Values.Sum();
+
+        public ConcurrentQueue<string> Begun { get; } = new();
 
         public ConcurrentQueue<(string Path, bool IsHere)> Ended { get; } = new();
 
-        public Task<bool> BeginAsync(RemoteContentFile file, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<bool> BeginAsync(RemoteContentFile file, CancellationToken cancellationToken)
+        {
+            Begun.Enqueue(file.Path);
+            return Task.FromResult(true);
+        }
 
-        public void Arrive(long bytes) => Interlocked.Add(ref Arrived, bytes);
+        public void Arrive(RemoteContentFile file, long there) => _there[file.Path] = there;
 
         public void End(RemoteContentFile file, bool isHere) => Ended.Enqueue((file.Path, isHere));
     }
@@ -186,7 +194,11 @@ public sealed class RemoteContentChannelTests
         File.Delete(deleted.Path);
         File.WriteAllBytes(shorter.Path, new byte[100]);
         File.WriteAllBytes(other.Path, new byte[300_000]);
-        var (_, receiver) = await OpenAsync([kept, deleted, shorter, other, last]);
+        int served = 0;
+        var (source, receiver) = await OpenAsync([kept, deleted, shorter, other, last], (hash, _) =>
+        {
+            if (hash == other.Content.Sha256) Interlocked.Increment(ref served);
+        });
 
         IReadOnlyList<RemoteContent> missing = await receiver.GetAsync(
             [Target(kept), Target(deleted), Target(unknown), Target(shorter), Target(other), Target(last)], new RecordingTarget(), default).WaitAsync(TestLimits.Hang);
@@ -197,6 +209,9 @@ public sealed class RemoteContentChannelTests
         Assert.That(File.Exists(Target(other).Path), Is.False);
         // Something else arrived in full. It must not be what the next attempt goes on from.
         Assert.That(File.Exists(RemotePartialContent.GetPath(Target(other).Path, other.Content)), Is.False);
+        await receiver.DisposeAsync();
+        await source.DisposeAsync();
+        Assert.That(served, Is.EqualTo(2), "nothing was there before, so sending it again does not help");
     }
 
     [Test]
@@ -246,13 +261,17 @@ public sealed class RemoteContentChannelTests
         if (wrong >= 0) partial[wrong] ^= 1;
         Directory.CreateDirectory(Path.GetDirectoryName(target.Path)!);
         File.WriteAllBytes(RemotePartialContent.GetPath(target.Path, target.Content), partial[..length]);
-        var (_, receiver) = await OpenAsync([source]);
+        RemoteContentFile next = CreateFile("next", 1000, 2);
+        var (_, receiver) = await OpenAsync([source, next]);
+        var told = new RecordingTarget();
 
-        // The first attempt shows that it is damaged, if its length does not.
-        if (wrong >= 0) Assert.That(await receiver.GetAsync([target], new RecordingTarget(), default).WaitAsync(TestLimits.Hang), Is.EqualTo(new[] { source.Content }));
-        Assert.That(await receiver.GetAsync([target], new RecordingTarget(), default).WaitAsync(TestLimits.Hang), Is.Empty);
+        Assert.That(await receiver.GetAsync([target, Target(next)], told, default).WaitAsync(TestLimits.Hang), Is.Empty);
 
         AssertSame(source, target);
+        AssertSame(next, Target(next));
+        Assert.That(told.Arrived, Is.EqualTo(3_001_000));
+        // Another transfer that waits for the same contents may begin in between.
+        Assert.That(told.Ended.Where(ended => ended.Path == target.Path).Select(ended => ended.IsHere), Is.EqualTo(wrong >= 0 ? new[] { false, true } : [true]));
     }
 
     [Test]
@@ -266,9 +285,11 @@ public sealed class RemoteContentChannelTests
         Assert.That(async () => await receiver.GetAsync(targets, told, default).WaitAsync(TestLimits.Hang), Throws.InstanceOf<RemoteContentConnectionException>());
 
         Assert.That(receiver.IsClosed || await TestLimits.UntilAsync(() => receiver.IsClosed), Is.True);
-        Assert.That(told.Ended.OrderBy(ended => ended.Path), Is.EquivalentTo(new[] { (targets[0].Path, true), (targets[1].Path, false), (targets[2].Path, false) }));
+        // The connection can drop before the last one is asked for.
+        Assert.That(told.Ended.Select(ended => ended.Path), Is.EquivalentTo(told.Begun));
+        Assert.That(told.Ended.Where(ended => ended.IsHere).Select(ended => ended.Path), Is.EqualTo(new[] { targets[0].Path }));
         long there = new FileInfo(RemotePartialContent.GetPath(targets[1].Path, targets[1].Content)).Length;
-        Assert.That(there, Is.GreaterThan(1_000_000));
+        Assert.That(there, Is.GreaterThan(0));
 
         var first = RemotePair.NewSource<long>();
         var (_, second) = await OpenAsync(sources, (hash, sent) =>
@@ -388,6 +409,9 @@ internal sealed class MeddlingStream(Stream inner) : Stream
 
     public long ReadUntil { get; init; } = long.MaxValue;
 
+    // Nothing more comes after this many bytes, and nothing says so.
+    public long StallAfter { get; init; } = long.MaxValue;
+
     // Nothing comes from the other end any more once it has gone, and nothing says so. What is written goes nowhere.
     public bool HidesEnd { get; init; }
 
@@ -418,6 +442,7 @@ internal sealed class MeddlingStream(Stream inner) : Stream
         catch (IOException) when (HidesEnd) { }
         if (read == 0 && HidesEnd) await Task.Delay(Timeout.Infinite, cancellationToken);
         _read += read;
+        if (_read > StallAfter) await Task.Delay(Timeout.Infinite, cancellationToken);
         if (_read <= ReadUntil) return read;
         await inner.DisposeAsync();
         throw new IOException("The connection was cut.");
