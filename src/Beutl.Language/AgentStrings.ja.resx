@@ -66,6 +66,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>ライブ編集に追従</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>{0}を変更</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0}と{1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0}ほか{1}項目</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>{0}の{1}を変更</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>{0}を追加</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>{0}個の要素を変更</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>{0}個の要素を追加</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>{0}個の要素を削除</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>レイヤー</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>シーン情報</value>
   </data>

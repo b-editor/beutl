@@ -53,7 +53,10 @@ internal sealed class AgentTurnHistoryTracker
     {
         Dispatcher.UIThread.VerifyAccess();
         var turn = new Turn(threadId, turnId, history, projectFile, editor);
-        return _activeTurns.TryAdd(threadId, turn) ? turn : null;
+        if (!_activeTurns.TryAdd(threadId, turn)) return null;
+
+        AgentEditObserver.BeginTurn(history, turnId);
+        return turn;
     }
 
     // The scene and the number of transactions of each history the turn left edits in, in the order it first edited them.
@@ -62,6 +65,7 @@ internal sealed class AgentTurnHistoryTracker
         Dispatcher.UIThread.VerifyAccess();
         turn.IsFinished = true;
         _activeTurns.TryRemove(turn.ThreadId, out _);
+        AgentEditObserver.EndTurn(turn.Id);
         var edited = turn.Edited;
         foreach (var (history, _, transactions) in edited)
         {

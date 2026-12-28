@@ -74,6 +74,7 @@ public partial class PlayerView : UserControl
         SetupMarkerPins();
         SetupMotionPath();
         SetupSceneInputs();
+        SetupAgentMarks();
         SetupSelectionBar();
         SetupTextEditing();
         framePanel.PointerPressed += OnFramePointerPressed;
@@ -415,6 +416,7 @@ public partial class PlayerView : UserControl
             SubscribeGradient(vm);
             SubscribeMotionPath(vm);
             SubscribeSceneInputs(vm);
+            SubscribeAgentMarks(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
@@ -449,6 +451,7 @@ public partial class PlayerView : UserControl
                 UpdateSelectionBar();
                 ShowTextEdit();
                 PlaceInputOverlay();
+                PlaceAgentMarks();
             })
             .DisposeWith(_disposables);
     }

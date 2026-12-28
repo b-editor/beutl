@@ -64,6 +64,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Suivre les modifications en direct</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Modification : {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} et {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} et {1} autres</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Modification de {0} : {1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Ajouté</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Ajout de {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Suppression de {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>{0} éléments modifiés</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>{0} éléments ajoutés</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>{0} éléments supprimés</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Calque</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Contexte de la scène</value>
   </data>

@@ -16,6 +16,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTabViewModel>();
     private readonly IAgentWorkspaceHost _host;
     private readonly IEditorContext _editor;
+    private readonly AgentEditMarks? _editMarks;
     private readonly string _projectPath;
     private readonly AgentProjectThreadSessions _sessions;
     private readonly CancellationTokenSource _lifetime = new();
@@ -54,6 +55,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Attachments = new ReadOnlyObservableCollection<AgentAttachment>(_attachments);
         Notes = new ReadOnlyObservableCollection<AgentReviewNoteItem>(_notes);
         Timeline = new ReadOnlyObservableCollection<AgentTimelineItemViewModel>(_timeline);
+        _editMarks = (AgentEditMarks?)editor.GetService(typeof(AgentEditMarks));
+        _editMarks?.Marks.Subscribe(_ => UpdateMarkColors()).DisposeWith(_subscriptions);
         _sessions.StateChanged += OnThreadStateChanged;
         _sessions.MetadataChanged += OnThreadMetadataChanged;
         _sessions.ActivityChanged += OnThreadActivityChanged;

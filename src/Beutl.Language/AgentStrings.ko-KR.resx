@@ -24,6 +24,39 @@
   <data name="Auto" xml:space="preserve"><value>자동</value></data>
   <data name="FullAccess" xml:space="preserve"><value>전체 액세스</value></data>
   <data name="FollowEdits" xml:space="preserve"><value>실시간 편집 따라가기</value></data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>{0} 변경</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} 외 {1}개</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>{0}의 {1} 변경</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>추가됨</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>{0} 추가</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>요소 {0}개 변경</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>요소 {0}개 추가</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>요소 {0}개 삭제</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>레이어</value>
+  </data>
   <data name="SceneContext" xml:space="preserve"><value>장면 정보</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>장면, 재생 위치 및 선택 항목 포함</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>현재 프레임</value></data>

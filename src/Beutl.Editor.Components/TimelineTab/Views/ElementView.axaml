@@ -601,6 +601,52 @@
                     IsHitTestVisible="False"
                     IsVisible="{Binding IsDropTarget.Value}" />
 
+            <!--  What an agent has just changed: a ring and its sign on the last one, and a dot on those before it.  -->
+            <Panel x:Name="agentMark"
+                   IsHitTestVisible="False"
+                   IsVisible="{Binding AgentMark.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <!--  Over the border, or within the ring of a selected element.  -->
+                <Border x:Name="agentRing"
+                        BorderBrush="{Binding AgentMark.Value.Brush}"
+                        BorderThickness="2"
+                        Classes.selected="{Binding IsSelected.Value}"
+                        IsVisible="{Binding AgentMark.Value.IsLatest, FallbackValue=False}">
+                    <Border.Styles>
+                        <Style Selector="Border#agentRing">
+                            <Setter Property="Margin" Value="-1" />
+                            <Setter Property="CornerRadius" Value="{DynamicResource TimelineElementCornerRadius}" />
+                        </Style>
+                        <Style Selector="Border#agentRing.selected">
+                            <Setter Property="Margin" Value="1" />
+                            <Setter Property="CornerRadius" Value="2" />
+                        </Style>
+                    </Border.Styles>
+                </Border>
+                <Border x:Name="agentSign"
+                        Width="16"
+                        Height="16"
+                        Margin="0,2,3,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="{Binding AgentMark.Value.Brush}"
+                        CornerRadius="4"
+                        IsVisible="{Binding AgentMark.Value.IsLatest, FallbackValue=False}">
+                    <icons:FluentIcon HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      FontSize="12"
+                                      Foreground="{x:Static vm:ElementAgentMark.TextBrush}"
+                                      Icon="Bot" />
+                </Border>
+                <Ellipse x:Name="agentDot"
+                         Width="7"
+                         Height="7"
+                         Margin="0,7,6,0"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Top"
+                         Fill="{Binding AgentMark.Value.Brush}"
+                         IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
+            </Panel>
+
             <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers, over a tag
                   that has the whole height. It spans the border too, so a time maps to the same x as on the clip and a key at its
                   end is not cut off.  -->

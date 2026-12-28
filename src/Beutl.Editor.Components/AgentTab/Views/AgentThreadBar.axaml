@@ -78,6 +78,11 @@
                                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                                               ToolTip.Tip="{x:Static lang:AgentStrings.Running}"
                                                                               AutomationProperties.Name="{x:Static lang:AgentStrings.Running}" />
+                                                            <!--  In the color of the marks that its agent leaves on what it changes.  -->
+                                                            <icons:FluentIcon x:Name="ThreadMarkIndicator" Icon="Play" FontSize="12"
+                                                                              IsVisible="{Binding ShowsMark}"
+                                                                              Foreground="{Binding MarkBrush}"
+                                                                              IsHitTestVisible="False" />
                                                             <icons:FluentIcon x:Name="ThreadAttentionIndicator" Icon="Alert" IconVariant="Filled" FontSize="14"
                                                                               IsVisible="{Binding NeedsAttention}"
                                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
