@@ -457,12 +457,17 @@
                        Background="Transparent">
                     <!--  Its box shadow, which PlayerView sets, is the outline that shows where the frame ends against the panel.  -->
                     <!--  Black, or transparent over checkerboardBackground.  -->
-                    <Border Name="imageBackground" Background="Black" />
+                    <Border Name="imageBackground"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Background="Black" />
 
                     <!-- A BitmapView, or for an HDR preview the PreviewFrameSlot that holds the frame's place, is created in code-behind -->
 
                     <!--  What only editing needs, which the frame-only view hides as one.  -->
-                    <Panel Name="editingOverlays">
+                    <Panel Name="editingOverlays"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Top">
                         <local:PreviewGuideOverlay Name="guideOverlay" />
 
                         <pathEditor:PathEditorView Name="pathEditorView"

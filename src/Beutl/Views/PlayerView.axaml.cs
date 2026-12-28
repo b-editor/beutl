@@ -235,25 +235,21 @@ public partial class PlayerView : UserControl
         _hdrSourceSizeSubscription = null;
     }
 
-    // The layers above the preview take the image's size. The current bounds arrive on subscribing.
+    // The layers above and below the preview take the image's size and place. In the middle like it, rounding could put them 1 px
+    // beside it. The current bounds arrive on subscribing.
     private void SubscribeImageBounds()
     {
         _boundsSubscription?.Dispose();
         _boundsSubscription = image.GetObservable(BoundsProperty)
             .Subscribe(bounds =>
             {
-                imageBackground.Width = bounds.Width;
-                imageBackground.Height = bounds.Height;
-                guideOverlay.Width = bounds.Width;
-                guideOverlay.Height = bounds.Height;
-                pathEditorView.Width = bounds.Width;
-                pathEditorView.Height = bounds.Height;
-                transformHandlesOverlay.Width = bounds.Width;
-                transformHandlesOverlay.Height = bounds.Height;
-                markerOverlay.Width = bounds.Width;
-                markerOverlay.Height = bounds.Height;
-                noteOverlay.Width = bounds.Width;
-                noteOverlay.Height = bounds.Height;
+                foreach (Control layer in (Control[])[imageBackground, editingOverlays])
+                {
+                    layer.Margin = new Avalonia.Thickness(bounds.X, bounds.Y, 0, 0);
+                    layer.Width = bounds.Width;
+                    layer.Height = bounds.Height;
+                }
+
                 UpdateViewportScale();
                 UpdateFrameRects();
             });

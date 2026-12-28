@@ -431,6 +431,9 @@ public partial class PlayerView
             };
             _lastRotationSnap = startRotation;
             _textBox = FindTextBox(_press.Drawable, ctx);
+            _snap = Kind is TransformHandlesOverlay.HandleKind.None or TransformHandlesOverlay.HandleKind.Center
+                ? View.FindSnap(EditViewModel, _press.Drawable, DisplayedTime)
+                : null;
 
             // Commit even on a zero-delta drag so the structural change is undoable on its own.
             if (ensured.StructureChanged)
@@ -466,6 +469,14 @@ public partial class PlayerView
                 return;
             }
 
+            PointerPoint pp = e.GetCurrentPoint(Image);
+            AvaPoint currentImg = pp.Position;
+            if (!IsMoveStarted(_press, currentImg))
+            {
+                e.Handled = true;
+                return;
+            }
+
             EnsureOnFirstMove();
             if (_ensured == null) return;
 
@@ -483,9 +494,6 @@ public partial class PlayerView
                 return;
             }
 
-            PointerPoint pp = e.GetCurrentPoint(Image);
-            AvaPoint currentImg = pp.Position;
-
             // KeyDown/KeyUp only fire while framePanel has focus, so losing focus causes OnKeyUp to be
             // missed and _shift to get stuck. During a drag, treat the pointer-event KeyModifiers as
             // authoritative.
@@ -495,7 +503,7 @@ public partial class PlayerView
             {
                 case TransformHandlesOverlay.HandleKind.None:
                 case TransformHandlesOverlay.HandleKind.Center:
-                    HandleTranslate(_press, _ensured, currentImg);
+                    HandleTranslate(_press, _ensured, currentImg, e);
                     break;
                 case TransformHandlesOverlay.HandleKind.TopLeft:
                 case TransformHandlesOverlay.HandleKind.TopRight:
@@ -528,10 +536,10 @@ public partial class PlayerView
             e.Handled = true;
         }
 
-        private void HandleTranslate(PressState press, EnsuredState ensured, AvaPoint currentImg)
+        private void HandleTranslate(PressState press, EnsuredState ensured, AvaPoint currentImg, PointerEventArgs e)
         {
-            AvaPoint scaledCurrent = press.Viewport.ToFrame(currentImg);
-            AvaPoint scaledStart = press.Viewport.ToFrame(press.StartImagePos);
+            BtlPoint start = press.Viewport.ToFrame(press.StartImagePos).ToBtlPoint();
+            PlacementSnapResult moved = Snap(press, press.Viewport.ToFrame(currentImg).ToBtlPoint() - start, e);
 
             if (ensured.InvPostMatrixOfT is not BtlMatrix inv)
             {
@@ -541,13 +549,17 @@ public partial class PlayerView
                 return;
             }
 
-            BtlPoint pCurrent = inv.Transform(new BtlPoint((float)scaledCurrent.X, (float)scaledCurrent.Y));
-            BtlPoint pStart = inv.Transform(new BtlPoint((float)scaledStart.X, (float)scaledStart.Y));
-            float dx = pCurrent.X - pStart.X;
-            float dy = pCurrent.Y - pStart.Y;
+            BtlPoint pCurrent = inv.Transform(start + moved.Movement);
+            BtlPoint pStart = inv.Transform(start);
+            float newX = ensured.StartTransX + pCurrent.X - pStart.X;
+            float newY = ensured.StartTransY + pCurrent.Y - pStart.Y;
+            if (moved is { X: not null } or { Y: not null })
+            {
+                // In the middle its position is 0, not what the calculation leaves of it.
+                newX = MathF.Round(newX, 3) + 0f;
+                newY = MathF.Round(newY, 3) + 0f;
+            }
 
-            float newX = ensured.StartTransX + dx;
-            float newY = ensured.StartTransY + dy;
             if (!float.IsFinite(newX) || !float.IsFinite(newY))
             {
                 AbortDrag(
@@ -555,7 +567,7 @@ public partial class PlayerView
                     newX, newY);
                 return;
             }
-            WriteTranslate(ensured, dx, newX, dy, newY);
+            WriteTranslate(ensured, newX - ensured.StartTransX, newX, newY - ensured.StartTransY, newY);
         }
 
         private void HandleCorner(PressState press, EnsuredState ensured, AvaPoint currentImg)
@@ -573,9 +585,14 @@ public partial class PlayerView
             double ratioX = newWidth / press.LocalBounds.Width;
             double ratioY = newHeight / press.LocalBounds.Height;
 
-            if (_shift)
+            // Pictures and texts are rarely meant to be stretched, so only the edges and Shift change the aspect ratio.
+            if (!_shift)
             {
-                (ratioX, ratioY) = TransformHandleMath.LockAspect(ratioX, ratioY);
+                BtlMatrix drawn = press.StartUserMatrix;
+                ratioX = ratioY = Math.Max(SmallestCornerRatio, TransformHandleMath.ProjectOnDiagonal(
+                    ratioX, ratioY,
+                    press.LocalBounds.Width * double.Hypot(drawn.M11, drawn.M12),
+                    press.LocalBounds.Height * double.Hypot(drawn.M21, drawn.M22)));
             }
 
             float newScaleX = (float)(ensured.StartScaleX * ratioX);
@@ -858,6 +875,7 @@ public partial class PlayerView
             _textBox = null;
             _changed = false;
             _lastRotationSnap = null;
+            EndSnap();
         }
 
         public void OnKeyDown(KeyEventArgs e) => SyncShift(e.KeyModifiers);

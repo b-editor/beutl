@@ -37,7 +37,7 @@ namespace Beutl.HeadlessUITests;
 // boundary outlines, rather than on its layout box.
 [NonParallelizable]
 [TestFixture]
-public class TransformHandlesOverlayTests
+public partial class TransformHandlesOverlayTests
 {
     public enum Content
     {
@@ -157,7 +157,7 @@ public class TransformHandlesOverlayTests
     [TestCase(Content.TurnedBlurredRect, 0, -30.0, -20.0)]
     [TestCase(Content.ScaledAfterTranslate, 2, 40.0, 24.0)]
     [TestCase(Content.FillsTheFrame, 2, 40.0, 24.0)]
-    public async Task Dragging_a_corner_takes_it_to_the_pointer_and_keeps_the_opposite_corner(
+    public async Task Dragging_a_corner_with_Shift_takes_it_to_the_pointer_and_keeps_the_opposite_corner(
         Content content, int grabbed, double dx, double dy)
     {
         TestGpu.RequireAnyDevice();
@@ -173,9 +173,9 @@ public class TransformHandlesOverlayTests
                 ? TransformHandlesOverlay.HandleKind.TopLeft
                 : TransformHandlesOverlay.HandleKind.BottomRight));
 
-            window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, to), MouseButton.Left);
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            window.MouseUp(ToWindow(view, window, to), MouseButton.Left, RawInputModifiers.Shift);
             await RenderPreview(editor);
 
             AvaPoint[] after = Corners(overlay);
@@ -280,9 +280,9 @@ public class TransformHandlesOverlayTests
             AvaPoint[] before = Corners(overlay);
             AvaPoint to = before[2] + new Avalonia.Vector(30, 20);
 
-            window.MouseDown(ToWindow(view, window, before[2]), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, to), MouseButton.Left);
+            window.MouseDown(ToWindow(view, window, before[2]), MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            window.MouseUp(ToWindow(view, window, to), MouseButton.Left, RawInputModifiers.Shift);
             await RenderPreview(editor);
 
             AvaPoint[] after = Corners(overlay);
@@ -377,9 +377,9 @@ public class TransformHandlesOverlayTests
             var playhead = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 27 / 10);
             clock.Seek(playhead);
             await RenderPreview(editor);
-            window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left);
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left, RawInputModifiers.Shift);
             Assert.That(clock.CurrentTime.Value, Is.EqualTo(playhead));
 
             // Compare the resulting frame to the exact same frame before the drag.
