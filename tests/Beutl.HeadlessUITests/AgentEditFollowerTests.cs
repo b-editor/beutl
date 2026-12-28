@@ -51,7 +51,8 @@ public sealed class AgentEditFollowerTests
             fixture.Select(fixture.Near);
             var front = fixture.FrontTool(DockAnchor.Right);
             var dock = fixture.Editor.DockHost;
-            dock.Factory.PinDockable(dock.FindDockable(pinned)!);
+            var tab = dock.FindDockable(pinned)!;
+            dock.Factory.PinDockable(tab);
             Assert.That(front, Is.InstanceOf<ElementPropertyTabViewModel>().And.Not.SameAs(pinned));
 
             await using AgentHostEndpoint host = fixture.CreateHost();
@@ -59,9 +60,17 @@ public sealed class AgentEditFollowerTests
             await using McpClient client = await ConnectAsync(host);
             Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
             await HeadlessTestHelpers.WaitUntilAsync(() => fixture.Selection.Value == fixture.Far);
-            Assert.That(dock.FindFrontTool(pinned), Is.Null);
-            Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(front));
-            Assert.That(dock.Layout.Value.PinnedDock?.ActiveDockable, Is.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(dock.FindFrontTool(pinned), Is.Null);
+                Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(front));
+                Assert.That(dock.Layout.Value.PinnedDock?.ActiveDockable, Is.Null);
+                Assert.That(pinned.IsPinned.Value, Is.True);
+                Assert.That(pinned.Element.Value, Is.SameAs(fixture.Far));
+                Assert.That(dock.FindDockable(pinned), Is.SameAs(tab));
+                Assert.That(dock.IsAutoHidden(pinned), Is.True);
+                Assert.That(dock.Layout.Value.RightPinnedDockables, Does.Contain(tab));
+            });
         }
         finally
         {
