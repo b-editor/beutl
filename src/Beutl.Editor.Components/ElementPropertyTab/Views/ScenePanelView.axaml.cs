@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -138,9 +139,11 @@ internal sealed partial class ScenePanelView : UserControl
         if (ViewModel is { } viewModel) await viewModel.FitDurationAsync();
     }
 
+    // For the tab, which stays when the panel gives way to an element while the picker is open.
     private async void ImportClick(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { } viewModel) await viewModel.ImportMediaAsync(importButton, _captionTemplateChooser);
+        if (ViewModel is { } viewModel)
+            await viewModel.ImportMediaAsync(this.FindAncestorOfType<ElementPropertyTabView>() ?? (Control)this, _captionTemplateChooser);
     }
 
     private async void AddTextClick(object? sender, RoutedEventArgs e)

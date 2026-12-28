@@ -1112,6 +1112,294 @@
   <data name="TextBlock" xml:space="preserve">
     <value>文本</value>
   </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>字体轴</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>OpenType 功能</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>字体轴</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>轴</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>值</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>宽度</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>倾斜度</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>斜体</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>视觉大小</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>其他轴</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>间距</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>数字</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>大小写</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>连字</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>字形</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>样式组</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>字符变体</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>样式组 {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>变体 {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>比例间距</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>在字形允许的范围内尽量紧排日文字符。</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>半角标点</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>去除括号和标点符号周围的空白。</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>字距微调</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>调整 A 和 V 等字母对之间的间距。</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>大写字母间距</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>为全部大写的文本增大字母间距。</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>比例假名</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>使用宽度随字形而定的假名。</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>等宽数字</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>让所有数字宽度相同，使计数器不会抖动。</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>比例数字</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>让每个数字的宽度随其字形而定。</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>等高数字</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>让所有数字与大写字母等高。</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>旧式数字</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>让数字像小写字母一样高低不一。</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>带斜线的零</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>在零中加入斜线或圆点，以便与字母 O 区分。</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>分数字</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>将斜线两侧的数字显示为分数，例如 1/2。</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>序数字</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>将数字后面的字母上移，例如 1st。</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>上标</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>使用位于行上方的小字符，例如 x²。</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>下标</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>使用位于行下方的小字符，例如 H₂O。</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>科学下标</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>为化学式和数学式使用位置更低、尺寸更小的字符。</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>小型大写字母</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>将小写字母显示为小型大写字母。</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>大写转小型大写字母</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>将大写字母显示为小型大写字母。</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>区分大小写的字形</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>将连字符和括号等符号移到与大写字母相称的高度。</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>标准连字</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>将 f 和 i 等字母连成一个字形。</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>自由连字</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>为装饰效果连接更多字母，例如 c 和 t。</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>上下文替代字</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>根据相邻字母改变字形。</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>文体替代字</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>使用字体为部分字母提供的其他设计。</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>花饰字</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>使用带有长装饰笔画的字母。</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>标题替代字</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>使用为大字号设计的大写字母。</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>历史字形</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>使用过去的字形，例如长 s。</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>西文斜体</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>将拉丁字母显示为斜体。</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>横排或直排假名</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>使用针对书写方向设计的假名。</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>注音假名字形</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>使用为小字号阅读而设计的假名。</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>全角字形</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>让字母和数字与汉字同宽。</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>半角字形</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>让字符宽度为汉字的一半。</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>比例宽度字形</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>让字符宽度随其字形而定。</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>繁体字形</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>以传统字形显示汉字，例如用 國 代替 国。</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>专家字形</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>使用较不常见的汉字字形。</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>印刷标准字形</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>按日本国语审议会于 2000 年制定的印刷标准字形显示汉字。</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>JIS78 字形</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>按 1978 年日本标准的字形显示汉字。</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>JIS83 字形</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>按 1983 年日本标准的字形显示汉字。</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>JIS90 字形</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>按 1990 年日本标准的字形显示汉字。</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>JIS2004 字形</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>按 2004 年日本标准的字形显示汉字。</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>字体族</value>
   </data>

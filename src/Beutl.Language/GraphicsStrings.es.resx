@@ -1112,6 +1112,294 @@
   <data name="TextBlock" xml:space="preserve">
     <value>Texto</value>
   </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>Ejes de fuente</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>Funciones OpenType</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>Eje de fuente</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>Eje</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>Anchura</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>Inclinación</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>Cursiva</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>Tamaño óptico</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>Otros ejes</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>Espaciado</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>Cifras</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>Mayúsculas y minúsculas</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>Ligaduras</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>Formas de letra</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>Conjuntos estilísticos</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>Variantes de carácter</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>Otros</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>Conjunto {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>Variante {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>Métrica proporcional</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>Junta los caracteres japoneses tanto como lo permiten sus formas.</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>Puntuación de media anchura</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>Elimina el espacio alrededor de paréntesis y signos de puntuación.</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>Kerning</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>Ajusta el espacio entre pares de letras, como A y V.</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>Espaciado de mayúsculas</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>Añade espacio entre letras en el texto escrito solo en mayúsculas.</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>Kana proporcionales</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>Usa kana cuya anchura se ajusta a su forma.</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>Cifras tabulares</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>Da a todas las cifras la misma anchura para que un contador no tiemble.</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>Cifras proporcionales</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>Da a cada cifra la anchura de su forma.</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>Cifras de caja alta</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>Hace que todas las cifras tengan la altura de las mayúsculas.</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>Cifras de estilo antiguo</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>Da a las cifras alturas como las de las minúsculas.</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>Cero barrado</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>Pone una barra o un punto dentro del cero para distinguirlo de la letra O.</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>Fracciones</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>Muestra como fracción los números que rodean una barra, como 1/2.</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>Ordinales</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>Eleva las letras que siguen a un número, como en 1st.</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>Superíndice</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>Usa caracteres pequeños por encima de la línea, como en x².</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>Subíndice</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>Usa caracteres pequeños por debajo de la línea, como en H₂O.</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>Inferiores científicos</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>Usa caracteres más bajos y pequeños para la notación química y matemática.</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>Versalitas</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>Muestra las minúsculas como versalitas.</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>Mayúsculas a versalitas</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>Muestra las mayúsculas como versalitas.</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>Formas sensibles a mayúsculas</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>Sube signos como guiones y paréntesis a la altura de las mayúsculas.</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>Ligaduras estándar</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>Une letras como f e i en una sola forma.</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>Ligaduras discrecionales</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>Une más letras como adorno, por ejemplo c y t.</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>Alternativas contextuales</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>Cambia las letras para que se adapten a las contiguas.</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>Alternativas estilísticas</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>Usa otros diseños que la fuente ofrece para algunas letras.</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>Florituras</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>Usa letras con trazos decorativos largos.</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>Alternativas de titulación</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>Usa mayúsculas dibujadas para tamaños grandes.</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>Formas históricas</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>Usa formas del pasado, como la s larga.</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>Cursiva latina</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>Muestra las letras latinas en cursiva.</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>Kana horizontales o verticales</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>Usa kana dibujados para la dirección de escritura.</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>Formas ruby</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>Usa kana dibujados para leerse en tamaño pequeño.</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>Formas de anchura completa</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>Da a las letras y cifras la anchura de un kanji.</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>Formas de media anchura</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>Da a los caracteres la mitad de la anchura de un kanji.</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>Formas proporcionales</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>Da a los caracteres la anchura de su forma.</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>Formas tradicionales</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>Muestra los kanji en su forma tradicional, como 國 en lugar de 国.</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>Formas expertas</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>Usa formas de kanji menos comunes.</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>Formas estándar de impresión</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>Muestra los kanji tal como el Consejo Nacional de la Lengua de Japón los fijó para la imprenta en 2000.</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>Formas JIS78</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>Muestra los kanji como en la norma japonesa de 1978.</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>Formas JIS83</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>Muestra los kanji como en la norma japonesa de 1983.</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>Formas JIS90</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>Muestra los kanji como en la norma japonesa de 1990.</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>Formas JIS2004</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>Muestra los kanji como en la norma japonesa de 2004.</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Familia de fuente</value>
   </data>

@@ -325,7 +325,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             if (section.Transform.Mirror is not { } mirror) return new ChildVisitor(section.Transform);
 
             return mirror.WithCounterparts(target, section._property, FindCounterpart) is { } own
-                ? new FieldServices(section.Transform, own)
+                ? new MirroredEditorServices(section.Transform, own)
                 : null;
         }
 
@@ -345,17 +345,6 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
                 },
                 section._extensionProvider.Notifications);
             return editors;
-        }
-    }
-
-    // The services of the transform's editor, with a mirror that edits in other elements what places them.
-    private sealed class FieldServices(TransformEditorViewModel transform, IPropertyEditorMirror mirror) : IServiceProvider, IPropertyEditorContextVisitor
-    {
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(IPropertyEditorMirror) ? mirror : transform.GetService(serviceType);
-
-        public void Visit(IPropertyEditorContext context)
-        {
         }
     }
 }

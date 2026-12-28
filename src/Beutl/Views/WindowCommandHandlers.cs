@@ -260,10 +260,10 @@ internal sealed partial class WindowCommandHandlers : IDisposable
 
     private async Task OnImportMedia()
     {
-        if (TopLevel.GetTopLevel(_view) is Window window && _commands.EnabledSceneEditor is { } editor)
+        if (_commands.EnabledSceneEditor is { } editor)
         {
             await MediaImport.PickAndAddAsync(editor, editor.Scene, _view, _captionTemplateChooser,
-                () => !_disposables.IsDisposed && TopLevel.GetTopLevel(_view) == window && _commands.EnabledSceneEditor == editor);
+                () => !_disposables.IsDisposed && _commands.EnabledSceneEditor == editor);
         }
     }
 

@@ -300,7 +300,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return null;
 
         IPropertyEditorContext? Within(IPropertyEditorContext? context)
-            => (context as ISharedEditorViewModel)?.Find(target, propertyName) ?? context;
+            => (context as INestedFieldsEditorViewModel)?.Find(target, propertyName) ?? context;
     }
 
     internal static IEnumerable<IProperty> GetEngineProperties(IPropertyEditorContext? context)

@@ -35,7 +35,7 @@ public partial class TextBlock : Drawable
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontWeight), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<FontWeight> FontWeight { get; } = Property.CreateExpression(Media.FontWeight.Regular);
+    public IExpressionProperty<FontWeight> FontWeight { get; } = Property.CreateAnimatable(Media.FontWeight.Regular);
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Spacing), ResourceType = typeof(GraphicsStrings))]
@@ -49,6 +49,20 @@ public partial class TextBlock : Drawable
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_SplitByCharacters), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> SplitByCharacters { get; } = Property.CreateAnimatable<bool>(false);
+
+    /// <summary>
+    /// Gets the places on the axes of a variable font, other than the weight, which follows <see cref="FontWeight"/>. An axis
+    /// that is not listed stays where the font has it, and one that the font lacks changes nothing.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontVariations), ResourceType = typeof(GraphicsStrings))]
+    public IListProperty<FontVariation> FontVariations { get; } = Property.CreateList<FontVariation>();
+
+    /// <summary>
+    /// Gets the OpenType features of the text, such as figures of one width for a counter.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontFeatures), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<FontFeatures> FontFeatures { get; } = Property.CreateExpression(Media.FontFeatures.Empty);
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Text), ResourceType = typeof(GraphicsStrings))]
@@ -230,6 +244,7 @@ public partial class TextBlock : Drawable
         private bool _isDirty = true;
         private long _fontRevision;
         private FontManager? _fonts;
+        private FontAxisValues _axes = FontAxisValues.Empty;
 
         internal VerticalTextLayout GetVerticalLayout()
         {
@@ -261,6 +276,8 @@ public partial class TextBlock : Drawable
         public FontFamily? FontFamily { get; private set; }
 
         public FontWeight FontWeight { get; private set; }
+
+        public FontFeatures FontFeatures { get; private set; } = FontFeatures.Empty;
 
         public string? Text { get; private set; }
 
@@ -347,7 +364,11 @@ public partial class TextBlock : Drawable
                         Size: Size,
                         Brush: Fill,
                         Space: Spacing,
-                        Pen: Pen);
+                        Pen: Pen)
+                    {
+                        Axes = _axes,
+                        Features = FontFeatures,
+                    };
 
                     var builder = new TextElementsBuilder(fonts, options);
                     builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
@@ -357,6 +378,13 @@ public partial class TextBlock : Drawable
 
             return _elements;
         }
+
+        private FontAxisValues CollectAxes()
+            => FontVariations.Count == 0
+                ? FontAxisValues.Empty
+                : new FontAxisValues(FontVariations
+                    .Where(item => item.IsEnabled && OpenTypeTag.IsValid(item.Axis) && float.IsFinite(item.Value))
+                    .Select(item => new FontAxisValue(item.Axis, item.Value)));
 
         partial void PostDispose(bool disposing)
         {
@@ -405,6 +433,14 @@ public partial class TextBlock : Drawable
             if (_isDirty)
                 _verticalAlternates?.Clear();
 
+            // An expression can give null.
+            FontFeatures features = context.Get(obj.FontFeatures) ?? FontFeatures.Empty;
+            if (!FontFeatures.Equals(features))
+            {
+                FontFeatures = features;
+                _isDirty = true;
+            }
+
             var text = context.Get(obj.Text);
             if (Text != text)
             {
@@ -438,6 +474,14 @@ public partial class TextBlock : Drawable
 
         partial void PostReconcile(TextBlock obj, CompositionContext context)
         {
+            FontAxisValues axes = CollectAxes();
+            if (!_axes.Equals(axes))
+            {
+                _axes = axes;
+                _verticalAlternates?.Clear();
+                _isDirty = true;
+            }
+
             var fill = Fill.Capture();
             bool fillChanged = fill != _fillCache;
             // The runs paint with the fill resource they were laid out with, so a fill changed in place, such as an

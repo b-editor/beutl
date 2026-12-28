@@ -20,10 +20,15 @@ internal sealed class TextShaper : IDisposable
     private const int FontSizeScale = 512;
     private static readonly Feature[] s_letterSpacingFeatures = [Feature.Parse("liga=0"), Feature.Parse("clig=0")];
 
+    // The features for a row of letters, and those that do the same for a column.
+    private static readonly (string Horizontal, string Vertical)[] s_directionFeatures =
+        [("palt", "vpal"), ("halt", "vhal"), ("kern", "vkrn"), ("hkna", "vkna")];
+
     // Making a face reads the font data, which copies all of it for a font loaded from a stream (1 ms for the bundled
     // Noto Sans JP), and a new face checks the font's tables the first time it shapes (up to 0.2 ms for an installed
-    // CJK font), so the shapers of a typeface share one face. An entry lives as long as its typeface does, so the faces
-    // of fonts nothing draws with any more, such as a closed project's, go with them.
+    // CJK font), so the shapers of a typeface share one face, and so do the instances of a variable font. An entry lives as
+    // long as its typeface does, so the faces of fonts nothing draws with any more, such as a closed project's, go with
+    // them.
     private static readonly ConditionalWeakTable<SKTypeface, SharedFace> s_faces = new();
 
     private readonly SharedFace _face;
@@ -33,7 +38,7 @@ internal sealed class TextShaper : IDisposable
     {
         // The face is immutable, so shapers on several threads can share it. The font holds the scale and the
         // variation position, so each shaper makes its own.
-        _face = s_faces.GetValue(typeface, static typeface => SharedFace.Create(typeface));
+        _face = s_faces.GetValue(FontInstances.SourceOf(typeface), static typeface => SharedFace.Create(typeface));
         _font = new HarfBuzzSharp.Font(_face.Face);
 
         _font.SetScale(FontSizeScale, FontSizeScale);
@@ -62,9 +67,11 @@ internal sealed class TextShaper : IDisposable
     }
 
     public Result ShapeWithAdvance(HarfBuzzSharp.Buffer buffer, SKFont font, bool letterSpacing = false,
-        bool capturePenPositions = false)
+        bool capturePenPositions = false, FontFeatures? features = null)
     {
-        _font.Shape(buffer, letterSpacing ? s_letterSpacingFeatures : []);
+        // Of two settings of a feature HarfBuzz takes the last, so a text that asks for ligatures keeps them.
+        bool vertical = buffer.Direction is Direction.TopToBottom or Direction.BottomToTop;
+        _font.Shape(buffer, [.. letterSpacing ? s_letterSpacingFeatures : [], .. ToHarfBuzz(features, vertical)]);
 
         int length = buffer.Length;
         ReadOnlySpan<GlyphInfo> infos = buffer.GetGlyphInfoSpan();
@@ -92,6 +99,27 @@ internal sealed class TextShaper : IDisposable
         }
 
         return new Result(codepoints, clusters, points, new SKPoint(x, y), pens);
+    }
+
+    // HarfBuzz sets a feature in either direction, and one for the other direction moves the letters off their line. What
+    // sets the text closer in a row has a feature of its own for a column, so the one for a row stands for both.
+    private static IEnumerable<Feature> ToHarfBuzz(FontFeatures? features, bool vertical)
+    {
+        if (features is null) yield break;
+
+        foreach (FontFeature item in features.Items)
+        {
+            string? tag = item.Tag;
+            foreach ((string horizontal, string other) in s_directionFeatures)
+            {
+                if (tag == horizontal && vertical)
+                    tag = features.Find(other) is null ? other : null;
+                else if (tag == other && !vertical)
+                    tag = null;
+            }
+
+            if (tag is not null) yield return new Feature(Tag.Parse(tag), (uint)item.Value);
+        }
     }
 
     public bool HasVariationGlyph(int unicode, uint selector) =>

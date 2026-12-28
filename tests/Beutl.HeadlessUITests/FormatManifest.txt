@@ -202,6 +202,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:CornerRadius>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:FontWeight>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
@@ -304,6 +307,9 @@ Beutl.Utilities
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:CornerRadius>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:FontWeight>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
@@ -684,7 +690,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontStyle, FontWeight, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariations, FontWeight, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
@@ -1015,6 +1021,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Media:FallbackPathSegment
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Media:FontVariation
+  sealed
+  keys: Animations, Axis, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Media:Geometry
   abstract
 [Beutl.Engine]Beutl.Media:GradientBrush
@@ -1501,6 +1510,9 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<T>
   unsealed
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Core]Beutl.Collections:ICoreList<[Beutl.Engine]Beutl.Media:FontVariation>>
+  unsealed
+  keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Graphics.Transformation:Transform>
   unsealed
   keys: (no public parameterless constructor)
@@ -1511,6 +1523,9 @@ Beutl.Utilities
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFamily>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFeatures>
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontStyle>

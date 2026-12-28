@@ -28,7 +28,7 @@ internal static class FontFamilyNames
         yield return family.Name;
         if (fonts?.GetFontName(family) is { } name)
         {
-            foreach (FamilyNameRecord record in name.GetFamilySpellings(family.Name))
+            foreach (FontNameRecord record in name.GetFamilySpellings(family.Name))
             {
                 yield return record.Value;
             }

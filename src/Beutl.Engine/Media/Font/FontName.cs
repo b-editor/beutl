@@ -30,8 +30,8 @@ internal enum KnownNameIds : ushort
     WwsFamilyName = 21,
 }
 
-// A family name record as the name table spells it for one platform and language.
-internal readonly record struct FamilyNameRecord(KnownNameIds NameId, PlatformIDs Platform, ushort LanguageId, string Value);
+// A record of the name table, as it spells a name for one platform and language.
+internal readonly record struct FontNameRecord(KnownNameIds NameId, PlatformIDs Platform, ushort LanguageId, string Value);
 
 internal record FontName
 {
@@ -43,7 +43,7 @@ internal record FontName
         [KnownNameIds.TypographicFamilyName, KnownNameIds.WwsFamilyName, KnownNameIds.FontFamilyName];
 
     // The family name records in every language the table carries, Unicode and Windows platforms only.
-    public IReadOnlyList<FamilyNameRecord> FamilyNames { get; init; } = [];
+    public IReadOnlyList<FontNameRecord> FamilyNames { get; init; } = [];
 
     // sfnt tables store big-endian integers; BinaryReader reads little-endian on every platform.
     internal static ushort ReadUInt16(BinaryReader reader)
@@ -74,7 +74,7 @@ internal record FontName
 
     // The spellings of whichever family record names familyName in some language, checking the
     // typographic, WWS and legacy families in that order; empty when none does.
-    public IReadOnlyList<FamilyNameRecord> GetFamilySpellings(string familyName)
+    public IReadOnlyList<FontNameRecord> GetFamilySpellings(string familyName)
     {
         foreach (KnownNameIds nameId in s_familyNameIds)
         {
@@ -91,10 +91,10 @@ internal record FontName
     // The spelling for the culture: its own Windows record, then US English. Null when the table has
     // neither, since its other spellings can be in any language: Al Nile spells its family in Arabic
     // on Windows and in English only on the Unicode platform, which carries no language.
-    public static string? Localize(IReadOnlyList<FamilyNameRecord> spellings, CultureInfo culture)
+    public static string? Localize(IReadOnlyList<FontNameRecord> spellings, CultureInfo culture)
     {
         string? usEnglish = null;
-        foreach (FamilyNameRecord record in spellings)
+        foreach (FontNameRecord record in spellings)
         {
             if (record.Platform != PlatformIDs.Windows) continue;
             if (record.LanguageId == culture.LCID) return record.Value;
@@ -105,8 +105,20 @@ internal record FontName
     }
 
     public static FontName ReadFontName(Stream stream)
+        => new()
+        {
+            FamilyNames =
+            [
+                .. ReadRecords(stream).Where(record => record.Platform is PlatformIDs.Unicode or PlatformIDs.Windows
+                    && s_familyNameIds.Contains(record.NameId)
+                    && record.Value.Length > 0)
+            ],
+        };
+
+    // Every record of a name table, in every language.
+    internal static List<FontNameRecord> ReadRecords(Stream stream)
     {
-        var entry = new List<(PlatformIDs Platform, ushort Language, KnownNameIds Name, string Value)>();
+        var entry = new List<FontNameRecord>();
 
         using (var reader = new BinaryReader(stream))
         {
@@ -130,20 +142,10 @@ internal record FontName
                 string nameValue = enc.GetString(nameBytes).Replace("\0", string.Empty);
                 reader.BaseStream.Seek(currentPos, SeekOrigin.Begin);
 
-                entry.Add(((PlatformIDs)platformID, languageID, (KnownNameIds)nameID, nameValue));
+                entry.Add(new((KnownNameIds)nameID, (PlatformIDs)platformID, languageID, nameValue));
             }
         }
 
-        return new FontName
-        {
-            FamilyNames =
-            [
-                .. entry
-                    .Where(item => item.Platform is PlatformIDs.Unicode or PlatformIDs.Windows
-                        && s_familyNameIds.Contains(item.Name)
-                        && item.Value.Length > 0)
-                    .Select(item => new FamilyNameRecord(item.Name, item.Platform, item.Language, item.Value))
-            ],
-        };
+        return entry;
     }
 }

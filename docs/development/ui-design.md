@@ -51,7 +51,7 @@ Panels with fields, such as the property panel, use these lines:
 
 | From the right edge of a field | px |
 | --- | --- |
-| The end of a value, or of one before an icon | 12.5 or 34.5 |
+| The end of a value, or of one before an icon or two | 12.5, or 34.5 or 62.5 |
 | The middle of the last icon or swatch | 18, and 28 more for each one before it |
 
 These are not steps of the spacing ramp, because they line up shapes of different widths. The fields of a row inside another start 11 px further in, and their second column stays in its place.
@@ -127,6 +127,8 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
+| A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
+| A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
@@ -142,7 +144,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
-- What is typed or chosen applies at once and is one step of the history. There is no button to apply it, and an input that is not possible goes back to the value before.
+- What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
