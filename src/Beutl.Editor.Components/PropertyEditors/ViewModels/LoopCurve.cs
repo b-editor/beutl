@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Reactive;
+using System.Reflection;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
@@ -26,6 +27,15 @@ internal sealed record LoopCurve(
 
     private static readonly MethodInfo s_createReader =
         typeof(LoopCurve).GetMethod(nameof(CreateReaderCore), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    // One value now and one after each change that a loop of the properties can show. Their row can get an expression that
+    // repeats the keyframes of all of it at any time.
+    public static IObservable<Unit> Observe(IEnumerable<IProperty> properties)
+        => properties
+            .SelectMany(property => FindRow(property) ?? [property])
+            .Distinct()
+            .Select(AnimationOperations.ObserveChanges)
+            .CombineLatest(_ => Unit.Default);
 
     // The times on the scene's clock, in order, at which a loop of the properties finds a keyframe.
     public static MediaTime[] FindKeyTimes(IEnumerable<IProperty> properties)
@@ -67,10 +77,10 @@ internal sealed record LoopCurve(
 
     // An expression that a row shares between its properties repeats the keyframes of all of them.
     private static IEnumerable<IProperty> FindLoopedTogether(IProperty property)
-        => property is IExpressionProperty { Expression: IComponentExpression } && property.GetOwnerObject() is { } owner
-           && CombinedEditorAttribute.FindMembers(owner, property) is { } members
-            ? members
-            : [property];
+        => property is IExpressionProperty { Expression: IComponentExpression } && FindRow(property) is { } row ? row : [property];
+
+    private static IEnumerable<IProperty>? FindRow(IProperty property)
+        => property.GetOwnerObject() is { } owner ? CombinedEditorAttribute.FindMembers(owner, property) : null;
 
     private static IEnumerable<IKeyFrameAnimation> FindAnimations(IProperty property)
         => property.GetPropertyAnimation() switch

@@ -29,7 +29,7 @@ public sealed partial class GraphEditorViewModel
     internal IObservable<Unit> ObserveLoop()
         => LoopedProperties.Count == 0
             ? Observable.ReturnThenNever(Unit.Default)
-            : LoopedProperties.Select(AnimationOperations.ObserveChanges).CombineLatest(_ => Unit.Default);
+            : LoopCurve.Observe(LoopedProperties);
 
     // The keyframe times on the scene's clock while a loop repeats them, or null.
     internal MediaTime[]? FindLoopedTimes()

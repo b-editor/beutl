@@ -103,9 +103,7 @@ internal sealed class LoopViewModel : IDisposable
     // Each change of the properties' keyframes and expressions, and of the element's place, whose start is that of its
     // keyframes too.
     private static IObservable<Unit> Observe(PropertyEditorViewModel editor)
-        => editor.EngineProperties
-            .Select(AnimationOperations.ObserveChanges)
-            .CombineLatest(_ => Unit.Default)
+        => LoopCurve.Observe(editor.EngineProperties)
             .CombineLatest(
                 editor.GetService<Element>() is { } element
                     ? element.Start.GetObservable().CombineLatest(element.Length.GetObservable(), (_, _) => Unit.Default)

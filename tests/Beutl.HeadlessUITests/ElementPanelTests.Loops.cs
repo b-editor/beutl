@@ -371,6 +371,18 @@ public sealed partial class ElementPanelTests
             Assert.That(keyTimes.Repeats.Value, Is.EqualTo(new[] { 1.2, 1.4, 1.6, 2 }.Select(MediaTime.FromSeconds)));
         });
 
+        using var graph = new GraphEditorViewModel(panel.EditorContext, translate.X.GetKeyFrameAnimation()!, panel.Element);
+        int changes = 0;
+        using IDisposable subscription = graph.ObserveLoop().Subscribe(_ => changes++);
+        int before = changes;
+        Assert.That(loop.Curve.Value!.TimeAt(loop.Curve.Value.Last).ToSeconds(), Is.EqualTo(0.8).Within(1e-6));
+        translate.Y.GetKeyFrameAnimation()!.KeyFrames[2].KeyTime.Value = MediaTime.FromSeconds(1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(loop.Curve.Value!.TimeAt(loop.Curve.Value.Last).ToSeconds(), Is.EqualTo(1).Within(1e-6));
+            Assert.That(changes, Is.GreaterThan(before));
+        });
+
         loop.SetMode(LoopMode.Cycle);
         Assert.Multiple(() =>
         {
