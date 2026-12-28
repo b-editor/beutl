@@ -26,7 +26,8 @@ internal sealed class LibraryPins : IDisposable
 
     public void SetPinned(string name, bool isPinned)
     {
-        List<string> names = [.. _names.Where(other => other != name)];
+        // As it is stored now: settings sync changes it without a notice.
+        List<string> names = [.. ReadNames().Where(other => other != name)];
         if (isPinned)
             names.Add(name);
 
@@ -65,8 +66,13 @@ internal sealed class LibraryPins : IDisposable
     private void Read()
     {
         ShowTiles = Preferences.Default.Get(SelectLibraryItemDialogViewModel.ShowTilesKey, true);
+        _names = ReadNames();
+    }
+
+    private static List<string> ReadNames()
+    {
         string json = Preferences.Default.Get(SelectLibraryItemDialogViewModel.PinnedItemsKey, "[]");
-        _names = [.. (JsonSerializer.Deserialize<string?[]>(json) ?? [])
+        return [.. (JsonSerializer.Deserialize<string?[]>(json) ?? [])
             .OfType<string>()
             .Select(SelectLibraryItemDialogViewModel.NormalizePinName)
             .Distinct()];

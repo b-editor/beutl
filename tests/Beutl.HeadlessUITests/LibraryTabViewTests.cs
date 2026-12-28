@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -15,11 +16,13 @@ using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Editor.Services.LibraryThumbnails;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using AvaPoint = Avalonia.Point;
 using TextBlock = Avalonia.Controls.TextBlock;
@@ -91,17 +94,41 @@ public sealed class LibraryTabViewTests
         });
     }
 
-    // The name of an extension that is not installed stays, since settings sync shares the list with other computers.
+    // The name of an extension that is not installed stays, since settings sync shares the list with other computers. What
+    // it brings while the library is open comes without a notice.
     [AvaloniaTest]
     public void Pinning_keeps_names_that_are_unknown_here()
     {
         Preferences.Default.Set(PinnedItemsKey, """["[Missing.Extension]:Glow"]""");
         using Scope scope = Scope.Open(LibraryKind.Effects);
+        Preferences.DefaultStore.SetWithoutNotifying(PinnedItemsKey, """["[Missing.Extension]:Glow", "[Synced.Extension]:Rain"]""");
 
         scope.Library.SetPinned(scope.Library.Kinds[(int)LibraryKind.Effects].Entries.First(), true);
 
         Assert.That(JsonSerializer.Deserialize<string[]>(Preferences.Default.Get(PinnedItemsKey, "[]")),
-            Has.Length.EqualTo(2).And.Contains("[Missing.Extension]:Glow"));
+            Has.Length.EqualTo(3).And.Contains("[Missing.Extension]:Glow").And.Contains("[Synced.Extension]:Rain"));
+    }
+
+    // An extension may register an object before how it looks.
+    [AvaloniaTest]
+    public void A_picture_that_is_registered_after_its_object_is_found()
+    {
+        using Scope scope = Scope.Open(LibraryKind.Elements);
+        Type type = typeof(EditingHandleTestDrawable);
+        var item = new SingleTypeLibraryItem(KnownLibraryItemFormats.EngineObject, type, "Object");
+        var entry = new LibraryEntryViewModel(
+            LibraryKind.Elements, LibraryItemViewModel.CreateFromLibraryItem(item), KnownLibraryItemFormats.EngineObject, type, scope.Library.Thumbnails);
+        Assert.That(entry.Thumbnail, Is.Null);
+
+        LibraryThumbnailRecipes.Register<EditingHandleTestDrawable>((_, _) => { });
+        try
+        {
+            Assert.That(entry.Thumbnail, Is.Not.Null);
+        }
+        finally
+        {
+            LibraryThumbnailRecipes.Unregister<EditingHandleTestDrawable>();
+        }
     }
 
     [AvaloniaTest]
@@ -145,6 +172,28 @@ public sealed class LibraryTabViewTests
             double room = current.Bounds.Bottom - offset;
             Assert.That(top, Is.EqualTo(Math.Min(0, room - 28) + 3).Within(1), $"scrolled by {offset}");
         }
+    }
+
+    // Below a heading that stays, the entries are cut off at their top only.
+    [AvaloniaTest]
+    public void A_wider_pane_shows_the_entries_of_a_scrolled_category_to_its_edge()
+    {
+        using Scope scope = Scope.Open(LibraryKind.Effects);
+        ScrollViewer scroll = scope.Scroll();
+        LibrarySectionView section = scroll.GetVisualDescendants().OfType<LibrarySectionView>().First();
+        scroll.Offset = new Vector(0, 40);
+        HeadlessTestHelpers.Render(2);
+
+        scope.Window.Width = 600;
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scroll.Offset.Y, Is.EqualTo(40));
+            Assert.That(section.Bounds.Width, Is.GreaterThan(500));
+            Assert.That(section.GetVisualDescendants().OfType<ItemsRepeater>().Single().Clip!.Bounds.Right,
+                Is.GreaterThanOrEqualTo(section.Bounds.Width));
+        });
     }
 
     [AvaloniaTest]
@@ -330,7 +379,55 @@ public sealed class LibraryTabViewTests
 
         scope.Library.ToggleShowTiles();
         HeadlessTestHelpers.Render(3);
-        Assert.That(scope.Entries().Select(entry => ((LibraryEntryViewModel)entry.DataContext!).RowName), Does.Contain("Sine Ease in"));
+        TextBlock[] names = [.. scope.Entries().Select(entry => entry.GetVisualDescendants().OfType<TextBlock>().First(text => text.Name == "PART_Name"))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(names.Select(name => name.Text), Does.Contain("Sine Ease in").And.Contains("Exponential Ease in-out"));
+            // They differ at their ends.
+            Assert.That(names.Where(name => name.TextLayout.TextLines.Any(line => line.HasCollapsed)).Select(name => name.Text), Is.Empty);
+        });
+    }
+
+    // The entries stay while the tab is open, and must not keep the controls that showed them before.
+    [AvaloniaTest]
+    public async Task The_controls_of_the_last_look_are_let_go()
+    {
+        using Scope scope = Scope.Open(LibraryKind.Effects);
+        WeakReference tile = LastEntry(scope);
+
+        scope.Library.ToggleShowTiles();
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(await ClosedToolTabReleaseTests.IsCollectedAsync(tile), Is.True);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference LastEntry(Scope scope) => new(scope.Entries().Last());
+    }
+
+    // The preview draws a frame of its own for the pictures of effects and transitions.
+    [AvaloniaTest, SetUICulture("en-US")]
+    public async Task A_search_holds_the_preview_while_it_finds_what_is_shown_on_it()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"library-search-{Guid.NewGuid():N}");
+        using Scope scope = Scope.Open(LibraryKind.Easings, editor);
+        PlayerViewModel player = editor.Player;
+        int others = player.CleanPreviewConsumerCount;
+
+        Search(nameof(Blur));
+        Assert.That(player.CleanPreviewConsumerCount, Is.EqualTo(others + 1));
+        Search("Quadratic");
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Library.SearchResults.Select(section => section.IsEasings), Is.EqualTo(new[] { true }));
+            Assert.That(player.CleanPreviewConsumerCount, Is.EqualTo(others));
+        });
+
+        void Search(string text)
+        {
+            scope.Library.SearchText.Value = text;
+            HeadlessTestHelpers.Render(3);
+        }
     }
 
     private sealed class Store : IExtensionFinder, IServiceProvider

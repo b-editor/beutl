@@ -52,9 +52,29 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        AutomationProperties.SetName(this, Entry?.DisplayName);
+        if (VisualRoot != null)
+            FollowPin();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowPin();
+    }
+
+    // The entry stays while the tab is open, and would keep a control that is gone.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _pinSubscription?.Dispose();
+        _pinSubscription = null;
+    }
+
+    private void FollowPin()
+    {
         _pinSubscription?.Dispose();
         _pinSubscription = Entry?.IsPinned.Subscribe(isPinned => PseudoClasses.Set(":pinned", isPinned));
-        AutomationProperties.SetName(this, Entry?.DisplayName);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

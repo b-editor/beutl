@@ -129,6 +129,25 @@ public sealed class LibraryAddingTests
         });
     }
 
+    // A locked element after it can decide how the two blend, so a transition on this side would change nothing.
+    [AvaloniaTest, SetUICulture("en-US")]
+    public async Task A_transition_is_not_offered_where_a_locked_element_decides()
+    {
+        EditViewModel editor = await OpenAsync();
+        Element element = await AddAsync(editor, new RectShape(), 0, 5, 0, "Box");
+        Element next = await AddAsync(editor, new RectShape(), 5, 5, 0, "Next");
+        next.EnterTransition.Value = new FadeTransition();
+        next.IsLocked.Value = true;
+        using var library = new LibraryTabViewModel(editor);
+        LibraryEntryViewModel fade = Find(library, LibraryKind.Transitions, typeof(FadeTransition));
+        Select(editor, element);
+
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(4));
+        Assert.That(library.FindAddTarget(fade), Is.EqualTo(new LibraryAddTarget(false, "\"Next\" is locked")));
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1));
+        Assert.That(library.FindAddTarget(fade), Is.EqualTo(new LibraryAddTarget(true, "Apply to the start of \"Box\"")));
+    }
+
     [AvaloniaTest, SetUICulture("en-US")]
     public async Task An_easing_goes_on_the_selected_keyframes_of_the_graph_editor()
     {

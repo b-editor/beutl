@@ -1,4 +1,5 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Media.Proxy;
 using Beutl.Testing.Headless;
@@ -10,11 +11,11 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class EditViewModelServicesTests
 {
-    // Absent in the test shell, which starts no proxy store and gives the editor no API client.
+    // Absent in the test shell, which starts no proxy store, gives the editor no API client and has no application around it.
     private static readonly Type[] s_absentInTests =
     [
         typeof(IProxyStore), typeof(IProxyResolver), typeof(IProxyJobQueue), typeof(ProxyEvictionService),
-        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication),
+        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder),
     ];
 
     [AvaloniaTest]

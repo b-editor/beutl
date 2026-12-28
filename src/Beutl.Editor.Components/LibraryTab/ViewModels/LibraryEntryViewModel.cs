@@ -13,9 +13,6 @@ namespace Beutl.Editor.Components.LibraryTab.ViewModels;
 internal sealed class LibraryEntryViewModel(
     LibraryKind kind, LibraryItemViewModel item, string format, Type type, LibraryThumbnailSet? thumbnails, Easing? easing = null)
 {
-    private IAnimatedThumbnailSource? _thumbnail;
-    private bool _thumbnailResolved;
-
     public LibraryKind Kind { get; } = kind;
 
     // What a drag carries and a search looks through.
@@ -40,22 +37,12 @@ internal sealed class LibraryEntryViewModel(
 
     public ReactivePropertySlim<bool> IsPinned { get; } = new();
 
-    // Looked up when the entry is first shown, on the UI thread.
+    // Looked up when the entry is shown, on the UI thread. An extension may register an object before how it looks, so one
+    // that is not there is looked for again.
     public IAnimatedThumbnailSource? Thumbnail
-    {
-        get
-        {
-            if (!_thumbnailResolved)
-            {
-                _thumbnail = Easing == null && LibraryEntryLooks.FindIcon(Type) == null && Item.Data is LibraryItem libraryItem
-                    ? thumbnails?.GetSource(libraryItem, Type)
-                    : null;
-                _thumbnailResolved = true;
-            }
-
-            return _thumbnail;
-        }
-    }
+        => field ??= Easing == null && LibraryEntryLooks.FindIcon(Type) == null && Item.Data is LibraryItem libraryItem
+            ? thumbnails?.GetSource(libraryItem, Type)
+            : null;
 
     public LibraryDrawing? Drawing { get; } = LibraryEntryLooks.FindDrawing(type);
 

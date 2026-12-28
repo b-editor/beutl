@@ -93,10 +93,8 @@ public sealed partial class TimelineTabView
             e.Handled = true;
             ElementDescription description = DescribeObjectAtClick(
                 viewModel, e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId), type);
-            ElementAddResult result = await viewModel.AddElementWithResultAsync(
-                PlaceDrop(viewModel, description.Start, description.Layer)(description));
-            if (result.IsSuccess)
-                Select(viewModel, result.Items[0].PrimaryElement);
+            await ElementAdding.AddAndSelectAsync(
+                viewModel.EditorContext, PlaceDrop(viewModel, description.Start, description.Layer)(description));
         }
         else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)
         {

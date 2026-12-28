@@ -23,4 +23,22 @@ internal static class ElementAdding
 
         return result;
     }
+
+    // Leaves the new element selected, so that the next effect goes on it. Returns whether it was added: an editor that is
+    // closed while it is being prepared stops the add.
+    public static async Task<bool> AddAndSelectAsync(IEditorContext editorContext, ElementDescription description)
+    {
+        try
+        {
+            ElementAddResult result = await AddAsync(editorContext, description);
+            if (!result.IsSuccess) return false;
+
+            editorContext.GetRequiredService<IEditorSelection>().Select(result.Items[0].PrimaryElement);
+            return true;
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+
+        return false;
+    }
 }

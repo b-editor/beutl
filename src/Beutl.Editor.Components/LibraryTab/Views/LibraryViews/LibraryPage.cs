@@ -64,8 +64,20 @@ internal sealed class LibraryPage : UserControl
         _sections.CollectionChanged -= OnSectionsChanged;
         _tiles?.Dispose();
         _tiles = null;
-        _preview?.Dispose();
-        _preview = null;
+        HoldPreview(false);
+    }
+
+    private void HoldPreview(bool hold)
+    {
+        if (hold)
+        {
+            _preview ??= _library.AcquirePreview();
+        }
+        else
+        {
+            _preview?.Dispose();
+            _preview = null;
+        }
     }
 
     // The carousel around the page would take these keys for its pages.
@@ -131,8 +143,8 @@ internal sealed class LibraryPage : UserControl
                 _sectionsPanel.Children.Insert(i, CreateView(section));
         }
 
-        if (VisualRoot != null && _preview == null && _showsPreview())
-            _preview = _library.AcquirePreview();
+        if (VisualRoot != null)
+            HoldPreview(_showsPreview());
 
         if (anchor != null && _scroll.Offset.Y > 0)
         {

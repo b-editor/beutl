@@ -14,12 +14,15 @@ namespace Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 internal sealed class LibrarySectionView : Panel
 {
     private const double HeadingHeight = 28;
+    private const double RowWidth = 168;
+    // The names of the easings are long and differ at their ends, so they are not cut off for a second column.
+    private const double EasingRowWidth = 256;
 
     // What is above the heading, such as the easings that have no place in the table.
     private Control? _lead;
     private Control? _heading;
     private Control? _body;
-    private double _stuck;
+    private (double Offset, Size Size) _stuck;
 
     public LibrarySectionView()
     {
@@ -54,9 +57,9 @@ internal sealed class LibrarySectionView : Panel
 
         double top = _heading.Bounds.Y;
         double stuck = Math.Clamp(scrolled - top, 0, Math.Max(0, Bounds.Height - top - HeadingHeight));
-        if (stuck == _stuck) return;
+        if ((stuck, Bounds.Size) == _stuck) return;
 
-        _stuck = stuck;
+        _stuck = (stuck, Bounds.Size);
         _heading.RenderTransform = stuck > 0 ? new TranslateTransform(0, stuck) : null;
         _body.Clip = stuck > 0 ? new RectangleGeometry(new Rect(-8, stuck, Bounds.Width + 16, _body.Bounds.Height)) : null;
     }
@@ -70,7 +73,7 @@ internal sealed class LibrarySectionView : Panel
     private void Build()
     {
         Children.Clear();
-        (_lead, _heading, _body, _stuck) = (null, null, null, 0);
+        (_lead, _heading, _body, _stuck) = (null, null, null, default);
         if (Section is not { } section) return;
 
         if (section.Title != null)
@@ -125,7 +128,7 @@ internal sealed class LibrarySectionView : Panel
             ItemsSource = entries,
             Layout = ShowTiles
                 ? new HorizontalGridLayout { MinItemWidth = 100, ColumnSpacing = 8, RowSpacing = 10 }
-                : new HorizontalGridLayout { MinItemWidth = 168, ColumnSpacing = 8 },
+                : new HorizontalGridLayout { MinItemWidth = Section!.IsEasings ? EasingRowWidth : RowWidth, ColumnSpacing = 8 },
             ItemTemplate = new FuncDataTemplate<LibraryEntryViewModel>(
                 (_, _) => new LibraryEntryControl { Classes = { ShowTiles ? "tile" : "row" } }, supportsRecycling: true),
         };

@@ -85,7 +85,8 @@ internal static class LibraryElementCategories
             foreach (Bucket bucket in builtIn)
             {
                 int order = Array.IndexOf(bucket.Types, type);
-                if (order < 0 && (bucket.GroupId == null || bucket.GroupId != parent?.Id))
+                // An extension can offer a type of the editor in a group of its own, such as a text with a style.
+                if (parent == null ? order < 0 : bucket.GroupId == null || bucket.GroupId != parent.Id)
                     continue;
 
                 bucket.Items.Add((order < 0 ? int.MaxValue : order, item));

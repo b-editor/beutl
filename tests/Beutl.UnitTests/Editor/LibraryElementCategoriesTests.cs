@@ -68,7 +68,9 @@ public class LibraryElementCategoriesTests
         _library.Register<StrokeTestObject>(KnownLibraryItemFormats.EngineObject, "Ungrouped");
         _library.RegisterGroup("Weather", "Rain and snow", "Test.Weather", group => group
             .Add<RainTestObject>(KnownLibraryItemFormats.EngineObject, "Rain")
+            .Add<EllipseShape>(KnownLibraryItemFormats.EngineObject, "Sun")
             .AddGroup("Winter", winter => winter.Add<SnowTestObject>(KnownLibraryItemFormats.EngineObject, "Snow")));
+        _library.RegisterGroup("Without an ID", group => group.Add<TextBlock>(KnownLibraryItemFormats.EngineObject, "Title"));
         _library.RegisterGroup(GraphicsStrings.LibraryGroup3D, null, KnownLibraryGroupIds.ThreeD, group => group
             .Add<Cube3D>(KnownLibraryItemFormats.EngineObject, "Cube"));
 
@@ -77,11 +79,11 @@ public class LibraryElementCategoriesTests
         Assert.Multiple(() =>
         {
             Assert.That(categories.Select(category => category.Category.Title),
-                Is.EqualTo(new[] { GraphicsStrings.LibraryGroup3D, "Weather", Strings.Others }));
+                Is.EqualTo(new[] { GraphicsStrings.LibraryGroup3D, "Weather", "Without an ID", Strings.Others }));
             Assert.That(categories[1].Category.Description, Is.EqualTo("Rain and snow"));
-            Assert.That(categories[1].Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "Rain", "Snow" }),
-                "A group inside a group belongs to the outer one.");
-            Assert.That(categories[2].Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "Ungrouped" }));
+            Assert.That(categories[1].Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "Rain", "Sun", "Snow" }),
+                "A shape of the editor stays in the group, and a group inside a group belongs to the outer one.");
+            Assert.That(categories[3].Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "Ungrouped" }));
         });
     }
 

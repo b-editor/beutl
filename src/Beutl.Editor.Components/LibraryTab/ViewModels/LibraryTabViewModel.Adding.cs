@@ -48,13 +48,12 @@ public sealed partial class LibraryTabViewModel
         {
             case LibraryKind.Elements:
                 (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, editorContext.GetRequiredService<Scene>());
-                ElementAddResult result = await ElementAdding.AddAsync(editorContext, LibraryElementDescription.Create(
-                    _libraryService, libraryItemId, entry.Type, start, s_defaultElementLength, layer));
-                if (!result.IsSuccess)
+                if (!await ElementAdding.AddAndSelectAsync(editorContext, LibraryElementDescription.Create(
+                        _libraryService, libraryItemId, entry.Type, start, s_defaultElementLength, layer)))
+                {
                     return false;
+                }
 
-                // The next effect goes on it.
-                editorContext.GetRequiredService<IEditorSelection>().Select(result.Items[0].PrimaryElement);
                 break;
 
             case LibraryKind.Effects or LibraryKind.Audio:
@@ -112,14 +111,20 @@ public sealed partial class LibraryTabViewModel
         };
     }
 
-    private LibraryAddTarget FindTransitionTarget() => SelectedElements switch
+    private LibraryAddTarget FindTransitionTarget()
     {
-        [] => new(false, Strings.Library_SelectElement),
-        [Element element] when !ElementEditability.IsEditable(element) => new(false, Format(Strings.Library_Locked, element)),
-        [Element element] => new(true, Format(
-            FindNearerEdge(element) == ElementEdge.Start ? Strings.Library_ApplyToStart : Strings.Library_ApplyToEnd, element)),
-        _ => new(false, Strings.Library_SelectOneElement),
-    };
+        IReadOnlyList<Element> selected = SelectedElements;
+        if (selected is not [Element element])
+            return new(false, selected.Count == 0 ? Strings.Library_SelectElement : Strings.Library_SelectOneElement);
+        if (!ElementEditability.IsEditable(element))
+            return new(false, Format(Strings.Library_Locked, element));
+
+        ElementEdge edge = FindNearerEdge(element);
+        if (ElementTransitionEdits.IsDecidedAcrossLock(element, edge))
+            return new(false, Format(Strings.Library_Locked, ElementTransitionEdits.FindPartner(element, edge)!));
+
+        return new(true, Format(edge == ElementEdge.Start ? Strings.Library_ApplyToStart : Strings.Library_ApplyToEnd, element));
+    }
 
     private ElementEdge FindNearerEdge(Element element)
     {
