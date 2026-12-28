@@ -146,7 +146,7 @@ internal sealed class TextEditViewModel : IDisposable
     }
 
     // The brush of the text, for a fill that is not one color.
-    public Brush? Fill => Target.Fill.Value;
+    public Brush? Fill => Target.Fill.Evaluate(new CompositionContext(_editor.Player.DisplayedTime));
 
     public void SetColor(Color color)
     {
