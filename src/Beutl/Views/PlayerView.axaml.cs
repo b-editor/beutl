@@ -72,6 +72,7 @@ public partial class PlayerView : UserControl
         };
         SetupFrameOnlyInput();
         SetupMarkerPins();
+        SetupSelectionBar();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
@@ -407,6 +408,7 @@ public partial class PlayerView : UserControl
                 .DisposeWith(_disposables);
 
             SubscribeTransformOverlay(vm);
+            SubscribeSelectionBar(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
@@ -434,6 +436,7 @@ public partial class PlayerView : UserControl
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
+                UpdateSelectionBar();
             })
             .DisposeWith(_disposables);
     }
@@ -498,6 +501,14 @@ public partial class PlayerView : UserControl
         if (!vm.AreEditingHandlesShown.Value)
         {
             ClearTransformHandleOverlay();
+            return;
+        }
+
+        // The handles are for one object. Several have boxes in their place.
+        IReadOnlyList<Element> selected = vm.SelectedElements;
+        if (selected.Count > 1)
+        {
+            UpdateSelectionBoxes(vm, selected);
             return;
         }
 
@@ -636,16 +647,22 @@ public partial class PlayerView : UserControl
     {
         if (snap is not { } s)
         {
-            ClearTransformHandleOverlay();
+            if (provider is null)
+                UpdateSelectionBoxes(vm, [element]);
+            else
+                ClearTransformHandleOverlay();
             return;
         }
 
+        transformHandlesOverlay.ShowSelectionBoxes([]);
         transformHandlesOverlay.Update(drawable, element, s.localBounds, s.userMatrix, s.pivotLocal, viewport);
         transformHandlesOverlay.LineDirection = FindLineDirection(drawable, new CompositionContext(time));
         BtlMatrix? downstream = provider is FilterEffect effect and IEditingStageProvider
             ? vm.GetEditingGraphTransform(effect, time)
             : BtlMatrix.Identity;
         transformHandlesOverlay.UpdateEditingHandles(provider ?? drawable as IEditingHandleProvider, time, downstream);
+        vm.ShowSelection(vm.SelectedElements, drawable);
+        UpdateSelectionBar();
     }
 
     private static Orientation? FindLineDirection(BtlDrawable drawable, CompositionContext context)
@@ -725,6 +742,9 @@ public partial class PlayerView : UserControl
     {
         Interlocked.Increment(ref _transformHandleGeneration);
         transformHandlesOverlay.Clear();
+        transformHandlesOverlay.ShowSelectionBoxes([]);
+        (DataContext as PlayerViewModel)?.ShowSelection([], null);
+        UpdateSelectionBar();
         InvalidateTransformHandleResource();
     }
 

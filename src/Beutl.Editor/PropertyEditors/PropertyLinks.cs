@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
@@ -17,6 +18,15 @@ internal static class PropertyLinks
     // The property an edit of property changes: the one at the end of its links, or itself when it has none. Null when
     // the links lead out of its scene, to nothing, to another type of value or back to one of them.
     public static IProperty? FindEdited(IProperty property) => Walk(property, null, null, out _);
+
+    // FindEdited for a command on the object as a whole. Null as well while an expression gives the value, which would hide
+    // the edit, or while the element that the links lead to is locked.
+    public static IProperty<T>? FindEditable<T>(IProperty<T> property)
+        => FindEdited(property) is IProperty<T> edited
+            && edited is not IExpressionProperty { HasExpression: true }
+            && ElementEditability.IsEditable((edited.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
+                ? edited
+                : null;
 
     // The property the link of property names, or null when it has no link or the link leads nowhere.
     public static IProperty? FindFollowed(IProperty property)

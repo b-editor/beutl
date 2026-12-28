@@ -34,6 +34,8 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         // HistoryManager (same as the Output / encoder-settings editors).
         _history = new HistoryManager(new OperationSequenceGenerator());
 
+        ShowsPreviewBar = SettingBinding.Bind(config.ShowPreviewBar, _disposables);
+
         // Each group's "enabled" ToggleSwitch (bound two-way below) gates its dependent rows,
         // which reuse the standard property editors. EditorConfig stays the single source of truth.
         IsOnionSkinEnabled = SettingBinding.Bind(config.IsOnionSkinEnabled, _disposables);
@@ -76,6 +78,8 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
     public IReadOnlyList<RenderScale>? PreviewScaleOptions { get; }
 
     public IReadOnlyReactiveProperty<bool> IsPlaying { get; }
+
+    public ReactiveProperty<bool> ShowsPreviewBar { get; }
 
     public ReactiveProperty<bool> IsOnionSkinEnabled { get; }
 

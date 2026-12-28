@@ -41,6 +41,7 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
             config.PreviewSourceMode.GetObservable().Select(v => (int)v),
             config.SetPreviewSourceModeFromIndex,
             _disposables);
+        ShowsPreviewBar = SettingBinding.Bind(config.ShowPreviewBar, _disposables);
         PreviewGuides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
     }
 
@@ -55,6 +56,8 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
     public ReactiveProperty<string> DisplayPeakLuminanceDescription { get; }
 
     public ReactiveProperty<int> PreviewSourceMode { get; }
+
+    public ReactiveProperty<bool> ShowsPreviewBar { get; }
 
     public PreviewGuideSettingsViewModel PreviewGuides { get; }
 

@@ -452,6 +452,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         return false;
     }
 
+    // The editor that Reveal shows, or null when the shown element does not hold the target.
+    internal IPropertyEditorContext? FindEditor(CoreObject target, string propertyName)
+        => Items.FirstOrDefault(item => IsWithin(target, item.Model)) is not { } holder ? null
+            : (ShowsAllProperties.Value ? null : holder.Fields.Find(target, propertyName)) ?? holder.FindPropertyEditor(target, propertyName);
+
     internal static bool IsWithin(CoreObject target, IHierarchical root)
     {
         return (target as IHierarchical)?.EnumerateAncestors<IHierarchical>().Any(h => ReferenceEquals(h, root)) == true;

@@ -773,6 +773,12 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Vertikal spiegeln</value>
   </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Pfad bearbeiten</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Im Bild zentrieren</value>
+  </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Oben ausrichten</value>
   </data>
@@ -2145,6 +2151,15 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Vorschaueinstellungen</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Aktionsleiste</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Zeigt neben dem, was Sie in der Vorschau auswählen, häufige Aktionen an.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Aktionsleiste anzeigen</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Vorlagen</value>

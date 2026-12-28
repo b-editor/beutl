@@ -151,8 +151,13 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 ## The preview
 
+- The bar beside what was selected in the preview (`PreviewSelectionBar`) has a few buttons for what is done most often. Nothing is only in it: the menu of the preview has the same actions with their names, and more. A selection made on the timeline does not bring it up, a drag and the playback take it away, and it can be switched off.
+- What the bar offers follows from the properties of the object, such as a fill or a source (`PreviewSelectionViewModel`), so an object of an extension has it too.
+- The bar is above the object, below it where the preview ends, or over its top where the object fills the preview.
+- The keys for what is selected are those of the timeline, whether the timeline or the preview has the focus.
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
-- Lines and handles have the same size at any zoom. A line over the picture has a literal color, and one that has to be found has a thin edge in white or black as well, since the picture can have any color.
+- Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found has a thin edge in white or black as well, since the picture can have any color.
+- What is dragged or chosen is in the picture at once, and a drag is one step of the history.
 
 ## The timeline
 

@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.Services;
 
@@ -43,6 +44,24 @@ public class ElementPlacementHelperTests
 
         // One frame right is still on the clip; the turn down reaches the empty layer below.
         Assert.That(anchor, Is.EqualTo((MediaTime.FromSeconds(5) + Frames(scene, 1), 1)));
+    }
+
+    [Test]
+    public void FindFreeLayer_IsTheFirstWithRoomForAllOfThem()
+    {
+        var scene = new Scene();
+        Element[] pair = [Clip(0, 1, 0), Clip(0, 1, 2)];
+        scene.Children.AddRange([.. pair, Clip(0, 1, 5)]);
+        Assert.That(ElementPlacementHelper.FindFreeLayer(scene, pair, 3), Is.EqualTo(4));
+    }
+
+    // A group can have rows without an end, and a locked one takes nothing in.
+    [Test]
+    public void FindFreeLayer_GivesUpInALockedGroupWithoutAnEnd()
+    {
+        using var timeline = new GroupTestTimeline($"clip@0 0-1, group@1+{int.MaxValue} 0-1");
+        timeline["group"].IsLocked.Value = true;
+        Assert.That(ElementPlacementHelper.FindFreeLayer(timeline.Scene, [timeline["clip"]], 1), Is.Null);
     }
 
     [Test]

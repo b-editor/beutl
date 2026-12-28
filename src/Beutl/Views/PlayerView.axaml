@@ -486,6 +486,42 @@
 
                 <Panel Name="pathToolsHost" />
 
+                <!--  Outside the frame panel, so that it keeps its size at any zoom.  -->
+                <Canvas Name="selectionBarHost" ClipToBounds="True">
+                    <Canvas.Styles>
+                        <!--  The keys of the preview keep working after a click, so nothing in the bar takes the focus.  -->
+                        <Style Selector="Button">
+                            <Setter Property="MinWidth" Value="28" />
+                            <Setter Property="Height" Value="28" />
+                            <Setter Property="Padding" Value="6,0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="Focusable" Value="False" />
+                            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
+                        </Style>
+                        <Style Selector="icons|FluentIcon">
+                            <Setter Property="FontSize" Value="16" />
+                        </Style>
+                        <Style Selector="Border.swatch">
+                            <Setter Property="Width" Value="18" />
+                            <Setter Property="Height" Value="18" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ColorPickerButtonOutline}" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="CornerRadius" Value="4" />
+                        </Style>
+                        <Style Selector="Border.swatch:not(.none)">
+                            <Setter Property="Background" Value="{StaticResource ColorControlCheckeredBackgroundBrush}" />
+                        </Style>
+                        <Style Selector="Button:disabled > Border.swatch">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Style>
+                    </Canvas.Styles>
+                    <local:PreviewSelectionBar Name="selectionBar"
+                                               controls:RevealMotion.IsShown="False"
+                                               controls:RevealMotion.Mode="Fade"
+                                               DataContext="{x:Null}" />
+                </Canvas>
+
                 <Canvas Name="effectComparisonOverlay" ClipToBounds="True" IsVisible="False">
                     <Canvas.Styles>
                         <Style Selector="Button.effectComparisonLabel">

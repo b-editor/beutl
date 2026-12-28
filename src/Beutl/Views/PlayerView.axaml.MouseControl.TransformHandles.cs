@@ -96,7 +96,10 @@ public partial class PlayerView
         private bool _shift;
         private float? _lastRotationSnap;
 
-        public Drawable? Drawable => _press?.Drawable;
+        // What was pressed, also by a press that starts no drag. Null for what it took out of the selection.
+        public Drawable? Drawable { get; private set; }
+
+        public bool IsDragging => _ensured is not null;
 
         public bool TimedOut { get; private set; }
 
@@ -134,7 +137,8 @@ public partial class PlayerView
             float delta,
             float newValue)
         {
-            if (property is null) return;
+            // An expression would hide the edit.
+            if (property is null or IExpressionProperty { HasExpression: true }) return;
             if (View.RefusesEdit(property.GetOwnerObject() as IHierarchical)) return;
             if (!ApplyDelta(kf, kfStart, delta))
                 property.Value = newValue;
@@ -177,35 +181,20 @@ public partial class PlayerView
                 return;
             }
 
-            // HitTest returns a handle only while the overlay has a shape, so its state is valid here.
-            TransformHandlesOverlay overlay = View.transformHandlesOverlay;
-            Drawable drawable = overlay.Drawable!;
-            Element? element = overlay.Element;
-            PlayerViewportTransform viewport = overlay.Viewport!;
-            BtlRect localBounds = overlay.LocalBounds;
-            BtlMatrix startUserMatrix = overlay.UserMatrix;
-            BtlPoint pivotLocal = overlay.PivotLocal;
-            startUserMatrix.TryInvert(out BtlMatrix invStartUserMatrix);
+            // The mark is on the object, as far as its selection goes.
+            if (Kind == TransformHandlesOverlay.HandleKind.Center && _shift && View.transformHandlesOverlay.Element is { } marked)
+            {
+                ToggleSelection(marked, View.transformHandlesOverlay.Drawable!);
+                e.Handled = true;
+                return;
+            }
 
-            AvaPoint startImagePos = pp.Position;
-            AvaPoint pivotImage = overlay.PivotImage;
-
-            _press = new PressState(
-                Drawable: drawable,
-                Element: element,
-                Viewport: viewport,
-                LocalBounds: localBounds,
-                StartUserMatrix: startUserMatrix,
-                InvStartUserMatrix: invStartUserMatrix,
-                PivotLocal: pivotLocal,
-                PivotImage: pivotImage,
-                StartImagePos: startImagePos,
-                PressTransform: drawable.Transform.Value,
-                HasDrawingMatrix: true);
-
+            _press = CreatePressOnHandles(pp.Position);
+            Drawable = _press.Drawable;
             _ensured = null;
 
-            EditorSelection.Select(element);
+            Element? element = _press.Element;
+            ViewModel.SelectHere(() => EditorSelection.Select(element));
             View.framePanel.Cursor = TransformHandlesOverlay.GetCursorForHandle(Kind);
 
             // Capture the pointer so handle drags receive Released even when the cursor leaves
@@ -215,6 +204,53 @@ public partial class PlayerView
             _capturedPointer = e.Pointer;
 
             e.Handled = true;
+        }
+
+        private void ToggleSelection(Element element, Drawable drawable)
+        {
+            ViewModel.SelectHere(() => EditorSelection.Toggle(element));
+            Drawable = EditorSelection.SelectedElements.Contains(element) ? drawable : null;
+        }
+
+        // The object is moved through the matrix that it is drawn with, a transition above it included.
+        private static PressState CreatePressOnBody(
+            Drawable drawable, Element? element, PlayerViewportTransform viewport, AvaPoint position, BtlMatrix? drawingMatrix)
+        {
+            BtlMatrix invDrawingMatrix = BtlMatrix.Identity;
+            bool hasDrawing = drawingMatrix is { } matrix && matrix.TryInvert(out invDrawingMatrix);
+            return new PressState(
+                Drawable: drawable,
+                Element: element,
+                Viewport: viewport,
+                LocalBounds: default,
+                StartUserMatrix: hasDrawing ? drawingMatrix!.Value : BtlMatrix.Identity,
+                InvStartUserMatrix: invDrawingMatrix,
+                PivotLocal: default,
+                PivotImage: default,
+                StartImagePos: position,
+                PressTransform: drawable.Transform.Value,
+                HasDrawingMatrix: hasDrawing);
+        }
+
+        // HitTest returns a handle only while the overlay has a shape, so its state is valid here.
+        private PressState CreatePressOnHandles(AvaPoint position)
+        {
+            TransformHandlesOverlay overlay = View.transformHandlesOverlay;
+            Drawable drawable = overlay.Drawable!;
+            BtlMatrix startUserMatrix = overlay.UserMatrix;
+            startUserMatrix.TryInvert(out BtlMatrix invStartUserMatrix);
+            return new PressState(
+                Drawable: drawable,
+                Element: overlay.Element,
+                Viewport: overlay.Viewport!,
+                LocalBounds: overlay.LocalBounds,
+                StartUserMatrix: startUserMatrix,
+                InvStartUserMatrix: invStartUserMatrix,
+                PivotLocal: overlay.PivotLocal,
+                PivotImage: overlay.PivotImage,
+                StartImagePos: position,
+                PressTransform: drawable.Transform.Value,
+                HasDrawingMatrix: true);
         }
 
         // Kind == None path: resolve the drawable via renderer hit-test instead of consuming a handle.
@@ -279,41 +315,33 @@ public partial class PlayerView
             if (drawable == null)
             {
                 _press = null;
-                EditorSelection.SelectOnly([]);
+                ViewModel.SelectHere(() => EditorSelection.SelectOnly([]));
                 return;
             }
 
-            // Walk hierarchical parents so overlapping ZIndex elements don't alias to each other; fall
-            // back to a ZIndex/time-window search only when the drawable's parent is outside this scene
-            // (e.g. nested SceneDrawable).
-            Element? element = drawable.FindHierarchicalParent<Element>();
-            if (element == null || !scene.Children.Contains(element))
+            Element? element = FindElementOf(scene, drawable, displayedTime);
+
+            // Shift adds the element to those that are selected, or takes it out of them.
+            if (element != null && _shift)
             {
-                int zindex = drawable.ZIndex.Value;
-                element = FindEnabledElementAt(scene, zindex, displayedTime);
+                ToggleSelection(element, drawable);
+                _press = null;
+                e.Handled = true;
+                return;
             }
 
             if (element != null)
             {
-                EditorSelection.Select(element);
+                ViewModel.SelectHere(() =>
+                {
+                    if (EditorSelection.SelectedElements.Count > 1) EditorSelection.SelectOnly([element]);
+                    else EditorSelection.Select(element);
+                });
             }
 
-            // A body drag moves the drawable through the matrix it is drawn with, a transition above it included,
-            // whether or not the press is what selects it.
-            BtlMatrix invDrawingMatrix = BtlMatrix.Identity;
-            bool hasDrawing = drawingMatrix is { } matrix && matrix.TryInvert(out invDrawingMatrix);
-            _press = new PressState(
-                Drawable: drawable,
-                Element: element,
-                Viewport: viewport,
-                LocalBounds: default,
-                StartUserMatrix: hasDrawing ? drawingMatrix!.Value : BtlMatrix.Identity,
-                InvStartUserMatrix: invDrawingMatrix,
-                PivotLocal: default,
-                PivotImage: default,
-                StartImagePos: imagePos,
-                PressTransform: drawable.Transform.Value,
-                HasDrawingMatrix: hasDrawing);
+            // The drag moves the drawable whether or not the press is what selects it.
+            _press = CreatePressOnBody(drawable, element, viewport, imagePos, drawingMatrix);
+            Drawable = drawable;
             _ensured = null;
 
             // Capture the pointer for the same reason as OnPressed.
@@ -538,17 +566,21 @@ public partial class PlayerView
 
         private void HandleTranslate(PressState press, EnsuredState ensured, AvaPoint currentImg, PointerEventArgs e)
         {
-            BtlPoint start = press.Viewport.ToFrame(press.StartImagePos).ToBtlPoint();
-            PlacementSnapResult moved = Snap(press, press.Viewport.ToFrame(currentImg).ToBtlPoint() - start, e);
+            AvaPoint moved = press.Viewport.ToFrame(currentImg) - press.Viewport.ToFrame(press.StartImagePos);
+            MoveBy(press, ensured, Snap(press, new Vector((float)moved.X, (float)moved.Y), e));
+        }
 
+        private void MoveBy(PressState press, EnsuredState ensured, PlacementSnapResult moved)
+        {
             if (ensured.InvPostMatrixOfT is not BtlMatrix inv)
             {
                 AbortDrag(
-                    "HandleTranslate: PostMatrixOfT non-invertible (Drawable={DrawableType}); aborting drag.",
+                    "MoveBy: PostMatrixOfT non-invertible (Drawable={DrawableType}); aborting drag.",
                     press.Drawable.GetType().Name);
                 return;
             }
 
+            BtlPoint start = press.Viewport.ToFrame(press.StartImagePos).ToBtlPoint();
             BtlPoint pCurrent = inv.Transform(start + moved.Movement);
             BtlPoint pStart = inv.Transform(start);
             float newX = ensured.StartTransX + pCurrent.X - pStart.X;
@@ -563,7 +595,7 @@ public partial class PlayerView
             if (!float.IsFinite(newX) || !float.IsFinite(newY))
             {
                 AbortDrag(
-                    "HandleTranslate: non-finite translate (newX={NewX}, newY={NewY}); aborting drag.",
+                    "MoveBy: non-finite translate (newX={NewX}, newY={NewY}); aborting drag.",
                     newX, newY);
                 return;
             }

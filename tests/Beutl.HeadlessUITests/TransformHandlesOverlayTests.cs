@@ -379,9 +379,11 @@ public partial class TransformHandlesOverlayTests
             var playhead = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 27 / 10);
             clock.Seek(playhead);
             await RenderPreview(editor);
-            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, RawInputModifiers.Shift);
-            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
-            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left, RawInputModifiers.Shift);
+            // A corner goes where the pointer does only with Shift, which takes a pressed object out of the selection.
+            RawInputModifiers free = corner ? RawInputModifiers.Shift : RawInputModifiers.None;
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, free);
+            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton | free);
+            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left, free);
             Assert.That(clock.CurrentTime.Value, Is.EqualTo(playhead));
 
             // Compare the resulting frame to the exact same frame before the drag.

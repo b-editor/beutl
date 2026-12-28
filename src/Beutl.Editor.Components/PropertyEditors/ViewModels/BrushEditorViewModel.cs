@@ -238,6 +238,12 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     public ReactivePropertySlim<bool> IsExpanded { get; } = new();
 
+    // Whether the window of the brush is open.
+    internal ReactivePropertySlim<bool> IsWindowOpen { get; } = new();
+
+    // Set for the window to open, or to close, by what is not the field of the brush. The field does it once it is on the screen.
+    internal ReactivePropertySlim<bool?> RequestedWindow { get; } = new();
+
     // What the field says in place of a picture: that there is no brush, or which one it refers to.
     internal IReadOnlyReactiveProperty<string?> FieldText => _fieldText ??= Value
         .CombineLatest(CurrentTargetName, (value, reference) => value is null ? StatusStrings.None : value is BrushPresenter ? reference : null)

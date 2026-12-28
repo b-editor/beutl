@@ -773,6 +773,12 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Flip vertically</value>
   </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Edit Path</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Center in Frame</value>
+  </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Align top</value>
   </data>
@@ -2146,6 +2152,15 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Preview Settings</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Action Bar</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Shows common actions beside what you select in the preview.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Show Action Bar</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Templates</value>

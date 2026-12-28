@@ -3,7 +3,9 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
 using Beutl.IO;
 using Beutl.Media;
@@ -15,6 +17,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.Dialogs;
 using Beutl.Views.Dialogs;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
 using Icon = FluentIcons.Common.Icon;
@@ -63,6 +66,11 @@ public partial class PlayerView
         };
         addMarkerHere.Click += OnAddMarkerHereClick;
         var addMarkerSeparator = new FAMenuFlyoutSeparator();
+        var selectionSeparator = new FAMenuFlyoutSeparator();
+        FAMenuFlyoutItemBase[] selectionItems = [.. CreateSelectionItems()];
+        var showBar = new FAToggleMenuFlyoutItem { Text = Strings.PreviewBar_Show };
+        ToolTip.SetTip(showBar, Strings.PreviewBar_Description);
+        showBar.Click += (_, _) => (DataContext as PlayerViewModel)?.ShowsPreviewBar.Value = showBar.IsChecked;
 
         var menu = new FAMenuFlyout()
         {
@@ -74,9 +82,12 @@ public partial class PlayerView
                 _saveElementAsImage,
                 _sendFrameToAgent,
                 fitPreview,
-                frameOnly
+                frameOnly,
+                showBar
             }
         };
+        for (int i = 0; i < selectionItems.Length; i++) menu.Items.Insert(i, selectionItems[i]);
+        menu.Items.Insert(selectionItems.Length, selectionSeparator);
         menu.Opening += (sender, e) =>
         {
             TakeMenuFramePoint();
@@ -88,9 +99,34 @@ public partial class PlayerView
                 return;
             }
 
+            SelectForMenu();
+            PreviewSelectionViewModel? selection = isFrameOnly ? null : (DataContext as PlayerViewModel)?.Selection.Value;
+            selection?.Refresh();
+            foreach (FAMenuFlyoutItemBase item in selectionItems)
+            {
+                var action = (PreviewAction)item.Tag!;
+                item.IsVisible = selection?.Actions.Contains(action) == true;
+                item.IsEnabled = selection?.IsEnabled(action) == true;
+                switch (item)
+                {
+                    case FAMenuFlyoutItem command:
+                        command.InputGesture = PreviewSelectionBar.GetGesture(action);
+                        break;
+                    case FAMenuFlyoutSubItem choices:
+                        choices.Items.Clear();
+                        if (selection?.Fit is not { } fit) break;
+                        foreach (FARadioMenuFlyoutItem choice in CreateFitItems(fit)) choices.Items.Add(choice);
+                        break;
+                }
+            }
+
+            selectionSeparator.IsVisible = selection is not null;
+
             // The frame-only view selects nothing and edits nothing, so only what looks at the frame stays.
             _saveElementAsImage.IsVisible = !isFrameOnly;
             _sendFrameToAgent.IsVisible = !isFrameOnly;
+            showBar.IsVisible = !isFrameOnly;
+            showBar.IsChecked = DataContext is PlayerViewModel { ShowsPreviewBar.Value: true };
             addMarkerHere.IsVisible = !isFrameOnly;
             addMarkerSeparator.IsVisible = !isFrameOnly;
             // A pin goes on the point the menu was opened at, on the frame shown, which playback would move away from.
@@ -104,6 +140,71 @@ public partial class PlayerView
             frameOnly.InputGesture = GetPreviewCommandGesture(SceneEditorExtension.TogglePreviewFrameOnlyCommandId);
         };
         control.ContextFlyout = menu;
+    }
+
+    // What the bar offers, except for the button that opens this menu.
+    private IEnumerable<FAMenuFlyoutItemBase> CreateSelectionItems()
+    {
+        foreach (PreviewAction action in Enum.GetValues<PreviewAction>().Except([PreviewAction.More]))
+        {
+            if (action == PreviewAction.Fit)
+            {
+                yield return new FAMenuFlyoutSubItem
+                {
+                    Text = PreviewSelectionBar.GetName(action),
+                    IconSource = PreviewSelectionBar.GetIcon(action),
+                    Tag = action,
+                };
+                continue;
+            }
+
+            var item = new FAMenuFlyoutItem
+            {
+                Text = PreviewSelectionBar.GetName(action),
+                IconSource = PreviewSelectionBar.GetIcon(action),
+                Tag = action,
+            };
+            item.Click += (_, _) => Perform(action, null);
+            yield return item;
+        }
+    }
+
+    // The menu is for the element that it is opened on. Beside all of them, it is for those that are selected.
+    private void SelectForMenu()
+    {
+        if (_menuFramePoint is not { } point
+            || DataContext is not PlayerViewModel { IsPlaybackActive: false, AreEditingHandlesShown.Value: true, Scene: { } scene } viewModel)
+        {
+            return;
+        }
+
+        MediaTime time = viewModel.DisplayedTime;
+        SceneRenderer renderer = viewModel.EditViewModel.Renderer.Value;
+        if (QueryRenderThread(
+                () => renderer.IsDisposed ? null : renderer.HitTest(renderer.Compositor.EvaluateGraphics(time), point), null) is not { } drawable
+            || FindElementOf(scene, drawable, time) is not { } element)
+        {
+            return;
+        }
+
+        if (!viewModel.SelectedElements.Contains(element))
+        {
+            _lastSelected.SetTarget(drawable);
+            viewModel.SelectHere(() => viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectOnly([element]));
+            UpdateTransformHandles();
+        }
+        // Another object of the element.
+        else if (viewModel.SelectedElements is [_] selected && element.Objects.Contains(drawable)
+            && !ReferenceEquals(viewModel.Selection.Value?.Drawable, drawable))
+        {
+            _lastSelected.SetTarget(drawable);
+            UpdateTransformHandles();
+            viewModel.ShowSelection(selected, drawable);
+        }
+
+        // The handles of what has just been selected are still on their way, but the menu opens now.
+        if (viewModel.Selection.Value?.Elements.SequenceEqual(viewModel.SelectedElements) != true)
+            viewModel.ShowSelection(viewModel.SelectedElements, drawable);
     }
 
     private void OnFitPreviewClick(object? sender, RoutedEventArgs e)

@@ -149,6 +149,14 @@ public partial class PlayerView
             editor, scene, files, frame, PlayheadPlacement.FindLayer(scene, frame), image, _captionTemplateChooser,
             editor.FindToolTab<TimelineTabViewModel>(), position, storage);
 
+    // Walk hierarchical parents so overlapping ZIndex elements don't alias to each other; fall
+    // back to a ZIndex/time-window search only when the drawable's parent is outside this scene
+    // (e.g. nested SceneDrawable).
+    private static Element? FindElementOf(Scene scene, Drawable drawable, MediaTime time)
+        => drawable.FindHierarchicalParent<Element>() is { } element && scene.Children.Contains(element)
+            ? element
+            : FindEnabledElementAt(scene, drawable.ZIndex.Value, time);
+
     private static Element? FindEnabledElementAt(Scene scene, int zIndex, MediaTime time)
     {
         return scene.Children.FirstOrDefault(v =>
