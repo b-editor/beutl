@@ -81,6 +81,8 @@
       "TextAlignment": 0,
       "WritingMode": 0,
       "SplitByCharacters": false,
+      "FontVariations": [],
+      "FontFeatures": {},
       "Text": "",
       "Pen": null,
       "Fill": {

@@ -51,7 +51,7 @@ Panels with fields, such as the property panel and the scene settings, use these
 
 | From the right edge of a field | px |
 | --- | --- |
-| The end of a value, or of one before an icon | 12.5 or 34.5 |
+| The end of a value, or of one before an icon or two | 12.5, or 34.5 or 62.5 |
 | The middle of the last icon or swatch | 18, and 28 more for each one before it |
 
 These are not steps of the spacing ramp, because they line up shapes of different widths. The fields of a row inside another start 11 px further in, and their second column stays in its place.
@@ -127,6 +127,8 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
+| A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
+| A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
