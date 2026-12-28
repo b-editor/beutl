@@ -46,18 +46,25 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     /// </summary>
     /// <returns>Whether the page's word was taken for either of the two.</returns>
     public bool ReplaceOn(Drawable picture, HtmlClip tie)
+        => ReplaceOn(picture, tie, apply: true);
+
+    /// <summary>Whether <see cref="ReplaceOn"/> would take the page's word for either of the two, without changing them.</summary>
+    internal bool WouldReplaceOn(Drawable picture, HtmlClip tie)
+        => ReplaceOn(picture, tie, apply: false);
+
+    private bool ReplaceOn(Drawable picture, HtmlClip tie, bool apply)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(tie);
         bool opacity = KeepsOpacity(picture, tie);
         bool transform = KeepsTransform(picture, tie);
-        if (opacity)
+        if (opacity && apply)
         {
             ApplyOpacityTo(picture);
             ApplyOpacityTo(tie);
         }
 
-        if (transform)
+        if (transform && apply)
         {
             ApplyTransformTo(picture);
             KeepTransformOn(tie);

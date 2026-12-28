@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
@@ -153,6 +154,372 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(_scene.Children, Does.Not.Contain(title));
         Assert.That(At("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
         Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void A_locked_element_that_the_file_does_not_change_is_not_reported_or_redeferred(
+        [Values("page", "clip", "page layer")] string locked)
+    {
+        HtmlCompositionSync sync = Place();
+        Element page = At("film");
+        Element intro = At("intro");
+        switch (locked)
+        {
+            case "page":
+                page.IsLocked.Value = true;
+                break;
+            case "clip":
+                intro.IsLocked.Value = true;
+                break;
+            default:
+                _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = page.ZIndex.Value }, IsLocked = { Value = true } });
+                break;
+        }
+
+        At("title").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(changes.Notes, Is.Empty);
+        }
+
+        HtmlCompositionChanges again = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(again.IsEmpty, Is.True);
+            Assert.That(again.Notes, Is.Empty);
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    [TestCase("film", true)]
+    [TestCase("film", false)]
+    [TestCase("title", true)]
+    [TestCase("title", false)]
+    public void Opening_a_scene_with_a_locked_unchanged_element_reports_nothing(string target, bool remembered)
+    {
+        if (remembered)
+        {
+            Place();
+        }
+        else
+        {
+            // As saved by a version that remembered nothing: no sync has read the composition.
+            HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        }
+
+        At(target).IsLocked.Value = true;
+        SaveAndReload();
+
+        HtmlCompositionSync sync = Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.MediaLayout), Is.Empty);
+            Assert.That(sync.TakeChanges(), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void Opening_a_scene_without_the_memory_reports_a_locked_element_the_file_changed()
+    {
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        At("title").IsLocked.Value = true;
+        SaveAndReload();
+        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" """, """data-start="2" data-duration="4" """));
+
+        HtmlCompositionSync sync = Follow();
+
+        HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Message, Is.EqualTo("title"), "the message holds only the clip names");
+            Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "the locked element is left as it is");
+        }
+
+        At("title").IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "it takes what the file says once it is unlocked");
+    }
+
+    // What a rule test compares: everything of an element that a reading of the file can change, without the ids that each scene gives its own
+    // objects.
+    private static string ElementState(Element element)
+    {
+        var parts = new List<string>
+        {
+            element.Name.Value,
+            element.Start.Value.Flicks.ToString(CultureInfo.InvariantCulture),
+            element.Length.Value.Flicks.ToString(CultureInfo.InvariantCulture),
+            element.ZIndex.Value.ToString(CultureInfo.InvariantCulture),
+            element.IsLocked.Value.ToString(),
+        };
+        foreach (EngineObject obj in element.Objects)
+        {
+            switch (obj)
+            {
+                case HtmlClip clip:
+                    parts.Add(
+                        $"clip={clip.IsEnabled.Value}:{clip.ClipId.Value}:{clip.Source.Value?.Uri?.LocalPath}:{clip.Width.Value.ToString(CultureInfo.InvariantCulture)}:{clip.Height.Value.ToString(CultureInfo.InvariantCulture)}");
+                    foreach (HtmlVariable variable in clip.Variables.OrderBy(variable => variable.Name.Value, StringComparer.Ordinal))
+                    {
+                        string value = variable switch
+                        {
+                            HtmlTextVariable text => $"text={text.Value.Value}",
+                            HtmlNumberVariable number => $"number={number.Value.Value.ToString("R", CultureInfo.InvariantCulture)}",
+                            HtmlBooleanVariable boolean => $"boolean={boolean.Value.Value}",
+                            HtmlColorVariable color => $"color={color.Value.Value}",
+                            _ => variable.GetType().Name,
+                        };
+                        parts.Add($"variable={variable.Name.Value}:{value}");
+                    }
+
+                    break;
+                case SourceSound sound:
+                    parts.Add(
+                        $"sound={sound.Source.Value?.Uri?.LocalPath}:{sound.OffsetPosition.Value.Flicks}:{sound.Speed.Value.ToString(CultureInfo.InvariantCulture)}:{sound.Gain.Value.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+                case Drawable drawable:
+                    parts.Add($"drawable={drawable.Opacity.Value.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+            }
+        }
+
+        return string.Join("|", parts);
+    }
+
+    private const string RuleComposition = """
+        <!doctype html>
+        <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"extra","type":"number","default":1}]'>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="other" class="clip" data-start="6" data-duration="1" data-track-index="1">Other</section>
+          <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+          <section id="caption" class="clip" data-start="1" data-duration="4" data-track-index="3">Caption</section>
+          <audio id="music" src="a.mp3" data-start="5" data-duration="1" data-track-index="7" data-media-start="1" data-volume="0.5"></audio>
+        </div>
+        </body>
+        </html>
+        """;
+
+    [Test]
+    public void A_locked_element_is_reported_exactly_when_the_file_would_change_it()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp3"), []);
+        File.WriteAllBytes(Path.Combine(_folder, "b.mp3"), []);
+        (string Name, Func<string> Edited)[] edits =
+        [
+            ("nothing", () => RuleComposition),
+            ("whitespace only", () => Edit(RuleComposition, "<body>", "<body> ")),
+            ("another clip's time", () => Edit(RuleComposition, """id="other" class="clip" data-start="6" """, """id="other" class="clip" data-start="7" """)),
+            ("its own start", () => Edit(RuleComposition, """id="title" class="clip" data-start="1" """, """id="title" class="clip" data-start="2" """)),
+            ("its own duration", () => Edit(RuleComposition, """id="title" class="clip" data-start="1" data-duration="4" """, """id="title" class="clip" data-start="1" data-duration="3" """)),
+            ("its own track index", () => Edit(RuleComposition, "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"2\"", "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"5\"")),
+            ("its own z-index", () => Edit(RuleComposition, "id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" style=\"z-index: 3\" data-start=\"1\"")),
+            ("media start", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"2\" data-volume=\"0.5\"")),
+            ("playback rate", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"1\" data-playback-rate=\"2\" data-volume=\"0.5\"")),
+            ("volume", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"1\" data-volume=\"0.25\"")),
+            ("source", () => Edit(RuleComposition, "src=\"a.mp3\"", "src=\"b.mp3\"")),
+            ("a variable's default", () => Edit(RuleComposition, """{"id":"title","type":"string","default":"Hello"}""", """{"id":"title","type":"string","default":"Bonjour"}""")),
+            ("an added variable", () => Edit(RuleComposition, """{"id":"extra","type":"number","default":1}]""", """{"id":"extra","type":"number","default":1},{"id":"added","type":"string","default":"Added"}]""")),
+            ("a removed variable", () => Edit(RuleComposition, """,{"id":"extra","type":"number","default":1}""", string.Empty)),
+            ("the page's duration", () => Edit(RuleComposition, "data-start=\"0\" data-duration=\"10\" data-width=\"1280\"", "data-start=\"0\" data-duration=\"12\" data-width=\"1280\"")),
+        ];
+        (string Target, string? Layer)[] locks =
+        [
+            ("film", null),
+            ("film", "layer"),
+            ("title", null),
+            ("title", "layer"),
+            ("music", null),
+            ("music", "layer"),
+        ];
+
+        foreach ((string target, string? lockedLayer) in locks)
+        {
+            foreach ((string editName, Func<string> edited) in edits)
+            {
+                string combination = $"locked {target}{(lockedLayer is null ? string.Empty : " on its layer")} with {editName}";
+                File.WriteAllText(_file, RuleComposition);
+                var lockedScene = new Scene(1920, 1080, "locked");
+                var unlockedScene = new Scene(1920, 1080, "unlocked");
+                HtmlCompositionSync lockedSync = Place(lockedScene);
+                HtmlCompositionSync unlockedSync = Place(unlockedScene);
+                try
+                {
+                    Element lockedElement = At(target, lockedScene);
+                    if (lockedLayer is null)
+                    {
+                        lockedElement.IsLocked.Value = true;
+                    }
+                    else
+                    {
+                        lockedScene.Layers.Add(new TimelineLayer { ZIndex = { Value = lockedElement.ZIndex.Value }, IsLocked = { Value = true } });
+                    }
+
+                    Element unlockedElement = At(target, unlockedScene);
+                    string lockedBefore = ElementState(lockedElement);
+                    string unlockedBefore = ElementState(unlockedElement);
+                    string text = edited();
+                    File.WriteAllText(_file, text);
+
+                    int reportsBefore = _host.Reports.Count;
+                    HtmlCompositionChanges lockedChanges = lockedSync.Reconcile(_file);
+                    HtmlCompositionReport[] lockedReports = [.. _host.Reports.Skip(reportsBefore).Where(r => r.Kind == HtmlCompositionReportKind.LockedElements)];
+                    bool reported = lockedReports.Length > 0;
+                    bool nameReported = lockedReports.Any(r => (r.Message ?? string.Empty).Split(", ").Contains(target));
+                    bool warningInNotes = lockedChanges.Notes.Any(note => note.StartsWith("Skipped clips with protected elements or locked layers:", StringComparison.Ordinal));
+
+                    Assert.That(ElementState(lockedElement), Is.EqualTo(lockedBefore), $"{combination}: the locked element is never changed");
+                    Assert.That(reported, Is.EqualTo(nameReported), $"{combination}: a report names the locked element");
+                    Assert.That(warningInNotes, Is.EqualTo(reported), $"{combination}: the warning in the notes matches the report");
+
+                    HtmlCompositionChanges unlockedChanges = unlockedSync.Reconcile(_file);
+                    bool unlockedChanged = !string.Equals(ElementState(unlockedElement), unlockedBefore, StringComparison.Ordinal);
+                    Assert.That(reported, Is.EqualTo(unlockedChanged), $"{combination}: reported exactly when the unlocked reading changes the element");
+
+                    if (lockedLayer is null)
+                    {
+                        lockedElement.IsLocked.Value = false;
+                    }
+                    else
+                    {
+                        lockedScene.Layers.Remove(lockedScene.Layers.Single(layer => layer.IsLocked.Value && layer.ZIndex.Value == lockedElement.ZIndex.Value));
+                    }
+
+                    lockedSync.Reconcile(_file);
+                    string lockedState = StateOf(lockedScene);
+                    string unlockedState = StateOf(unlockedScene);
+                    Assert.That(lockedState, Is.EqualTo(unlockedState), $"{combination}: both scenes are equal after unlocking and reading again");
+                }
+                finally
+                {
+                    lockedSync.Dispose();
+                    unlockedSync.Dispose();
+                }
+            }
+        }
+
+        static string StateOf(Scene scene)
+            => string.Join("\n", scene.Children.OrderBy(e => e.Name.Value, StringComparer.Ordinal)
+                .Select(e => $"{e.Name.Value}: {ElementState(e)}"));
+    }
+
+    [Test]
+    public void A_held_back_edit_that_the_file_takes_back_is_no_longer_reported_and_one_that_stays_is_taken_on_unlock()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        title.IsLocked.Value = true;
+        string moved = Composition.Replace("""<section id="title" class="clip" data-start="1" """, """<section id="title" class="clip" data-start="2" """);
+        File.WriteAllText(_file, moved);
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Message, Is.EqualTo("title"));
+            Assert.That(changes.Notes, Has.Some.StartsWith("Skipped clips with protected elements or locked layers: title."));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        // The file goes back to what the element has: the deferral ends.
+        File.WriteAllText(_file, Composition);
+        _host.Reports.Clear();
+        HtmlCompositionChanges back = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(back.Notes, Has.None.StartsWith("Skipped clips"));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        // A held-back edit that stays is taken when the clip is unlocked, after another clip was edited in between.
+        File.WriteAllText(_file, moved);
+        sync.Reconcile(_file);
+        Assert.That(_host.Reports.Count(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.EqualTo(1));
+        At("intro").Start.Value = MediaTime.FromSeconds(0.5);
+        sync.Flush();
+        _host.Reports.Clear();
+        HtmlCompositionChanges stillHeld = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements).Message, Does.Contain("title"));
+            Assert.That(stillHeld.Notes, Has.Some.Contains("title"));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        _host.Reports.Clear();
+        title.IsLocked.Value = false;
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void A_locked_picture_that_still_waits_to_be_laid_out_for_another_file_is_reported_and_kept()
+    {
+        AddPhoto();
+        RenamePhoto("photo.png", "b.png");
+        // The picture takes the new file without the page being asked where it puts it, and waits for the layout.
+        _sync!.Reconcile(_file);
+        Assert.That(Photo, Is.EqualTo("b.png: 250 x 250 % at (-530, -305), opacity 50"));
+
+        At("photo").IsLocked.Value = true;
+        _sync.PrepareAll();
+        HtmlCompositionChanges changes = _sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements).Message, Is.EqualTo("photo"));
+            Assert.That(changes.Notes, Has.Some.StartsWith("Skipped clips with protected elements or locked layers: photo."));
+            Assert.That(Photo, Is.EqualTo("b.png: 250 x 250 % at (-530, -305), opacity 50"), "the locked picture is left as it is");
+        }
+
+        _host.Reports.Clear();
+        At("photo").IsLocked.Value = false;
+        _sync.PrepareAll();
+        _sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Photo, Is.EqualTo(LargePhoto));
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_page_that_the_person_resized_and_locked_is_not_reported_for_a_new_page_duration(bool byLayer)
+    {
+        HtmlCompositionSync sync = Place();
+        Element page = At("film");
+        page.Length.Value = MediaTime.FromSeconds(15);
+        if (byLayer)
+        {
+            _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = page.ZIndex.Value }, IsLocked = { Value = true } });
+        }
+        else
+        {
+            page.IsLocked.Value = true;
+        }
+
+        File.WriteAllText(_file, Composition.Replace("data-duration=\"10\"", "data-duration=\"12\""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(changes.Notes, Has.None.StartsWith("Skipped clips"));
+            Assert.That(page.Length.Value, Is.EqualTo(MediaTime.FromSeconds(15)));
+        }
     }
 
     [Test]

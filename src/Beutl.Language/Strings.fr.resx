@@ -266,6 +266,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>Ces éléments sont des copies de clips du fichier. Ils restent tels quels et ne suivent pas le fichier : {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>Les modifications du fichier n&apos;ont pas été appliquées à ces clips, car leurs éléments ou calques sont verrouillés ou protégés : {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Enregistrez les modifications en attente et terminez les exportations en cours avant de rouvrir le projet depuis le disque.</value>
   </data>
