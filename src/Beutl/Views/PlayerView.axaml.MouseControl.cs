@@ -426,8 +426,8 @@ public partial class PlayerView
                     var handler = CreateTransformHandlesHandler(viewModel, kind);
                     _mouseState = handler;
                     handler.OnPressed(e);
-                    // A press with no hit-test answer keeps the drawable the handles follow.
-                    if (!handler.TimedOut)
+                    // A press with no hit-test answer keeps the drawable the handles follow, and one that edits a text has set it.
+                    if (!handler.TimedOut && _textEdit is null)
                         _lastSelected.SetTarget(handler.Drawable);
                     UpdateSelectionBar();
                     return;

@@ -124,15 +124,6 @@ internal sealed partial class StyledText : IEquatable<StyledText>
             }
         }
 
-        // Two halves of a line break can be in different tags.
-        for (int i = text.Length - 1; i > 0; i--)
-        {
-            if (text[i] != '\n' || text[i - 1] != '\r') continue;
-
-            text.Remove(i - 1, 1);
-            styles.RemoveAt(i - 1);
-        }
-
         return new StyledText(text.Replace('\r', '\n').ToString(), [.. styles]);
     }
 

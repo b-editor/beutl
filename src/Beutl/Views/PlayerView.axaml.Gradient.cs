@@ -27,7 +27,11 @@ public partial class PlayerView
 
     private static readonly Cursor s_addColor = new(StandardCursorType.DragCopy);
 
-    private Cursor? _gradientCursor;
+    // The cursor for what is edited under the pointer, while it is shown.
+    private Cursor? _editCursor;
+
+    // The gradient that nothing in the frame is drawn with, such as the fill of a text whose letters all have a color tag.
+    private BrushEditorViewModel? _unseenGradient;
 
     private void SubscribeGradient(PlayerViewModel viewModel)
     {
@@ -40,29 +44,39 @@ public partial class PlayerView
         Disposable.Create(() =>
         {
             _gradientPlace = null;
+            _unseenGradient = null;
             _radialHandle = default;
             gradientOverlay.Show(null);
         }).DisposeWith(_disposables);
     }
 
-    // The gradient that is edited on the object with the handles.
-    private BrushEditorViewModel? FindGradient()
+    // The gradient whose window is open, on the object with the handles.
+    private BrushEditorViewModel? FindOpenGradient()
         => _textEdit is null && DataContext is PlayerViewModel viewModel
             && viewModel.EditViewModel.GetService<OpenBrush>()?.Current.Value is { IsDisposed: false, Value.Value: GradientBrush } brush
             && brush.Painted is Drawable painted && ReferenceEquals(painted, transformHandlesOverlay.Drawable)
                 ? brush
                 : null;
 
+    // The same while it is seen, and has its line in place of the handles.
+    private BrushEditorViewModel? FindGradient() => FindOpenGradient() is { } brush && brush != _unseenGradient ? brush : null;
+
+    private void UpdateHiddenHandles()
+    {
+        transformHandlesOverlay.HidesHandles = FindGradient() is not null || _textEdit is not null;
+        UpdateSelectionBar();
+    }
+
     private void UpdateGradient()
     {
-        BrushEditorViewModel? brush = FindGradient();
-        transformHandlesOverlay.HidesHandles = brush is not null || _textEdit is not null;
-        UpdateSelectionBar();
+        BrushEditorViewModel? brush = FindOpenGradient();
+        UpdateHiddenHandles();
         if (brush is null)
         {
             _gradientPlace = null;
+            _unseenGradient = null;
             ShowGradient();
-            if (_gradientCursor is not null) framePanel.Cursor = _gradientCursor = null;
+            if (_textEdit is null) ShowEditCursor(null);
             return;
         }
 
@@ -86,6 +100,8 @@ public partial class PlayerView
                     _gradientPlace = found is { Box: { Width: > 0, Height: > 0 } box, Transform: var transform }
                         ? (drawable, box, transform * matrix)
                         : null;
+                    _unseenGradient = _gradientPlace is null ? brush : null;
+                    UpdateHiddenHandles();
                     ShowGradient();
                 });
             }
@@ -133,16 +149,21 @@ public partial class PlayerView
     // Says what a press would do.
     private void ShowGradientCursor(PointerEventArgs e)
     {
-        Cursor? cursor = gradientOverlay.HitTest(e.GetPosition(image)) switch
+        ShowEditCursor(DataContext is not PlayerViewModel { IsMoveMode.Value: true } ? null : gradientOverlay.HitTest(e.GetPosition(image)) switch
         {
             (GradientHandle.Line, _) => s_addColor,
             not null => Cursors.Hand,
             null => null,
-        };
-        if (cursor == _gradientCursor) return;
+        });
+    }
 
-        _gradientCursor = cursor;
-        framePanel.Cursor = cursor;
+    // Null when nothing that is edited is under the pointer. A tool that was chosen meanwhile has set its own cursor, which stays.
+    private void ShowEditCursor(Cursor? cursor)
+    {
+        if (cursor == _editCursor) return;
+
+        if (cursor is not null || framePanel.Cursor == _editCursor) framePanel.Cursor = cursor;
+        _editCursor = cursor;
     }
 
     private MouseControlGradient? CreateGradientHandler(PlayerViewModel viewModel, AvaPoint point)

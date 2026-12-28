@@ -123,6 +123,38 @@ public sealed class PreviewTextEditTests
         await host.PressKeyAsync(Key.Back);
         await host.RenderAsync();
         Assert.That((Shown(host).Caret, Shown(host).Map.FindLine(6)), Is.EqualTo((6, 2)), "a line without letters");
+
+        Edit(host)!.Select(0, 0);
+        await host.PressAsync(CaretOf(host, 6));
+        Assert.That(Edit(host)?.Caret, Is.EqualTo(6), "It can be pressed as well.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_cursor_for_the_text_goes_with_the_editing()
+    {
+        TextBlock text = PreviewEditingHost.Text(size: 160);
+        using PreviewEditingHost host = await OpenAsync(text);
+        host.View.BeginTextEdit(host.Player, host.Elements[1], text);
+        await host.RenderAsync();
+        host.Window.MouseMove(host.ToWindow(PreviewEditingHost.Middle));
+        Assert.That(host.View.framePanel.Cursor, Is.Not.Null);
+        await host.PressKeyAsync(Key.Escape);
+        Assert.That(host.View.framePanel.Cursor, Is.Null);
+    }
+
+    // Its second text is the one that is pressed.
+    [AvaloniaTest]
+    public async Task The_text_that_was_edited_keeps_the_handles_and_not_the_one_beside_it_in_the_element()
+    {
+        TextBlock second = PreviewEditingHost.Text(size: 120, y: 200);
+        using PreviewEditingHost host = await OpenAsync(PreviewEditingHost.Text(size: 120, y: -200));
+        host.Elements[1].AddObject(second);
+        await host.RenderAsync();
+        await host.PressAsync(PreviewEditingHost.Middle + new Vector(0, 200), times: 2);
+        Assert.That(Edit(host)?.Target, Is.SameAs(second));
+        await host.PressKeyAsync(Key.Escape);
+        await host.RenderAsync();
+        Assert.That(host.View.transformHandlesOverlay.Drawable, Is.SameAs(second));
     }
 
     [AvaloniaTest]
@@ -451,6 +483,13 @@ public sealed class PreviewTextEditTests
         await host.PressKeyAsync(Key.Right);
         Assert.That(edit.Caret, Is.EqualTo(4), "the text box moves by letters");
 
+        // Up and down go on from where the pointer has put the caret.
+        edit.Select(1, 1);
+        await host.PressKeyAsync(Key.Down);
+        await host.PressAsync(CaretOf(host, 5));
+        await host.PressKeyAsync(Key.Up);
+        Assert.That(edit.Caret, Is.EqualTo(2));
+
         text.WritingMode.Value = WritingMode.VerticalRl;
         text.BoxHeight.Value = 330;
         await host.RenderAsync();
@@ -581,6 +620,13 @@ public sealed class PreviewTextEditTests
 
         await host.PressKeyAsync(Key.Escape);
         Assert.That((text.Text.Value, host.History.UndoCount), Is.EqualTo(("AVIVA", steps)));
+
+        // What an agent writes at that moment is not taken back.
+        host.View.BeginTextEdit(host.Player, host.Elements[1], text);
+        await host.PressKeyAsync(Key.Back);
+        text.Text.Value = "other";
+        await host.RenderAsync();
+        Assert.That((Edit(host), text.Text.Value), Is.EqualTo(((object?)null, "other")));
     }
 
     [AvaloniaTest]

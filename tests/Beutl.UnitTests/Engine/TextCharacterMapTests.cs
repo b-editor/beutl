@@ -83,6 +83,7 @@ public class TextCharacterMapTests
             Assert.That(end.X, Is.GreaterThan(20));
             Assert.That((start.X, start.Y), Is.EqualTo((0f, end.Bottom)).Within(0.01));
             Assert.That((last.X, last.Y), Is.EqualTo((0f, map.Size.Height)).Within(0.01), "below what is drawn");
+            Assert.That(map.EditedSize, Is.EqualTo(map.Size.WithHeight(last.Bottom)));
             Assert.That(map.GetLineStart(second + 2, false), Is.EqualTo((second, false)));
             Assert.That(map.GetLineEnd(second, false), Is.EqualTo((second + 3, false)));
             Assert.That(map.GetLineEnd(0, false), Is.EqualTo((2, false)));
@@ -331,6 +332,24 @@ public class TextCharacterMapTests
         // A letter alone has the same direction as in a word.
         TextCharacterMap letter = Map(Create("א"));
         Assert.That((letter.GetCaret(0).X, letter.GetCaret(1).X), Is.EqualTo((letter.Size.Width, 0f)).Within(0.5));
+    }
+
+    // Also at the end, and in lines that are made anew.
+    [Test]
+    public void AnIgnoredLineBreakAtTheEnd_StartsNoRow([Values] bool wraps)
+    {
+        TextBlock block = Create("日本語日本語<single-line>\n</single-line>");
+        if (wraps) (block.Wrapping.Value, block.BoxWidth.Value) = (TextWrapping.Wrap, 130);
+        TextCharacterMap map = Map(block);
+        Assert.That((map.Length, map.LineCount, map.FindLine(7)), Is.EqualTo((7, wraps ? 2 : 1, wraps ? 1 : 0)));
+    }
+
+    // The lines are made within an element, so that a tag between the two halves makes two of them.
+    [Test]
+    public void ALineBreakWithATagInIt_IsTwoLineBreaks()
+    {
+        TextCharacterMap map = Map(Create("a\r<b>\nb</b>"));
+        Assert.That((map.Length, map.LineCount, map.FindLine(3)), Is.EqualTo((4, 3, 2)));
     }
 
     [Test]
