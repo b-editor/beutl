@@ -310,12 +310,13 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         }
     }
 
-    private protected void UpdateAutoCompact(Size availableSize)
+    // Puts the name above the value up to a width, which is larger for a value that needs more room.
+    private protected void UpdateAutoCompact(Size availableSize, double maxWidth = AutoCompactMaxWidth)
     {
         // A field has its name inside the box, so there is nothing to put above it.
         if (!double.IsInfinity(availableSize.Width) && EditorStyle != PropertyEditorStyle.Field)
         {
-            if (availableSize.Width <= AutoCompactMaxWidth)
+            if (availableSize.Width <= maxWidth)
             {
                 if (!PseudoClasses.Contains(":compact"))
                 {

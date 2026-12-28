@@ -326,8 +326,12 @@ internal sealed class ElementClipboardService : IElementClipboardService
             return Refused(new LockedElementLayerFailure(clickedLayer));
         }
 
-        var sourceImage = new SourceImage();
-        sourceImage.Source.Value = ImageSource.Open(imageFile);
+        ImageSource image = ImageSource.Open(imageFile);
+        var sourceImage = new SourceImage
+        {
+            Source = { Value = image },
+            FrameFit = { Value = InitialFrameFit.Of(image, scene.FrameSize.Value) },
+        };
         CanonicalTransformLayout.SeedEmptyGroup(sourceImage);
         var newElement = new Element
         {

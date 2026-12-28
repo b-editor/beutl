@@ -85,6 +85,7 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<AlignmentX, AlignmentX>(p => new AlignmentXEditorViewModel(p), () => new AlignmentXEditor());
         registry.RegisterValue<AlignmentY, AlignmentY>(p => new AlignmentYEditorViewModel(p), () => new AlignmentYEditor());
         registry.RegisterValue<TextAlignment, TextAlignment>(p => new TextAlignmentEditorViewModel(p), () => new TextAlignmentEditor());
+        registry.RegisterValue<FrameFit, FrameFit>(p => new FrameFitEditorViewModel(p), () => new FrameFitEditor());
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
         registry.RegisterValue<FileInfo, FileInfo?>(p => new StorageFileEditorViewModel(p), () => new StorageFileEditor());

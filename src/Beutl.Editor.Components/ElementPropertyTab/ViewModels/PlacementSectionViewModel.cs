@@ -21,6 +21,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private readonly Slot<TranslateTransform> _translate;
     private readonly Slot<ScaleTransform> _scale;
     private readonly Slot<RotationTransform> _rotation;
+    private readonly FrameFitEditorViewModel? _fit;
     private readonly IPropertyEditorContext[] _others;
     private readonly IDisposable _shownTransform;
     // The transform that an expression, such as a link, gives the object in place of its own.
@@ -44,6 +45,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         AlignmentX = Take<AlignmentXEditorViewModel>(rest);
         AlignmentY = Take<AlignmentYEditorViewModel>(rest);
         Origin = Take<RelativePointEditorViewModel>(rest);
+        _fit = Take<FrameFitEditorViewModel>(rest);
         _others = [.. rest];
 
         Update();
@@ -178,6 +180,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     {
         Fields.Update(
         [
+            // What the transforms start from.
+            .. _fit is null ? Array.Empty<IPropertyEditorContext>() : [_fit],
             .. _translate.Editors,
             .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
             .. _rotation.Editors,

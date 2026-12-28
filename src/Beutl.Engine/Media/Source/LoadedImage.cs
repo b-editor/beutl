@@ -56,6 +56,27 @@ internal sealed class LoadedImage : IDisposable
         return IsSvg(uri) ? OpenSvg(stream) : new LoadedImage(Bitmap.FromStream(stream), uri);
     }
 
+    // The size that the opened image has, which takes no decoding of its pixels. Null for a file that cannot be read.
+    public static PixelSize? ReadSize(Uri uri)
+    {
+        try
+        {
+            using Stream stream = UriHelper.ResolveStream(uri);
+            if (IsSvg(uri))
+            {
+                using LoadedImage drawing = OpenSvg(stream);
+                return drawing.Size;
+            }
+
+            using SKCodec? codec = SKCodec.Create(stream);
+            return codec is null ? null : new PixelSize(codec.Info.Width, codec.Info.Height);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     // Decoding multiplies colors by alpha, which loses them where alpha is 0, so this reads the file again. Null for a
     // drawing, which has no colors under its alpha, and for a file that can no longer be read.
     public Bitmap? DecodeUnpremultiplied()

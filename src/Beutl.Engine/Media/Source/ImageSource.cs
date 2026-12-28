@@ -24,6 +24,9 @@ public sealed class ImageSource : MediaSource
         Uri = uri;
     }
 
+    // The size of the image without decoding it, or null when it cannot be read.
+    internal PixelSize? ReadSize() => HasUri ? LoadedImage.ReadSize(Uri) : null;
+
     public override Resource ToResource(CompositionContext context)
     {
         var resource = new Resource();
