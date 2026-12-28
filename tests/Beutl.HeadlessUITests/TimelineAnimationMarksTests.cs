@@ -349,8 +349,10 @@ public class TimelineAnimationMarksTests
     [AvaloniaTest]
     public async Task The_items_for_open_inline_layers_come_and_go_with_them()
     {
+        RectShape? shape = null;
         using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-            "animation-marks-inline-items", MediaTime.FromSeconds(10), [Clip(CreateAnimatedShape), Clip(() => new RectShape(), layer: 1)]);
+            "animation-marks-inline-items", MediaTime.FromSeconds(10),
+            [Clip(() => shape = CreateAnimatedShape()), Clip(() => new RectShape(), layer: 1)]);
         HeadlessTestHelpers.Render(5);
         ElementView view = ViewOf(host, host.Scene.Children[0]);
         var model = (ElementViewModel)view.DataContext!;
@@ -382,6 +384,14 @@ public class TimelineAnimationMarksTests
             Assert.That(TextsOf(menu.Items).First(), Is.EqualTo(Strings.InlineView_Close), "right beside the icons");
             Assert.That(TextsOf(animation.Items).TakeLast(2), Is.EqualTo(inlineItems));
         });
+
+        // A layer stays open after its last keyframe is deleted, with no row for it.
+        var translate = (TranslateTransform)shape!.Transform.Value!;
+        foreach (IProperty property in new IProperty[] { shape.Width, ((SolidColorBrush)shape.Fill.Value!).Opacity, translate.X, translate.Y })
+            property.GetKeyFrameAnimation()?.KeyFrames.Clear();
+        HeadlessTestHelpers.Settle();
+        Open(view);
+        Assert.That(animation.Items.OfType<object>().Select(item => (item as FAMenuFlyoutItem)?.Text), Is.EqualTo(inlineItems));
 
         menu.ShowAt(view);
         HeadlessTestHelpers.Render(3);

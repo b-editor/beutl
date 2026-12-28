@@ -11,9 +11,6 @@ public sealed partial class ElementView
     {
         animationMenu.Items.Clear();
         AnimationMenuItem[] rows = editable ? [.. viewModel.GetAnimationMenu().Where(row => !row.Adapter.IsReadOnly)] : [];
-        animationMenu.IsVisible = rows.Length > 0;
-        if (rows.Length == 0) return;
-
         if (rows.Any(row => !viewModel.IsInlineShown(row.Adapter)))
         {
             var showAll = new FAMenuFlyoutItem { Text = Strings.ShowAllAnimations };
@@ -29,9 +26,10 @@ public sealed partial class ElementView
             animationMenu.Items.Add(item);
         }
 
-        if (viewModel.HasInlines)
+        // A layer stays open after its last keyframe is deleted.
+        if (editable && viewModel.HasInlines)
         {
-            animationMenu.Items.Add(new FAMenuFlyoutSeparator());
+            if (rows.Length > 0) animationMenu.Items.Add(new FAMenuFlyoutSeparator());
             var close = new FAMenuFlyoutItem { Text = Strings.InlineView_Close, Command = viewModel.FinishEditingAnimation };
             UsageTracking.SetFeature(close, "Timeline.FinishEditingAnimation");
             animationMenu.Items.Add(close);
@@ -39,5 +37,7 @@ public sealed partial class ElementView
             UsageTracking.SetFeature(moveToTop, "Timeline.BringAnimationToTop");
             animationMenu.Items.Add(moveToTop);
         }
+
+        animationMenu.IsVisible = animationMenu.Items.Count > 0;
     }
 }
