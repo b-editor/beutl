@@ -2,9 +2,21 @@
 
 namespace Beutl.RemoteControl;
 
-// Another computer that asks to be linked with this one. AllowLink or DenyLink answers it. The user allows it only when
-// the other computer shows the same code.
-public sealed record RemoteLinkRequest(RemotePublicKey Key, string Name, string Platform, string Code);
+// What a link that is being made waits for, seen from this computer.
+public enum RemoteLinkStep
+{
+    // The other computer asks. AllowLink or DenyLink answers it.
+    Allow,
+    // The other computer's user has allowed what this one asked for. AllowLink confirms the code here as well;
+    // cancelling LinkAsync gives up.
+    Confirm,
+    // This user has allowed it. The code stays in view until the other computer's user has compared it there.
+    Allowed,
+}
+
+// A link that is being made with another computer. Each user goes on only when both computers show the same code.
+public sealed record RemoteLinkRequest(
+    RemotePublicKey Key, string Name, string Platform, string Code, RemoteLinkStep Step = RemoteLinkStep.Allow);
 
 public enum RemoteLinkResult
 {
@@ -17,45 +29,91 @@ public enum RemoteLinkResult
     Unsupported,
 }
 
-// The account's other computers. One of them asks for the link and the user of the other one allows it there; from then
-// on each trusts the other as it trusts an approved phone. Either side can end the link. Every connection goes over the
-// relay socket that this desktop has open anyway.
+// The account's other computers. One of them asks for the link, the user of the other one allows it there, and the user
+// of the first one confirms the code; from then on each trusts the other as it trusts an approved phone. Either side can
+// end the link. Every connection goes over the relay socket that this desktop has open anyway.
 public sealed partial class RemoteDesktopHost
 {
     private const int MaxLabelLength = 100;
     private const int MaxReconnects = 3;
-    private readonly Dictionary<RemotePublicKey, PendingLink> _linkRequests = [];
+    private readonly List<PendingLink> _links = [];
+    // Computers that this one is asking for the link. They are told nothing meanwhile, as that would end the question.
+    private readonly List<RemotePublicKey> _asking = [];
     // Computers that are being told right now that the link has ended.
-    private readonly HashSet<RemotePublicKey> _telling = [];
+    private readonly Dictionary<RemotePublicKey, Task> _telling = [];
     // Computers that took this one for a phone when they were told, and asked their user about it. They are left alone
     // until they come back to the relay, as after an update, or the user ends a link with them again.
     private readonly HashSet<RemotePublicKey> _tookForPhone = [];
 
-    // The computers that wait for this one's user.
+    // The links that are being made and have come to this computer's user.
     public IReadOnlyList<RemoteLinkRequest> LinkRequests
     {
-        get { lock (_gate) return [.. _linkRequests.Values.Select(pending => pending.Request)]; }
+        get { lock (_gate) return [.. _links.Select(link => link.Request)]; }
     }
 
-    // A computer asked for the link, took its question back, or was answered.
     public event EventHandler? LinkRequestsChanged;
 
-    // Asks the user of another computer for the link and waits for the answer, for as long as it takes. name and
-    // platform are what that computer is kept as here, and self is what it shows about this one. waiting gets the code
-    // to compare once the other computer has the question. Cancelling takes the question back.
+    // Asks the user of another computer for the link and waits for the answer, and then for this user to confirm the
+    // code (RemoteLinkStep.Confirm), for as long as it takes. name and platform are what that computer is kept as here,
+    // and self is what it shows about this one. waiting gets the code once the other computer has the question.
+    // Cancelling takes the question back; a computer that has allowed it already is told that there is no link.
     public async Task<RemoteLinkResult> LinkAsync(RemotePublicKey computer, string name, string platform,
         RemoteComputerLinkParams self, Action<string>? waiting = null, CancellationToken cancellationToken = default)
     {
-        RemoteLinkResult result = await RequestLinkAsync(computer, self, waiting, cancellationToken).ConfigureAwait(false);
-        if (result == RemoteLinkResult.Linked) Link(computer, name, platform);
-        return result;
+        Task? telling;
+        lock (_gate)
+        {
+            _asking.Add(computer);
+            telling = _telling.GetValueOrDefault(computer);
+        }
+        try
+        {
+            if (telling is not null) await telling.WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (!IsOnline(computer)) return RemoteLinkResult.Unreachable;
+            // Stays open until this user has compared the code, as the other computer shows it for as long.
+            await using RemoteClient client = CreateClient(computer);
+            RemoteLinkResult result = await RequestLinkAsync(client, computer, self, waiting, cancellationToken).ConfigureAwait(false);
+            if (result == RemoteLinkResult.Linked)
+            {
+                await ConfirmAsync(
+                    new RemoteLinkRequest(computer, name, platform, client.Session!.VerificationCode, RemoteLinkStep.Confirm),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            return result;
+        }
+        finally
+        {
+            lock (_gate) _asking.Remove(computer);
+            TellUnlinkedComputers();
+        }
     }
 
-    private async Task<RemoteLinkResult> RequestLinkAsync(RemotePublicKey computer, RemoteComputerLinkParams self,
-        Action<string>? waiting, CancellationToken cancellationToken)
+    // Someone between the two computers could have given the answer, and this one would then trust the wrong key. So it
+    // makes the link only after its own user has compared the code too.
+    private async Task ConfirmAsync(RemoteLinkRequest request, CancellationToken cancellationToken)
     {
-        if (!IsOnline(computer)) return RemoteLinkResult.Unreachable;
-        await using RemoteClient client = CreateClient(computer);
+        var confirm = new PendingLink(request);
+        lock (_gate)
+        {
+            // This user has compared a code of that computer already, as when both users ask at once.
+            if (_store.IsLinked(request.Key)) return;
+            _links.Add(confirm);
+        }
+        try
+        {
+            // The other computer counts on the link by now. Unless it is made here, that one is told, even if Beutl is
+            // closed before this user has answered.
+            _store.RememberUnlinked(request.Key.Value);
+            LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
+            await confirm.Answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally { Withdraw(confirm); }
+    }
+
+    // Asks the other computer's user. Linked means that the answer was yes.
+    private async Task<RemoteLinkResult> RequestLinkAsync(RemoteClient client, RemotePublicKey computer,
+        RemoteComputerLinkParams self, Action<string>? waiting, CancellationToken cancellationToken)
+    {
         Task<JsonElement>? answer = null;
         int failures = 0;
         try
@@ -113,11 +171,15 @@ public sealed partial class RemoteDesktopHost
         }
     }
 
-    // False when there is no such question any more: the computer took it back, or asks with another code by now.
+    // Allows the link, or confirms its code. False when there is nothing to answer any more: the other computer took its
+    // question back, or asks with another code by now.
     public bool AllowLink(RemoteLinkRequest request)
     {
-        if (!IsPending(request)) return false;
-        // Save first: when the write fails the question stays, so the user can try again.
+        lock (_gate)
+        {
+            if (request.Step == RemoteLinkStep.Allowed || !_links.Exists(link => link.Request == request)) return false;
+        }
+        // Save first: when the write fails the request stays, so the user can try again.
         Link(request.Key, request.Name, request.Platform);
         return true;
     }
@@ -125,7 +187,15 @@ public sealed partial class RemoteDesktopHost
     // Refuses this question only: the computer may ask again.
     public void DenyLink(RemoteLinkRequest request)
     {
-        if (IsPending(request)) Answer(request.Key, allowed: false);
+        PendingLink? asked;
+        lock (_gate)
+        {
+            asked = _links.Find(link => link.Request == request && request.Step == RemoteLinkStep.Allow);
+            if (asked is null) return;
+            _links.Remove(asked);
+        }
+        asked.Answer.TrySetResult(false);
+        LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Ends the link and the computer's sessions here at once, and the link on the other computer when it is online,
@@ -137,36 +207,47 @@ public sealed partial class RemoteDesktopHost
         TellUnlinkedComputers();
     }
 
-    // As with a phone, the host refuses the computer before the saved list is written.
+    // Refused first, so that a failed write does not let the computer in again. Its sessions end last: it looks whether
+    // the link is gone as soon as they do.
     private async Task EndLinkAsync(RemotePublicKey computer, bool tell)
     {
         RemoteHost? host;
         lock (_gate) host = _host;
-        if (host is not null) await host.RevokeAsync(computer).ConfigureAwait(false);
-        _store.Unlink(computer.Value, tell);
+        host?.Refuse(computer);
+        try { _store.Unlink(computer.Value, tell); }
+        finally
+        {
+            if (host is not null) await host.RevokeAsync(computer).ConfigureAwait(false);
+        }
     }
 
     private void Link(RemotePublicKey computer, string name, string platform)
     {
         _store.Link(new RemoteTrustedDevice(computer.Value, name, platform, DateTimeOffset.UtcNow));
         RemoteHost? host;
-        lock (_gate) host = _host;
+        PendingLink[] answered;
+        lock (_gate)
+        {
+            host = _host;
+            // Both users can ask at once. The answer to one question is the answer to the other.
+            answered = [.. _links.Where(link => link.Request.Key.Equals(computer) && link.Request.Step != RemoteLinkStep.Allowed)];
+            foreach (PendingLink link in answered)
+            {
+                if (link.Request.Step == RemoteLinkStep.Confirm) _links.Remove(link);
+                else link.Request = link.Request with { Step = RemoteLinkStep.Allowed };
+            }
+        }
         host?.Allow(computer);
-        // Both users can ask at once. The answer to one question is the answer to the other.
-        Answer(computer, allowed: true);
+        foreach (PendingLink link in answered) link.Answer.TrySetResult(true);
+        if (answered.Length > 0) LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private bool IsPending(RemoteLinkRequest request)
+    private void Withdraw(PendingLink link)
     {
-        lock (_gate) return _linkRequests.TryGetValue(request.Key, out PendingLink? pending) && pending.Request == request;
-    }
-
-    private void Answer(RemotePublicKey computer, bool allowed)
-    {
-        PendingLink? pending;
-        lock (_gate) _linkRequests.Remove(computer, out pending);
-        if (pending is null) return;
-        pending.Answer.TrySetResult(allowed);
+        lock (_gate)
+        {
+            if (!_links.Remove(link)) return;
+        }
         LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -201,7 +282,8 @@ public sealed partial class RemoteDesktopHost
         return null;
     }
 
-    // Shows the question to this computer's user and waits for the answer.
+    // Shows the question to this computer's user and waits for the answer. A computer that is still linked here asks
+    // because it has no link any more, and its user needs the code on this screen as well.
     private async Task AskAsync(RemoteSession session, JsonElement? parameters, CancellationToken cancellationToken)
     {
         RemoteComputerLinkParams? asked;
@@ -210,36 +292,34 @@ public sealed partial class RemoteDesktopHost
         if (asked is null)
             throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, $"{RemoteComputerMethods.Link} needs RemoteComputerLinkParams.");
 
-        var pending = new PendingLink(new RemoteLinkRequest(session.Peer, Label(asked.Name), Label(asked.Platform), session.VerificationCode));
+        var question = new PendingLink(
+            new RemoteLinkRequest(session.Peer, Label(asked.Name), Label(asked.Platform), session.VerificationCode));
         PendingLink? replaced;
         lock (_gate)
         {
-            if (_store.IsLinked(session.Peer)) return;
-            if (!_linkRequests.TryGetValue(session.Peer, out replaced)
-                && _linkRequests.Count >= Math.Max(1, _options.MaxPendingApprovals))
+            replaced = _links.Find(link => link.Request.Key.Equals(session.Peer) && link.Request.Step != RemoteLinkStep.Confirm);
+            if (replaced is not null) _links.Remove(replaced);
+            else if (_links.Count(link => link.Request.Step == RemoteLinkStep.Allow) >= Math.Max(1, _options.MaxPendingApprovals))
                 throw new RemoteRpcException(RemoteErrorCodes.LinkDenied, "Too many computers wait for an answer.");
-            _linkRequests[session.Peer] = pending;
+            _links.Add(question);
         }
         // The computer asks again with another code, as after it was restarted.
         replaced?.Answer.TrySetCanceled(CancellationToken.None);
 
-        bool allowed;
+        bool allowed = false;
         try
         {
             LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
-            allowed = await pending.Answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            allowed = await question.Answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            bool withdrawn;
-            lock (_gate)
-            {
-                withdrawn = _linkRequests.TryGetValue(session.Peer, out PendingLink? current) && current == pending;
-                if (withdrawn) _linkRequests.Remove(session.Peer);
-            }
-            if (withdrawn) LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
+            if (!allowed) Withdraw(question);
         }
         if (!allowed) throw new RemoteRpcException(RemoteErrorCodes.LinkDenied, "The user did not allow the link.");
+        // The computer closes the session once its user has compared the code.
+        session.Closed += (_, _) => Withdraw(question);
+        if (session.IsClosed) Withdraw(question);
     }
 
     // The computer wrote these about itself, and they are shown before anyone trusts it: one line, and not too long.
@@ -260,9 +340,10 @@ public sealed partial class RemoteDesktopHost
             if (!RemotePublicKey.TryParse(value, out RemotePublicKey? computer) || !IsOnline(computer)) continue;
             lock (_gate)
             {
-                if (_run is null || _tookForPhone.Contains(computer) || !_telling.Add(computer)) continue;
+                if (_run is null || _tookForPhone.Contains(computer) || _asking.Contains(computer) || _telling.ContainsKey(computer))
+                    continue;
+                _telling[computer] = Task.Run(() => TellUnlinkedAsync(computer));
             }
-            _ = Task.Run(() => TellUnlinkedAsync(computer));
         }
     }
 
@@ -369,7 +450,8 @@ public sealed partial class RemoteDesktopHost
 
     private sealed class PendingLink(RemoteLinkRequest request)
     {
-        public RemoteLinkRequest Request { get; } = request;
+        // Changes under _gate, when the user has allowed it.
+        public RemoteLinkRequest Request { get; set; } = request;
 
         public TaskCompletionSource<bool> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

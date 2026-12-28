@@ -1005,17 +1005,26 @@
     <value>It will be able to export, sync projects, and control agents with Beutl on this computer. Allow it only if it is your computer and the keys match.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Connect to {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Connect only if {0} shows the same key.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Awaiting confirmation</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} is allowed</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>You can unlink it at any time under Other computers in the settings.</value>
+    <value>To finish connecting, confirm on {0} that the keys match.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Connected to {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>If you did not allow this on {0}, unlink it under Other computers in the settings.</value>
+    <value>You can unlink it at any time under Other computers in the settings.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Unknown computer</value>

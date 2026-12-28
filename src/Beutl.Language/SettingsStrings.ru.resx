@@ -864,17 +864,26 @@
     <value>Он сможет экспортировать, синхронизировать проекты и управлять агентами в Beutl на этом компьютере. Разрешайте, только если это ваш компьютер и ключи совпадают.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Подключить «{0}»?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Подключайте, только если на «{0}» показан тот же ключ.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Ожидает подтверждения</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>«{0}» разрешён</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Его можно отвязать в любое время в настройках, в разделе «Другие компьютеры».</value>
+    <value>Чтобы завершить подключение, подтвердите на «{0}», что ключи совпадают.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Подключено: «{0}»</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Если вы не разрешали этого на «{0}», отвяжите его в настройках, в разделе «Другие компьютеры».</value>
+    <value>Его можно отвязать в любое время в настройках, в разделе «Другие компьютеры».</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Неизвестный компьютер</value>

@@ -864,17 +864,26 @@
     <value>Der Computer kann dann mit Beutl auf diesem Computer exportieren, Projekte synchronisieren und Agenten bedienen. Erlauben Sie es nur, wenn es Ihr Computer ist und die Schlüssel übereinstimmen.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Mit {0} verbinden?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Verbinden Sie nur, wenn {0} denselben Schlüssel zeigt.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Wartet auf Bestätigung</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} ist erlaubt</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Sie können die Verknüpfung jederzeit in den Einstellungen unter „Andere Computer“ aufheben.</value>
+    <value>Bestätigen Sie auf {0}, dass die Schlüssel übereinstimmen, um die Verbindung abzuschließen.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Mit {0} verbunden</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Wenn Sie dies auf {0} nicht erlaubt haben, heben Sie die Verknüpfung in den Einstellungen unter „Andere Computer“ auf.</value>
+    <value>Sie können die Verknüpfung jederzeit in den Einstellungen unter „Andere Computer“ aufheben.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Unbekannter Computer</value>

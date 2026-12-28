@@ -864,17 +864,26 @@
     <value>Il pourra exporter, synchroniser des projets et piloter des agents avec Beutl sur cet ordinateur. Autorisez uniquement s'il s'agit de votre ordinateur et que les clés correspondent.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Se connecter à {0} ?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Connectez-vous uniquement si la même clé s'affiche sur {0}.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>En attente de confirmation</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} est autorisé</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Vous pouvez le dissocier à tout moment dans les paramètres, sous « Autres ordinateurs ».</value>
+    <value>Pour terminer la connexion, confirmez sur {0} que les clés correspondent.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Connecté à {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Si vous ne l'avez pas autorisé sur {0}, dissociez-le dans les paramètres, sous « Autres ordinateurs ».</value>
+    <value>Vous pouvez le dissocier à tout moment dans les paramètres, sous « Autres ordinateurs ».</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Ordinateur inconnu</value>

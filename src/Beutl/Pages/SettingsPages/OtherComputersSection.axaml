@@ -166,6 +166,14 @@
                                                             Content="{x:Static lang:SettingsStrings.RemoteControl_Allow}" />
                                                     <Button Command="{Binding Deny}" Content="{x:Static lang:SettingsStrings.RemoteControl_Deny}" />
                                                 </StackPanel>
+                                                <StackPanel IsVisible="{Binding CanConfirm.Value}"
+                                                            Orientation="Horizontal"
+                                                            Spacing="8">
+                                                    <Button Classes="accent"
+                                                            Command="{Binding Allow}"
+                                                            Content="{x:Static lang:SettingsStrings.OtherComputers_Connect}" />
+                                                    <Button Command="{Binding Cancel}" Content="{x:Static lang:Strings.Cancel}" />
+                                                </StackPanel>
                                                 <Button AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
                                                         IsVisible="{Binding HasMenu.Value}"
                                                         Theme="{StaticResource TransparentButton}"

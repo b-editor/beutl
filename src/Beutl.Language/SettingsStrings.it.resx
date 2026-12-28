@@ -864,17 +864,26 @@
     <value>Potrà esportare, sincronizzare i progetti e gestire gli agenti con Beutl su questo computer. Consenti solo se è il tuo computer e le chiavi corrispondono.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Connettersi a {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Connetti solo se {0} mostra la stessa chiave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>In attesa di conferma</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} è consentito</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Puoi scollegarlo in qualsiasi momento nelle impostazioni, in Altri computer.</value>
+    <value>Per completare la connessione, conferma su {0} che le chiavi corrispondono.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Connesso a {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Se non lo hai consentito su {0}, scollegalo nelle impostazioni, in Altri computer.</value>
+    <value>Puoi scollegarlo in qualsiasi momento nelle impostazioni, in Altri computer.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Computer sconosciuto</value>

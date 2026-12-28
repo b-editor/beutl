@@ -1006,17 +1006,26 @@
     <value>Podrá exportar, sincronizar proyectos y manejar agentes con el Beutl de este equipo. Permítelo solo si es tu equipo y las claves coinciden.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>¿Conectar con {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Conecta solo si {0} muestra la misma clave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Pendiente de confirmación</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} está permitido</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Puedes desvincularlo en cualquier momento en Otros equipos, en la configuración.</value>
+    <value>Para terminar de conectar, confirma en {0} que las claves coinciden.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Conectado con {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Si no permitiste esto en {0}, desvincúlalo en Otros equipos, en la configuración.</value>
+    <value>Puedes desvincularlo en cualquier momento en Otros equipos, en la configuración.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Equipo desconocido</value>

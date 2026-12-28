@@ -864,17 +864,26 @@
     <value>Ele poderá exportar, sincronizar projetos e operar agentes com o Beutl deste computador. Permita somente se for o seu computador e as chaves corresponderem.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Conectar a {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Conecte somente se {0} mostrar a mesma chave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Aguardando confirmação</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} foi permitido</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Você pode desvinculá-lo a qualquer momento em Outros computadores, nas configurações.</value>
+    <value>Para concluir a conexão, confirme em {0} que as chaves correspondem.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Conectado a {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Se você não permitiu isso em {0}, desvincule-o em Outros computadores, nas configurações.</value>
+    <value>Você pode desvinculá-lo a qualquer momento em Outros computadores, nas configurações.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Computador desconhecido</value>

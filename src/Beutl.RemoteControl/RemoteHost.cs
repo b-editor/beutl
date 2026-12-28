@@ -149,6 +149,12 @@ public sealed class RemoteHost : IAsyncDisposable
         await Task.WhenAll(sessions.Select(session => session.CloseAsync("The device was revoked."))).ConfigureAwait(false);
     }
 
+    // Refuses new connections of a device without ending its sessions yet, which RevokeAsync does.
+    internal void Refuse(RemotePublicKey peer)
+    {
+        lock (_gate) _revoked.Add(peer);
+    }
+
     // Lets a revoked peer connect again once it is trusted again.
     public void Allow(RemotePublicKey peer)
     {

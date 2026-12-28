@@ -864,17 +864,26 @@
     <value>Máy này sẽ có thể xuất, đồng bộ dự án và điều khiển tác nhân bằng Beutl trên máy tính này. Chỉ cho phép nếu đó là máy tính của bạn và các khóa khớp nhau.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Kết nối với {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Chỉ kết nối nếu {0} hiển thị cùng khóa.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Đang chờ xác nhận</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>Đã cho phép {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Bạn có thể hủy liên kết bất cứ lúc nào trong mục Máy tính khác của phần cài đặt.</value>
+    <value>Để hoàn tất kết nối, hãy xác nhận trên {0} rằng các khóa khớp nhau.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Đã kết nối với {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Nếu bạn không cho phép việc này trên {0}, hãy hủy liên kết trong mục Máy tính khác của phần cài đặt.</value>
+    <value>Bạn có thể hủy liên kết bất cứ lúc nào trong mục Máy tính khác của phần cài đặt.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Máy tính không xác định</value>

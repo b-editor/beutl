@@ -864,17 +864,26 @@
     <value>Bu bilgisayardaki Beutl ile dışa aktarabilir, projeleri eşitleyebilir ve ajanları çalıştırabilir. Yalnızca sizin bilgisayarınızsa ve anahtarlar eşleşiyorsa izin verin.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Bağlanılsın mı: {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Yalnızca şu bilgisayarda aynı anahtar görünüyorsa bağlanın: {0}.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Onay bekliyor</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>İzin verildi: {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Bağlantıyı istediğiniz zaman ayarlardaki Diğer bilgisayarlar bölümünden kaldırabilirsiniz.</value>
+    <value>Bağlantıyı tamamlamak için şu bilgisayarda anahtarların eşleştiğini onaylayın: {0}.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Bağlandı: {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Şu bilgisayarda buna izin vermediyseniz bağlantıyı ayarlardaki Diğer bilgisayarlar bölümünden kaldırın: {0}.</value>
+    <value>Bağlantıyı istediğiniz zaman ayarlardaki Diğer bilgisayarlar bölümünden kaldırabilirsiniz.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Bilinmeyen bilgisayar</value>

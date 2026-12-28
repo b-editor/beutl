@@ -864,17 +864,26 @@
     <value>Komputer będzie mógł eksportować, synchronizować projekty i obsługiwać agentów w Beutl na tym komputerze. Zezwól tylko wtedy, gdy to Twój komputer i klucze się zgadzają.
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Połączyć: {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Połącz tylko wtedy, gdy na komputerze {0} widać ten sam klucz.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Czeka na potwierdzenie</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>Zezwolono: {0}</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>Możesz go odłączyć w każdej chwili w ustawieniach, w sekcji Inne komputery.</value>
+    <value>Aby dokończyć łączenie, potwierdź na komputerze {0}, że klucze się zgadzają.</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>Połączono: {0}</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>Jeśli zgoda na komputerze {0} nie pochodziła od Ciebie, odłącz go w ustawieniach, w sekcji Inne komputery.</value>
+    <value>Możesz go odłączyć w każdej chwili w ustawieniach, w sekcji Inne komputery.</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>Nieznany komputer</value>

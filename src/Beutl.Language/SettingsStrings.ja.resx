@@ -1001,17 +1001,26 @@
     <value>許可すると、この PC の Beutl で、書き出し、プロジェクトの同期、エージェントの操作ができるようになります。自分の PC で、鍵が一致するときだけ許可してください。
 {0}</value>
   </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>{0} と接続しますか？</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>{0} に同じ鍵が表示されているときだけ、接続してください。</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>確認待ち</value>
+  </data>
   <data name="OtherComputers_AllowedTitle" xml:space="preserve">
     <value>{0} を許可しました</value>
   </data>
   <data name="OtherComputers_AllowedMessage" xml:space="preserve">
-    <value>設定の「他の PC」で、いつでも解除できます。</value>
+    <value>{0} でも鍵を確認すると、接続が完了します。</value>
   </data>
   <data name="OtherComputers_LinkedTitle" xml:space="preserve">
     <value>{0} と接続しました</value>
   </data>
   <data name="OtherComputers_LinkedMessage" xml:space="preserve">
-    <value>{0} で許可した覚えがない場合は、設定の「他の PC」で解除してください。</value>
+    <value>設定の「他の PC」で、いつでも解除できます。</value>
   </data>
   <data name="OtherComputers_Unknown" xml:space="preserve">
     <value>不明な PC</value>

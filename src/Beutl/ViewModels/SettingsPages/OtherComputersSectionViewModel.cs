@@ -57,7 +57,7 @@ internal sealed class OtherComputersSectionViewModel : IDisposable
 
     public ReactivePropertySlim<bool> CanRetry { get; } = new();
 
-    // A computer asks this one's user.
+    // A computer waits for this one's user.
     public ReactivePropertySlim<bool> IsAsked { get; } = new();
 
     // Called while the page is shown. The account's list is only read then.
@@ -132,7 +132,7 @@ internal sealed class OtherComputersSectionViewModel : IDisposable
             : Computers.Count > 0 ? null
             : service.Computers.IsLoading ? StatusStrings.Loading
             : SettingsStrings.OtherComputers_Empty;
-        IsAsked.Value = computers.Any(computer => computer.State == RemoteComputerState.Asking);
+        IsAsked.Value = computers.Any(computer => computer.State is RemoteComputerState.Asking or RemoteComputerState.Confirming);
     }
 
     // The account's list has the names of the computers, and when those that left were last there.
@@ -205,6 +205,8 @@ internal sealed class OtherComputerViewModel
 
     public ReactivePropertySlim<bool> CanAnswer { get; } = new();
 
+    public ReactivePropertySlim<bool> CanConfirm { get; } = new();
+
     public ReactivePropertySlim<bool> CanRename { get; } = new();
 
     public ReactivePropertySlim<bool> CanUnlink { get; } = new();
@@ -231,6 +233,8 @@ internal sealed class OtherComputerViewModel
             RemoteComputerState.Unreachable => SettingsStrings.OtherComputers_Unreachable,
             RemoteComputerState.Outdated => SettingsStrings.OtherComputers_Outdated,
             RemoteComputerState.Asking => SettingsStrings.OtherComputers_AskingDetails,
+            RemoteComputerState.Confirming => string.Format(SettingsStrings.OtherComputers_ConfirmMessage, computer.Name),
+            RemoteComputerState.Allowed => string.Format(SettingsStrings.OtherComputers_AllowedMessage, computer.Name),
             RemoteComputerState.Offline => Join(computer.Platform, computer.LastConnectedAt is { } at
                 ? string.Format(SettingsStrings.OtherComputers_LastConnected, ExportFormat.Moment(at)) : ""),
             _ => Join(computer.Platform, computer.Version),
@@ -240,16 +244,18 @@ internal sealed class OtherComputerViewModel
             RemoteComputerState.Offline => SettingsStrings.OtherComputers_Offline,
             RemoteComputerState.Waiting => SettingsStrings.OtherComputers_Waiting,
             RemoteComputerState.Denied => SettingsStrings.OtherComputers_Denied,
-            RemoteComputerState.Asking => "",
+            RemoteComputerState.Asking or RemoteComputerState.Confirming => "",
+            RemoteComputerState.Allowed => SettingsStrings.OtherComputers_AwaitingConfirmation,
             _ => SettingsStrings.OtherComputers_Online,
         };
-        IsWaiting.Value = state == RemoteComputerState.Waiting;
+        IsWaiting.Value = state is RemoteComputerState.Waiting or RemoteComputerState.Allowed;
         IsDenied.Value = state == RemoteComputerState.Denied;
         IsOnline.Value = state is RemoteComputerState.Online or RemoteComputerState.Unreachable or RemoteComputerState.Outdated;
         CanConnect.Value = state == RemoteComputerState.Online && !computer.IsLinked;
         CanConnectAgain.Value = state is RemoteComputerState.Denied or RemoteComputerState.Unreachable;
         CanCancel.Value = state == RemoteComputerState.Waiting;
         CanAnswer.Value = state == RemoteComputerState.Asking;
+        CanConfirm.Value = state == RemoteComputerState.Confirming;
         // A computer that is online and not linked has one thing to do with it, which is the button.
         CanUnlink.Value = computer.IsLinked;
         CanRemove.Value = state == RemoteComputerState.Offline && !computer.IsLinked;

@@ -39,7 +39,7 @@ public sealed class RemoteDeviceStore
     // The linked computers.
     public IReadOnlyList<RemoteTrustedDevice> Computers { get { lock (_gate) return _state.Computers; } }
 
-    // The keys of computers whose link was ended here while they could not be told.
+    // The keys of computers that may count on a link which is not here: they are still to be told.
     public IReadOnlyList<string> UnlinkedComputers { get { lock (_gate) return _state.Unlinked; } }
 
     // Whether the key is an approved phone's.
@@ -176,7 +176,18 @@ public sealed class RemoteDeviceStore
         return true;
     }
 
-    // The computer knows that the link has ended.
+    // The computer counts on a link that has not been made here. Link takes this back.
+    public void RememberUnlinked(string key)
+    {
+        lock (_gate)
+        {
+            Reload();
+            if (!_state.Unlinked.Contains(key) && _state.Computers.All(computer => computer.Key != key))
+                Save(_state with { Unlinked = [.. _state.Unlinked, key] });
+        }
+    }
+
+    // The computer knows that there is no link.
     public void ForgetUnlinked(string key)
     {
         lock (_gate)

@@ -136,6 +136,24 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    public void AComputerThatCountsOnALinkIsRememberedUntilThereIsOne()
+    {
+        var store = new RemoteDeviceStore(_directory);
+        using var computer = RemoteIdentity.Create();
+        string key = computer.PublicKey.Value;
+
+        store.RememberUnlinked(key);
+        store.RememberUnlinked(key);
+        Assert.That(new RemoteDeviceStore(_directory).UnlinkedComputers, Is.EqualTo(new[] { key }));
+
+        store.Link(new RemoteTrustedDevice(key, "Studio PC", "Windows", DateTimeOffset.UnixEpoch));
+        store.RememberUnlinked(key);
+        var restored = new RemoteDeviceStore(_directory);
+        Assert.That(restored.UnlinkedComputers, Is.Empty);
+        Assert.That(restored.IsLinked(computer.PublicKey), Is.True, "a link that has been made meanwhile stays");
+    }
+
+    [Test]
     public void AStateFromBeforeLinksOpens()
     {
         using var phone = RemoteIdentity.Create();

@@ -23,15 +23,19 @@ internal enum RemoteComputerState
     Outdated,
     // It asks this computer's user for the link.
     Asking,
+    // Its user has allowed the link, and this computer's user confirms the code.
+    Confirming,
+    // This computer's user has allowed the link, and the user of the other one has not confirmed the code yet.
+    Allowed,
 }
 
-// Another computer of the account. Code is what both users compare while one of the two asks.
+// Another computer of the account. Code is what both users compare while the link is being made.
 internal sealed record RemoteComputer(
     RemotePublicKey Key, string Name, string Platform, string Version, DateTimeOffset? LastConnectedAt,
     bool IsLinked, bool IsPublished, RemoteComputerState State, string? Code = null);
 
 // The account's other computers: which there are, which are online, and which this one is linked with. The link is made
-// once, on one of the two, and lets each use the Beutl of the other (docs/remote-control/README.md, "Other computers").
+// once, by the users of both, and lets each use the Beutl of the other (docs/remote-control/README.md, "Other computers").
 // Beutl Web knows every computer that signed in, the relay those that are online, and the store those that are linked.
 internal sealed class RemoteComputers : IDisposable
 {
@@ -101,7 +105,9 @@ internal sealed class RemoteComputers : IDisposable
         var online = _host.OnlinePeers.Where(peer => peer.Role == RemoteRelayPeer.HostRole)
             .DistinctBy(peer => peer.Key).ToDictionary(peer => peer.Key);
         var linked = _store.Computers.ToDictionary(computer => computer.Key);
-        var requests = _host.LinkRequests.ToDictionary(request => request.Key.Value);
+        // When both ask at once, the code that the other computer still shows comes first.
+        var requests = _host.LinkRequests.OrderByDescending(request => request.Step == RemoteLinkStep.Confirm)
+            .DistinctBy(request => request.Key.Value).ToDictionary(request => request.Key.Value);
         Dictionary<string, RemoteDeviceResponse> published;
         Dictionary<string, Attempt> attempts;
         lock (_gate)
@@ -121,17 +127,22 @@ internal sealed class RemoteComputers : IDisposable
             RemoteLinkRequest? request = requests.GetValueOrDefault(value);
             Attempt? attempt = attempts.GetValueOrDefault(value);
             string version = peer?.Version ?? device?.Version ?? "";
-            RemoteComputerState state = request is not null ? RemoteComputerState.Asking
-                : attempt is { Result: null } ? RemoteComputerState.Waiting
-                : peer is null ? RemoteComputerState.Offline
-                : link is not null ? RemoteComputerState.Online
-                : attempt?.Result switch
-                {
-                    RemoteLinkResult.Denied => RemoteComputerState.Denied,
-                    RemoteLinkResult.Unreachable => RemoteComputerState.Unreachable,
-                    RemoteLinkResult.Unsupported => RemoteComputerState.Outdated,
-                    _ => IsOutdated(version) ? RemoteComputerState.Outdated : RemoteComputerState.Online,
-                };
+            RemoteComputerState state = request?.Step switch
+            {
+                RemoteLinkStep.Allow => RemoteComputerState.Asking,
+                RemoteLinkStep.Confirm => RemoteComputerState.Confirming,
+                RemoteLinkStep.Allowed => RemoteComputerState.Allowed,
+                _ => link is null && attempt is { Result: null } ? RemoteComputerState.Waiting
+                    : peer is null ? RemoteComputerState.Offline
+                    : link is not null ? RemoteComputerState.Online
+                    : attempt?.Result switch
+                    {
+                        RemoteLinkResult.Denied => RemoteComputerState.Denied,
+                        RemoteLinkResult.Unreachable => RemoteComputerState.Unreachable,
+                        RemoteLinkResult.Unsupported => RemoteComputerState.Outdated,
+                        _ => IsOutdated(version) ? RemoteComputerState.Outdated : RemoteComputerState.Online,
+                    },
+            };
             var computer = new RemoteComputer(
                 key, ComputerName(device?.Name, request?.Name, link?.Name, peer?.Name),
                 PlatformName(peer?.Platform ?? device?.Platform ?? request?.Platform ?? link?.Platform ?? ""),
@@ -210,7 +221,7 @@ internal sealed class RemoteComputers : IDisposable
     }
 
     // Asks the user of the other computer for the link. The answer shows in the state of the computer, and in a
-    // notification once the two are linked.
+    // notification when this user is to confirm the code and once the two are linked.
     public void Connect(RemoteComputer computer)
     {
         var attempt = new Attempt();
@@ -255,50 +266,42 @@ internal sealed class RemoteComputers : IDisposable
                 _attempts.Remove(computer.Key);
         }
         Changed?.Invoke(this, EventArgs.Empty);
-        // Beutl Web chose which computer answered, and could have answered itself. The user knows whether they did.
         if (result == RemoteLinkResult.Linked)
         {
             _notifications.ShowSuccess(string.Format(SettingsStrings.OtherComputers_LinkedTitle, computer.Name),
-                string.Format(SettingsStrings.OtherComputers_LinkedMessage, computer.Name), TimeSpan.FromSeconds(10));
+                SettingsStrings.OtherComputers_LinkedMessage);
         }
     }
 
-    // Takes the question back.
-    public void Cancel(RemoteComputer computer)
+    // Takes the question back, or gives up when the code differs.
+    public void Cancel(RemoteComputer computer) => Cancel(computer.Key);
+
+    private void Cancel(RemotePublicKey computer)
     {
         Attempt? attempt;
-        lock (_gate) _attempts.Remove(computer.Key, out attempt);
+        lock (_gate) _attempts.Remove(computer, out attempt);
         attempt?.Cancellation.Cancel();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Answers a computer that asks.
-    public void Allow(RemoteComputer computer) => Answer(computer, allow: true);
-
-    public void Deny(RemoteComputer computer) => Answer(computer, allow: false);
-
-    private void Answer(RemoteComputer computer, bool allow)
+    // Allows what a computer asks for, or confirms the code of one that allowed it.
+    public void Allow(RemoteComputer computer)
     {
-        RemoteLinkRequest? request = _host.LinkRequests.FirstOrDefault(
-            request => request.Key.Equals(computer.Key) && request.Code == computer.Code);
-        if (request is null) return;
-        if (allow) Allow(request, computer.Name);
-        else _host.DenyLink(request);
+        if (FindRequest(computer) is { } request) Allow(request);
     }
 
-    private void Allow(RemoteLinkRequest request, string name)
+    public void Deny(RemoteComputer computer)
     {
-        try
-        {
-            if (!_host.AllowLink(request)) return;
-        }
-        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
-        {
-            ReportSaveFailure(ex);
-            return;
-        }
-        _notifications.ShowSuccess(string.Format(SettingsStrings.OtherComputers_AllowedTitle, name),
-            SettingsStrings.OtherComputers_AllowedMessage);
+        if (FindRequest(computer) is { } request) _host.DenyLink(request);
+    }
+
+    private RemoteLinkRequest? FindRequest(RemoteComputer computer)
+        => _host.LinkRequests.FirstOrDefault(request => request.Key.Equals(computer.Key) && request.Code == computer.Code);
+
+    private void Allow(RemoteLinkRequest request)
+    {
+        try { _host.AllowLink(request); }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex)) { ReportSaveFailure(ex); }
     }
 
     // Ends the link on both computers.
@@ -388,54 +391,67 @@ internal sealed class RemoteComputers : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Shows a notification for each question of another computer, for as long as it waits.
+    // Shows a notification for each step of a link that is being made, for as long as it waits.
     private void OnLinkRequestsChanged(object? sender, EventArgs e)
     {
-        var asked = new List<(RemoteLinkRequest Request, CancellationToken Dismissed)>();
-        CancellationTokenSource[] answered;
+        var added = new List<(RemoteLinkRequest Request, CancellationToken Dismissed)>();
+        CancellationTokenSource[] done;
         lock (_gate)
         {
             // Read in here, so that of two changes at once the later one is not undone by the earlier one.
             IReadOnlyList<RemoteLinkRequest> requests = _host.LinkRequests;
             RemoteLinkRequest[] gone = [.. _prompts.Keys.Except(requests)];
-            answered = [.. gone.Select(request => _prompts[request])];
+            done = [.. gone.Select(request => _prompts[request])];
             foreach (RemoteLinkRequest request in gone) _prompts.Remove(request);
             foreach (RemoteLinkRequest request in requests)
             {
                 if (_disposed || _prompts.ContainsKey(request)) continue;
                 var dismiss = new CancellationTokenSource();
                 _prompts[request] = dismiss;
-                asked.Add((request, dismiss.Token));
+                added.Add((request, dismiss.Token));
             }
         }
-        foreach (CancellationTokenSource dismiss in answered)
+        foreach (CancellationTokenSource dismiss in done)
         {
             dismiss.Cancel();
             dismiss.Dispose();
         }
-        foreach (var (request, dismissed) in asked) Ask(request, dismissed);
+        foreach (var (request, dismissed) in added) Prompt(request, dismissed);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void Ask(RemoteLinkRequest request, CancellationToken dismissed)
+    // Stays until the user has answered here or in the Account settings, or the other computer is done.
+    private void Prompt(RemoteLinkRequest request, CancellationToken dismissed)
     {
         string? published;
         lock (_gate) published = _published?.FirstOrDefault(device => device.Key == request.Key.Value)?.Name;
         string name = ComputerName(published, request.Name);
-        _notifications.Show(new Notification(
-            string.Format(SettingsStrings.OtherComputers_RequestTitle, name),
-            string.Format(SettingsStrings.OtherComputers_RequestMessage, request.Code),
-            NotificationType.Warning,
-            // The other computer waits until the user answers here or in the Account settings.
-            Expiration: Timeout.InfiniteTimeSpan,
-            Actions:
-            [
-                new NotificationAction(SettingsStrings.RemoteControl_Allow, () => Allow(request, name)) { IsPrimary = true },
-                new NotificationAction(SettingsStrings.RemoteControl_Deny, () => _host.DenyLink(request)),
-            ])
+        Notification notification = request.Step switch
         {
-            CancellationToken = dismissed
-        });
+            RemoteLinkStep.Allow => new Notification(
+                string.Format(SettingsStrings.OtherComputers_RequestTitle, name),
+                string.Format(SettingsStrings.OtherComputers_RequestMessage, request.Code),
+                NotificationType.Warning,
+                Actions:
+                [
+                    new NotificationAction(SettingsStrings.RemoteControl_Allow, () => Allow(request)) { IsPrimary = true },
+                    new NotificationAction(SettingsStrings.RemoteControl_Deny, () => _host.DenyLink(request)),
+                ]),
+            RemoteLinkStep.Confirm => new Notification(
+                string.Format(SettingsStrings.OtherComputers_ConfirmTitle, name),
+                $"{string.Format(SettingsStrings.OtherComputers_ConfirmMessage, name)}\n{request.Code}",
+                NotificationType.Warning,
+                Actions:
+                [
+                    new NotificationAction(SettingsStrings.OtherComputers_Connect, () => Allow(request)) { IsPrimary = true },
+                    new NotificationAction(Strings.Cancel, () => Cancel(request.Key)),
+                ]),
+            _ => new Notification(
+                string.Format(SettingsStrings.OtherComputers_AllowedTitle, name),
+                $"{string.Format(SettingsStrings.OtherComputers_AllowedMessage, name)}\n{request.Code}",
+                NotificationType.Success),
+        };
+        _notifications.Show(notification with { Expiration = Timeout.InfiniteTimeSpan, CancellationToken = dismissed });
     }
 
     private static string ComputerName(params ReadOnlySpan<string?> names)

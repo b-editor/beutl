@@ -3,7 +3,8 @@
 namespace Beutl.RemoteControl;
 
 // The computers of one account use each other over the same channel as a phone uses a desktop, once they are linked:
-// one computer asks, and the user of the other one allows it there. The computer that asks is the client.
+// one computer asks, the user of the other one allows it there, and the user of the first one confirms the code. The
+// computer that asks is the client.
 public static class RemoteComputerMethods
 {
     // What linked computers do with each other. A host offers it only to a computer that it is linked with, so a client
@@ -12,10 +13,10 @@ public static class RemoteComputerMethods
     // Asking for the link: the only thing a host offers to a computer that it is not linked with.
     public const string LinkCapability = "computers.link";
 
-    // Request: RemoteComputerLinkParams; no result. The host answers once its user has, or at once when the two are
-    // linked already. LinkDenied when the user did not allow it.
+    // Request: RemoteComputerLinkParams; no result. The host answers once its user has, LinkDenied when they did not
+    // allow it. It shows the code until the client closes the session, which it does once its own user has compared it.
     public const string Link = "computers/link";
-    // Request without parameters or a result: the link has ended on the client, and ends on the host as well.
+    // Request without parameters or a result: there is no link on the client any more, and it ends on the host as well.
     public const string Unlink = "computers/unlink";
 }
 

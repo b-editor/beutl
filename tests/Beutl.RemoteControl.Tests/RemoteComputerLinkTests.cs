@@ -4,7 +4,7 @@ using Beutl.RemoteControl;
 
 namespace Beutl.RemoteControl.Tests;
 
-// Two computers of one account find each other on the relay, and one links with the other after its user allows it.
+// Two computers of one account find each other on the relay, and are linked once the users of both have compared a code.
 public sealed class RemoteComputerLinkTests
 {
     private static readonly TimeSpan s_timeout = RemotePair.Timeout;
@@ -40,16 +40,20 @@ public sealed class RemoteComputerLinkTests
         // The codes that were shown while this computer asked.
         public ConcurrentQueue<string> Codes { get; } = new();
 
+        // Its user confirms each code of a computer that allowed the link. Off when the test does that.
+        public bool ConfirmsCodes { get; set; } = true;
+
         public RemotePublicKey Key => Host.PublicKey!;
 
         public Task<RemoteLinkResult> AskAsync(Computer other, CancellationToken cancellationToken = default)
             => Host.LinkAsync(other.Key, other.Name, "Test OS", new RemoteComputerLinkParams(Name, "Test OS"), Codes.Enqueue,
                 cancellationToken);
 
-        public async Task<RemoteLinkRequest> NextRequestAsync()
+        public async Task<RemoteLinkRequest> NextRequestAsync(RemoteLinkStep step = RemoteLinkStep.Allow)
         {
-            await WaitUntilAsync(() => Host.LinkRequests.Count == 1);
-            return Host.LinkRequests.Single();
+            RemoteLinkRequest? request = null;
+            await WaitUntilAsync(() => (request = Host.LinkRequests.SingleOrDefault(r => r.Step == step)) is not null);
+            return request!;
         }
     }
 
@@ -82,6 +86,11 @@ public sealed class RemoteComputerLinkTests
             }),
         };
         _computers.Add(computer);
+        computer.Host.LinkRequestsChanged += (_, _) =>
+        {
+            if (computer.ConfirmsCodes && computer.Host.LinkRequests.FirstOrDefault(r => r.Step == RemoteLinkStep.Confirm) is { } confirm)
+                computer.Host.AllowLink(confirm);
+        };
         computer.Host.Start(allowPhones);
         await WaitUntilAsync(() => computer.Host.Status == RemoteRelayStatus.Online);
         return computer;
@@ -126,28 +135,111 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
-    public async Task OneAnswerLinksBothComputers()
+    public async Task TheUsersOfBothComputersMakeTheLink()
     {
         var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = false;
 
         Task<RemoteLinkResult> link = laptop.AskAsync(studio);
-        RemoteLinkRequest request = await studio.NextRequestAsync();
-        Assert.That(request.Key, Is.EqualTo(laptop.Key));
-        Assert.That((request.Name, request.Platform), Is.EqualTo(("MacBook Air", "Test OS")));
-        Assert.That(laptop.Codes, Is.EqualTo(new[] { request.Code }), "both screens show the same code");
-        Assert.That(link.IsCompleted, Is.False, "the computer that asked waits for the answer");
+        RemoteLinkRequest question = await studio.NextRequestAsync();
+        Assert.That(question.Key, Is.EqualTo(laptop.Key));
+        Assert.That((question.Name, question.Platform), Is.EqualTo(("MacBook Air", "Test OS")));
+        Assert.That(laptop.Codes, Is.EqualTo(new[] { question.Code }), "both screens show the same code");
+        Assert.That(laptop.Host.LinkRequests, Is.Empty, "the computer that asked waits for the answer");
         Assert.That(laptop.Store.Computers.Concat(studio.Store.Computers), Is.Empty);
 
-        Assert.That(studio.Host.AllowLink(request), Is.True);
+        Assert.That(studio.Host.AllowLink(question), Is.True);
+
+        RemoteLinkRequest confirm = await laptop.NextRequestAsync(RemoteLinkStep.Confirm);
+        Assert.That(confirm, Is.EqualTo(new RemoteLinkRequest(studio.Key, "Studio PC", "Test OS", question.Code, RemoteLinkStep.Confirm)));
+        Assert.That(laptop.Store.Computers, Is.Empty, "anyone on the way could have given the answer");
+        Assert.That(link.IsCompleted, Is.False);
+        RemoteLinkRequest shown = studio.Host.LinkRequests.Single();
+        Assert.That(shown, Is.EqualTo(question with { Step = RemoteLinkStep.Allowed }), "the code stays in view to be compared");
+        Assert.That(studio.Host.AllowLink(shown), Is.False);
+
+        Assert.That(laptop.Host.AllowLink(confirm), Is.True);
 
         Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
-        Assert.That(studio.Host.LinkRequests, Is.Empty);
+        await WaitUntilAsync(() => studio.Host.LinkRequests.Count == 0);
+        Assert.That(laptop.Host.LinkRequests, Is.Empty);
         Assert.That(laptop.Store.Computers.Select(c => (c.Key, c.Name)), Is.EqualTo(new[] { (studio.Key.Value, "Studio PC") }));
         Assert.That(studio.Store.Computers.Select(c => (c.Key, c.Name)), Is.EqualTo(new[] { (laptop.Key.Value, "MacBook Air") }));
+        Assert.That(laptop.Store.UnlinkedComputers, Is.Empty);
         Assert.That(new RemoteDeviceStore(Path.Combine(_directory, "Studio PC")).IsLinked(laptop.Key), Is.True, "the link is saved");
         Assert.That(studio.Store.Devices, Is.Empty, "a computer is not listed as an approved phone");
-        // Asking again needs no answer.
-        Assert.That(await laptop.AskAsync(studio).WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+    }
+
+    [Test]
+    public async Task ACodeThatIsNotConfirmedEndsWhatTheOtherUserAllowed()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = false;
+        using var cancellation = new CancellationTokenSource();
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio, cancellation.Token);
+        studio.Host.AllowLink(await studio.NextRequestAsync());
+        RemoteLinkRequest confirm = await laptop.NextRequestAsync(RemoteLinkStep.Confirm);
+        Assert.That(new RemoteDeviceStore(Path.Combine(_directory, "MacBook Air")).UnlinkedComputers,
+            Is.EqualTo(new[] { studio.Key.Value }), "the other computer is told even if Beutl is closed now");
+
+        await cancellation.CancelAsync();
+
+        Assert.That(async () => await link.WaitAsync(s_timeout), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(laptop.Host.AllowLink(confirm), Is.False);
+        // Telling the other computer ends every session with it, so a new question waits for that.
+        Task<RemoteLinkResult> again = laptop.AskAsync(studio);
+        RemoteLinkRequest question = await studio.NextRequestAsync();
+        Assert.That(laptop.Store.Computers.Concat(studio.Store.Computers), Is.Empty);
+        Assert.That(laptop.Store.UnlinkedComputers, Is.Empty);
+
+        studio.Host.AllowLink(question);
+        laptop.Host.AllowLink(await laptop.NextRequestAsync(RemoteLinkStep.Confirm));
+        Assert.That(await again.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+        Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
+    }
+
+    [Test]
+    public async Task TheOtherComputerIsToldNothingWhileTheUserComparesTheCode()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = false;
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio);
+        studio.Host.AllowLink(await studio.NextRequestAsync());
+        RemoteLinkRequest confirm = await laptop.NextRequestAsync(RemoteLinkStep.Confirm);
+
+        // The devices on the relay change, which is when computers are told that there is no link. The list with the
+        // fourth computer is only read once the one with the third has been dealt with.
+        await StartAsync("Another PC");
+        await StartAsync("A fourth PC");
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 3);
+        Assert.That(laptop.Host.IsTelling, Is.False);
+
+        laptop.Host.AllowLink(confirm);
+        Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+        Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
+    }
+
+    [Test]
+    public async Task AComputerThatLostTheLinkAsksAnew()
+    {
+        var (laptop, studio) = await StartLinkedAsync();
+        // As after another account was signed in for a while.
+        laptop.Store.Unlink(studio.Key.Value, tell: false);
+
+        Task<RemoteLinkResult> link = laptop.AskAsync(studio);
+        RemoteLinkRequest question = await studio.NextRequestAsync();
+
+        Assert.That(laptop.Codes.Last(), Is.EqualTo(question.Code), "its user has something to compare the code with");
+        studio.Host.AllowLink(question);
+        Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+
+        // The other way round, this computer's user has compared a code of that computer already.
+        studio.Store.Unlink(laptop.Key.Value, tell: false);
+        laptop.ConfirmsCodes = false;
+        link = laptop.AskAsync(studio);
+        studio.Host.AllowLink(await studio.NextRequestAsync());
+        Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+        Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
     }
 
     [Test]
@@ -358,19 +450,23 @@ public sealed class RemoteComputerLinkTests
         }
     }
 
-    [Test]
-    public async Task AnswersWhenBothUsersAskAtOnce()
+    [TestCase(RemoteLinkStep.Allow)]
+    [TestCase(RemoteLinkStep.Confirm)]
+    public async Task OneAnswerOnEachComputerIsEnoughWhenBothAskAtOnce(RemoteLinkStep step)
     {
         var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = studio.ConfirmsCodes = false;
         Task<RemoteLinkResult> toStudio = laptop.AskAsync(studio);
         Task<RemoteLinkResult> toLaptop = studio.AskAsync(laptop);
         await laptop.NextRequestAsync();
 
         studio.Host.AllowLink(await studio.NextRequestAsync());
+        await laptop.NextRequestAsync(RemoteLinkStep.Confirm);
+        laptop.Host.AllowLink(await laptop.NextRequestAsync(step));
 
         Assert.That(await toStudio.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
-        Assert.That(await toLaptop.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked), "one answer is enough");
-        Assert.That(laptop.Host.LinkRequests.Concat(studio.Host.LinkRequests), Is.Empty);
+        Assert.That(await toLaptop.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
+        await WaitUntilAsync(() => !laptop.Host.LinkRequests.Concat(studio.Host.LinkRequests).Any());
         Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
     }
 
@@ -421,6 +517,27 @@ public sealed class RemoteComputerLinkTests
         laptop.Host.AllowLink(await laptop.NextRequestAsync());
         Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
         Assert.That(laptop.Store.IsLinked(studio.Key) && studio.Store.IsLinked(laptop.Key), Is.True);
+    }
+
+    [Test]
+    public async Task TheEndOfALinkIsSavedBeforeTheSessionsEnd()
+    {
+        Computer studio = await StartAsync("Studio PC");
+        using var identity = RemoteIdentity.Create();
+        studio.Store.Link(new RemoteTrustedDevice(identity.PublicKey.Value, "Linked", "Test OS", DateTimeOffset.UtcNow));
+        var (relay, client) = await ConnectStrangerAsync(identity, studio, RemoteComputerMethods.Capability);
+        await using (relay)
+        await using (client)
+        {
+            RemoteSession session = (await client.ConnectAsync(relay.Open(studio.Key.Fingerprint)).WaitAsync(s_timeout)).Session;
+            var isLinked = RemotePair.NewSource<bool>();
+            studio.Sessions.Single().Closed += (_, _) => isLinked.TrySetResult(studio.Store.IsLinked(identity.PublicKey));
+
+            Assert.That(async () => await session.RequestAsync(RemoteComputerMethods.Unlink, null).WaitAsync(s_timeout),
+                Throws.InstanceOf<RemoteSessionClosedException>());
+
+            Assert.That(await isLinked.Task.WaitAsync(s_timeout), Is.False, "the other computer looks at once whether the link is gone");
+        }
     }
 
     [Test]
@@ -689,22 +806,31 @@ public sealed class RemoteComputerLinkTests
         Assert.That(laptop.Store.Computers, Is.Empty);
     }
 
-    [Test]
-    public async Task AFailedWriteLeavesTheQuestionOpen()
+    [TestCase(RemoteLinkStep.Allow)]
+    [TestCase(RemoteLinkStep.Confirm)]
+    public async Task AFailedWriteLeavesTheRequestOpen(RemoteLinkStep step)
     {
         var (laptop, studio) = await StartTwoAsync();
+        laptop.ConfirmsCodes = step == RemoteLinkStep.Allow;
         Task<RemoteLinkResult> link = laptop.AskAsync(studio);
-        RemoteLinkRequest request = await studio.NextRequestAsync();
+        (Computer computer, RemoteLinkRequest request) = (studio, await studio.NextRequestAsync());
+        if (step == RemoteLinkStep.Confirm)
+        {
+            studio.Host.AllowLink(request);
+            (computer, request) = (laptop, await laptop.NextRequestAsync(step));
+        }
 
         // A folder where state.json belongs makes saving the link fail.
-        string statePath = Path.Combine(_directory, "Studio PC", "state.json");
+        string statePath = Path.Combine(_directory, computer.Name, "state.json");
+        File.Delete(statePath);
         Directory.CreateDirectory(statePath);
-        Assert.That(() => studio.Host.AllowLink(request),
+        Assert.That(() => computer.Host.AllowLink(request),
             Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
-        Assert.That(studio.Host.LinkRequests, Is.EqualTo(new[] { request }));
+        Assert.That(computer.Host.LinkRequests, Is.EqualTo(new[] { request }));
+        Assert.That(computer.Store.Computers, Is.Empty);
 
         Directory.Delete(statePath);
-        Assert.That(studio.Host.AllowLink(request), Is.True);
+        Assert.That(computer.Host.AllowLink(request), Is.True);
         Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Linked));
     }
 }

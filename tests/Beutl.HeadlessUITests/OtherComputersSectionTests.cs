@@ -53,7 +53,7 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
-    public async Task Pressing_connect_waits_until_the_other_user_has_answered()
+    public async Task Pressing_connect_waits_for_the_other_user_and_then_for_the_key_to_be_confirmed()
     {
         Stage stage = await OpenAsync();
         RemotePublicKey living = AddOfflineComputer("Living room PC", linkedTo: stage);
@@ -84,18 +84,66 @@ public sealed class OtherComputersSectionTests
         Assert.That(stage.Notifications.All, Is.Empty);
         await stage.CaptureAsync("2-waiting");
 
+        stage.View.FindControl<OptionsDisplayItem>("Item")!.IsExpanded = false;
         Assert.That(studio.AllowLink(request), Is.True);
-        await stage.SettleAsync(() => row.CanUnlink.Value);
+        await stage.SettleAsync(() => row.CanConfirm.Value && !stage.Notifications.All.IsEmpty);
 
+        Assert.That(stage.Service.Store.Computers.Select(computer => computer.Key), Is.EqualTo(new[] { living.Value }),
+            "the answer alone connects nothing");
+        Notification question = stage.Notifications.Single();
+        Assert.That(question.Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_ConfirmTitle, "Studio PC")));
+        Assert.That(question.Message, Is.EqualTo($"{string.Format(SettingsStrings.OtherComputers_ConfirmMessage, "Studio PC")}\n{request.Code}"));
+        Assert.That(question.Actions!.Select(action => (action.Text, action.IsPrimary)), Is.EqualTo(new[]
+        {
+            (SettingsStrings.OtherComputers_Connect, true), (Strings.Cancel, false),
+        }));
+        Assert.That(stage.View.FindControl<OptionsDisplayItem>("Item")!.IsExpanded, Is.True, "the row with the buttons comes into view");
+        Assert.That(row.Details.Value, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_ConfirmMessage, "Studio PC")));
+        Assert.That(row.Code.Value, Is.EqualTo(request.Code));
+        Assert.That(stage.VisibleButtons(row), Is.EqualTo(new[] { SettingsStrings.OtherComputers_Connect, Strings.Cancel }));
+        await stage.CaptureAsync("3-confirm");
+        await stage.CaptureNotificationAsync(question, "3-confirm-notification");
+
+        var states = new List<string>();
+        using (row.StateText.Subscribe(states.Add))
+        {
+            HeadlessTestHelpers.Click(stage.Button(row, SettingsStrings.OtherComputers_Connect));
+            await stage.SettleAsync(() => row.CanUnlink.Value && stage.Notifications.All.Count == 2);
+        }
+
+        Assert.That(states, Is.EqualTo(new[] { "", SettingsStrings.OtherComputers_Online }), "it does not wait again meanwhile");
+        Assert.That(question.CancellationToken.IsCancellationRequested, Is.True, "the notification goes with the answer");
         Assert.That(stage.VisibleButtons(row), Is.EqualTo(new[] { Strings.MoreActions }));
         Assert.That(row.StateText.Value, Is.EqualTo(SettingsStrings.OtherComputers_Online));
         Assert.That(row.Code.Value, Is.Null);
-        await stage.SettleAsync(() => !stage.Notifications.All.IsEmpty);
-        Assert.That(stage.Notifications.Single().Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_LinkedTitle, "Studio PC")));
+        Notification linked = stage.Notifications.All.Last();
+        Assert.That(linked.Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_LinkedTitle, "Studio PC")));
         Assert.That(stage.Service.Store.Computers.Select(computer => computer.Key), Does.Contain(studio.PublicKey!.Value).And.Contain(living.Value));
         stage.Window.MouseMove(new(1, 1));
         await stage.CaptureAsync("3-linked");
-        await stage.CaptureNotificationAsync(stage.Notifications.Single(), "3-linked-notification");
+        await stage.CaptureNotificationAsync(linked, "3-linked-notification");
+    }
+
+    [AvaloniaTest]
+    public async Task A_key_that_differs_is_cancelled_in_the_notification_or_in_the_row([Values] bool inRow)
+    {
+        Stage stage = await OpenAsync();
+        RemoteDesktopHost studio = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", "Studio PC");
+        await stage.SettleAsync(() => stage.Section.Computers is [{ CanConnect.Value: true }]);
+        OtherComputerViewModel row = stage.Section.Computers.Single();
+        row.Connect();
+        await stage.SettleAsync(() => studio.LinkRequests.Count == 1);
+        studio.AllowLink(studio.LinkRequests.Single());
+        await stage.SettleAsync(() => row.CanConfirm.Value && !stage.Notifications.All.IsEmpty);
+
+        if (inRow) HeadlessTestHelpers.Click(stage.Button(row, Strings.Cancel));
+        else stage.Notifications.Single().Actions![1].Callback();
+
+        await stage.SettleAsync(() => row.CanConnect.Value);
+        Assert.That(stage.Service.Store.Computers, Is.Empty);
+        Assert.That(stage.Notifications.Single().CancellationToken.IsCancellationRequested, Is.True);
+        // The other computer learns that there is no link after all.
+        await stage.SettleAsync(() => _stores[studio].Computers.Count == 0 && stage.Service.Store.UnlinkedComputers.Count == 0);
     }
 
     [AvaloniaTest]
@@ -155,12 +203,24 @@ public sealed class OtherComputersSectionTests
 
         HeadlessTestHelpers.Click(stage.Button(row, SettingsStrings.RemoteControl_Allow));
 
-        Assert.That(await link.WaitAsync(TestLimits.Hang), Is.EqualTo(RemoteLinkResult.Linked));
-        await stage.SettleAsync(() => row.CanUnlink.Value && stage.Notifications.All.Count == 2);
+        await stage.SettleAsync(() => laptop.LinkRequests.Count == 1 && row.CanUnlink.Value && stage.Notifications.All.Count == 2);
         Assert.That(question.CancellationToken.IsCancellationRequested, Is.True, "the notification goes with the answer");
         Notification allowed = stage.Notifications.All.Last();
         Assert.That(allowed.Title, Is.EqualTo(string.Format(SettingsStrings.OtherComputers_AllowedTitle, "MacBook Pro")));
-        await stage.CaptureNotificationAsync(allowed, "7-allowed");
+        Assert.That(allowed.Message, Does.EndWith(code!), "the key stays in view while the other user compares it");
+        Assert.That(row.Code.Value, Is.EqualTo(code));
+        Assert.That(row.StateText.Value, Is.EqualTo(SettingsStrings.OtherComputers_AwaitingConfirmation));
+        Assert.That(stage.VisibleButtons(row), Is.EqualTo(new[] { Strings.MoreActions }));
+        stage.Window.MouseMove(new(1, 1));
+        await stage.CaptureAsync("7-allowed");
+        await stage.CaptureNotificationAsync(allowed, "7-allowed-notification");
+
+        laptop.AllowLink(laptop.LinkRequests.Single());
+
+        Assert.That(await link.WaitAsync(TestLimits.Hang), Is.EqualTo(RemoteLinkResult.Linked));
+        await stage.SettleAsync(() => row.Code.Value is null);
+        Assert.That(allowed.CancellationToken.IsCancellationRequested, Is.True);
+        Assert.That(row.StateText.Value, Is.EqualTo(SettingsStrings.OtherComputers_Online));
     }
 
     [AvaloniaTest]
@@ -189,6 +249,8 @@ public sealed class OtherComputersSectionTests
         Task<RemoteLinkResult> allowed = laptop.LinkAsync(stage.Service.Host.PublicKey!, "", "", self);
         await stage.SettleAsync(() => stage.Notifications.All.Count == 3);
         stage.Notifications.All.Last().Actions![0].Callback();
+        await stage.SettleAsync(() => laptop.LinkRequests.Count == 1);
+        laptop.AllowLink(laptop.LinkRequests.Single());
         Assert.That(await allowed.WaitAsync(TestLimits.Hang), Is.EqualTo(RemoteLinkResult.Linked));
         Assert.That(stage.Service.Store.IsLinked(laptop.PublicKey!), Is.True);
     }
@@ -422,18 +484,29 @@ public sealed class OtherComputersSectionTests
     {
         const string name = "DESKTOP-4F2K9Q1 (the shared machine in the editing room on the second floor, next to the window)";
         Stage stage = await OpenAsync(width: 460);
-        await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", name);
+        RemoteDesktopHost shared = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", name);
         AddOfflineComputer("Living room PC", linkedTo: stage);
         await stage.Section.RetryAsync();
         await stage.SettleAsync(() => stage.Section.Computers.Count == 2 && Row(stage, name).CanConnect.Value);
         await stage.CaptureAsync("17-narrow");
+        CheckButtons();
 
-        foreach (OtherComputerViewModel row in stage.Section.Computers)
+        Row(stage, name).Connect();
+        await stage.SettleAsync(() => shared.LinkRequests.Count == 1);
+        shared.AllowLink(shared.LinkRequests.Single());
+        await stage.SettleAsync(() => Row(stage, name).CanConfirm.Value);
+        await stage.CaptureAsync("17-narrow-confirm");
+        CheckButtons();
+
+        void CheckButtons()
         {
-            foreach (Button button in stage.Buttons(row))
+            foreach (OtherComputerViewModel row in stage.Section.Computers)
             {
-                double right = button.TranslatePoint(new(button.Bounds.Width, 0), stage.Window)!.Value.X;
-                Assert.That(right, Is.LessThanOrEqualTo(stage.Window.Width), $"{button.Content} of {row.Name.Value}");
+                foreach (Button button in stage.Buttons(row))
+                {
+                    double right = button.TranslatePoint(new(button.Bounds.Width, 0), stage.Window)!.Value.X;
+                    Assert.That(right, Is.LessThanOrEqualTo(stage.Window.Width), $"{button.Content} of {row.Name.Value}");
+                }
             }
         }
     }

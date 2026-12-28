@@ -112,7 +112,7 @@ between computers.
 
 ### Other computers
 
-Two computers of one account are **linked** once the user has allowed it, on one of them. From then on each trusts the
+Two computers of one account are **linked** once the user has agreed to it on both. From then on each trusts the
 other's key as it trusts an approved phone's, so either can start a connection, and a linked computer may perform
 every action. A host takes a client for a computer when the relay lists its key with the role `host`; such a key never
 counts as an approved phone.
@@ -126,17 +126,18 @@ the host's user for the link (see [Linking computers](#linking-computers-compute
    `SHA-256("beutl-remote/1 code" || 0x00 || transcript)` (see [Key derivation](#key-derivation)), written in 16
    characters of `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, in groups of four. It belongs to the session, and stays the same
    when the session resumes on another transport.
-3. The user allows the link on B, if the codes match. B keeps A's key, answers, and A keeps B's.
+3. The user allows the link on B, if the codes match. B keeps A's key and answers.
+4. The user confirms on A that the codes match. Only then does A keep B's key. B shows the code until that is done.
 
 Beutl Web only distributes keys here as well. Someone between the two computers, such as a compromised Beutl Web, has a
-handshake of its own with each, so the codes differ, and nobody allows the link on B. It could answer A itself without
-asking anyone, though, and A cannot tell that from a real answer. A therefore shows a notification when the link is
-made, which says to end the link again if the user did not allow it on B.
+handshake of its own with each, so the codes differ. It could also answer A itself without asking anyone, and A cannot
+tell that from a real answer. The last step is there for that reason: B then shows another code, or none.
 
 Either computer can end the link. It stops trusting the other's key and ends the other's sessions at once, then tells
-the other computer, or does so as soon as that one is online. The task is done once an encrypted session with the
-other computer does not offer `computers` any more. A `reject` is not encrypted and says nothing about that, and a
-session can end for other reasons, so after either the other computer is told again later.
+the other computer, or does so as soon as that one is online. The same goes for A when its user gives up in the last
+step, since B counts on the link by then. The task is done once an encrypted session with the other computer does not
+offer `computers` any more. A `reject` is not encrypted and says nothing about that, and a session can end for other
+reasons, so after either the other computer is told again later.
 
 Receivers must check that a public key is a point on the curve before using it (an invalid point can leak the private
 key through ECDH). `RemotePublicKey.TryParse` shows the check.
@@ -668,9 +669,12 @@ playhead is not part of it; `playback/changed` carries the phone's own.
 - **Capabilities:** `computers.link` stands for `computers/link`, and every computer gets it. `computers` stands for
   `computers/unlink`, and only a linked computer gets it. A client that lists both sees from the answer whether the
   host still is linked with it. A phone cannot use either.
-- **Asking:** the host answers `computers/link` once its user has, however long that takes, or at once when the two are
-  linked already. `-32020` says that the user refused; the client may ask again. `$/cancelRequest` takes the question
-  back, and so does the end of the session. A second question of the same computer takes the place of the first.
+- **Asking:** the host answers `computers/link` once its user has, however long that takes. It asks even when it is
+  still linked with the client, which has lost the link then. `-32020` says that the user refused; the client may ask
+  again. `$/cancelRequest` takes the question back, and so does the end of the session. A second question of the same
+  computer takes the place of the first.
+- **Confirming:** the answer does not make the link on the client yet, whose user compares the code as well. The client
+  keeps the session until then, and the host shows the code for as long.
 - **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client, this one
   included. The client connects once more to see that the host does not offer `computers` any longer.
 
