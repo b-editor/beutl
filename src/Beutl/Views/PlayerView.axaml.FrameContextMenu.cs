@@ -67,7 +67,7 @@ public partial class PlayerView
         addMarkerHere.Click += OnAddMarkerHereClick;
         var addMarkerSeparator = new FAMenuFlyoutSeparator();
         var selectionSeparator = new FAMenuFlyoutSeparator();
-        FAMenuFlyoutItem[] selectionItems = [.. CreateSelectionItems()];
+        FAMenuFlyoutItemBase[] selectionItems = [.. CreateSelectionItems()];
         var showBar = new FAToggleMenuFlyoutItem { Text = Strings.PreviewBar_Show };
         ToolTip.SetTip(showBar, Strings.PreviewBar_Description);
         showBar.Click += (_, _) => (DataContext as PlayerViewModel)?.ShowsPreviewBar.Value = showBar.IsChecked;
@@ -102,12 +102,22 @@ public partial class PlayerView
             SelectForMenu();
             PreviewSelectionViewModel? selection = isFrameOnly ? null : (DataContext as PlayerViewModel)?.Selection.Value;
             selection?.Refresh();
-            foreach (FAMenuFlyoutItem item in selectionItems)
+            foreach (FAMenuFlyoutItemBase item in selectionItems)
             {
                 var action = (PreviewAction)item.Tag!;
                 item.IsVisible = selection?.Actions.Contains(action) == true;
                 item.IsEnabled = selection?.IsEnabled(action) == true;
-                item.InputGesture = PreviewSelectionBar.GetGesture(action);
+                switch (item)
+                {
+                    case FAMenuFlyoutItem command:
+                        command.InputGesture = PreviewSelectionBar.GetGesture(action);
+                        break;
+                    case FAMenuFlyoutSubItem choices:
+                        choices.Items.Clear();
+                        if (selection?.Fit is not { } fit) break;
+                        foreach (FARadioMenuFlyoutItem choice in CreateFitItems(fit)) choices.Items.Add(choice);
+                        break;
+                }
             }
 
             selectionSeparator.IsVisible = selection is not null;
@@ -132,11 +142,22 @@ public partial class PlayerView
         control.ContextFlyout = menu;
     }
 
-    // What the bar offers, except for what opens a menu itself.
-    private IEnumerable<FAMenuFlyoutItem> CreateSelectionItems()
+    // What the bar offers, except for the button that opens this menu.
+    private IEnumerable<FAMenuFlyoutItemBase> CreateSelectionItems()
     {
-        foreach (PreviewAction action in Enum.GetValues<PreviewAction>().Except([PreviewAction.Fit, PreviewAction.More]))
+        foreach (PreviewAction action in Enum.GetValues<PreviewAction>().Except([PreviewAction.More]))
         {
+            if (action == PreviewAction.Fit)
+            {
+                yield return new FAMenuFlyoutSubItem
+                {
+                    Text = PreviewSelectionBar.GetName(action),
+                    IconSource = PreviewSelectionBar.GetIcon(action),
+                    Tag = action,
+                };
+                continue;
+            }
+
             var item = new FAMenuFlyoutItem
             {
                 Text = PreviewSelectionBar.GetName(action),
