@@ -22,6 +22,7 @@ using Beutl.Testing.Headless;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Point = Avalonia.Point;
+using Rect = Avalonia.Rect;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 using Vector = Avalonia.Vector;
 
@@ -349,6 +350,35 @@ public sealed class AgentEditMarkTests
     }
 
     [AvaloniaTest]
+    public async Task The_frame_is_around_all_objects_of_an_element_that_are_drawn()
+    {
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => PreviewEditingHost.Rect(200, 120, -300, 0));
+        RectShape left = host.Elements[0].Objects.OfType<RectShape>().Single();
+        RectShape right = PreviewEditingHost.Rect(200, 120, 300, 0);
+        host.Selection.Select(null);
+        using var turn = new Turn(host);
+
+        await EditAsync(host, turn.Agent, () => host.Elements[0].Objects.Add(right));
+        Rect both = BoundsOfFrame();
+        await EditAsync(host, turn.Agent, () => left.IsEnabled.Value = false);
+        Rect one = BoundsOfFrame();
+        Assert.Multiple(() =>
+        {
+            Assert.That(both.Width, Is.GreaterThan(one.Width * 2));
+            Assert.That(one.Left, Is.GreaterThan(both.Center.X), "What is not drawn has no place in it.");
+            Assert.That(one.Right, Is.EqualTo(both.Right).Within(1));
+        });
+
+        Rect BoundsOfFrame()
+        {
+            IReadOnlyList<Point> corners = OverlayOf(host).Frames.Single().Corners;
+            return new Rect(
+                new Point(corners.Min(corner => corner.X), corners.Min(corner => corner.Y)),
+                new Point(corners.Max(corner => corner.X), corners.Max(corner => corner.Y)));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Two_agents_have_a_color_each()
     {
         using PreviewEditingHost host = await OpenAsync();
@@ -378,20 +408,61 @@ public sealed class AgentEditMarkTests
         await EditAsync(host, first.Agent, () => TextOf(host, Title).Size.Value = 90);
         Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[0], Changed(GraphicsStrings.TextBlock_Size))));
 
-        first.Dispose();
-        second.Dispose();
-        Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[0], null)));
+        await EditAsync(host, second.Agent, () => TextOf(host, Title).Text.Value = "夏");
+        await EditAsync(host, second.Agent, () => TextOf(host, Subtitle).Size.Value = 50);
+        Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[1], null)),
+            "The last edit of the first agent is older, although it is still that agent's last one.");
     }
 
     [AvaloniaTest]
-    public async Task An_agent_outside_of_Beutl_is_done_after_a_pause()
+    public async Task Narrow_elements_have_the_ring_and_the_dot()
     {
         using PreviewEditingHost host = await OpenAsync();
-        HistoryOrigin agent = HistoryOrigin.ForExternalMcp("client", "Client");
+        var timeline = host.Editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.Options.Value = timeline.Options.Value with { Scale = 0.02f };
+        await host.RenderAsync();
+        var late = new Element { Start = { Value = MediaTime.FromSeconds(20) }, Length = { Value = MediaTime.FromSeconds(4) }, Objects = { PreviewEditingHost.Text("また来年") } };
+        host.Editor.Scene.Children.Add(late);
+        host.History.Commit("test setup");
+        await host.RenderAsync();
+        Assert.That(timeline.RealizedElements.Select(item => item.Model), Does.Contain(host.Elements[Title]).And.Not.Contain(late),
+            "One is painted from its view model, and one from its element.");
+        Panel panel = host.Window.GetVisualDescendants().OfType<TimelineTabView>().Single().FindControl<Panel>("TimelinePanel")!;
+        using var turn = new Turn(host);
+
+        foreach (Element element in new[] { host.Elements[Title], late })
+        {
+            Assert.That(IsMarked(element, isRing: true), Is.False);
+            await EditAsync(host, turn.Agent, () => element.Objects.OfType<TextBlock>().Single().Size.Value = 90);
+            Assert.That(IsMarked(element, isRing: true), Is.True, "It has the ring.");
+            await host.CaptureAsync(element == late ? "agent-narrow-late" : "agent-narrow");
+            await EditAsync(host, turn.Agent, () => TextOf(host, Subtitle).Size.Value++);
+            Assert.That(IsMarked(element, isRing: true), Is.False);
+            Assert.That(IsMarked(element, isRing: false), Is.True, "It has the dot.");
+        }
+
+        bool IsMarked(Element element, bool isRing)
+        {
+            HeadlessTestHelpers.Render(3);
+            Rect bounds = timeline.GetElementBounds(element);
+            Assert.That(bounds.Width, Is.InRange(5, 24));
+            Point point = panel.TranslatePoint(isRing ? new Point(bounds.Left + 1, bounds.Center.Y) : new Point(bounds.Center.X, bounds.Top + 9), host.Window)!.Value * host.Window.RenderScaling;
+            using var frame = host.Window.CaptureRenderedFrame()!;
+            (int r, int g, int b) = HeadlessTestHelpers.ReadPixel(frame, new Avalonia.PixelPoint((int)point.X, (int)point.Y));
+            Avalonia.Media.Color color = AgentEditMarks.Colors[0];
+            return Math.Abs(r - color.R) + Math.Abs(g - color.G) + Math.Abs(b - color.B) < 60;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_agent_outside_of_Beutl_or_of_a_turn_is_done_after_a_pause([Values] bool isOfAgentTab)
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        HistoryOrigin agent = isOfAgentTab ? HistoryOrigin.ForAgentTurn(Guid.NewGuid()) : HistoryOrigin.ForExternalMcp("client", "Client");
         await EditAsync(host, agent, () => TextOf(host, Title).Size.Value = 100);
         Assert.That(OverlayOf(host).Tags, Has.Count.EqualTo(1));
 
-        MarksOf(host).FinishOutsideAgents();
+        MarksOf(host).FinishOutsideTurns();
         HeadlessTestHelpers.Render();
         Assert.That(OverlayOf(host).Frames.Single().Style, Is.EqualTo(AgentFrameStyle.Faint));
 

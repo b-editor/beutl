@@ -54,7 +54,7 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
-        AddHandler(PointerPressedEvent, (_, _) => (DataContext as TimelineTabViewModel)?.EditorContext.GetService<AgentEditMarks>()?.DismissFinished(),
+        AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
             RoutingStrategies.Tunnel, handledEventsToo: true);
         TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
@@ -262,6 +262,7 @@ public sealed partial class TimelineTabView : UserControl
             .DisposeWith(_disposables);
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
+        AgentMarks?.Marks.Skip(1).Where(_ => _showsUnrealizedClips).Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.ShowsThumbnailsByDefault.Skip(1).Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 
         vm.Inlines.TrackCollectionChanged(

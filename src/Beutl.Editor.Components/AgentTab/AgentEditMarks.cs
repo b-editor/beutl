@@ -43,10 +43,14 @@ internal sealed record AgentElementEdit(Element Element, AgentElementChange Chan
     internal static string Format(string format, params object[] args) => string.Format(CultureInfo.CurrentCulture, format, args);
 }
 
-// What an agent does in the scene: its last edit, which is the history's Commit, and every element it touched in the same work,
-// with the commit that did so first. Once the work is over, only what was deleted is left of the last edit, for its short time.
+// The first and the last commit of an agent's work that changed an element.
+internal readonly record struct AgentElementCommits(long First, long Last);
+
+// What an agent does in the scene: its last edit, which is the history's Commit, and every element it touched in the same work.
+// Once the work is over, only what was deleted is left of the last edit, for its short time.
 internal sealed record AgentEditMark(
-    HistoryOrigin Author, Color Color, ImmutableArray<AgentElementEdit> Latest, long Commit, ImmutableDictionary<Element, long> Touched, bool IsFinished)
+    HistoryOrigin Author, Color Color, ImmutableArray<AgentElementEdit> Latest, long Commit,
+    ImmutableDictionary<Element, AgentElementCommits> Touched, bool IsFinished)
 {
     // With this many the frames are thin, and one tag stands for all.
     public const int ManyCount = 4;
@@ -75,7 +79,7 @@ internal sealed class AgentEditMarks : IDisposable
     // Of texts and icons on these colors.
     public static readonly Color TextColor = Color.FromRgb(0x17, 0x13, 0x1F);
 
-    // An agent outside of Beutl does not say when it is done.
+    // An agent outside of Beutl does not say when it is done, and neither does one of the Agent tab outside of its turns.
     private static readonly TimeSpan s_idleTime = TimeSpan.FromSeconds(10);
 
     // How long the place of a deleted element is marked.
@@ -89,7 +93,7 @@ internal sealed class AgentEditMarks : IDisposable
 
     public AgentEditMarks()
     {
-        _idle.Tick += (_, _) => FinishOutsideAgents();
+        _idle.Tick += (_, _) => FinishOutsideTurns();
         _removed.Tick += (_, _) => ForgetRemovedElements();
     }
 
@@ -122,17 +126,17 @@ internal sealed class AgentEditMarks : IDisposable
         // The next work of the same agent takes the place of what it left.
         if (current is null) marks = marks.RemoveAll(mark => mark.Author.IsSameActor(author));
 
-        ImmutableDictionary<Element, long> touched = current?.Touched ?? ImmutableDictionary<Element, long>.Empty;
+        ImmutableDictionary<Element, AgentElementCommits> touched = current?.Touched ?? ImmutableDictionary<Element, AgentElementCommits>.Empty;
         foreach (AgentElementEdit edit in edits)
         {
             touched = edit.Change == AgentElementChange.Removed ? touched.Remove(edit.Element)
-                : touched.ContainsKey(edit.Element) ? touched : touched.Add(edit.Element, commit);
+                : touched.SetItem(edit.Element, new(touched.TryGetValue(edit.Element, out AgentElementCommits commits) ? commits.First : commit, commit));
         }
 
         var next = new AgentEditMark(author, current?.Color ?? FindColor(marks), edits, commit, touched, IsFinished: false);
         Update(current is null ? marks.Add(next) : marks.Replace(current, next));
 
-        if (author.Kind != HistoryOriginKind.AgentTurn) Restart(_idle);
+        if (author.TurnId is null) Restart(_idle);
         if (edits.Any(edit => edit.Change == AgentElementChange.Removed)) Restart(_removed);
     }
 
@@ -140,7 +144,7 @@ internal sealed class AgentEditMarks : IDisposable
     public void Revert(long lastCommit)
         => Update([
             .. _marks.Value.Select(mark => mark.Commit > lastCommit
-                    ? mark with { Latest = [], Touched = mark.Touched.RemoveRange(mark.Touched.Where(item => item.Value > lastCommit).Select(item => item.Key)) }
+                    ? mark with { Latest = [], Touched = mark.Touched.RemoveRange(mark.Touched.Where(item => item.Value.First > lastCommit).Select(item => item.Key)) }
                     : mark)
                 .Where(HasAnything),
         ]);
@@ -150,10 +154,10 @@ internal sealed class AgentEditMarks : IDisposable
 
     public Color? FindColor(Guid threadId) => _marks.Value.FirstOrDefault(mark => mark.Author.ThreadId == threadId)?.Color;
 
-    internal void FinishOutsideAgents()
+    internal void FinishOutsideTurns()
     {
         _idle.Stop();
-        Finish(mark => mark.Author.Kind != HistoryOriginKind.AgentTurn);
+        Finish(mark => mark.Author.TurnId is null);
     }
 
     internal void ForgetRemovedElements()

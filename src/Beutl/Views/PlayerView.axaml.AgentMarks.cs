@@ -79,11 +79,10 @@ public partial class PlayerView
 
         Scene scene = viewModel.EditViewModel.Scene;
         MediaTime time = viewModel.DisplayedTime;
-        (Element Element, Drawable Drawable)[] shown =
+        (Element Element, Drawable[] Drawables)[] shown =
         [
             .. scene.Children.Where(element => element.IsEnabled.Value && element.Range.Contains(time))
-                .Select(element => (element, element.Objects.OfType<Drawable>().FirstOrDefault()!))
-                .Where(item => item.Item2 is not null),
+                .Select(element => (element, element.Objects.OfType<Drawable>().ToArray())),
         ];
         SceneRenderer renderer = viewModel.EditViewModel.Renderer.Value;
         Size frame = scene.FrameSize.Value.ToSize(1);
@@ -94,7 +93,7 @@ public partial class PlayerView
             try
             {
                 (Element Element, Point[]? Corners)[] boxes = await RenderThread.Dispatcher.InvokeAsync(
-                    () => renderer.IsDisposed ? [] : shown.Select(item => (item.Element, FindCorners(renderer, item.Drawable, frame))).ToArray());
+                    () => renderer.IsDisposed ? [] : shown.Select(item => (item.Element, FindCorners(renderer, item.Drawables, frame))).ToArray());
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != _agentBoxesGeneration || _agentMarks is not { } marks) return;
@@ -115,6 +114,18 @@ public partial class PlayerView
                 _logger.LogError(ex, "Failed to find where the elements are that an agent changes.");
             }
         }
+    }
+
+    // Around all objects of an element that are drawn. One alone keeps its own shape.
+    private static Point[]? FindCorners(SceneRenderer renderer, Drawable[] drawables, Size frame)
+    {
+        Point[][] drawn = [.. drawables.Select(drawable => FindCorners(renderer, drawable, frame)).OfType<Point[]>()];
+        if (drawn.Length <= 1) return drawn.FirstOrDefault();
+
+        Point[] points = [.. drawn.SelectMany(corners => corners)];
+        float left = points.Min(point => point.X), top = points.Min(point => point.Y);
+        float right = points.Max(point => point.X), bottom = points.Max(point => point.Y);
+        return [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
     }
 
     private void PlaceAgentMarks()

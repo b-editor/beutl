@@ -20,12 +20,10 @@ internal sealed record ElementAgentMark(Color Color, string? Text)
 
     // Of more than one agent, the last one that changed the element.
     public static ElementAgentMark? Find(ImmutableArray<AgentEditMark> marks, Element element)
-    {
-        AgentEditMark[] lastFirst = [.. marks.OrderByDescending(mark => mark.Commit)];
-        return lastFirst.Select(mark => mark.Latest.FirstOrDefault(edit => edit.Element == element) is { } edit ? new ElementAgentMark(mark.Color, edit.ShortText) : null)
-                   .FirstOrDefault(found => found is not null)
-               ?? (lastFirst.FirstOrDefault(mark => mark.Touched.ContainsKey(element)) is { } touched ? new ElementAgentMark(touched.Color, null) : null);
-    }
+        => marks.IsEmpty ? null
+            : marks.Where(mark => mark.Touched.ContainsKey(element)).MaxBy(mark => mark.Touched[element].Last) is { } last
+                ? new ElementAgentMark(last.Color, last.Latest.FirstOrDefault(edit => edit.Element == element)?.ShortText)
+                : null;
 }
 
 public sealed partial class ElementViewModel
