@@ -36,7 +36,8 @@ internal sealed class DelayAnimationParts
 
     public int RandomSeed { get; }
 
-    // What each part of a text is, which the order can make a line whatever the unit is. Null for parts that are no text.
+    // What each part is, which the order can make a line whatever the unit is. Null for parts that are no text, or that are
+    // not all the same.
     public TextAnimationUnit? TextUnit { get; }
 
     public IReadOnlyList<DelayAnimationPart> Parts { get; }
@@ -60,7 +61,7 @@ internal sealed class DelayAnimationParts
         DelayAnimationMode mode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed,
         EffectTargets targets, ReadOnlySpan<float> ranks)
     {
-        TextAnimationUnit? textUnit = null;
+        var units = new HashSet<TextAnimationUnit?>();
         var sources = new Source[ranks.Length];
         var parts = new SortedList<(int Occurrence, int Index), DelayAnimationPart>();
         var occurrences = new Dictionary<(long Id, int Revision), (int Place, Dictionary<int, string> Texts)>();
@@ -69,13 +70,14 @@ internal sealed class DelayAnimationParts
             sources[i] = Source.Of(targets[i]);
             if (targets[i].TextPart is not { } text)
             {
+                units.Add(null);
                 parts.Add((i, -1), new DelayAnimationPart(null, Math.Max(ranks[i], 0)));
                 continue;
             }
 
             if (text.Indices.Character < 0) continue;
 
-            textUnit ??= TextAnimationOrdering.GetUnit(unit, order, text.WritingMode);
+            units.Add(TextAnimationOrdering.GetUnit(unit, order, text.WritingMode));
             if (!occurrences.TryGetValue((text.OccurrenceId, text.LayoutRevision), out var occurrence))
             {
                 occurrence = (i, ReadTexts(text, unit, order));
@@ -91,6 +93,7 @@ internal sealed class DelayAnimationParts
             }
         }
 
+        TextAnimationUnit? textUnit = units.Count == 1 ? units.Single() : null;
         return new DelayAnimationParts(mode, unit, order, randomSeed, textUnit, [.. parts.Values], sources, ranks.ToArray());
     }
 

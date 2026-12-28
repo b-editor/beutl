@@ -193,14 +193,14 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
     {
         if (_isDisposed || _effect is null) return;
 
-        DelayAnimationParts? shown = DoesNothing(_effect.Effect.Value) ? null : _effect.ShownParts;
+        var context = new EvaluationContext(_playhead);
+        // The effect that is drawn, which can be one that an expression takes from elsewhere.
+        FilterEffect? effect = _effect.Effect.Evaluate(context);
+        DelayAnimationParts? shown = DoesNothing(effect) ? null : _effect.ShownParts;
         var animations = new HashSet<IKeyFrameAnimation>(ReferenceEqualityComparer.Instance);
-        var movement = _effect.Effect.Value is { } delayed
-            ? ElementAnimations.FindSpan(delayed, animation => animations.Add(animation))
-            : null;
+        var movement = effect is null ? null : ElementAnimations.FindSpan(effect, animation => animations.Add(animation));
         Watch(animations);
         _chart.Value = DelayChart.Create(shown, _delay, movement);
-        var context = new EvaluationContext(_playhead);
         _isCurrent.Value = shown is null
             || (shown.Mode == _effect.DelayMode.Evaluate(context) && shown.Unit == _effect.Unit.Evaluate(context)
                 && shown.Order == _effect.Order.Evaluate(context) && shown.RandomSeed == _effect.RandomSeed.Evaluate(context));

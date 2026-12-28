@@ -8,6 +8,7 @@ using Beutl.Editor.Components.DelayAnimationProperties.ViewModels;
 using Beutl.Editor.Components.DelayAnimationProperties.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
@@ -73,6 +74,41 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task The_chart_of_a_shape_and_a_text_counts_parts()
+    {
+        using Panel_ panel = await OpenDelayAsync(() => new DrawableGroup
+        {
+            Children =
+            {
+                new RectShape { Width = { Value = 50 }, Height = { Value = 50 } },
+                new TextBlock { Text = { Value = "AB" }, Size = { Value = 60 }, SplitByCharacters = { Value = true } },
+            },
+        });
+        DelayChart chart = await ChartAsync(panel, shown => shown?.Rows.Count == 3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(chart.Rows.Select(row => row.Name), Is.EqualTo(new[] { "1", "A", "B" }));
+            Assert.That(chart.Count, Is.EqualTo(string.Format(GraphicsStrings.DelayAnimationEffect_Chart_Parts, 3)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_chart_shows_an_effect_that_is_taken_from_another_element()
+    {
+        using Panel_ panel = await OpenDelayAsync("ABCD");
+        var rise = new TranslateTransform();
+        var other = new TransformEffect { Transform = { Value = rise } };
+        await TestShell.AddElementAsync(
+            panel.EditorContext, () => new RectShape { FilterEffect = { Value = other } }, MediaTime.FromSeconds(1), MediaTime.FromSeconds(3), layer: 5);
+        Animate(rise.Y, (0.2, 100), (1.2, 0));
+        await ChartAsync(panel, shown => shown?.Rows.Count == 4);
+        ((FilterEffectGroup)DelayOf(panel).Effect.Value!).Children.Clear();
+        DelayOf(panel).Effect.Expression = Expression.CreateReference<FilterEffect>(other.Id.Value);
+        DelayChart chart = await ChartAsync(panel, shown => shown?.Length > 0.9);
+        Assert.That((chart.Rows.Count, chart.First), Is.EqualTo((4, 1.2)));
+    }
+
+    [AvaloniaTest]
     public async Task The_bars_follow_a_keyframe_that_is_removed_or_added()
     {
         using Panel_ panel = await OpenDelayAsync("ABCD");
@@ -129,14 +165,21 @@ public sealed partial class ElementPanelTests
     }
 
     // A text whose characters rise 0.2 s after the start of its element for 0.5 s, each 100 ms after the one before.
-    private static async Task<Panel_> OpenDelayAsync(string text, double start = 0)
-    {
-        Panel_ panel = await Panel_.OpenAsync(() => new TextBlock
+    private static Task<Panel_> OpenDelayAsync(string text, double start = 0)
+        => OpenDelayAsync(() => new TextBlock
         {
             Text = { Value = text },
             Size = { Value = 60 },
             SplitByCharacters = { Value = true },
-            FilterEffect = { Value = new DelayAnimationEffect { Delay = { Value = 100 } } },
+        }, start);
+
+    private static async Task<Panel_> OpenDelayAsync(Func<Drawable> create, double start = 0)
+    {
+        Panel_ panel = await Panel_.OpenAsync(() =>
+        {
+            Drawable drawable = create();
+            drawable.FilterEffect.Value = new DelayAnimationEffect { Delay = { Value = 100 } };
+            return drawable;
         }, start);
         var rise = new TranslateTransform();
         ((FilterEffectGroup)DelayOf(panel).Effect.Value!).Children.Add(new TransformEffect { Transform = { Value = rise } });
@@ -148,7 +191,9 @@ public sealed partial class ElementPanelTests
         return panel;
     }
 
-    private static DelayAnimationEffect DelayOf(Panel_ panel) => (DelayAnimationEffect)((TextBlock)panel.Object).FilterEffect.Value!;
+    // The object of a group comes after the one that holds its input.
+    private static DelayAnimationEffect DelayOf(Panel_ panel)
+        => (DelayAnimationEffect)panel.Tab.DisplayedElement.Value!.Objects.OfType<Drawable>().Single().FilterEffect.Value!;
 
     private static DelayAnimationPropertiesViewModel DelayViewModel(Panel_ panel)
         => (DelayAnimationPropertiesViewModel)panel.View.GetVisualDescendants().OfType<DelayAnimationPropertiesEditor>().Single().DataContext!;
