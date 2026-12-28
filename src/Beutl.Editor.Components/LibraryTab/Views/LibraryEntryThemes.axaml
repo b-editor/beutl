@@ -39,7 +39,7 @@
                             <Border Name="PART_PinnedMark"
                                     Width="18"
                                     Height="18"
-                                    Margin="4"
+                                    Margin="7"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"

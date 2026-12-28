@@ -154,7 +154,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 A popup is a piece of the panel that it opens over, so look at both in one capture, not at the popup alone.
 
 - It has the fields of the property panel, with their names in them, and not labels above plain boxes. Its title, its fields, and its buttons have the same left edge.
-- The head has the title on the left, in the normal weight. Its buttons are on the right, over the icons that end the fields. A title that comes from a menu loses the ellipsis, which stood for the popup.
+- The head has the title on the left, in the normal weight. Its buttons are on the right, and the last one is 6 px from the right edge, as far as from the top. So is a button at the end of a row or in the corner of a tile: as far from that side as from the top. A title that comes from a menu loses the ellipsis, which stood for the popup.
 - What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
 - One with many things to pick one from, such as an effect or a font, looks like the library tab, with the same headings, tiles, and rows (`LibraryItemPickerFlyoutPresenter`). A search field that has the focus takes the place of the title. A click or Enter picks a thing and closes the popup, so it has no foot. Its size stays while one searches.
 

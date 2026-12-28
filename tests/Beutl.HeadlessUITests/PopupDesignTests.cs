@@ -94,8 +94,9 @@ public sealed class PopupDesignTests
                 Assert.That(close.IsVisible, Is.EqualTo(!presenter.ShowHideButtons), "A foot that cancels takes the place of the cross.");
                 if (close.IsVisible)
                 {
-                    Assert.That(scope.Bounds(close).Center, Is.EqualTo(new Point(inside.Right - 26, inside.Y + 20)),
-                        "It stands over the last icons of the fields.");
+                    Rect closes = scope.Bounds(close);
+                    Assert.That((inside.Right - closes.Right, closes.Y - inside.Y), Is.EqualTo((6d, 6d)),
+                        "It is as far from the right edge as from the top.");
                 }
                 else
                 {

@@ -421,6 +421,60 @@ public class LibraryItemPickerTileTests
         }
     }
 
+    [AvaloniaTest]
+    public void The_icons_of_the_head_are_as_far_from_the_left_edge_as_from_the_right_one()
+    {
+        (Window window, LibraryItemPickerFlyoutPresenter presenter) = Show(canShowTiles: true, showTiles: true);
+        try
+        {
+            window.KeyTextInput("a");
+            HeadlessTestHelpers.Render(2);
+            Rect[] icons =
+            [
+                .. presenter.GetVisualDescendants().OfType<Panel>().Single(panel => panel.Name == "DragArea")
+                    .GetVisualDescendants().OfType<FluentIcon>().Where(icon => icon.IsEffectivelyVisible)
+                    .Select(icon => new Rect(icon.TranslatePoint(default, presenter)!.Value, icon.Bounds.Size))
+                    .OrderBy(bounds => bounds.X)
+            ];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(icons[0].X, Is.EqualTo(presenter.Bounds.Width - icons[^1].Right));
+                Assert.That(icons.Skip(2).Zip(icons.Skip(1), (next, icon) => next.Center.X - icon.Center.X), Is.All.EqualTo(28));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // The mark of a pinned item turns into the button under the pointer.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void The_pin_stays_where_it_is_under_the_pointer(bool tiles)
+    {
+        (Window window, LibraryItemPickerFlyoutPresenter presenter) = Show(
+            canShowTiles: true, tiles, [new PinnableLibraryItem("Blur", true, 0), new PinnableLibraryItem("Sharpen", true, 1)]);
+        try
+        {
+            Control item = Shown(presenter).ContainerFromIndex(1)!;
+            Point before = PinCenter();
+            window.MouseMove(HeadlessTestHelpers.Center(item, window));
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(PinCenter(), Is.EqualTo(before));
+
+            Point PinCenter() => HeadlessTestHelpers.Center(
+                item.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.IsEffectivelyVisible), item);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // What has no picture, such as an effect that needs a file, has an icon in its place.
     [AvaloniaTest]
     [TestCase(true)]

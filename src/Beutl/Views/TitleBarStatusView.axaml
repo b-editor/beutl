@@ -197,20 +197,22 @@
                             </ItemsControl>
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
-                                  RowDefinitions="Auto,Auto,Auto"
-                                  RowSpacing="4">
+                                  RowDefinitions="Auto,Auto,Auto">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <!--  The room is on the rows that come and go, since a Grid leaves its spacing where they are hidden.  -->
                                 <TextBlock Classes="label" Text="{x:Static lang:AgentStrings.Title}" />
                                 <TextBlock Grid.Column="1" Text="{Binding AgentsText.Value}" />
                                 <TextBlock Grid.Row="1"
+                                           Margin="0,4,0,0"
                                            Classes="label"
                                            IsVisible="{Binding AppUpdate.Value.IsActive}"
                                            Text="{x:Static lang:Strings.Update}" />
                                 <StackPanel Grid.Row="1"
                                             Grid.Column="1"
+                                            Margin="0,4,0,0"
                                             IsVisible="{Binding AppUpdate.Value.IsActive}"
                                             Spacing="2">
                                     <TextBlock Text="{Binding AppUpdate.Value.Text}" TextWrapping="Wrap" />
@@ -219,11 +221,13 @@
                                                      Content="{x:Static lang:MessageStrings.UpdateAction_ShowProgress}" />
                                 </StackPanel>
                                 <TextBlock Grid.Row="2"
+                                           Margin="0,4,0,0"
                                            Classes="label"
                                            IsVisible="{Binding HasInstallations.Value}"
                                            Text="{x:Static lang:ComponentStrings.Status_Label}" />
                                 <TextBlock Grid.Row="2"
                                            Grid.Column="1"
+                                           Margin="0,4,0,0"
                                            IsVisible="{Binding HasInstallations.Value}"
                                            Text="{Binding InstallationsText.Value}" />
                             </Grid>

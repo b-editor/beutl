@@ -54,7 +54,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </ControlTheme>
 
-    <!--  The head is 40 px high and is what the popup is dragged by. Its buttons stand over the icons that end the fields.  -->
+    <!--  The head is 40 px high and is what the popup is dragged by. Its last button is as far from the
+          right edge as from the top.  -->
     <ControlTheme x:Key="PopupHeadButton"
                   BasedOn="{StaticResource TransparentButton}"
                   TargetType="Button">
@@ -68,7 +69,7 @@
     <ControlTheme x:Key="PopupCloseButton"
                   BasedOn="{StaticResource PopupHeadButton}"
                   TargetType="Button">
-        <Setter Property="Margin" Value="0,6,12,6" />
+        <Setter Property="Margin" Value="0,6,6,6" />
         <Setter Property="VerticalAlignment" Value="Top" />
         <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.Close}" />
         <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Close}" />
