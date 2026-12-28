@@ -7,7 +7,7 @@ namespace Beutl.UnitTests.Core.RuntimeComponents;
 [TestFixture]
 public sealed class RuntimeComponentInstallerTests
 {
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_patience = TestLimits.Hang;
 
     private string _home = null!;
     private CancellationTokenSource _timeout = null!;

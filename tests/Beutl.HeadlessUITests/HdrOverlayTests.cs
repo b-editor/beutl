@@ -206,7 +206,7 @@ public sealed class HdrOverlayTests
         model.FigureContext.Value = fixture.Model.FigureContext.Value;
         model.SelectedOperation.Value = curve;
         // The geometry the editor draws from comes through the render thread.
-        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+        using (var timeout = new CancellationTokenSource(TestLimits.Hang))
         {
             Beutl.Graphics.Rendering.RenderThread.Dispatcher.Invoke(
                 static () => { }, Beutl.Threading.DispatchPriority.Low, timeout.Token);
@@ -485,7 +485,7 @@ public sealed class HdrOverlayTests
                 "a control in the dialog invalidates the copy through the helper");
 
             int hidden = CountInvalidations(viewport, dialog.Hide);
-            await closed!.WaitAsync(TimeSpan.FromSeconds(5));
+            await closed!.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             using SKBitmap after = Draw(viewport);
             Assert.Multiple(() =>
@@ -676,7 +676,7 @@ public sealed class HdrOverlayTests
             return;
 
         dialog.Hide();
-        await shown.WaitAsync(TimeSpan.FromSeconds(5));
+        await shown.WaitAsync(TestLimits.Hang);
     }
 
     // A dialog fades in over real time, so frames are drawn until it is fully shown.

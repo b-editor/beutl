@@ -25,7 +25,7 @@ public sealed class RuntimeComponentInstallContextTests
     {
         _reports.Clear();
         _home = Directory.CreateTempSubdirectory("beutl-context-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]

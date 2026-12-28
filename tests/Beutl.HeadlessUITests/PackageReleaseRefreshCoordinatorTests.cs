@@ -117,7 +117,7 @@ public class PackageReleaseRefreshCoordinatorTests
         Assert.That(publishedReleases, Is.Null, "releases must wait for the package");
 
         package.SetResult();
-        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+        await refresh.WaitAsync(TestLimits.Hang);
         Assert.That(publishedReleases, Is.EqualTo(new[] { release }));
         Assert.That(releasesReady.Value, Is.True);
     }
@@ -144,7 +144,7 @@ public class PackageReleaseRefreshCoordinatorTests
         Assert.That(refresh.IsCompleted, Is.False, "the refresh must wait for the releases request");
 
         releases.SetResult([]);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => refresh.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => refresh.WaitAsync(TestLimits.Hang));
         Assert.That(published, Is.False);
         Assert.That(releasesReady.Value, Is.True);
     }

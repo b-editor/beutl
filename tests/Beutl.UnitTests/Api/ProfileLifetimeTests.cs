@@ -23,12 +23,12 @@ public sealed class ProfileLifetimeTests
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task refresh = profile.RefreshAsync(CancellationToken.None);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
 
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await refresh.WaitAsync(TimeSpan.FromSeconds(5)));
+            await refresh.WaitAsync(TestLimits.Hang));
     }
 
     [Test]
@@ -42,12 +42,12 @@ public sealed class ProfileLifetimeTests
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task getPackages = profile.GetPackagesAsync(CancellationToken.None);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
 
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await getPackages.WaitAsync(TimeSpan.FromSeconds(5)));
+            await getPackages.WaitAsync(TestLimits.Hang));
     }
 
     [Test]
@@ -79,12 +79,12 @@ public sealed class ProfileLifetimeTests
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task refresh = profile.RefreshAsync(CancellationToken.None);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         releaseRequest.TrySetResult();
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await refresh.WaitAsync(TimeSpan.FromSeconds(5)));
+            await refresh.WaitAsync(TestLimits.Hang));
         Assert.That(profile.DisplayName.Value, Is.EqualTo("Test User"));
     }
 
@@ -110,10 +110,10 @@ public sealed class ProfileLifetimeTests
         var profile = new Profile(ApiTestAuthentication.CreateProfileResponse(), app);
 
         Task<Package[]> getPackages = profile.GetPackagesAsync(CancellationToken.None);
-        await requestCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestCompleted.Task.WaitAsync(TestLimits.Hang);
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await getPackages.WaitAsync(TimeSpan.FromSeconds(5)));
+            await getPackages.WaitAsync(TestLimits.Hang));
     }
 
     [Test]

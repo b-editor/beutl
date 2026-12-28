@@ -25,7 +25,7 @@ public sealed class AgentHostExtensionInstallTests
 {
     private const string ToolName = "test.installed_extension";
     private const string DownloadUrl = "https://packages.example.test/test.nupkg";
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private readonly List<string> _cleanup = [];
     private AppRootFileBackup _config = null!;
     private AppRootFileBackup _registry = null!;
@@ -224,7 +224,7 @@ public sealed class AgentHostExtensionInstallTests
         };
         await using var app = CreateApplication(store, out EditorService editor);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);
-        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var cancel = new CancellationTokenSource(TestLimits.Hang);
         var call = tools.InstallExtension(url: DownloadUrl, cancellationToken: cancel.Token);
         await started.Task.WaitAsync(cancel.Token);
         cancel.Cancel();
@@ -259,7 +259,7 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(secondApp.GetResource<InstalledPackageRepository>().ExistsPackage(first), Is.False);
         var firstTools = new AgentHostExtensionTools(firstEditor, TestShell.Project);
         var secondTools = new AgentHostExtensionTools(secondEditor, TestShell.Project);
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var deadline = new CancellationTokenSource(TestLimits.Hang);
         var results = await Task.WhenAll(
             firstTools.InstallExtension(path: firstPath, cancellationToken: deadline.Token),
             secondTools.InstallExtension(path: secondPath, cancellationToken: deadline.Token));
@@ -365,7 +365,7 @@ public sealed class AgentHostExtensionInstallTests
             Assert.That(clean.IsCompleted, Is.False);
         }
 
-        await clean.WaitAsync(TimeSpan.FromSeconds(10));
+        await clean.WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]
@@ -392,7 +392,7 @@ public sealed class AgentHostExtensionInstallTests
             Task uninstall = installer.UninstallAsync(context, new Progress<double>());
 
             Assert.That(uninstall.IsCompleted, Is.False);
-            await uninstall.WaitAsync(TimeSpan.FromSeconds(10));
+            await uninstall.WaitAsync(TestLimits.Hang);
             await release;
             Assert.That(Directory.Exists(directory), Is.False);
         }

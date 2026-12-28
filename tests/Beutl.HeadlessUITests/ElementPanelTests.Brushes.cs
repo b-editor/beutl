@@ -576,6 +576,7 @@ public sealed partial class ElementPanelTests
 
         var editor = (BrushEditorViewModel)panel.Editor(shape.Fill);
         editor.SetTarget(red);
+        RenderThreadDrain.DrainEvaluations();
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
@@ -708,6 +709,8 @@ public sealed partial class ElementPanelTests
         // Drags the thumb to a place of the slider, from 0 to 1.
         public void DragSlider(string name, double to)
         {
+            // The window shows a change, such as one that was undone, once the render thread has evaluated the brush.
+            RenderThreadDrain.DrainEvaluations();
             ColorSlider slider = Part<ColorSlider>(name);
             Point start = HeadlessTestHelpers.Center(slider.GetVisualDescendants().OfType<Thumb>().Single(), _panel.Window);
             Point end = slider.TranslatePoint(new Point(10 + (to * (slider.Bounds.Width - 20)), slider.Bounds.Height / 2), _panel.Window)!.Value;

@@ -168,7 +168,7 @@ public class NewSceneEntryPointTests
             });
 
             disk.Release();
-            await viewModel.Checking.WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.Checking.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -179,7 +179,7 @@ public class NewSceneEntryPointTests
             });
 
             PressKey(window, PhysicalKey.Enter);
-            await closed.WaitAsync(TimeSpan.FromSeconds(10));
+            await closed.WaitAsync(TestLimits.Hang);
             // One scene, though the dialog also saw the Enter that was pressed while the disk was asked.
             Assert.That(project.Items.OfType<Scene>().Select(scene => scene.Name.Value),
                 Is.EqualTo(new[] { "new-scene-held-disk", "Scene2" }));
@@ -301,7 +301,7 @@ public class NewSceneEntryPointTests
 
             Assert.That(scene.Dialog.IsKeyboardFocusWithin, Is.True);
             PressKey(scene.Window, PhysicalKey.Escape);
-            await scene.Closed.WaitAsync(TimeSpan.FromSeconds(10));
+            await scene.Closed.WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -550,7 +550,7 @@ public class NewSceneEntryPointTests
         public async Task AnswerAsync()
         {
             _disk.Release();
-            await ViewModel.Checking.WaitAsync(TimeSpan.FromSeconds(10));
+            await ViewModel.Checking.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
         }
 

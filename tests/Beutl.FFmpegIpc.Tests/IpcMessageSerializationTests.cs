@@ -240,7 +240,7 @@ public sealed class IpcMessageSerializationTests
             Assert.That(resp1.Width, Is.EqualTo(640));
 
             // Cancelable token that succeeds before cancellation.
-            using var okCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var okCts = new CancellationTokenSource(TestLimits.Hang);
             ReadVideoResponse resp2 = await clientConn.RequestAsync<ReadVideoRequest, ReadVideoResponse>(
                 MessageType.ReadVideo, MessageType.ReadVideoResult,
                 new ReadVideoRequest { ReaderId = 1, Frame = 2 }, okCts.Token);
@@ -255,7 +255,7 @@ public sealed class IpcMessageSerializationTests
             cancelCts.Cancel();
 
             await Assert.ThrowsAsync<TaskCanceledException>(async () => await inFlight);
-            await PipeTestHelpers.WaitUntil(() => clientConn.PendingRequestCount == 0, TimeSpan.FromSeconds(2),
+            await PipeTestHelpers.WaitUntil(() => clientConn.PendingRequestCount == 0, TestLimits.Hang,
                 "canceled request removed from pending map");
         }
         finally

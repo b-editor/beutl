@@ -276,7 +276,7 @@ public sealed class CloudStorageTests
         })
         { IsBackground = true };
         thread.Start();
-        Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(thread.Join(TestLimits.Hang), Is.True);
         Assert.That(failure, Is.Null);
     }
 
@@ -337,7 +337,7 @@ public sealed class CloudStorageTests
     });
 
     internal static Task WaitFor(Func<bool> predicate)
-        => HeadlessTestHelpers.WaitUntilAsync(predicate, TimeSpan.FromSeconds(10));
+        => HeadlessTestHelpers.WaitUntilAsync(predicate, TestLimits.Hang);
 
     private static async Task Drain() { await Task.Delay(50); HeadlessTestHelpers.Settle(); }
 

@@ -787,14 +787,14 @@ public sealed class WindowCommandsTests
         await using TwoWindows windows = await TwoWindows.CreateAsync();
 
         (string Name, WeakReference Reference)[] parts = UseAndDispose(EditorOf(windows.Second));
-        for (int i = 0; i < 50 && parts.Any(part => part.Reference.IsAlive); i++)
+        await TestLimits.UntilAsync(() =>
         {
             HeadlessTestHelpers.Settle();
-            await Task.Delay(20);
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-        }
+            return !parts.Any(part => part.Reference.IsAlive);
+        }, 20);
 
         Assert.That(parts.Where(part => part.Reference.IsAlive).Select(part => part.Name), Is.Empty);
     }

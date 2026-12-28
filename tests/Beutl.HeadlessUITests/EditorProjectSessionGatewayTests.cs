@@ -383,14 +383,10 @@ public class EditorProjectSessionGatewayTests
         {
             creating = gateway.CreateProjectAsync(new ProjectCreateOptions(
                 second, 640, 360, new Rational(30), TimeSpan.FromSeconds(4))).AsTask();
-            for (int i = 0; i < 500 && !writtenWhileTheActiveProjectSaves; i++)
-            {
-                await Task.Delay(10);
-                writtenWhileTheActiveProjectSaves = File.Exists(second);
-            }
+            writtenWhileTheActiveProjectSaves = await TestLimits.UntilAsync(() => File.Exists(second));
         }
 
-        ProjectSessionResult created = await creating.WaitAsync(TimeSpan.FromSeconds(10));
+        ProjectSessionResult created = await creating.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>

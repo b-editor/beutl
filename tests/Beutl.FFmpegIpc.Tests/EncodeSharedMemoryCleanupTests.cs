@@ -18,7 +18,7 @@ namespace Beutl.FFmpegIpc.Tests;
 [Platform(Exclude = "Win", Reason = "Windows sections vanish with their last handle, and the stand-in worker is a POSIX shell.")]
 public class EncodeSharedMemoryCleanupTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [Test]
     public async Task Cancelling_before_the_worker_acknowledges_removes_the_buffers_it_created()

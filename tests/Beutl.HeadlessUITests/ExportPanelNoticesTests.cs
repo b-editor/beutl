@@ -61,7 +61,7 @@ public sealed class ExportPanelNoticesTests
 
         await TestShell.AddElementAsync(harness.Editor, () => new RectShape(), MediaTime.Zero, harness.Scene.Duration.Value);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TimeSpan.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TestLimits.Hang);
         Assert.That(harness.Panel.Notices, Is.Empty);
     }
 
@@ -87,7 +87,7 @@ public sealed class ExportPanelNoticesTests
             return new Graphics.SourceVideo { Source = { Value = source } };
         }, MediaTime.FromSeconds(5), MediaTime.FromSeconds(5));
         string text = string.Format(ExportStrings.MissingMedia, 1);
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TimeSpan.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TestLimits.Hang);
         Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Single(notice => notice.Text == text).Action), Is.EqualTo((false, ExportStrings.Relink)));
 
         harness.Panel.RangeEnd.Value = 0.4;
@@ -111,7 +111,7 @@ public sealed class ExportPanelNoticesTests
 
         await TestShell.AddElementAsync(harness.Editor, () => MissingVideo(harness.PathOf("gone-at-start.mov")),
             MediaTime.FromFrames(2, rate), MediaTime.FromFrames(2, rate), layer: 2);
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TimeSpan.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Notices.Contains(text), TestLimits.Hang);
         Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
     }
 
@@ -169,7 +169,7 @@ public sealed class ExportPanelNoticesTests
         Element soundElement = harness.Scene.Children.Single(element => element.Objects.OfType<SourceSound>().Any());
         soundElement.Length.Value = Frames(1.3, rate);
         harness.Scene.Start.Value = Frames(1.4, rate);
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TimeSpan.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TestLimits.Hang);
         await harness.SettleAsync();
 
         Assert.That((harness.Panel.CanExport.Value, harness.Notices.Contains(text)), Is.EqualTo((false, true)));
@@ -286,7 +286,7 @@ public sealed class ExportPanelNoticesTests
         harness.Video.Bitrate.Value = 2_000_000_000;
         harness.Scene.Children[0].Length.Value = harness.Scene.Duration.Value = MediaTime.FromSeconds(200_000);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Notices.Count > 0, TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Notices.Count > 0, TestLimits.Hang);
 
         Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()[..45]), Is.EqualTo((true, ExportStrings.NotEnoughSpace[..45])));
     }
@@ -332,7 +332,7 @@ public sealed class ExportPanelNoticesTests
             harness.Panel.Notices.Single().Act();
 
             installation.SetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TestLimits.Hang);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(harness.Panel.Notices, Is.Empty);

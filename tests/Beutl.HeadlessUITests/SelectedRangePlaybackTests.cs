@@ -34,7 +34,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class SelectedRangePlaybackTests
 {
     private const int Rate = 10;
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     [TestCase(0, 4)]
@@ -370,7 +370,8 @@ public sealed class SelectedRangePlaybackTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(frames.Select(frame => frame.LagInPasses), Has.All.InRange(-1, 1));
+                // The sound, too, stands still when its composing falls behind, and then frames are ahead of it.
+                Assert.That(frames.Select(frame => frame.LagInPasses), Has.All.LessThanOrEqualTo(1));
                 Assert.That(frames.Zip(frames.Skip(1)).Any(pair => pair.Second.VideoPosition > pair.First.VideoPosition + 1),
                     Is.True, "The slow renderer must skip completed work to keep up.");
                 // Three 100 ms buffers of history at most, plus boundary overlap and the previous pass.

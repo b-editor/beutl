@@ -755,6 +755,7 @@ public class MFEncodingTests
 [TestFixture]
 public class MFFinalizeWaitTests
 {
+    // short wait: what the tests let pass
     private static readonly TimeSpan s_limit = TimeSpan.FromMilliseconds(600);
 
     [Test]

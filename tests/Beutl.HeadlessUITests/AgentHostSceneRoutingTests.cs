@@ -632,7 +632,7 @@ public sealed class AgentHostSceneRoutingTests
         Task closing = TestShell.Project.CloseProjectAsync();
         try
         {
-            await disposalStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await disposalStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentTransition, Is.Not.Null);
@@ -650,7 +650,7 @@ public sealed class AgentHostSceneRoutingTests
         finally
         {
             releaseDisposal.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
         }
 
         Assert.Multiple(() =>
@@ -698,7 +698,7 @@ public sealed class AgentHostSceneRoutingTests
             ProjectService.ProjectCloseIntent.SaveChanges);
         try
         {
-            await closePaused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closePaused.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(TestShell.Project.CurrentTransition, Is.Not.Null);
@@ -714,7 +714,7 @@ public sealed class AgentHostSceneRoutingTests
         {
             releaseClose.TrySetResult();
             TestShell.Project.ClosingPreparing -= holdBackgroundClose;
-            Assert.That(await backgroundClose.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(await backgroundClose.WaitAsync(TestLimits.Hang), Is.True);
         }
     }
 

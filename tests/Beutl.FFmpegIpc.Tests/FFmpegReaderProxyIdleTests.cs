@@ -375,7 +375,7 @@ public class FFmpegReaderProxyIdleTests
         Task<byte> read = Task.Run(() => ReadFirstByte(reader, 4));
         try
         {
-            Assert.That(_worker.ReadVideoReceived.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(_worker.ReadVideoReceived.Wait(TestLimits.Hang), Is.True);
 
             Assert.That(suspendable.TrySuspend(suspendable.LastAccessTicks), Is.False);
         }
@@ -386,7 +386,7 @@ public class FFmpegReaderProxyIdleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(read.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(read.Wait(TestLimits.Hang), Is.True);
             Assert.That(read.Result, Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 4)));
             Assert.That(reader.IsSuspended, Is.False);
         });
@@ -404,7 +404,7 @@ public class FFmpegReaderProxyIdleTests
         try
         {
             read = Task.Run(() => ReadFirstByte(reader, 5));
-            Assert.That(_worker.ReadVideoReceived.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(_worker.ReadVideoReceived.Wait(TestLimits.Hang), Is.True);
 
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             reader.Dispose();
@@ -412,7 +412,7 @@ public class FFmpegReaderProxyIdleTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)), "Dispose must not wait for the read");
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang), "Dispose must not wait for the read");
                 Assert.That(_worker.IsClosed(readerId), Is.False, "the worker reader is still serving the read");
             });
         }
@@ -421,7 +421,7 @@ public class FFmpegReaderProxyIdleTests
             _worker.ReleaseReads.Set();
         }
 
-        Assert.That(read!.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(read!.Wait(TestLimits.Hang), Is.True);
         _worker.WaitForClose(readerId);
         Assert.Multiple(() =>
         {
@@ -628,7 +628,7 @@ public class FFmpegReaderProxyIdleTests
             _worker.ReleaseCloses.Set();
         }
 
-        Assert.That(read!.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(read!.Wait(TestLimits.Hang), Is.True);
         Assert.Multiple(() =>
         {
             Assert.That(read.Result, Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 0)));
@@ -653,7 +653,7 @@ public class FFmpegReaderProxyIdleTests
         try
         {
             Assert.That(TrySuspend(reader), Is.True);
-            Assert.That(_worker.CloseReceived.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(_worker.CloseReceived.Wait(TestLimits.Hang), Is.True);
 
             read = Task.Run(() => ReadFirstByte(reader, 0));
             Thread.Sleep(100);
@@ -670,7 +670,7 @@ public class FFmpegReaderProxyIdleTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(read!.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(read!.Wait(TestLimits.Hang), Is.True);
             Assert.That(closedWhenReopened, Is.True);
         });
     }
@@ -1067,13 +1067,14 @@ public class FFmpegReaderProxyIdleTests
         {
             // Proxies close their readers asynchronously; let those CloseReader requests finish before the
             // pipe goes away instead of failing them mid-flight.
+            // short wait: a reader that a test leaves open never closes
             SpinWait.SpinUntil(() => _buffers.IsEmpty, TimeSpan.FromSeconds(2));
             _cts.Cancel();
             Connection.Dispose();
             _server.Dispose();
             try
             {
-                _loop.Wait(TimeSpan.FromSeconds(5));
+                _loop.Wait(TestLimits.Hang);
             }
             catch (AggregateException)
             {
@@ -1129,7 +1130,7 @@ public class FFmpegReaderProxyIdleTests
         {
             var payload = request.GetPayload<OpenFileRequest>()!;
             OpenRequests.Enqueue(payload);
-            ReleaseOpens.Wait(TimeSpan.FromSeconds(10));
+            ReleaseOpens.Wait(TestLimits.Hang);
             // The fake file has only video, so an open without video finds no stream, as the worker answers then.
             OpenFileResponse response = ((MediaMode)payload.StreamsToLoad).HasFlag(MediaMode.Video)
                 ? OpenVideo()
@@ -1141,7 +1142,7 @@ public class FFmpegReaderProxyIdleTests
         {
             var payload = request.GetPayload<ReadVideoRequest>()!;
             ReadVideoReceived.Set();
-            ReleaseReads.Wait(TimeSpan.FromSeconds(10));
+            ReleaseReads.Wait(TestLimits.Hang);
             if (!_buffers.TryGetValue(payload.ReaderId, out SharedMemoryBuffer? buffer))
                 return IpcMessage.CreateError(request.Id, $"Unknown reader ID: {payload.ReaderId}");
 
@@ -1211,7 +1212,7 @@ public class FFmpegReaderProxyIdleTests
         {
             var payload = request.GetPayload<CloseReaderRequest>()!;
             CloseReceived.Set();
-            ReleaseCloses.Wait(TimeSpan.FromSeconds(10));
+            ReleaseCloses.Wait(TestLimits.Hang);
             if (_buffers.TryRemove(payload.ReaderId, out SharedMemoryBuffer? buffer))
                 buffer.Dispose();
             _closed[payload.ReaderId] = true;

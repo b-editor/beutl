@@ -11,12 +11,11 @@ public sealed class OutputIdentityFanOutCostTests
 {
     private static readonly Rect s_bounds = new(0, 0, 8, 8);
 
-    // 26 doublings give about 67 million paths over 27 edges; the 5 s bound separates path-cost hashing (about
-    // 20 s) from edge-cost hashing.
-    private const int Doublings = 26;
+    // 32 doublings give about four billion paths over 33 edges: hashing them by path takes far longer than the limit
+    // (26 doublings took about 20 s), hashing them by edge no time.
+    private const int Doublings = 32;
 
     [Test]
-
     public void HashingAndComparing_CostTheGraphsEdgesNotItsPaths()
     {
         using var owner = new RenderRequestOwner();
@@ -36,7 +35,7 @@ public sealed class OutputIdentityFanOutCostTests
         {
             Assert.That(equal, Is.True, "Two identities of one fragment must agree.");
             Assert.That(hash, Is.EqualTo(second.GetHashCode()));
-            Assert.That(elapsed.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)),
+            Assert.That(elapsed.Elapsed, Is.LessThan(TestLimits.Hang),
                 $"{Doublings} doublings must cost their edges, not their paths.");
         });
     }

@@ -89,7 +89,7 @@ public class FontWatcherTests
         long start = Stopwatch.GetTimestamp();
         while (!condition())
         {
-            Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TimeSpan.FromSeconds(20)), message);
+            Assert.That(Stopwatch.GetElapsedTime(start), Is.LessThan(TestLimits.Hang), message);
             await Task.Delay(20);
         }
     }

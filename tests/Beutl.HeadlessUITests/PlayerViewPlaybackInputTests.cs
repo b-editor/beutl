@@ -86,7 +86,7 @@ public partial class PlayerViewPlaybackInputTests
         {
             release.Cancel();
             if (render is not null)
-                await render.WaitAsync(TimeSpan.FromSeconds(5));
+                await render.WaitAsync(TestLimits.Hang);
             await editor.Player.Pause();
             window.Close();
         }
@@ -148,7 +148,7 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             await editor.Player.Pause();
             window.Close();
         }
@@ -201,7 +201,7 @@ public partial class PlayerViewPlaybackInputTests
             });
 
             release.Cancel();
-            await render.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.WaitAsync(TestLimits.Hang);
             editor.Player.IsPlaying.Value = false;
             HeadlessTestHelpers.Settle();
             window.MouseMove(point + new Vector(60, 35), modifiers);
@@ -222,7 +222,7 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             window.MouseUp(point, button);
             await editor.Player.Pause();
             window.Close();
@@ -254,11 +254,11 @@ public partial class PlayerViewPlaybackInputTests
             Vector3 originalPosition = camera.Position.Value;
             window.MouseDown(point, MouseButton.Right);
             window.KeyPressQwerty(key, RawInputModifiers.None);
-            for (int i = 0; i < 40 && camera.Position.Value == originalPosition; i++)
+            await TestLimits.UntilAsync(() =>
             {
-                await Task.Delay(25);
                 HeadlessTestHelpers.Settle();
-            }
+                return camera.Position.Value != originalPosition;
+            }, 25);
             Assert.That(camera.Position.Value, Is.Not.EqualTo(originalPosition), "The movement timer must be running before playback.");
 
             editor.Player.IsPlaying.Value = true;
@@ -375,6 +375,7 @@ public partial class PlayerViewPlaybackInputTests
         editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
         var view = new PlayerView { DataContext = editor.Player };
         var window = new Window { Content = view, Width = 800, Height = 600 };
+        TimeSpan pause = CameraWheelEdit.Pause;
         try
         {
             await PreparePreview(view, window);
@@ -385,8 +386,11 @@ public partial class PlayerViewPlaybackInputTests
             Vector3 position = camera.Position.Value;
             Point point = PreviewCenter(view, window);
 
+            // A step asks the render thread for the camera, which can take longer than the pause between two entries.
+            CameraWheelEdit.Pause = TimeSpan.FromHours(1);
             window.MouseWheel(point, new Vector(0, 1));
             window.MouseWheel(point, new Vector(0, 1));
+            CameraWheelEdit.Pause = TimeSpan.FromMilliseconds(1);
             window.MouseWheel(point, new Vector(0, 1));
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > entries);
 
@@ -397,6 +401,7 @@ public partial class PlayerViewPlaybackInputTests
         }
         finally
         {
+            CameraWheelEdit.Pause = pause;
             window.Close();
         }
     }
@@ -554,7 +559,7 @@ public partial class PlayerViewPlaybackInputTests
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             window.MouseUp(point, MouseButton.Left);
             window.Close();
         }
@@ -683,7 +688,7 @@ public partial class PlayerViewPlaybackInputTests
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             window.Close();
         }
     }
@@ -781,7 +786,7 @@ public partial class PlayerViewPlaybackInputTests
             point = PreviewCenter(view, window) + new Vector(30, 20);
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
-            UpdateHandles();
+            await UpdateHandlesAsync();
             Assert.That(view.transformHandlesOverlay.Drawable, Is.SameAs(clicked), "The first press must put the handles on the drawable it hit.");
             PlayerView.RenderThreadWait = TimeSpan.FromMilliseconds(50);
             render = await BlockRenderThreadAsync(release);
@@ -792,7 +797,7 @@ public partial class PlayerViewPlaybackInputTests
             await render.WaitAsync(TimeSpan.FromMinutes(1));
             PlayerView.RenderThreadWait = wait;
             Assert.That(selection.SelectedObject.Value, Is.SameAs(element));
-            UpdateHandles();
+            await UpdateHandlesAsync();
 
             Assert.That(view.transformHandlesOverlay.Drawable, Is.SameAs(clicked));
         }
@@ -800,17 +805,19 @@ public partial class PlayerViewPlaybackInputTests
         {
             PlayerView.RenderThreadWait = wait;
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             window.Close();
         }
 
-        // Selecting the element again places the handles on the drawable the last press hit.
-        void UpdateHandles()
+        // Selecting the element again places the handles on the drawable the last press hit. They come later when the
+        // render thread does not answer at once.
+        async Task UpdateHandlesAsync()
         {
             selection.Select(null);
             HeadlessTestHelpers.Render();
             selection.Select(element);
             HeadlessTestHelpers.Render();
+            await HeadlessTestHelpers.WaitUntilAsync(() => view.transformHandlesOverlay.Drawable is not null);
         }
     }
 
@@ -830,11 +837,11 @@ public partial class PlayerViewPlaybackInputTests
         });
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             // The new renderer's constructor holds the UI thread until the query ends, so another thread ends it.
             release.CancelAfter(TimeSpan.FromMilliseconds(200));
             editor.PreviewScale.Value = RenderScale.Half;
-            await query.WaitAsync(TimeSpan.FromSeconds(5));
+            await query.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -846,7 +853,7 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            await query.WaitAsync(TimeSpan.FromSeconds(5));
+            await query.WaitAsync(TestLimits.Hang);
             editor.PreviewScale.Value = RenderScale.Full;
         }
     }
@@ -884,7 +891,7 @@ public partial class PlayerViewPlaybackInputTests
             entered.TrySetResult();
             release.Token.WaitHandle.WaitOne();
         });
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(TestLimits.Hang);
         return render;
     }
 

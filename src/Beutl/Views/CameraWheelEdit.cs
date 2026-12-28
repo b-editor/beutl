@@ -7,12 +7,15 @@ namespace Beutl.Views;
 // Camera wheel steps that follow each other closely share one history entry.
 internal sealed class CameraWheelEdit
 {
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer _timer = new();
     private HistoryManager? _history;
     private EditSession? _session;
     private IDisposable? _beforeMutation;
 
     public CameraWheelEdit() => _timer.Tick += (_, _) => Complete();
+
+    // How long after a step the next one begins an entry of its own. Settable for tests, where a step can take longer.
+    internal static TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(400);
 
     // Null while another edit owns history; the step is then committed on its own.
     public IDisposable? Enter(HistoryManager history)
@@ -28,6 +31,7 @@ internal sealed class CameraWheelEdit
         }
 
         _timer.Stop();
+        _timer.Interval = Pause;
         _timer.Start();
         return _session.Enter();
     }

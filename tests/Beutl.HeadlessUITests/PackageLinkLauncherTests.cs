@@ -52,7 +52,7 @@ public class PackageLinkLauncherTests
         var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         owner!.SetHandler(uri => received.TrySetResult(uri));
         using var stalledClient = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var connectTimeout = new CancellationTokenSource(TestLimits.Hang);
         await stalledClient.ConnectAsync(connectTimeout.Token);
         await stalledClient.WriteAsync(new byte[] { 1 }, connectTimeout.Token);
 
@@ -60,7 +60,7 @@ public class PackageLinkLauncherTests
         var result = await PackageLinkLauncher.PrepareAsync([uri], name);
         Assert.That(result.Action, Is.EqualTo(PackageLinkLaunchAction.Forwarded));
         Assert.That(result.Broker, Is.Null);
-        Assert.That(await received.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(uri));
+        Assert.That(await received.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(uri));
     }
 
     [Test]

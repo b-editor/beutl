@@ -57,7 +57,7 @@ internal static partial class NativeTimelineTestHost
                 }
 
                 var elapsed = Stopwatch.StartNew();
-                while (!IsNativeFullScreen() && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                while (!IsNativeFullScreen() && elapsed.Elapsed < TestLimits.Hang)
                     await Task.Delay(50);
                 Console.WriteLine($"Monitor {index + 1}: state={output.WindowState}, nativeFullscreen={IsNativeFullScreen()}, size={output.ClientSize}, scaling={output.RenderScaling}");
                 Assert.That(IsNativeFullScreen(), Is.True, "The native window must fill the selected display, not only report the requested state.");
@@ -67,7 +67,7 @@ internal static partial class NativeTimelineTestHost
                 output.ToggleFullScreen();
                 elapsed.Restart();
                 while ((output.WindowState != WindowState.Normal || IsNativeFullScreen())
-                       && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                       && elapsed.Elapsed < TestLimits.Hang)
                     await Task.Delay(50);
                 // X11's WindowState getter reads the state confirmed by the window manager.
                 // A resize during the transition alone must not count as leaving fullscreen.

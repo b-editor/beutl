@@ -267,18 +267,13 @@ public sealed class ClosedToolTabReleaseTests
         return new WeakReference(context);
     }
 
-    internal static async Task<bool> IsCollectedAsync(WeakReference reference)
+    internal static Task<bool> IsCollectedAsync(WeakReference reference) => TestLimits.UntilAsync(() =>
     {
-        for (int i = 0; reference.IsAlive && i < 10; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(50);
-            HeadlessTestHelpers.Settle();
-        }
-
+        HeadlessTestHelpers.Settle();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
         return !reference.IsAlive;
-    }
+    }, 50);
 
     private sealed class ReleaseProbeContext : IToolContext
     {

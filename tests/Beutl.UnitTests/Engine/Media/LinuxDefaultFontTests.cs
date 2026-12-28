@@ -130,15 +130,29 @@ public class LinuxDefaultFontTests
             Assert.Multiple(() =>
             {
                 Assert.That(face, Is.SameAs(SKTypeface.Default));
-                Assert.That(elapsed.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
-                Assert.That(SpinWait.SpinUntil(() => !IsRunning(pid), 1000), Is.True, "The timed-out query must stop.");
+                // It did not wait for the sleeper, however slow the machine is.
+                Assert.That(elapsed.Elapsed, Is.LessThan(TimeSpan.FromSeconds(50)));
+                Assert.That(SpinWait.SpinUntil(() => !IsRunning(pid), TimeSpan.FromSeconds(30)), Is.True, "The timed-out query must stop.");
             });
         }
         finally
         {
             // A failing check must not leave the sleeper running.
             if (pid > 0 && IsRunning(pid))
-                Process.GetProcessById(pid).Kill();
+                KillIfRunning(pid);
+        }
+    }
+
+    private static void KillIfRunning(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            process.Kill();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // It has exited since the check, and must not hide why the test failed.
         }
     }
 

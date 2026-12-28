@@ -211,7 +211,7 @@ public class BrowserAdBlockTests
             if (heldByTheView) session.HoldNavigation(page);
             Assert.That(resumed.Task.IsCompleted, Is.False);
             backend.SetResult(new FakeBackend());
-            Assert.That(await resumed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(page));
+            Assert.That(await resumed.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(page));
             Assert.That(webView.Source.Scheme, Is.EqualTo("about"));
         }
         finally { Directory.Delete(root, true); }
@@ -253,7 +253,7 @@ public class BrowserAdBlockTests
             bool replaced = profile.ReplaceSettings(BrowserSearchEngine.Google, true, true, blockAds: true, [otherUrl]);
             Assert.That(replaced, Is.True);
 
-            await secondApplied.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await secondApplied.Task.WaitAsync(TestLimits.Hang);
             Assert.That(requested, Does.Contain(otherUrl));
             Assert.That(applied, Has.Count.EqualTo(2));
         }

@@ -15,7 +15,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class RunningOutputsExitPromptTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private MainViewModel _viewModel = null!;
     private ClassicDesktopStyleApplicationLifetime _lifetime = null!;
     private OutputProfileItem _output = null!;

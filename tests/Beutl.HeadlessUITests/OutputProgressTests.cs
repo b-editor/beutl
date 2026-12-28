@@ -99,7 +99,7 @@ public sealed class OutputProgressTests
         entry = item;
 
         Assert.That(item.TryStart(out Task? run), Is.True);
-        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAny(run!).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -124,7 +124,7 @@ public sealed class OutputProgressTests
         using var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
 
         Assert.That(item.TryStart(out Task? run), Is.True);
-        await run!.WaitAsync(TimeSpan.FromSeconds(10));
+        await run!.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -147,7 +147,7 @@ public sealed class OutputProgressTests
         output.SelectedEncoder.Value = new OneFileEncoder();
         using var item = new OutputProfileItem(output, editor, TestShell.Editor.ActiveWorkspace.Value);
         Assert.That(item.TryStart(out Task? first), Is.True);
-        await first!.WaitAsync(TimeSpan.FromSeconds(10));
+        await first!.WaitAsync(TestLimits.Hang);
         Assert.That(item.Result?.File, Is.Not.Null);
 
         await TestShell.AddElementAsync(
@@ -163,7 +163,7 @@ public sealed class OutputProgressTests
             MediaTime.Zero,
             MediaTime.FromSeconds(1));
         Assert.That(item.TryStart(out Task? second), Is.True);
-        await Task.WhenAny(second!).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAny(second!).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -183,7 +183,7 @@ public sealed class OutputProgressTests
         using OutputProfileItem profile = CreateHeldProfile(editor, encoder);
 
         Assert.That(profile.TryStart(out Task? run), Is.True);
-        await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await encoder.Started.Task.WaitAsync(TestLimits.Hang);
         if (closed)
             profile.Dispose();
         HeadlessTestHelpers.Settle();
@@ -196,7 +196,7 @@ public sealed class OutputProgressTests
         });
 
         row.Stop();
-        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAny(run!).WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
 
         Assert.That(run!.IsCanceled, Is.True);
@@ -221,7 +221,7 @@ public sealed class OutputProgressTests
         });
 
         Assert.That(profile.TryStart(out Task? run), Is.True);
-        await Task.WhenAny(run!).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAny(run!).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {

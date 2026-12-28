@@ -26,14 +26,14 @@ public sealed class QueueSynchronizationContextTests
                 }, state);
 
                 Assert.That(invoked, Is.True);
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+            }).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             dispatcher.Shutdown();
         }
 
-        Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
     }
 
     [Test]
@@ -52,13 +52,13 @@ public sealed class QueueSynchronizationContextTests
                     () => context.Send(_ => throw failure, null));
 
                 Assert.That(actual, Is.SameAs(failure));
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+            }).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             dispatcher.Shutdown();
         }
 
-        Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
     }
 }

@@ -1010,7 +1010,7 @@ public sealed class NestedRepositoryTests : RealGitTestRepository
 
         GitOperationException? exception = await Assert.ThrowsAsync<GitOperationException>(
             () => service.UntrackReservedPathsAsync(reserved, CancellationToken.None));
-        RepositoryLockInfo lockInfo = await notification.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RepositoryLockInfo lockInfo = await notification.Task.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(exception!.IsRepositoryLockFailure, Is.True);

@@ -305,7 +305,7 @@ public class PathEditorInteractionTests
     {
         using var editor = await Fixture.Create();
         var model = editor.Editor.Player;
-        model.PathEditor.FigureContext.Value = editor.Model.FigureContext.Value;
+        editor.ShowPathInPreview();
         model.IsMoveMode.Value = true;
         model.IsHandMode.Value = false;
         var player = new PlayerView { DataContext = model };
@@ -761,7 +761,7 @@ public class PathEditorInteractionTests
     {
         using var editor = await Fixture.Create();
         var model = editor.Editor.Player;
-        model.PathEditor.FigureContext.Value = editor.Model.FigureContext.Value;
+        editor.ShowPathInPreview();
         var player = new PlayerView { DataContext = model };
         editor.Window.Content = player;
         HeadlessTestHelpers.Render(5);
@@ -988,8 +988,7 @@ public class PathEditorInteractionTests
     public async Task Preview_overlay_uses_the_same_selection_nudge_and_pan_operations()
     {
         using var editor = await Fixture.Create();
-        var model = editor.Editor.Player.PathEditor;
-        model.FigureContext.Value = editor.Model.FigureContext.Value;
+        var model = editor.ShowPathInPreview();
         var overlay = new PathEditorView { DataContext = model };
         Vector pan = default;
         overlay.PanViewport = delta => pan += delta;
@@ -1830,8 +1829,7 @@ public class PathEditorInteractionTests
     public async Task Preview_overlay_keeps_corner_handles_at_the_anchor_until_bend_is_used()
     {
         using var editor = await Fixture.CreateCollapsed(false);
-        var model = editor.Editor.Player.PathEditor;
-        model.FigureContext.Value = editor.Model.FigureContext.Value;
+        var model = editor.ShowPathInPreview();
         var overlay = new PathEditorView { DataContext = model };
         editor.Window.Content = overlay;
         HeadlessTestHelpers.Render(3);
@@ -2267,11 +2265,22 @@ public class PathEditorInteractionTests
         // Shows the player's path editor for the figure in place of the tab. Dispose takes it down.
         public PathEditorView UsePreviewOverlay()
         {
-            Editor.Player.PathEditor.FigureContext.Value = Model.FigureContext.Value;
+            ShowPathInPreview();
             _overlay = new PathEditorView { DataContext = Editor.Player.PathEditor };
             Window.Content = _overlay;
             HeadlessTestHelpers.Render(3);
             return _overlay;
+        }
+
+        // Gives the path of the tab to the player's path editor, and waits for the render thread to tell where the path
+        // is in the frame. The editor draws it at the origin until then.
+        public PathEditorViewModel ShowPathInPreview()
+        {
+            PathEditorViewModel path = Editor.Player.PathEditor;
+            path.FigureContext.Value = Model.FigureContext.Value;
+            RenderThreadDrain.DrainEvaluations();
+            Assert.That(path.GeometryResource.Value, Is.Not.Null, "The render thread has not evaluated the path.");
+            return path;
         }
 
         // The anchor thumb of segment in view, the tab or the preview overlay.
@@ -2312,6 +2321,7 @@ public class PathEditorInteractionTests
         public void ClickControl(Control control, RawInputModifiers modifiers = RawInputModifiers.None, Action? beforePress = null)
         {
             control.BringIntoView();
+            RenderThreadDrain.DrainEvaluations();
             HeadlessTestHelpers.Render(2);
             var top = TopLevel.GetTopLevel(control)!;
             var hitTarget = control.IsHitTestVisible ? control

@@ -1240,11 +1240,7 @@ public sealed class PlayerViewControlsTests
             await window.Clipboard!.ClearAsync();
             copyAsImage!.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             Avalonia.Media.Imaging.Bitmap? copied = null;
-            for (int attempt = 0; copied is null && attempt < 200; attempt++)
-            {
-                await Task.Delay(20);
-                copied = await window.Clipboard!.TryGetBitmapAsync();
-            }
+            await TestLimits.UntilAsync(async () => (copied = await window.Clipboard!.TryGetBitmapAsync()) is not null, 20);
 
             Assert.That(copied, Is.Not.Null);
             using var stream = new MemoryStream();

@@ -199,7 +199,7 @@ public sealed class SceneDiskChangesTests
 
         asked.Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TestLimits.Hang);
 
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value, Is.Not.EqualTo("written outside"));
     }
@@ -283,7 +283,7 @@ public sealed class SceneDiskChangesTests
         HeadlessTestHelpers.Settle();
         notifications.All.Single(notification => notification.Title == Strings.ChangedOnDisk).Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TestLimits.Hang);
 
         Assert.That(NameIn(element.Uri!.LocalPath), Is.Not.EqualTo("written outside"));
     }

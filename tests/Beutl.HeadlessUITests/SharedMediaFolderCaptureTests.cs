@@ -72,7 +72,7 @@ public sealed class SharedMediaFolderCaptureTests
         var page = new EditorSettingsPage { DataContext = viewModel };
         var window = new Window { Content = page, Width = 900, Height = 820 };
         window.Show();
-        await HeadlessTestHelpers.WaitUntilAsync(ready, TimeSpan.FromSeconds(10),
+        await HeadlessTestHelpers.WaitUntilAsync(ready, TestLimits.Hang,
             "The settings page did not reach the expected state.");
         HeadlessTestHelpers.Render(3);
         return (page, window);
@@ -231,7 +231,7 @@ public sealed class SharedMediaFolderCaptureTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.Any(row =>
                         row.Name == "b-roll" && row.IsDownloading && row.Percentage == 42),
-                    TimeSpan.FromSeconds(10),
+                    TestLimits.Hang,
                     "The hosted row did not show 42% progress.");
                 Assert.That(viewModel.HostedMediaFolderRows.Single(row => row.Name == "b-roll").ProgressText,
                     Does.StartWith("Receiving objects"));
@@ -240,7 +240,7 @@ public sealed class SharedMediaFolderCaptureTests
                 HeadlessTestHelpers.Render(3);
                 CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-downloading.png");
                 gate.SetResult();
-                await download.WaitAsync(TimeSpan.FromSeconds(10));
+                await download.WaitAsync(TestLimits.Hang);
             }
             finally
             {
@@ -287,7 +287,7 @@ public sealed class SharedMediaFolderCaptureTests
                     Path.Combine(defaultRoot, "b-roll"));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedMediaFolderRows.Any(row => row.Name == "b-roll" && row.FailureText is not null),
-                    TimeSpan.FromSeconds(10),
+                    TestLimits.Hang,
                     "The hosted row did not show the failure.");
                 CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-failed.png");
             }
@@ -373,7 +373,7 @@ public sealed class SharedMediaFolderCaptureTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => viewModel.HostedListState.Value is HostedListState.Idle
                         && viewModel.HostedMediaFolderRows.Count == 1,
-                    TimeSpan.FromSeconds(10),
+                    TestLimits.Hang,
                     "The hosted list did not finish loading.");
             }
             finally

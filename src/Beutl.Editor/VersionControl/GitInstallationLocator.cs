@@ -130,7 +130,7 @@ internal sealed partial class GitInstallationLocator
 
     private async Task<(GitAvailability Availability, bool Cacheable)> DiscoverAsync(DiscoveryKey key)
     {
-        using var timeoutCts = new CancellationTokenSource(_discoveryTimeout);
+        using var timeoutCts = new CancellationTokenSource(_discoveryTimeout, _timeProvider);
         CancellationToken discoveryToken = timeoutCts.Token;
         GitAvailability timeoutFallback = GitAvailability.NotInstalled;
         try

@@ -89,7 +89,7 @@ public class ExportJobTests
     }
 
     [Test]
-    public void A_failed_preparation_leaves_the_destination_and_no_staging()
+    public async Task A_failed_preparation_leaves_the_destination_and_no_staging()
     {
         bool encoded = false;
         var encoder = new DelegateEncoder(".mp4", (_, _, _, _) =>
@@ -104,7 +104,7 @@ public class ExportJobTests
             PrepareAsync = (_, _) => throw new InvalidOperationException("missing source"),
         };
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () => await job.RunAsync(encoder, _destination, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await job.RunAsync(encoder, _destination, CancellationToken.None));
 
         Assert.That(encoded, Is.False);
         Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous"));

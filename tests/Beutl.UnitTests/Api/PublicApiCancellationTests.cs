@@ -170,11 +170,11 @@ public sealed class PublicApiCancellationTests
             _ => throw new ArgumentOutOfRangeException(nameof(operationName)),
         };
 
-        await handler.BlockingRequestStarted.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.BlockingRequestStarted.WaitAsync(TestLimits.Hang);
         await app.DisposeAsync();
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await operation);
-        await handler.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.CancellationObserved.WaitAsync(TestLimits.Hang);
     }
 
     // A list builds its packages from its own entries; any further request would block in the handler.
@@ -189,7 +189,7 @@ public sealed class PublicApiCancellationTests
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         var service = new DiscoverService(app);
 
-        Package[] packages = await service.GetFeatured(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        Package[] packages = await service.GetFeatured(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.That(packages.Select(package => package.Name), Is.EqualTo(new[] { "package-name" }));
         Assert.That(handler.BlockingRequestStarted.IsCompleted, Is.False);
@@ -206,7 +206,7 @@ public sealed class PublicApiCancellationTests
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         var service = new LibraryService(app);
 
-        Package[] packages = await service.GetPackages(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        Package[] packages = await service.GetPackages(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.That(packages.Select(package => package.Name), Is.EqualTo(new[] { "package-name" }));
         Assert.That(handler.BlockingRequestStarted.IsCompleted, Is.False);
@@ -264,11 +264,11 @@ public sealed class PublicApiCancellationTests
         BlockingHandler handler,
         CancellationTokenSource cancellationTokenSource)
     {
-        await handler.BlockingRequestStarted.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.BlockingRequestStarted.WaitAsync(TestLimits.Hang);
         cancellationTokenSource.Cancel();
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await operation);
-        await handler.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.CancellationObserved.WaitAsync(TestLimits.Hang);
     }
 
     private static Package CreatePackage(BeutlApiApplication app)

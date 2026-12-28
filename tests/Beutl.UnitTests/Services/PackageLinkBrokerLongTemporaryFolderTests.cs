@@ -53,7 +53,7 @@ public sealed class PackageLinkBrokerLongTemporaryFolderTests
                 throw new InvalidOperationException("The link was not taken by the broker that owns the pipe.");
             }
 
-            string delivered = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            string delivered = await received.Task.WaitAsync(TestLimits.Hang);
             if (delivered != Link)
             {
                 throw new InvalidOperationException($"The broker was given '{delivered}' instead of the link.");

@@ -61,7 +61,7 @@ public sealed class HtmlCompositionTimelineTests
     {
         // The editors go first: what an open editor saves into a folder would be written while the folder is deleted.
         await TestReset.ResetShellAsync();
-        Directory.Delete(_folder, recursive: true);
+        TestFolders.Delete(_folder);
     }
 
     [AvaloniaTest]

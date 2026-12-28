@@ -239,14 +239,14 @@ public sealed class AgentHostEndpointTests
         Task startup = Task.Run(() => endpoint.StartAsync());
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await Task.Run(() => endpoint.StopAsync()).WaitAsync(TimeSpan.FromSeconds(4));
+            await entered.Task.WaitAsync(TestLimits.Hang);
+            await Task.Run(() => endpoint.StopAsync()).WaitAsync(TestLimits.Hang);
             Assert.That(endpoint.IsRunning, Is.False);
         }
         finally
         {
             release.Set();
-            try { await startup.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try { await startup.WaitAsync(TestLimits.Hang); }
             catch (OperationCanceledException) { }
         }
     }
@@ -430,7 +430,7 @@ public sealed class AgentHostEndpointTests
                 return SocketTransportOptions.CreateDefaultBoundListenSocket(address);
             });
 
-        await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await endpoint.StartAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -459,7 +459,7 @@ public sealed class AgentHostEndpointTests
             });
 
         SocketException? actual = await Assert.ThrowsAsync<SocketException>(
-            async () => await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+            async () => await endpoint.StartAsync().WaitAsync(TestLimits.Hang));
 
         Assert.Multiple(() =>
         {
@@ -486,7 +486,7 @@ public sealed class AgentHostEndpointTests
             });
 
         SocketException? actual = await Assert.ThrowsAsync<SocketException>(
-            async () => await endpoint.StartAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+            async () => await endpoint.StartAsync().WaitAsync(TestLimits.Hang));
 
         Assert.Multiple(() =>
         {
@@ -518,7 +518,7 @@ public sealed class AgentHostEndpointTests
         using var firstCancellation = new CancellationTokenSource();
         using var laterCancellation = new CancellationTokenSource();
         Task first = endpoint.StartAsync(firstCancellation.Token);
-        await startupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await startupEntered.Task.WaitAsync(TestLimits.Hang);
         Task shared = endpoint.StartAsync();
         Task later = endpoint.StartAsync(laterCancellation.Token);
 
@@ -531,7 +531,7 @@ public sealed class AgentHostEndpointTests
         try
         {
             releaseStartup.TrySetResult();
-            await shared.WaitAsync(TimeSpan.FromSeconds(5));
+            await shared.WaitAsync(TestLimits.Hang);
             Assert.That(endpoint.IsRunning, Is.True);
         }
         finally
@@ -598,11 +598,11 @@ public sealed class AgentHostEndpointTests
             });
 
         endpoint.StartInBackground();
-        await startupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await startupEntered.Task.WaitAsync(TestLimits.Hang);
         Task stop = endpoint.StopAsync();
         Assert.That(stop.IsCompleted, Is.False);
         releaseStartup.TrySetResult();
-        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        await stop.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -630,9 +630,9 @@ public sealed class AgentHostEndpointTests
                 await releaseStartup.Task;
             });
         Task startup = endpoint.StartAsync();
-        await startupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await startupEntered.Task.WaitAsync(TestLimits.Hang);
 
-        await endpoint.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await endpoint.StopAsync().WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -780,7 +780,7 @@ public sealed class AgentHostEndpointTests
 
     private static async Task AssertCanceledAsync(Task task)
     {
-        try { await task.WaitAsync(TimeSpan.FromSeconds(5)); }
+        try { await task.WaitAsync(TestLimits.Hang); }
         catch (OperationCanceledException) { return; }
         Assert.Fail("Expected startup cancellation.");
     }

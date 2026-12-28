@@ -422,7 +422,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             }
 
             dialog.Hide(FAContentDialogResult.Primary);
-            await HeadlessTestHelpers.WaitUntilAsync(() => InstalledRow(viewModel) is null, TimeSpan.FromSeconds(5));
+            await HeadlessTestHelpers.WaitUntilAsync(() => InstalledRow(viewModel) is null, TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.That(File.ReadAllText(path), Does.Contain("# keep this").And.Contain("command = 'other'")
                 .And.Not.Contain("beutl-agent"), viewModel.ExternalAgentsStatus.Value);

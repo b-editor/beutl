@@ -705,7 +705,7 @@ internal static partial class NativeContextMenuTestHost
         var elapsed = Stopwatch.StartNew();
         while (!condition())
         {
-            if (elapsed.Elapsed > TimeSpan.FromSeconds(5))
+            if (elapsed.Elapsed > TestLimits.Hang)
                 throw new TimeoutException(message);
             await Task.Delay(1);
         }

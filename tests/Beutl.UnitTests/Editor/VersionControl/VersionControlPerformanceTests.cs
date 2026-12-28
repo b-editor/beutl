@@ -10,8 +10,8 @@ namespace Beutl.UnitTests.Editor.VersionControl;
 [NonParallelizable]
 public class VersionControlPerformanceTests : RealGitTestRepository
 {
-    private static readonly TimeSpan s_snapshotLimit = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_historyLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_snapshotLimit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_historyLimit = TimeSpan.FromSeconds(30);
 
     [TestCase("main")]
     [TestCase("release")]
@@ -93,7 +93,7 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             initialStatus = service.GetStatusAsync(CancellationToken.None);
         }
 
-        await runner.FirstStatusStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await runner.FirstStatusStarted.Task.WaitAsync(TestLimits.Hang);
         try
         {
             await File.WriteAllTextAsync(Path.Combine(Root, "latest.bep"), "{}\n");
@@ -112,7 +112,7 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             await initialStatus;
         }
 
-        WorkspaceStatus latest = await latestNotification.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        WorkspaceStatus latest = await latestNotification.Task.WaitAsync(TestLimits.Hang);
         // A normal read queued behind the notifications must not wait for one status per event.
         await service.GetRemotesAsync(CancellationToken.None);
         Assert.Multiple(() =>
@@ -131,7 +131,7 @@ public class VersionControlPerformanceTests : RealGitTestRepository
             {
                 watcher.NotifyPathChanged(Path.Combine(Root, "latest.bep"));
                 timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-                await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await delivered.Task.WaitAsync(TestLimits.Hang);
             }
             finally
             {

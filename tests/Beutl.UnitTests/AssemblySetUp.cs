@@ -26,6 +26,7 @@ public sealed class AssemblySetUp
         Assert.That(
             GlobalConfiguration.DefaultFilePath,
             Is.EqualTo(Path.Combine(home, "config", "settings.json")));
+        SlowThreads.StartIfRequested();
     }
 
     [OneTimeTearDown]

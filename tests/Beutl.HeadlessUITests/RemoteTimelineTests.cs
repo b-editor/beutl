@@ -136,7 +136,7 @@ public sealed class RemoteTimelineTests
 
             // As a drag does: an edit every few milliseconds, never a quiet spell as long as the settle time.
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            for (int frame = 1; clock.Elapsed < TimeSpan.FromSeconds(1.5); frame++)
+            for (int frame = 1; harness.Changes.Count < 2 && clock.Elapsed < TestLimits.Hang; frame++)
             {
                 box.Start.Value = MediaTime.FromFrames(frame, new Rational(30));
                 await Task.Delay(10);

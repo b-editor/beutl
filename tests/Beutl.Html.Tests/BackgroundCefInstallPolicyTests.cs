@@ -13,7 +13,7 @@ namespace Beutl.Html.Tests;
 [NonParallelizable]
 public sealed class BackgroundCefInstallPolicyTests
 {
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_patience = TestLimits.Hang;
 
     private readonly FakeCefBuild _build = new();
     private readonly List<RuntimeComponentManager> _managers = [];
@@ -81,7 +81,7 @@ public sealed class BackgroundCefInstallPolicyTests
         // The call that the drawing thread makes, which must not wait for the download that is held back here.
         string? failure = null;
         Task<bool> call = Task.Run(() => policy.TryEnsureInstalled(CancellationToken.None, out failure));
-        bool returnedAtOnce = call.Wait(TimeSpan.FromSeconds(5));
+        bool returnedAtOnce = call.Wait(TestLimits.Hang);
         await WhenRequestedAsync(server);
         RuntimeComponentStatus whileDownloading = service.Status;
         bool second = policy.TryEnsureInstalled(CancellationToken.None, out string? secondFailure);
@@ -213,7 +213,7 @@ public sealed class BackgroundCefInstallPolicyTests
 
         // The preview asks first, and goes on drawing; the export arrives while the download runs.
         Task<bool> preview = Task.Run(() => policy.TryEnsureInstalled(CancellationToken.None, out _));
-        Assert.That(preview.Wait(TimeSpan.FromSeconds(5)), Is.True, "The preview did not wait for the download.");
+        Assert.That(preview.Wait(TestLimits.Hang), Is.True, "The preview did not wait for the download.");
         Assert.That(preview.Result, Is.False);
         await WhenRequestedAsync(server);
         Task wait = policy.WaitForInstallAsync(CancellationToken.None);

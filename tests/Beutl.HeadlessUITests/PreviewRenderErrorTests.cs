@@ -59,7 +59,7 @@ public class PreviewRenderErrorTests
         editor.FrameCacheManager.Value.Clear();
         editor.Player.QueuePreviewRender();
 
-        string message = await errorReported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        string message = await errorReported.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(message, Is.EqualTo(Beutl.Language.MessageStrings.FrameDrawingException));
         Assert.That(notifications.All, Is.Empty);
@@ -74,7 +74,7 @@ public class PreviewRenderErrorTests
         editor.FrameCacheManager.Value.Clear();
         editor.Player.QueuePreviewRender();
 
-        await errorCleared.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await errorCleared.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(editor.Player.PreviewRenderError.Value, Is.Null);
         Assert.That(notifications.All, Is.Empty);
@@ -95,7 +95,7 @@ public class PreviewRenderErrorTests
             editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
 
         player.Start(PlaybackRangeOf(editor));
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang, pump: false);
 
         Assert.That(player.Failure, Is.Not.Null);
         Assert.That(player.Failure!.Exception, Is.TypeOf<InvalidOperationException>());
@@ -117,7 +117,7 @@ public class PreviewRenderErrorTests
             editor, isPlaying, editor.Player.GetFrameRate(), CancellationToken.None);
 
         player.Start(PlaybackRangeOf(editor));
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang, pump: false);
 
         Assert.That(player.Failure, Is.Not.Null);
         Assert.That(player.Failure!.Exception, Is.TypeOf<ObjectDisposedException>());
@@ -139,7 +139,7 @@ public class PreviewRenderErrorTests
             playbackCts.Token);
 
         player.Start(PlaybackRangeOf(editor));
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang, pump: false);
 
         Assert.Multiple(() =>
         {
@@ -174,7 +174,7 @@ public class PreviewRenderErrorTests
         try
         {
             player.Start(PlaybackRangeOf(editor));
-            await drawable.RenderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await drawable.RenderEntered.Task.WaitAsync(TestLimits.Hang);
 
             if (stop == "canceled")
                 playbackCts.Cancel();
@@ -184,7 +184,7 @@ public class PreviewRenderErrorTests
             drawable.ReleaseRender();
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => player.ProducerStopped, TimeSpan.FromSeconds(5), pump: false);
+                () => player.ProducerStopped, TestLimits.Hang, pump: false);
             Assert.That(player.Failure, Is.Null);
         }
         finally
@@ -213,9 +213,9 @@ public class PreviewRenderErrorTests
 
             editor.Player.Play();
 
-            string message = await errorReported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            string message = await errorReported.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !editor.Player.IsPlaying.Value, TimeSpan.FromSeconds(5), pump: false);
+                () => !editor.Player.IsPlaying.Value, TestLimits.Hang, pump: false);
 
             Assert.Multiple(() =>
             {
@@ -276,7 +276,7 @@ public class PreviewRenderErrorTests
         try
         {
             editor.Player.QueuePreviewRender();
-            await drawable.RenderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await drawable.RenderEntered.Task.WaitAsync(TestLimits.Hang);
 
             var rendered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editor.Player.AfterRendered
@@ -285,7 +285,7 @@ public class PreviewRenderErrorTests
             editor.Player.QueuePreviewRender();
             drawable.ReleaseRender();
 
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.That(editor.Player.PreviewRenderError.Value, Is.Null);

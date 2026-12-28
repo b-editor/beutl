@@ -44,17 +44,17 @@ public class BufferedPlayerFrameJobTests
         try
         {
             player.Start(RangeOf(editor));
-            await arrival.WaitAsync(TimeSpan.FromSeconds(20));
+            await arrival.WaitAsync(TestLimits.Hang);
             Assert.That(player.QueuedFrames, Is.EqualTo(1), "The producer must be held while it draws the second frame.");
 
             // Not Invoke, which would wait for the frame that waits at the gate.
             Task<int> job = RenderThread.Dispatcher.InvokeAsync(() => player.QueuedFrames);
             gate.Open();
-            int queued = await job.WaitAsync(TimeSpan.FromSeconds(5));
+            int queued = await job.WaitAsync(TestLimits.Hang);
             Assert.That(queued, Is.LessThan(BudgetFrames), "The job must not wait for the read-ahead to fill.");
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(20), pump: false);
+                () => player.QueuedFrames == BudgetFrames, TestLimits.Hang, pump: false);
             Assert.DoesNotThrow(
                 () => RenderThread.Dispatcher.Invoke(static () => { }, TimeSpan.FromSeconds(5)),
                 "A full read-ahead must leave the render thread free.");
@@ -64,7 +64,7 @@ public class BufferedPlayerFrameJobTests
         {
             gate.Open();
             isPlaying.Value = false;
-            await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang, pump: false);
         }
     }
 
@@ -79,14 +79,14 @@ public class BufferedPlayerFrameJobTests
         using BufferedPlayer player = CreatePlayer(editor, isPlaying);
         player.Start(RangeOf(editor));
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(20), pump: false);
+            () => player.QueuedFrames == BudgetFrames, TestLimits.Hang, pump: false);
 
         if (dispose)
             player.Dispose();
         else
             isPlaying.Value = false;
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10), pump: false);
+        await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang, pump: false);
         Assert.That(player.QueuedFrames, Is.EqualTo(dispose ? 0 : BudgetFrames));
     }
 

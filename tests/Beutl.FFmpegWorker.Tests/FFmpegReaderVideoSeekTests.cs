@@ -133,6 +133,7 @@ public sealed class FFmpegReaderVideoSeekTests
         {
             bool ready = SpinWait.SpinUntil(() =>
             {
+                // short wait: it is tried again
                 if (!gate.Wait(TimeSpan.FromMilliseconds(50)))
                     return false;
                 byte* data = memory.AcquirePointer();
@@ -149,7 +150,7 @@ public sealed class FFmpegReaderVideoSeekTests
                     return true;
                 }
                 finally { memory.ReleasePointer(); gate.Release(); }
-            }, TimeSpan.FromSeconds(5));
+            }, TestLimits.Hang);
             Assert.That(ready, Is.True, $"prefetched frames {string.Join(", ", frames)}");
         }
 

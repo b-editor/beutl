@@ -146,7 +146,7 @@ public class PackageRestartButtonTests
         await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
         var package = await app.GetResource<DiscoverService>().GetPackage(response.Name, CancellationToken.None);
         using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
-        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
         PackageChangesQueue queue = app.GetResource<PackageChangesQueue>();
         var page = new PackageDetailsPage { DataContext = viewModel };
         var window = new Window { Content = page, Width = 800, Height = 600 };
@@ -181,7 +181,7 @@ public class PackageRestartButtonTests
 
             // Without the runtime of the application, as here, Restart has nothing to quit and the change stays scheduled.
             Assume.That(TestShell.MainViewModel.AppServices.GetService<AppRuntime>(), Is.Null, "Restarting would close a real shell.");
-            await viewModel.Restart.ExecuteAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.Restart.ExecuteAsync().WaitAsync(TestLimits.Hang);
             Assert.That(viewModel.CanCancel.Value, Is.True);
         }
         finally

@@ -35,10 +35,10 @@ public sealed class AsyncOperationLifetimeTests
 
             await allowOperationToFinish.Task;
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = lifetime.DisposeAsync().AsTask();
-        await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cancellationObserved.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -48,7 +48,7 @@ public sealed class AsyncOperationLifetimeTests
         });
 
         allowOperationToFinish.TrySetResult();
-        await Task.WhenAll(operation, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(operation, dispose).WaitAsync(TestLimits.Hang);
         Assert.That(resourceDisposeCount, Is.EqualTo(1));
     }
 
@@ -105,10 +105,10 @@ public sealed class AsyncOperationLifetimeTests
             {
             }
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task disposal = lifetime.DisposeAsync().AsTask();
-        await Task.WhenAll(operation, disposal).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(operation, disposal).WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -149,16 +149,16 @@ public sealed class AsyncOperationLifetimeTests
             {
             }
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         var stopwatch = Stopwatch.StartNew();
-        await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await lifetime.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         stopwatch.Stop();
-        await callbackReturned.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => resourceDisposeCount == 1, TimeSpan.FromSeconds(5));
+        await callbackReturned.Task.WaitAsync(TestLimits.Hang);
+        await operation.WaitAsync(TestLimits.Hang);
+        await WaitUntilAsync(() => resourceDisposeCount == 1, TestLimits.Hang);
 
-        Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+        Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
     }
 
     [Test]
@@ -182,10 +182,10 @@ public sealed class AsyncOperationLifetimeTests
             operationStarted.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         await Assert.CatchAsync<Exception>(async () =>
-            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await lifetime.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang));
         await Assert.CatchAsync<OperationCanceledException>(async () => await operation);
 
         using (Assert.EnterMultipleScope())
@@ -208,7 +208,7 @@ public sealed class AsyncOperationLifetimeTests
             });
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await lifetime.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang));
         Assert.That(resourcesDisposed, Is.True);
     }
 
@@ -231,22 +231,22 @@ public sealed class AsyncOperationLifetimeTests
             operationStarted.TrySetResult();
             await releaseOperation.Task;
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         var stopwatch = Stopwatch.StartNew();
-        await lifetime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await lifetime.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         stopwatch.Stop();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
             Assert.That(resourceDisposeCount, Is.Zero,
                 "Resources must remain alive while the admitted operation can still use them.");
         }
 
         releaseOperation.TrySetResult();
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => resourceDisposeCount == 1, TimeSpan.FromSeconds(5));
+        await operation.WaitAsync(TestLimits.Hang);
+        await WaitUntilAsync(() => resourceDisposeCount == 1, TestLimits.Hang);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)

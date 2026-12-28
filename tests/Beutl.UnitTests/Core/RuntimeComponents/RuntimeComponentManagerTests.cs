@@ -14,7 +14,7 @@ public sealed class RuntimeComponentManagerTests
     public void SetUp()
     {
         _home = Directory.CreateTempSubdirectory("beutl-manager-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]

@@ -194,7 +194,7 @@ public class FFmpegReaderIdleTrackerTests
                 if (Interlocked.Increment(ref _suspendAttempts) == 1 && ThrowOnFirstSuspend)
                     throw new InvalidOperationException("Simulated suspension failure.");
 
-                BlockSuspendUntil?.Wait(TimeSpan.FromSeconds(10));
+                BlockSuspendUntil?.Wait(TestLimits.Hang);
 
                 if (AccessDuringSuspend is { } accessed)
                     LastAccessTicks = accessed;

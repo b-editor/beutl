@@ -130,10 +130,10 @@ public class SharedMemoryLeaseAndMultiplexCancelTests
 
         await serverConn.SendAsync(IpcMessage.CreateSimple(serverConn.NextId(), MessageType.CancelEncode));
 
-        Assert.That(cancelSignaled.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(cancelSignaled.Wait(TestLimits.Hang), Is.True);
         await Assert.ThrowsAsync<TaskCanceledException>(async () => await pendingRequest);
 
         await serverConn.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown));
-        await clientConn.WaitForReceiveLoopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await clientConn.WaitForReceiveLoopAsync().WaitAsync(TestLimits.Hang);
     }
 }

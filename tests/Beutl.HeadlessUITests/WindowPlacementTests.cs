@@ -110,7 +110,7 @@ public class WindowPlacementTests
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             window.Closed += (_, _) => closed.TrySetResult();
             window.Close();
-            await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closed.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             config.WindowPosition.Value = previous.WindowPosition;
             config.WindowSize.Value = previous.WindowSize;

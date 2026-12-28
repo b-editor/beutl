@@ -1228,7 +1228,7 @@ public sealed partial class SettingsSyncSectionTests
         => string.Format(SettingsStrings.SettingsSync_LastSynced, SettingsSyncSectionViewModel.FormatTime(time));
 
     private static Task WaitUntilAsync(Func<bool> condition)
-        => HeadlessTestHelpers.WaitUntilAsync(condition, TimeSpan.FromSeconds(10));
+        => HeadlessTestHelpers.WaitUntilAsync(condition, TestLimits.Hang);
 
     private static FAMenuFlyoutPresenter[] Menus(PageHost host)
         => [.. host.Window.GetVisualDescendants().OfType<FAMenuFlyoutPresenter>()];

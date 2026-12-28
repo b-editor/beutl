@@ -218,7 +218,7 @@ public sealed class ExportPreviewFrameParityTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             editor.Scene.Children.Remove(incoming);
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.That(Center(editor.Player.PreviewImage.Value!.Value), Is.EqualTo(-1));
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
@@ -304,7 +304,7 @@ public sealed class ExportPreviewFrameParityTests
             await HeadlessTestHelpers.WaitUntilAsync(() => puppet.Pins.Count == 1 && editor.Player.PointPick.Value != null);
             Assert.That(editor.Player.CurrentFrame.Value, Is.EqualTo(playhead));
             editor.GetRequiredService<IEditorClock>().Seek(AtFrame(rate, 2.6));
-            Assert.That(await placement.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(await placement.WaitAsync(TestLimits.Hang), Is.True);
             Assert.That(editor.Player.PointPick.Value, Is.Null);
             Assert.That(puppet.Pins.Count, Is.EqualTo(1));
         }
@@ -500,7 +500,7 @@ public sealed class ExportPreviewFrameParityTests
         using (editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
         {
             editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
         }
 
         HeadlessTestHelpers.Settle();

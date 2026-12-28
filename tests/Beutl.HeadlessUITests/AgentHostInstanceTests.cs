@@ -130,7 +130,7 @@ public sealed class AgentHostInstanceTests
                 await first.Process.StandardInput.WriteLineAsync("stop");
                 await first.Process.StandardInput.FlushAsync();
             }
-            await first.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            await first.Process.WaitForExitAsync().WaitAsync(TestLimits.Hang);
 
             // The agent keeps its session: the survivor stays reachable by its instanceId, while the
             // exited instance stays an error rather than reaching another process or the headless editor.
@@ -172,18 +172,18 @@ public sealed class AgentHostInstanceTests
             Worker worker = await Worker.StartAsync(directory, "appearing", AvailablePort());
             try
             {
-                Assert.That(await changes.WaitAsync(TimeSpan.FromSeconds(10)), Is.True, "A starting editor must announce its tools.");
+                Assert.That(await changes.WaitAsync(TestLimits.Hang), Is.True, "A starting editor must announce its tools.");
                 // A list leaves out an editor that is too busy to answer, as a starting one can be. The next list asks it again.
                 var listing = Stopwatch.StartNew();
                 while ((await server.Client.ListToolsAsync()).All(tool => tool.Name != "list_scenes"))
-                    Assert.That(listing.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "The tools of the editor are not listed.");
+                    Assert.That(listing.Elapsed, Is.LessThan(TestLimits.Hang), "The tools of the editor are not listed.");
                 JsonObject scenes = Payload(await server.Client.CallToolAsync("list_scenes",
                     new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }));
                 Assert.That(scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo(worker.SceneId));
             }
             finally { await worker.DisposeAsync(); }
 
-            Assert.That(await changes.WaitAsync(TimeSpan.FromSeconds(10)), Is.True, "An exiting editor must announce the removed tools.");
+            Assert.That(await changes.WaitAsync(TestLimits.Hang), Is.True, "An exiting editor must announce the removed tools.");
             Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
             AssertError(await server.Client.CallToolAsync("list_scenes",
                 new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }), "instance_unavailable");
@@ -617,7 +617,7 @@ public sealed class AgentHostInstanceTests
         {
             await client.DisposeAsync();
             cancellation.Cancel();
-            try { await watch.WaitAsync(TimeSpan.FromSeconds(5)); }
+            try { await watch.WaitAsync(TestLimits.Hang); }
             catch (Exception) { }
             await host.StopAsync();
             host.Dispose();
@@ -676,6 +676,7 @@ public sealed class AgentHostInstanceTests
             {
                 await process.StandardInput.WriteLineAsync("stop");
                 await process.StandardInput.FlushAsync();
+                // short wait: a process that stays is ended
                 try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
                 catch (TimeoutException)
                 {

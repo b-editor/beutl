@@ -349,7 +349,7 @@ public sealed class UpdateDownloadTests
         else
             DebianPackageInstaller.Start(original, Shell(DebianPackageInstaller.Command), info => child = Process.Start(info));
         using var apt = child!;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         try
         {
             Assert.That(await apt.StandardOutput.ReadLineAsync(timeout.Token), Is.EqualTo("updating"));

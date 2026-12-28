@@ -49,7 +49,7 @@ public sealed class SkyboxEditorTests
             ToggleButton expander = editor.FindControl<ToggleButton>("expandToggle")!;
             var add = (Button)expander.Tag!;
             add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => GetPicker()?.Items?.Count == 3, TimeSpan.FromSeconds(15));
+            await HeadlessTestHelpers.WaitUntilAsync(() => GetPicker()?.Items?.Count == 3, TestLimits.Hang);
 
             LibraryItemPickerFlyoutPresenter picker = GetPicker()!;
             var items = picker.Items!;
@@ -61,7 +61,7 @@ public sealed class SkyboxEditorTests
             picker.SelectedItem = items.Single(item => item.DisplayName == GraphicsStrings.ProceduralSkybox);
             picker.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => scene.Skybox.Value is ProceduralSkybox, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => scene.Skybox.Value is ProceduralSkybox, TestLimits.Hang);
 
             var skyboxModel = (CoreObjectEditorViewModel<Skybox3D>)model;
             skyboxModel.IsExpanded.Value = true;
@@ -71,7 +71,7 @@ public sealed class SkyboxEditorTests
                 HeadlessTestHelpers.Render();
                 return content.Opacity == 1 && content.GetVisualDescendants().OfType<PropertyEditor>()
                     .Any(row => row.Header == GraphicsStrings.ProceduralSkybox_SkyColor && row.IsEffectivelyVisible);
-            }, TimeSpan.FromSeconds(10));
+            }, TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(editor, nameof(SkyboxEditorTests), "procedural-properties");
         }

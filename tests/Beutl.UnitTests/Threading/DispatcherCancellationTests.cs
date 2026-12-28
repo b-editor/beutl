@@ -40,10 +40,10 @@ public sealed class DispatcherCancellationTests
             ambient.Value = null;
 
             TaskCanceledException? failure = await Assert.ThrowsAsync<TaskCanceledException>(
-                async () => await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+                async () => await operation.WaitAsync(TestLimits.Hang));
 
             // Drain the preceding operation, including its unhandled-exception notification.
-            await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -57,7 +57,7 @@ public sealed class DispatcherCancellationTests
         {
             ambient.Value = null;
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 }

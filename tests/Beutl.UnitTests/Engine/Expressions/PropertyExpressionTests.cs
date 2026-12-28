@@ -87,14 +87,14 @@ public class PropertyExpressionTests
         property.Expression = new TestExpression(() =>
         {
             started.Set();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            if (!release.Wait(TestLimits.Hang))
                 throw new TimeoutException("The pending evaluation was not released.");
             return oldFailure ? throw new ExpressionException("Old failure") : 42;
         });
         Task<float> pending = Task.Run(() => property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }));
         try
         {
-            Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(started.Wait(TestLimits.Hang), Is.True);
             property.Expression = new TestExpression(() => throw new ExpressionException("New failure"));
             if (!oldFailure)
             {
@@ -103,7 +103,7 @@ public class PropertyExpressionTests
             }
 
             release.Set();
-            Assert.That(await pending.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(oldFailure ? 7 : 42));
+            Assert.That(await pending.WaitAsync(TestLimits.Hang), Is.EqualTo(oldFailure ? 7 : 42));
             Assert.That(property.ExpressionError, Is.EqualTo(oldFailure ? null : "New failure"));
             Assert.That(property.Evaluate(new CompositionContext(MediaTime.Zero) { Fonts = TestFonts.Manager }), Is.EqualTo(7));
             Assert.That(property.ExpressionError, Is.EqualTo("New failure"));
@@ -112,7 +112,7 @@ public class PropertyExpressionTests
         finally
         {
             release.Set();
-            await pending.WaitAsync(TimeSpan.FromSeconds(10));
+            await pending.WaitAsync(TestLimits.Hang);
         }
     }
 

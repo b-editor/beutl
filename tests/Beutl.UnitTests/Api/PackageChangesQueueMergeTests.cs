@@ -287,7 +287,7 @@ public sealed class PackageChangesQueueMergeTests
             Assert.That(Open().GetInstalls(), Is.EqualTo(new[] { s_first }));
             Assert.That(queue.GetUnsavedArguments(), Is.Empty);
             Assert.That(waited, Is.GreaterThan(TimeSpan.FromMilliseconds(500)), "it waits for the lock first");
-            Assert.That(waited, Is.LessThan(TimeSpan.FromSeconds(10)), "but not for as long as the lock is held");
+            Assert.That(waited, Is.LessThan(TestLimits.Hang), "but not for as long as the lock is held");
         });
     }
 

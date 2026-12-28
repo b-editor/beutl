@@ -24,7 +24,7 @@ public class FFmpegWorkerCodecCacheTests
                 _ = FFmpegWorkerCodecCache.GetVideoCodecs();
             });
 
-            if (!nestedQuery.Wait(TimeSpan.FromSeconds(2)))
+            if (!nestedQuery.Wait(TestLimits.Hang))
                 Interlocked.Exchange(ref nestedTimedOut, 1);
         }
 
@@ -42,7 +42,7 @@ public class FFmpegWorkerCodecCacheTests
         {
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
             if (nestedQuery is not null)
-                nestedQuery.Wait(TimeSpan.FromSeconds(5));
+                nestedQuery.Wait(TestLimits.Hang);
             FFmpegWorkerCodecCache.Invalidate();
             FFmpegLibraryState.MarkInstalled();
         }

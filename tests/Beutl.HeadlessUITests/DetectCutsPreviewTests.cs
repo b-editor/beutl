@@ -121,14 +121,14 @@ public class DetectCutsPreviewTests
             {
                 if (step != StorageWriteStep.Replace || !target.EndsWith(written, StringComparison.Ordinal)
                     || !started.TrySetResult()) return;
-                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
                 if (fail) throw new IOException("Injected save failure");
             });
 
             Task applying = tab.ApplyAsync();
             try
             {
-                Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
+                Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TestLimits.Hang);
                 Assert.That(first, Is.SameAs(started.Task), model.Status.Value);
                 await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value);
                 Assert.Multiple(() =>

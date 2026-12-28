@@ -188,7 +188,7 @@ public sealed class PreviewToolShortcutsTests
     {
         using var fixture = await PathEditorInteractionTests.Fixture.Create();
         EditViewModel editor = fixture.Editor;
-        editor.Player.PathEditor.FigureContext.Value = fixture.Model.FigureContext.Value;
+        fixture.ShowPathInPreview();
         var preview = new PlayerView { DataContext = editor.Player };
         var host = new ContentControl { DataContext = editor, Content = preview };
         TestShell.MainViewModel.ContextCommandManager.Attach(host, SceneEditorExtension.Instance);

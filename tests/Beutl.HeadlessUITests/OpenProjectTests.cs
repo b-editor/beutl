@@ -110,11 +110,11 @@ public class OpenProjectTests
         });
 
         Task cancel = Task.Run(attempt.CancelIfPending);
-        await cancellationEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await cancellationEntered.Task.WaitAsync(TestLimits.Hang);
 
         Assert.DoesNotThrow(attempt.Complete);
         releaseCancellation.TrySetResult();
-        await Assert.DoesNotThrowAsync(async () => await cancel.WaitAsync(TimeSpan.FromSeconds(2)));
+        await Assert.DoesNotThrowAsync(async () => await cancel.WaitAsync(TestLimits.Hang));
     }
 
     [AvaloniaTest]

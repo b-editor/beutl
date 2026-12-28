@@ -416,7 +416,7 @@ public sealed class AgentFormCardTests
             Assert.That(vm.IsRunning, Is.True);
 
             release.SetResult();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(2);
             subtitle.Focus();
             Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);

@@ -68,7 +68,7 @@ public partial class PlayerViewPlaybackInputTests
             Vector3 originalTarget = camera.Target.Value;
             Volatile.Write(ref blockNextRender, 1);
             window.MouseMove(point + new Vector(16, 0), RawInputModifiers.RightMouseButton);
-            await renderStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await renderStarted.Task.WaitAsync(TestLimits.Hang);
             Vector3 firstTarget = camera.Target.Value;
             Assert.That(firstTarget, Is.Not.EqualTo(originalTarget));
 
@@ -79,17 +79,17 @@ public partial class PlayerViewPlaybackInputTests
             Assert.That(camera.Target.Value, Is.Not.EqualTo(firstTarget));
 
             releaseRender.Set();
-            var (firstCount, firstPixels) = await firstFrame.WaitAsync(TimeSpan.FromSeconds(5));
+            var (firstCount, firstPixels) = await firstFrame.WaitAsync(TestLimits.Hang);
             Assert.That(firstCount, Is.EqualTo(1),
                 "An edit arriving mid-render must not discard the frame being drawn.");
-            byte[] followUpPixels = await followUpFrame.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            byte[] followUpPixels = await followUpFrame.Task.WaitAsync(TestLimits.Hang);
             byte[] expectedPixels = await RenderThread.Dispatcher.InvokeAsync(() =>
             {
                 SceneRenderer renderer = editor.Renderer.Value;
                 renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.Zero));
                 using var frame = renderer.Snapshot();
                 return frame.GetPixelSpan().ToArray();
-            }).WaitAsync(TimeSpan.FromSeconds(5));
+            }).WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -106,7 +106,7 @@ public partial class PlayerViewPlaybackInputTests
             editor.Player.PreviewInvalidated -= OnPreviewInvalidated;
             releaseRender.Set();
             window.MouseUp(point, MouseButton.Right);
-            await RenderThread.Dispatcher.InvokeAsync(static () => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await RenderThread.Dispatcher.InvokeAsync(static () => { }).WaitAsync(TestLimits.Hang);
             window.Close();
         }
     }

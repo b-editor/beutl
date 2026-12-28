@@ -26,7 +26,7 @@ public class PackageLinkBrokerTests
             if (uri == first)
             {
                 firstReceived.TrySetResult();
-                if (!releaseAcknowledgement.Wait(TimeSpan.FromSeconds(10)))
+                if (!releaseAcknowledgement.Wait(TestLimits.Hang))
                     throw new TimeoutException("The test did not release the acknowledgement.");
             }
             else
@@ -39,7 +39,7 @@ public class PackageLinkBrokerTests
         {
             using (var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var timeout = new CancellationTokenSource(TestLimits.Hang);
                 await client.ConnectAsync(timeout.Token);
                 byte[] payload = Encoding.UTF8.GetBytes(first);
                 byte[] header = new byte[4];
@@ -53,7 +53,7 @@ public class PackageLinkBrokerTests
             // request must work even when that write transitions the server to Broken.
             releaseAcknowledgement.Set();
             Assert.That(await PackageLinkBroker.TryForwardAsync(second, name), Is.True);
-            Assert.That(await secondReceived.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(second));
+            Assert.That(await secondReceived.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(second));
         }
         finally
         {
@@ -99,7 +99,7 @@ public class PackageLinkBrokerTests
                 broker!.SetHandler(uri => delivered.TrySetResult(uri));
                 const string uri = "beutl://install?package=Sample";
                 Assert.That(await PackageLinkBroker.TryForwardAsync(uri, name), Is.True);
-                Assert.That(await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(uri));
+                Assert.That(await delivered.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(uri));
             }
 
             using var reopened = PackageLinkBroker.TryCreate(name);
@@ -134,7 +134,7 @@ public class PackageLinkBrokerTests
 
         const string second = "beutl://install?package=Other&version=2.0.0";
         Assert.That(await PackageLinkBroker.TryForwardAsync(second, name), Is.True);
-        await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await delivered.Task.WaitAsync(TestLimits.Hang);
         Assert.That(received, Is.EqualTo(new[] { first, second }));
     }
 
@@ -149,6 +149,6 @@ public class PackageLinkBrokerTests
         broker!.SetHandler(uri => delivered.TrySetResult(uri));
         const string valid = "beutl://install?package=Sample";
         Assert.That(await PackageLinkBroker.TryForwardAsync(valid, name), Is.True);
-        Assert.That(await delivered.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(valid));
+        Assert.That(await delivered.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(valid));
     }
 }

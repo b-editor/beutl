@@ -335,12 +335,8 @@ internal static partial class NativeBrowserFrameTestHost
         await browser.InvokeScript("document.getElementById('box').focus()").WaitAsync(token);
         await SendGtkKeyPressAsync(gtk.WebKitWebView, 0x06d /* GDK_KEY_m */, state: 0, text: "m").WaitAsync(token);
         string? typedValue = null;
-        for (int attempt = 0; attempt < 25; attempt++)
-        {
-            typedValue = WebBrowserTabView.NormalizePageTitle(await browser.InvokeScript("document.getElementById('box').value").WaitAsync(token));
-            if (typedValue == "m") break;
-            await Task.Delay(20, token);
-        }
+        await TestLimits.UntilAsync(async () => (typedValue = WebBrowserTabView.NormalizePageTitle(
+            await browser.InvokeScript("document.getElementById('box').value").WaitAsync(token))) == "m");
         Assert.Multiple(() =>
         {
             Assert.That(typedValue, Is.EqualTo("m"), "Native GTK key input must type into the focused page input.");
@@ -352,31 +348,19 @@ internal static partial class NativeBrowserFrameTestHost
         const uint gdkShiftMask = 1u << 0;
         await SendGtkKeyPressAsync(gtk.WebKitWebView, 0x02b /* GDK_KEY_plus */, gdkControlMask | gdkShiftMask).WaitAsync(token);
         var zoomReset = view.FindControl<FluentAvalonia.UI.Controls.FAMenuFlyoutItem>("ZoomResetMenuItem")!;
-        for (int attempt = 0; attempt < 25; attempt++)
-        {
-            if (zoomReset.Text?.Contains("110%", StringComparison.Ordinal) == true) break;
-            await Task.Delay(20, token);
-        }
+        await TestLimits.UntilAsync(() => zoomReset.Text?.Contains("110%", StringComparison.Ordinal) == true);
         Assert.That(zoomReset.Text, Does.Contain("110%"), "Ctrl++ inside the page must invoke browser zoom.");
 
         await SendGtkKeyPressAsync(gtk.WebKitWebView, 0x066 /* GDK_KEY_f */, gdkControlMask).WaitAsync(token);
         Border findPanel = view.FindControl<Border>("FindPanel")!;
-        for (int attempt = 0; attempt < 25; attempt++)
-        {
-            if (findPanel.IsVisible) break;
-            await Task.Delay(20, token);
-        }
+        await TestLimits.UntilAsync(() => findPanel.IsVisible);
         Assert.That(findPanel.IsVisible, Is.True, "Ctrl+F inside the page must open the browser find panel.");
 
         // 4. Once focus leaves NativeWebView (Ctrl+F moved focus to FindTextBox -> move to Window), X11 KeyPress on the host window reaches Avalonia normally.
         window.Focusable = true;
         window.Focus();
         await SendX11KeyPressAsync(hostXid, 0x06d /* XK_m */, state: 0).WaitAsync(token);
-        for (int attempt = 0; attempt < 25; attempt++)
-        {
-            if (leakedToWindow > 0) break;
-            await Task.Delay(20, token);
-        }
+        await TestLimits.UntilAsync(() => leakedToWindow > 0);
         Assert.That(leakedToWindow, Is.GreaterThan(0),
             "After focus leaves the browser, X11 KeyPress on the host window must reach Avalonia normally.");
 
@@ -661,22 +645,37 @@ internal static partial class NativeBrowserFrameTestHost
             await Load(redirected, () => Navigate(new Uri(origin, "/redirect?to=/fast?n=R")));
 
             var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // What the engine and the tab did, in order, in case the tab shows an error (#6270).
+            var events = new List<string>();
+            void Started(object? sender, WebViewNavigationStartingEventArgs e) => events.Add($"started {e.Request}");
             void Stopped(object? sender, WebViewNavigationCompletedEventArgs e)
             {
+                events.Add($"completed {e.Request}, success {e.IsSuccess}");
                 if (!e.IsSuccess) stopped.TrySetResult();
             }
+            browser.NavigationStarted += Started;
             browser.NavigationCompleted += Stopped;
-            try
+            using (vm.ErrorMessage.Subscribe(message => events.Add($"error '{message}'")))
+            using (vm.IsLoading.Subscribe(loading => events.Add($"loading {loading}")))
             {
-                Navigate(new Uri(origin, "/hang"));
-                await hanging.Task.WaitAsync(token);
-                stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                // On macOS, Stop clears loading synchronously and Avalonia only reports finished loads.
-                if (OperatingSystem.IsWindows()) await stopped.Task.WaitAsync(token);
-                Assert.That(vm.IsLoading.Value, Is.False);
-                Assert.That(vm.ErrorMessage.Value, Is.Null);
+                try
+                {
+                    Navigate(new Uri(origin, "/hang"));
+                    await hanging.Task.WaitAsync(token);
+                    events.Add("click on Stop");
+                    stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    events.Add("clicked");
+                    // On macOS, Stop clears loading synchronously and Avalonia only reports finished loads.
+                    if (OperatingSystem.IsWindows()) await stopped.Task.WaitAsync(token);
+                    Assert.That(vm.IsLoading.Value, Is.False, string.Join("\n", events));
+                    Assert.That(vm.ErrorMessage.Value, Is.Null, string.Join("\n", events));
+                }
+                finally
+                {
+                    browser.NavigationStarted -= Started;
+                    browser.NavigationCompleted -= Stopped;
+                }
             }
-            finally { browser.NavigationCompleted -= Stopped; }
 
             await Load(redirected, () =>
             {
@@ -712,7 +711,7 @@ internal static partial class NativeBrowserFrameTestHost
             await browser.InvokeScript("""
                 window.invokeCSharpAction(JSON.stringify({kind: 'beutl-download', url: location.origin + '/file.mp3'}))
                 """);
-            await Task.WhenAny(optionsRequested.Task, Task.Delay(TimeSpan.FromSeconds(3), token));
+            await Task.WhenAny(optionsRequested.Task, Task.Delay(TestLimits.Hang, token));
             Assert.That(optionsRequested.Task.IsCompleted, Is.True,
                 "DownloadOptionsSelector must be called after the refused redirect.");
         }
@@ -1615,7 +1614,7 @@ internal static partial class NativeBrowserFrameTestHost
                 var handler = (WindowsBrowserDownloadHandler)typeof(WebBrowserTabView)
                     .GetField("_nativeBrowserHandler", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view)!;
                 // The response can arrive after ContentLoading, so the policy may follow the completed navigation.
-                for (int i = 0; i < 100 && handler.DocumentReferrerPolicy is null; i++) await Task.Delay(20, token);
+                await TestLimits.UntilAsync(() => handler.DocumentReferrerPolicy is not null);
                 Assert.That(handler.DocumentReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.NoReferrer), $"policy on {host}");
             }
         });

@@ -245,7 +245,7 @@ public sealed class ConfiguredLibraryItemTests
             HeadlessTestHelpers.Render();
             presenter.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
-            object? result = await picked.WaitAsync(TimeSpan.FromSeconds(5));
+            object? result = await picked.WaitAsync(TestLimits.Hang);
             Assert.That(result, Is.SameAs(item));
             Assert.That(((SingleTypeLibraryItem)result!).CreateInstance(), Is.TypeOf<Blur>());
         }
@@ -548,7 +548,7 @@ public sealed class ConfiguredLibraryItemTests
         try
         {
             target.RaiseEvent(args);
-            return await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            return await completion.Task.WaitAsync(TestLimits.Hang);
         }
         finally
         {

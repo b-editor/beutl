@@ -145,14 +145,14 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(camera.Position.Value, Is.EqualTo(cameraPosition));
             });
             release.Cancel();
-            await render.WaitAsync(TimeSpan.FromSeconds(5));
+            await render.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1), "The later notification must not commit twice.");
         }
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             window.KeyRelease(Key.W, RawInputModifiers.None, PhysicalKey.W, "w");
             window.MouseUp(point, button);
             await editor.Player.Pause();
@@ -270,7 +270,7 @@ public partial class PlayerViewPlaybackInputTests
         finally
         {
             release.Cancel();
-            if (render is not null) await render.WaitAsync(TimeSpan.FromSeconds(5));
+            if (render is not null) await render.WaitAsync(TestLimits.Hang);
             session.TrySetResult();
             field.SetValue(editor.Player, original);
             await editor.Player.Pause();
@@ -292,7 +292,7 @@ public partial class PlayerViewPlaybackInputTests
             player.IsPlaying.Value = true;
             if (stop) player.IsPlaying.Value = false;
         });
-        Assert.That(publication.Wait(TimeSpan.FromSeconds(5)), Is.True, "Publishing state must not wait for the UI dispatcher.");
+        Assert.That(publication.Wait(TestLimits.Hang), Is.True, "Publishing state must not wait for the UI dispatcher.");
     }
 
     private static void RaiseMove(PlayerView view, Window window, Point point, MouseButton button)

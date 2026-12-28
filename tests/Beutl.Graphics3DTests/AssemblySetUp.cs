@@ -6,5 +6,9 @@ namespace Beutl.Graphics3DTests;
 public sealed class AssemblySetUp
 {
     [OneTimeSetUp]
-    public void SetUp() => RenderPlanExecutionCrossCheck.IsEnabled = true;
+    public void SetUp()
+    {
+        RenderPlanExecutionCrossCheck.IsEnabled = true;
+        SlowThreads.StartIfRequested();
+    }
 }

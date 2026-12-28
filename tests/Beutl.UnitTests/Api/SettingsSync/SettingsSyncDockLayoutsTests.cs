@@ -381,7 +381,7 @@ public sealed class SettingsSyncDockLayoutsTests
     // Turned on without the presets of this environment, the next cycle would take them for removed on another
     // environment and remove them from the file once it can be read again.
     [Test]
-    public void Turning_sync_on_fails_while_the_store_cannot_be_read()
+    public async Task Turning_sync_on_fails_while_the_store_cannot_be_read()
     {
         string home = NewHome();
         Directory.CreateDirectory(home);
@@ -395,7 +395,7 @@ public sealed class SettingsSyncDockLayoutsTests
         }
 
         Assert.That(process.Layouts.IsRestored, Is.False);
-        Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
+        await Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
 
         Assert.Multiple(() =>
         {

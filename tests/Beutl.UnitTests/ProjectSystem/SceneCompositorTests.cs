@@ -272,14 +272,14 @@ public class SceneCompositorTests
             using var start = new Barrier(2);
             Task detach = Task.Run(() =>
             {
-                if (!start.SignalAndWait(TimeSpan.FromSeconds(10)))
+                if (!start.SignalAndWait(TestLimits.Hang))
                     throw new TimeoutException("Disposal did not start.");
                 element.Objects.Clear();
             });
 
-            Assert.That(start.SignalAndWait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(start.SignalAndWait(TestLimits.Hang), Is.True);
             compositor.Dispose();
-            await detach.WaitAsync(TimeSpan.FromSeconds(10));
+            await detach.WaitAsync(TestLimits.Hang);
 
             Assert.That(frame.Objects.All(resource => resource.IsDisposed), Is.True,
                 $"Detachment left an undisposed resource at iteration {iteration}.");
@@ -294,7 +294,7 @@ public class SceneCompositorTests
         application.Projects[0].Items.Add(scene);
         Element element = CreateElement(_basePath, isEnabled: true, new TestGraphicsObject());
         element.Objects.Add(new DisposalCallbackObject(() =>
-            Task.Run(() => element.Objects.Clear()).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult()));
+            Task.Run(() => element.Objects.Clear()).WaitAsync(TestLimits.Hang).GetAwaiter().GetResult()));
         scene.Children.Add(element);
         using var compositor = new SceneCompositor(scene, RenderServices);
         CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);

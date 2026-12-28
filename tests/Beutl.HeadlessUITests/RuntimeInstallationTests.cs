@@ -268,7 +268,7 @@ public sealed class RuntimeInstallationTests
             bool wasAddedMeanwhile = adding.IsCompleted;
             decoder.CanOpen = true;
             installation.End();
-            ElementAddResult added = await adding.WaitAsync(TimeSpan.FromSeconds(10));
+            ElementAddResult added = await adding.WaitAsync(TestLimits.Hang);
             decoder.CanOpen = false;
             ElementAddResult refused = await adder.AddAsync([description], CancellationToken.None);
 
@@ -296,7 +296,7 @@ public sealed class RuntimeInstallationTests
         decoder.Failing = () =>
         {
             installation.End();
-            hasEnded = SpinWait.SpinUntil(() => !installer.Status.IsBusy, TimeSpan.FromSeconds(10));
+            hasEnded = SpinWait.SpinUntil(() => !installer.Status.IsBusy, TestLimits.Hang);
             decoder.CanOpen = true;
         };
         TestShell.Decoders.Register(decoder);
@@ -335,7 +335,7 @@ public sealed class RuntimeInstallationTests
 
             change();
 
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Exists(), TimeSpan.FromSeconds(5), "The frames drawn without it are kept.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Exists(), TestLimits.Hang, "The frames drawn without it are kept.");
         }
         finally
         {
@@ -374,7 +374,7 @@ public sealed class RuntimeInstallationTests
             };
 
         public async Task ReportAsync(long done, long total)
-            => (await _started.Task.WaitAsync(TimeSpan.FromSeconds(10)))
+            => (await _started.Task.WaitAsync(TestLimits.Hang))
                 .Report(new RuntimeComponentProgress(RuntimeComponentInstallStage.Downloading, done, total));
 
         public void Fail(Exception exception)

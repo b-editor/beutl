@@ -1102,12 +1102,13 @@ public class EngineObjectHelperTests
         {
             using var preview = new BehaviorSubject<ProbeObject?>(_probe)
                 .SwitchToEngineVersionedResource(_time, (_, _) => new SlowResource(building, finish), dispatcher)
+                // In front of the property, which loses what is published while something subscribes to it.
+                .Do(h =>
+                {
+                    if (h.HasValue)
+                        published.Release();
+                })
                 .ToReadOnlyReactivePropertySlim();
-            using var counting = preview.Subscribe(h =>
-            {
-                if (h.HasValue)
-                    published.Release();
-            });
             Assert.That(published.Wait(TimeSpan.FromSeconds(30)), Is.True, "no resource was ever published");
 
             try
@@ -1151,12 +1152,12 @@ public class EngineObjectHelperTests
                 .ToReadOnlyReactivePropertySlim();
             using var behind = new BehaviorSubject<ProbeObject?>(new ProbeObject())
                 .SwitchToEngineVersionedResource(_time, (_, _) => new SteppingResource(), dispatcher)
+                .Do(h =>
+                {
+                    if (h.HasValue)
+                        Interlocked.Increment(ref behindPublications);
+                })
                 .ToReadOnlyReactivePropertySlim();
-            using var counting = behind.Subscribe(h =>
-            {
-                if (h.HasValue)
-                    Interlocked.Increment(ref behindPublications);
-            });
             dispatcher.Invoke(static () => { }, DispatchPriority.Low);
             Assert.That(Volatile.Read(ref behindPublications), Is.EqualTo(1), "the preview was never built");
 
@@ -1297,7 +1298,7 @@ public class EngineObjectHelperTests
             RebuildEntered.Set();
 
             // Bounded so the fixed hand-off, which holds the reader off until this returns, cannot deadlock.
-            // The wait only decides how long that case takes; the verdict comes from what the reader saw.
+            // short wait: it only decides how long that case takes; the verdict comes from what the reader saw.
             ReaderArrived.Wait(TimeSpan.FromSeconds(2));
 
             Fill();

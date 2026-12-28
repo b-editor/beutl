@@ -30,7 +30,7 @@ public class TerminalControlInputTests
         terminal.StartPty("/bin/cat");
         terminal.Focus();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => terminal.HasActiveSession, TimeSpan.FromSeconds(5), "the PTY process did not start");
+            () => terminal.HasActiveSession, TestLimits.Hang, "the PTY process did not start");
 
         // A real desktop keystroke of Shift+A arrives as KeyDown (KeySymbol is the
         // unshifted "a" on macOS) followed by a TextInput event carrying "A".
@@ -41,7 +41,7 @@ public class TerminalControlInputTests
         // /bin/cat runs with tty echo on, so what the control writes to the PTY
         // comes straight back into the terminal buffer.
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => ScreenText(terminal).Contains('A'), TimeSpan.FromSeconds(5), "the echoed input never appeared");
+            () => ScreenText(terminal).Contains('A'), TestLimits.Hang, "the echoed input never appeared");
 
         string text = ScreenText(terminal);
         Assert.That(text.Trim(), Is.EqualTo("A"),

@@ -399,7 +399,7 @@ public sealed class FollowerFrameCacheTests
 
     private static Task WaitForRenderAsync(RenderCounter renders)
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
+            () => renders.Count > 0, TestLimits.Hang, "The preview was not rendered again.");
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)
     {
@@ -527,7 +527,7 @@ public sealed class FollowerFrameCacheTests
 
     private static Task WaitForPreviewAsync(EditViewModel editor, Color color)
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => ShownColor(editor) == color, TimeSpan.FromSeconds(8),
+            () => ShownColor(editor) == color, TestLimits.Hang,
             $"The preview does not show {color}.");
 
     private static Color? ShownColor(EditViewModel editor, double x = 0.5, double y = 0.5)

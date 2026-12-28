@@ -106,7 +106,7 @@ public sealed class PruneLocalLfsTests : RealGitTestRepository
         string reflog = (await RunGitAsync("reflog", "show", "--all")).Stdout;
 
         using var service = CreateService(Runner);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
 
         await Task.WhenAll(ReplyAsync(available: false),
             ExpectAsync<RemoteOpResult.Failed>(service.PruneLocalLfsAsync(timeout.Token)));

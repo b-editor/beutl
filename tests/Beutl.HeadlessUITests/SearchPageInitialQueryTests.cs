@@ -43,7 +43,7 @@ public class SearchPageInitialQueryTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => frame.Content is SearchPage { DataContext: SearchPageViewModel { IsBusy.Value: false } search }
                     && search.Packages.OfType<Package>().Any(),
-                TimeSpan.FromSeconds(10),
+                TestLimits.Hang,
                 "the search page did not show the results of its keyword");
 
             // Let a second search, if anything starts one, reach the handler before counting.

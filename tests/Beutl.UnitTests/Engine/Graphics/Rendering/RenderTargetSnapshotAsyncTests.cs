@@ -160,7 +160,7 @@ public class RenderTargetSnapshotAsyncTests
         try
         {
             readback.PollUntilComplete(dispatcher, () => polled.TrySetResult(), () => false);
-            await polled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await polled.Task.WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -168,7 +168,7 @@ public class RenderTargetSnapshotAsyncTests
         }
 
         Assert.That(
-            async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
+            async () => await readback.Completion.WaitAsync(TestLimits.Hang),
             Throws.InstanceOf<OperationCanceledException>());
         Assert.That(destination.IsDisposed, Is.True);
     }
@@ -286,7 +286,7 @@ public class RenderTargetSnapshotAsyncTests
             readback.PollUntilComplete(dispatcher, () => { }, () => true);
 
             Assert.That(
-                async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
+                async () => await readback.Completion.WaitAsync(TestLimits.Hang),
                 Throws.InstanceOf<ObjectDisposedException>());
             Assert.That(destination.IsDisposed, Is.True);
         }
@@ -311,7 +311,7 @@ public class RenderTargetSnapshotAsyncTests
                 () => false);
 
             Assert.That(
-                async () => await readback.Completion.WaitAsync(TimeSpan.FromSeconds(5)),
+                async () => await readback.Completion.WaitAsync(TestLimits.Hang),
                 Throws.InstanceOf<InvalidOperationException>().With.Message.EqualTo("The context could not be polled."));
             Assert.That(destination.IsDisposed, Is.True);
         }
@@ -328,7 +328,7 @@ public class RenderTargetSnapshotAsyncTests
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         dispatcher.ShutdownFinished += (_, _) => finished.TrySetResult();
         dispatcher.Shutdown();
-        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await finished.Task.WaitAsync(TestLimits.Hang);
         Bitmap destination = CreateReadbackBitmap();
         var readback = new RenderTarget.SurfaceReadback(destination);
 
@@ -363,7 +363,7 @@ public class RenderTargetSnapshotAsyncTests
             readback.PollUntilComplete(dispatcher, () => polled.TrySetResult(), () => false);
 
             Assert.That(
-                polled.Task.Wait(TimeSpan.FromSeconds(5)),
+                polled.Task.Wait(TestLimits.Hang),
                 Is.True,
                 "A poll has to get its turn behind work that never lets the queue empty.");
         }

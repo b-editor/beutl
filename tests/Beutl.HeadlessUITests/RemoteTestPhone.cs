@@ -9,7 +9,7 @@ namespace Beutl.HeadlessUITests;
 // A phone talking to a RemoteControlService over an in-memory transport, for the remote control method tests.
 internal static class RemoteTestPhone
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan Timeout = TestLimits.Hang;
 
     public static BeutlApiApplication CreateApi()
         => new(new HttpClient(), new ExtensionProvider(TestShell.Configuration.ExtensionConfig),

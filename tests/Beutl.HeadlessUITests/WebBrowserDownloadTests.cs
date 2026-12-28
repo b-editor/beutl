@@ -131,7 +131,7 @@ public class WebBrowserDownloadTests
             Assert.That(options.CanImport, Is.True);
             options.FindControl<CheckBox>("AddToTimelineCheckBox")!.IsChecked = false;
             options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             var download = profile.Downloads.Single();
             Assert.That(Path.GetFileName(download.FilePath), Is.EqualTo("Morning.mp3"));
             Assert.That(File.Exists(download.FilePath), Is.True);
@@ -167,7 +167,7 @@ public class WebBrowserDownloadTests
         Assert.That(confirm.IsVisible, Is.True);
         Assert.That(source.IsDisposed, Is.False);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(handler.Requests, Is.Zero);
         Assert.That(source.Saves, Is.EqualTo(1));
         Assert.That(source.IsDisposed, Is.True);
@@ -212,7 +212,7 @@ public class WebBrowserDownloadTests
             var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
             Assert.That(confirm.IsVisible, Is.True);
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             BrowserDownloadRecord record = profile.Downloads.Single();
             var saved = new JsonObject();
             vm.WriteToJson(saved);
@@ -807,7 +807,7 @@ public class WebBrowserDownloadTests
                 { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3","referrerPolicy":"no-referrer"}""" });
             Dispatcher.UIThread.RunJobs();
             view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(handler.CookieHeader, Is.EqualTo(nativeResponse ? null : "session=value"));
             Assert.That(profile.Downloads.Single().ReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.NoReferrer));
@@ -819,7 +819,7 @@ public class WebBrowserDownloadTests
             view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(handler.CookieHeader, Is.EqualTo("session=value"));
         }
@@ -850,7 +850,7 @@ public class WebBrowserDownloadTests
             var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
             Assert.That(confirm.IsVisible, Is.True);
             confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://files.example/")));
             Assert.That(profile.Downloads.Single().ReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.Origin));
         }
@@ -892,7 +892,7 @@ public class WebBrowserDownloadTests
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         if (saveNativeDownload)
         {
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.CookieHeader, Is.Null);
             Assert.That(handler.Referrer, Is.Null);
             Assert.That(profile.Downloads.Single().ReferrerPolicy, Is.EqualTo(BrowserReferrerPolicy.NoReferrer));
@@ -905,7 +905,7 @@ public class WebBrowserDownloadTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(vm.CurrentUri, Is.EqualTo(page));
         Assert.That(cookieRequests, Is.EqualTo(hasCommittedPage ? 1 : 0));
         Assert.That(handler.CookieHeader, Is.EqualTo(hasCommittedPage ? "session=private" : null));
@@ -1067,7 +1067,7 @@ public class WebBrowserDownloadTests
                 checkbox.IsChecked = destination == 0;
                 content.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmDownloadButton")
                     .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                var options = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+                var options = await pending.WaitAsync(TestLimits.Hang);
                 Assert.That(options!.Directory, Is.EqualTo(destination switch
                 {
                     0 => Path.Combine(root, "resources", "downloads"),
@@ -1141,7 +1141,7 @@ public class WebBrowserDownloadTests
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             vm.CompleteNavigation(new Uri("https://elsewhere.example/"), true, false, false);
             options.SetResult(new(root, true));
-            await imported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await imported.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://soundeffect-lab.info/")));
             Assert.That(vm.Profile.Downloads.Single().Referrer, Is.EqualTo("https://soundeffect-lab.info/"));
 
@@ -1155,7 +1155,7 @@ public class WebBrowserDownloadTests
             view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await retried.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await retried.Task.WaitAsync(TestLimits.Hang);
             Assert.That(context.Imported, Has.Count.EqualTo(2));
             Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://soundeffect-lab.info/")));
         }
@@ -1599,7 +1599,7 @@ public class WebBrowserDownloadTests
         Assert.That(optionsOpened, Is.Zero);
         Assert.That(vm.ErrorMessage.Value, Is.Null);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(optionsOpened, Is.EqualTo(1));
         Assert.That(requested, Is.EqualTo(media));
         Assert.That(handler.Referrer, Is.Null);
@@ -1663,7 +1663,7 @@ public class WebBrowserDownloadTests
         else if (offerState == "finished")
         {
             view.FindControl<Button>("ConfirmPageDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
         }
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = media, IsSuccess = false });
         Assert.That(vm.CurrentUri, Is.EqualTo(page));
@@ -1962,7 +1962,7 @@ public class WebBrowserDownloadTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(handler.Referrer, Is.Null);
         Assert.That(handler.CookieHeader, Is.Null);
         Assert.That(profile.Downloads.Single().Referrer, Is.Null);
@@ -1974,7 +1974,7 @@ public class WebBrowserDownloadTests
         { Body = """{"kind":"beutl-download","url":"https://files.example/media.mp3"}""" });
         Dispatcher.UIThread.RunJobs();
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(handler.Referrer, Is.EqualTo(new Uri("https://files.example/")));
         Assert.That(handler.CookieHeader, Is.EqualTo("session=private"));
     }
@@ -2037,7 +2037,7 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
 
         Uri? expectedDocument = scenario switch
         {
@@ -2083,7 +2083,7 @@ public class WebBrowserDownloadTests
             Dispatcher.UIThread.RunJobs();
             view.FindControl<Button>("ConfirmPageDownloadButton")!
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(profile.Downloads.Single().Referrer, Is.Null);
 
             completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2094,7 +2094,7 @@ public class WebBrowserDownloadTests
             view.FindControl<ContentControl>("ToolPanelContent")!.GetVisualDescendants().OfType<Button>()
                 .Single(button => Equals(ToolTip.GetTip(button), Beutl.Language.Strings.BrowserRetry))
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.CookieHeader, Is.EqualTo("session=private"));
             Assert.That(handler.Referrer, Is.Null);
         }
@@ -2129,7 +2129,7 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(confirm.IsVisible, Is.True);
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(profile.Downloads.Single().Referrer, Is.Null);
     }
@@ -2270,7 +2270,7 @@ public class WebBrowserDownloadTests
         string header = vm.Header.Value;
         vm.Address.Value = mediaUri.AbsoluteUri;
         view.NavigateFromAddress();
-        if (confirm) await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (confirm) await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(requested, Is.EqualTo(mediaUri));
         Assert.That(vm.Address.Value, Is.EqualTo(WebBrowserTabViewModel.FormatAddress(currentUri)));
         Assert.That(vm.CurrentUri, Is.EqualTo(currentUri));
@@ -2324,7 +2324,7 @@ public class WebBrowserDownloadTests
         };
         view.DataContext = vm;
         Dispatcher.UIThread.RunJobs();
-        if (confirm) await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (confirm) await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(requested, Is.EqualTo(media));
         Assert.That(native.Source, Is.EqualTo(WebBrowserTabViewModel.BlankPage));
         Assert.That(vm.CurrentUri, Is.EqualTo(native.Source));
@@ -2374,7 +2374,7 @@ public class WebBrowserDownloadTests
             Assert.That(options.FileName, Is.EqualTo("README.md"));
             Assert.That(options.SourceHost, Is.EqualTo("github.com"));
             options.FindControl<Button>("ConfirmDownloadButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
 
             BrowserDownloadRecord record = profile.Downloads.Single();
             Assert.Multiple(() =>
@@ -2524,7 +2524,7 @@ public class WebBrowserDownloadTests
         var confirm = view.FindControl<Button>("ConfirmPageDownloadButton")!;
         Assert.That(ToolTip.GetTip(view.FindControl<TextBlock>("DownloadStatusText")!), Is.EqualTo(embedded.AbsoluteUri));
         confirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(offered, Is.EqualTo(embedded));

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
+    <Compile Include="..\SlowThreads.cs" Link="SlowThreads.cs" />
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
   </ItemGroup>
 

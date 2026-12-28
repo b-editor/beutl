@@ -358,7 +358,7 @@ public sealed class AgentTabPhase5Tests
             Assert.That(first.IsExpanded, Is.False);
             Assert.That(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus"), Is.Not.Null);
             finish.SetResult();
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Assert.That(model.DisplayTimeline.Last(), Is.InstanceOf<AgentAssistantItem>().With.Property(nameof(AgentAssistantItem.IsFinalTurnResponse)).True);
             Assert.That(model.DisplayTimeline.OfType<AgentTurnWorkItem>().All(section => !section.IsExpanded), Is.True);
             // Sent prompts render as Markdown, so the steer's text is in its bubble's inlines.
@@ -422,13 +422,13 @@ public sealed class AgentTabPhase5Tests
         model.Prompt = "冒頭を調整して";
         await model.AddFilesAsync([firstAttachment]);
         Task firstTurn = model.SendAsync();
-        await waitSteer.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await waitSteer.Task.WaitAsync(TestLimits.Hang);
 
         model.Prompt = "配色は変えないで";
         await model.AddFilesAsync([steerAttachment]);
         await model.SendAsync();
         finishFirst.SetResult();
-        await firstTurn.WaitAsync(TimeSpan.FromSeconds(10));
+        await firstTurn.WaitAsync(TestLimits.Hang);
 
         var reply = model.DisplayTimeline.OfType<AgentAssistantItem>().Single(item => item.IsFinalTurnResponse);
         await model.RetryMessageAsync(reply);
@@ -598,7 +598,7 @@ public sealed class AgentTabPhase5Tests
             Assert.That(sound.Count, Is.EqualTo(1));
             first.IsSelected.Value = false;
             first.ActiveQuestion!.Skip();
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(first.Header.Value, Is.EqualTo(string.Format(AgentStrings.UnreadTabHeader, AgentStrings.Title)));
@@ -658,7 +658,7 @@ public sealed class AgentTabPhase5Tests
 
             Deactivate(window);
             model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Guid threadId = model.SelectedThread!.Id;
             Assert.Multiple(() =>
             {
@@ -685,7 +685,7 @@ public sealed class AgentTabPhase5Tests
             Assert.That((await store.GetAsync(workspace.ProjectPath, threadId))!.IsUnread, Is.False);
 
             model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Assert.That(notifications.Items, Has.Count.EqualTo(2));
             Assert.That(sound.Count, Is.EqualTo(2));
         }
@@ -736,7 +736,7 @@ public sealed class AgentTabPhase5Tests
         await model.InitializeAsync();
 
         model.Prompt = "Trim the intro";
-        await model.SendAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        await model.SendAsync().WaitAsync(TestLimits.Hang);
 
         Assert.That(workspace.Submissions.Single().Editor, Is.SameAs(editor.Object), "The turn had the editor.");
         Assert.That(notifications.Items.Select(item => item.Title), Is.EqualTo(new[] { AgentStrings.NotificationCompleted }));
@@ -871,10 +871,10 @@ public sealed class AgentTabPhase5Tests
                 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             }
-            await foregroundTurn.WaitAsync(TimeSpan.FromSeconds(10));
+            await foregroundTurn.WaitAsync(TestLimits.Hang);
             Assert.That(foreground.IsRunning || foreground.ShowEscapeStopHint, Is.False);
             background.ActivePermission!.Respond(AgentPermissionDecision.RejectOnce);
-            await backgroundTurn.WaitAsync(TimeSpan.FromSeconds(10));
+            await backgroundTurn.WaitAsync(TestLimits.Hang);
             Assert.That(foreground.HasBackgroundThreadActivity, Is.True);
             await foreground.SelectThreadAsync(background.SelectedThread!);
             Assert.That(foreground.HasBackgroundThreadActivity, Is.False);

@@ -43,7 +43,7 @@ public class TimelineScrollTests
         {
             HeadlessTestHelpers.Render();
             return Math.Abs(host.Content.Offset.X - expectedOffset) < 0.5;
-        }, TimeSpan.FromSeconds(3), "The added element did not reach the 40 px left margin.");
+        }, TestLimits.Hang, "The added element did not reach the 40 px left margin.");
         Assert.That(host.Model.Options.Value.Offset.X, Is.EqualTo(expectedOffset).Within(0.5));
     }
 

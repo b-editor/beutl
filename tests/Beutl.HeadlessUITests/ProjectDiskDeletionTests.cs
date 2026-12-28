@@ -539,7 +539,7 @@ public class ProjectDiskDeletionTests
         Task deleting = deletion.DeleteAsync(projectFile);
         try
         {
-            await checkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await checkStarted.Task.WaitAsync(TestLimits.Hang);
             bool workspaceFree;
             using (IDisposable? output = TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation())
             {
@@ -597,7 +597,7 @@ public class ProjectDiskDeletionTests
         Task deleting = deletion.DeleteAsync(projectFile);
         try
         {
-            await checkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await checkStarted.Task.WaitAsync(TestLimits.Hang);
             // A project is created again at the deleted path while the check still runs.
             CreateFile(projectFile, "{}");
             viewConfig.UpdateRecentFile(projectFile);
@@ -997,7 +997,7 @@ public class ProjectDiskDeletionTests
         try
         {
             Task closing = TestShell.Project.CloseProjectAsync();
-            await closingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await closingStarted.Task.WaitAsync(TestLimits.Hang);
             // Requested while the close is still running, before the change below. Which of the two
             // runs first is not fixed, only that neither runs inside the other.
             Task opening = TestShell.Project.OpenProject(nextProject);
@@ -1015,15 +1015,15 @@ public class ProjectDiskDeletionTests
             Assert.That(changeStarted.Task.IsCompleted, Is.False, "The change must wait for the running close.");
 
             releaseClosing.TrySetResult();
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
-            await changeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
+            await changeStarted.Task.WaitAsync(TestLimits.Hang);
             // Give the open every chance to run while the change still holds the gate.
             await Task.Delay(100);
             HeadlessTestHelpers.Settle();
 
             releaseChange.TrySetResult();
-            await change.WaitAsync(TimeSpan.FromSeconds(5));
-            await opening.WaitAsync(TimeSpan.FromSeconds(10));
+            await change.WaitAsync(TestLimits.Hang);
+            await opening.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(openedDuringChange, Is.False, "The open must not run inside the change.");

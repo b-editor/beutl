@@ -36,7 +36,7 @@ public class FileBrowserAutoSaveTests
             if (step != StorageWriteStep.Replace || path != uri.LocalPath) return;
             wroteOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!wroteOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!wroteOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             if (fail) throw new IOException("Injected background write failure");
         });
         element.Name.Value = "Snapshot";
@@ -44,7 +44,7 @@ public class FileBrowserAutoSaveTests
         Task saving = Task.Run(write);
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(wroteOnUi, Is.False);
             Assert.That(saving.IsCompleted, Is.False);
             element.Name.Value = "Edited while saving";

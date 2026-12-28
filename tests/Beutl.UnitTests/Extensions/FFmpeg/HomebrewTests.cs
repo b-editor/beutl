@@ -92,7 +92,7 @@ public sealed class HomebrewTests
             touch started
             while true; do sleep 0.05; done
             """);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         using var cancellation = new CancellationTokenSource();
         Task installing = Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", cancellation.Token);
         while (!File.Exists(Path.Combine(_prefix, "started")))

@@ -155,7 +155,7 @@ public class VersionControlSaveTests
             };
             if (saveAll) await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
             else await TestShell.MainViewModel.MenuBar.Save.ExecuteAsync();
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             Assert.That(await CountSnapshotsAsync(git.GitPath, projectRoot, "save"), Is.EqualTo(1));
             // An ordinary auto-save must not cancel the explicit save that is
             // waiting for its media hash, nor request a snapshot of its own.
@@ -1034,13 +1034,13 @@ public class VersionControlSaveTests
             held.TrySetResult();
             await release.Task;
         });
-        await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Task.WaitAsync(TestLimits.Hang);
         Task<ProjectSession?> backgroundOpen = TestShell.Project.EnsureSessionAsync(backgroundFile);
         Task<ProjectSession?> foregroundOpen = TestShell.Project.EnsureSessionAsync(foregroundFile);
         release.TrySetResult();
-        await holding.WaitAsync(TimeSpan.FromSeconds(10));
-        ProjectSession? background = await backgroundOpen.WaitAsync(TimeSpan.FromSeconds(20));
-        ProjectSession? shown = await foregroundOpen.WaitAsync(TimeSpan.FromSeconds(20));
+        await holding.WaitAsync(TestLimits.Hang);
+        ProjectSession? background = await backgroundOpen.WaitAsync(TestLimits.Hang);
+        ProjectSession? shown = await foregroundOpen.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
@@ -1278,7 +1278,7 @@ public class VersionControlSaveTests
                 await transition.DisposeAsync();
             }
 
-            bool closed = await queuedClose.WaitAsync(TimeSpan.FromSeconds(5));
+            bool closed = await queuedClose.WaitAsync(TestLimits.Hang);
             var packageHandler = new PackageOperationHandler(
                 TestShell.MainViewModel._beutlClients,
                 TestShell.Editor,
@@ -1566,7 +1566,7 @@ public class VersionControlSaveTests
                 await releasePrompt.Task;
                 return new GitIdentity("Beutl Test", "beutl@example.invalid");
             });
-        await promptEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await promptEntered.Task.WaitAsync(TestLimits.Hang);
         project.Variables.Value["identity-race"] = "edited-during-prompt";
         releasePrompt.SetResult();
         Assert.That(await initialization, Is.True);

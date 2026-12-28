@@ -14,7 +14,7 @@ public class VulkanSwapchainRendererQueueTests
     private static readonly RenderParams s_params =
         new(16, 9, Stretch.Uniform, UIToneMappingOperator.None, 0f, IsSourceLinear: true);
 
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     // A view that takes a size calls Resize and then asks for a frame. When the presentation thread finds both waiting,
     // the frame has to be drawn at the new size, or it shows stretched until the idle redraw.

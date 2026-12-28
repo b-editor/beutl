@@ -158,7 +158,7 @@ public class HdrBitmapViewFirstFrameTests
         {
             object renderer = typeof(HdrBitmapView).GetField("_renderer", Flags)!.GetValue(this)!;
             FieldInfo lastParams = renderer.GetType().GetField("_lastRenderParams", Flags)!;
-            SpinWait.SpinUntil(() => lastParams.GetValue(renderer) != null, TimeSpan.FromSeconds(10));
+            SpinWait.SpinUntil(() => lastParams.GetValue(renderer) != null, TestLimits.Hang);
             return ((RenderParams?)lastParams.GetValue(renderer))?.SourceWidth;
         }
     }

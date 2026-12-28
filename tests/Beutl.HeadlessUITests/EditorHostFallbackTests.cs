@@ -732,7 +732,7 @@ public class EditorHostFallbackTests
             Assert.That(Ring(projectFile).IsVisible, Is.False);
             double originalRowHeight = Row(list, projectFile).Bounds.Height;
             Click(projectFile);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
 
             var ring = Ring(projectFile);
@@ -936,7 +936,7 @@ public class EditorHostFallbackTests
 
             list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
 
-            Assert.That(await started.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(file));
+            Assert.That(await started.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(file));
             await WaitForOpeningToEndAsync(view);
         }
         finally
@@ -951,9 +951,7 @@ public class EditorHostFallbackTests
 
     private static async Task WaitForOpeningToEndAsync(EditorHostFallback view)
     {
-        var timeout = Stopwatch.StartNew();
-        while (view.OpeningFile != null && timeout.Elapsed < TimeSpan.FromSeconds(5))
-            await Task.Delay(10);
+        await TestLimits.UntilAsync(() => view.OpeningFile == null);
         Assert.That(view.OpeningFile, Is.Null, "The row must stop showing progress when opening ends.");
     }
 

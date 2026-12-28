@@ -78,12 +78,12 @@ public class BrowserAdBlockFilterStoreTests
             int changes = 0;
             // The cold load publishes the cache once; a stale one is published again by its refresh.
             store.Changed += () => { if (Interlocked.Increment(ref changes) == 2) refreshed.TrySetResult(); };
-            BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
+            BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TestLimits.Hang);
             Assert.That(cached.ToWebKitJson(), Is.EqualTo(
                 BrowserAdBlockRules.Parse("[Adblock Plus 2.0]\n||original-ad.test^").ToWebKitJson()));
             if (stale)
             {
-                await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await refreshed.Task.WaitAsync(TestLimits.Hang);
                 Assert.That(store.Current, Is.Not.SameAs(cached));
                 Assert.That(store.UpdatedAt, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromMinutes(1)));
                 Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(store.Current));
@@ -123,8 +123,8 @@ public class BrowserAdBlockFilterStoreTests
             var store = new BrowserAdBlockFilterStore(path, client, (_, _) => parsed.Task, clock);
             load = store.GetAsync([OriginalUrl]);
             parsed.SetResult(BrowserAdBlockRules.Parse(text));
-            await load.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.That(await firstRead.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.False);
+            await load.WaitAsync(TestLimits.Hang);
+            Assert.That(await firstRead.Task.WaitAsync(TestLimits.Hang), Is.False);
             Assert.That(handler.Requests, Is.Empty);
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
@@ -157,19 +157,19 @@ public class BrowserAdBlockFilterStoreTests
                 if (change == 2) second.TrySetResult();
                 if (change == 3) third.TrySetResult();
             };
-            BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
+            BrowserAdBlockRules cached = await store.GetAsync([OriginalUrl]).WaitAsync(TestLimits.Hang);
             Assert.That(handler.Requests, Is.Empty);
             // The same store lives on: once the cache ages past the interval, the next load serves it
             // at once and refreshes, instead of joining the old completed generation forever.
             time.Advance(TimeSpan.FromHours(2));
             Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(cached));
-            await second.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await second.Task.WaitAsync(TestLimits.Hang);
             BrowserAdBlockRules refreshed = store.Current!;
             Assert.That(refreshed, Is.Not.SameAs(cached));
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl }));
             time.Advance(BrowserAdBlockFilterStore.AutoUpdateInterval);
             Assert.That(await store.GetAsync([OriginalUrl]), Is.SameAs(refreshed));
-            await third.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await third.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl, OriginalUrl }));
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
@@ -192,8 +192,8 @@ public class BrowserAdBlockFilterStoreTests
             var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             int changes = 0;
             store.Changed += () => { if (Interlocked.Increment(ref changes) == 2) refreshed.TrySetResult(); };
-            await store.GetAsync([OriginalUrl]).WaitAsync(TimeSpan.FromSeconds(10));
-            await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await store.GetAsync([OriginalUrl]).WaitAsync(TestLimits.Hang);
+            await refreshed.Task.WaitAsync(TestLimits.Hang);
             Assert.That(handler.Requests, Is.EqualTo(new[] { OriginalUrl }));
             Assert.That(store.UpdatedAt, Is.EqualTo(time.GetUtcNow()));
         }

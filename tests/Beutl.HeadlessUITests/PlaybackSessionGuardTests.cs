@@ -85,14 +85,14 @@ public class PlaybackSessionGuardTests
         Task<bool> updateTask = Task.Run(() => guard.TryApply(first, () =>
         {
             updateEntered.Set();
-            if (!releaseUpdate.Wait(TimeSpan.FromSeconds(5)))
+            if (!releaseUpdate.Wait(TestLimits.Hang))
             {
                 throw new TimeoutException("The guarded update was not released within the test timeout.");
             }
 
             state = 1;
         }));
-        Assert.That(updateEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(updateEntered.Wait(TestLimits.Hang), Is.True);
 
         Task<int> claimTask = Task.Run(() =>
         {
@@ -102,7 +102,7 @@ public class PlaybackSessionGuardTests
 
         try
         {
-            Assert.That(claimStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(claimStarted.Wait(TestLimits.Hang), Is.True);
             await Task.Delay(20);
             Assert.That(claimTask.IsCompleted, Is.False,
                 "a new session cannot initialize while the old session is applying a final update");

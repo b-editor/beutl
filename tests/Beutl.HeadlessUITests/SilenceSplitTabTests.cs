@@ -94,7 +94,7 @@ public class SilenceSplitTabTests
         {
             openedOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!openedOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -102,7 +102,7 @@ public class SilenceSplitTabTests
         Task analysis = model.AnalyzeAsync();
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(openedOnUi, Is.False);
             if (nested) referenced.Children.Clear(); else scene.Children.Remove(element);
             release.Set();
@@ -177,7 +177,7 @@ public class SilenceSplitTabTests
         {
             if (!applyingContext.Value) return null;
             started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -186,7 +186,7 @@ public class SilenceSplitTabTests
         applyingContext.Value = false;
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             if (edit) audio.Start.Value = MediaTime.FromSeconds(1);
             release.Set();
             await applying;
@@ -252,7 +252,7 @@ public class SilenceSplitTabTests
             if (step != StorageWriteStep.Replace || !path.EndsWith(".belm", StringComparison.Ordinal)
                 || Interlocked.Increment(ref writes) != 2) return;
             started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
             if (action == "fail") throw new IOException("Injected progress save failure");
         });
         using var status = model.Status.Subscribe(_ => Assert.That(Dispatcher.UIThread.CheckAccess(), Is.True));
@@ -267,7 +267,7 @@ public class SilenceSplitTabTests
                         [new UpdatePropertyValueOperation<string>(earlier, nameof(Scene.Name), "Earlier", "") { SequenceNumber = 1 }]);
                 Assert.That(earlierFailed, Is.True);
             }
-            Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
+            Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TestLimits.Hang);
             Assert.That(first, Is.SameAs(started.Task), $"{model.Status.Value}; writes: {writes}");
             await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value && bar.Value is > 0 and < 100);
             HeadlessTestHelpers.Render();
@@ -288,7 +288,7 @@ public class SilenceSplitTabTests
             if (action is "retarget" or "close")
             {
                 if (action == "retarget") tab.Show(audio); else tab.Dispose();
-                await applying.WaitAsync(TimeSpan.FromSeconds(10));
+                await applying.WaitAsync(TestLimits.Hang);
             }
             release.Set();
             await applying;
@@ -349,7 +349,7 @@ public class SilenceSplitTabTests
         {
             openedOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!openedOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -360,7 +360,7 @@ public class SilenceSplitTabTests
         {
             applying = new SilenceSplitService(editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders).ApplyAsync(scene, audio,
                 [new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1))], SilenceSplitMode.RippleDelete, true, cancellation.Token);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(openedOnUi, Is.False, "source metadata and fragment preparation belong to the worker");
             Assert.That(applying.IsCompleted, Is.False);
             Assert.That(scene.Children, Has.Count.EqualTo(2));

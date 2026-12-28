@@ -27,7 +27,7 @@ public class DiscoverPageLoadMoreTests
         await RunWithShowMoreTileAsync(async (view, viewModel, handler) =>
         {
             ClickShowMore(view);
-            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 2 && !viewModel.IsBusy.Value, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 2 && !viewModel.IsBusy.Value, TestLimits.Hang);
 
             Assert.That(
                 handler.FeaturedRequests.Last().Query,
@@ -47,7 +47,7 @@ public class DiscoverPageLoadMoreTests
         {
             handler.FailNextFeaturedRequest = true;
             ClickShowMore(view);
-            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 2 && !viewModel.IsBusy.Value, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 2 && !viewModel.IsBusy.Value, TestLimits.Hang);
 
             Assert.That(
                 viewModel.Items.OfType<LoadMoreItem>().Count(),
@@ -56,7 +56,7 @@ public class DiscoverPageLoadMoreTests
 
             HeadlessTestHelpers.Render();
             ClickShowMore(view);
-            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 3 && !viewModel.IsBusy.Value, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 3 && !viewModel.IsBusy.Value, TestLimits.Hang);
 
             Assert.That(
                 handler.FeaturedRequests.Last().Query,
@@ -86,7 +86,7 @@ public class DiscoverPageLoadMoreTests
         try
         {
             window.Show();
-            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 1 && !viewModel.IsBusy.Value, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => handler.FeaturedRequests.Count == 1 && !viewModel.IsBusy.Value, TestLimits.Hang);
 
             viewModel.Items.Add(new DummyItem());
             viewModel.Items.Add(new DummyItem());

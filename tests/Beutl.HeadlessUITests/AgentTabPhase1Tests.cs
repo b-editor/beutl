@@ -25,7 +25,7 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class AgentTabPhase1Tests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     public async Task TwoScenesShareOneLiveThreadAndDrainWithTheSubmittingEditor()

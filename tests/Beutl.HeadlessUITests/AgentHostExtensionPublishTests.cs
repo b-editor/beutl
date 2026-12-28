@@ -27,7 +27,7 @@ public sealed class AgentHostExtensionPublishTests
 {
     private const string PackageId = "Agent.Publish.Probe";
     private const string Upload = "PUT /api/v3/packages";
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private string _directory = null!;
 
     [SetUp]

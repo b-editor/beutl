@@ -134,7 +134,7 @@ public sealed class ExtensionProviderTests
                 return;
 
             observerStarted.Set();
-            if (!releaseObserver.Wait(TimeSpan.FromSeconds(5)))
+            if (!releaseObserver.Wait(TestLimits.Hang))
                 throw new TimeoutException("The composition observer was not released.");
             throw new InvalidOperationException("internal composition failure");
         };
@@ -142,7 +142,7 @@ public sealed class ExtensionProviderTests
         Task<ExtensionRegistrationNotificationException?> registration = Task.Run(() =>
             Assert.Throws<ExtensionRegistrationNotificationException>(() =>
                 provider.AddExtensions(1, [new StubExtension()])));
-        Assert.That(observerStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(observerStarted.Wait(TestLimits.Hang), Is.True);
         try
         {
             using (Assert.EnterMultipleScope())
@@ -157,7 +157,7 @@ public sealed class ExtensionProviderTests
             releaseObserver.Set();
         }
 
-        Assert.That(await registration.WaitAsync(TimeSpan.FromSeconds(5)), Is.Not.Null);
+        Assert.That(await registration.WaitAsync(TestLimits.Hang), Is.Not.Null);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(abstraction.Extensions, Is.Empty);
@@ -220,7 +220,7 @@ public sealed class ExtensionProviderTests
             Assert.That(drain.IsCompleted, Is.False);
         }
         releaseLease.SetResult();
-        await drain.WaitAsync(TimeSpan.FromSeconds(5));
+        await drain.WaitAsync(TestLimits.Hang);
     }
 
     [Test]

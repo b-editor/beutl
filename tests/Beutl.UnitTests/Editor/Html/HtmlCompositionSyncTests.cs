@@ -2200,7 +2200,7 @@ public sealed class HtmlCompositionSyncTests
 
         _host.Run(() => At("intro").Start.Value = MediaTime.FromSeconds(2));
 
-        Assert.That(SpinWait.SpinUntil(() => File.ReadAllText(_file).Contains("data-start=\"2\""), TimeSpan.FromSeconds(20)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => File.ReadAllText(_file).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
     }
 
     [Test]
@@ -3011,7 +3011,7 @@ public sealed class HtmlCompositionSyncTests
             Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"), "nobody waits for the browser to see the new file");
         });
 
-        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TestLimits.Hang);
         Assert.That(_host.Run(() => (Photo, At("photo").ZIndex.Value)), Is.EqualTo((LargePhoto, layer)));
     }
 
@@ -3119,7 +3119,7 @@ public sealed class HtmlCompositionSyncTests
 
         _host.Run(() => _sync!.Reconcile(_file));
 
-        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TestLimits.Hang);
         Assert.That(_host.Run(() => Photo), Is.EqualTo(LargePhoto));
         Assert.That(pages.Opening, Is.Null, "the edit came while the page was asked");
     }
@@ -3147,7 +3147,7 @@ public sealed class HtmlCompositionSyncTests
             _sync.ReadAgainFromScene();
         });
 
-        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TestLimits.Hang);
         Assert.That(_host.Run(() => Photo), Is.EqualTo(LargePhoto));
     }
 
@@ -5687,7 +5687,7 @@ public sealed class HtmlCompositionSyncTests
             _sync!.Flush();
         });
 
-        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => TitleOf(At("intro")).Value.Value) == "Hi", TimeSpan.FromSeconds(20)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => TitleOf(At("intro")).Value.Value) == "Hi", TestLimits.Hang), Is.True);
     }
 
     [Test]
@@ -5889,7 +5889,7 @@ public sealed class HtmlCompositionSyncTests
 
         _host.Run(() => history.History.Redo());
 
-        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text) == Composition, TimeSpan.FromSeconds(20)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text) == Composition, TestLimits.Hang), Is.True);
     }
 
     [Test]

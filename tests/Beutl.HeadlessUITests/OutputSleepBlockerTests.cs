@@ -11,7 +11,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class OutputSleepBlockerTests : IDisposable
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private static readonly TimeSpan s_releaseDelay = TimeSpan.FromSeconds(10);
     private static readonly ImmutableArray<IRunningOutput> s_none = [];
     // The blocker only looks at whether there are any.

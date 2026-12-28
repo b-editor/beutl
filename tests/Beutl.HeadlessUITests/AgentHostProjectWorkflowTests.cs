@@ -323,7 +323,7 @@ public sealed class AgentHostProjectWorkflowTests
             Project background = TestShell.Project.Sessions.Find(file)!.Project;
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => TestShell.Editor.WorkspaceFor(background).VersionControl is VersionControlCoordinator { IsTracked.Value: true },
-                TimeSpan.FromSeconds(10),
+                TestLimits.Hang,
                 "The project loaded in the background was never tracked.");
             Scene scene = background.Items.OfType<Scene>().Single();
             Assert.That(TestShell.Editor.TryGetInactiveTabs(background, out EditorService.InactiveTabSet? aside), Is.True);

@@ -205,6 +205,6 @@ public sealed class CheckForPackageUpdatesTaskTests
                 checkUpdate,
                 () => shuttingDown,
                 _notifications, mismatchDeadline ?? TimeSpan.FromMinutes(1))
-            .Task.WaitAsync(TimeSpan.FromSeconds(10));
+            .Task.WaitAsync(TestLimits.Hang);
     }
 }

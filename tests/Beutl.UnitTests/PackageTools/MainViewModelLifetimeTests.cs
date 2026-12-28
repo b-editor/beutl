@@ -39,11 +39,11 @@ public sealed class MainViewModelLifetimeTests
 
         try
         {
-            await initializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await initializationStarted.Task.WaitAsync(TestLimits.Hang);
 
             Task firstDispose = viewModel.DisposeAsync().AsTask();
             Task secondDispose = viewModel.DisposeAsync().AsTask();
-            await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await cancellationObserved.Task.WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -54,7 +54,7 @@ public sealed class MainViewModelLifetimeTests
             }
 
             releaseInitialization.TrySetResult();
-            await Task.WhenAll(firstDispose, secondDispose).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstDispose, secondDispose).WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -65,7 +65,7 @@ public sealed class MainViewModelLifetimeTests
         finally
         {
             releaseInitialization.TrySetResult();
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class MainViewModelLifetimeTests
 
         try
         {
-            await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.InitializationTask.WaitAsync(TestLimits.Hang);
             Task firstOperation = viewModel.RunOperationAsync(
                 cancellationToken => BlockUntilCanceledThenReleased(
                     cancellationToken,
@@ -113,15 +113,15 @@ public sealed class MainViewModelLifetimeTests
                     releaseSecond),
                 () => Interlocked.Increment(ref navigationCount),
                 CancellationToken.None);
-            await Task.WhenAll(firstStarted.Task, secondStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(firstStarted.Task, secondStarted.Task).WaitAsync(TestLimits.Hang);
 
             Task firstDispose = viewModel.DisposeAsync().AsTask();
             Task secondDispose = viewModel.DisposeAsync().AsTask();
             await Task.WhenAll(firstCancellation.Task, secondCancellation.Task)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             releaseFirst.TrySetResult();
-            await firstOperation.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstOperation.WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -134,7 +134,7 @@ public sealed class MainViewModelLifetimeTests
 
             releaseSecond.TrySetResult();
             await Task.WhenAll(secondOperation, firstDispose, secondDispose)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -152,7 +152,7 @@ public sealed class MainViewModelLifetimeTests
         {
             releaseFirst.TrySetResult();
             releaseSecond.TrySetResult();
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -182,14 +182,14 @@ public sealed class MainViewModelLifetimeTests
                 lock (events) events.Add("start");
             });
 
-        await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.InitializationTask.WaitAsync(TestLimits.Hang);
         if (asked)
         {
             viewModel.StartBeutlWhenClosed();
         }
 
         await Task.WhenAll(viewModel.DisposeAsync().AsTask(), viewModel.DisposeAsync().AsTask())
-            .WaitAsync(TimeSpan.FromSeconds(5));
+            .WaitAsync(TestLimits.Hang);
 
         Assert.That(events, Is.EqualTo(asked ? new[] { "dispose", "start" } : new[] { "dispose" }));
     }
@@ -217,12 +217,12 @@ public sealed class MainViewModelLifetimeTests
             Assert.That(decision.IsCompleted, Is.False, "The changes are not known before initialization finishes.");
 
             releaseInitialization.TrySetResult();
-            Assert.That(await decision.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await decision.WaitAsync(TestLimits.Hang), Is.True);
         }
         finally
         {
             releaseInitialization.TrySetResult();
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -240,11 +240,11 @@ public sealed class MainViewModelLifetimeTests
 
         try
         {
-            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
+            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TestLimits.Hang), Is.False);
         }
         finally
         {
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -267,11 +267,11 @@ public sealed class MainViewModelLifetimeTests
 
         try
         {
-            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TimeSpan.FromSeconds(10)), Is.False);
+            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TestLimits.Hang), Is.False);
         }
         finally
         {
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -296,8 +296,8 @@ public sealed class MainViewModelLifetimeTests
         Task dispose = viewModel.DisposeAsync().AsTask();
         releaseInitialization.TrySetResult();
 
-        Assert.That(await decision.WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
-        await dispose.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(await decision.WaitAsync(TestLimits.Hang), Is.False);
+        await dispose.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -319,13 +319,13 @@ public sealed class MainViewModelLifetimeTests
 
         try
         {
-            await viewModel.InitializationTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.InitializationTask.WaitAsync(TestLimits.Hang);
             Assert.That(viewModel.AreOthersRunning.Value, Is.True);
-            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TimeSpan.FromSeconds(5)), Is.False);
+            Assert.That(await viewModel.ShouldStartAutomaticallyAsync().WaitAsync(TestLimits.Hang), Is.False);
         }
         finally
         {
-            await viewModel.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
     }
 

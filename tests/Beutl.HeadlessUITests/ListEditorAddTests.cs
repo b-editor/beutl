@@ -124,12 +124,12 @@ public sealed class ListEditorAddTests
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             LibraryItemPickerFlyoutPresenter? picker = null;
-            for (int i = 0; i < 200 && picker is null; i++)
+            await TestLimits.UntilAsync(() =>
             {
-                await Task.Delay(25);
                 HeadlessTestHelpers.Render();
                 picker = window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().SingleOrDefault();
-            }
+                return picker is not null;
+            }, 25);
             Assert.That(picker, Is.Not.Null, "A list of an abstract type asks for the type to add.");
 
             picker!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });

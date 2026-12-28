@@ -126,7 +126,8 @@ public sealed class AgentOptionCompareCardTests
 
             // Navigate options open their link; an option without an action sends the selection back as a prompt.
             ApplyButton(card, "Cool").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => TileStates(card)[1] == "chosen");
+            // As above: a click while the choice of another option is still being applied does nothing.
+            await HeadlessTestHelpers.WaitUntilAsync(() => TileStates(card)[1] == "chosen" && ApplyButton(card, "Mono").IsEnabled);
             Assert.That(openedLinks.Select(link => link.Kind), Is.EqualTo(new[] { AgentMarkdownLinkKind.Time }));
 
             ApplyButton(card, "Mono").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

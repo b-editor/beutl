@@ -52,7 +52,7 @@ public sealed class ShaderGraphExportTests
         using var provider = new FrameProviderImpl(restored, new Rational(4), export, progress);
         for (int index = 0; index < 4; index++)
         {
-            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+            using Bitmap? bitmap = await provider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang);
             Assert.That(bitmap, Is.Not.Null);
             ushort[] actualPixels = bitmap!.GetPixelSpan<ushort>().ToArray();
             if (scale == 1f)
@@ -121,7 +121,7 @@ public sealed class ShaderGraphExportTests
         using (var progress = new Subject<MediaTime>())
         {
             var provider = new FrameProviderImpl(scene, new Rational(30), renderer, progress);
-            using (Bitmap? first = await provider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15)))
+            using (Bitmap? first = await provider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang))
                 Assert.That(first, Is.Not.Null);
             provider.Dispose();
             provider.Dispose();
@@ -132,7 +132,7 @@ public sealed class ShaderGraphExportTests
         using SceneRenderer next = ExportRendererFactory.Create(scene, TestFonts.Manager, new DecoderRegistry(new()));
         using var nextProgress = new Subject<MediaTime>();
         using var nextProvider = new FrameProviderImpl(scene, new Rational(30), next, nextProgress);
-        using Bitmap? frame = await nextProvider.ReadNextFrame().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+        using Bitmap? frame = await nextProvider.ReadNextFrame().AsTask().WaitAsync(TestLimits.Hang);
         Assert.That(frame!.GetPixelSpan<ushort>().ToArray(), Has.Some.Not.EqualTo((ushort)0));
         Assert.That(await nextProvider.ReadNextFrame(), Is.Null);
     }

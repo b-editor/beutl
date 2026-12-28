@@ -221,7 +221,7 @@ public class PlaybackEditTests
         finally
         {
             stop.Cancel();
-            await consumer.WaitAsync(TimeSpan.FromSeconds(10));
+            await consumer.WaitAsync(TestLimits.Hang);
         }
 
         int[] taken = [.. frames];

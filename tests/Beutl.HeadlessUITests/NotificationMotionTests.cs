@@ -95,7 +95,7 @@ public sealed class NotificationMotionTests
         {
             cancellation.Cancel();
             window.Close();
-            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
         }
 
         async Task<FAInfoBar> Bar(Notification notification)

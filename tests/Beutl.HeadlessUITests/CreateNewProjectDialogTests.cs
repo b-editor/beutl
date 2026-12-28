@@ -333,7 +333,7 @@ public class CreateNewProjectDialogTests
 
             availabilitySource.SetResult(s_installedGit);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
 
             Assert.That(viewModel.TrackHistory.Value, Is.True);
         }
@@ -391,10 +391,10 @@ public class CreateNewProjectDialogTests
 
             createTask = viewModel.Create.ExecuteAsync();
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentProject.Value is not null, TimeSpan.FromSeconds(10));
+                () => TestShell.Project.CurrentProject.Value is not null, TestLimits.Hang);
             availabilitySource.SetResult(s_installedGit);
-            await createTask.WaitAsync(TimeSpan.FromSeconds(10));
-            await availabilityPublished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await createTask.WaitAsync(TestLimits.Hang);
+            await availabilityPublished.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -412,7 +412,7 @@ public class CreateNewProjectDialogTests
             {
                 if (createTask is not null)
                 {
-                    await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+                    await createTask.WaitAsync(TestLimits.Hang);
                 }
             }
             finally
@@ -495,7 +495,7 @@ public class CreateNewProjectDialogTests
                 TestShell.Project,
                 initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
                 "create-explicit-version-control-target");
@@ -507,7 +507,7 @@ public class CreateNewProjectDialogTests
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             createTask = viewModel.Create.ExecuteAsync();
-            await initializationEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await initializationEntered.Task.WaitAsync(TestLimits.Hang);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -520,7 +520,7 @@ public class CreateNewProjectDialogTests
             });
 
             releaseInitialization.TrySetResult();
-            await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await createTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -538,7 +538,7 @@ public class CreateNewProjectDialogTests
             {
                 if (createTask is not null)
                 {
-                    await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+                    await createTask.WaitAsync(TestLimits.Hang);
                 }
             }
             finally
@@ -568,7 +568,7 @@ public class CreateNewProjectDialogTests
                 TestShell.Project,
                 initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
                 "create-initialization-failure");
@@ -921,7 +921,7 @@ public class CreateNewProjectDialogTests
         }
     }
 
-    private static readonly TimeSpan s_answerTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_answerTimeout = TestLimits.Hang;
 
     private static readonly GitAvailability s_installedGit =
         new(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false);

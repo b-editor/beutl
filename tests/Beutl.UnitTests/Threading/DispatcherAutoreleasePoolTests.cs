@@ -27,7 +27,7 @@ public sealed class DispatcherAutoreleasePoolTests
     public void TearDown()
     {
         _dispatcher.Shutdown();
-        bool ended = _dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+        bool ended = _dispatcher.Thread.Join(TestLimits.Hang);
         objc_destroyWeak(_weakReference);
         Marshal.FreeHGlobal(_weakReference);
         Assert.That(ended, Is.True);

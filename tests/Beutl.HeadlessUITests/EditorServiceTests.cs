@@ -194,13 +194,13 @@ public sealed class EditorServiceTests
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
         Task<ElementPasteOutcome> paste = clipboard.PasteAsync(scene, MediaTime.Zero, 0);
-        await pasteStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await pasteStarted.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
 
         releasePaste.TrySetResult();
         Assert.That(
-            (await paste.WaitAsync(TimeSpan.FromSeconds(5))).Pasted,
+            (await paste.WaitAsync(TestLimits.Hang)).Pasted,
             Is.True);
         using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
@@ -231,11 +231,11 @@ public sealed class EditorServiceTests
             if (close && !releaseBeforeClose)
             {
                 lifetime.Cancel();
-                await edit.WaitAsync(TimeSpan.FromSeconds(5));
+                await edit.WaitAsync(TestLimits.Hang);
             }
         }
         if (close && releaseBeforeClose) lifetime.Cancel();
-        await edit.WaitAsync(TimeSpan.FromSeconds(5));
+        await edit.WaitAsync(TestLimits.Hang);
         Assert.That(inner.CutCalls + inner.PasteCalls, Is.EqualTo(close ? 0 : 1));
         if (!cut && !close) Assert.That(inner.PastedAt, Is.EqualTo((MediaTime.FromSeconds(3), 2)));
         Assert.That(notifications.All, Is.Empty);
@@ -268,7 +268,7 @@ public sealed class EditorServiceTests
                 HeadlessTestHelpers.Render();
                 HeadlessCapture.SaveIfRequested(bar, nameof(EditorServiceTests), $"clipboard-wait-{cut}");
                 HeadlessTestHelpers.Click(((Panel)bar.ActionButton!).Children.OfType<Button>().Single());
-                await edit.WaitAsync(TimeSpan.FromSeconds(5));
+                await edit.WaitAsync(TestLimits.Hang);
                 Assert.That(notice.CancellationToken.IsCancellationRequested, Is.True);
                 Assert.That(inner.CutCalls + inner.PasteCalls, Is.Zero);
             }
@@ -313,12 +313,12 @@ public sealed class EditorServiceTests
         var scene = new Scene { Uri = new Uri("file:///project/main.scene") };
 
         Task<bool> cut = clipboard.CutAsync(scene, []);
-        await cutStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cutStarted.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(), Is.Null);
 
         releaseCut.TrySetResult();
-        Assert.That(await cut.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(await cut.WaitAsync(TestLimits.Hang), Is.True);
         using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
         Assert.That(mutation, Is.Not.Null);
     }
@@ -558,16 +558,16 @@ public sealed class EditorServiceTests
         var outputContext = new StubOutputContext(context.Object);
         using var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
         Assert.That(output.TryStart(out Task? execution), Is.True);
-        await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await outputContext.Started.Task.WaitAsync(TestLimits.Hang);
         Task<bool> save = editorService.SaveProjectFilesAsync(project, CancellationToken.None);
 
         try
         {
-            await serializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await serializationStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(context.IsEnabled.Value, Is.False);
 
             outputContext.Finish();
-            await execution!.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution!.WaitAsync(TestLimits.Hang);
 
             Assert.That(
                 context.IsEnabled.Value,
@@ -575,15 +575,15 @@ public sealed class EditorServiceTests
                 "The save still owns the shared editor suspension.");
 
             allowSerialization.Set();
-            Assert.That(await save.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(await save.WaitAsync(TestLimits.Hang), Is.True);
             Assert.That(context.IsEnabled.Value, Is.True);
         }
         finally
         {
             outputContext.Finish();
             allowSerialization.Set();
-            await execution!.WaitAsync(TimeSpan.FromSeconds(5));
-            await save.WaitAsync(TimeSpan.FromSeconds(5));
+            await execution!.WaitAsync(TestLimits.Hang);
+            await save.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -596,7 +596,7 @@ public sealed class EditorServiceTests
         var outputContext = new StubOutputContext(context.Object);
         var output = new OutputProfileItem(outputContext, context, editorService.ActiveWorkspace.Value);
         Assert.That(output.TryStart(out Task? execution), Is.True);
-        await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await outputContext.Started.Task.WaitAsync(TestLimits.Hang);
 
         output.Dispose();
 
@@ -609,12 +609,15 @@ public sealed class EditorServiceTests
         });
 
         outputContext.Finish();
-        await execution!.WaitAsync(TimeSpan.FromSeconds(5));
+        await execution!.WaitAsync(TestLimits.Hang);
 
-        using IDisposable? mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation();
+        // The lease goes right after the task has ended, so that no mutation overlaps an export that still seems to run.
+        IDisposable? mutation = null;
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => (mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()) is not null, pump: false);
+        using IDisposable? lease = mutation;
         Assert.Multiple(() =>
         {
-            Assert.That(mutation, Is.Not.Null);
             Assert.That(context.IsEnabled.Value, Is.True);
             Assert.That(outputContext.DisposeCalls, Is.EqualTo(1));
         });
@@ -631,11 +634,11 @@ public sealed class EditorServiceTests
         Assert.That(editorService.RunningOutputs.Value, Is.Empty);
 
         Assert.That(output.TryStart(out Task? execution), Is.True);
-        await outputContext.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await outputContext.Started.Task.WaitAsync(TestLimits.Hang);
         Assert.That(editorService.RunningOutputs.Value, Is.EqualTo(new[] { output }));
 
         outputContext.Finish();
-        await execution!.WaitAsync(TimeSpan.FromSeconds(5));
+        await execution!.WaitAsync(TestLimits.Hang);
         Assert.That(editorService.RunningOutputs.Value, Is.Empty);
     }
 

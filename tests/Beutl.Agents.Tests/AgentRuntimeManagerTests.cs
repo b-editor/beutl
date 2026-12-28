@@ -554,9 +554,9 @@ public sealed class AgentRuntimeManagerTests
                 return late.Task;
             };
             regenerating = runtime.RegenerateTitleAsync(project, thread.Id, provider);
-            await asking.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await asking.Task.WaitAsync(TestLimits.Hang);
             bridge.Emit(new AgentSessionTitleChanged(thread.Id, null, DateTimeOffset.UtcNow, "The agent's name"));
-            await named.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await named.Task.WaitAsync(TestLimits.Hang);
             late.SetResult("Kissa Mori end titles");
             renamed = await regenerating;
             Assert.That((renamed.Title, renamed.HasAutomaticTitle), Is.EqualTo(("Kissa Mori end titles", false)));
@@ -718,7 +718,7 @@ public sealed class AgentRuntimeManagerTests
                 return null;
             };
             var turn = RunTurnAsync(runtime, project, running.Id, provider, "Cut it", []);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
 
             await runtime.CloseSessionsAsync(project);
             // The bridge said nothing about the command, as after its worker crashed.
@@ -729,7 +729,7 @@ public sealed class AgentRuntimeManagerTests
             Assert.That(closing.IsCompleted, Is.False, "It waits for the turn to end.");
             release.TrySetResult();
             await turn;
-            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { working.Id, running.Id }));
         }
         finally
@@ -768,7 +768,7 @@ public sealed class AgentRuntimeManagerTests
             Assert.That((changing.IsCompleted, closing.IsCompleted), Is.EqualTo((false, false)));
             telling.SetResult();
             await changing;
-            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(told, Is.EqualTo(new[] { ("opus", "high") }));
             Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { thread.Id }));
         }
@@ -783,7 +783,7 @@ public sealed class AgentRuntimeManagerTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         while (!condition())
             await Task.Delay(10, timeout.Token);
     }
@@ -820,7 +820,7 @@ public sealed class AgentRuntimeManagerTests
                 return null;
             };
             Task<AgentTurnSummary> fourth = RunTurnAsync(runtime, project, threads[3].Id, provider, "Fourth", []);
-            await fourthStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await fourthStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[0].Id }));
@@ -828,7 +828,7 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseFourth.TrySetResult();
-            Assert.That((await fourth.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await fourth.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[0].Id }));
@@ -869,10 +869,10 @@ public sealed class AgentRuntimeManagerTests
             Task<AgentTurnSummary>[] turns = threads
                 .Select(thread => RunTurnAsync(runtime, project, thread.Id, provider, "Concurrent", []))
                 .ToArray();
-            await allStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await allStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(bridge.OpenCount, Is.EqualTo(threads.Count));
             release.TrySetResult();
-            AgentTurnSummary[] summaries = await Task.WhenAll(turns).WaitAsync(TimeSpan.FromSeconds(10));
+            AgentTurnSummary[] summaries = await Task.WhenAll(turns).WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(summaries.Select(summary => summary.Status), Is.All.EqualTo(AgentTurnStatus.Completed));
@@ -923,13 +923,13 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> trigger = RunTurnAsync(runtime, project, threads[3].Id, provider, "Trigger", []);
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> waiting = RunTurnAsync(runtime, project, threads[0].Id, provider, "After close", []);
             Assert.That(waiting.IsCompleted, Is.False, "the turn waits for the automatic close");
             releaseClose.TrySetResult();
-            Assert.That((await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await waiting.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await trigger.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
@@ -982,7 +982,7 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> trigger = RunTurnAsync(runtime, project, threads[3].Id, provider, "Trigger", []);
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> first = RunTurnAsync(runtime, project, threads[0].Id, provider, "First", []);
             Task<AgentTurnSummary> second = RunTurnAsync(runtime, project, threads[0].Id, provider, "Second", []);
             Assert.Multiple(() =>
@@ -992,8 +992,8 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseClose.TrySetResult();
-            await winnerStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Task<AgentTurnSummary> completed = await Task.WhenAny(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+            await winnerStarted.Task.WaitAsync(TestLimits.Hang);
+            Task<AgentTurnSummary> completed = await Task.WhenAny(first, second).WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> winner = completed == first ? second : first;
             Task<AgentTurnSummary> loser = completed;
             InvalidOperationException? error = null;
@@ -1014,9 +1014,9 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseWinner.TrySetResult();
-            Assert.That((await winner.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await winner.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await trigger.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
@@ -1048,13 +1048,13 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> running = RunTurnAsync(runtime, project, thread.Id, provider, "First", []);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> rejected = RunTurnAsync(runtime, project, thread.Id, provider, "Second", []);
             var error = Assert.Throws<InvalidOperationException>(() => rejected.GetAwaiter().GetResult());
             Assert.That(error!.Message, Is.EqualTo("This agent thread is already busy."));
 
             release.TrySetResult();
-            Assert.That((await running.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await running.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
@@ -1145,7 +1145,7 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> turn = RunTurnAsync(manager, project, thread.Id, descriptor, "Edit", [], callbacks);
-            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await asked.Task.WaitAsync(TestLimits.Hang);
             var waiting = manager.GetActiveThreads().Single();
             Assert.Multiple(() =>
             {
@@ -1155,7 +1155,7 @@ public sealed class AgentRuntimeManagerTests
             });
 
             answer.SetResult(AgentPermissionDecision.AllowOnce);
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Assert.That(manager.GetActiveThreads(), Is.Empty);
             var seen = changes.ToArray();
             Assert.Multiple(() =>
@@ -1415,13 +1415,13 @@ public sealed class AgentRuntimeManagerTests
                 if (!saved.OfType<AgentCompactionCompleted>().Any())
                     return;
                 observing = manager.ObserveThreadAsync(project, thread.Id, live.Enqueue);
-                // Waits for it when nothing holds it back; held behind the save, it begins after it.
+                // short wait: it ends at once when nothing holds it back; held behind the save, it begins after it.
                 ((Task)observing).Wait(TimeSpan.FromSeconds(2));
             };
 
             await manager.CompactContextAsync(project, thread.Id, descriptor, [], s_callbacks);
             Assert.That(observing, Is.Not.Null);
-            using var observation = await observing!.WaitAsync(TimeSpan.FromSeconds(10));
+            using var observation = await observing!.WaitAsync(TestLimits.Hang);
             Assert.That(observation.Stored.Concat(live).OfType<AgentCompactionCompleted>().Count(), Is.EqualTo(1));
         }
         finally
@@ -1465,8 +1465,8 @@ public sealed class AgentRuntimeManagerTests
                 }
             };
             var running = RunTurnAsync(runtime, moved, thread.Id, provider, "Fade the title", [], waiting);
-            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
+            await asked.Task.WaitAsync(TestLimits.Hang);
+            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TestLimits.Hang),
                 Throws.InstanceOf<InvalidOperationException>());
             answer.SetResult(AgentPermissionDecision.RejectOnce);
             Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
@@ -1664,10 +1664,10 @@ public sealed class AgentRuntimeManagerTests
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
                 project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
-            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstAttemptStarted.Task.WaitAsync(TestLimits.Hang);
 
             bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
-            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1747,11 +1747,11 @@ public sealed class AgentRuntimeManagerTests
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
                 project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
-            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstAttemptStarted.Task.WaitAsync(TestLimits.Hang);
 
             bool steered = await runtime.SteerTurnAsync(
                 new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
-            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {

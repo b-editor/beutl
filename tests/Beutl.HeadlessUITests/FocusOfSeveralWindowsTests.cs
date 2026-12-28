@@ -18,7 +18,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class FocusOfSeveralWindowsTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     private TextBox _textInFirst = null!;
     private TextBox _textInSecond = null!;

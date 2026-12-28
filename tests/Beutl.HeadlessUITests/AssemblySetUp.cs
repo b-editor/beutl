@@ -22,6 +22,7 @@ public sealed class AssemblySetUp
             .Dispatch(() => { PlayerView.RenderThreadWait = TimeSpan.FromMinutes(1); }, CancellationToken.None);
         OffUiThreadWriteCheckAttribute.Start();
         BoundMainViewCheckAttribute.Start();
+        SlowThreads.StartIfRequested();
     }
 
     [OneTimeTearDown]

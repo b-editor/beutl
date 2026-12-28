@@ -14,7 +14,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class HdrBitmapViewOverlayTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     // An opaque layer would cover the UI around a frame that does not fill the view.
     [Test]

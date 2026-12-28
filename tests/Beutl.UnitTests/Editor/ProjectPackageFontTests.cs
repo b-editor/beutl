@@ -109,7 +109,10 @@ public class ProjectPackageFontTests
             fonts.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(destination, "empty", "empty.bep")) });
             Assert.That(FontRevision(fonts, family), Is.EqualTo(0x00020000));
             fonts.LoadProjectFonts(project);
-            Assert.That(fonts.ResolveSkia(new Typeface(family)), Is.SameAs(originalTypeface));
+            Assert.That(FontRevision(fonts, family), Is.EqualTo(bundledRevision));
+            // On Windows this is a copy to draw with (FreeTypeFonts), which does not keep the project's own face alive.
+            if (!OperatingSystem.IsWindows())
+                Assert.That(fonts.ResolveSkia(new Typeface(family)), Is.SameAs(originalTypeface));
 
             string secondPackage = Path.Combine(destination, "shared-again.beutlpkg");
             ExportResult result = await ProjectPackageService.Current.ExportAsync(project, fonts, new Beutl.Media.Decoding.DecoderRegistry(new()), secondPackage);

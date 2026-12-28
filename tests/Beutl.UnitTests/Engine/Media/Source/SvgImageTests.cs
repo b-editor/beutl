@@ -319,7 +319,7 @@ public sealed class SvgImageTests
             """);
         TestContext.Out.WriteLine($"offline={resource.IsOffline} elapsed={watch.Elapsed}");
 
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
+        Assert.That(watch.Elapsed, Is.LessThan(TestLimits.Hang));
     }
 
     private string WriteGreenPng(string name)

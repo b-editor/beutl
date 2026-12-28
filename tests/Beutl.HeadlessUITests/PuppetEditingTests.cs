@@ -564,7 +564,7 @@ public sealed class PuppetEditingTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
         }
 

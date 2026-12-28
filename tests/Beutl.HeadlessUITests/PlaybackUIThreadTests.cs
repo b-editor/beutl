@@ -292,17 +292,13 @@ public class PlaybackUIThreadTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => clock.CurrentTime.Value > MediaTime.Zero, TimeSpan.FromSeconds(120), pump: false);
 
-            bool ranOn = false;
-            for (int attempt = 0; attempt < 200 && !ranOn; attempt++)
+            Assert.That(await TestLimits.UntilAsync(() =>
             {
                 MediaTime playhead = clock.CurrentTime.Value;
                 MediaTime before = player.GetPlaybackTime()!.Value;
                 Thread.Sleep(1);
-                ranOn = player.GetPlaybackTime()!.Value > before && clock.CurrentTime.Value == playhead;
-                await Task.Delay(1);
-            }
-
-            Assert.That(ranOn, Is.True);
+                return player.GetPlaybackTime()!.Value > before && clock.CurrentTime.Value == playhead;
+            }, 1), Is.True);
         }
         finally
         {

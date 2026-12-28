@@ -45,7 +45,7 @@ public class HtmlPageDurationCefTests
     public async Task Zero_is_reported_without_a_timeout_and_the_next_positive_duration_restores_the_contract()
     {
         await using HtmlPage page = await Open(Seconds(2));
-        using (HtmlPageFrame frame = await page.RenderAsync(0, Seconds(0)).WaitAsync(TimeSpan.FromSeconds(10)))
+        using (HtmlPageFrame frame = await page.RenderAsync(0, Seconds(0)).WaitAsync(TestLimits.Hang))
         {
             Assert.That(frame.Warnings, Has.Some.Contain("duration"));
             Assert.That(page.HasFrameContract, Is.False);
@@ -64,7 +64,7 @@ public class HtmlPageDurationCefTests
     [Test]
     public async Task A_page_opened_with_zero_can_gain_a_frame_contract()
     {
-        await using HtmlPage page = await Open(Seconds(0)).WaitAsync(TimeSpan.FromSeconds(10));
+        await using HtmlPage page = await Open(Seconds(0)).WaitAsync(TestLimits.Hang);
         Assert.That(page.HasFrameContract, Is.False);
         using HtmlPageFrame frame = await page.RenderAsync(0, Seconds(6));
         Assert.That(page.HasFrameContract, Is.True);

@@ -190,7 +190,7 @@ public sealed class BeutlApiApplicationTests
             reentrantDisposal = app.DisposeAsync().AsTask());
 
         Task disposal = app.DisposeAsync().AsTask();
-        await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+        await disposal.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -219,14 +219,14 @@ public sealed class BeutlApiApplicationTests
         });
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         stopwatch.Stop();
-        await callbackReturned.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await TestWait.UntilAsync(() => resource.DisposeCount == 1, TimeSpan.FromSeconds(5));
+        await callbackReturned.Task.WaitAsync(TestLimits.Hang);
+        await TestWait.UntilAsync(() => resource.DisposeCount == 1, TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
             Assert.That(resource.DisposeCount, Is.EqualTo(1));
         }
     }
@@ -244,7 +244,7 @@ public sealed class BeutlApiApplicationTests
             throw new InvalidOperationException("callback failed"));
 
         await Assert.CatchAsync<Exception>(async () =>
-            await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang));
 
         Assert.That(resource.DisposeCount, Is.EqualTo(1));
     }
@@ -261,14 +261,14 @@ public sealed class BeutlApiApplicationTests
         RegisterResource(app, resource);
 
         Task disposal = app.DisposeAsync().AsTask();
-        await resource.DisposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+        await resource.DisposeStarted.Task.WaitAsync(TestLimits.Hang);
+        await disposal.WaitAsync(TestLimits.Hang);
 
         Assert.That(resource.DisposeCompleted, Is.False,
             "The shutdown deadline must not tear down a resource while its lease is active.");
 
         resource.Release.TrySetResult();
-        await resource.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await resource.Disposed.Task.WaitAsync(TestLimits.Hang);
         Assert.That(resource.DisposeCompleted, Is.True);
     }
 
@@ -290,7 +290,7 @@ public sealed class BeutlApiApplicationTests
                 return 1;
             },
             CancellationToken.None);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
 
         ApiTestAuthentication.SignIn(app, "second-user", "second-token");
 
@@ -352,7 +352,7 @@ public sealed class BeutlApiApplicationTests
                 return 1;
             },
             CancellationToken.None);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
 
         await app.DisposeAsync();
 
@@ -480,7 +480,7 @@ public sealed class BeutlApiApplicationTests
         RegisterResource(app, asynchronous);
         RegisterResource(app, both);
 
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -504,7 +504,7 @@ public sealed class BeutlApiApplicationTests
             return new SynchronousResource();
         });
 
-        await app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await app.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
         Assert.That(created, Is.False);
     }

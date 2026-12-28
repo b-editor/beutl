@@ -303,7 +303,7 @@ public sealed class ProjectLifecycleOverlayTests
             window.UpdateLayout();
             HeadlessTestHelpers.Render();
             IInputElement? hit = window.InputHitTest(point);
-            if (IsWithin(hit, expected) || timeout.Elapsed > TimeSpan.FromSeconds(5))
+            if (IsWithin(hit, expected) || timeout.Elapsed > TestLimits.Hang)
             {
                 return hit;
             }

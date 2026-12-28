@@ -35,9 +35,9 @@ public sealed class SelectLibraryItemSearchTests
         Assert.That(allSearch, Is.Not.SameAs(preferredSearch));
 
         all.SetResult([CreateItem(typeof(EllipseShape), "All catalog")]);
-        await allSearch.WaitAsync(TimeSpan.FromSeconds(5));
+        await allSearch.WaitAsync(TestLimits.Hang);
         preferred.SetResult([CreateItem(typeof(RectShape), "Preferred catalog")]);
-        await preferredSearch.WaitAsync(TimeSpan.FromSeconds(5));
+        await preferredSearch.WaitAsync(TestLimits.Hang);
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(new[] { "All catalog" }));
@@ -61,10 +61,10 @@ public sealed class SelectLibraryItemSearchTests
         Assert.That(latestSearch, Is.Not.SameAs(initialSearch));
 
         preferred.SetResult([CreateItem(typeof(RectShape), "Preferred catalog")]);
-        await latestSearch.WaitAsync(TimeSpan.FromSeconds(5));
-        await initialSearch.WaitAsync(TimeSpan.FromSeconds(5));
+        await latestSearch.WaitAsync(TestLimits.Hang);
+        await initialSearch.WaitAsync(TestLimits.Hang);
         all.SetResult([CreateItem(typeof(EllipseShape), "All catalog")]);
-        await allSearch.WaitAsync(TimeSpan.FromSeconds(5));
+        await allSearch.WaitAsync(TestLimits.Hang);
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(new[] { "Preferred catalog" }));
@@ -92,7 +92,7 @@ public sealed class SelectLibraryItemSearchTests
 
         preferred.SetResult([CreateItem(typeof(RectShape), "Preferred catalog")]);
         all.SetResult([CreateItem(typeof(EllipseShape), "All catalog")]);
-        await Task.WhenAll(searches).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(searches).WaitAsync(TestLimits.Hang);
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(new[] { "All catalog" }));
@@ -321,7 +321,7 @@ public sealed class SelectLibraryItemSearchTests
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
             HeadlessTestHelpers.Render();
 
-            object? result = await picked.WaitAsync(TimeSpan.FromSeconds(5));
+            object? result = await picked.WaitAsync(TestLimits.Hang);
             Assert.That(result, Is.EqualTo(((SingleTypeLibraryItem)first.UserData).ImplementationType));
         }
         finally
@@ -361,7 +361,7 @@ public sealed class SelectLibraryItemSearchTests
             Press(window, Key.Down, PhysicalKey.ArrowDown, null);
             Press(window, Key.Enter, PhysicalKey.Enter, "\r");
 
-            object? result = await picked.WaitAsync(TimeSpan.FromSeconds(5));
+            object? result = await picked.WaitAsync(TestLimits.Hang);
             await viewModel.SearchTask;
             Assert.Multiple(() =>
             {
@@ -400,7 +400,7 @@ public sealed class SelectLibraryItemSearchTests
             window.KeyTextInput(word);
             Press(window, Key.Enter, PhysicalKey.Enter, "\r");
 
-            Assert.That(await picked.WaitAsync(TimeSpan.FromSeconds(5)), Is.Null);
+            Assert.That(await picked.WaitAsync(TestLimits.Hang), Is.Null);
         }
         finally
         {
@@ -437,7 +437,7 @@ public sealed class SelectLibraryItemSearchTests
 
             Assert.That(viewModel.SelectedItem.Value, Is.SameAs(selected));
             Press(window, Key.Enter, PhysicalKey.Enter, "\r");
-            Assert.That(await picked.WaitAsync(TimeSpan.FromSeconds(5)),
+            Assert.That(await picked.WaitAsync(TestLimits.Hang),
                 Is.EqualTo(((SingleTypeLibraryItem)selected!.UserData).ImplementationType));
         }
         finally
@@ -487,7 +487,7 @@ public sealed class SelectLibraryItemSearchTests
         viewModel.SearchText.Value = "Ellipse";
 
         preferred.SetResult([CreateItem(typeof(RectShape), "Rectangle"), CreateItem(typeof(EllipseShape), "Ellipse")]);
-        await search.WaitAsync(TimeSpan.FromSeconds(5));
+        await search.WaitAsync(TestLimits.Hang);
         Dispatcher.UIThread.RunJobs();
         Assert.That(viewModel.Items.Select(i => i.DisplayName), Is.EqualTo(new[] { "Ellipse" }));
 

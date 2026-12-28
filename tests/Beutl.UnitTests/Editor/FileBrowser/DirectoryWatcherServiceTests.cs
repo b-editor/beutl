@@ -361,7 +361,7 @@ public class DirectoryWatcherServiceTests
             if (started.Count == 1)
             {
                 entered.SetResult();
-                if (!release.Wait(TimeSpan.FromSeconds(10)))
+                if (!release.Wait(TestLimits.Hang))
                     throw new TimeoutException("The test did not release watcher startup.");
             }
         });
@@ -370,7 +370,7 @@ public class DirectoryWatcherServiceTests
         Task first = service.WatchAsync(_projectRoot);
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             FileSystemWatcher old = started.First();
             var change = new FileSystemEventArgs(WatcherChangeTypes.Changed, _projectRoot, "old.txt");
             service.OnFileSystemEvent(old, change);
@@ -406,13 +406,13 @@ public class DirectoryWatcherServiceTests
         {
             started.Enqueue(watcher);
             entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            if (!release.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release watcher startup.");
         });
         Task first = service.WatchAsync(_projectRoot, includeSubdirectories: false);
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             FileSystemWatcher failed = started.First();
             var error = new ErrorEventArgs(new InternalBufferOverflowException());
             if (errorBeforeNavigation) service.OnWatcherError(failed, error);
@@ -967,7 +967,7 @@ public class DirectoryWatcherServiceTests
             Task watch = Task.Run(async () => { start.Wait(); await service.WatchAsync(_projectRoot); });
             Task dispose = Task.Run(() => { start.Wait(); service.Dispose(); });
             start.Set();
-            await Task.WhenAll(callbacks, watch, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(callbacks, watch, dispose).WaitAsync(TestLimits.Hang);
             Assert.That(service.IsWatching, Is.False);
         }
     }
@@ -1126,7 +1126,7 @@ public class DirectoryWatcherServiceTests
         System.Collections.Concurrent.ConcurrentQueue<Action> posted)
     {
         Assert.That(
-            SpinWait.SpinUntil(() => !posted.IsEmpty, TimeSpan.FromSeconds(5)),
+            SpinWait.SpinUntil(() => !posted.IsEmpty, TestLimits.Hang),
             Is.True,
             "A debounce delivery was not posted.");
         Assert.That(posted.TryDequeue(out Action? callback), Is.True);

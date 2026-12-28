@@ -94,12 +94,12 @@ public sealed partial class SleepInhibitorTests
         block.Dispose();
 
         if (hasLogind)
-            await logind.Released.WaitAsync(TimeSpan.FromSeconds(10));
+            await logind.Released.WaitAsync(TestLimits.Hang);
         if (hasPortal)
         {
             // The portal drops the requests of a connection that closes. Not a delayed constraint, which would block the
             // thread the connection receives on.
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             while ((await service.ListServicesAsync()).Contains(portal.Sender))
                 await Task.Delay(50, timeout.Token);
         }
@@ -133,7 +133,7 @@ public sealed partial class SleepInhibitorTests
                 Assert.Ignore("dbus-daemon is not installed.");
             }
 
-            string? address = await daemon!.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            string? address = await daemon!.StandardOutput.ReadLineAsync().WaitAsync(TestLimits.Hang);
             Assert.That(address, Is.Not.Null.And.Not.Empty);
             return new PrivateBus(daemon, address!);
         }

@@ -133,7 +133,7 @@ public class StoragePickerWindowTests
         {
             dialog.Hide();
             if (closed is not null)
-                await closed.WaitAsync(TimeSpan.FromSeconds(5));
+                await closed.WaitAsync(TestLimits.Hang);
             window.Close();
             HeadlessTestHelpers.Settle();
             await TestReset.ResetShellAsync();

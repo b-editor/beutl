@@ -265,7 +265,7 @@ public class FFmpegWorkerProcessTests
             start.ArgumentList.Add("-c");
             start.ArgumentList.Add(script);
         });
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         var method = typeof(FFmpegWorkerProcess).GetMethod("StartWorkerWithCooldownAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var startup = (Task)method.Invoke(worker, new object[] { timeout.Token })!;

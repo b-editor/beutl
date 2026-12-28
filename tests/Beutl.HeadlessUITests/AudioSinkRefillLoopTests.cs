@@ -18,7 +18,7 @@ public class AudioSinkRefillLoopTests
         AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 4,
             onPoll: _ => sink.CompleteBuffers(1), published: published);
 
-        await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -43,7 +43,7 @@ public class AudioSinkRefillLoopTests
         AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 6,
             onPoll: poll => sink.CompleteBuffers(poll == 0 ? 2 : 1));
 
-        await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -68,7 +68,7 @@ public class AudioSinkRefillLoopTests
             },
             isPlaying: () => playing);
 
-        await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -91,7 +91,7 @@ public class AudioSinkRefillLoopTests
                 if (poll == 1) cts.Cancel();
             });
 
-        await loop.RunAsync(cts.Token).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(cts.Token).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -114,7 +114,7 @@ public class AudioSinkRefillLoopTests
             },
             clock: clock, startSeconds: 10);
 
-        await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.That(clock.StartedTask.IsCompleted, Is.True);
         // The fake reports one sample into the playing buffer, then whole seconds as buffers complete.
@@ -134,7 +134,7 @@ public class AudioSinkRefillLoopTests
         AudioSinkRefillLoop loop = CreateLoop(sink, composed, sceneEndSeconds: 60,
             onPoll: poll => sink.CompleteBuffers(poll == 0 ? 1 : 0));
 
-        await loop.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await loop.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -172,7 +172,7 @@ public class AudioSinkRefillLoopTests
             }
         };
 
-        await refill.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await refill.RunAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
         // PlayAudio finishes the loop's audio whatever ended it.
         playback.FinishAudio();
 
@@ -228,7 +228,7 @@ public class AudioSinkRefillLoopTests
             }
         };
 
-        await refill.RunAsync(stop.Token).WaitAsync(TimeSpan.FromSeconds(10));
+        await refill.RunAsync(stop.Token).WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
