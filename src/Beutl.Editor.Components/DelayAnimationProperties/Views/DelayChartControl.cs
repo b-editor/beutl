@@ -127,10 +127,9 @@ internal sealed class DelayChartControl : Control
 
         int count = chart.Rows.Count;
         double height = RowHeightOf(count);
-        // Each of them has a row of its own while there is room, and one stands for its neighbors after that.
-        int every = Math.Max(1, (int)Math.Ceiling(count * MinRowHeight / SharedHeight));
+        int every = RowsPerBar(count);
         float radius = count > MaxNamedRows ? 0 : 3;
-        for (int i = 0; i < count; i += count > MaxNamedRows ? every : 1)
+        for (int i = 0; i < count; i += every)
         {
             Rect bar = BarOf(i);
             if (every > 1) bar = bar.WithHeight(height * every * 0.7);
@@ -160,10 +159,12 @@ internal sealed class DelayChartControl : Control
             return;
         }
 
-        // The first part does not move with the delay, so the last one follows the pointer from there.
+        // The part whose bar was pressed, which can stand for the ones below it. The first part does not move with the delay,
+        // so the last one follows the pointer from there.
         int row = Math.Clamp((int)(e.GetPosition(this).Y / RowHeightOf(chart.Rows.Count)), 0, chart.Rows.Count - 1);
-        double rank = viewModel.RankOf(row);
-        if (rank <= 0) rank = viewModel.LastRank;
+        double rank = chart.Rows[row - (row % RowsPerBar(chart.Rows.Count))].Rank;
+        if (rank <= 0) rank = chart.Rows.Max(item => item.Rank);
+        if (rank <= 0) rank = 1;
         _drag = new Drag(e.GetPosition(this).X, viewModel.Delay, rank, SpanOf(chart));
         e.Pointer.Capture(this);
         e.Handled = true;
@@ -176,7 +177,8 @@ internal sealed class DelayChartControl : Control
 
         double seconds = (e.GetPosition(this).X - drag.X) * (drag.Span.To - drag.Span.From) / Math.Max(1, Bounds.Width - _nameWidth);
         double delay = Math.Round(drag.Delay + (seconds * 1000 / drag.Rank));
-        viewModel.SetDelay((float)Math.Max(Math.Min(0, drag.Delay), delay));
+        // The bars go past each other below zero, which a drag does only where they already have.
+        viewModel.SetDelay((float)(drag.Delay < 0 ? delay : Math.Max(0, delay)));
         e.Handled = true;
     }
 
@@ -231,6 +233,10 @@ internal sealed class DelayChartControl : Control
     }
 
     private FontFamily TextElementFontFamily() => GetValue(Avalonia.Controls.Documents.TextElement.FontFamilyProperty);
+
+    // Each part has a bar of its own while there is room, and one stands for its neighbors after that.
+    private static int RowsPerBar(int count)
+        => count > MaxNamedRows ? Math.Max(1, (int)Math.Ceiling(count * MinRowHeight / SharedHeight)) : 1;
 
     private static double RowHeightOf(int count) => count > MaxNamedRows ? SharedHeight / count : RowHeight;
 

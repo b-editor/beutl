@@ -11,20 +11,18 @@ internal readonly record struct DelayAnimationPart(string? Text, float Rank);
 // that gave them their ranks.
 internal sealed class DelayAnimationParts
 {
-    // No chart tells more of them apart, and a text can have any number.
-    private const int MaxParts = 2000;
-
     private readonly Source[] _sources;
     private readonly float[] _ranks;
 
     private DelayAnimationParts(
         DelayAnimationMode mode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed,
-        DelayAnimationPart[] parts, Source[] sources, float[] ranks)
+        TextAnimationUnit? textUnit, DelayAnimationPart[] parts, Source[] sources, float[] ranks)
     {
         Mode = mode;
         Unit = unit;
         Order = order;
         RandomSeed = randomSeed;
+        TextUnit = textUnit;
         Parts = parts;
         _sources = sources;
         _ranks = ranks;
@@ -37,6 +35,9 @@ internal sealed class DelayAnimationParts
     public DelayAnimationOrder Order { get; }
 
     public int RandomSeed { get; }
+
+    // What each part of a text is, which the order can make a line whatever the unit is. Null for parts that are no text.
+    public TextAnimationUnit? TextUnit { get; }
 
     public IReadOnlyList<DelayAnimationPart> Parts { get; }
 
@@ -59,14 +60,13 @@ internal sealed class DelayAnimationParts
         DelayAnimationMode mode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed,
         EffectTargets targets, ReadOnlySpan<float> ranks)
     {
+        TextAnimationUnit? textUnit = null;
         var sources = new Source[ranks.Length];
         var parts = new SortedList<(int Occurrence, int Index), DelayAnimationPart>();
         var occurrences = new Dictionary<(long Id, int Revision), (int Place, Dictionary<int, string> Texts)>();
         for (int i = 0; i < ranks.Length; i++)
         {
             sources[i] = Source.Of(targets[i]);
-            if (parts.Count >= MaxParts) continue;
-
             if (targets[i].TextPart is not { } text)
             {
                 parts.Add((i, -1), new DelayAnimationPart(null, Math.Max(ranks[i], 0)));
@@ -75,6 +75,7 @@ internal sealed class DelayAnimationParts
 
             if (text.Indices.Character < 0) continue;
 
+            textUnit ??= TextAnimationOrdering.GetUnit(unit, order, text.WritingMode);
             if (!occurrences.TryGetValue((text.OccurrenceId, text.LayoutRevision), out var occurrence))
             {
                 occurrence = (i, ReadTexts(text, unit, order));
@@ -90,7 +91,7 @@ internal sealed class DelayAnimationParts
             }
         }
 
-        return new DelayAnimationParts(mode, unit, order, randomSeed, [.. parts.Values], sources, ranks.ToArray());
+        return new DelayAnimationParts(mode, unit, order, randomSeed, textUnit, [.. parts.Values], sources, ranks.ToArray());
     }
 
     private static Dictionary<int, string> ReadTexts(TextPartTag text, TextAnimationUnit unit, DelayAnimationOrder order)

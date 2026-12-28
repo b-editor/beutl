@@ -45,11 +45,13 @@ internal static class ElementAnimations
     }
 
     // When the first keyframe of obj and of what it holds is, and the last one, on the scene's clock, or null without any.
-    internal static (MediaTime First, MediaTime Last)? FindSpan(EngineObject obj)
+    // Calls watch for each animation that decides that, with keys or without.
+    internal static (MediaTime First, MediaTime Last)? FindSpan(EngineObject obj, Action<IKeyFrameAnimation> watch)
     {
         (MediaTime First, MediaTime Last)? span = null;
         new Walker(animation =>
         {
+            watch(animation);
             MediaTime origin = AnimationOperations.GetTimeOrigin(animation);
             foreach (IKeyFrame key in animation.KeyFrames)
             {

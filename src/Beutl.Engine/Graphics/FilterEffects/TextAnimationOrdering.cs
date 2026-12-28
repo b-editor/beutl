@@ -106,14 +106,15 @@ internal static class TextAnimationOrdering
     }
 
     internal static int GetUnitIndex(TextAnimationUnit unit, DelayAnimationOrder order, TextPartTag part)
+        => GetUnitIndex(GetUnit(unit, order, part.WritingMode), part.Indices);
+
+    // What starts together: an order across the lines moves each line as a whole.
+    internal static TextAnimationUnit GetUnit(TextAnimationUnit unit, DelayAnimationOrder order, WritingMode writingMode)
     {
-        bool acrossLines = part.WritingMode == WritingMode.VerticalRl
+        bool acrossLines = writingMode == WritingMode.VerticalRl
             ? order is DelayAnimationOrder.LeftToRight or DelayAnimationOrder.RightToLeft
             : order is DelayAnimationOrder.TopToBottom or DelayAnimationOrder.BottomToTop;
-        if (acrossLines)
-            return part.Indices.Line;
-
-        return GetUnitIndex(unit, part.Indices);
+        return acrossLines ? TextAnimationUnit.Lines : unit;
     }
 
     private static int GetUnitIndex(TextAnimationUnit unit, Shapes.TextPartIndices indices)

@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -24,6 +25,8 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
     private readonly ReactivePropertySlim<DelayChart?> _chart = new();
     private readonly ReactivePropertySlim<bool> _isCurrent = new(true);
     private readonly ReactivePropertySlim<double> _time = new();
+    // Adding or removing a key raises no Edited, so the animations that the chart's length was read from are watched.
+    private readonly Dictionary<IKeyFrameAnimation, IDisposable> _watched = new(ReferenceEqualityComparer.Instance);
     private IServiceProvider? _parentServices;
     private MediaTime _playhead;
     private float _delay;
@@ -98,11 +101,6 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
 
     public float Delay => _delay;
 
-    // What the delay is multiplied by before the part of a row starts.
-    internal double RankOf(int row) => _effect?.ShownParts?.Parts is { } parts && row < parts.Count ? parts[row].Rank : 0;
-
-    internal double LastRank => _effect?.ShownParts?.Parts.Max(part => part.Rank) is > 0 and var rank ? rank : 1;
-
     public void SetDelay(float milliseconds)
     {
         if (_drag is null || DelayEditor is null) return;
@@ -130,6 +128,7 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
 
         _drag?.Cancel();
         _drag = null;
+        Watch([]);
         _subscriptions.Dispose();
         foreach (IPropertyEditorContext item in Properties)
         {
@@ -195,11 +194,31 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
         if (_isDisposed || _effect is null) return;
 
         DelayAnimationParts? shown = DoesNothing(_effect.Effect.Value) ? null : _effect.ShownParts;
-        _chart.Value = DelayChart.Create(shown, _delay, _effect.Effect.Value is { } delayed ? ElementAnimations.FindSpan(delayed) : null);
+        var animations = new HashSet<IKeyFrameAnimation>(ReferenceEqualityComparer.Instance);
+        var movement = _effect.Effect.Value is { } delayed
+            ? ElementAnimations.FindSpan(delayed, animation => animations.Add(animation))
+            : null;
+        Watch(animations);
+        _chart.Value = DelayChart.Create(shown, _delay, movement);
         var context = new EvaluationContext(_playhead);
         _isCurrent.Value = shown is null
             || (shown.Mode == _effect.DelayMode.Evaluate(context) && shown.Unit == _effect.Unit.Evaluate(context)
                 && shown.Order == _effect.Order.Evaluate(context) && shown.RandomSeed == _effect.RandomSeed.Evaluate(context));
+    }
+
+    private void Watch(HashSet<IKeyFrameAnimation> animations)
+    {
+        foreach (IKeyFrameAnimation animation in _watched.Keys.Where(item => !animations.Contains(item)).ToArray())
+        {
+            _watched[animation].Dispose();
+            _watched.Remove(animation);
+        }
+
+        foreach (IKeyFrameAnimation animation in animations)
+        {
+            if (!_watched.ContainsKey(animation))
+                _watched.Add(animation, AnimationOperations.ObserveChanges(animation).Skip(1).Subscribe(_ => OnChanged(this, EventArgs.Empty)));
+        }
     }
 
     // The effect does not draw then, so its parts are those of before.

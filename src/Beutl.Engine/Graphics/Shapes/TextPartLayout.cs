@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Beutl.Media;
+﻿using Beutl.Media;
 using Beutl.Media.TextFormatting;
 
 namespace Beutl.Graphics.Shapes;
@@ -98,7 +97,6 @@ internal sealed class TextPartLayout
 
             // Shaping can emit clusters in visual order and emit several glyphs for one cluster.
             var sourceIndices = new TextPartIndices[text.Length];
-            string source = run.Text.ToString();
             for (int offset = 0; offset < text.Length; offset++)
             {
                 if (char.IsWhiteSpace(text[offset]))
@@ -115,7 +113,11 @@ internal sealed class TextPartLayout
                     Point anchor = run.Orientation == TextRunOrientation.Upright ? new(0, middle) : new(middle, 0);
                     characters.Add(new TextPartPlacement(sourceIndices[offset], anchor * transform,
                         advance + middle, lineLength, lineOffset, run.Orientation == TextRunOrientation.Sideways));
-                    texts.Add(StringInfo.GetNextTextElement(source, offset));
+                    // A cluster goes on to the next one, as a ligature or a letter with a mark does.
+                    int end = offset + 1;
+                    while (end < text.Length && !clusters[end].HasGlyph)
+                        end++;
+                    texts.Add(text[offset..end].ToString());
                 }
             }
 

@@ -63,6 +63,28 @@ public sealed partial class ElementPanelTests
             Assert.That(words.Count, Is.EqualTo(string.Format(GraphicsStrings.DelayAnimationEffect_Chart_Words, 3)));
             Assert.That(lines.Rows.Select(row => row.Name), Is.EqualTo(new[] { "one two", "three" }));
         });
+
+        // An order across the lines moves each of them as a whole, whatever the unit is.
+        delay.Unit.Value = TextAnimationUnit.Characters;
+        await ChartAsync(panel, shown => shown?.Rows.Count == 11);
+        delay.Order.Value = DelayAnimationOrder.TopToBottom;
+        lines = await ChartAsync(panel, shown => shown?.Rows.Count == 2);
+        Assert.That(lines.Count, Is.EqualTo(string.Format(GraphicsStrings.DelayAnimationEffect_Chart_Lines, 2)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_bars_follow_a_keyframe_that_is_removed_or_added()
+    {
+        using Panel_ panel = await OpenDelayAsync("ABCD");
+        await ChartAsync(panel, shown => shown is not null);
+        var rise = (TranslateTransform)((TransformEffect)((FilterEffectGroup)DelayOf(panel).Effect.Value!).Children[0]).Transform.Value!;
+        IKeyFrameAnimation animation = rise.Y.GetKeyFrameAnimation()!;
+        IKeyFrame last = animation.KeyFrames[1];
+        animation.KeyFrames.Remove(last);
+        Assert.That((await ChartAsync(panel, shown => shown?.Length != 0.5)).Length, Is.Zero);
+
+        animation.KeyFrames.Add(last, out _);
+        Assert.That((await ChartAsync(panel, shown => shown?.Length > 0)).Length, Is.EqualTo(0.5).Within(1e-6));
     }
 
     [AvaloniaTest]
