@@ -783,7 +783,8 @@
     <value>Разрешить управление с «{0}»?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>«{0}» просит разрешения управлять Beutl на этом компьютере. Разрешайте, только если это ваш телефон и его ключ совпадает: {1}</value>
+    <value>Просит разрешения управлять Beutl на этом компьютере. Разрешайте, только если это ваш телефон и его ключ совпадает.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Разрешить</value>

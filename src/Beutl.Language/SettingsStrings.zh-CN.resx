@@ -925,7 +925,8 @@
     <value>允许 {0} 控制吗？</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} 请求控制这台电脑上的 Beutl。仅当它是你的手机且密钥一致时才允许：{1}</value>
+    <value>请求控制这台电脑上的 Beutl。仅当它是你的手机且密钥一致时才允许。
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>允许</value>
