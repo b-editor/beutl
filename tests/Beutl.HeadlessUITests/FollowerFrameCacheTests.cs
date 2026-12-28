@@ -247,12 +247,15 @@ public sealed class FollowerFrameCacheTests
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(30));
             await WaitForPreviewAsync(editor, Colors.Red);
 
+            // A render counts after its picture shows, so the count of an earlier one could still be on its way.
+            RenderThreadDrain.Drain(TestLimits.Hang);
             using var renders = new RenderCounter(editor);
             editor.Scene.Children.Remove(followedElement);
             editor.HistoryManager.Commit("remove followed");
             await WaitForPreviewAsync(editor, Colors.Black);
             await WaitForRenderAsync(renders);
 
+            RenderThreadDrain.Drain(TestLimits.Hang);
             int beforeUndo = renders.Count;
             editor.HistoryManager.Undo();
             HeadlessTestHelpers.Settle();
