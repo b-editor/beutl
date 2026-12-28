@@ -78,15 +78,14 @@ public sealed class AgentTabPhase4Tests
             model.Prompt = "/compact";
             Click(Find<Button>(view, "SendButton"));
             await compacting.Task.WaitAsync(TestLimits.Hang);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Says(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text, nameof(AgentStrings.CompactingContext)));
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
-            // Its text is made in work posted to the UI thread, in the language of whoever runs that, so the icon tells it here.
             Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon, Is.EqualTo(Icon.ArrowMinimize));
 
             ClickMenu(bar, AgentStrings.ClearContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCleared);
+                && Says(model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text, nameof(AgentStrings.ContextCleared)));
             var stored = new AgentThreadStore(workspace.Root);
             Assert.That((await stored.GetAsync(workspace.ProjectPath, model.SelectedThread!.Id))!.ExternalSessionId, Is.Null);
 
@@ -658,6 +657,15 @@ public sealed class AgentTabPhase4Tests
     {
         HeadlessTestHelpers.Render(8);
         HeadlessCapture.SaveIfRequested(control, string.Empty, name);
+    }
+
+    // A text that is made in work posted to the UI thread is in the language of whoever posted it, which can be the one
+    // from before the dock was Japanese.
+    private static bool Says(string? text, string name)
+    {
+        var strings = new System.Resources.ResourceManager("Beutl.Language.AgentStrings", typeof(AgentStrings).Assembly);
+        return new[] { CultureInfo.GetCultureInfo("ja-JP"), CultureInfo.InstalledUICulture, CultureInfo.InvariantCulture }
+            .Any(culture => strings.GetString(name, culture) == text);
     }
 
     private sealed class JapaneseDock : IDisposable

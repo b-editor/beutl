@@ -853,7 +853,7 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
-        Animate(shape.Width, (1, 10), (1.4, 60));
+        Animate(shape.Width, (1, 10), (2.5, 60));
         // It starts with the movement: the preview draws the frame at 0 s, and a drawable that has not changed is not drawn again.
         var gate = new GatedDrawable();
         await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1);
@@ -866,7 +866,8 @@ public sealed partial class ElementPanelTests
         {
             playing = movement.PlayAsync();
             await arrival.WaitAsync(TestLimits.Hang);
-            await Task.Delay(800);
+            // Longer than the movement, which would be over by then if it went on meanwhile.
+            await Task.Delay(1800);
         }
         finally
         {
@@ -874,7 +875,7 @@ public sealed partial class ElementPanelTests
         }
 
         await playing.WaitAsync(TestLimits.Hang);
-        Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.4)));
+        Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.5)));
     }
 
     [AvaloniaTest]

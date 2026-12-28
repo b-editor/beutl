@@ -82,8 +82,10 @@ public sealed class AgentReviewNotesTests
         ui.Capture("1-element");
         await WriteAsync(player.NoteFlyout!, "Too close to the edge. Give it more room");
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 1);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => ui.Editor.FindToolTab<AgentTabViewModel>() is { IsSelected.Value: true }, message: "The tab does not come into sight.");
         AgentTabViewModel tab = ui.Editor.FindToolTab<AgentTabViewModel>()!;
-        Assert.That((tab.IsSelected.Value, player.framePanel.IsFocused), Is.EqualTo((true, true)), "The tab comes into sight without the focus.");
+        Assert.That(player.framePanel.IsFocused, Is.True, "The tab comes into sight without the focus.");
 
         ui.Drag(ui.OnFrame(400, 150), ui.OnFrame(600, 350));
         await WaitForEditorAsync(() => player.NoteFlyout);
