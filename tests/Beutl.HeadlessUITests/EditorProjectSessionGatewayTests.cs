@@ -10,6 +10,7 @@ using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Operations;
 using Beutl.Editor.VersionControl;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -183,6 +184,40 @@ public class EditorProjectSessionGatewayTests
                 dialog.Hide();
             AppHelper.OverrideTopLevel = null;
             window.Close();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Only the version is explained in the error. Any other failure keeps the error that sends the agent to the
+    // notification.
+    [AvaloniaTest]
+    public async Task OpenProject_of_an_unreadable_project_while_another_is_shown_points_at_the_notification()
+    {
+        await TestReset.ResetShellAsync();
+        string first = CreateProjectFilesOnDisk("gateway-unreadable-shown", TimeSpan.FromSeconds(4));
+        string broken = Path.Combine(TestShell.NewWorkspace("gateway-unreadable"), "broken.bep");
+        File.WriteAllText(broken, "{ not json");
+        EditorProjectSessionGateway gateway = CreateGateway();
+        ProjectSessionResult shown = await ShowAndAttachAsync(gateway, first);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            ReconcileException? refused = await Assert.ThrowsAsync<ReconcileException>(
+                () => gateway.OpenProjectAsync(broken).AsTask().WaitAsync(TimeSpan.FromMinutes(1)));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(refused!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert.That(refused.Error.Target, Is.EqualTo(broken));
+                Assert.That(refused.Error.Message, Is.EqualTo($"The Beutl editor could not open '{broken}'."));
+                Assert.That(notifications.All.Select(notice => notice.Message),
+                    Does.Contain(MessageStrings.FailedToOpenProject));
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.SameAs(shown.Project));
+                Assert.That(TestShell.Project.Sessions.Find(broken), Is.Null);
+            });
+        }
+        finally
+        {
             await TestReset.ResetShellAsync();
         }
     }
