@@ -75,6 +75,21 @@ public sealed class ComputerExportPackageTests
         Assert.That(GetProject(package), Does.Contain("\"beutl-media:export/pages/0/index.html\""));
     }
 
+    // The page does not get to it here either.
+    [AvaloniaTest]
+    [Platform(Exclude = "Win", Reason = "Making a link needs rights there.")]
+    public async Task A_link_out_of_the_folder_of_a_page_leads_nowhere()
+    {
+        string page = Write("page/index.html", "<img src=secret.png><img src=own.png>");
+        string own = Write("page/img/own.png");
+        File.CreateSymbolicLink(Path.Combine(_folder, "page", "own.png"), own);
+        File.CreateSymbolicLink(Path.Combine(_folder, "page", "secret.png"), Write("secret.png"));
+
+        ComputerExportPackage package = await CreateAsync(TestShell.FontManager, new HtmlClip { Source = { Value = HtmlSource.Open(page) } });
+
+        Assert.That(package.Files.Select(file => file.Path), Is.EquivalentTo(new[] { "pages/0/index.html", "pages/0/own.png", "pages/0/img/own.png" }));
+    }
+
     // Such as the folder of a whole project, or the one where everything is downloaded to.
     [AvaloniaTest]
     public async Task Of_a_folder_with_many_files_only_what_the_page_names_comes()

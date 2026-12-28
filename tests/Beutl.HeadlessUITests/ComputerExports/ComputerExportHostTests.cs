@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -64,6 +65,8 @@ public sealed class ComputerExportHostTests
         RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
 
         Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        Assert.That(Directory.EnumerateDirectories(studio.ExportsDirectory, "files", SearchOption.AllDirectories), Is.Empty,
+            "the media takes no more room once the export has ended");
         byte[] there = await ReceiveAsync(connection, export);
         Assert.That(there.AsSpan().SequenceEqual(here), Is.True);
         Assert.That(package.Files.Select(file => file.Source), Does.Contain(picture).And.Not.Contain(unused), "only what the range shows is sent");
@@ -276,6 +279,7 @@ public sealed class ComputerExportHostTests
 
         studio.Outputs[1].Stop();
         Assert.That((await GetStatusAsync(connection, starts[1].Id)).State, Is.EqualTo(RemoteComputerExportState.Stopped), "it does not wait for its turn");
+        await UntilAsync(() => studio.Outputs.Count == 2);
         release.SetResult();
 
         Assert.That((await WaitUntilEndedAsync(connection, starts[0].Id)).State, Is.EqualTo(RemoteComputerExportState.Completed));
@@ -408,43 +412,60 @@ public sealed class ComputerExportHostTests
         await AssertNotFoundAsync(connection, start.Id);
     }
 
+    // It is left out here as well.
+    [AvaloniaTest]
+    public async Task What_the_other_computer_cannot_read_either_is_no_obstacle()
+    {
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        Scene scene = await OpenSoundSceneAsync("unknown-to-both");
+        scene.Children.Single().AddObject(new FallbackDrawable
+        {
+            Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = "[Karaoke]Karaoke:Caption", ["Id"] = Guid.NewGuid() },
+            Reason = FallbackReason.TypeNotFound,
+        });
+        (_, RemoteComputerExportStartParams start) = await SendAsync(connection, scene, encoder, TestShell.FontManager, ".samples");
+
+        await StartAsync(connection, start);
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+
+        Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+    }
+
     // The video would come out different, and nobody would be told.
     [AvaloniaTest]
-    public async Task A_project_that_cannot_be_read_as_it_is_is_refused([Values("type", "type unknown to both", "value", "version")] string what)
+    public async Task A_project_that_cannot_be_read_as_it_is_is_refused([Values("type", "value", "file", "version")] string what)
     {
         var encoder = new FrameEncoder();
         var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
         await using LinkedComputers computers = all;
         await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
         const string type = "[Karaoke]Karaoke:Caption", sound = "[Beutl.Engine]Beutl.Audio:SourceSound";
-        Scene scene = await OpenSoundSceneAsync("unreadable");
-        Guid id = scene.Children.Single().Objects.Single().Id.Value;
-        (_, RemoteComputerExportStartParams start) = await SendAsync(connection, scene, encoder, TestShell.FontManager, ".samples",
+        (_, RemoteComputerExportStartParams start) = await SendAsync(connection, await OpenSoundSceneAsync("unreadable"), encoder, TestShell.FontManager, ".samples",
             project => what switch
             {
                 "version" => project.Replace($"\"minAppVersion\":\"{FileFormat.Floor}\"", "\"minAppVersion\":\"99.0.0\""),
                 "value" => project.Replace("\"Speed\":100", "\"Speed\":{}"),
+                // It is there, and is not one that was sent.
+                "file" => project.Replace("beutl-media:export/media/0.wav", new Uri(Path.Combine(_folder, "sound.wav")).AbsoluteUri),
                 _ => project.Replace(sound, type),
-            },
-            job => what == "type unknown to both" ? job with { Unreadable = [id] } : job);
+            });
 
         await StartAsync(connection, start);
         RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
-
-        if (what == "type unknown to both")
-        {
-            Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), "the other computer leaves it out as well");
-            return;
-        }
 
         Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Failed));
         Assert.That(export.Problem!.Kind, Is.EqualTo(what switch
         {
             "type" => RemoteComputerExportProblemKind.Types,
             "version" => RemoteComputerExportProblemKind.Outdated,
+            "file" => RemoteComputerExportProblemKind.Media,
             _ => RemoteComputerExportProblemKind.Other,
         }), Describe(export));
         if (what == "type") Assert.That(export.Problem.Names, Is.EqualTo(new[] { type }));
+        if (what == "file") Assert.That(export.Problem.Names, Is.EqualTo(new[] { "sound.wav" }));
         if (what == "value") Assert.That(export.Problem.Message, Does.StartWith(sound + ": "));
         Assert.That(encoder.Started, Is.Zero);
     }
@@ -637,10 +658,10 @@ public sealed class ComputerExportHostTests
     }
 
     // As the export panel does it: the scene is captured on the thread that owns it, and the rest is done on a worker. The project
-    // file and the description can be changed before they are sent.
+    // file can be changed before it is sent.
     private async Task<(ComputerExportPackage Package, RemoteComputerExportStartParams Start)> SendAsync(
         RemoteComputerConnection connection, Scene scene, ControllableEncodingExtension encoder, FontManager fonts, string type = ".frames",
-        Func<string, string>? changeProject = null, Func<RemoteComputerExportJob, RemoteComputerExportJob>? changeJob = null, TimeRange? range = null)
+        Func<string, string>? changeProject = null, TimeRange? range = null)
     {
         RemoteComputerExportFormat format = ComputerExportFormats.Describe(encoder, CreateController(scene, encoder, "export" + type));
         SceneSnapshot.SceneCapture capture = SceneSnapshot.Capture(scene);
@@ -658,7 +679,7 @@ public sealed class ComputerExportHostTests
                 RemoteContent project = await ContentHashes.ComputeAsync(projectFile, CancellationToken.None);
                 var description = JsonSerializer.Deserialize<RemoteComputerExportJob>(await File.ReadAllBytesAsync(jobFile), RemoteJson.Options)!;
                 description = description with { Files = [.. description.Files.SkipLast(1), description.Files[^1] with { Content = project }] };
-                await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(changeJob?.Invoke(description) ?? description, RemoteJson.Options));
+                await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(description, RemoteJson.Options));
                 job = await ContentHashes.ComputeAsync(jobFile, CancellationToken.None);
                 files = [.. files.SkipLast(2), new RemoteContentFile(project, projectFile), new RemoteContentFile(job, jobFile)];
             }

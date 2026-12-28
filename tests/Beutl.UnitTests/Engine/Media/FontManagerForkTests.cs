@@ -42,6 +42,25 @@ public class FontManagerForkTests
         });
     }
 
+    // An export for another computer brings the fonts that are installed there, where Beutl's own face goes before an installed
+    // one of the family too.
+    [Test]
+    public void TheFontsOfAnExportLeaveBeutlsOwnFacesInPlace()
+    {
+        FontManager host = CreateManager();
+        string own = TestFontFiles.WriteVariable(Path.Combine(_root, "own.ttf"), 0x00010000);
+        host.RegisterFont(new Typeface(s_family), () => File.OpenRead(own));
+        FontManager project = host.Fork(), export = host.Fork();
+
+        project.LoadProjectFonts(CreateProject("project", 0x00020000));
+        export.LoadExportFonts(CreateProject("export", 0x00020000));
+
+        Assert.That(FontRevision(project), Is.EqualTo(0x00020000));
+        Assert.That(FontRevision(export), Is.EqualTo(0x00010000));
+        Assert.That(TestFontFiles.Revision(export.ResolveSkia(new Typeface(s_family, weight: FontWeight.Black))), Is.EqualTo(0x00020000),
+            "a weight that Beutl does not bring");
+    }
+
     [Test]
     public void ASceneForkSeesItsProjectsFontsAndTheInstalledOnes()
     {

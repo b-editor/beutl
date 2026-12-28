@@ -78,11 +78,13 @@ public static partial class ProxySourceEnumerator
 
         foreach (EngineObject item in list.OfType<EngineObject>())
         {
-            if (skipDisabledElements && !item.IsEnabled.Value)
+            // A script reads its parameters whether they are on or off.
+            bool skipsDisabled = skipDisabledElements && item is not ScriptParameter;
+            if (skipsDisabled && !item.IsEnabled.Value)
                 continue;
 
             IEnumerable<FileSourceUse> sources = item is not Drawable drawable
-                ? EnumeratePropertyValueFileSources(item, localRange, skipDisabledElements, visitedValues, walkContext)
+                ? EnumeratePropertyValueFileSources(item, localRange, skipsDisabled, visitedValues, walkContext)
                 : walkContext.VisitedTargets.Add(drawable) ? EnumerateObjectFileSources(drawable, walkContext, skipDisabledElements, localRange) : [];
             foreach (FileSourceUse source in sources)
                 yield return source;

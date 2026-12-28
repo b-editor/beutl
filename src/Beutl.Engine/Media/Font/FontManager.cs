@@ -43,6 +43,8 @@ public sealed partial class FontManager
     // The faces given to RegisterFont, and what their families resolve to: those faces ahead of the installed ones.
     private readonly Dictionary<FontFamily, Dictionary<Typeface, Lazy<SKTypeface?>>> _registeredFonts = [];
     private readonly Dictionary<FontFamily, Dictionary<Typeface, Lazy<SKTypeface?>>> _deferredFonts = [];
+    // The faces of _registeredFonts go before those of the project (LoadExportFonts).
+    private bool _prefersRegisteredFaces;
     // macOS faces after the first of a collection, loaded with their family on its first lookup.
     private readonly Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> _lazyFaces = [];
     // The faces that came from no font folder, which stay whatever happens to the files.
@@ -360,6 +362,14 @@ public sealed partial class FontManager
         RaiseChanged();
     }
 
+    // For a project whose folder has the fonts that were installed where it comes from. There, as here, the faces that Beutl brings
+    // along go before installed ones.
+    internal void LoadExportFonts(Project project)
+    {
+        _prefersRegisteredFaces = true;
+        LoadProjectFonts(project);
+    }
+
     public void ClearProjectFonts(Project? expectedProject = null)
     {
         lock (_refreshGate)
@@ -628,7 +638,7 @@ public sealed partial class FontManager
     private bool TryResolveTypeface(Typeface typeface, out SKTypeface face)
     {
         LoadLazyFaces(typeface.FontFamily);
-        if (_projectFonts.TryGetValue(typeface.FontFamily, out var project))
+        if (_projectFonts.TryGetValue(typeface.FontFamily, out var project) && !(_prefersRegisteredFaces && _root.IsRegisteredFace(typeface)))
         {
             face = project.Get(typeface);
             return true;
@@ -651,6 +661,11 @@ public sealed partial class FontManager
         }
         face = null!;
         return false;
+    }
+
+    private bool IsRegisteredFace(Typeface typeface)
+    {
+        lock (_gate) return _registeredFonts.TryGetValue(typeface.FontFamily, out var faces) && faces.ContainsKey(typeface);
     }
 
     public bool IsRegistered(FontFamily fontFamily)

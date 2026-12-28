@@ -1254,14 +1254,21 @@ public sealed class ExportSourceValidatorTests
         world.Objects.Add(new DrawableObject3D { Children = { Picture("board.png") } });
         world.Objects.Add(new Extrusion3D { Children = { new DrawableGroup { Children = { Picture("logo.png") } } } });
         world.Objects.Add(new DrawableObject3D { IsEnabled = { Value = false }, Children = { Picture("hidden.png") } });
-        var script = new CSharpScriptDrawable { Parameters = { new ImageScriptParameter { Value = { Value = Image("parameter.png") } } } };
+        var script = new CSharpScriptDrawable
+        {
+            Parameters =
+            {
+                new ImageScriptParameter { Value = { Value = Image("parameter.png") } },
+                new ImageScriptParameter { IsEnabled = { Value = false }, Value = { Value = Image("off.png") } },
+            },
+        };
         var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
         scene.Children.Add(ElementWith(_root, world));
         scene.Children.Add(ElementWith(_root, script));
 
         IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene);
 
-        Assert.That(sources.Select(Path.GetFileName), Is.EquivalentTo(new[] { "material.png", "board.png", "logo.png", "parameter.png" }));
+        Assert.That(sources.Select(Path.GetFileName), Is.EquivalentTo(new[] { "material.png", "board.png", "logo.png", "parameter.png", "off.png" }), "a script reads its parameters in any case");
 
         SourceImage Picture(string name) => new() { Source = { Value = Image(name) } };
 

@@ -116,6 +116,47 @@ public sealed class ComputerExportFormatsTests
         Assert.That(needsFFmpeg, Is.False, "there is another one that writes it");
     }
 
+    // Media Foundation puts no PCM into a .mov.
+    [Test]
+    public void FFmpeg_takes_a_codec_that_the_system_does_not_put_into_the_file()
+    {
+        RemoteComputerExportFormat format = Describe(s_mac, "video.mov",
+            controller => ((AVFAudioEncoderSettings)controller.AudioSettings).Format.Value = AVFAudioEncoderSettings.AudioFormatType.LinearPCM,
+            out EncodingController from);
+
+        ChosenEncoder chosen = Choose(format, from, hasFFmpeg: true, out _, s_ffmpeg, s_windows)!;
+
+        Assert.That(((FFmpegAudioEncoderSettings)Apply(chosen, "video.mov").AudioSettings).Codec.Value.Name, Is.EqualTo("pcm_s16le"));
+    }
+
+    // Before anything is sent, the settings are not there yet.
+    [Test]
+    public void A_video_without_sound_needs_no_other_encoder([Values] bool withSettings)
+    {
+        RemoteComputerExportFormat format = Describe(
+            s_windows, "video.mp4", controller => ((MFAudioEncoderSettings)controller.AudioSettings).Codec.Value = MFAudioCodec.None,
+            out EncodingController from);
+        Assert.That(format.Audio, Is.Null);
+
+        ChosenEncoder chosen = Choose(format, withSettings ? from : null, hasFFmpeg: false, out bool needsFFmpeg, s_ffmpeg, s_windows)!;
+
+        Assert.That(needsFFmpeg, Is.False);
+        Assert.That(Apply(chosen, "video.mp4").IsAudioEnabled, Is.False);
+    }
+
+    // The encoder of a Mac writes HEVC then, although H.264 is chosen.
+    [Test]
+    public void HDR_is_handed_over_as_HEVC()
+    {
+        RemoteComputerExportFormat format = Describe(s_mac, "video.mp4", controller =>
+        {
+            controller.VideoSettings.SetDynamicRange(VideoDynamicRange.Hlg);
+            ((AVFVideoEncoderSettings)controller.VideoSettings).Codec.Value = AVFVideoEncoderSettings.VideoCodec.H264;
+        }, out _);
+
+        Assert.That((format.Video!.Codec, format.Video.DynamicRange), Is.EqualTo(("HEVC", "Hlg")));
+    }
+
     // The encoder of Windows has no HDR.
     [Test]
     public void FFmpeg_takes_what_the_system_cannot_write([Values] bool hasFFmpeg)

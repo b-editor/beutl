@@ -195,9 +195,11 @@ internal sealed class ComputerExportPackage
                     .Any(part => part.StartsWith('.') || part == "node_modules"))
                 .Take(ManyPageFiles + 1),
         ];
-        return files.Length <= ManyPageFiles && files.Sum(file => file.Length) <= LargePageFolder
+        IEnumerable<string> found = files.Length <= ManyPageFiles && files.Sum(file => file.Length) <= LargePageFolder
             ? files.Select(file => file.FullName)
             : FindNamedFiles(page, folder.FullName);
+        // A link to somewhere else leads the page nowhere.
+        return found.Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file));
     }
 
     // The files of the folder that the page names, or a text that it names does.

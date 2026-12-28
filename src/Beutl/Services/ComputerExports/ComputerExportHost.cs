@@ -74,15 +74,9 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         {
             try
             {
-                HostedExport? export = HostedExport.Read(_services, _host.OfferContents, folder);
-                if (export?.EndedAt + Retention > DateTimeOffset.UtcNow)
-                {
-                    Add(export!);
-                    continue;
-                }
-
-                export?.Withdraw();
-                Directory.Delete(folder, recursive: true);
+                // One whose day is over goes at once.
+                if (HostedExport.Read(_services, _host.OfferContents, folder) is { } export) Add(export);
+                else Directory.Delete(folder, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -96,7 +90,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_stop.IsCancellationRequested, this);
-            _exports.Add((export.Owner.Value, export.State.Id), export);
+            _exports[(export.Owner.Value, export.State.Id)] = export;
             if (export.EndedAt is null) _queue = RunAfterAsync(_queue, export);
             else _ = ForgetAsync(export);
         }
@@ -117,7 +111,8 @@ internal sealed class ComputerExportHost : IAsyncDisposable
                 await RemoveAsync(known).ConfigureAwait(false);
             }
 
-            string folder = Path.Combine(_directory, $"{computer.Fingerprint[..16]}-{parameters.Id:N}");
+            // Of its own: what is left of an earlier export with the ID can still be on its way out.
+            string folder = Path.Combine(_directory, Guid.NewGuid().ToString("N"));
             var export = new HostedExport(_services, _host.OfferContents, folder, computer, _nameOf(computer), parameters.Id, parameters.Job)
             {
                 StoppedWithItsQueue = StopAll,
@@ -136,13 +131,16 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     private async Task RunAfterAsync(Task previous, HostedExport export)
     {
         await Task.Yield();
-        using (_services.ShowOutput(export))
-        {
-            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await export.RunAsync().ConfigureAwait(false);
-        }
-
+        _ = ShowAsync(export);
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await export.RunAsync().ConfigureAwait(false);
         _ = ForgetAsync(export);
+    }
+
+    // One that is stopped while it waits ends before its turn.
+    private async Task ShowAsync(HostedExport export)
+    {
+        using (_services.ShowOutput(export)) await export.Ended.ConfigureAwait(false);
     }
 
     // An export that has ended goes once its day is over.

@@ -37,6 +37,7 @@ internal static class EncoderFacts
             var known when known.Contains("av1") => "AV1",
             var known when known.Contains("vp9") => "VP9",
             var known when known.Contains("264") => "H.264",
+            "jpeg" or "mjpeg" => "JPEG",
             _ => name,
         };
     }

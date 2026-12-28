@@ -224,7 +224,7 @@ internal sealed class HostedExport : IRunningOutput
         (Project project, Scene scene) = OpenScene(job);
         // The fonts that came with the project go before those of this computer.
         FontManager fonts = _services.Fonts.Fork();
-        fonts.LoadProjectFonts(project);
+        fonts.LoadExportFonts(project);
         ChosenEncoder encoder = await _services.ChooseEncoderAsync(job.Format, job.VideoSettings, job.AudioSettings, cancellationToken).ConfigureAwait(false);
         CheckMedia(job, scene, cancellationToken);
         if (job.Format.Video is not null)
@@ -307,6 +307,8 @@ internal sealed class HostedExport : IRunningOutput
         string root = Path.Combine(_folder, FilesFolder);
         string[] unreadable =
         [
+            // A file of this computer that happens to be where the project looks is not the one that was meant.
+            .. sources.Where(path => RemoteFilePaths.IsOutside(root, path)).Select(path => Path.GetFileName(path)),
             .. ExportSourceValidator.GetMissingPaths(sources).Select(path => Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/')),
             .. job.Files.Where(file => file.Streams is not null)
                 .AsParallel().WithDegreeOfParallelism(MaxDecoders).WithCancellation(cancellationToken)

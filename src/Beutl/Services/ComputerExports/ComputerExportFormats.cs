@@ -26,16 +26,20 @@ internal static class ComputerExportFormats
         VideoEncoderSettings video = controller.VideoSettings;
         AudioEncoderSettings audio = controller.AudioSettings;
         Rational rate = video.FrameRate.Value;
+        VideoDynamicRange? range = video.GetDynamicRange();
+        string? codec = EncoderFacts.DescribeVideoCodec(controller);
+        // As the encoder of the Mac does, whatever its settings say: H.264 has no HDR.
+        if (codec == "H.264" && range is VideoDynamicRange.Hdr10 or VideoDynamicRange.Hlg) codec = "HEVC";
         return new RemoteComputerExportFormat(
             Path.GetExtension(controller.OutputFile).ToLowerInvariant(),
             TypeFormat.ToString(encoder.GetType()),
             controller.IsVideoEnabled
                 ? new RemoteComputerExportVideo(
                     video.DestinationSize.Value.Width, video.DestinationSize.Value.Height, $"{rate.Numerator}/{rate.Denominator}",
-                    EncoderFacts.DescribeVideoCodec(controller),
+                    codec,
                     EncoderFacts.VideoRate(video) is { } bits ? (int)Math.Min(bits, int.MaxValue) : null,
                     video.IsUsed(video.KeyframeRate) && video.KeyframeRate.Value > 0 ? video.KeyframeRate.Value : null,
-                    video.GetDynamicRange()?.ToString())
+                    range?.ToString())
                 : null,
             controller.IsAudioEnabled
                 ? new RemoteComputerExportAudio(
@@ -110,6 +114,8 @@ internal static class ComputerExportFormats
             if (video.KeyframeInterval is { } frames) settings.KeyframeRate.Value = frames;
         }
 
+        if (format.Video is null) LeaveOut(controller.VideoSettings);
+        if (format.Audio is null) LeaveOut(controller.AudioSettings);
         if (!SetCodecs(controller, format)) return false;
         if (format.Audio is { } audio)
         {
@@ -122,9 +128,32 @@ internal static class ComputerExportFormats
         return controller.IsVideoEnabled == format.Video is not null && controller.IsAudioEnabled == format.Audio is not null;
     }
 
+    // The encoder of Windows has a codec that stands for none. The others go by the file.
+    private static void LeaveOut(MediaEncoderSettings settings)
+    {
+        if (EncoderFacts.FindCodec(settings) is { ValueType.IsEnum: true } property && Enum.TryParse(property.ValueType, "None", out object? none))
+            property.Value = none;
+    }
+
     private static bool SetCodecs(EncodingController controller, RemoteComputerExportFormat format)
         => SetCodec(controller.VideoSettings, format.Video?.Codec, () => EncoderFacts.DescribeVideoCodec(controller))
-           && SetCodec(controller.AudioSettings, format.Audio?.Codec, () => EncoderFacts.DescribeAudioCodec(controller));
+           && SetCodec(controller.AudioSettings, format.Audio?.Codec, () => EncoderFacts.DescribeAudioCodec(controller))
+           && IsPossible(controller);
+
+    // The encoder of Windows throws for a codec that the file cannot have.
+    private static bool IsPossible(EncodingController controller)
+    {
+        try
+        {
+            _ = controller.IsVideoEnabled;
+            _ = controller.IsAudioEnabled;
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
 
     private static bool SetCodec(MediaEncoderSettings settings, string? codec, Func<string?> describe)
     {

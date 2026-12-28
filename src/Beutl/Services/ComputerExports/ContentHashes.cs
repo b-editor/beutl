@@ -33,14 +33,12 @@ internal sealed class ContentHashes(string? path)
 
     public async Task<RemoteContent> GetAsync(string file, CancellationToken cancellationToken)
     {
-        var before = new FileInfo(file);
+        var info = new FileInfo(file);
+        // Before it is read: one that is written meanwhile is read again the next time.
+        (long size, long time) = (info.Length, info.LastWriteTimeUtc.Ticks);
         RemoteContent content = Find(file) ?? await ComputeAsync(file, cancellationToken).ConfigureAwait(false);
-        // One that was written meanwhile is read again the next time.
-        if (content.Size == before.Length)
-        {
-            _entries.Value[before.FullName] = new Entry(
-                content.Sha256, content.Size, before.LastWriteTimeUtc.Ticks, DateOnly.FromDateTime(DateTime.UtcNow).DayNumber);
-        }
+        if (content.Size == size)
+            _entries.Value[info.FullName] = new Entry(content.Sha256, size, time, DateOnly.FromDateTime(DateTime.UtcNow).DayNumber);
 
         return content;
     }
