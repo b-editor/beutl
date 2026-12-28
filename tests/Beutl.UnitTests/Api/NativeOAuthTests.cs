@@ -136,6 +136,8 @@ public class NativeOAuthTests
 
         if (result == "signed-in")
             Assert.That(await code, Is.EqualTo("valid"));
+        else if (result == "canceled")
+            Assert.ThrowsAsync<OperationCanceledException>(() => code);
         else
             Assert.ThrowsAsync<InvalidOperationException>(() => code);
         Assert.That(page, Does.Contain("<html lang=\"ja-JP\">"));

@@ -9,6 +9,9 @@ namespace Beutl.Api;
 
 internal static class LoopbackAuthorizationListener
 {
+    // The error that the server returns when the user declines on the consent page.
+    private const string DeclinedError = "access_denied";
+
     public static int GetRandomUnusedPort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -65,7 +68,9 @@ internal static class LoopbackAuthorizationListener
             context.Response.Headers["Cache-Control"] = "no-store";
             await context.Response.OutputStream.WriteAsync(page, ct).ConfigureAwait(false);
             context.Response.Close();
-            if (error is not null) throw new InvalidOperationException("Device authorization was declined or failed.");
+            // To the callers, declining is the same as canceling in Beutl.
+            if (error == DeclinedError) throw new OperationCanceledException("The user declined the device authorization.");
+            if (error is not null) throw new InvalidOperationException("Device authorization failed.");
             return code!;
         }
     }
@@ -75,8 +80,7 @@ internal static class LoopbackAuthorizationListener
         (string result, string title, string message) = error switch
         {
             null => ("signed-in", MessageStrings.SignInPage_SignedIn, MessageStrings.SignInPage_Return),
-            // The user declined on the consent page.
-            "access_denied" => ("canceled", MessageStrings.SignInPage_Canceled, MessageStrings.SignInPage_Return),
+            DeclinedError => ("canceled", MessageStrings.SignInPage_Canceled, MessageStrings.SignInPage_Return),
             _ => ("failed", MessageStrings.SignInPage_Failed, MessageStrings.SignInPage_Retry),
         };
         // The texts are in English where Beutl has no translation, whatever the language of the system is.
