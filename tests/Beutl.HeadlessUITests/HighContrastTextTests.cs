@@ -226,6 +226,7 @@ public class HighContrastTextTests
                 Button button = view.GetVisualDescendants().OfType<ExportButton>().Single()
                     .GetVisualDescendants().OfType<Button>().Single();
                 FluentIcon icon = button.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.IsEffectivelyVisible);
+                ExportProgressRing ring = button.GetVisualDescendants().OfType<ExportProgressRing>().Single();
                 TextBlock text = button.GetVisualDescendants().OfType<TextBlock>().Single();
                 TextBlock time = view.GetVisualDescendants().OfType<TextBlock>()
                     .Single(text => text.Name == "PART_CurrentTimeTextBlock");
@@ -248,7 +249,7 @@ public class HighContrastTextTests
                     }
                 });
 
-                // The fills that tell how an export went are the same in every theme, and so is the white on them.
+                // The fills that tell how an export went give way to the color of the system in high contrast.
                 button.Transitions = null;
                 foreach ((string state, string fill) in new[] { ("running", "#1D4FBF"), ("completed", "#1F7A48"), ("failed", "#A8323A") })
                 {
@@ -256,8 +257,9 @@ public class HighContrastTextTests
                     HeadlessTestHelpers.Render(1);
                     Assert.Multiple(() =>
                     {
-                        Assert.That(ColorOf(button.Background), Is.EqualTo(Color.Parse(fill)), $"the fill of {state} in {theme}");
-                        Assert.That(ColorOf(text.Foreground), Is.EqualTo(Colors.White), $"the text of {state} in {theme}");
+                        Assert.That(ColorOf(button.Background), Is.EqualTo(highContrast ? accent : Color.Parse(fill)), $"the fill of {state} in {theme}");
+                        Assert.That(ColorOf(text.Foreground), Is.EqualTo(onAccent), $"the text of {state} in {theme}");
+                        Assert.That(ColorOf(ring.Foreground), Is.EqualTo(onAccent), $"the ring of {state} in {theme}");
                     });
                     button.Classes.Set(state, false);
                 }

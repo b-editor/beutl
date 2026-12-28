@@ -17,11 +17,17 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="ExportButtonForeground" Color="White" />
+                    <SolidColorBrush x:Key="ExportButtonRunningBackground" Color="#1D4FBF" />
+                    <SolidColorBrush x:Key="ExportButtonCompletedBackground" Color="#1F7A48" />
+                    <SolidColorBrush x:Key="ExportButtonFailedBackground" Color="#A8323A" />
                 </ResourceDictionary>
-                <!--  FluentAvalonia's accent fill has the color of the window here.  -->
+                <!--  FluentAvalonia's accent fill has the color of the window here. The icon and the text tell the states apart.  -->
                 <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{DynamicResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="ExportButtonForeground" Color="{DynamicResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="ExportButtonRunningBackground" Color="{DynamicResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ExportButtonCompletedBackground" Color="{DynamicResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ExportButtonFailedBackground" Color="{DynamicResource SystemColorHighlightColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -40,16 +46,13 @@
             <Setter Property="Opacity" Value="0.9" />
         </Style>
         <Style Selector="Button#button.running">
-            <Setter Property="Background" Value="#1D4FBF" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonRunningBackground}" />
         </Style>
         <Style Selector="Button#button.completed">
-            <Setter Property="Background" Value="#1F7A48" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonCompletedBackground}" />
         </Style>
         <Style Selector="Button#button.failed">
-            <Setter Property="Background" Value="#A8323A" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonFailedBackground}" />
         </Style>
     </UserControl.Styles>
     <Button x:Name="button"
@@ -67,14 +70,16 @@
                                   Foreground="{Binding #button.Foreground}"
                                   Icon="ArrowExport"
                                   IsVisible="{Binding IsIdle.Value}" />
-                <local:ExportProgressRing IsVisible="{Binding IsRunning.Value}" Ratio="{Binding ButtonRatio.Value}" />
+                <local:ExportProgressRing Foreground="{Binding #button.Foreground}"
+                                          IsVisible="{Binding IsRunning.Value}"
+                                          Ratio="{Binding ButtonRatio.Value}" />
                 <icons:FluentIcon FontSize="16"
-                                  Foreground="White"
+                                  Foreground="{Binding #button.Foreground}"
                                   Icon="CheckmarkCircle"
                                   IconVariant="Filled"
                                   IsVisible="{Binding IsCompleted.Value}" />
                 <icons:FluentIcon FontSize="16"
-                                  Foreground="White"
+                                  Foreground="{Binding #button.Foreground}"
                                   Icon="ErrorCircle"
                                   IconVariant="Filled"
                                   IsVisible="{Binding IsFailed.Value}" />
