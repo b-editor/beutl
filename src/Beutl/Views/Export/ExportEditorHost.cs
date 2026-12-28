@@ -24,12 +24,14 @@ internal sealed class ExportEditorHost : Decorator
         if (change.Property != EditorProperty) return;
 
         // A setting has nothing to do in the menu of a property. The editors that an extension makes itself have menus of their own.
-        Child = Editor switch
+        Control? child = Editor switch
         {
             null => null,
             PropertyEditorViewModel => PropertyEditorContextToViewConverter.FieldWithoutMenu.Build(Editor),
             _ => PropertyEditorContextToViewConverter.Field.Build(Editor),
         };
-        if (Child is PropertyEditor row) row.EditorStyle = PropertyEditorStyle.Field;
+        // The host binds Editor against the field row. The control may bind its own DataContext against the editor.
+        Child = child is null ? null : new Decorator { DataContext = Editor, Child = child };
+        if (child is PropertyEditor row) row.EditorStyle = PropertyEditorStyle.Field;
     }
 }
