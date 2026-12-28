@@ -29,8 +29,6 @@ public class HomeLayoutTests
     {
         Directory.CreateDirectory(Path.Combine(_home, "agent-threads"));
 
-        HomeLayout.Prepare(_home);
-
         foreach (string entry in HomeLayout.Entries)
             Assert.That(HomeLayout.GetPath(_home, entry), Is.EqualTo(Path.Combine(_home, entry)));
         Assert.That(Directory.GetFileSystemEntries(_home), Has.Length.EqualTo(1));
@@ -39,9 +37,10 @@ public class HomeLayoutTests
     [Test]
     public void An_earlier_version_that_runs_on_a_new_home_later_does_not_take_it_back()
     {
-        HomeLayout.Prepare(_home);
+        HomeLayoutMigrationResult result = HomeLayoutMigration.Run(_home, () => throw new InvalidOperationException("There is nothing to move."));
         File.WriteAllText(Path.Combine(_home, "settings.json"), "{}");
 
+        Assert.That(result.Placed, Is.Empty);
         Assert.That(HomeLayout.ReadMarker(_home), Is.EquivalentTo(HomeLayout.Entries));
         Assert.That(HomeLayout.GetPath(_home, HomeLayout.Settings), Is.EqualTo(Path.Combine(_home, "config", "settings.json")));
     }

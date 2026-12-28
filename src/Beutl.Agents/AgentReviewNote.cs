@@ -13,7 +13,7 @@ public sealed record AgentReviewNote(
     string? SceneName = null,
     AgentNoteRegion? Region = null,
     IReadOnlyList<AgentNoteElement>? Elements = null,
-    string? ImagePath = null)
+    [property: JsonConverter(typeof(ThreadFilePathConverter))] string? ImagePath = null)
 {
     // As an excerpt of the conversation tells it to an agent that has not seen the message.
     internal string Describe()

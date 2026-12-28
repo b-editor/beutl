@@ -10,7 +10,9 @@ public sealed record StdioMcpServerSpec(
     string Name, string Command, IReadOnlyList<string>? Args = null, IReadOnlyDictionary<string, string>? Env = null)
     : McpServerSpec(Name);
 
-public sealed record AgentAttachedFile(string Path, string? MediaType = null, string? Label = null, string? Detail = null);
+public sealed record AgentAttachedFile(
+    [property: JsonConverter(typeof(ThreadFilePathConverter))] string Path,
+    string? MediaType = null, string? Label = null, string? Detail = null);
 
 // One transaction that another actor authored after the agent thread's own last edit.
 public sealed record AgentManualEditSummary(
