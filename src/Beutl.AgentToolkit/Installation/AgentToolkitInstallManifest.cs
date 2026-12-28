@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Beutl.AgentToolkit.Installation;
 
@@ -51,6 +52,10 @@ public sealed record AgentToolkitInstallation(string AgentId, AgentInstallScope 
 
     // The Location of its entry in McpTargets.
     public string? McpLocation { get; init; }
+
+    // Registration did not finish, even if an earlier target is still recorded.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool McpPending { get; init; }
 
     // The file and property set by hand for that entry, null where they are the agent's own.
     public string? McpConfigFileName { get; init; }

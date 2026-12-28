@@ -57,6 +57,40 @@ public sealed class ExternalAgentsTests
         });
     }
 
+    [Test, NonParallelizable]
+    public async Task A_relative_codex_home_requires_attention_and_keeps_the_retry_pending()
+    {
+        string? previous = Environment.GetEnvironmentVariable("CODEX_HOME");
+        try
+        {
+            Environment.SetEnvironmentVariable("CODEX_HOME", "relative");
+            await InstallAsync("codex");
+            var manager = Manager();
+            var updater = new ExternalAgentUpdater(Config(), manager);
+            var result = await updater.UpdateAsync();
+            Assert.That(result.NeedsAttention, Is.True);
+            Assert.That(result.Message, Does.Contain(SettingsStrings.AiAgents_CodexHomeMustBeAbsolute));
+            Assert.That(manager.List(AgentToolkitOptionalGroups.None).Single().Installation.McpPending, Is.True);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CODEX_HOME", previous);
+        }
+    }
+
+    [TestCase("cursor")]
+    [TestCase("claude-code")]
+    public async Task A_missing_server_requires_attention_until_registration_can_retry(string agent)
+    {
+        var manager = Manager();
+        var groups = AgentToolkitOptionalGroups.None;
+        await manager.InstallAsync(new AgentToolkitInstallRequest(manager.Resolve(agent, AgentInstallScope.Global, "")));
+        var report = await manager.UpdateAsync(manager.List(groups).Single(), null, groups);
+        Assert.That(manager.List(groups).Single().Installation.McpPending, Is.True);
+        Assert.That(AiAgentSettingsPageViewModel.NeedsAttention(report), Is.True);
+        Assert.That(AiAgentSettingsPageViewModel.DescribeRemarks(report), Does.Contain(SettingsStrings.AiAgents_McpMissing));
+    }
+
     private string Project(string name = "project") => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 
     private static AiAgentConfig Config() => new() { StdioCommand = { Value = "beutl-mcp" } };

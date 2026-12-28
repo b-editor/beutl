@@ -42,7 +42,9 @@ internal sealed record AgentToolkitInstallReport(
     IReadOnlyList<BackedUpFile> BackedUpFiles,
     IReadOnlyList<string> RemovedFiles,
     ManualMcpEdit? ManualMcpEdit,
-    IReadOnlyList<string> CliErrors);
+    IReadOnlyList<string> CliErrors,
+    bool McpServerMissing,
+    bool McpBlockedByRelativeCodexHome);
 
 // The places of an installation, null where it has nothing.
 internal sealed record AgentToolkitDestinations(string? Skills, string? Subagents, string? Mcp)
@@ -133,7 +135,9 @@ internal sealed class AgentToolkitInstallationManager
         manifest = manifest with { Files = [.. manifest.Files.Select(file => file with { Path = ResolvePath(file.Path) })] };
 
         // Without the unrecorded registrations, an update would leave their old entries, which hold a token, where they are.
-        if (manifest.McpTargets is null && AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(manifest))
+        bool outdated = AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(manifest);
+        bool emptyTargets = manifest.McpTargets is { Count: 0 };
+        if (manifest.McpTargets is null && outdated)
         {
             manifest = manifest with
             {
@@ -141,8 +145,20 @@ internal sealed class AgentToolkitInstallationManager
             };
         }
 
-        return manifest with { Installations = AgentToolkitInstallationFinder.Find(manifest, PreferredAgentId, UserProfile) };
+        var installations = AgentToolkitInstallationFinder.Find(manifest, PreferredAgentId, UserProfile);
+        // Older installers saved an empty list at layout zero after a failed registration.
+        // Recover the request on the existing rows without inventing another installation.
+        if (emptyTargets && outdated && !installations.Any(item => item.McpPending))
+        {
+            installations = [.. installations.Select(item => SupportsMcp(GetTarget(item))
+                ? item with { McpPending = true, McpLocation = null }
+                : item)];
+        }
+
+        return manifest with { Installations = installations };
     }
+
+    private static bool SupportsMcp(AgentToolkitTarget target) => target.CanRegisterMcp || target.HasRelativeCodexHome;
 
     // Null when nothing is left of it: its files were removed by hand.
     private AgentToolkitInstallationStatus? Describe(
@@ -161,7 +177,7 @@ internal sealed class AgentToolkitInstallationManager
         if (skills.Length == 0 && subagents.Length == 0 && mcp is null)
             return null;
 
-        bool behind = mcp is { Layout: < AgentToolkitInstallManifest.CurrentMcpLayout }
+        bool behind = installation.McpPending || mcp is { Layout: < AgentToolkitInstallManifest.CurrentMcpLayout }
                       || (skills.Length > 0 && IsBehind(installation, installation.Skills!, AgentToolkitAssetKind.Skill, skills))
                       || (subagents.Length > 0
                           && IsBehind(installation, installation.Subagents!, AgentToolkitAssetKind.Subagent, subagents));
@@ -242,7 +258,7 @@ internal sealed class AgentToolkitInstallationManager
         {
             InstallSkills = status.HasSkills,
             InstallSubagents = status.HasSubagents,
-            InstallMcp = status.HasMcp,
+            InstallMcp = status.HasMcp || status.Installation.McpPending,
             McpServer = mcpServer,
             OptionalGroups = optionalGroups,
         };
@@ -366,7 +382,9 @@ internal sealed class AgentToolkitInstallationManager
 
         IReadOnlyList<string> removed = Record(request, installSubagents, result, mcp);
         return new AgentToolkitInstallReport(
-            result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors);
+            result.InstalledFiles, result.BackedUpFiles, removed, result.ManualMcpEdit, cliErrors,
+            McpServerMissing: request.InstallMcp && server is null && target.CanRegisterMcp,
+            McpBlockedByRelativeCodexHome: request.InstallMcp && target.HasRelativeCodexHome);
     }
 
     // Records the install, and removes the files of an earlier one that this build no longer ships, but only among the
@@ -404,24 +422,24 @@ internal sealed class AgentToolkitInstallationManager
                 && (!mcp.IsConfigFile || !isRemoved(mcp.Location)))];
         }
 
-        // Advance the MCP layout only when this install replaced the entry or there is nothing to migrate,
-        // and no other target is left behind; otherwise keep the old layout, which asks for the update.
         InstalledMcpTarget[] mcpTargets = installedMcp is null ? otherMcp : [installedMcp, .. otherMcp];
-        bool mcpSettled = installedMcp is not null || !request.InstallMcp
-                          || (!target.HasRelativeCodexHome && !target.CanRegisterMcp);
-        int mcpLayout = mcpSettled && mcpTargets.All(mcp => mcp.Layout >= AgentToolkitInstallManifest.CurrentMcpLayout)
-            ? AgentToolkitInstallManifest.CurrentMcpLayout
-            : previous?.McpLayout ?? 0;
         string[] optionalGroups = [.. request.OptionalGroups.Order(StringComparer.Ordinal)];
+        var installations = RecordInstallation(previous, request, installedSubagents, installedMcp, optionalGroups);
         AgentToolkitInstallManifestStore.Save(ManifestPath, new AgentToolkitInstallManifest(
             AgentToolkitInstallManifestStore.ComputeAssetsHash(Assets.Offered(request.OptionalGroups)),
             [.. result.AssetFileRecords, .. carriedOver],
-            mcpLayout,
+            GetMcpLayout(installations, mcpTargets),
             mcpTargets,
             optionalGroups,
-            RecordInstallation(previous, request, installedSubagents, installedMcp, optionalGroups)));
+            installations));
         return removed;
     }
+
+    // Recompute after removal too. An empty target list at layout zero would suggest a failed registration.
+    private static int GetMcpLayout(
+        IReadOnlyList<AgentToolkitInstallation> installations, IReadOnlyList<InstalledMcpTarget> targets)
+        => installations.Any(item => item.McpPending) ? 0
+            : targets.Count > 0 ? targets.Min(target => target.Layout) : AgentToolkitInstallManifest.CurrentMcpLayout;
 
     // The others are recorded with it, also those that were only told from their files until now.
     private AgentToolkitInstallation[] RecordInstallation(
@@ -434,6 +452,9 @@ internal sealed class AgentToolkitInstallationManager
         AgentToolkitInstallation? earlier = known.FirstOrDefault(other => AgentToolkitInstallationFinder.IsSame(other, installation));
         installation = (earlier ?? installation) with
         {
+            McpPending = request.InstallMcp
+                ? installedMcp is null && SupportsMcp(target)
+                : earlier?.McpPending ?? false,
             Skills = request.InstallSkills
                 ? new InstalledAssets(target.SkillsDirectory, Hash(AgentToolkitAssetKind.Skill), optionalGroups)
                 : earlier?.Skills,
@@ -441,13 +462,13 @@ internal sealed class AgentToolkitInstallationManager
                 ? new InstalledAssets(target.SubagentsDirectory!, Hash(AgentToolkitAssetKind.Subagent))
                 : earlier?.Subagents,
         };
-        if (installedMcp is not null)
+        if (installedMcp is not null || (request.InstallMcp && installation.McpPending))
         {
             // Only what differs from the agent's own is kept, so that the entry follows the agent otherwise.
             AgentToolkitTarget own = Resolve(target.AgentId, target.Scope, target.Root);
             installation = installation with
             {
-                McpLocation = installedMcp.Location,
+                McpLocation = installedMcp?.Location ?? (previous is null ? null : FindMcpTarget(previous, installation)?.Location),
                 McpConfigFileName = target.McpConfigFileName == own.McpConfigFileName ? null : target.McpConfigFileName,
                 McpServersPropertyName = target.McpServersPropertyName == own.McpServersPropertyName ? null : target.McpServersPropertyName,
             };
@@ -640,8 +661,6 @@ internal sealed class AgentToolkitInstallationManager
         {
             Files = remainingFiles,
             McpTargets = remainingMcp,
-            McpLayout = remainingMcp.Length > 0
-                ? remainingMcp.Min(target => target.Layout) : AgentToolkitInstallManifest.CurrentMcpLayout,
         };
         SaveOrDelete(updated with { Installations = RecordRemoval(current, updated, installation, selected) });
         return (removed, [.. kept]);
@@ -660,14 +679,21 @@ internal sealed class AgentToolkitInstallationManager
                 .Where(other => other is not { Skills: null, Subagents: null, McpLocation: null })
         ];
 
-        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced) => reduced with
+        AgentToolkitInstallation Reduce(AgentToolkitInstallation reduced)
         {
-            Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
-                ? null : reduced.Skills,
-            Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
-                ? null : reduced.Subagents,
-            McpLocation = IsGone(FindMcpTarget(updated, reduced)?.Location, selected.Mcp) ? null : reduced.McpLocation,
-        };
+            string? location = FindMcpTarget(updated, reduced)?.Location;
+            bool shared = location is not null && selected.Shared.Contains(location);
+            bool gaveUpMcp = shared || (selected.Mcp is not null && location is null);
+            return reduced with
+            {
+                Skills = IsGone(GetPlace(updated, reduced, reduced.Skills, AgentToolkitAssetKind.Skill), selected.Skills)
+                    ? null : reduced.Skills,
+                Subagents = IsGone(GetPlace(updated, reduced, reduced.Subagents, AgentToolkitAssetKind.Subagent), selected.Subagents)
+                    ? null : reduced.Subagents,
+                McpLocation = location is null || shared ? null : reduced.McpLocation,
+                McpPending = !gaveUpMcp && reduced.McpPending,
+            };
+        }
 
         bool IsGone(string? place, string? removed) => place is null || (removed is null && selected.Shared.Contains(place));
     }
@@ -677,7 +703,10 @@ internal sealed class AgentToolkitInstallationManager
         if (manifest is { Files.Count: 0, McpTargets: null or { Count: 0 }, Installations: null or { Count: 0 } })
             File.Delete(ManifestPath);
         else
-            AgentToolkitInstallManifestStore.Save(ManifestPath, manifest);
+            AgentToolkitInstallManifestStore.Save(ManifestPath, manifest with
+            {
+                McpLayout = GetMcpLayout(manifest.Installations!, manifest.McpTargets!),
+            });
     }
 
     private enum FileMatch { Outside, Inside, Inaccessible }
