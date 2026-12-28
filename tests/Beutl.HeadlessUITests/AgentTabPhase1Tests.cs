@@ -250,7 +250,7 @@ public sealed class AgentTabPhase1Tests
             foreach (var thread in new[] { first, second })
             {
                 marks.Show(HistoryOrigin.ForAgentTurn(thread.Id, Guid.NewGuid()),
-                    [new AgentElementEdit(new Element(), AgentElementChange.Changed, [GraphicsStrings.Fill])]);
+                    [new AgentElementEdit(new Element(), AgentElementChange.Changed, [GraphicsStrings.Fill])], commit: 1);
             }
 
             HeadlessTestHelpers.Render(2);

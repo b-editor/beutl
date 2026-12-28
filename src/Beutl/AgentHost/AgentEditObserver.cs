@@ -26,7 +26,9 @@ internal sealed class AgentEditObserver : IDisposable
     private readonly Scene _scene;
     private readonly AgentEditMarks _marks;
     private readonly IDisposable _subscription;
+    // The newest commit there was, and the newest that is not undone.
     private long _lastCommit;
+    private long _appliedCommit;
     private int _redoCount;
 
     private AgentEditObserver(HistoryManager history, Scene scene, AgentEditMarks marks)
@@ -34,7 +36,7 @@ internal sealed class AgentEditObserver : IDisposable
         _history = history;
         _scene = scene;
         _marks = marks;
-        _lastCommit = history.PeekUndo()?.CommitSequence ?? 0;
+        _lastCommit = _appliedCommit = history.PeekUndo()?.CommitSequence ?? 0;
         _redoCount = history.RedoCount;
         _subscription = history.StateChanged.Subscribe(_ => OnHistoryChanged());
     }
@@ -70,17 +72,23 @@ internal sealed class AgentEditObserver : IDisposable
         int redoCount = _history.RedoCount;
         bool isUndone = redoCount > _redoCount;
         _redoCount = redoCount;
-        HistoryTransaction[] commits = [.. _history.GetUndoTransactionsSnapshot().Where(edit => edit.CommitSequence > _lastCommit)];
-        if (commits.Length > 0) _lastCommit = commits.Max(edit => edit.CommitSequence);
+        HistoryOrigin current = HistoryOriginScope.CurrentOrUser;
+        HistoryTransaction[] applied = _history.GetUndoTransactionsSnapshot();
+        // What is redone is the work of who redoes it.
+        (HistoryOrigin Author, HistoryTransaction Commit)[] edits =
+        [
+            .. applied.Where(commit => commit.CommitSequence > _appliedCommit)
+                .Select(commit => (commit.CommitSequence > _lastCommit ? commit.Origin : current, commit)),
+        ];
+        _appliedCommit = applied is [.., var last] ? last.CommitSequence : 0;
+        _lastCommit = Math.Max(_lastCommit, _appliedCommit);
 
-        if ((isUndone && HistoryOriginScope.CurrentOrUser.Kind == HistoryOriginKind.User)
-            || commits.Any(edit => edit.Origin.Kind == HistoryOriginKind.User))
-        {
+        if (isUndone) _marks.Revert(_appliedCommit);
+        if ((isUndone && current.Kind == HistoryOriginKind.User) || edits.Any(edit => edit.Author.Kind == HistoryOriginKind.User))
             _marks.DismissFinished();
-        }
 
-        foreach (HistoryTransaction commit in commits.Where(edit => edit.Origin.Kind != HistoryOriginKind.User))
-            _marks.Show(commit.Origin, Describe(_scene, commit.Operations));
+        foreach ((HistoryOrigin author, HistoryTransaction commit) in edits.Where(edit => edit.Author.Kind != HistoryOriginKind.User))
+            _marks.Show(author, Describe(_scene, commit.Operations), commit.CommitSequence);
     }
 
     // Each element once, in the order that they were changed in.

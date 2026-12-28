@@ -385,7 +385,7 @@ public sealed class AgentEditFollowerTests
             Assert.Multiple(() =>
             {
                 Assert.That(marks.Marks.Value.Single().Latest.Single().Element, Is.SameAs(fixture.Far));
-                Assert.That(marks.Marks.Value.Single().Touched, Is.EquivalentTo(new[] { fixture.Near, fixture.Far }));
+                Assert.That(marks.Marks.Value.Single().Touched.Keys, Is.EquivalentTo(new[] { fixture.Near, fixture.Far }));
             });
         }
         finally

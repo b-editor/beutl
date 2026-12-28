@@ -69,6 +69,12 @@ public sealed class AgentEditMarkTests
         await host.RenderAsync();
     }
 
+    private static async Task MoveHistoryAsync(PreviewEditingHost host, HistoryOrigin? agent, bool redo = false)
+    {
+        using (HistoryOriginScope.Enter(agent)) Assert.That(redo ? host.History.Redo() : host.History.Undo(), Is.True);
+        await host.RenderAsync();
+    }
+
     private static ElementAgentMark? TimelineMarkOf(PreviewEditingHost host, int element)
         => host.Editor.FindToolTab<TimelineTabViewModel>()!.RealizedElements.Single(item => item.Model == host.Elements[element]).AgentMark.Value;
 
@@ -217,6 +223,65 @@ public sealed class AgentEditMarkTests
     }
 
     [AvaloniaTest]
+    public async Task An_edit_that_shows_only_in_part_has_a_button_for_the_rest()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        using var turn = new Turn(host);
+
+        await EditAsync(host, turn.Agent, () =>
+        {
+            TextOf(host, Title).Size.Value = 100;
+            TextOf(host, Ending).Text.Value = "また、夏に";
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(OverlayOf(host).Frames, Has.Count.EqualTo(1));
+            Assert.That(OverlayOf(host).Tags.Single().Text, Is.EqualTo(Changed(GraphicsStrings.TextBlock_Size)));
+            Assert.That(OverlayOf(host).Chips.Single().TimeText, Is.EqualTo("0:09"));
+            Assert.That(OverlayOf(host).Chips.Single().Text, Is.EqualTo(string.Format(AgentStrings.EditMark_ElementChanged, "エンディング", GraphicsStrings.TextBlock_Text)));
+        });
+        await host.CaptureAsync("agent-in-part");
+    }
+
+    [AvaloniaTest]
+    public async Task What_is_undone_has_no_mark([Values] bool byUser)
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        using var turn = new Turn(host);
+        HistoryOrigin? actor = byUser ? null : turn.Agent;
+        await EditAsync(host, turn.Agent, () => TextOf(host, Title).Size.Value = 100);
+        await EditAsync(host, turn.Agent, () => TextOf(host, Subtitle).Size.Value = 60);
+
+        await MoveHistoryAsync(host, actor);
+        Assert.Multiple(() =>
+        {
+            Assert.That(OverlayOf(host).Children, Is.Empty);
+            Assert.That(TimelineMarkOf(host, Subtitle), Is.Null);
+            Assert.That(TimelineMarkOf(host, Title)?.IsLatest, Is.False, "What was not undone keeps its dot.");
+        });
+
+        await MoveHistoryAsync(host, actor, redo: true);
+        Assert.That(OverlayOf(host).Tags.Select(tag => tag.Text), Is.EqualTo(byUser ? [] : new[] { Changed(GraphicsStrings.TextBlock_Size) }));
+
+        await EditAsync(host, turn.Agent, () => TextOf(host, Title).Text.Value = "北海道の夏");
+        Assert.That(OverlayOf(host).Tags.Single().Text, Is.EqualTo(Changed(GraphicsStrings.TextBlock_Text)), "The agent goes on.");
+    }
+
+    [AvaloniaTest]
+    public async Task An_element_whose_deletion_is_undone_has_no_mark()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        using var turn = new Turn(host);
+        await host.RenderAsync();
+
+        await EditAsync(host, turn.Agent, () => host.Editor.Scene.Children.Remove(host.Elements[Subtitle]));
+        Assert.That(OverlayOf(host).Frames.Single().Style, Is.EqualTo(AgentFrameStyle.Dashed));
+        await MoveHistoryAsync(host, turn.Agent);
+        Assert.That(OverlayOf(host).Children, Is.Empty);
+        Assert.That(MarksOf(host).Marks.Value, Is.Empty);
+    }
+
+    [AvaloniaTest]
     public async Task What_the_user_has_selected_keeps_its_handles_and_gets_a_tag_alone()
     {
         using PreviewEditingHost host = await OpenAsync();
@@ -301,6 +366,24 @@ public sealed class AgentEditMarkTests
     }
 
     [AvaloniaTest]
+    public async Task The_timeline_shows_the_last_agent_that_changed_an_element()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        using var first = new Turn(host);
+        using var second = new Turn(host);
+        await EditAsync(host, first.Agent, () => TextOf(host, Title).Size.Value = 100);
+        await EditAsync(host, second.Agent, () => TextOf(host, Title).Text.Value = "北海道の夏");
+        Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[1], Changed(GraphicsStrings.TextBlock_Text))));
+
+        await EditAsync(host, first.Agent, () => TextOf(host, Title).Size.Value = 90);
+        Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[0], Changed(GraphicsStrings.TextBlock_Size))));
+
+        first.Dispose();
+        second.Dispose();
+        Assert.That(TimelineMarkOf(host, Title), Is.EqualTo(new ElementAgentMark(AgentEditMarks.Colors[0], null)));
+    }
+
+    [AvaloniaTest]
     public async Task An_agent_outside_of_Beutl_is_done_after_a_pause()
     {
         using PreviewEditingHost host = await OpenAsync();
@@ -313,7 +396,7 @@ public sealed class AgentEditMarkTests
         Assert.That(OverlayOf(host).Frames.Single().Style, Is.EqualTo(AgentFrameStyle.Faint));
 
         await EditAsync(host, agent, () => TextOf(host, Subtitle).Size.Value = 60);
-        Assert.That(MarksOf(host).Marks.Value.Single().Touched, Is.EquivalentTo(new[] { host.Elements[Subtitle] }), "What it does next is another work.");
+        Assert.That(MarksOf(host).Marks.Value.Single().Touched.Keys, Is.EquivalentTo(new[] { host.Elements[Subtitle] }), "What it does next is another work.");
     }
 
     [AvaloniaTest]
@@ -372,13 +455,13 @@ public sealed class AgentEditMarkTests
             text.Size.Value = 91;
             text.LetterSpacing.Value = 3;
         });
-        Assert.That(MarksOf(host).Marks.Value.Single().Text,
+        Assert.That(AgentEditMark.GetText(MarksOf(host).Marks.Value.Single().Latest),
             Is.EqualTo(string.Format(AgentStrings.EditMark_Changed, string.Format(AgentStrings.EditMark_More, GraphicsStrings.TextBlock_Text, 2))));
 
         async Task Check(Action edit, params string[] names)
         {
             await EditAsync(host, turn.Agent, edit);
-            Assert.That(MarksOf(host).Marks.Value.Single().Text, Is.EqualTo(Changed(names)));
+            Assert.That(AgentEditMark.GetText(MarksOf(host).Marks.Value.Single().Latest), Is.EqualTo(Changed(names)));
         }
     }
 }

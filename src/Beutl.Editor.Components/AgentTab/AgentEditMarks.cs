@@ -43,24 +43,24 @@ internal sealed record AgentElementEdit(Element Element, AgentElementChange Chan
     internal static string Format(string format, params object[] args) => string.Format(CultureInfo.CurrentCulture, format, args);
 }
 
-// What an agent does in the scene: its last edit, and every element it touched in the same work. Once the work is over, only
-// what was deleted is left of the last edit, for its short time.
+// What an agent does in the scene: its last edit, which is the history's Commit, and every element it touched in the same work,
+// with the commit that did so first. Once the work is over, only what was deleted is left of the last edit, for its short time.
 internal sealed record AgentEditMark(
-    HistoryOrigin Author, Color Color, ImmutableArray<AgentElementEdit> Latest, ImmutableHashSet<Element> Touched, bool IsFinished)
+    HistoryOrigin Author, Color Color, ImmutableArray<AgentElementEdit> Latest, long Commit, ImmutableDictionary<Element, long> Touched, bool IsFinished)
 {
     // With this many the frames are thin, and one tag stands for all.
     public const int ManyCount = 4;
 
     public bool IsOfMany => Latest.Length >= ManyCount;
 
-    public string Text => Latest is [var only] ? only.ShortText : CountText;
+    public static string GetText(IReadOnlyList<AgentElementEdit> edits) => edits is [var only] ? only.ShortText : GetCountText(edits);
 
-    public string FullText => Latest is [var only] ? only.FullText : CountText;
+    public static string GetFullText(IReadOnlyList<AgentElementEdit> edits) => edits is [var only] ? only.FullText : GetCountText(edits);
 
-    private string CountText => AgentElementEdit.Format(
-        Latest.All(edit => edit.Change == AgentElementChange.Added) ? AgentStrings.EditMark_ElementsAdded
-        : Latest.All(edit => edit.Change == AgentElementChange.Removed) ? AgentStrings.EditMark_ElementsRemoved
-        : AgentStrings.EditMark_ElementsChanged, Latest.Length);
+    private static string GetCountText(IReadOnlyList<AgentElementEdit> edits) => AgentElementEdit.Format(
+        edits.All(edit => edit.Change == AgentElementChange.Added) ? AgentStrings.EditMark_ElementsAdded
+        : edits.All(edit => edit.Change == AgentElementChange.Removed) ? AgentStrings.EditMark_ElementsRemoved
+        : AgentStrings.EditMark_ElementsChanged, edits.Count);
 }
 
 // Marks what agents have just changed in an editor's scene, for the preview and the timeline. Each agent that works at the same
@@ -113,7 +113,7 @@ internal sealed class AgentEditMarks : IDisposable
         Finish(mark => mark.Author.TurnId == turnId);
     }
 
-    public void Show(HistoryOrigin author, ImmutableArray<AgentElementEdit> edits)
+    public void Show(HistoryOrigin author, ImmutableArray<AgentElementEdit> edits, long commit)
     {
         if (edits.IsEmpty) return;
 
@@ -122,15 +122,28 @@ internal sealed class AgentEditMarks : IDisposable
         // The next work of the same agent takes the place of what it left.
         if (current is null) marks = marks.RemoveAll(mark => mark.Author.IsSameActor(author));
 
-        ImmutableHashSet<Element> touched = (current?.Touched ?? [])
-            .Union(edits.Where(edit => edit.Change != AgentElementChange.Removed).Select(edit => edit.Element))
-            .Except(edits.Where(edit => edit.Change == AgentElementChange.Removed).Select(edit => edit.Element));
-        var next = new AgentEditMark(author, current?.Color ?? FindColor(marks), edits, touched, IsFinished: false);
+        ImmutableDictionary<Element, long> touched = current?.Touched ?? ImmutableDictionary<Element, long>.Empty;
+        foreach (AgentElementEdit edit in edits)
+        {
+            touched = edit.Change == AgentElementChange.Removed ? touched.Remove(edit.Element)
+                : touched.ContainsKey(edit.Element) ? touched : touched.Add(edit.Element, commit);
+        }
+
+        var next = new AgentEditMark(author, current?.Color ?? FindColor(marks), edits, commit, touched, IsFinished: false);
         Update(current is null ? marks.Add(next) : marks.Replace(current, next));
 
         if (author.Kind != HistoryOriginKind.AgentTurn) Restart(_idle);
         if (edits.Any(edit => edit.Change == AgentElementChange.Removed)) Restart(_removed);
     }
+
+    // The commits after this one were undone, so what they changed is as it was.
+    public void Revert(long lastCommit)
+        => Update([
+            .. _marks.Value.Select(mark => mark.Commit > lastCommit
+                    ? mark with { Latest = [], Touched = mark.Touched.RemoveRange(mark.Touched.Where(item => item.Value > lastCommit).Select(item => item.Key)) }
+                    : mark)
+                .Where(HasAnything),
+        ]);
 
     // The user goes on, and has seen what is over.
     public void DismissFinished() => Update(_marks.Value.RemoveAll(mark => mark.IsFinished));

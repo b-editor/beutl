@@ -138,28 +138,27 @@ public partial class PlayerView
             AgentEditMark mark = marks[i];
             if (mark.IsFinished)
             {
-                foreach (Element element in mark.Touched) AddFrame(element, AgentFrameStyle.Faint);
+                foreach (Element element in mark.Touched.Keys) AddFrame(element, AgentFrameStyle.Faint);
             }
 
             if (mark.Latest.IsEmpty) continue;
 
-            Element? first = null;
+            var shown = new List<AgentElementEdit>();
+            var hidden = new List<AgentElementEdit>();
             foreach (AgentElementEdit edit in mark.Latest)
             {
                 AgentFrameStyle style = edit.Change == AgentElementChange.Removed ? AgentFrameStyle.Dashed
                     : mark.IsOfMany ? AgentFrameStyle.Faint : AgentFrameStyle.Strong;
-                if (AddFrame(edit.Element, style)) first ??= edit.Element;
+                (AddFrame(edit.Element, style) ? shown : hidden).Add(edit);
             }
 
-            if (first is null)
-            {
-                AddChip(mark);
-                continue;
-            }
+            if (hidden.Count > 0) AddChip(mark.Color, hidden);
+            if (shown.Count == 0) continue;
 
+            Element first = shown[0].Element;
             // The bar of what is selected in the preview is above it. A second agent keeps away from the first one's tag.
             bool isBelow = i % 2 == 1 || (selected.Contains(first) && viewModel is { IsSelectedHere.Value: true, ShowsPreviewBar.Value: true });
-            tags.Add(new AgentMarkOverlay.Tag(mark.Color, mark.Text, mark.IsOfMany ? null : FindBounds(FindFrame(first)!), isBelow, tags.Count));
+            tags.Add(new AgentMarkOverlay.Tag(mark.Color, AgentEditMark.GetText(shown), mark.IsOfMany ? null : FindBounds(FindFrame(first)!), isBelow, tags.Count));
 
             bool AddFrame(Element element, AgentFrameStyle style)
             {
@@ -178,13 +177,13 @@ public partial class PlayerView
                 ? Inflate([.. corners.Select(corner => toOverlay.Transform(viewport.ToPreview(corner.ToAvaPoint())))])
                 : null;
 
-        void AddChip(AgentEditMark mark)
+        void AddChip(Avalonia.Media.Color color, List<AgentElementEdit> hidden)
         {
-            Element? hidden = mark.Latest.Where(edit => edit.Change != AgentElementChange.Removed).Select(edit => edit.Element)
+            Element? target = hidden.Where(edit => edit.Change != AgentElementChange.Removed).Select(edit => edit.Element)
                 .FirstOrDefault(element => !element.Range.Contains(now));
-            MediaTime? time = hidden is null ? null : FindTimeToShow(hidden, viewModel.GetFrameRate());
+            MediaTime? time = target is null ? null : FindTimeToShow(target, viewModel.GetFrameRate());
             chips.Add(new AgentMarkOverlay.Chip(
-                mark.Color, mark.FullText, hidden is null ? null : FormatTime(hidden.Start.Value - viewModel.EditViewModel.Scene.Start.Value), time));
+                color, AgentEditMark.GetFullText(hidden), target is null ? null : FormatTime(target.Start.Value - viewModel.EditViewModel.Scene.Start.Value), time));
         }
     }
 

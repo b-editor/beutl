@@ -18,10 +18,14 @@ internal sealed record ElementAgentMark(Color Color, string? Text)
 
     public static IBrush TextBrush { get; } = new ImmutableSolidColorBrush(AgentEditMarks.TextColor);
 
+    // Of more than one agent, the last one that changed the element.
     public static ElementAgentMark? Find(ImmutableArray<AgentEditMark> marks, Element element)
-        => marks.Select(mark => mark.Latest.FirstOrDefault(edit => edit.Element == element) is { } edit ? new ElementAgentMark(mark.Color, edit.ShortText) : null)
-               .FirstOrDefault(found => found is not null)
-           ?? (marks.LastOrDefault(mark => mark.Touched.Contains(element)) is { } touched ? new ElementAgentMark(touched.Color, null) : null);
+    {
+        AgentEditMark[] lastFirst = [.. marks.OrderByDescending(mark => mark.Commit)];
+        return lastFirst.Select(mark => mark.Latest.FirstOrDefault(edit => edit.Element == element) is { } edit ? new ElementAgentMark(mark.Color, edit.ShortText) : null)
+                   .FirstOrDefault(found => found is not null)
+               ?? (lastFirst.FirstOrDefault(mark => mark.Touched.ContainsKey(element)) is { } touched ? new ElementAgentMark(touched.Color, null) : null);
+    }
 }
 
 public sealed partial class ElementViewModel
