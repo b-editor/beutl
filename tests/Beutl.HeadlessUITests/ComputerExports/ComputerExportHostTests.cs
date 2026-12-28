@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor;
@@ -219,9 +220,12 @@ public sealed class ComputerExportHostTests
         Assert.That(studio.Outputs, Is.Empty);
     }
 
-    // As after a crash, or once the day is over.
+    // Without a record, as after a crash, nobody knows what it is.
     [AvaloniaTest]
-    public async Task What_nobody_can_get_any_more_is_deleted([Values] bool crashed)
+    [TestCase(23, true)]
+    [TestCase(25, false)]
+    [TestCase(null, false)]
+    public async Task What_came_of_an_export_is_there_for_a_day(int? hours, bool isThere)
     {
         var encoder = new FrameEncoder();
         var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
@@ -231,14 +235,24 @@ public sealed class ComputerExportHostTests
 
         await studio.StopAsync();
         string record = Directory.EnumerateFiles(studio.ExportsDirectory, "export.json", SearchOption.AllDirectories).Single();
-        if (crashed) File.Delete(record);
-        else File.WriteAllText(record, File.ReadAllText(record).Replace($"\"endedAt\":\"{DateTime.UtcNow:yyyy}", "\"endedAt\":\"2020"));
+        if (hours is { } age)
+        {
+            JsonNode json = JsonNode.Parse(File.ReadAllText(record))!;
+            json["endedAt"] = DateTimeOffset.UtcNow.AddHours(-age);
+            File.WriteAllText(record, json.ToJsonString());
+        }
+        else
+        {
+            File.Delete(record);
+        }
+
         await studio.StartAsync();
         await UntilAsync(() => laptop.Sees(studio) && studio.Sees(laptop));
 
         await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
-        await AssertNotFoundAsync(connection, start.Id);
-        Assert.That(Directory.EnumerateFileSystemEntries(studio.ExportsDirectory), Is.Empty);
+        if (isThere) Assert.That((await GetStatusAsync(connection, start.Id)).State, Is.EqualTo(RemoteComputerExportState.Completed));
+        else await AssertNotFoundAsync(connection, start.Id);
+        Assert.That(Directory.EnumerateFileSystemEntries(studio.ExportsDirectory).Any(), Is.EqualTo(isThere));
     }
 
     [AvaloniaTest]
