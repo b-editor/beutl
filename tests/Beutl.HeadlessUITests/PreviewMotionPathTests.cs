@@ -560,6 +560,21 @@ public sealed class PreviewMotionPathTests
     }
 
     [AvaloniaTest]
+    public async Task The_path_of_a_loop_goes_on_and_its_keyframes_can_be_dragged()
+    {
+        using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), [(0, -300), (1, 300)], [(0, 100), (1, -100)]));
+        TranslateTransform translate = TranslateOf(host);
+        string loop = new KeyFrameLoop(LoopMode.PingPong, LoopSide.After).ToExpression();
+        translate.X.Expression = Expression.Create<float>(loop);
+        translate.Y.Expression = Expression.Create<float>(loop);
+        await host.RenderAsync();
+        Assert.That((Shown(host).CanEdit, Shown(host).Keys.Count, Shown(host).Frames.Count), Is.EqualTo((true, 2, 121)));
+        Assert.That(Point.Distance(Shown(host).Frames[60], Shown(host).Keys[0].Position), Is.LessThan(0.1), "It is back at the first one.");
+        await DragAsync(host, At(host, 1), new Vector(60, 40));
+        Assert.That((Values(translate.X)[1], Values(translate.Y)[1]), Is.EqualTo((360f, -60f)).Within(1));
+    }
+
+    [AvaloniaTest]
     public async Task Nothing_shows_without_a_movement_or_while_it_is_switched_off()
     {
         using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), [(1, 40)], null));

@@ -87,8 +87,6 @@ internal sealed class MotionPath
         MediaTime to = goesOn ? shown.End : Min(shown.End, allKeys[^1].Time);
         if (from > to) return null;
 
-        x.Check();
-        y.Check();
         long first = from.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
         long last = to.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
         int step = (int)Math.Max(1, (last - first + MaxFrames) / MaxFrames);
@@ -123,7 +121,7 @@ internal sealed class MotionPath
         var y = PropertyLinks.FindEdited(translate.Y) as IProperty<float>;
         // Of two that follow the same property, each would take back what the other does.
         bool isShared = x is not null && ReferenceEquals(x, y);
-        return (new MotionPathAxis(translate.X, x, !isShared), new MotionPathAxis(translate.Y, y, !isShared));
+        return (new MotionPathAxis(x, !isShared), new MotionPathAxis(y, !isShared));
     }
 
     private static bool IsFinite(Point point) => float.IsFinite(point.X) && float.IsFinite(point.Y);
@@ -302,9 +300,9 @@ internal sealed class MotionPath
     }
 }
 
-// X or Y of the position, which shown is. Edited is the property that an edit changes, which is another one when it is linked, or
-// null when the link leads nowhere.
-internal sealed class MotionPathAxis(IExpressionProperty<float> shown, IProperty<float>? edited, bool isAlone)
+// X or Y of the position. Edited is the property that an edit changes, which is another one when it is linked, or null when the link
+// leads nowhere.
+internal sealed class MotionPathAxis(IProperty<float>? edited, bool isAlone)
 {
     public IProperty<float>? Edited { get; } = edited;
 
@@ -312,27 +310,14 @@ internal sealed class MotionPathAxis(IExpressionProperty<float> shown, IProperty
 
     public bool HasExpression => Edited is IExpressionProperty { HasExpression: true };
 
-    // Not while an expression gives another value than the keyframes have, which would hide the edit.
-    public bool CanEdit { get; private set; } = edited is not null && isAlone && edited is not IExpressionProperty { HasExpression: true }
-        && IsUnlocked(edited);
+    // Not while an expression gives another value than the keyframes have. That of a loop goes through all of them.
+    public bool CanEdit { get; } = edited is not null && isAlone && IsUnlocked(edited)
+        && (edited is not IExpressionProperty { HasExpression: true } || KeyFrameLoop.Find(edited) is not null);
 
     public IEnumerable<(MediaTime Time, KeyFrame<float> Key)> ReadKeys()
         => Animation is { } animation
             ? animation.KeyFrames.OfType<KeyFrame<float>>().Select(key => (animation.ToScene(key.KeyTime.Value), key))
             : [];
-
-    // One that a loop or the like makes goes through its keyframes all the same.
-    public void Check()
-    {
-        if (HasExpression && Animation is not null)
-        {
-            CanEdit = isAlone && IsUnlocked(Edited!) && ReadKeys().All(item =>
-            {
-                float value = shown.Evaluate(new CompositionContext(item.Time));
-                return Math.Abs(item.Key.Value.Value - value) <= 1e-3f * Math.Max(1, Math.Abs(value));
-            });
-        }
-    }
 
     private static bool IsUnlocked(IProperty<float> property)
         => ElementEditability.IsEditable((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true));
