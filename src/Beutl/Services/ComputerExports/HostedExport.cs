@@ -225,7 +225,7 @@ internal sealed class HostedExport : IRunningOutput
         (Project project, Scene scene) = OpenScene(job);
         // The fonts that came with the project go before those of this computer.
         FontManager fonts = _services.Fonts.Fork();
-        fonts.LoadExportFonts(project);
+        fonts.LoadExportFonts(project, job.Fonts is { } known ? ReadFonts(known) : null);
         ChosenEncoder encoder = await _services.ChooseEncoderAsync(job.Format, job.VideoSettings, job.AudioSettings, cancellationToken).ConfigureAwait(false);
         CheckMedia(job, scene, cancellationToken);
         if (job.Format.Video is not null)
@@ -298,6 +298,11 @@ internal sealed class HostedExport : IRunningOutput
             : new RemoteComputerExportProblem(RemoteComputerExportProblemKind.Other,
                 Message: string.Join('\n', objects.Select(obj => $"{obj.Type}: {obj.Message}").Distinct().Take(MaxMessages)));
     }
+
+    private static ExportFonts ReadFonts(RemoteComputerExportFonts fonts) => new(
+        fonts.Faces.DistinctBy(face => face.Name).ToDictionary(face => face.Name, face => new Typeface(
+            new FontFamily(face.Family), Enum.TryParse(face.Style, out FontStyle style) ? style : FontStyle.Normal, (FontWeight)face.Weight)),
+        new FontFamily(fonts.Default), [.. fonts.Fallback.Select(name => new FontFamily(name))], fonts.Emoji is { } emoji ? new FontFamily(emoji) : null);
 
     // What the other computer reads has to open here too, where the system can have other codecs.
     private void CheckMedia(RemoteComputerExportJob job, Scene scene, CancellationToken cancellationToken)

@@ -154,6 +154,23 @@ public sealed class ComputerExportPackageTests
         Assert.That(with.Files.Select(file => file.Path), Has.Some.Matches("^resources/fonts/[0-9]+\\.ttf$"));
         Assert.That(with.Files.Select(file => file.Source), Has.Some.StartsWith(_folder));
         Assert.That(without.Files.Select(file => file.Source), Has.None.StartsWith(_folder));
+        Assert.That(with.Fonts.Faces.Select(face => face.Family), Has.Some.EqualTo(ProjectFontChangeTests.Family.Name));
+        Assert.That(without.Fonts.Faces.Select(face => face.Family), Has.None.EqualTo(ProjectFontChangeTests.Family.Name));
+        Assert.That(with.Fonts.Default, Is.EqualTo(FontFamily.Default.Name));
+        Assert.That(with.Fonts.Fallback, Is.EqualTo(fonts.GetFallbackFamilies().Families.Select(family => family.Name)));
+    }
+
+    // The default font of the other computer is another one.
+    [AvaloniaTest]
+    public async Task A_script_that_draws_text_comes_with_the_default_font([Values] bool drawsText)
+    {
+        FontManager fonts = TestShell.FontManager;
+        if (!fonts.GetFontFiles().TryGetValue(FontFamily.Default.Name, out IReadOnlyList<string>? files)) Assert.Ignore("The default font is in no file here.");
+
+        ComputerExportPackage package = await CreateAsync(
+            fonts, new CSharpScriptDrawable { Script = { Value = drawsText ? "Canvas.FillText(\"Hello\", 0, 0);" : "Canvas.FillRect(0, 0, 10, 10);" } });
+
+        Assert.That(package.Files.Select(file => file.Source), Is.EquivalentTo(drawsText ? files! : []));
     }
 
     // The other computer has to know the types that this one knows. What this one cannot read is left out of the video here as well.

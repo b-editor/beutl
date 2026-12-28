@@ -771,6 +771,9 @@ A linked computer has the host export a scene for it. It sends the project and e
   written. The client sends it as contents too. In the project, `beutl-media:export/` and a path stand for a file of the job.
   The project tells nothing about where the files are on the client. The fonts that are installed on the client are in
   `resources/fonts/installed/`, apart from those of the project, as the fonts that Beutl brings along go before them.
+- **Text looks the same:** every system reads the families and the weights of a font in its own way. What is the regular
+  weight of a family on a Mac can be a light one on Windows. So the job names each face as the client does, by its PostScript
+  name, and the default font of the client with the ones that stand in for characters that a font lacks.
 - **Starting:** the client chooses the ID of the export. `-32021` names contents that the host does not have. The same request
   again changes nothing, so the client can repeat it when the answer was lost. After an export has failed or was stopped, or
   with another job, it starts a new one.

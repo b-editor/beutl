@@ -3076,6 +3076,95 @@
         "content"
       ]
     },
+    "RemoteComputerExportFontFace": {
+      "description": "A face of a font as the client knows it.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its PostScript name.",
+          "type": "string"
+        },
+        "family": {
+          "description": "Its family.",
+          "type": "string"
+        },
+        "weight": {
+          "description": "Its weight: 400 is regular, and 700 is bold.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "family",
+        "weight",
+        "style"
+      ]
+    },
+    "RemoteComputerExportFonts": {
+      "description": "How the client knows the fonts of an export. Every system reads the families and the weights of a font in its own way, and has a default font of its own.",
+      "type": "object",
+      "properties": {
+        "faces": {
+          "description": "The faces of the fonts among the files.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Its PostScript name.",
+                "type": "string"
+              },
+              "family": {
+                "description": "Its family.",
+                "type": "string"
+              },
+              "weight": {
+                "description": "Its weight: 400 is regular, and 700 is bold.",
+                "type": "integer"
+              },
+              "style": {
+                "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "family",
+              "weight",
+              "style"
+            ]
+          }
+        },
+        "default": {
+          "description": "The family of a text that names none.",
+          "type": "string"
+        },
+        "fallback": {
+          "description": "The families that stand in for characters that a font lacks, in this order. They come with Beutl.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emoji": {
+          "description": "The family of emoji, which comes with Beutl; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "faces",
+        "default",
+        "fallback"
+      ]
+    },
     "RemoteComputerExportFormat": {
       "description": "What an export writes. A host that has the client's encoder uses it with its settings, and any other host an encoder of its own for the same format.",
       "type": "object",
@@ -3187,6 +3276,10 @@
             "format": "uuid"
           },
           "default": null
+        },
+        "fonts": {
+          "description": "The fonts of the texts.",
+          "$ref": "#/$defs/RemoteComputerExportFonts"
         }
       },
       "required": [

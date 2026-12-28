@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
 using Beutl.Media;
@@ -29,6 +30,8 @@ internal sealed class ComputerExportPackage
     // A page can only reach what is in its folder. One this large holds other things too, such as a whole project.
     private const long LargePageFolder = 500_000_000;
     private const int ManyPageFiles = 2000;
+    private static readonly SearchValues<string> s_textCalls = SearchValues.Create(
+        [nameof(CSharpScriptCanvas.FillText), nameof(CSharpScriptCanvas.StrokeText), nameof(CSharpScriptCanvas.MeasureText)], StringComparison.Ordinal);
     private const int MaxNameLength = 1000;
     // One drive gives no more to more readers.
     private const int MaxReaders = 4;
@@ -46,9 +49,8 @@ internal sealed class ComputerExportPackage
     private readonly HashSet<string> _types = new(StringComparer.Ordinal);
     private readonly HashSet<string> _fontNames = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, IReadOnlyList<string>> _fontFiles = null!;
-    // The folder of those that belong to the project. The others are installed.
-    private string? _projectFonts;
     private SearchValues<string> _fontFamilies = null!;
+    private string _defaultFont = "";
 
     private ComputerExportPackage(Guid scene) => Scene = scene;
 
@@ -64,6 +66,9 @@ internal sealed class ComputerExportPackage
 
     // The types that the project names and this computer knows.
     public IReadOnlyList<string> Types { get; private set; } = [];
+
+    // How this computer knows the fonts among the files.
+    public RemoteComputerExportFonts Fonts { get; private set; } = null!;
 
     // The objects that this computer cannot read either.
     public IReadOnlyList<Guid> Unreadable { get; private init; } = [];
@@ -85,13 +90,13 @@ internal sealed class ComputerExportPackage
         {
             Unreadable = [.. reading.Incidents.Select(incident => incident.ObjectId).OfType<Guid>().Distinct()],
             _fontFiles = fontFiles,
-            _projectFonts = fonts.ProjectFontsDirectory,
+            _defaultFont = fonts.DefaultTypeface.FontFamily.Name,
             _fontFamilies = SearchValues.Create([.. fontFiles.Keys.Where(name => name.Length > 0)], StringComparison.Ordinal),
         };
         package.AddSources(ExportSourceValidator.EnumerateFileSources(
             scene, ExportRange.From(scene), format.Video is not null, format.Audio is not null,
             Rational.TryParse(format.Video?.FrameRate, CultureInfo.InvariantCulture, out Rational rate) ? rate : null));
-        package.WriteProject(capture.Project, minAppVersion);
+        package.WriteProject(capture.Project, minAppVersion, fonts);
         return package;
     }
 
@@ -122,7 +127,7 @@ internal sealed class ComputerExportPackage
             settings.FileName, ProjectPath, Scene, packed, settings.Format,
             settings.Video is null ? null : JsonSerializer.SerializeToElement(settings.Video, JsonHelper.SerializerOptions),
             settings.Audio is null ? null : JsonSerializer.SerializeToElement(settings.Audio, JsonHelper.SerializerOptions),
-            settings.FrameFit.ToString(), settings.Supersampling, settings.SizeLimit, Unreadable.Count > 0 ? Unreadable : null);
+            settings.FrameFit.ToString(), settings.Supersampling, settings.SizeLimit, Unreadable.Count > 0 ? Unreadable : null, Fonts);
         await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(job, RemoteJson.Options), cancellationToken).ConfigureAwait(false);
         RemoteContent description = await ContentHashes.ComputeAsync(jobFile, cancellationToken).ConfigureAwait(false);
         return (description,
@@ -232,7 +237,7 @@ internal sealed class ComputerExportPackage
             .Where(name => name.Length <= MaxNameLength && name.Contains('.'))
             .Distinct(StringComparer.Ordinal);
 
-    private void WriteProject(Project project, string minAppVersion)
+    private void WriteProject(Project project, string minAppVersion, FontManager fonts)
     {
         // Also of files that the export does not read, as the project names them.
         var roots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -268,7 +273,15 @@ internal sealed class ComputerExportPackage
         json.Remove("sharedMediaFolders");
         Rewrite(json, folders);
         foreach (string file in _fontNames.SelectMany(name => _fontFiles[name]).Distinct(StringComparer.Ordinal))
-            Add(_projectFonts is { } own && FilePathComparison.IsSameOrDescendant(own, file) ? "resources/fonts" : "resources/fonts/installed", file);
+            Add(fonts.ProjectFontsDirectory is { } own && FilePathComparison.IsSameOrDescendant(own, file) ? "resources/fonts" : "resources/fonts/installed", file);
+
+        ExportFonts known = fonts.DescribeFonts(_fontNames);
+        Fonts = new RemoteComputerExportFonts(
+            [
+                .. known.Faces.OrderBy(face => face.Key, StringComparer.Ordinal).Select(face => new RemoteComputerExportFontFace(
+                    face.Key, face.Value.FontFamily.Name, (int)face.Value.Weight, face.Value.Style.ToString())),
+            ],
+            known.Default.Name, [.. known.Fallback.Select(family => family.Name)], known.Emoji?.Name);
 
         MinAppVersion = FileFormat.Max(minAppVersion, FileFormat.Floor);
         json[FileFormat.AppVersionKey] = BeutlApplication.Version;
@@ -322,6 +335,8 @@ internal sealed class ComputerExportPackage
         // As in the tags of a text, or in a script.
         else if (text.AsSpan().ContainsAny(_fontFamilies))
             _fontNames.UnionWith(_fontFiles.Keys.Where(family => family.Length > 0 && text.Contains(family, StringComparison.Ordinal)));
+        // A script need not name a font for its text.
+        if (text.AsSpan().ContainsAny(s_textCalls) && _fontFiles.ContainsKey(_defaultFont)) _fontNames.Add(_defaultFont);
         return false;
     }
 

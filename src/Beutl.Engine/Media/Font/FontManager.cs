@@ -45,6 +45,8 @@ public sealed partial class FontManager
     private readonly Dictionary<FontFamily, Dictionary<Typeface, Lazy<SKTypeface?>>> _deferredFonts = [];
     // The families of an export's project that the faces of _registeredFonts go before (LoadExportFonts).
     private HashSet<FontFamily> _installedElsewhere = [];
+    // How the computer that asks for an export knows the fonts of it. Null for every other project.
+    private ExportFonts? _elsewhere;
     // macOS faces after the first of a collection, loaded with their family on its first lookup.
     private readonly Dictionary<FontFamily, List<(FontCollection Collection, int Index)>> _lazyFaces = [];
     // The faces that came from no font folder, which stay whatever happens to the files.
@@ -178,7 +180,7 @@ public sealed partial class FontManager
 
     public int FontFamilyCount => FontFamilies.Count();
 
-    public Typeface DefaultTypeface { get; }
+    public Typeface DefaultTypeface { get; private set; }
 
     internal FontName? GetFontName(FontFamily family)
     {
@@ -216,8 +218,10 @@ public sealed partial class FontManager
 
     internal (FontFamily[] Families, FontFamily? Emoji) GetFallbackFamilies()
     {
+        if (_elsewhere is { } elsewhere)
+            return (elsewhere.Fallback, elsewhere.Emoji);
         if (_parent is not null)
-            return _root.GetFallbackFamilies();
+            return _parent.GetFallbackFamilies();
 
         lock (_gate)
         {
@@ -363,13 +367,56 @@ public sealed partial class FontManager
     }
 
     // For a project of another computer. The folder "installed" among its fonts has those that are installed there, and the faces that
-    // Beutl brings along go before them, as on that computer.
-    internal void LoadExportFonts(Project project)
+    // Beutl brings along go before them, as on that computer. fonts tells how that computer knows them.
+    internal void LoadExportFonts(Project project, ExportFonts? fonts = null)
     {
+        if (fonts is not null)
+        {
+            _elsewhere = fonts;
+            DefaultTypeface = new Typeface(fonts.Default, DefaultTypeface.Style, DefaultTypeface.Weight);
+        }
+
         LoadProjectFonts(project);
         string installed = Path.Combine(ProjectFontsDirectory!, "installed");
-        _installedElsewhere = [.. _projectFiles.Where(file => IsIn(installed, file)).SelectMany(file => file.Families)];
+        _installedElsewhere =
+        [
+            .. _projectFiles.Where(file => IsIn(installed, file))
+                .SelectMany(file => file.Faces.Select(item => NameFace(item.Face).FontFamily).Concat(file.LaterFaces.Select(NameFamily))),
+        ];
     }
+
+    // How this computer knows the fonts of these families, for an export that another one makes.
+    internal ExportFonts DescribeFonts(IEnumerable<string> families)
+    {
+        var faces = new Dictionary<string, Typeface>(StringComparer.Ordinal);
+        foreach (string family in families)
+        {
+            foreach ((Typeface name, SKTypeface face) in GetLoadedFaces(new FontFamily(family)))
+                if (face.PostScriptName is { Length: > 0 } key) faces.TryAdd(key, name);
+        }
+
+        (FontFamily[] fallback, FontFamily? emoji) = GetFallbackFamilies();
+        return new ExportFonts(faces, DefaultTypeface.FontFamily, fallback, emoji);
+    }
+
+    // Those of the project ahead of the installed ones.
+    private IReadOnlyDictionary<Typeface, SKTypeface> GetLoadedFaces(FontFamily family)
+    {
+        lock (_gate)
+        {
+            LoadLazyFaces(family);
+            if (_projectFonts.TryGetValue(family, out var project)) return project;
+            if (_parent is null) return _fonts.GetValueOrDefault(family) ?? FrozenDictionary<Typeface, SKTypeface>.Empty;
+        }
+
+        return _parent.GetLoadedFaces(family);
+    }
+
+    private Typeface NameFace(SKTypeface face)
+        => _elsewhere?.Faces.TryGetValue(face.PostScriptName ?? "", out Typeface name) == true ? name : Typeface.FromSKTypeface(face);
+
+    private FontFamily NameFamily(LaterFace later)
+        => _elsewhere?.Faces.TryGetValue(later.PostScriptName ?? "", out Typeface name) == true ? name.FontFamily : later.Family;
 
     public void ClearProjectFonts(Project? expectedProject = null)
     {
@@ -485,7 +532,7 @@ public sealed partial class FontManager
         if (count > 1 && OperatingSystem.IsMacOS())
         {
             using FileStream stream = File.OpenRead(file);
-            foreach ((_, string family, _) in FontCollection.ReadLaterFamilies(stream, count))
+            foreach ((_, string family, _, _) in FontCollection.ReadLaterFamilies(stream, count))
                 yield return family;
         }
     }
@@ -550,14 +597,13 @@ public sealed partial class FontManager
     {
         if (_lazyProjectFaces.Remove(family, out var projectFaces))
         {
-            foreach (IGrouping<string, SKTypeface> loaded in projectFaces
+            foreach (IGrouping<FontFamily, SKTypeface> loaded in projectFaces
                          .Select(lazy => LoadLazyFace(lazy.Collection, lazy.Index))
                          .OfType<SKTypeface>()
-                         .GroupBy(face => face.FamilyName))
+                         .GroupBy(face => NameFace(face).FontFamily))
             {
-                var loadedFamily = new FontFamily(loaded.Key);
-                SKTypeface[] known = _projectFonts.TryGetValue(loadedFamily, out var existing) ? [.. existing.Values] : [];
-                _projectFonts[loadedFamily] = TypefaceCollection.Create([.. known, .. loaded]);
+                SKTypeface[] known = _projectFonts.TryGetValue(loaded.Key, out var existing) ? [.. existing.Values] : [];
+                _projectFonts[loaded.Key] = TypefaceCollection.Create([.. known, .. loaded], NameFace);
             }
         }
 
@@ -645,6 +691,9 @@ public sealed partial class FontManager
             face = project.Get(typeface);
             return true;
         }
+        // As a script asks for the default font, which is another one on the other computer.
+        if (_elsewhere is { } elsewhere && typeface.FontFamily == FontFamily.Default && elsewhere.Default != FontFamily.Default)
+            return TryResolveTypeface(new Typeface(elsewhere.Default, typeface.Style, typeface.Weight), out face);
         if (_parent is not null)
         {
             lock (_parent._gate)
@@ -725,15 +774,16 @@ internal sealed class FaceCache(SKFontManager? manager)
 
 internal static class TypefaceCollection
 {
-    public static FrozenDictionary<Typeface, SKTypeface> Create(SKTypeface[] typefaces)
+    public static FrozenDictionary<Typeface, SKTypeface> Create(SKTypeface[] typefaces, Func<SKTypeface, Typeface>? nameFace = null)
     {
+        nameFace ??= Typeface.FromSKTypeface;
         // Two files can describe the same family/style/weight — a material package
         // shipping a font the system already has, say — and ToFrozenDictionary throws on
         // a duplicate key, which would take out the whole FontManager initializer.
         var map = new Dictionary<Typeface, SKTypeface>(typefaces.Length);
         foreach (SKTypeface typeface in typefaces)
         {
-            map.TryAdd(Typeface.FromSKTypeface(typeface), typeface);
+            map.TryAdd(nameFace(typeface), typeface);
         }
 
         return map.ToFrozenDictionary();

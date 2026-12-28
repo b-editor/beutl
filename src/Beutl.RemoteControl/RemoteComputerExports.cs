@@ -90,6 +90,20 @@ public sealed record RemoteComputerExportFile(
     [property: Description("Its contents.")] RemoteContent Content,
     [property: Description("What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".")] string? Streams = null);
 
+[Description("A face of a font as the client knows it.")]
+public sealed record RemoteComputerExportFontFace(
+    [property: Description("Its PostScript name.")] string Name,
+    [property: Description("Its family.")] string Family,
+    [property: Description("Its weight: 400 is regular, and 700 is bold.")] int Weight,
+    [property: Description("\"Normal\", \"Italic\" or \"Oblique\".")] string Style);
+
+[Description("How the client knows the fonts of an export. Every system reads the families and the weights of a font in its own way, and has a default font of its own.")]
+public sealed record RemoteComputerExportFonts(
+    [property: Description("The faces of the fonts among the files.")] IReadOnlyList<RemoteComputerExportFontFace> Faces,
+    [property: Description("The family of a text that names none.")] string Default,
+    [property: Description("The families that stand in for characters that a font lacks, in this order. They come with Beutl.")] IReadOnlyList<string> Fallback,
+    [property: Description("The family of emoji, which comes with Beutl; absent when there is none.")] string? Emoji = null);
+
 // Not a message: the client sends it as contents of its own, since it can be larger than a message may be.
 [Description("What an export is made from.")]
 public sealed record RemoteComputerExportJob(
@@ -103,7 +117,8 @@ public sealed record RemoteComputerExportJob(
     [property: Description("How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".")] string FrameFit = "Letterbox",
     [property: Description("How many times larger the scene is rendered in each direction.")] int Supersampling = 1,
     [property: Description("How many bytes the file may have; absent for any number.")] long? SizeLimit = null,
-    [property: Description("The IDs of objects that the client cannot read either, such as those of an extension that is not installed. The export leaves them out.")] IReadOnlyList<Guid>? Unreadable = null)
+    [property: Description("The IDs of objects that the client cannot read either, such as those of an extension that is not installed. The export leaves them out.")] IReadOnlyList<Guid>? Unreadable = null,
+    [property: Description("The fonts of the texts.")] RemoteComputerExportFonts? Fonts = null)
 {
     // The name of the folder of the export in references to its files.
     public const string FolderName = "export";

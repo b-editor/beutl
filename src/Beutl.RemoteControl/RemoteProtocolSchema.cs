@@ -134,6 +134,8 @@ public static class RemoteProtocolSchema
         typeof(RemoteComputerExportVideo),
         typeof(RemoteComputerExportAudio),
         typeof(RemoteComputerExportFile),
+        typeof(RemoteComputerExportFontFace),
+        typeof(RemoteComputerExportFonts),
         typeof(RemoteComputerExportJob),
         typeof(RemoteComputerExportStartParams),
         typeof(RemoteComputerExportParams),

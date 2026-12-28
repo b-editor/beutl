@@ -76,6 +76,34 @@ public sealed class ComputerExportHostTests
             "where the files are on this computer is not told");
     }
 
+    // As between two systems that read the families of a font in different ways.
+    [AvaloniaTest]
+    public async Task A_text_finds_its_font_under_the_name_that_the_asking_computer_has_for_it()
+    {
+        TestGpu.RequireAnyDevice();
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("font-elsewhere", 96, 54, duration: MediaTime.FromSeconds(0.1));
+        ProjectFontChangeTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
+        FontManager fonts = TestShell.FontManager.Fork();
+        await AddAsync(editor, new TextBlock { Text = { Value = "II" }, FontFamily = { Value = ProjectFontChangeTests.Family }, Size = { Value = 40 } }, 0);
+        scene.Duration.Value = MediaTime.FromSeconds(0.1);
+        byte[] withoutFont = await ExportHereAsync(scene, encoder, fonts);
+        fonts.LoadProjectFonts(project);
+        byte[] here = await ExportHereAsync(scene, encoder, fonts);
+        Assert.That(here, Is.Not.EqualTo(withoutFont));
+
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        (_, RemoteComputerExportStartParams start) = await SendAsync(
+            connection, scene, encoder, fonts, change: text => text.Replace(ProjectFontChangeTests.Family.Name, "Another Name"));
+        await StartAsync(connection, start);
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+
+        Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        Assert.That((await ReceiveAsync(connection, export)).AsSpan().SequenceEqual(here), Is.True);
+    }
+
     [AvaloniaTest]
     public async Task The_sound_is_the_same_as_here()
     {
@@ -693,10 +721,10 @@ public sealed class ComputerExportHostTests
     }
 
     // As the export panel does it: the scene is captured on the thread that owns it, and the rest is done on a worker. The project
-    // file can be changed before it is sent.
+    // and what tells of it can be changed before they are sent.
     private async Task<(ComputerExportPackage Package, RemoteComputerExportStartParams Start)> SendAsync(
         RemoteComputerConnection connection, Scene scene, ControllableEncodingExtension encoder, FontManager fonts, string type = ".frames",
-        Func<string, string>? changeProject = null, TimeRange? range = null)
+        Func<string, string>? change = null, TimeRange? range = null)
     {
         RemoteComputerExportFormat format = ComputerExportFormats.Describe(encoder, CreateController(scene, encoder, "export" + type));
         SceneSnapshot.SceneCapture capture = SceneSnapshot.Capture(scene);
@@ -707,12 +735,12 @@ public sealed class ComputerExportHostTests
             (RemoteContent job, IReadOnlyList<RemoteContentFile> files) = await package.PackAsync(
                 folder, new ComputerExportSettings("video" + type, format, null, null, FrameFitMode.Letterbox, 1, null), TestShell.Decoders,
                 new ContentHashes(null), CancellationToken.None);
-            if (changeProject is not null)
+            if (change is not null)
             {
                 string projectFile = files[^2].Path, jobFile = files[^1].Path;
-                await File.WriteAllTextAsync(projectFile, changeProject(await File.ReadAllTextAsync(projectFile)));
+                await File.WriteAllTextAsync(projectFile, change(await File.ReadAllTextAsync(projectFile)));
                 RemoteContent project = await ContentHashes.ComputeAsync(projectFile, CancellationToken.None);
-                var description = JsonSerializer.Deserialize<RemoteComputerExportJob>(await File.ReadAllBytesAsync(jobFile), RemoteJson.Options)!;
+                var description = JsonSerializer.Deserialize<RemoteComputerExportJob>(change(await File.ReadAllTextAsync(jobFile)), RemoteJson.Options)!;
                 description = description with { Files = [.. description.Files.SkipLast(1), description.Files[^1] with { Content = project }] };
                 await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(description, RemoteJson.Options));
                 job = await ContentHashes.ComputeAsync(jobFile, CancellationToken.None);
