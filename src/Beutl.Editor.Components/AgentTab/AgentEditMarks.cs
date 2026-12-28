@@ -88,6 +88,7 @@ internal sealed class AgentEditMarks : IDisposable
     private readonly ReactivePropertySlim<ImmutableArray<AgentEditMark>> _marks = new([]);
     private readonly ReactivePropertySlim<bool> _isWatched = new();
     private readonly HashSet<Guid> _turns = [];
+    private readonly HashSet<Guid> _endedTurns = [];
     private readonly DispatcherTimer _idle = new() { Interval = s_idleTime };
     private readonly DispatcherTimer _removed = new() { Interval = s_removedTime };
 
@@ -114,6 +115,7 @@ internal sealed class AgentEditMarks : IDisposable
     public void EndTurn(Guid turnId)
     {
         _turns.Remove(turnId);
+        _endedTurns.Add(turnId);
         Finish(mark => mark.Author.TurnId == turnId);
     }
 
@@ -138,6 +140,8 @@ internal sealed class AgentEditMarks : IDisposable
 
         if (author.TurnId is null) Restart(_idle);
         if (edits.Any(edit => edit.Change == AgentElementChange.Removed)) Restart(_removed);
+        // An edit that waited for the user can come after the end of its turn, which then tells nothing more.
+        if (author.TurnId is { } turnId && _endedTurns.Contains(turnId)) EndTurn(turnId);
     }
 
     // The commits after this one were undone, so what they changed is as it was.

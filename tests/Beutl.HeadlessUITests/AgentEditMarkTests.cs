@@ -166,6 +166,19 @@ public sealed class AgentEditMarkTests
     }
 
     [AvaloniaTest]
+    public async Task An_edit_that_comes_after_its_turn_is_over_at_once()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        var turn = new Turn(host);
+        turn.Dispose();
+
+        await EditAsync(host, turn.Agent, () => TextOf(host, Title).Size.Value = 100);
+        Assert.That(OverlayOf(host).Frames.Single().Style, Is.EqualTo(AgentFrameStyle.Faint));
+        await host.PressAsync(s_beside);
+        Assert.That(MarksOf(host).Marks.Value, Is.Empty);
+    }
+
+    [AvaloniaTest]
     public async Task An_edit_of_the_user_an_undo_and_a_press_on_the_timeline_end_the_thin_frames([Values(0, 1, 2)] int way)
     {
         using PreviewEditingHost host = await OpenAsync();

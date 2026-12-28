@@ -65,7 +65,6 @@ internal sealed class AgentTurnHistoryTracker
         Dispatcher.UIThread.VerifyAccess();
         turn.IsFinished = true;
         _activeTurns.TryRemove(turn.ThreadId, out _);
-        AgentEditObserver.EndTurn(turn.Id);
         var edited = turn.Edited;
         foreach (var (history, _, transactions) in edited)
         {
@@ -74,6 +73,7 @@ internal sealed class AgentTurnHistoryTracker
         }
         if (edited.Count > 0)
             _turnScenes[turn.Id] = [.. edited.Select(edit => (new WeakReference<HistoryManager>(edit.History), edit.Scene))];
+        AgentEditObserver.EndTurn(turn.Id);
         return [.. edited.Select(edit => (edit.History, edit.Scene, edit.Transactions.Length))];
     }
 
