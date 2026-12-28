@@ -56,6 +56,26 @@ internal static class ElementAnimations
         return [.. times];
     }
 
+    // When the first keyframe of obj and of what it holds is, and the last one, on the scene's clock, or null without any.
+    // Calls watch for each animation that decides that, with keys or without.
+    internal static (MediaTime First, MediaTime Last)? FindSpan(EngineObject obj, Action<IKeyFrameAnimation> watch)
+    {
+        (MediaTime First, MediaTime Last)? span = null;
+        new Walker(animation =>
+        {
+            watch(animation);
+            MediaTime origin = AnimationOperations.GetTimeOrigin(animation);
+            foreach (IKeyFrame key in animation.KeyFrames)
+            {
+                MediaTime time = origin + key.KeyTime.Value;
+                span = span is { } found
+                    ? (time < found.First ? time : found.First, time > found.Last ? time : found.Last)
+                    : (time, time);
+            }
+        }).Visit(obj);
+        return span;
+    }
+
     // The animation menu lists each property with keyframes in property-editor order, with its object and property
     // path in the label. A joined property pair shares a row.
     internal static List<AnimationMenuItem> ReadMenu(Element element)
