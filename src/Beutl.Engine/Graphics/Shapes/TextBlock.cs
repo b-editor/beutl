@@ -359,7 +359,12 @@ public partial class TextBlock : Drawable
             {
                 if (run.IsReading || (ofStroke ? !ReferenceEquals(run.Text.Pen, Pen) : run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill)))
                     continue;
-                if (!SplitByCharacters) return (run.Text.ActualBounds, run.Transform);
+                if (!SplitByCharacters)
+                {
+                    // Spaces before the first letter have no box.
+                    if (run.Text.ActualBounds is { Width: > 0, Height: > 0 } letters) return (letters, run.Transform);
+                    continue;
+                }
 
                 foreach (Geometry.Resource letter in run.Text.ToGeometries())
                 {
