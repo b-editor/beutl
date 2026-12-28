@@ -2183,7 +2183,7 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Đường chuyển động</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
-    <value>Hiển thị đường đi của phần tử được chọn có khung hình chính ở vị trí.</value>
+    <value>Hiển thị đường đi của phần tử được chọn có các khung hình chính cho thuộc tính vị trí.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Đến thời điểm này</value>
