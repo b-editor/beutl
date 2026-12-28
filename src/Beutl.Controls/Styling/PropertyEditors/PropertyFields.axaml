@@ -157,7 +157,9 @@
                                                                                Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                                    Opacity="0.5"
                                                    Text="{TemplateBinding PlaceholderText}" />
+                                        <!--  An empty text at the right edge is as wide as its caret, which is cut off without room.  -->
                                         <TextPresenter Name="PART_TextPresenter"
+                                                       MinWidth="1"
                                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                        CaretBrush="{TemplateBinding CaretBrush}"
