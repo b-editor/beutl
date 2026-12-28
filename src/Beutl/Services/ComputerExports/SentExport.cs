@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
@@ -345,21 +346,19 @@ internal sealed class SentExport : IRunningOutput
     }, waitsForRoute: true);
 
     // One file goes where the user said. Of several, as of a sequence of pictures, each has a name of its own beside it. They take the
-    // place of other files there, so every name has to start with the one that was asked for and have its type.
+    // place of other files there, so every name has to be the one that was asked for with a number.
     private RemoteContentFile[] Locate(IReadOnlyList<RemoteComputerExportFile> files)
     {
         if (files is [var only]) return [new RemoteContentFile(only.Content, Info.Destination)];
 
         string folder = Path.GetDirectoryName(Info.Destination)!;
-        string stem = Path.GetFileNameWithoutExtension(Info.Destination);
-        string type = Path.GetExtension(Info.Destination);
+        var ofExport = new Regex(
+            $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(Info.Destination))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(Info.Destination))}\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         string[] names = [.. files.Select(file => RemoteFilePaths.RemoveInvalidCharacters(file.Path, "export"))];
-        if (!names.All(IsOfExport) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Length)
+        if (!names.All(ofExport.IsMatch) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Length)
             throw new InvalidDataException("The other computer names files that are not of this export.");
         return [.. files.Zip(names, (file, name) => new RemoteContentFile(file.Content, Path.Combine(folder, name)))];
-
-        bool IsOfExport(string name)
-            => name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && Path.GetExtension(name).Equals(type, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task RemoveThereAsync(RemoteComputerConnection connection)

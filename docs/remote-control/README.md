@@ -789,8 +789,8 @@ A linked computer has the host export a scene for it. It sends the project and e
   or until `computers/exports/remove`.
 - **On the client,** Beutl keeps a record of every export that the host has (`state/remote-control/sent-exports/`). The next
   start goes on with it, even when the project is not open. A host that is away is waited for, and one that the client cannot
-  reach directly any more is tried again. Several files are written only under names that start with the one the job asks for
-  and have its type, since they replace what is there.
+  reach directly any more is tried again. Several files are written only under the name that the job asks for with a number, as
+  `clip_0001.png`, since they replace what is there.
 - **Staying awake:** neither computer goes to sleep by itself while the export runs or a direct connection is open.
 
 ## Changing the protocol

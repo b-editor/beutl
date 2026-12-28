@@ -50,6 +50,7 @@ public sealed class SentExportsTests
     [AvaloniaTest]
     [TestCase("photo_0000.parts")]
     [TestCase("clip.project")]
+    [TestCase("clip final.parts")]
     public async Task Files_that_are_not_of_the_export_are_refused(string name)
     {
         await using AppWithComputers app = await AppWithComputers.StartAsync();
