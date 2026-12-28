@@ -14,7 +14,7 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 internal sealed record LoopCurveLine(Color? Color, double[] Values);
 
 // How a loop moves a value: before its keyframes, between them, and after them. Times go from 0 at the start of what is
-// shown to 1 at its end.
+// shown to 1 at its end. First and Last stay within that, where the element has been trimmed to less than its keyframes.
 internal sealed record LoopCurve(
     TimeRange Range, double First, double Last, IReadOnlyList<double> Keys, IReadOnlyList<double> Repeats,
     IReadOnlyList<LoopCurveLine> Lines)
@@ -48,8 +48,8 @@ internal sealed record LoopCurve(
         var range = TimeRange.FromRange(start, end);
         return new LoopCurve(
             range,
-            Position(range, times[0]),
-            Position(range, times[^1]),
+            Math.Clamp(Position(range, times[0]), 0, 1),
+            Math.Clamp(Position(range, times[^1]), 0, 1),
             [.. times.Select(time => Position(range, time))],
             [.. (loop?.Repeat(times, range) ?? []).Select(time => Position(range, time))],
             ReadLines(properties, range));

@@ -80,6 +80,20 @@ public class KeyFrameLoopTests
             Is.EqualTo(expected.Select(Seconds)));
     }
 
+    // One cycle after the other would take billions of them to get there.
+    [TestCase("After", 1)]
+    [TestCase("Before", -1)]
+    public void ARangeFarFromTheKeyframesIsReachedAtOnce(string side, int direction)
+    {
+        const long duration = 1000;
+        long start = direction * duration * 3_000_000_000;
+        var range = new TimeRange(new MediaTime(start), new MediaTime(3 * duration));
+
+        Assert.That(
+            new KeyFrameLoop(LoopMode.PingPong, Side(side)).Repeat([MediaTime.Zero, new MediaTime(duration)], range),
+            Is.EqualTo(new[] { 0, 1, 2, 3 }.Select(cycle => new MediaTime(start + (cycle * duration)))));
+    }
+
     [Test]
     public void OneKeyframeTimeRepeatsNothing()
         => Assert.That(

@@ -77,7 +77,10 @@ internal readonly partial record struct KeyFrameLoop(LoopMode Mode, LoopSide Sid
         var made = new List<MediaTime>();
         long duration = (keys[^1] - keys[0]).Flicks;
         long limit = direction > 0 ? range.End.Flicks : range.Start.Flicks;
-        for (int cycle = 1; made.Count < MaxRepeats; cycle++)
+        // The range can lie any number of cycles away from the keyframes. It starts within the cycle after the first one here,
+        // or with the keyframe that the two share.
+        long away = direction > 0 ? (range.Start - keys[^1]).Flicks : (keys[0] - range.End).Flicks;
+        for (long cycle = Math.Max(1, away / duration); made.Count < MaxRepeats; cycle++)
         {
             // From the keyframe that this cycle shares with the one before.
             long from = (direction > 0 ? keys[^1] : keys[0]).Flicks + (direction * (cycle - 1) * duration);

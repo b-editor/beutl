@@ -53,12 +53,17 @@ public sealed partial class GraphEditorViewModel
 
     private IReadOnlyList<IProperty> FindLoopedProperties()
     {
-        // A component's keyframes have no expression of their own.
-        if (Animation.HierarchicalParent is not EngineObject owner) return [];
-        if (owner.Properties.FirstOrDefault(property => ReferenceEquals(property.GetKeyFrameAnimation(), Animation)) is { } own)
+        IReadOnlyList<IProperty> properties = Animation.HierarchicalParent switch
+        {
+            // A separated component has an expression of its own.
+            IComponentAnimation separated => separated.Components,
+            EngineObject owner => owner.Properties,
+            _ => [],
+        };
+        if (properties.FirstOrDefault(property => ReferenceEquals(property.GetKeyFrameAnimation(), Animation)) is { } own)
             return [own];
 
-        return owner.Properties
+        return properties
             .Select(PropertyPair.Find)
             .FirstOrDefault(pair => pair is not null && ReferenceEquals(pair.Animation, Animation))
             ?.Properties ?? [];

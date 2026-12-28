@@ -215,6 +215,37 @@ public sealed partial class ElementPanelTests
         Assert.That((button.Content is LoopKindIcon, keyTimes.Repeats.Value.Count), Is.EqualTo((false, 0)));
     }
 
+    [AvaloniaTest]
+    public async Task An_element_that_ends_before_its_last_keyframe_shows_the_loop_as_far_as_it_goes()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0.4, 10), (1.2, 60));
+        panel.Element.Length.Value = MediaTime.FromSeconds(1);
+        HeadlessTestHelpers.Render(3);
+        LoopView window = OpenLoop(panel, width);
+        ClickKind(window, Strings.Loop_PingPong);
+        LoopCurve curve = ((LoopViewModel)window.DataContext!).Curve.Value!;
+        Assert.That((curve.First, curve.Last, curve.Repeats.Count), Is.EqualTo((0.4, 1.0, 0)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_graph_editor_shows_the_loop_of_a_separated_component()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        IExpressionProperty<Point> position = ((DropShadow)((RectShape)panel.Object).FilterEffect.Value!).Position;
+        Animate(position, (0.4, new Point(0, 5)), (0.8, new Point(20, 10)));
+        var x = (IExpressionProperty<float>)((IComponentAnimation)ComponentAnimations.Separate(position)).Components[0];
+        x.Expression = Expression.Create<float>(new KeyFrameLoop(LoopMode.PingPong, LoopSide.Both).ToExpression());
+        using var graph = new GraphEditorViewModel(panel.EditorContext, x.GetKeyFrameAnimation()!, panel.Element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.FindLoopedTimes(), Is.EqualTo(new[] { 0.4, 0.8 }.Select(MediaTime.FromSeconds)));
+            Assert.That(graph.LoopsBefore.Value, Is.True);
+            Assert.That(graph.ReadLoop(graph.Views[0], MediaTime.FromSeconds(1.2)), Is.EqualTo(0).Within(0.01));
+        });
+    }
+
     // The menu as it is once it has opened, which is when the item learns whether it can be used.
     private static FAMenuFlyoutItem OpenMenuItem(Panel_ panel, IProperty property)
     {
