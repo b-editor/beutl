@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -10,6 +11,9 @@ namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
 public class NodeMonitorViewModel : NodeMemberViewModel
 {
     private readonly CompositeDisposable _disposables = [];
+
+    private readonly ReactivePropertySlim<int> _visibleViews = new();
+    private readonly SerialDisposable _viewer = new();
 
     public NodeMonitorViewModel(
         INodeMonitor model, IPropertyEditorContext? propertyEditorContext, GraphNodeViewModel nodeViewModel)
@@ -25,14 +29,44 @@ public class NodeMonitorViewModel : NodeMemberViewModel
         // 再生中でなく展開中のときだけモニターを動かす。
         var previewPlayer = nodeViewModel.EditorContext.GetRequiredService<IPreviewPlayer>();
 
-        previewPlayer.IsPlaying.CombineLatest(nodeViewModel.IsExpanded)
+        var eligible = previewPlayer.IsPlaying.CombineLatest(nodeViewModel.IsExpanded)
             .Select(t => t is { First: false, Second: true })
-            .DistinctUntilChanged()
-            .Do(enabled => model.IsEnabled.Value = enabled)
+            .DistinctUntilChanged();
+
+        if (GraphNode is PreviewNode preview)
+        {
+            eligible.CombineLatest(_visibleViews, (enabled, count) => enabled && count > 0)
+                .DistinctUntilChanged()
+                .Subscribe(active =>
+                {
+                    if (active)
+                    {
+                        _viewer.Disposable = preview.AcquirePreview();
+                        previewPlayer.RefreshNodePreview();
+                    }
+                    else
+                    {
+                        _viewer.Disposable = null;
+                    }
+                })
+                .DisposeWith(_disposables);
+        }
+        else
+        {
+            eligible = eligible.Do(enabled => model.IsEnabled.Value = enabled);
+        }
+
+        eligible
             .ObserveOnUIDispatcher()
             .Where(v => v)
             .Subscribe(_ => UpdateDisplay())
             .DisposeWith(_disposables);
+    }
+
+    internal IDisposable ShowPreview()
+    {
+        _visibleViews.Value++;
+        return Disposable.Create(() => _visibleViews.Value--);
     }
 
     public new INodeMonitor? Model => base.Model as INodeMonitor;
@@ -78,6 +112,7 @@ public class NodeMonitorViewModel : NodeMemberViewModel
     protected override void OnDispose()
     {
         _disposables.Dispose();
+        _viewer.Dispose();
         DisplayText.Dispose();
         DisplayBitmap?.Dispose();
         DisplayBitmap = null;

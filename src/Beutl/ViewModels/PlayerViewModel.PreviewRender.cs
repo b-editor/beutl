@@ -21,6 +21,7 @@ public partial class PlayerViewModel
     // Guarded by _renderRequestLock. Scene edits can request one follow-up while a preview is in flight.
     private bool _previewRenderScheduled;
     private bool _previewEditPending;
+    private int _nodePreviewPending;
     // An edit of a nested scene changed the shown frame while this editor was not on screen. Used on the UI thread only.
     private bool _nestedEditPending;
     // Precomputed on RenderThread at the end of RenderPreviewFrame so PlayerView.UpdateTransformHandles never blocks UI.
@@ -351,8 +352,10 @@ public partial class PlayerViewModel
             using Ref<Bitmap>? wholeChainClean = disabledEffects is null
                 ? null
                 : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
+            // A cached frame skips filter execution, including its deferred monitor pictures.
+            bool refreshNodes = Interlocked.Exchange(ref _nodePreviewPending, 0) != 0;
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
-                useCache: _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
+                useCache: !refreshNodes && _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
             Bitmap bitmap = bitmapRef.Value;
             using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null

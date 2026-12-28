@@ -10,6 +10,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes.Utilities;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
@@ -473,6 +474,23 @@ public partial class NodePortView : UserControl
         {
             bitmapView.Source = monitorObj.DisplayBitmap;
             bitmapView.InvalidateVisual();
+        }
+
+        if (monitorObj.GraphNode is PreviewNode)
+        {
+            // A docked tab can stay attached while an ancestor hides it.
+            var visibility = new SerialDisposable().DisposeWith(_disposables);
+            bitmapView.AttachedToVisualTree += (_, _) =>
+            {
+                var viewer = new SerialDisposable();
+                var subscription = bitmapView.GetSelfAndVisualAncestors()
+                    .Select(v => v.GetObservable(IsVisibleProperty))
+                    .CombineLatest(values => values.All(visible => visible))
+                    .DistinctUntilChanged()
+                    .Subscribe(shown => viewer.Disposable = shown ? monitorObj.ShowPreview() : null);
+                visibility.Disposable = new CompositeDisposable(subscription, viewer);
+            };
+            bitmapView.DetachedFromVisualTree += (_, _) => visibility.Disposable = null;
         }
 
         monitorObj.ImageInvalidated += OnImageInvalidated;

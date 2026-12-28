@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
@@ -17,6 +18,8 @@ using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Moq;
+using Reactive.Bindings;
 using SkiaSharp;
 using BtlBitmap = Beutl.Media.Bitmap;
 
@@ -411,7 +414,7 @@ public class NodePreviewPictureTests
 
     // No picture is set by hand: the node draws the rectangle it is given on the render thread and hands it on.
     [AvaloniaTest]
-    public async Task A_preview_node_shows_the_picture_of_what_is_connected_to_it()
+    public async Task PreviewNodeGeneratesPicturesOnlyForVisibleStoppedViewers()
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
@@ -431,19 +434,98 @@ public class NodePreviewPictureTests
         graph.Connect(output.InputPort, shape.Output);
         await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(2));
 
-        using NodeGraphViewModel viewModel = OpenGraph(graph);
-        Window window = ShowGraph(viewModel);
-        try
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        int pictures = 0;
+        monitor.ContentChanged += (_, _) =>
         {
+            if (monitor.Value != null) Interlocked.Increment(ref pictures);
+        };
+
+        void Render(bool expected, string state)
+        {
+            HeadlessTestHelpers.Settle();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            int before = pictures;
             editor.FrameCacheManager.Value.Clear();
             editor.Player.QueuePreviewRender();
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(pictures > before, Is.EqualTo(expected), state);
+        }
 
+        using var playing = new ReactivePropertySlim<bool>(false);
+        var context = NodeGraphTestContext.Create();
+        var player = new Mock<IPreviewPlayer>();
+        player.SetupGet(x => x.IsPlaying).Returns(playing);
+        context.Setup(x => x.GetService(typeof(IPreviewPlayer))).Returns(player.Object);
+        using var viewModel = new NodeGraphViewModel(graph, context.Object);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            Render(true, "visible");
             AssertShows(window, SKColors.Lime, 200, 150);
+            var view = (NodeGraphView)window.Content!;
+            view.IsVisible = false;
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Red));
+            Render(false, "hidden");
+            Assert.That(monitor.Value, Is.Null);
+            view.IsVisible = true;
+            Render(true, "restored");
+            AssertShows(window, SKColors.Red, 200, 150);
+            var node = viewModel.Nodes.Single(n => n.GraphNode == preview);
+            node.IsExpanded.Value = false;
+            Render(false, "collapsed");
+            playing.Value = true;
+            node.IsExpanded.Value = true;
+            Render(false, "expanded during playback");
+            using var second = OpenGraph(graph);
+            Window other = ShowGraph(second);
+            try
+            {
+                Render(true, "second viewer stopped");
+                playing.Value = false;
+                second.Dispose();
+                second.Dispose();
+                Render(true, "first viewer still open");
+            }
+            finally
+            {
+                other.Close();
+            }
         }
         finally
         {
             window.Close();
+        }
+
+        Render(false, "closed");
+        Assert.That(monitor.Value, Is.Null);
+        int beforeReopen = pictures;
+        using var reopened = new NodeGraphTabViewModel(editor);
+        reopened.Model.Value = graph;
+        var again = new Window
+        {
+            Content = new NodeGraphTabView { DataContext = reopened },
+            Width = 640,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
+        try
+        {
+            again.Show();
+            HeadlessTestHelpers.Render(3);
+            // The editor has to refresh a stopped frame without a seek or another edit.
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(pictures, Is.GreaterThan(beforeReopen));
+            // The full editor also shows the same color in the shape's fill editor.
+            var display = MonitorViewModelOf(reopened.NodeGraph.Value!).DisplayBitmap;
+            Assert.That(display, Is.Not.Null);
+            Assert.That(display!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Red));
+            reopened.Model.Value = null;
+            Render(false, "tab cleared");
+        }
+        finally
+        {
+            again.Close();
         }
     }
 
