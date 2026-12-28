@@ -44,14 +44,19 @@ public sealed class SettingsSearchIndexTests
         try
         {
             HeadlessTestHelpers.Render(3);
+            // A section of a service that the tests do not have hides itself, and is in the index all the same.
+            foreach (UserControl section in page.GetVisualDescendants().OfType<UserControl>().ToArray())
+                section.IsVisible = true;
+            HeadlessTestHelpers.Render(3);
             Dictionary<string, SettingsSearchRow> index = SettingsSearchIndex.Read().Single(item => item.Context == contextType)
                 .Rows.ToDictionary(row => row.Title);
-            // Without those of lists, whose names are not known before the page is there.
+            // Without those of lists, whose names are not known before the page is there, and those inside another row.
             OptionsDisplayItem[] rows = [.. page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                .Where(row => row.IsEffectivelyVisible && row.FindAncestorOfType<ItemsControl>() is null)];
-            // The account's own row is there without an account here, as the test shows the screen by itself.
+                .Where(row => row.IsEffectivelyVisible && row.FindAncestorOfType<ItemsControl>() is null
+                    && row.FindAncestorOfType<OptionsDisplayItem>() is null)];
+            // The account's rows are all there, without an account too, as the test shows the screen by itself.
             string[] expected = [.. index.Values
-                .Where(row => contextType == typeof(AccountSettingsPageViewModel) && row.Description is null || row.IsShown?.Invoke(settings) != false)
+                .Where(row => contextType == typeof(AccountSettingsPageViewModel) || row.IsShown?.Invoke(settings) != false)
                 .Select(row => row.Title)];
             string[] shown = [.. rows.Select(row => SettingsDialog.FindTitle(row) ?? "")];
             Assert.That(shown, Is.EqualTo(expected),
@@ -60,18 +65,18 @@ public sealed class SettingsSearchIndexTests
 
             ControlTheme sectionTheme = (ControlTheme)Application.Current!.FindResource("BodyStrongTextBlockStyle")!;
             bool hasSyncedSettings = page.GetVisualDescendants().OfType<SettingsSyncScopeSelector>().Any();
-            string? section = null;
+            string? sectionTitle = null;
             Assert.Multiple(() =>
             {
                 foreach (Visual visual in page.GetVisualDescendants())
                 {
                     if (visual is TextBlock { Theme: { } theme } title && theme == sectionTheme && title.FindAncestorOfType<OptionsDisplayItem>() is null)
-                        section = title.Text;
+                        sectionTitle = title.Text;
                     if (visual is not OptionsDisplayItem row || !rows.Contains(row))
                         continue;
 
                     SettingsSearchRow found = index[SettingsDialog.FindTitle(row)!];
-                    Assert.That(found.Section, Is.EqualTo(section), $"The section of {found.Title}");
+                    Assert.That(found.Section, Is.EqualTo(sectionTitle), $"The section of {found.Title}");
                     Assert.That(found.ThisEnvironmentOnly, Is.EqualTo(hasSyncedSettings && SettingsSyncRow.GetKeys(row) is null),
                         $"Whether {found.Title} is about this environment only");
                     // A description that changes with the value is not in the index.

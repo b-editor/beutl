@@ -41,6 +41,10 @@ internal static class SettingsSearchIndex
             {
                 IsShown = settings => settings.Account.RemoteControl.IsAvailable,
             },
+            new(SettingsStrings.OtherComputers, SettingsStrings.OtherComputers_Description)
+            {
+                IsShown = settings => settings.Account.OtherComputers.IsAvailable,
+            },
         ]),
         new(typeof(ViewSettingsPageViewModel),
         [
