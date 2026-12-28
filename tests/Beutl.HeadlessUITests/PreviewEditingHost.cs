@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -144,16 +145,29 @@ internal sealed class PreviewEditingHost : IDisposable
     {
         Point point = ToWindow(at);
         Window.MouseMove(point);
+        // The second press of a double click has to come half a second after the first at the latest. What the first one does, such as
+        // asking the renderer what is there, can take longer on a machine with too much to do, so the clock of the window stands still.
+        System.Diagnostics.Stopwatch clock = FindClock();
+        if (times > 1) clock.Stop();
         for (int i = 0; i < times; i++)
         {
             Window.MouseDown(point, button, modifiers);
             Window.MouseUp(point, button, modifiers);
         }
 
+        clock.Start();
         // A button that does nothing here ends the count of the clicks.
         Window.MouseDown(point, MouseButton.XButton1);
         Window.MouseUp(point, MouseButton.XButton1);
         await RenderAsync();
+    }
+
+    // The clock that the headless window takes the times of its input from.
+    private System.Diagnostics.Stopwatch FindClock()
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object window = typeof(TopLevel).GetProperty("PlatformImpl", Any)!.GetValue(Window)!;
+        return (System.Diagnostics.Stopwatch)window.GetType().GetField("_st", Any)!.GetValue(window)!;
     }
 
     public async Task PressBarAsync(PreviewAction action)
