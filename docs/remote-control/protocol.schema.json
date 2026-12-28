@@ -2991,6 +2991,185 @@
         "platform"
       ]
     },
+    "RemoteContent": {
+      "description": "The contents of a file, whatever its name is.",
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "description": "The SHA-256 of the contents in lowercase hex.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Their size in bytes.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sha256",
+        "size"
+      ]
+    },
+    "RemoteContentConnectParams": {
+      "description": "The parameters of contents/connect. One computer listens and the other one connects to it.",
+      "type": "object",
+      "properties": {
+        "addresses": {
+          "description": "The IP addresses at which the client listens; absent when the host is to listen.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "port": {
+          "description": "The TCP port at which the client listens.",
+          "type": "integer",
+          "default": 0
+        }
+      }
+    },
+    "RemoteContentConnectResult": {
+      "description": "The result of contents/connect. A new connection takes the place of an earlier one of the same session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Names the connection: 16 random bytes in base64url.",
+          "type": "string"
+        },
+        "secret": {
+          "description": "What both computers derive the keys of the connection from: 32 random bytes in base64url.",
+          "type": "string"
+        },
+        "addresses": {
+          "description": "The IP addresses at which the host listens; absent when the client does.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "port": {
+          "description": "The TCP port at which the host listens.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "id",
+        "secret"
+      ]
+    },
+    "RemoteContentList": {
+      "description": "The parameters of contents/check: what the client is about to send.",
+      "type": "object",
+      "properties": {
+        "contents": {
+          "description": "The contents, at most 1000 at a time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          }
+        }
+      },
+      "required": [
+        "contents"
+      ]
+    },
+    "RemoteContentNeeds": {
+      "description": "The result of contents/check.",
+      "type": "object",
+      "properties": {
+        "missing": {
+          "description": "For each of the contents, in order: null when the host has them, or else how many of their bytes it does not have yet.",
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "freeSpace": {
+          "description": "How many bytes the host has room for.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "missing",
+        "freeSpace"
+      ]
+    },
+    "RemoteContentReceiveParams": {
+      "description": "The parameters of contents/receive.",
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "The Id of the connection.",
+          "type": "string"
+        },
+        "contents": {
+          "description": "The contents that the host is to get, at most 1000 at a time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          }
+        }
+      },
+      "required": [
+        "connection",
+        "contents"
+      ]
+    },
+    "RemoteContentsChanged": {
+      "description": "The data of the error -32021: these contents are not, or no longer, what the client said.",
+      "type": "object",
+      "properties": {
+        "contents": {
+          "description": "The SHA-256 of each in lowercase hex.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "contents"
+      ]
+    },
     "RemoteDataMessage": {
       "description": "One JSON-RPC 2.0 message, numbered so it can be sent again after a reconnect.",
       "type": "object",
@@ -4947,6 +5126,24 @@
         {
           "$ref": "#/$defs/RemoteCloseMessage"
         }
+      ]
+    },
+    "RemoteStorageShortage": {
+      "description": "The data of the error -32022: the host has no room for the contents.",
+      "type": "object",
+      "properties": {
+        "needed": {
+          "description": "How many bytes are missing on the host.",
+          "type": "integer"
+        },
+        "freeSpace": {
+          "description": "How many bytes the host has room for.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "needed",
+        "freeSpace"
       ]
     },
     "RemoteSurfaceResponseParams": {

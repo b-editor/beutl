@@ -49,6 +49,7 @@ internal static class HomeLayout
     public const string McpPackageApiChecks = "packageApiChecks.mcp.json";
     public const string PackageDisplayNames = "packageDisplayNames.json";
     public const string ExtensionUpdates = "extensionUpdates";
+    public const string RemoteContents = "remote-contents";
 
     private const string ConfigFolder = "config";
     private const string StateFolder = "state";
@@ -78,6 +79,7 @@ internal static class HomeLayout
         [McpPackageApiChecks] = CacheFolder,
         [PackageDisplayNames] = CacheFolder,
         [ExtensionUpdates] = CacheFolder,
+        [RemoteContents] = CacheFolder,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     // The entries that are in their folders, by home. Read once: a process that saw a file move between two calls would
