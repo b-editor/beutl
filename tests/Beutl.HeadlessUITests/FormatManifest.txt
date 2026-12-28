@@ -954,10 +954,10 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceImage
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:TextScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -1748,7 +1748,7 @@ Beutl.Utilities
   keys: BeatOffset, BeatSubdivisions, Bpm, ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneInput
   sealed
   keys: Holder, Id, Name, PropertyNames
@@ -2329,6 +2329,11 @@ Beutl.Utilities
   UltraBold = 800
   Black = 900
   UltraBlack = 950
+[Beutl.Engine]Beutl.Media:FrameFit
+  numbers
+  None = 0
+  Fit = 1
+  Fill = 2
 [Beutl.Engine]Beutl.Media:GradientInterpolationSpace
   numbers
   LinearSrgb = 0

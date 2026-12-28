@@ -13,10 +13,15 @@ public partial class SourceImage : Drawable
     public SourceImage()
     {
         ScanProperties<SourceImage>();
+        MovePropertyBefore(FrameFit, Transform);
     }
 
     [Display(Name = nameof(GraphicsStrings.Source), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<ImageSource?> Source { get; } = Property.CreateExpression<ImageSource?>();
+
+    [Display(Name = nameof(GraphicsStrings.FrameFit), Description = nameof(GraphicsStrings.FrameFit_Description),
+        ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    public IExpressionProperty<FrameFit> FrameFit { get; } = Property.CreateExpression(Media.FrameFit.None);
 
     public new partial class Resource
     {
@@ -24,7 +29,7 @@ public partial class SourceImage : Drawable
         {
             if (Source != null)
             {
-                return Source.FrameSize.ToSize(1);
+                return FrameFit.CalculateSize(availableSize, Source.FrameSize.ToSize(1));
             }
             else
             {
@@ -36,7 +41,10 @@ public partial class SourceImage : Drawable
         {
             if (Source != null)
             {
-                context.DrawImageSource(Source, Brushes.Resource.White, null);
+                using (context.PushFrameFit(FrameFit, Source.FrameSize.ToSize(1)))
+                {
+                    context.DrawImageSource(Source, Brushes.Resource.White, null);
+                }
             }
         }
     }

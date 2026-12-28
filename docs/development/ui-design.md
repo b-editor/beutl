@@ -130,6 +130,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
+| One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
@@ -144,6 +145,8 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
+- The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
+- A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
 ## The timeline
 

@@ -21,6 +21,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private readonly Slot<TranslateTransform> _translate;
     private readonly Slot<ScaleTransform> _scale;
     private readonly Slot<RotationTransform> _rotation;
+    private readonly FrameFitEditorViewModel? _fit;
     private readonly IPropertyEditorContext[] _others;
     private readonly IDisposable _shownTransform;
     // The transform that an expression, such as a link, gives the object in place of its own.
@@ -44,6 +45,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         AlignmentX = Take<AlignmentXEditorViewModel>(rest);
         AlignmentY = Take<AlignmentYEditorViewModel>(rest);
         Origin = Take<RelativePointEditorViewModel>(rest);
+        _fit = Take<FrameFitEditorViewModel>(rest);
         _others = [.. rest];
 
         Update();
@@ -73,9 +75,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
     {
-        // The transform as a whole, as after an agent has replaced it.
+        // The transform as a whole, as after an agent has replaced it. The fit before it is a property of its own.
         if (propertyName == _property.Name && ReferenceEquals(target, _property.GetOwnerObject()))
-            return Fields.FirstOrDefault();
+            return Fields.FirstOrDefault(field => !ReferenceEquals(field, _fit));
 
         // A side of the scale that is set apart, as by whoever asks for it, shows its field from now on.
         if (ReferenceEquals(target, _scale.Target) && propertyName is nameof(ScaleTransform.ScaleX) or nameof(ScaleTransform.ScaleY))
@@ -178,6 +180,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     {
         Fields.Update(
         [
+            // What the transforms start from.
+            .. _fit is null ? Array.Empty<IPropertyEditorContext>() : [_fit],
             .. _translate.Editors,
             .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
             .. _rotation.Editors,

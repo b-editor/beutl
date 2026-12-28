@@ -112,5 +112,8 @@
             </Style>
         </Style>
 
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>

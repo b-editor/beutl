@@ -3,6 +3,7 @@ using Beutl.FFmpegWorker.Encoding;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using FrameFit = Beutl.FFmpegWorker.Encoding.FrameFit;
 
 namespace Beutl.FFmpegWorker.Tests;
 
