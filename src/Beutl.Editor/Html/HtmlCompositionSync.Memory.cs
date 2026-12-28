@@ -86,7 +86,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Puts the layer that the lanes are counted from back or forward with undo and redo, leaving the rest of the reading as it is.
-    private void SetPageLayer(Placement placement, int? pageLayer)
+    private void SetPageLayer(Placement placement, int pageLayer)
     {
         if (_disposed)
         {
@@ -106,15 +106,7 @@ internal sealed partial class HtmlCompositionSync
                 return;
             }
 
-            if (pageLayer is { } layer)
-            {
-                reading["PageLayer"] = layer;
-            }
-            else
-            {
-                reading.Remove("PageLayer");
-            }
-
+            reading["PageLayer"] = pageLayer;
             _scene.SourceParts.Remember(placement.Path, reading);
         }
     }

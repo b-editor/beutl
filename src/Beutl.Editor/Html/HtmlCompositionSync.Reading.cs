@@ -568,7 +568,8 @@ internal sealed partial class HtmlCompositionSync
                 room.Shifts,
                 new HashSet<Element>(
                     clips.Where(clip => room.Clips.ContainsKey(clip.Key)).Select(clip => clip.Element).OfType<Element>(), ReferenceEqualityComparer.Instance));
-            int? pageLayerBefore = placement.PageLayer;
+            // Learning the page layer on import must not add an undo step. Only record a shift made while arranging the elements.
+            int pageLayerBefore = pageLayer;
             pageLayer = room.PageLayer;
             placement.PageLayer = pageLayer;
             if (pageLayerBefore != pageLayer)
