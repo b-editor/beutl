@@ -265,6 +265,9 @@ internal sealed class AgentTurnHistoryTracker
             var touched = new HashSet<Guid>();
             foreach (ChangeOperation operation in edits.SelectMany(edit => edit.Operations))
             {
+                // A custom operation with no values of its own names no object either; the rest of the edits say what the turn touched.
+                if (operation is CustomOperation { RetainsNoValues: true })
+                    continue;
                 var (target, items) = ChangeOperationTargets.Find(operation);
                 if (target is not CoreObject changed)
                     return null;

@@ -1,9 +1,11 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Text;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Html;
+using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -3471,6 +3473,183 @@ public sealed class HtmlCompositionSyncTests
         File.WriteAllText(_file, Gain(Text, Clip("outro", lane: 0, start: 11)));
         sync.Reconcile(_file);
         Assert.That(At("outro").ZIndex.Value, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void Undo_and_redo_restore_the_page_and_its_elements_for_combinations()
+    {
+        const int rounds = 20;
+        var failures = new List<string>();
+        int shifts = 0, undos = 0, deletedShifts = 0;
+        for (int seed = 1000; seed < 1000 + rounds; seed++)
+        {
+            var random = new Random(seed);
+            string folder = Directory.CreateTempSubdirectory("html-walk-").FullName;
+            string file = Path.Combine(folder, "film.html");
+            var clips = new SortedDictionary<string, (double Start, double Length, int Lane)>(StringComparer.Ordinal);
+            for (int i = 0; i < 4; i++)
+                clips["c" + i] = (random.Next(0, 10), random.Next(1, 4), i + 1);
+            File.WriteAllText(file, FixedSeedHtml(clips));
+            var scene = new Scene(1920, 1080, "s");
+            var host = new TestHost(folder);
+            var trace = new List<string>();
+            try
+            {
+                HtmlCompositionImport import = HtmlCompositionImporter.Prepare(file, InPlaceBrowser.Services);
+                HtmlCompositionImporter.Add(scene, import, host.GetElementUri, autoAdjustDuration: true);
+                using var sync = new HtmlCompositionSync(scene, host)
+                {
+                    Watches = false,
+                    WriteDelay = TimeSpan.FromHours(1),
+                    ReadDelay = TimeSpan.FromHours(1),
+                };
+                sync.Start();
+                Element At(string name) => scene.Children.Single(e => e.Name.Value == name);
+                int page = random.Next(3, 6);
+                int[] under = [.. Enumerable.Range(0, page).OrderBy(_ => random.Next())];
+                int[] layers = [.. under.Take(3), page + 1 + random.Next(2), .. under.Skip(3), .. under, page + 4, page + 5];
+                At("film").ZIndex.Value = page;
+                for (int i = 0; i < 4; i++)
+                    At("c" + i).ZIndex.Value = layers[i];
+                for (int i = 4; i < layers.Length; i++)
+                {
+                    var own = new Element
+                    {
+                        Name = { Value = "u" + i },
+                        Start = { Value = MediaTime.FromSeconds(10 + 2 * (i % 4)) },
+                        Length = { Value = MediaTime.FromSeconds(random.Next(2, 6)) },
+                        ZIndex = { Value = layers[i] }
+                    };
+                    own.Objects.Add(new EllipseShape());
+                    if (random.Next(14) == 0)
+                        own.IsLocked.Value = true;
+                    scene.AddChild(own, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+                }
+
+                sync.Flush();
+                sync.Reconcile(file);
+                if (random.Next(3) == 0)
+                {
+                    scene.RemoveChild(At("film"));
+                    sync.Flush();
+                    sync.Reconcile(file);
+                }
+
+                using var history = new HistoryHarness(scene);
+                host.History = history.History;
+                history.History.StateChanged.Subscribe(_ => sync.FlushBetweenSteps());
+                history.History.BeforeReplay.Subscribe(_ => sync.FlushBetweenSteps());
+
+                int? Boundary() => scene.Children.FirstOrDefault(e => e.Name.Value == "film")?.ZIndex.Value
+                    ?? scene.SourceParts.ReadingOf(file)?["PageLayer"]?.GetValue<int>();
+                string State() => $"page {Boundary()}: " + string.Join(" ", scene.Children.OrderBy(e => e.Name.Value, StringComparer.Ordinal)
+                    .Select(e => $"{e.Name.Value}@{e.ZIndex.Value}+{FormattableString.Invariant($"{e.Start.Value.ToSeconds()}")}"));
+                var states = new List<string> { State() };
+                int index = 0;
+                trace.Add("start " + states[0]);
+                for (int step = 0; step < 14; step++)
+                {
+                    int kind = random.Next(10);
+                    if (kind < 3 && index > 0)
+                    {
+                        Assert.That(history.History.Undo(), Is.True);
+                        sync.Flush();
+                        index--;
+                        undos++;
+                        trace.Add("undo  " + State());
+                        if (State() != states[index])
+                        {
+                            failures.Add($"seed {seed} undo to {index}: expected {states[index]}\n   " + string.Join("\n   ", trace));
+                            break;
+                        }
+
+                        continue;
+                    }
+
+                    if (kind < 5 && index < states.Count - 1)
+                    {
+                        Assert.That(history.History.Redo(), Is.True);
+                        sync.Flush();
+                        index++;
+                        trace.Add("redo  " + State());
+                        if (State() != states[index])
+                        {
+                            failures.Add($"seed {seed} redo to {index}: expected {states[index]}\n   " + string.Join("\n   ", trace));
+                            break;
+                        }
+
+                        continue;
+                    }
+
+                    int before = history.History.UndoCount;
+                    int? boundary = Boundary();
+                    bool tied = scene.Children.Any(e => e.Name.Value == "film");
+                    string what;
+                    if (kind == 9 && tied)
+                    {
+                        what = "delete page";
+                        scene.RemoveChild(At("film"));
+                        history.History.Commit();
+                        sync.Flush();
+                    }
+                    else
+                    {
+                        string text = File.ReadAllText(file);
+                        string id = "c" + random.Next(4);
+                        int start = random.Next(0, 17);
+                        what = $"retime {id} to {start}";
+                        text = System.Text.RegularExpressions.Regex.Replace(text, $"(id=\"{id}\"[^>]*data-start=\")[^\"]*", m => m.Groups[1].Value + start);
+                        File.WriteAllText(file, text);
+                        sync.Reconcile(file);
+                        if (boundary != Boundary())
+                        {
+                            shifts++;
+                            if (!tied)
+                                deletedShifts++;
+                        }
+                    }
+
+                    int made = history.History.UndoCount - before;
+                    trace.Add($"{what} ({made} steps) " + State());
+                    if (made is not (0 or 1))
+                    {
+                        failures.Add($"seed {seed} '{what}' made {made} steps\n   " + string.Join("\n   ", trace));
+                        break;
+                    }
+
+                    if (made == 0)
+                    {
+                        states[index] = State();
+                        continue;
+                    }
+
+                    states.RemoveRange(index + 1, states.Count - index - 1);
+                    states.Add(State());
+                    index++;
+                }
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        TestContext.Out.WriteLine($"ROUNDS {rounds}, page shifts {shifts} ({deletedShifts} with the page deleted), undos {undos}, failures {failures.Count}");
+        foreach (string failure in failures.Take(3))
+            TestContext.Out.WriteLine(failure);
+        Assert.That(failures, Is.Empty);
+    }
+
+    private static string FixedSeedHtml(SortedDictionary<string, (double Start, double Length, int Lane)> clips)
+    {
+        var builder = new StringBuilder("<div data-composition-id=\"main\" data-duration=\"20\" data-width=\"640\" data-height=\"360\">\n");
+        foreach ((string id, (double start, double length, int lane)) in clips)
+        {
+            builder.Append(FormattableString.Invariant(
+                $"  <section id=\"{id}\" class=\"clip\" data-start=\"{start}\" data-duration=\"{length}\" data-track-index=\"{lane}\">{id}</section>\n"));
+        }
+
+        return builder.Append("</div>\n").ToString();
     }
 
     private static string Gain(string composition, string clip) => Edit(composition, "\n</div>", clip + "\n</div>");
@@ -7959,7 +8138,20 @@ public sealed class HtmlCompositionSyncTests
             }
         }
 
-        public void Record(Action apply, Action revert) => History?.Record(apply, revert);
+        public void Record(Action apply, Action revert)
+        {
+            lock (_gate)
+            {
+                if (History is { } history)
+                {
+                    history.Record(new CustomOperation(apply, revert)
+                    {
+                        RetainsNoValues = true,
+                        SequenceNumber = history.GetNextSequenceNumber()
+                    });
+                }
+            }
+        }
 
         public T Run<T>(Func<T> read)
         {

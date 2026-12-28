@@ -22,7 +22,8 @@ internal interface IHtmlCompositionHost
 
     /// <summary>
     /// Records a change outside the scene so that undo and redo put it back and forward with the step that is being made, where there is
-    /// a history. Nothing is run now.
+    /// a history. Nothing is run now. The callbacks keep no values of their own, so the operation retains none for the history's reader of
+    /// references.
     /// </summary>
     void Record(Action apply, Action revert);
 
