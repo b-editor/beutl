@@ -571,9 +571,9 @@ internal sealed partial class HtmlCompositionSync
             int? pageLayerBefore = placement.PageLayer;
             pageLayer = room.PageLayer;
             placement.PageLayer = pageLayer;
-            if (pageLayerBefore != pageLayer && !tied.Any(t => t.Content == HtmlElementContent.Page))
+            if (pageLayerBefore != pageLayer)
             {
-                // A deleted page has no element whose layer undo puts back with the others, so its boundary is part of this step.
+                // The page can be deleted after undo, before another read can refresh its remembered layer.
                 _host.Record(
                     () => SetPageLayer(placement, pageLayer),
                     () => SetPageLayer(placement, pageLayerBefore));

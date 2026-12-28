@@ -3432,7 +3432,7 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void Undo_and_redo_of_an_insertion_below_a_normal_page_keep_its_layers()
+    public void Undo_and_redo_of_an_insertion_below_a_normal_page_keep_its_layers([Values] bool deleteAfterUndo)
     {
         File.WriteAllText(_file, """
             <div data-composition-id="main" data-duration="10" data-width="640" data-height="360">
@@ -3462,6 +3462,12 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((late.ZIndex.Value, At("next").ZIndex.Value, At("film").ZIndex.Value), Is.EqualTo((2, 3, 4)));
 
         history.History.Undo();
+        if (deleteAfterUndo)
+        {
+            Delete("film");
+            sync.Flush();
+        }
+
         File.WriteAllText(_file, Gain(Text, Clip("outro", lane: 0, start: 11)));
         sync.Reconcile(_file);
         Assert.That(At("outro").ZIndex.Value, Is.EqualTo(4));
