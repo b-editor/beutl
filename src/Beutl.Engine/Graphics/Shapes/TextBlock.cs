@@ -431,6 +431,11 @@ public partial class TextBlock : Drawable
                     _flow = TextFlow.Create(fonts, _sourceElements, vertical, _verticalAlternates ??= []);
                 layout = _flow.Lay(box);
             }
+            else
+            {
+                // The direction can change before the text is wrapped again.
+                _flow = null;
+            }
 
             bool sameLines = _elements is not null && layout is not null && _flowLayout is not null
                 && _laidOutVertically == vertical && layout.Matches(_flowLayout);

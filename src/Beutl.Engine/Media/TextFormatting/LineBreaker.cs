@@ -36,10 +36,14 @@ internal static class LineBreaker
     {
         // The characters may be marks, which stand for themselves here.
         int before = char.IsLowSurrogate(text[index - 1]) && index > 1 ? index - 2 : index - 1;
-        return ClassAt(before) is not (OP or GL or WJ) && ClassAt(index) is not (CL or CP or EX or IS or IN or NS or GL or WJ);
+        return ReadAt(before) is { Class: not (OP or GL or WJ), IsInitialQuote: false }
+            && ReadAt(index) is { Class: not (CL or CP or EX or IS or IN or NS or GL or WJ), IsFinalQuote: false };
 
-        LineBreakClass ClassAt(int at)
-            => Rune.TryGetRuneAt(text, at, out Rune rune) ? LineBreakClasses.Get(rune) : AL;
+        Unit ReadAt(int at)
+        {
+            Rune rune = Rune.TryGetRuneAt(text, at, out Rune found) ? found : Rune.ReplacementChar;
+            return new Unit(LineBreakClasses.Get(rune), at, rune, false);
+        }
     }
 
     private static List<Unit> Read(ReadOnlySpan<char> text)

@@ -5,10 +5,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Beutl.Animation;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -129,6 +132,27 @@ public sealed class TextBoxHandleTests
         var animation = (KeyFrameAnimation<float>)text.BoxWidth.GetPropertyAnimation()!;
         Assert.That(animation.KeyFrames.OfType<KeyFrame<float>>().Select(key => key.Value.Value),
             Is.EqualTo(new[] { 300f, 400f }).Within(1.5f));
+    }
+
+    [AvaloniaTest]
+    public async Task A_width_that_follows_a_locked_text_leaves_the_text_where_it_is()
+    {
+        TestGpu.RequireAnyDevice();
+        TextBlock text = CreateText(TextWrapping.Wrap);
+        using Preview preview = await Preview.OpenAsync(text);
+        TextBlock other = CreateText(TextWrapping.Wrap);
+        await TestShell.AddElementAsync(preview.Editor, () => other, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1);
+        text.BoxWidth.Expression = new StringExpression<float>(PropertyPaths.GetPropertyCode(other, other.BoxWidth));
+        other.FindHierarchicalParent<Element>()!.IsLocked.Value = true;
+        (AvaPoint grabbed, AvaPoint opposite) = Ends(preview.Corners(), start: false);
+
+        await preview.DragAsync(grabbed, grabbed + ((opposite - grabbed) * 0.5));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(other.BoxWidth.Value, Is.EqualTo(600));
+            Assert.That(Ends(preview.Corners(), start: false).Grabbed.X, Is.EqualTo(grabbed.X).Within(0.5));
+        });
     }
 
     private static TextBlock CreateText(TextWrapping wrapping) => new()

@@ -52,6 +52,9 @@ public partial class PlayerView
         // The end of the lines opposite the handle stays where it is.
         private void HandleTextBoxEdge(PressState press, EnsuredState ensured, TextBoxState box, AvaPoint currentImg)
         {
+            // The length can follow that of a locked element, and then the text must not move either.
+            if (box.Edited is null || View.RefusesEdit(box.Edited.GetOwnerObject() as IHierarchical)) return;
+
             BtlPoint pointer = ImagePointToStartLocal(press, currentImg);
             bool horizontal = Kind is TransformHandlesOverlay.HandleKind.Left or TransformHandlesOverlay.HandleKind.Right;
             bool grabsStart = Kind is TransformHandlesOverlay.HandleKind.Left or TransformHandlesOverlay.HandleKind.Top;
@@ -68,7 +71,7 @@ public partial class PlayerView
             float change = length - box.Start;
             WriteScalar(box.Edited, box.KeyFrames, box.KeyFrameStart, change, length);
 
-            if (box.Edited is null || ensured.AfterGroup is not { } afterGroup) return;
+            if (ensured.AfterGroup is not { } afterGroup) return;
 
             BtlPoint target = press.StartUserMatrix.Transform(Along(grabsStart ? box.Start : 0));
             BtlPoint pivot = press.PivotLocal + Along(change * box.OriginShare);

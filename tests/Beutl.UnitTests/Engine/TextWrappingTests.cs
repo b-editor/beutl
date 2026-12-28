@@ -93,6 +93,7 @@ public class TextWrappingTests
     [TestCase("WWWWW。", "WWWW|W。")]
     [TestCase("WWWWWWWW）。", "WWWWW|WWW）。")]
     [TestCase("「WWWWW", "「WWWW|W")]
+    [TestCase("WWWWW\u201D", "WWWW|W\u201D")]
     [TestCase("あーーーーーーーー", "あーーーー|ーーーー")]
     public void ALongWord_IsSplitWhereNoClosingMarkStartsALine_IfThereIsSuchAPlace(string text, string lines)
     {
@@ -257,6 +258,32 @@ public class TextWrappingTests
         {
             bool updateOnly = false;
             text.Reconcile(block, context, ref updateOnly);
+        }
+    }
+
+    [Test]
+    public void ATextThatIsTurnedWhileItIsNotWrapped_IsMeasuredAgain()
+    {
+        // A blank line has a width in columns and no height in rows.
+        TextBlock block = CreateBlock("今日は\n\n東京", TextWrapping.ShrinkToBox, width: 100, height: 100, mode: WritingMode.VerticalRl);
+        CompositionContext context = Context();
+        using TextBlock.Resource text = block.ToResource(context);
+        text.GetTextElements();
+
+        block.Wrapping.Value = TextWrapping.None;
+        block.WritingMode.Value = WritingMode.HorizontalTb;
+        Reconcile();
+        block.Wrapping.Value = TextWrapping.ShrinkToBox;
+        Reconcile();
+
+        using TextBlock.Resource fresh = block.ToResource(context);
+        Assert.That(text.ShrinkScale, Is.EqualTo(fresh.ShrinkScale));
+
+        void Reconcile()
+        {
+            bool updateOnly = false;
+            text.Reconcile(block, context, ref updateOnly);
+            text.GetTextElements();
         }
     }
 
