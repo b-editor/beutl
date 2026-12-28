@@ -19,6 +19,56 @@ public sealed class AgentTabBackgroundWorkTests
     private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
+    [TestCase("stop")]
+    [TestCase("early")]
+    [TestCase("failure")]
+    public async Task QueueRetentionAcrossAutonomousTurns(string path)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, _) => Task.CompletedTask);
+        var bridge = workspace.Bridge;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (path == "early")
+            bridge.BeforeTurn = gate.Task;
+        bool started = false;
+        bool continued = false;
+        bridge.Script = (request, ct) =>
+        {
+            if (request.IsContinuation)
+            {
+                bridge.Emit(Work(thread));
+                continued = true;
+                return Task.CompletedTask;
+            }
+            started = true;
+            return gate.Task.WaitAsync(ct);
+        };
+        model.Prompt = "first";
+        Task run = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => path == "early" ? model.IsRunning : started);
+        model.Prompt = "second";
+        await model.SendAsync();
+        if (path == "failure")
+        {
+            bridge.Failure = request => new(thread, request.TurnId, DateTimeOffset.UtcNow, "failed");
+            gate.SetResult();
+        }
+        else
+            await model.StopAsync();
+        await run.WaitAsync(s_timeout);
+        gate.TrySetResult();
+        bridge.Failure = null;
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => continued && !model.IsRunning);
+        string[] expected = path == "early" ? ["first", "second"] : ["second"];
+        Assert.That(model.QueuedMessages.Select(message => message.Text), Is.EqualTo(expected));
+        await model.PromoteQueuedMessageAsync(model.QueuedMessages.First());
+        Assert.That(model.QueuedMessages, Is.Empty);
+    }
+
+    [AvaloniaTest]
     public async Task TheAgentGoesOnByItselfOnceACommandInTheBackgroundHasEnded()
     {
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);

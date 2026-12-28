@@ -45,6 +45,50 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task DraftRetentionAfterFailedWriteProtectsOnlyTheUnwrittenDraft()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await project.SaveDraftByKeyAsync("saved", new("old", []));
+        string path = Directory.GetFiles(workspace.Root, "drafts.json", SearchOption.AllDirectories).Single();
+        var file = await workspace.SavePastedTextAsync("keep", default);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.ThrowsAsync<IOException>(() => project.SaveDraftByKeyAsync("failed", new("unsaved", [file])));
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+        }
+        await new AgentDraftStore(workspace.Root).SaveByKeyAsync(workspace.ProjectPath, "saved", new("new", []));
+        Assert.That(project.DraftsList(file.Path), Is.True);
+        Assert.That((await project.LoadDraftByKeyAsync("failed", default)).Draft?.Prompt, Is.EqualTo("unsaved"));
+        Assert.That((await project.LoadDraftByKeyAsync("saved", default)).Draft?.Prompt, Is.EqualTo("new"));
+    }
+
+    [AvaloniaTest]
+    [TestCase("one", "two")]
+    [TestCase("", "two")]
+    [TestCase("one", null)]
+    public async Task DraftRetentionUsesTheLastWindow(string first, string? second)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using (var model = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await model.InitializeAsync();
+            model.Prompt = "editing";
+            model.Prompt = first;
+        }
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+        var store = new AgentDraftStore(workspace.Root);
+        await store.SaveByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey,
+            second is null ? null : new(second, []));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        Assert.That(reopened.Prompt, Is.EqualTo(second));
+    }
+
+    [AvaloniaTest]
     public async Task StreamsTextReasoningToolsAndPlansIntoTheirTimelineItems()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -1295,6 +1339,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<Guid, Guid, CancellationToken, Task<AgentCompactionResult>>? Compact { get; set; }
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
     // What a session waits for to be open. A provider takes a while.
+    public Task BeforeTurn { get; set; } = Task.CompletedTask;
     public Task SessionOpening { get; set; } = Task.CompletedTask;
     // What a provider waits for before it reports its models. Its CLI takes seconds to start.
     public Task ModelListing { get; set; } = Task.CompletedTask;
@@ -1324,6 +1369,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 
     public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {
+        await BeforeTurn.WaitAsync(cancellationToken);
         var (thread, turn, text, _) = request;
         Emit(new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) { IsContinuation = request.IsContinuation });
         if (!request.IsContinuation)

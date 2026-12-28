@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reactive.Disposables;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -48,6 +49,78 @@ public sealed class AgentTabUsageLimitTests
             CultureInfo.CurrentCulture = previousFormat;
             CultureInfo.CurrentUICulture = previous;
         }
+    }
+
+    [AvaloniaTest]
+    public async Task QueueRetentionAfterRenameKeepsNotesAndMentionTokensInOrder()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        await File.WriteAllTextAsync(workspace.ProjectPath, JsonSerializer.Serialize(new { Id = Guid.NewGuid() }));
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        Guid id = Guid.NewGuid();
+        var controller = project.GetOrCreate(workspace, id);
+        var first = new AgentContextMention(AgentContextMentionKind.Scene, "one", Token: "@one", StartSeconds: 3);
+        var last = new AgentContextMention(AgentContextMentionKind.Scene, "two", Token: "@two");
+        var image = await workspace.SavePastedTextAsync("note", default);
+        var note = new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: image.Path);
+        await project.SaveDraftByKeyAsync(AgentDraftStore.Key(id), new("@two", [], false, [last]));
+        await controller.SubmitAsync(new AgentQueuedMessage(workspace.Editor, workspace.ProviderDescriptors[0],
+            "@one", true, [], [], [first], [note]) { SendAt = DateTimeOffset.UtcNow.AddDays(1) });
+        string renamed = workspace.ProjectPath + ".renamed";
+        File.Move(workspace.ProjectPath, renamed);
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(path => path == renamed, "renamed");
+        await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+        var store = new AgentDraftStore(workspace.Root);
+        var draft = (await store.LoadByKeyAsync(renamed, AgentDraftStore.Key(id))).Draft;
+        Assert.That(draft?.Prompt, Is.EqualTo("@one\n\n@two"));
+        Assert.That(draft!.Mentions, Is.EqualTo(new[] { first, last }));
+        Assert.That(draft.Notes, Is.EqualTo(new[] { note }));
+        Assert.That(draft.IncludeSceneContext, Is.True);
+        await store.SaveByKeyAsync(renamed, AgentDraftStore.Key(id), null);
+        await workspace.ThreadSessions.DisposeAsync();
+        Assert.That((await store.LoadByKeyAsync(renamed, AgentDraftStore.Key(id))).Draft, Is.Null);
+    }
+
+    [AvaloniaTest]
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    public async Task ScheduledRetentionInDraft(bool refused, bool leave)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        if (!refused)
+            workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        if (refused)
+        {
+            model.Prompt = "initial";
+            await model.SendAsync();
+            LimitTurns(workspace, resetsAt);
+        }
+        await model.PasteTextAsync("keep");
+        string file = model.Attachments.Single().Path;
+        model.Prompt = "first";
+        if (refused)
+            await model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        await model.SendLimitedAsync();
+        Guid id = model.SelectedThread!.Id;
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await project.Find(id)!.SubmitAsync(QueuedMessage(workspace, resetsAt));
+        model.Prompt = "draft";
+        if (leave)
+        {
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+        }
+        await workspace.ThreadSessions.DisposeAsync();
+        var saved = await new AgentDraftStore(workspace.Root).LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.Key(id));
+        Assert.That(saved.Draft?.Prompt, Is.EqualTo("first\n\nLater\n\ndraft"));
+        Assert.That(saved.Draft!.GetFilePaths(), Is.EqualTo(new[] { file }));
+        Assert.That(File.Exists(file), Is.True);
     }
 
     [AvaloniaTest]
