@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using Beutl.Api;
 using Beutl.Api.Objects;
@@ -13,7 +14,7 @@ namespace Beutl.Services;
 // Lets the Beutl mobile app control this desktop (#5521). While an account is signed in, the desktop keeps a socket
 // to the account's relay on Beutl Web; a phone it does not know is asked about in a notification and in the Account
 // settings when control from a phone is on. The methods phones call are added on top of this channel by later work;
-// see docs/remote-control/README.md.
+// see docs/remote-control/README.md. The same channel connects the account's computers (RemoteComputers).
 internal sealed class RemoteControlService : IAsyncDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<RemoteControlService>();
@@ -44,8 +45,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
     }
 
     // Takes ownership of projects, which serves the project list to phones; without it phones get no methods.
+    // connectRelay stands in for Beutl Web's relay in tests.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
-        IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null)
+        IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
+        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null)
     {
         _api = api;
         _notifications = notifications;
@@ -173,14 +176,16 @@ internal sealed class RemoteControlService : IAsyncDisposable
         }
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
-            ConnectRelay = (key, cancellationToken) => _api.ConnectRemoteRelayAsync(
-                new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
+            ConnectRelay = connectRelay ?? ((key, cancellationToken) => _api.ConnectRemoteRelayAsync(
+                new RemoteRelayDevice(RemoteRelayPeer.HostRole, key.Value, DeviceName, Platform, BeutlApplication.Version),
+                cancellationToken)),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
             SessionInitialized = AttachSession,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;
+        Computers = new RemoteComputers(_api, Host, Store, _notifications);
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
         IRemoteFileOfferSource? offerSource = files ?? projects as IRemoteFileOfferSource;
@@ -216,6 +221,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteExports? Exports { get; }
 
     public RemoteDesktopHost Host { get; }
+
+    internal RemoteComputers Computers { get; }
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
 
@@ -413,6 +420,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             update = _update;
         }
         _userSubscription.Dispose();
+        Computers.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
         await Host.DisposeAsync().ConfigureAwait(false);

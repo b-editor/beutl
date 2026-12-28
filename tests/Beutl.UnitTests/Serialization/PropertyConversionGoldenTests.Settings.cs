@@ -39,6 +39,7 @@ public partial class PropertyConversionGoldenTests
                 ProjectListOrder = { "/golden/p.bproj" },
                 PinnedToolTabs = { "Golden.Tab" },
                 WindowProjectFiles = { "/golden/p.bproj", "/golden/q.bproj" },
+                RecentCommands = { "golden.command" },
                 LastOpenedProjectFile = { Value = "/golden/p.bproj" },
                 LastProjectTemplate = { Value = "builtin:square" },
             }),

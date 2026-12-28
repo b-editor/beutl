@@ -141,6 +141,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A context menu with a row of icons beside the pointer | `IconRowMenuFlyout`, with a `MenuIconRow` first and then the groups, the most wanted first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+| Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 
 ## The property panel
 

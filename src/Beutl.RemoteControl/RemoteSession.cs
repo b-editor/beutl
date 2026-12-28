@@ -74,6 +74,13 @@ public sealed class RemoteSession
     // The other device's long-term key.
     public RemotePublicKey Peer { get; }
 
+    // What both users compare to know that nobody is between the two devices. It comes from the handshake that started
+    // the session, so it stays the same when the session resumes on another transport.
+    public string VerificationCode { get; internal init; } = "";
+
+    // On a host: the client is a computer that this one is not linked with, and can only ask for the link.
+    internal bool IsLinkOnly { get; init; }
+
     public bool IsConnected { get { lock (_gate) return _link is not null; } }
 
     public bool IsClosed { get { lock (_gate) return _closed; } }

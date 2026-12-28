@@ -32,9 +32,12 @@ public sealed class RemoteDesktopHostOptions
 
     public TimeSpan MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(1);
 
-    // Unknown phones waiting for approval. Further unknown keys are refused until one is answered, so a phone that
-    // opens many keys cannot pile up notifications.
+    // Unknown phones waiting for approval, and as many computers that ask for the link. Further ones are refused until
+    // one is answered, so a device that opens many keys cannot pile up notifications.
     public int MaxPendingApprovals { get; init; } = 8;
+
+    // How long a connection to another computer waits for it to come back to the relay before it is given up.
+    public TimeSpan PeerTimeout { get; init; } = TimeSpan.FromMinutes(1);
 
     public Action<Exception>? OnError { get; init; }
 }
@@ -42,8 +45,9 @@ public sealed class RemoteDesktopHostOptions
 // The desktop's side of remote control: keeps the relay socket open while signed in, accepts each phone connection
 // on it or on a DataChannel, and asks the user about phones it does not know. A phone is trusted only after its user
 // approves it here; Beutl Web only tells the desktop which keys exist. While control from a phone is off the socket
-// stays open so a phone can tell a running desktop that refuses control from one that is not running.
-public sealed class RemoteDesktopHost : IAsyncDisposable
+// stays open so a phone can tell a running desktop that refuses control from one that is not running. The same socket
+// connects this desktop with the account's other computers (RemoteDesktopHost.Computers.cs).
+public sealed partial class RemoteDesktopHost : IAsyncDisposable
 {
     private readonly object _gate = new();
     private readonly RemoteDeviceStore _store;
@@ -58,6 +62,9 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
     private CancellationTokenSource? _run;
     private Task _runTask = Task.CompletedTask;
     private RemoteRelayClient? _relay;
+    // The connections that the last relay socket had when it closed. When this computer is back before the relay has
+    // seen the old socket close, the other devices do not see it leave, and would wait on them for ever.
+    private IReadOnlyList<(string Peer, string Connection)> _lostConnections = [];
     private RemoteRelayStatus _status;
 
     public RemoteDesktopHost(RemoteDeviceStore store, RemoteDesktopHostOptions options)
@@ -118,7 +125,11 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
                 Trust = Trust,
                 Info = _options.Info,
                 Capabilities = _options.Capabilities,
-                SessionInitialized = _options.SessionInitialized,
+                PeerCapabilities = key => _store.IsLinked(key)
+                    ? [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability] : [],
+                SessionInitialized = InitializeSession,
+                LinkCapabilities = [RemoteComputerMethods.LinkCapability],
+                LinkRequestHandler = HandleComputerRequestAsync,
             });
             return _host;
         }
@@ -150,13 +161,18 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         run.Cancel();
         await task.ConfigureAwait(false);
         run.Dispose();
-        lock (_gate) _pending.Clear();
+        lock (_gate)
+        {
+            _pending.Clear();
+            _lostConnections = [];
+        }
         PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
     }
 
-    // Turns control from a phone on or off while keeping the relay socket open. Turning it off ends every session
-    // and refuses every phone with control-off; turning it on after this computer was replaced takes its key back.
+    // Turns control from a phone on or off while keeping the relay socket open. Turning it off ends the sessions of
+    // the phones and refuses every phone with control-off; turning it on after this computer was replaced takes its
+    // key back. The linked computers are not affected.
     public async Task SetControlAllowedAsync(bool allowControl)
     {
         bool changed;
@@ -180,7 +196,7 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             }
             if (host is not null)
             {
-                await Task.WhenAll(host.Sessions.Select(session =>
+                await Task.WhenAll(host.Sessions.Where(session => !IsComputer(session)).Select(session =>
                     session.CloseAsync("Control from a phone was turned off."))).ConfigureAwait(false);
             }
             // The closes are queued on the relay socket; let them leave before a phone asks again.
@@ -192,9 +208,34 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         {
             // Turning control back on reconnects, so turning it off and on still takes this computer's key back
             // even when another Beutl replaced the socket before this host published Replaced.
-            await StopAsync().ConfigureAwait(false);
-            Start(allowControl: true);
+            await ReconnectAsync().ConfigureAwait(false);
         }
+    }
+
+    // Closes the relay socket and opens a new one. Sessions stay, and go on once their devices are back on it.
+    // Completes when the old socket has closed.
+    private async Task ReconnectAsync()
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (_run is not { } previous) return;
+            _run = new CancellationTokenSource();
+            _runTask = RunAfterAsync(previous, _runTask, closed, _run.Token);
+        }
+        await closed.Task.ConfigureAwait(false);
+    }
+
+    private async Task RunAfterAsync(CancellationTokenSource previous, Task previousTask, TaskCompletionSource closed,
+        CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        previous.Cancel();
+        await previousTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        previous.Dispose();
+        SetStatus(RemoteRelayStatus.Connecting);
+        closed.SetResult();
+        await RunAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // A transport that carries a phone's frames outside the relay, such as the preview's DataChannel.
@@ -252,9 +293,15 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         RemoteApprovalRequest? request = null;
         lock (_gate)
         {
+            if (_run is null) return RemoteTrust.ControlOff;
+            // Computers are linked one by one, whether phones may control this desktop or not. A key that connects as
+            // a computer does not count as an approved phone.
+            if (_store.IsLinked(key)) return RemoteTrust.Trusted;
+            if (_relay?.Peers.Any(p => p.Key == key.Value && p.Role == RemoteRelayPeer.HostRole) == true)
+                return RemoteTrust.LinkOnly;
             // Turning control off refuses every phone, approved or not, on every transport. A phone is told that
             // control is off rather than to forget the desktop, so it can show that state.
-            if (_run is null || !_allowControl) return RemoteTrust.ControlOff;
+            if (!_allowControl) return RemoteTrust.ControlOff;
             if (_store.IsTrusted(key)) return RemoteTrust.Trusted;
             if (_denied.Contains(key)) return RemoteTrust.Untrusted;
             if (!_pending.ContainsKey(key))
@@ -288,11 +335,20 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             {
                 EnsureHost();
                 RemotePublicKey key;
-                lock (_gate) key = _identity!.PublicKey;
+                IReadOnlyList<(string Peer, string Connection)> lost;
+                lock (_gate)
+                {
+                    key = _identity!.PublicKey;
+                    lost = _lostConnections;
+                }
                 WebSocket socket = await _options.ConnectRelay(key, cancellationToken).ConfigureAwait(false);
-                await using var relay = new RemoteRelayClient(socket);
+                await using var relay = new RemoteRelayClient(socket, lost);
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
-                relay.PeersChanged += () => PeersChanged?.Invoke(this, EventArgs.Empty);
+                relay.PeersChanged += () =>
+                {
+                    PeersChanged?.Invoke(this, EventArgs.Empty);
+                    TellUnlinkedComputers();
+                };
                 lock (_gate) _relay = relay;
                 Task completion = relay.Start();
                 connectedAt = DateTimeOffset.UtcNow;
@@ -310,7 +366,11 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
             }
             finally
             {
-                lock (_gate) _relay = null;
+                lock (_gate)
+                {
+                    if (_relay is not null) _lostConnections = _relay.LostConnections;
+                    _relay = null;
+                }
                 PeersChanged?.Invoke(this, EventArgs.Empty);
             }
 
@@ -347,11 +407,15 @@ public sealed class RemoteDesktopHost : IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
         RemoteHost? host;
         RemoteIdentity? identity;
+        Task[] telling;
         lock (_gate)
         {
             host = _host;
             identity = _identity;
+            telling = [.. _telling.Values];
         }
+        // They end with the relay, and may be saving what they learned.
+        await Task.WhenAll(telling).ConfigureAwait(false);
         if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
         identity?.Dispose();
     }
