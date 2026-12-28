@@ -87,6 +87,7 @@ public partial class PlayerView
 
         viewModel.ShowSelection(elements, drawables[0]);
         transformHandlesOverlay.Clear();
+        UpdateGradient();
         int generation = Interlocked.Increment(ref _transformHandleGeneration);
         SceneRenderer renderer = viewModel.EditViewModel.Renderer.Value;
         Size frame = viewModel.EditViewModel.Scene.FrameSize.Value.ToSize(1);
