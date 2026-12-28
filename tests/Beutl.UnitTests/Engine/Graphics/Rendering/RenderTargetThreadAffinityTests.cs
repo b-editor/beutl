@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -204,10 +205,14 @@ public class RenderTargetThreadAffinityTests
     [Test]
     public void Repeated_canvas_dispose_behind_a_busy_owning_thread_queues_one_cleanup()
     {
+        VulkanTestEnvironment.EnsureAvailable();
         ImmediateCanvas canvas = RenderThread.Dispatcher.Invoke(() =>
             new ImmediateCanvas(RenderTarget.CreateNull(4, 4), RenderIntent.Preview, 1f, 1f, new Size(4, 4)));
         using var occupied = new ManualResetEventSlim(false);
         using var release = new ManualResetEventSlim(false);
+        // Each cleanup flushes once, and an operation carries the observer to the render thread.
+        var cleanups = new ConcurrentQueue<ImmediateCanvasFlushKind>();
+        using IDisposable observer = ImmediateCanvas.ObserveFlushes(cleanups.Enqueue);
 
         try
         {
@@ -221,9 +226,8 @@ public class RenderTargetThreadAffinityTests
             Assert.That(Task.Run(canvas.Dispose).Wait(TimeSpan.FromSeconds(30)), Is.True);
             Assert.That(canvas.IsDisposed, Is.False, "precondition: the first Dispose left the cleanup queued");
 
-            // A guard on IsDisposed alone would queue a rival cleanup and block for the full deadline.
-            Assert.That(Task.Run(canvas.Dispose).Wait(TestLimits.Hang), Is.True,
-                "a second Dispose must be turned away immediately, not queue another cleanup");
+            // A guard on IsDisposed alone would queue a rival cleanup here.
+            Assert.That(Task.Run(canvas.Dispose).Wait(TestLimits.Hang), Is.True);
         }
         finally
         {
@@ -232,6 +236,8 @@ public class RenderTargetThreadAffinityTests
 
         RenderThread.Dispatcher.Invoke(() => { });
         Assert.That(canvas.IsDisposed, Is.True);
+        Assert.That(cleanups, Is.EqualTo(new[] { ImmediateCanvasFlushKind.CanvasClose }),
+            "a second Dispose must be turned away, not queue another cleanup");
     }
 
     // The deadline exists for a release that never starts. Once it is running on the owner thread,

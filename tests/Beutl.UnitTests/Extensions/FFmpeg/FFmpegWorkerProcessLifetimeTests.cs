@@ -444,7 +444,7 @@ public class FFmpegWorkerProcessLifetimeTests
         {
             using var originalProcess = System.Diagnostics.Process.GetProcessById(worker.WorkerPid);
             originalProcess.Kill();
-            Assert.That(originalProcess.WaitForExit(5000), Is.True);
+            Assert.That(originalProcess.WaitForExit(TestLimits.Hang), Is.True);
             restart = Task.Run(worker.EnsureStarted);
             replacement = restart.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
         };
@@ -494,7 +494,7 @@ public class FFmpegWorkerProcessLifetimeTests
         {
             using var originalProcess = System.Diagnostics.Process.GetProcessById(worker.WorkerPid);
             originalProcess.Kill();
-            Assert.That(originalProcess.WaitForExit(5000), Is.True);
+            Assert.That(originalProcess.WaitForExit(TestLimits.Hang), Is.True);
             // Return from the observer while replacement startup has cleared the old connection
             // and is still blocked before publishing its process/handshake.
             restart = Task.Run(() => worker.EnsureStartedAsync());

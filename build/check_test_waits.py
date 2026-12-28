@@ -24,8 +24,10 @@ SHORTEST_ELAPSED = 10.0
 
 ASYNC_ASSERTION = re.compile(r"(?<![\w.])Assert\.(ThrowsAsync|CatchAsync|ThatAsync|MultipleAsync|DoesNotThrowAsync)\b")
 WAIT = re.compile(
-    r"\b(\w*(?:WaitAsync|WaitUntil|WaitUntilAsync|UntilAsync|SpinUntil|PumpUntil|SignalAndWait|WaitAll|WaitOne)"
+    r"\b(\w*(?:WaitAsync|WaitUntil|WaitUntilAsync|UntilAsync|SpinUntil|PumpUntil|SignalAndWait|WaitAll|WaitOne|WaitForExit)"
     r"|(?<=\.)(?:Wait|Join))\s*\(")
+# These also take their limit as a number of milliseconds, last. A limit of zero only looks.
+TAKES_MILLISECONDS = re.compile(r"^(?:Wait|Join|WaitOne|WaitAll|WaitForExit|SpinUntil|SignalAndWait)$")
 ELAPSED = re.compile(r"\b(?:Elapsed|GetElapsedTime\([^()]*\)),\s*Is\.LessThan(?:OrEqualTo)?\(")
 TIME = re.compile(r"^(?:System\.)?TimeSpan\.From(Milliseconds|Seconds)\(\s*([\d_.]+)\s*\)$")
 COUNTED_LOOP = re.compile(r"\bfor\s*\(\s*int\s+(\w+)\s*=\s*0\s*;([^;]*)\b\1\s*<\s*(\d[\d_]*)([^;]*);[^;)]*\)")
@@ -38,7 +40,7 @@ REASON = re.compile(r"//\s*short wait:\s*\S")
 
 # What a file has to have for any of the above, to look closely at few of them.
 CANDIDATE = re.compile(
-    r"TimeSpan\.From(?:Seconds|Milliseconds)\(\s*\d|(?:Task\.Delay|Thread\.Sleep)\(\s*\d"
+    r"TimeSpan\.From(?:Seconds|Milliseconds)\(\s*\d|(?:Task\.Delay|Thread\.Sleep)\(\s*\d|[(,]\s*\d[\d_]*\s*\)"
     r"|(?<!await )(?<!return )Assert\.(?:Throws|Catch|That|Multiple|DoesNotThrow)Async\b")
 
 TOKEN = re.compile(
@@ -108,7 +110,11 @@ def check(source: str) -> list[tuple[int, str]]:
 
     for match in WAIT.finditer(code):
         bracket = match.end() - 1
-        short = [value for value in map(seconds, arguments(code, bracket)) if value is not None and value < SHORTEST_LIMIT]
+        given = arguments(code, bracket)
+        limits = [seconds(argument) for argument in given]
+        if TAKES_MILLISECONDS.match(match[1]) and re.match(r"^\d[\d_]*$", given[-1]) and not code[:match.start()].endswith("string."):
+            limits.append(int(given[-1].replace("_", "")) / 1000 or None)
+        short = [limit for limit in limits if limit is not None and limit < SHORTEST_LIMIT]
         if short and not EXPECTS_NOTHING.search(statement(code, match.start())):
             report(match.start(), f"{match[1]} gives up after {short[0]:g} s: use TestLimits.Hang.")
 

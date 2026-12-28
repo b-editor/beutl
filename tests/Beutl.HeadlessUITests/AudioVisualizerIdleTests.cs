@@ -142,7 +142,8 @@ public sealed class AudioVisualizerIdleTests
         var meter = new LevelMeterControl { RingBuffer = ring, PlayheadTime = s_end, TimeProvider = time };
         using RenderTargetBitmap bitmap = Arrange(meter);
         bitmap.Render(meter);
-        DrawFor(TimeSpan.FromSeconds(5));
+        for (int second = 0; meter.IsSettling && second < 10; second++)
+            DrawFor(TimeSpan.FromSeconds(1));
         Assert.That(meter.IsSettling, Is.False);
         time.Advance(TimeSpan.FromSeconds(2.1));
 

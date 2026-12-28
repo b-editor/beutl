@@ -37,6 +37,15 @@ class CheckTests(unittest.TestCase):
         self.assertFine("await task.WaitAsync(TimeSpan.FromSeconds(30));")
         self.assertFine("await Task.Delay(TimeSpan.FromMilliseconds(5));")
 
+    def test_a_limit_given_as_a_number_of_milliseconds_is_reported(self):
+        self.assertReported("Assert.That(gate.Wait(500), Is.True);", "Wait", "0.5 s")
+        self.assertReported("SpinWait.SpinUntil(() => done, 2_000);", "SpinUntil", "2 s")
+        self.assertReported("if (!process.WaitForExit(5000)) process.Kill();", "WaitForExit", "5 s")
+        self.assertFine("Assert.That(process.WaitForExit(30000), Is.True);")
+        self.assertFine("Assert.That(gate.Wait(0), Is.True);")
+        self.assertFine("Assert.That(gate.Wait(200), Is.False);")
+        self.assertFine('string text = string.Join(", ", 5);')
+
     def test_a_wait_for_what_must_not_happen_may_be_short(self):
         self.assertFine("Assert.That(gate.Wait(TimeSpan.FromMilliseconds(200)), Is.False);")
         self.assertFine("await Assert.ThrowsAsync<TimeoutException>(() => task.WaitAsync(TimeSpan.FromMilliseconds(200)));")

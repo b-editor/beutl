@@ -156,7 +156,7 @@ public class FFmpegReaderProxySuspendContractTests
     {
         using var worker = Process.GetProcessById(pid);
         worker.Kill();
-        Assert.That(worker.WaitForExit(10_000), Is.True);
+        Assert.That(worker.WaitForExit(TestLimits.Hang), Is.True);
     }
 
     // The worker forgets the reader ID before it finishes disposing the reader, and FFmpeg opens files

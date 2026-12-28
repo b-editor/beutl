@@ -230,7 +230,7 @@ public class CefProfileLocationTests
             }
 
             string output = lsof.StandardOutput.ReadToEnd();
-            lsof.WaitForExit(5000);
+            lsof.WaitForExit(TestLimits.Hang);
             foreach (string line in output.Split('\n'))
             {
                 if (line.StartsWith('n') && line.EndsWith("/" + marker, StringComparison.Ordinal))
