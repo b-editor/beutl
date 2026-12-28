@@ -25,15 +25,23 @@ public sealed class RemoteContentStore : IRemoteContentTarget
         string path = GetPath(content);
         if (Contains(content))
         {
-            try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // They are pruned earlier then, and sent again.
-            }
+            Keep(path);
             return null;
         }
         var partial = new FileInfo(RemotePartialContent.GetPath(path, content));
-        return partial.Exists ? Math.Max(0, content.Size - partial.Length) : content.Size;
+        if (!partial.Exists) return content.Size;
+        long missing = Math.Max(0, content.Size - partial.Length);
+        Keep(partial.FullName);
+        return missing;
+    }
+
+    private static void Keep(string path)
+    {
+        try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It is pruned earlier then, and sent again.
+        }
     }
 
     // How many bytes fit on the drive.

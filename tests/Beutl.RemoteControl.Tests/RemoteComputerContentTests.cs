@@ -499,6 +499,31 @@ public sealed class RemoteComputerContentTests
         Assert.That((await FailAsync(() => ConnectAsync(laptop, studio))).Error, Is.EqualTo(RemoteComputerError.Offline));
     }
 
+    [TestCase(RemoteTrust.ControlOff, false, RemoteComputerError.Offline)] // it is about to stop
+    [TestCase(RemoteTrust.Untrusted, false, RemoteComputerError.NotLinked)]
+    [TestCase(RemoteTrust.ApprovalRequired, false, RemoteComputerError.NotLinked)] // it takes this computer for a phone
+    [TestCase(RemoteTrust.Trusted, true, RemoteComputerError.Unsupported)]
+    public async Task WhyTheOtherComputerCannotBeUsedIsTold(RemoteTrust trust, bool isNewer, RemoteComputerError expected)
+    {
+        Computer laptop = await StartAsync("MacBook Air");
+        using var identity = RemoteIdentity.Create();
+        laptop.Store.Link(new RemoteTrustedDevice(identity.PublicKey.Value, "Studio PC", "Test OS", DateTimeOffset.UtcNow));
+        await using var host = new RemoteHost(identity, new RemoteHostOptions
+        {
+            Trust = _ => trust,
+            Info = new RemotePeerInfo("Beutl", "test"),
+            Capabilities = [RemoteComputerMethods.Capability],
+            ProtocolVersion = isNewer ? 100 : RemoteProtocol.ProtocolVersion,
+            MinProtocolVersion = isNewer ? 100 : RemoteProtocol.MinimumProtocolVersion,
+        });
+        await using var relay = new RemoteRelayClient(await _relay.ConnectAsync(RemoteRelayPeer.HostRole, identity.PublicKey, "Studio PC", "Test OS"));
+        relay.TransportOpened += transport => _ = host.AcceptAsync(transport);
+        _ = relay.Start();
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+
+        Assert.That((await FailAsync(() => laptop.Host.ConnectAsync(identity.PublicKey, []))).Error, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task AnOlderBeutlTakesNoContents()
     {
@@ -518,6 +543,7 @@ public sealed class RemoteComputerContentTests
         const long reserved = 1024 * 1024 * 1024;
         studio.Contents.FreeSpace = reserved + 1_000_000;
         await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+        Assert.That((await connection.CheckAsync([]).WaitAsync(TestLimits.Hang)).FreeSpace, Is.EqualTo(1_000_000));
 
         RemoteComputerException failure = await FailAsync(() => connection.SendAsync(files));
 
@@ -627,6 +653,7 @@ public sealed class RemoteComputerContentTests
         }
         Assert.That((await FailAsync(() => receiving)).Error, Is.EqualTo(RemoteComputerError.Offline));
         Assert.That(connection.LostReason, Is.EqualTo(RemoteComputerError.Offline));
+        Assert.That(connection.Session.IsClosed, Is.True, "what was asked on it has failed");
     }
 
     [Test]

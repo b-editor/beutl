@@ -385,8 +385,10 @@ public sealed class RemoteContentChannelTests
         // Asking keeps what is here.
         foreach (string path in Directory.EnumerateFiles(Path.Combine(_directory, "store"))) File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-40));
         store.GetMissing(full.Content);
+        store.GetMissing(part.Content);
         store.Prune(TimeSpan.FromDays(30));
-        Assert.That(Directory.EnumerateFiles(Path.Combine(_directory, "store")).Select(Path.GetFileName), Is.EqualTo(new[] { full.Content.Sha256 }));
+        Assert.That(Directory.EnumerateFiles(Path.Combine(_directory, "store")),
+            Is.EquivalentTo(new[] { store.GetPath(full.Content), RemotePartialContent.GetPath(store.GetPath(part.Content), part.Content) }));
     }
 
     [TestCase("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", 0, true)]

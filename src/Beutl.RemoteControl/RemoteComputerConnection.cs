@@ -193,7 +193,9 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
     {
         var missing = new List<long?>(contents.Count);
         long room = 0;
-        foreach (RemoteContent[] some in contents.Chunk(RemoteContentList.MaxCount))
+        // Without contents, the other computer still tells how much room it has.
+        IEnumerable<RemoteContent[]> messages = contents.Count == 0 ? [[]] : contents.Chunk(RemoteContentList.MaxCount);
+        foreach (RemoteContent[] some in messages)
         {
             RemoteContentNeeds needs = await AskAsync<RemoteContentList, RemoteContentNeeds>(RemoteContentMethods.Check, new(some), cancellationToken)
                 .ConfigureAwait(false);
