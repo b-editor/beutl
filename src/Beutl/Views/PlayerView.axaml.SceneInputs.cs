@@ -103,7 +103,9 @@ public partial class PlayerView
                     .Where(item => item is { Drawable: not null, Count: > 0 }),
             ]
             : [];
-        if (counts.Length == 0)
+        // The box stays with its element as well.
+        Drawable? target = AddsInputs(viewModel) ? _inputTarget?.Drawable : null;
+        if (counts.Length == 0 && target is null)
         {
             if (_inputBadges.Count == 0) return;
 
@@ -120,13 +122,17 @@ public partial class PlayerView
         {
             try
             {
-                (Point[]? Corners, int Count)[] found = await RenderThread.Dispatcher.InvokeAsync(
-                    () => renderer.IsDisposed ? [] : counts.Select(item => (FindCorners(renderer, item.Drawable, frame), item.Count)).ToArray());
+                ((Point[]? Corners, int Count)[] found, Point[]? corners) = await RenderThread.Dispatcher.InvokeAsync(
+                    () => renderer.IsDisposed
+                        ? ([], null)
+                        : (counts.Select(item => (FindCorners(renderer, item.Drawable, frame), item.Count)).ToArray(),
+                            target is null ? null : FindCorners(renderer, target, frame)));
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != _inputBadgesGeneration) return;
 
                     _inputBadges = [.. found.Where(item => item.Corners is not null).Select(item => (item.Corners!, item.Count))];
+                    if (_inputTarget is { } shown && ReferenceEquals(shown.Drawable, target)) _inputTarget = shown with { Corners = corners };
                     PlaceInputOverlay();
                 });
             }
@@ -243,7 +249,7 @@ public partial class PlayerView
     // A click at the place of the last one is for the element below that one.
     private void ClickInputTarget(PlayerViewModel viewModel, AvaPoint at, Element? last, bool closedMenu)
     {
-        if (!AddsInputs(viewModel) || CreateInputQuery(viewModel, at) is not { } query) return;
+        if (!TakesInputClicks(viewModel) || CreateInputQuery(viewModel, at) is not { } query) return;
 
         InputTarget[] targets = [.. FindElements(viewModel, QueryRenderThread(query, []))];
         if (targets.Length == 0 || (closedMenu && targets is [var only] && only.Element == last))

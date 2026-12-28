@@ -61,6 +61,8 @@ internal sealed class SceneInputPickOverlay : Canvas
     // The element whose box shows.
     internal Element? Target { get; private set; }
 
+    internal IReadOnlyList<Point> TargetCorners => Target is null ? [] : [.. _box.Points];
+
     internal string? TagText => Target is null ? null : _name.Text;
 
     internal IReadOnlyList<(string? Text, Point Center)> Badges

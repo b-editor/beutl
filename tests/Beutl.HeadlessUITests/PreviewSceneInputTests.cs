@@ -330,6 +330,13 @@ public sealed class PreviewSceneInputTests
         Assert.That(opacity.ValueText, Is.EqualTo("75%"));
         Assert.That(isTold, Is.True);
 
+        double top = OverlayOf(host).TargetCorners.Min(corner => corner.Y);
+        ((TransformGroup)band.Transform.Value!).Children.OfType<TranslateTransform>().Single().Y.Value -= 72;
+        host.History.Commit("move");
+        await host.RenderAsync();
+        Assert.That(OverlayOf(host).TargetCorners.Min(corner => corner.Y),
+            Is.EqualTo(top - (72 * host.View.image.Bounds.Width / PreviewEditingHost.FrameWidth)).Within(1), "The box stays with the element.");
+
         band.Transform.Value = new TransformGroup { Children = { new TranslateTransform(0, 240) } };
         host.History.Commit("replace");
         await host.RenderAsync();
@@ -433,6 +440,14 @@ public sealed class PreviewSceneInputTests
         Assert.That(host.View.InputMenu, Is.Null);
         await host.PressAsync(s_onBand);
         Assert.That(host.View.InputMenu, Is.Null, "The hand moves the frame.");
+
+        host.Player.IsHandMode.Value = false;
+        host.Window.MouseMove(host.ToWindow(s_onBand));
+        host.Window.MouseDown(host.ToWindow(s_onBand), MouseButton.Left);
+        host.Player.IsHandMode.Value = true;
+        host.Window.MouseUp(host.ToWindow(s_onBand), MouseButton.Left);
+        await host.RenderAsync();
+        Assert.That(host.View.InputMenu, Is.Null, "The hand came before the release.");
 
         host.Player.IsHandMode.Value = false;
         host.Player.IsCropMode.Value = true;
