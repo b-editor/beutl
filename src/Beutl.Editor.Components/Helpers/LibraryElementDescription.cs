@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.ProjectSystem;
@@ -50,8 +51,15 @@ internal static class LibraryElementDescription
 
         return new ElementDescription(start, length, layer,
             new ElementSource.EngineObject(
-                () => (EngineObject)LibraryItemFactory.CreateInstance(library, libraryItemId, type)),
+                () => WithSample((EngineObject)LibraryItemFactory.CreateInstance(library, libraryItemId, type))),
             Position: position);
+    }
+
+    // A text without letters would not be seen.
+    private static EngineObject WithSample(EngineObject value)
+    {
+        if (value is TextBlock { Text: { HasExpression: false, Value: null or "" } text }) text.Value = GraphicsStrings.TextBlock;
+        return value;
     }
 
     private static ElementSet CreateScene3DSet(

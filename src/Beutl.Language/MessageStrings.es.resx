@@ -584,6 +584,9 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Una parte de este elemento no se pudo cargar, por lo que es de solo lectura. Sus cambios no se guardan hasta que el tipo que falta esté disponible o se quite el objeto no disponible.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Una expresión proporciona este texto, por lo que no se puede editar en la vista previa.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Los árboles de nodos de Beutl 1.x no se migraron</value>
   </data>

@@ -707,11 +707,29 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Retourner verticalement</value>
   </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Modifier le texte</value>
+  </data>
   <data name="EditPath" xml:space="preserve">
     <value>Modifier le tracé</value>
   </data>
   <data name="CenterInFrame" xml:space="preserve">
     <value>Centrer dans l'image</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Gras</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Italique</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Réduire la taille du texte</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Augmenter la taille du texte</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Autre couleur</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Aligner en haut</value>

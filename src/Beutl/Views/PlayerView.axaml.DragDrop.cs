@@ -133,7 +133,11 @@ public partial class PlayerView
             {
                 e.Handled = true;
                 if (await AddElement(editViewModel, description) is { IsSuccess: true } result)
-                    editViewModel.GetRequiredService<IEditorSelection>().Select(result.Items[0].PrimaryElement);
+                {
+                    Element element = result.Items[0].PrimaryElement;
+                    editViewModel.GetRequiredService<IEditorSelection>().Select(element);
+                    editViewModel.GetRequiredService<NewTextEditing>().Begin(element);
+                }
             }
         }
         else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)

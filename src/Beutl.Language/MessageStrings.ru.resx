@@ -585,6 +585,9 @@
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Часть этого элемента не удалось загрузить, поэтому он только для чтения. Его изменения не сохраняются, пока не появится недостающий тип или не будет удалён недоступный объект.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Этот текст задаётся выражением, поэтому его нельзя изменить в предпросмотре.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Деревья узлов из Beutl 1.x не перенесены</value>
   </data>

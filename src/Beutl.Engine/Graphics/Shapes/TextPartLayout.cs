@@ -25,10 +25,15 @@ internal sealed class TextPartLayout
         public bool IsReading { get; init; }
     }
 
+    // A row or a column: where it starts, what it takes across without its readings, and its place in the middle of a column or on
+    // the baseline of a row. Runs from the one of FirstRun to that of the next line are on it.
+    internal readonly record struct Line(float Offset, float From, float To, float Base, int FirstRun);
+
     private TextPartLayout(
-        List<Run> runs, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
+        List<Run> runs, List<Line> lines, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
     {
         Runs = runs;
+        Lines = lines;
         Positions = positions;
         Counts = counts;
         WritingMode = writingMode;
@@ -36,6 +41,8 @@ internal sealed class TextPartLayout
     }
 
     public IReadOnlyList<Run> Runs { get; }
+
+    public IReadOnlyList<Line> Lines { get; }
 
     public TextPartPositions Positions { get; }
 
@@ -51,6 +58,7 @@ internal sealed class TextPartLayout
     public static TextPartLayout Create(TextLineLayout layout, TextAlignment alignment, float lineLength, int revision)
     {
         var runs = new List<Run>();
+        var places = new List<Line>();
         var characters = new List<TextPartPlacement>();
         int words = 0;
         int lines = 0;
@@ -58,6 +66,8 @@ internal sealed class TextPartLayout
         foreach (TextLineLayout.Line line in layout.Lines)
         {
             float start = TextBlock.GetLineOffset(alignment, lineLength, line.Length);
+            (float from, float to, float middle) = layout.GetPlace(line);
+            places.Add(new Line(start, from, to, middle, runs.Count));
             int word = -1;
             int firstOfBase = characters.Count;
             TextRuby? ruby = null;
@@ -76,7 +86,7 @@ internal sealed class TextPartLayout
             lines++;
         }
 
-        return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
+        return new TextPartLayout(runs, places, new TextPartPositions(characters.ToArray(), alignment),
             new TextPartCounts(characters.Count, words, lines), layout.WritingMode, revision);
 
         void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)

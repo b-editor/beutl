@@ -1,0 +1,59 @@
+<UserControl x:Class="Beutl.Views.TextStyleBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language">
+    <Border Height="36"
+            Padding="3,0"
+            Classes="OverlayCard">
+        <Panel>
+            <StackPanel x:Name="styleButtons" Orientation="Horizontal" Spacing="2">
+                <Button x:Name="colorButton"
+                        AutomationProperties.Name="{x:Static lang:GraphicsStrings.Color}"
+                        Click="OnColorClick"
+                        ToolTip.Tip="{x:Static lang:GraphicsStrings.Color}">
+                    <Border Classes="swatch">
+                        <Border x:Name="colorSwatch" CornerRadius="3" />
+                    </Border>
+                </Button>
+                <ToggleButton x:Name="boldButton"
+                              AutomationProperties.Name="{x:Static lang:Strings.TextStyle_Bold}"
+                              Click="OnBoldClick"
+                              ToolTip.Tip="{x:Static lang:Strings.TextStyle_Bold}">
+                    <icons:FluentIcon Icon="TextBold" />
+                </ToggleButton>
+                <ToggleButton x:Name="italicButton"
+                              AutomationProperties.Name="{x:Static lang:Strings.TextStyle_Italic}"
+                              Click="OnItalicClick"
+                              ToolTip.Tip="{x:Static lang:Strings.TextStyle_Italic}">
+                    <icons:FluentIcon Icon="TextItalic" />
+                </ToggleButton>
+                <Border Width="1"
+                        Height="18"
+                        Margin="3,0"
+                        Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                <Button x:Name="smallerButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.TextStyle_Smaller}"
+                        Click="OnSmallerClick"
+                        ToolTip.Tip="{x:Static lang:Strings.TextStyle_Smaller}">
+                    <icons:FluentIcon Icon="Subtract" />
+                </Button>
+                <TextBlock x:Name="sizeText"
+                           MinWidth="30"
+                           VerticalAlignment="Center"
+                           TextAlignment="Center" />
+                <Button x:Name="largerButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.TextStyle_Larger}"
+                        Click="OnLargerClick"
+                        ToolTip.Tip="{x:Static lang:Strings.TextStyle_Larger}">
+                    <icons:FluentIcon Icon="Add" />
+                </Button>
+            </StackPanel>
+            <!--  In place of the others, until one is chosen.  -->
+            <StackPanel x:Name="colorButtons"
+                        IsVisible="False"
+                        Orientation="Horizontal"
+                        Spacing="2" />
+        </Panel>
+    </Border>
+</UserControl>

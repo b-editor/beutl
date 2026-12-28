@@ -75,6 +75,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IEditorClock>(() => _editorClock)
         .Add<IEditorSelection>(() => _editorSelection)
         .Add<IEffectComparisonSelection>(() => Player)
+        .AddOwned<Beutl.Editor.Components.Helpers.NewTextEditing>(() => new Beutl.Editor.Components.Helpers.NewTextEditing())
         .AddOwned<Beutl.Editor.Components.PropertyEditors.Services.OpenBrush>(() => new Beutl.Editor.Components.PropertyEditors.Services.OpenBrush())
         .AddOwned<IPropertyLinkSelection>(() => new PropertyLinkSelectionService(this.GetRequiredService<INotificationService>()))
         .Add<IElementAdder>(() => _elementAdder)

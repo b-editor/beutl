@@ -585,6 +585,9 @@ Kopie lokalne nadal można otworzyć.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Nie udało się wczytać części tego elementu, więc jest tylko do odczytu. Jego edycje nie są zapisywane, dopóki brakujący typ nie będzie dostępny lub niedostępny obiekt nie zostanie usunięty.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Ten tekst pochodzi z wyrażenia, więc nie można go edytować w podglądzie.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Drzewa węzłów z Beutl 1.x nie zostały zmigrowane</value>
   </data>

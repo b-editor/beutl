@@ -585,6 +585,9 @@ Lokale Kopien können Sie weiterhin öffnen.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Ein Teil dieses Elements konnte nicht geladen werden, daher ist es schreibgeschützt. Seine Änderungen werden nicht gespeichert, bis der fehlende Typ verfügbar ist oder das nicht verfügbare Objekt entfernt wird.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Ein Ausdruck liefert diesen Text, daher kann er in der Vorschau nicht bearbeitet werden.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Knotenbäume aus Beutl 1.x wurden nicht migriert</value>
   </data>

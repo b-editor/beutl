@@ -262,7 +262,8 @@ public partial class PlayerView
     {
         if (_mouseState is null)
         {
-            ShowGradientCursor(e);
+            if (_textEdit is not null) ShowTextCursor(e);
+            else ShowGradientCursor(e);
             return;
         }
 
@@ -342,6 +343,19 @@ public partial class PlayerView
         var point = e.GetCurrentPoint(null);
         if (DataContext is PlayerViewModel viewModel)
         {
+            // A press beside the text ends its editing, and is then for what is there.
+            if (_textEdit is { } edit && point.Properties.IsLeftButtonPressed)
+            {
+                if (CreateTextHandler(e.GetPosition(image)) is { } textHandler)
+                {
+                    _mouseState = textHandler;
+                    textHandler.OnPressed(e);
+                    return;
+                }
+
+                edit.End();
+            }
+
             if (point.Properties.IsLeftButtonPressed || point.Properties.IsMiddleButtonPressed
                 || (viewModel.IsCameraMode.Value && point.Properties.IsRightButtonPressed))
             {

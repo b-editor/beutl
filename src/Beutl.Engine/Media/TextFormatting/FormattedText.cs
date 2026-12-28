@@ -264,6 +264,20 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return _strokePath;
     }
 
+    // Covers what the stroke draws outside of the letters, and maybe a part of the letters. It needs no cut.
+    internal SKPath? GetStrokeCover()
+    {
+        MeasureAndSetField();
+        return Pen is { StrokeAlignment: StrokeAlignment.Inside } ? null : _strokePath;
+    }
+
+    // The boxes of the glyphs that are pictures, such as those of emoji.
+    internal IReadOnlyList<Rect> GetNonOutlineBounds()
+    {
+        MeasureAndSetField();
+        return _nonOutlineBounds;
+    }
+
     internal SKPath? GetStrokePath(float density)
     {
         density = NormalizeDensity(density);

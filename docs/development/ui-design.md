@@ -150,14 +150,15 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 
 ## The preview
 
-- A gradient whose window is open has its line and its colors over what it fills, and is edited there. The handles and the bar of the object are away meanwhile.
+- What one can see is edited where it is: a drag moves an object, a double click edits its text or its path, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
 - The bar beside what was selected in the preview (`PreviewSelectionBar`) has a few buttons for what is done most often. Nothing is only in it: the menu of the preview has the same actions with their names, and more. A selection made on the timeline does not bring it up, a drag and the playback take it away, and it can be switched off.
 - What the bar offers follows from the properties of the object, such as a fill or a source (`PreviewSelectionViewModel`), so an object of an extension has it too.
 - The bar is above the object, below it where the preview ends, or over its top where the object fills the preview.
 - The keys for what is selected are those of the timeline, whether the timeline or the preview has the focus. Escape leaves what is edited first, and then the selection.
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
-- Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found has a thin edge in white or black as well, since the picture can have any color.
-- What is dragged or chosen is in the picture at once, and a drag is one step of the history.
+- Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found, such as a caret, has a thin edge in white or black as well, since the picture can have any color.
+- What is typed, dragged, or chosen is in the picture at once. A drag is one step of the history, and so is the editing of a text, from the first letter until it is left. While it goes on, the undo keys take back what was typed, a word at a time.
+- A new text has letters, which are selected, so that what is typed takes their place. A text that is left without letters gets its old ones back, since it could not be found again.
 
 ## The timeline
 

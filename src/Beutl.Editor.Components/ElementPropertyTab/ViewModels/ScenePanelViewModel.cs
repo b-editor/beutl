@@ -188,12 +188,12 @@ internal sealed class ScenePanelViewModel : IDisposable
     public void Seek(MediaTime position)
         => _clock?.Seek(ElementTimeLineViewModel.FindFrame(_scene.GetFrameRate(), _scene.Start.Value, _scene.Duration.Value, position));
 
-    // The new text is selected, so that the tab shows its properties next.
+    // The new text is selected, so that the tab shows its properties next, and edited in the preview.
     public Task AddTextAsync()
     {
         (MediaTime start, int layer) = PlayheadPlacement.Find(_editorContext, _scene);
         return ElementAdding.AddAndSelectAsync(_editorContext, LibraryElementDescription.Create(
-            _editorContext.GetService<LibraryService>(), libraryItemId: null, typeof(TextBlock), start, s_defaultElementLength, layer));
+            _editorContext.GetService<LibraryService>(), libraryItemId: null, typeof(TextBlock), start, s_defaultElementLength, layer), editsText: true);
     }
 
     public Task ImportMediaAsync(Control target, CaptionTemplateChooser captionChooser)

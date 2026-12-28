@@ -46,6 +46,7 @@ internal sealed partial class PreviewSelectionBar : UserControl
 
     internal static string GetName(PreviewAction action) => action switch
     {
+        PreviewAction.EditText => Strings.EditText,
         PreviewAction.Fill => GraphicsStrings.Fill,
         PreviewAction.EditPath => Strings.EditPath,
         PreviewAction.Fit => GraphicsStrings.FrameFit,
@@ -62,6 +63,7 @@ internal sealed partial class PreviewSelectionBar : UserControl
     // For the menu, where the fill has no swatch.
     internal static FAIconSource GetIcon(PreviewAction action) => action switch
     {
+        PreviewAction.EditText => Fluent(Icon.TextEditStyle),
         PreviewAction.Fill => Fluent(Icon.Color),
         PreviewAction.EditPath => Fluent(Icon.BezierCurveSquare),
         PreviewAction.Replace => Fluent(Icon.ArrowSwap),

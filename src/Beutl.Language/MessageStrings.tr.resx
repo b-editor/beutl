@@ -585,6 +585,9 @@ Yerel kopyaları yine de açabilirsiniz.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Bu öğenin bir kısmı yüklenemedi, bu nedenle salt okunur. Eksik tür kullanılabilir olana veya kullanılamayan nesne kaldırılana kadar düzenlemeleri kaydedilmez.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Bu metni bir ifade belirlediği için ön izlemede düzenlenemez.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Beutl 1.x düğüm ağaçları taşınmadı</value>
   </data>

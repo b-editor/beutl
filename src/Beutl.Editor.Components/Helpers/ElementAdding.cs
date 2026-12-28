@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,15 +26,17 @@ internal static class ElementAdding
     }
 
     // Leaves the new element selected, so that the next effect goes on it. Returns whether it was added: an editor that is
-    // closed while it is being prepared stops the add.
-    public static async Task<bool> AddAndSelectAsync(IEditorContext editorContext, ElementDescription description)
+    // closed while it is being prepared stops the add. A new text can be edited in the preview at once.
+    public static async Task<bool> AddAndSelectAsync(IEditorContext editorContext, ElementDescription description, bool editsText = false)
     {
         try
         {
             ElementAddResult result = await AddAsync(editorContext, description);
             if (!result.IsSuccess) return false;
 
-            editorContext.GetRequiredService<IEditorSelection>().Select(result.Items[0].PrimaryElement);
+            Element element = result.Items[0].PrimaryElement;
+            editorContext.GetRequiredService<IEditorSelection>().Select(element);
+            if (editsText) editorContext.GetService<NewTextEditing>()?.Begin(element);
             return true;
         }
         catch (OperationCanceledException) { }

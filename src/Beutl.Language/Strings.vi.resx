@@ -707,11 +707,29 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Lật dọc</value>
   </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Sửa văn bản</value>
+  </data>
   <data name="EditPath" xml:space="preserve">
     <value>Sửa đường dẫn</value>
   </data>
   <data name="CenterInFrame" xml:space="preserve">
     <value>Đặt vào giữa khung hình</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Đậm</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Nghiêng</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Giảm cỡ chữ</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Tăng cỡ chữ</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Màu khác</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Căn trên</value>

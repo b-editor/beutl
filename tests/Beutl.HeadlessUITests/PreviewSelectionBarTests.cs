@@ -50,7 +50,7 @@ public sealed class PreviewSelectionBarTests
         await host.PressAsync(s_title);
         Assert.That(host.BarActions, Is.EqualTo(new[]
         {
-            PreviewAction.Fill, PreviewAction.Center, PreviewAction.Duplicate, PreviewAction.Delete, PreviewAction.More,
+            PreviewAction.EditText, PreviewAction.Fill, PreviewAction.Center, PreviewAction.Duplicate, PreviewAction.Delete, PreviewAction.More,
         }));
         await host.CaptureAsync("bar-text");
 

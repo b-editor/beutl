@@ -707,11 +707,29 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>Vertikal spiegeln</value>
   </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Text bearbeiten</value>
+  </data>
   <data name="EditPath" xml:space="preserve">
     <value>Pfad bearbeiten</value>
   </data>
   <data name="CenterInFrame" xml:space="preserve">
     <value>Im Bild zentrieren</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Fett</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Kursiv</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Text verkleinern</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Text vergrößern</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Andere Farbe</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Oben ausrichten</value>

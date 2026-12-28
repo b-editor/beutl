@@ -47,7 +47,7 @@ public partial class PlayerView
 
     // The gradient that is edited on the object with the handles.
     private BrushEditorViewModel? FindGradient()
-        => DataContext is PlayerViewModel viewModel
+        => _textEdit is null && DataContext is PlayerViewModel viewModel
             && viewModel.EditViewModel.GetService<OpenBrush>()?.Current.Value is { IsDisposed: false, Value.Value: GradientBrush } brush
             && brush.Painted is Drawable painted && ReferenceEquals(painted, transformHandlesOverlay.Drawable)
                 ? brush
@@ -56,7 +56,7 @@ public partial class PlayerView
     private void UpdateGradient()
     {
         BrushEditorViewModel? brush = FindGradient();
-        transformHandlesOverlay.HidesHandles = brush is not null;
+        transformHandlesOverlay.HidesHandles = brush is not null || _textEdit is not null;
         UpdateSelectionBar();
         if (brush is null)
         {

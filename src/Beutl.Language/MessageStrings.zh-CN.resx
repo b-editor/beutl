@@ -584,6 +584,9 @@
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>此元素的一部分未能加载，因此为只读。在缺少的类型可用或移除不可用的对象之前，编辑不会被保存。</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>此文本由表达式决定，因此无法在预览中编辑。</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>未迁移 Beutl 1.x 的节点树</value>
   </data>

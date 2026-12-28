@@ -26,6 +26,7 @@ using AvaRect = Avalonia.Rect;
 using AvaSize = Avalonia.Size;
 using Point = Beutl.Graphics.Point;
 using Size = Beutl.Graphics.Size;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.Views;
 
@@ -44,21 +45,33 @@ public partial class PlayerView
     private void SetupSelectionBar()
     {
         selectionBar.ActionRequested += Perform;
-        previewViewport.SizeChanged += (_, _) => UpdateSelectionBar();
+        previewViewport.SizeChanged += (_, _) =>
+        {
+            UpdateSelectionBar();
+            ShowTextEdit();
+        };
     }
 
     private void SubscribeSelectionBar(PlayerViewModel viewModel)
     {
         viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectedElements.CollectionChangedAsObservable()
             .ObserveOnUIDispatcher()
-            .Subscribe(_ => UpdateTransformHandles())
+            .Subscribe(_ =>
+            {
+                if (_textEdit is { } edit && !viewModel.SelectedElements.Contains(edit.Element)) edit.End();
+                UpdateTransformHandles();
+            })
             .DisposeWith(_disposables);
         viewModel.IsSelectedHere.Select(_ => 0)
             .Merge(viewModel.ShowsPreviewBar.Select(_ => 0))
             .ObserveOnUIDispatcher()
             .Subscribe(_ => UpdateSelectionBar())
             .DisposeWith(_disposables);
-        Disposable.Create(() => selectionBar.DataContext = null).DisposeWith(_disposables);
+        Disposable.Create(() =>
+        {
+            EndTextEdit();
+            selectionBar.DataContext = null;
+        }).DisposeWith(_disposables);
     }
 
     // For several elements, and for one that has no handles. The boxes come with the frame that shows them, as handles do.
@@ -113,7 +126,7 @@ public partial class PlayerView
                 Selection.Value: { } selection,
             }
             && _mouseState is null or { IsDragging: false }
-            && FindGradient() is null
+            && _textEdit is null && FindGradient() is null
             && transformHandlesOverlay.SelectedBounds is { } bounds
             && transformHandlesOverlay.TransformToVisual(previewViewport) is { } toViewport)
         {
@@ -142,7 +155,7 @@ public partial class PlayerView
             Math.Clamp(selected.Center.X - (size.Width / 2), BarInset, Math.Max(BarInset, room.Width - size.Width - BarInset))));
     }
 
-    // The keys of the actions, and Escape, which closes the window of a brush, or selects nothing.
+    // The keys of the actions, Enter, which edits a text, and Escape, which closes the window of a brush, or selects nothing.
     private bool HandleSelectionKey(PlayerViewModel viewModel, KeyEventArgs e)
     {
         if (viewModel is not { IsPlaybackActive: false, AreEditingHandlesShown.Value: true, Selection.Value: { } selection }) return false;
@@ -153,6 +166,12 @@ public partial class PlayerView
                 brush.RequestedWindow.Value = false;
             else
                 viewModel.SelectHere(() => viewModel.EditViewModel.GetRequiredService<IEditorSelection>().SelectOnly([]));
+            return true;
+        }
+
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && selection.HasText)
+        {
+            Perform(PreviewAction.EditText, null);
             return true;
         }
 
@@ -174,6 +193,9 @@ public partial class PlayerView
 
         switch (action)
         {
+            case PreviewAction.EditText:
+                BeginTextEdit(viewModel, selection.Elements[0], (TextBlock)selection.Drawable!);
+                break;
             case PreviewAction.Fill:
                 ToggleBrushWindow(viewModel, selection);
                 break;

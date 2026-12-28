@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -170,10 +171,23 @@ internal sealed class PreviewEditingHost : IDisposable
         await PressKeyAsync(keys.Key, (RawInputModifiers)keys.KeyModifiers);
     }
 
+    // The first of the keys that the platform has for what a text box does.
+    public Task PressKeysAsync(Func<PlatformHotkeyConfiguration, List<KeyGesture>> find)
+    {
+        KeyGesture keys = find(Application.Current!.PlatformSettings!.HotkeyConfiguration)[0];
+        return PressKeyAsync(keys.Key, (RawInputModifiers)keys.KeyModifiers);
+    }
+
     public async Task PressKeyAsync(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Window.KeyPress(key, modifiers, PhysicalKey.None, null);
         Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        await RenderAsync();
+    }
+
+    public async Task TypeAsync(string text)
+    {
+        foreach (char letter in text) Window.KeyTextInput(letter.ToString());
         await RenderAsync();
     }
 
