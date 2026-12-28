@@ -31,9 +31,9 @@ public sealed class RemoteClientOptions
 
 public readonly record struct RemoteConnection(RemoteSession Session, bool Resumed);
 
-// The phone's side, here as the reference implementation the mobile apps follow and for tests. Each call to
-// ConnectAsync runs the key exchange on a new transport and resumes the current session on it, so the same call
-// reconnects after a drop and moves the session from the relay to a DataChannel.
+// The side that starts the connection: a computer that uses another one, and the reference implementation that the
+// mobile apps follow. Each call to ConnectAsync runs the key exchange on a new transport and resumes the current
+// session on it, so the same call reconnects after a drop and moves the session from the relay to a DataChannel.
 public sealed class RemoteClient : IAsyncDisposable
 {
     private readonly RemoteIdentity _identity;
@@ -62,6 +62,7 @@ public sealed class RemoteClient : IAsyncDisposable
         }
         RemoteLink? link = null;
         bool attached = false;
+        bool dropped = false;
         RemoteSession? previous = null;
         try
         {
@@ -72,6 +73,7 @@ public sealed class RemoteClient : IAsyncDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(_options.HandshakeTimeout);
 
+            string code;
             var (hello, state) = RemoteHandshake.CreateHello(_identity, _host);
             using (state)
             {
@@ -82,6 +84,7 @@ public sealed class RemoteClient : IAsyncDisposable
                     RemoteRejectFrame reject => throw new RemoteRejectedException(reject.Reason),
                     _ => throw new RemoteProtocolException("Expected a welcome or a reject."),
                 };
+                code = cipher.VerificationCode;
                 link = new RemoteLink(transport, cipher);
             }
 
@@ -104,6 +107,7 @@ public sealed class RemoteClient : IAsyncDisposable
             var session = new RemoteSession(opened.Session, _host, isHost: false,
                 new RemoteSessionOptions(TimeSpan.Zero, _options.MaxUnackedMessages, _options.AckDelay))
             {
+                VerificationCode = code,
                 RequestHandler = _options.RequestHandler,
                 NotificationHandler = _options.NotificationHandler,
             };
@@ -115,8 +119,16 @@ public sealed class RemoteClient : IAsyncDisposable
                 throw;
             }
             Session = session;
+            // The session outlives its transport, but nobody resumes it before it has been initialized.
+            EventHandler onDropped = (_, _) =>
+            {
+                dropped = true;
+                timeout.Cancel();
+            };
+            session.Disconnected += onDropped;
             try
             {
+                if (!session.IsConnected) onDropped(session, EventArgs.Empty);
                 await session.InitializeClientAsync(new RemoteInitializeParams(_options.ProtocolVersion, _options.MinProtocolVersion,
                     _options.Capabilities, _options.Info), timeout.Token).ConfigureAwait(false);
             }
@@ -125,13 +137,14 @@ public sealed class RemoteClient : IAsyncDisposable
                 await session.CloseAsync("initialize failed").ConfigureAwait(false);
                 throw;
             }
+            finally { session.Disconnected -= onDropped; }
             return new RemoteConnection(session, Resumed: false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Once attached, the session owns the link and has closed or will close it.
             if (!attached) await FailAsync(link, transport, previous).ConfigureAwait(false);
-            throw new RemoteProtocolException("The handshake timed out.");
+            throw new RemoteProtocolException(dropped ? "The transport closed during the handshake." : "The handshake timed out.");
         }
         catch
         {

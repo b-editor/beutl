@@ -56,13 +56,14 @@
 
         <!--  Match the plot viewport for both overlay and inset scrollbar themes.  -->
         <local:GraphEditorScale x:Name="verticalScale"
-                      Grid.Row="1"
+                                Grid.Row="1"
                                 Width="56"
                                 Height="{Binding #scroll.Viewport.Height}"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Top"
                                 Baseline="{Binding Baseline.Value}"
                                 Scale="{Binding ScaleY.Value}"
+                                TickBrush="{DynamicResource TextFillColorDisabledBrush}"
                                 Offset="{Binding #scroll.Offset, Mode=OneWay}" />
 
         <ScrollViewer x:Name="scroll" SizeChanged="OnGraphViewportChanged"

@@ -8,6 +8,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Controls.NativeContextMenu;
 using Beutl.Graphics.Shapes;
 using Beutl.Testing.Headless;
@@ -234,6 +235,37 @@ public class NativeContextMenuEntryTests
         var presenter = new ItemsControl { Items = { new MenuItem { Header = "Item" } } };
 
         Assert.That(ContextMenuEntry.TryRead(presenter), Is.Null);
+    }
+
+    // The native menu has other heights than the unseen Avalonia menu, whose groups may already be turned around.
+    [AvaloniaTest]
+    public void A_menu_with_its_nearest_group_first_is_laid_out_for_the_heights_of_a_native_menu()
+    {
+        var flyout = new NearestFirstMenuFlyout
+        {
+            Items =
+            {
+                new FAMenuFlyoutItem { Text = "A1" }, new FAMenuFlyoutItem { Text = "A2" }, new FAMenuFlyoutItem { Text = "A3", IsVisible = false },
+                new FAMenuFlyoutSeparator(), new FAMenuFlyoutItem { Text = "B1" }
+            }
+        };
+        // 93 in all.
+        var metrics = new NativeMenuMetrics(Edge: 5, Item: 24, Separator: 11);
+
+        WithOpenFlyout(flyout, entries =>
+        {
+            (string[] Texts, double Above) Arrange(double above, double below)
+            {
+                (IReadOnlyList<ContextMenuEntry> arranged, double extent) = NearestFirstEntries.Arrange(
+                    entries!, flyout.VisibleGroups, new PointerRoom(above, below), metrics);
+                return ([.. arranged.Select(entry => entry.Kind == ContextMenuEntryKind.Separator ? "-" : entry.Title)], extent);
+            }
+
+            using var assertions = Assert.EnterMultipleScope();
+            Assert.That(Arrange(0, 93), Is.EqualTo((new[] { "A1", "A2", "-", "B1" }, 0)));
+            Assert.That(Arrange(93, 92), Is.EqualTo((new[] { "B1", "-", "A1", "A2" }, 93)));
+            Assert.That(Arrange(60, 40), Is.EqualTo((new[] { "A1", "A2", "-", "B1" }, 58.5)));
+        });
     }
 
     [AvaloniaTest]

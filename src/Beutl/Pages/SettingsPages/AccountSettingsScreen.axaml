@@ -82,6 +82,8 @@
             <local:SettingsSyncSection Margin="0,24,0,0" DataContext="{CompiledBinding SettingsSync}" />
 
             <local:RemoteControlSection Margin="0,4,0,0" DataContext="{CompiledBinding RemoteControl}" />
+
+            <local:OtherComputersSection Margin="0,4,0,0" DataContext="{CompiledBinding OtherComputers}" />
         </StackPanel>
 
 

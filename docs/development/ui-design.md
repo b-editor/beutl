@@ -139,8 +139,10 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
 | A box in the bar of a tab, such as a search | `TextBox` with `ToolTabBarTextBoxTheme`: as high as the buttons, and like them without a fill until the pointer is on it |
 | Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
+| A context menu with many items, a few of which are wanted most of the time | `NearestFirstMenuFlyout`, with the group of those items first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+| Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 
 ## The property panel
 
@@ -176,6 +178,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
 - The times on the ruler are round at every zoom and as short as they can be, such as `0:05`, and `10f` between two seconds (`TimeRulerTicks`).
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
+- The values beside a graph follow the same rules (`ValueRulerTicks`): round at every zoom, with ticks that divide them into round steps, in the text and the tick color of the times. A line across the graph is where a tick is.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
 
 ## The library
@@ -193,6 +196,10 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
+- The menu of a thing lists only what can be done with it as it is now, such as the analyses that a sound has, and leaves out the rest. A menu that shows what cannot be used is too long to find anything in.
+- What a menu is opened for most often is the nearest to the pointer (`NearestFirstMenuFlyout`). The groups of the menu are in the opposite order when it opens above the pointer.
+- Every item of a menu has its name, also Copy and Delete. A row of icons without names saves room, but one has to find out what they stand for.
+- An item of a menu that is on or off is named after what it shows, such as **Thumbnails**, and is checked while that is there. It is not named after the change, such as "Disable Thumbnails".
 - What is done to a part of a text, such as giving it a reading, is in the menu that the text has while it is edited (`PropertyEditor.TextMenu`), after a separator. It is off while nothing suitable is selected.
 - One value that a command still needs, such as that reading, is a field in a small popup below the text. Enter or a click elsewhere applies it, as in any field, and Escape leaves everything as it was.
 - A length that belongs to the size of a text, such as its letter and line spacing, is a percentage of that size, so that it looks the same after the size changes.

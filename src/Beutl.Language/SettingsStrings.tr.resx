@@ -783,7 +783,8 @@
     <value>Denetime izin verilsin mi: {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0}, bu bilgisayardaki Beutl'u denetlemek istiyor. Yalnızca sizin telefonunuzsa ve anahtarı şununla eşleşiyorsa izin verin: {1}</value>
+    <value>Bu bilgisayardaki Beutl'u denetlemek istiyor. Yalnızca sizin telefonunuzsa ve anahtarı eşleşiyorsa izin verin.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>İzin ver</value>
@@ -796,6 +797,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Diğer bilgisayarlar</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Aynı hesapta oturum açmış bilgisayarlardaki Beutl'u dışa aktarma, eşitleme ve çalıştırma için kullanın. Her bilgisayara bir kez izin verilmesi gerekir.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Bu bilgisayarın adı</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Aynı hesapta oturum açmış bilgisayarlar burada görünür.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Bilgisayar listesi yüklenemedi.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Yeniden dene</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>Çevrimiçi</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Çevrimdışı</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>İzin bekliyor</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Reddedildi</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Son bağlantı: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Bağlan</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Yeniden bağlan</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Şu bilgisayardaki bildirimde izin verin: {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>Diğer bilgisayarda reddedildi.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Diğer bilgisayara bağlanılamadı.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Bağlanmak için diğer bilgisayardaki Beutl'u güncelleyin.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Bu bilgisayardaki Beutl'u kullanmak istiyor.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Bağlantıyı kaldır</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Listeden kaldır</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>İzin verilsin mi: {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Bu bilgisayardaki Beutl ile dışa aktarabilir, projeleri eşitleyebilir ve ajanları çalıştırabilir. Yalnızca sizin bilgisayarınızsa ve anahtarlar eşleşiyorsa izin verin.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Bağlanılsın mı: {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Yalnızca diğer bilgisayar aynı anahtarı gösteriyorsa bağlanın.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Onay bekliyor</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>İzin verildi: {0}</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Bağlantıyı tamamlamak için diğer bilgisayarda anahtarların eşleştiğini onaylayın.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Bağlandı: {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Bağlantıyı istediğiniz zaman ayarlardaki Diğer bilgisayarlar bölümünden kaldırabilirsiniz.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Bilinmeyen bilgisayar</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Ad değiştirilemedi. Bağlantıyı denetleyip yeniden deneyin.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Bilgisayar listeden kaldırılamadı. Bağlantıyı denetleyip yeniden deneyin.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Ayar eşitleme</value>

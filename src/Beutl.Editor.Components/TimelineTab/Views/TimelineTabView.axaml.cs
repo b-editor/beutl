@@ -56,7 +56,7 @@ public sealed partial class TimelineTabView : UserControl
         InitializeComponent();
         AddHandler(PointerPressedEvent, (_, _) => (DataContext as TimelineTabViewModel)?.EditorContext.GetService<AgentEditMarks>()?.DismissFinished(),
             RoutingStrategies.Tunnel, handledEventsToo: true);
-        TimelineEditingModeMenu.Populate(EditingModeMenu, "");
+        TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
         ShowToolTip(SlipModeButton, Strings.SlipTool, Strings.SlipTool_Description, "timeline.toggleSlipMode");
         ShowToolTip(RollModeButton, Strings.RollTool, Strings.RollTool_Description, "timeline.toggleRollMode");

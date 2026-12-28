@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 
+using Beutl.Editor.Components.Helpers;
+
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
-// The vertical value ticks of the graph editor, drawn with a theme brush: the scale labels them and the
-// background draws them as grid lines.
+// What stands at the round values of the graph editor, drawn with a theme brush: the scale has their ticks and texts,
+// and the background has the lines across the graph.
 public abstract partial class GraphEditorRulerControl : Control
 {
     public static readonly DirectProperty<GraphEditorRulerControl, double> ScaleProperty
@@ -58,17 +60,11 @@ public abstract partial class GraphEditorRulerControl : Control
 
     protected Pen Pen { get; }
 
-    // The major ticks from the baseline between top and bottom, in pixels from the top of the graph.
-    protected IEnumerable<(double Value, double Y)> MajorTicks(double top, double bottom)
-        => GraphEditorGridMetrics.MajorTicks(_scale, _baseline, top, bottom);
+    // The ticks at the present zoom, which the scale and the grid share.
+    private protected ValueRulerTicks Ticks => ValueRulerTicks.Create(_scale);
 
-    // The three minor ticks above a major tick at y.
-    protected IEnumerable<double> MinorTicks(double y)
-    {
-        double step = GraphEditorGridMetrics.Step(_scale);
-        for (int minor = 1; minor < 4; minor++)
-            yield return y - step * _scale * minor / 4;
-    }
+    // On whole pixels of the view that begins at top, so that all ticks and lines look alike.
+    private protected static double SnapToPixel(double y, double top) => Math.Floor(y - top) + top + 0.5;
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
