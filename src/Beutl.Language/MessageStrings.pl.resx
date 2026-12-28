@@ -421,8 +421,8 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Połączono z wejściem sceny „{0}”</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Aby dodać wejście, naciśnij + i kliknij właściwość albo wybierz „Połącz z wejściem sceny” w menu właściwości.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Dodaj wejście, klikając właściwość, która ma być z nim połączona. Można też użyć polecenia „Połącz z wejściem sceny” w menu właściwości.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Wybierz element i kliknij właściwości, które mają stać się wejściami. Naciśnij Esc, aby zakończyć.</value>
@@ -513,9 +513,6 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Zaznaczony element nic nie renderuje (0 × 0 px), więc nie można go zapisać jako obrazu.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Zastosowanie zostało anulowane, ponieważ ustawienia sceny stały się nieprawidłowe podczas wstrzymywania odtwarzania.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Walidacja jest tu niedostępna; skrypt nie został sprawdzony.</value>

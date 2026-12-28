@@ -16,6 +16,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     public SceneDrawable()
     {
         ScanProperties<SceneDrawable>();
+        MovePropertyBefore(FrameFit, Transform);
     }
 
     [Display(Name = nameof(GraphicsStrings.SceneDrawable_ReferencedScene), ResourceType = typeof(GraphicsStrings))]
@@ -23,6 +24,10 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
+
+    [Display(Name = nameof(GraphicsStrings.FrameFit), Description = nameof(GraphicsStrings.FrameFit_Description),
+        ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    public IExpressionProperty<FrameFit> FrameFit { get; } = Property.CreateExpression(Media.FrameFit.None);
 
     IExpressionProperty<float>? ITimeMappedSource.Speed => null;
 
@@ -91,23 +96,20 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
         public CompositionFrame? Frame { get; set; }
 
-        protected override Size MeasureCore(Size availableSize)
-        {
-            if (ReferencedScene != null)
-            {
-                return new Size(ReferencedScene.FrameSize.Value.Width, ReferencedScene.FrameSize.Value.Height);
-            }
+        private Size SceneSize => ReferencedScene?.FrameSize.Value.ToSize(1) ?? Size.Empty;
 
-            return Size.Empty;
-        }
+        protected override Size MeasureCore(Size availableSize) => FrameFit.CalculateSize(availableSize, SceneSize);
 
         protected override void OnDraw(GraphicsContext2D context)
         {
             var parameters = new SceneBitmapParameters(this, context.OutputScale);
-            context.DrawNode(
-                parameters,
-                static parameters => SceneBitmapRenderNode.Create(parameters),
-                static (node, parameters) => node.Update(parameters));
+            using (context.PushFrameFit(FrameFit, SceneSize))
+            {
+                context.DrawNode(
+                    parameters,
+                    static parameters => SceneBitmapRenderNode.Create(parameters),
+                    static (node, parameters) => node.Update(parameters));
+            }
         }
 
         partial void PostReconcile(SceneDrawable obj, CompositionContext context)

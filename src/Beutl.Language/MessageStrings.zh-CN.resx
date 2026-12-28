@@ -421,8 +421,8 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>已链接到场景输入“{0}”</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>要添加输入，请按 + 并单击属性，或在属性菜单中选择“链接到场景输入”。</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>单击要链接的属性即可添加输入。也可以在属性菜单中选择“链接到场景输入”。</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>选择一个元素并单击要设为输入的属性。按 Esc 结束。</value>
@@ -513,9 +513,6 @@
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>所选元素不渲染任何内容（0 × 0 px），因此无法保存为图像。</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>暂停播放期间场景设置变得无效，因此取消了应用。</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>此处无法进行验证；脚本未检查。</value>

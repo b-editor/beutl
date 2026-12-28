@@ -11,7 +11,7 @@ using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // A row of the list: an input with the ordinary editor of its value, whose services it gives.
 internal sealed class SceneInputItemViewModel : IServiceProvider, ISceneInputCommands, INotifyPropertyChanged, IDisposable

@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Beutl.Utilities;
+﻿using Beutl.Utilities;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -7,14 +6,14 @@ internal static class FrameRateText
 {
     public static IReadOnlyList<string> Presets { get; } = ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
 
+    // A rate that is among Presets as it is written there, such as 29.97 for 30000/1001.
     public static string Format(Rational rate)
     {
         if (rate is not { Numerator: > 0, Denominator: > 0 })
             return "30";
 
-        return rate.Denominator == 1
-            ? rate.Numerator.ToString(CultureInfo.InvariantCulture)
-            : rate.ToString();
+        return Presets.FirstOrDefault(preset => Parse(preset) == rate)
+            ?? (rate.Denominator == 1 ? rate.Numerator.ToString(CultureInfo.InvariantCulture) : rate.ToString());
     }
 
     public static string? Validate(string? text)

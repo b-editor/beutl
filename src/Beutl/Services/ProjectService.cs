@@ -340,8 +340,10 @@ public sealed partial class ProjectService : IDisposable
 
     // Loads the project at file without showing it, for work the user did not ask to look at, such as an agent's. The
     // project the editor shows stays shown, and the user's own open requests are left alone. A loaded session is returned as
-    // it is. Null when the project could not be read, or another window has it or is opening it.
-    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(string file, CancellationToken cancellationToken = default)
+    // it is. Null when the project could not be read, or another window has it or is opening it. onUnsupportedVersion gets
+    // the refusal when the project needs a newer Beutl, for the caller to say why.
+    internal async Task<ProjectSession?> LoadSessionInBackgroundAsync(string file,
+        Action<UnsupportedFileVersionException>? onUnsupportedVersion = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         if (Sessions.Find(file) is { } loaded)
@@ -362,7 +364,8 @@ public sealed partial class ProjectService : IDisposable
                 if (Sessions.Ledger.TryBeginOpening(Sessions) is { } opening)
                 {
                     transition.Context.HoldUntilEnd(opening);
-                    ProjectSession? session = await OpenProjectCoreAsync(file, transition.Context, activate: false);
+                    ProjectSession? session = await OpenProjectCoreAsync(file, transition.Context, activate: false,
+                        onUnsupportedVersion: onUnsupportedVersion);
                     if (session is not null)
                         TryListRecentProject(file);
                     return session;
@@ -635,12 +638,14 @@ public sealed partial class ProjectService : IDisposable
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
     // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the
     // editor area while a project is read to become active; an operation that shows its own activity, as a
-    // version-control reopen does, leaves it unset.
+    // version-control reopen does, leaves it unset. A project that needs a newer Beutl is explained in a dialog when
+    // activate is set. Otherwise a notification says so instead, and onUnsupportedVersion gets the refusal.
     private async Task<ProjectSession?> OpenProjectCoreAsync(
         string file,
         ProjectTransitionContext transition,
         bool activate = true,
-        bool showsOpening = false)
+        bool showsOpening = false,
+        Action<UnsupportedFileVersionException>? onUnsupportedVersion = null)
     {
         VerifyTransition(transition);
         await App.WaitLoadingExtensions();
@@ -761,14 +766,26 @@ public sealed partial class ProjectService : IDisposable
             openingActivity?.Dispose();
             if (unsupported is not null)
             {
-                var dialog = new FAContentDialog
+                string content = string.Format(MessageStrings.ProjectVersionMismatch_Content, unsupported.RequiredVersion);
+                if (activate)
                 {
-                    Title = MessageStrings.ProjectVersionMismatch_Title,
-                    Content = string.Format(MessageStrings.ProjectVersionMismatch_Content, unsupported.RequiredVersion),
-                    PrimaryButtonText = Strings.Close
-                };
-                // In the window of this project, as its transition waits for the answer, and another window can close.
-                await (_editorService is { } editors ? dialog.ShowForAsync(editors) : dialog.ShowAsync());
+                    var dialog = new FAContentDialog
+                    {
+                        Title = MessageStrings.ProjectVersionMismatch_Title,
+                        Content = content,
+                        PrimaryButtonText = Strings.Close
+                    };
+                    // In the window of this project, as its transition waits for the answer, and another window can close.
+                    await (_editorService is { } editors ? dialog.ShowForAsync(editors) : dialog.ShowAsync());
+                }
+                else
+                {
+                    // This load shows nothing, and a dialog would keep its transition, and with it every other project of the
+                    // window, until somebody answered.
+                    _notifications.ShowError(MessageStrings.ProjectVersionMismatch_Title, content);
+                    onUnsupportedVersion?.Invoke(unsupported);
+                }
+
                 usage?.Complete("skipped");
             }
             else

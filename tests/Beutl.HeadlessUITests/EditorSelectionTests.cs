@@ -88,7 +88,12 @@ public sealed class EditorSelectionTests
 
         TestShell.MainViewModel.MenuBar.SelectAll.Execute();
 
-        Assert.That(selection.SelectedElements, Is.EquivalentTo(editor.Scene.Children));
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedElements, Is.EquivalentTo(editor.Scene.Children));
+            Assert.That(selection.SelectedObject.Value, Is.SameAs(editor.Scene.Children.MinBy(element => element.ZIndex.Value)),
+                "The properties follow the first one.");
+        });
     }
 
     [AvaloniaTest]

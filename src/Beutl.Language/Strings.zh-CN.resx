@@ -425,9 +425,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>场景设置</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>应用</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>宽度</value>
   </data>
@@ -548,9 +545,6 @@
   <data name="No" xml:space="preserve">
     <value>否</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>放弃更改</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>其他</value>
   </data>
@@ -577,9 +571,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>保持</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>元素属性</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>将所有元素设为此值</value>
@@ -667,6 +658,15 @@
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>没有匹配的属性</value>
+  </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>导入媒体</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>添加文本</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>将时长调整到最后一个元素</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>水平翻转</value>
@@ -3716,7 +3716,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>显示或隐藏元素的更改</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>在元素属性中打开</value>
+    <value>在属性中打开</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>在图形编辑器中打开</value>

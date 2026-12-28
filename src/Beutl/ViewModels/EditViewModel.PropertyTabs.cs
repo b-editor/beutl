@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.ProjectSystem;
+using Beutl.ViewModels.Dock;
 
 namespace Beutl.ViewModels;
 
@@ -72,6 +73,15 @@ public partial class EditViewModel
                 ElementPropertyTabViewModel.FindReusable(this, element),
                 () => new ElementPropertyTabViewModel(this),
                 tab => tab.Element.Value = element);
+        }
+        else if (selected is null)
+        {
+            // Without a selection they show the settings of the scene. A pinned one keeps its element.
+            foreach (BeutlToolDockable tool in DockHost.Factory.EnumerateTools())
+            {
+                if (tool.ToolContext is ElementPropertyTabViewModel { IsPinned.Value: false } properties)
+                    properties.Element.Value = null;
+            }
         }
     }
 

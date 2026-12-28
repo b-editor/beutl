@@ -447,7 +447,8 @@ public sealed class PropertyLinkSelectionTests
         PropertyEditor row = await ScrollToRowAsync(view, source.Opacity);
         var sourceEditor = (PropertyEditorViewModel)row.DataContext!;
         RevealHost prompt = view.FindControl<RevealHost>("linkSelectionPrompt")!;
-        DrillDownPanel list = view.FindControl<DrillDownPanel>("pages")!;
+        // It shares its place with the settings of the scene.
+        Panel list = view.FindControl<DrillDownPanel>("pages")!.GetVisualParent<Panel>()!;
         using var clock = new FrameClock(window);
 
         Selection(editor).BeginLinkSelection(sourceEditor);

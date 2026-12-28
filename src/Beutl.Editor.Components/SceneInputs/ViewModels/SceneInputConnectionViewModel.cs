@@ -6,7 +6,7 @@ using Beutl.Graphics.Transitions;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // A property that follows an input, or the ones that one row joins.
 internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, IDisposable
@@ -61,7 +61,7 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         // The row of the other input is in the list that the popup was opened from.
         if (_input is not null)
         {
-            _editorContext.FindToolTab<SceneSettingsTabViewModel>()?.Inputs.Reveal(_input);
+            ScenePanelHelper.Show(_editorContext)?.Inputs.Reveal(_input);
             return;
         }
 

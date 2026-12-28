@@ -1,7 +1,6 @@
-﻿using System.Globalization;
-using Beutl.Utilities;
+﻿using Beutl.Utilities;
 
-namespace Beutl.ViewModels.Dialogs;
+namespace Beutl.Editor.Components.Helpers;
 
 // The shape of a frame as people name it, such as 16:9 for 1920 x 1080.
 internal static class AspectRatioText

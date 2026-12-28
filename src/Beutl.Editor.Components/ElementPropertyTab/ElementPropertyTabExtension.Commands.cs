@@ -1,15 +1,13 @@
 ﻿using System.Text.RegularExpressions;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
-using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Beutl.Editor.Components.SceneSettingsTab;
+namespace Beutl.Editor.Components.ElementPropertyTab;
 
-// Changes one scene setting at a time from the palette, without opening the scene settings tab.
-public sealed partial class SceneSettingsTabExtension
+// Changes one setting of the scene at a time from the palette, without the panel that has them all.
+public sealed partial class ElementPropertyTabExtension
 {
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -39,7 +37,7 @@ public sealed partial class SceneSettingsTabExtension
             Validate = value => TryParseSize(value, out _) ? null : Strings.CommandPalette_SceneSizeInvalid
         });
         if (input is not null && TryParseSize(input, out PixelSize size))
-            await ApplyAsync(editorContext, scene, interaction.CancellationToken, frameSize: size);
+            await SceneSettingsEdits.ApplyAsync(editorContext, scene, settings => settings with { FrameSize = size }, interaction.CancellationToken);
     }
 
     private static async Task ChangeStartAsync(IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
@@ -49,11 +47,11 @@ public sealed partial class SceneSettingsTabExtension
         {
             Placeholder = Strings.CommandPalette_TimeSpanHint,
             Value = TimeText.Format(shown),
-            Validate = SceneSettingsTabViewModel.StartValidator
+            Validate = value => ValidateTime(value, allowsZero: true)
         });
         if (input is not null
             && TimeText.TryParseStart(input, shown, scene.GetFrameRate(), out MediaTime start))
-            await ApplyAsync(editorContext, scene, interaction.CancellationToken, start: start);
+            await SceneSettingsEdits.ApplyAsync(editorContext, scene, settings => settings with { Start = start }, interaction.CancellationToken);
     }
 
     private static async Task ChangeDurationAsync(IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
@@ -63,13 +61,13 @@ public sealed partial class SceneSettingsTabExtension
         {
             Placeholder = Strings.CommandPalette_TimeSpanHint,
             Value = TimeText.Format(shown),
-            Validate = SceneSettingsTabViewModel.DurationValidator
+            Validate = value => ValidateTime(value, allowsZero: false)
         });
-        // A time under two ticks snaps to frame zero, which is no duration, as the scene settings tab refuses it.
+        // A time under two ticks snaps to frame zero, which is no duration.
         if (input is not null
             && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime duration)
             && duration > MediaTime.Zero)
-            await ApplyAsync(editorContext, scene, interaction.CancellationToken, duration: duration);
+            await SceneSettingsEdits.ApplyAsync(editorContext, scene, settings => settings with { Duration = duration }, interaction.CancellationToken);
     }
 
     // Accepts "1920x1080" as well as "1920 x 1080", "1920×1080" and "1920,1080".
@@ -88,33 +86,11 @@ public sealed partial class SceneSettingsTabExtension
         return false;
     }
 
-    // The settings left out keep the scene's values as of the change, not as of the prompt.
-    private static async Task ApplyAsync(
-        IEditorContext editorContext, Scene scene, CancellationToken cancellationToken,
-        PixelSize? frameSize = null, MediaTime? start = null, MediaTime? duration = null)
+    private static string? ValidateTime(string value, bool allowsZero)
     {
-        bool changes = frameSize is { } f && f != scene.FrameSize.Value
-            || start is { } s && s != scene.Start.Value
-            || duration is { } d && d != scene.Duration.Value;
-        if (!changes) return;
-
-        // Applying rebuilds the renderer, which must not happen mid-playback. Pause also returns a pause
-        // still draining the last frame, which IsPlaying no longer shows.
-        if (editorContext.GetService<IPreviewPlayer>() is { } player)
-        {
-            await player.Pause();
-        }
-
-        // Switching editors while pausing cancels the command; the scene left behind stays as it was.
-        if (cancellationToken.IsCancellationRequested) return;
-
-        SceneSettings current = SceneSettings.From(scene);
-        editorContext.GetRequiredService<ISceneSettingsService>().Apply(scene, current with
-        {
-            FrameSize = frameSize ?? current.FrameSize,
-            Start = start ?? current.Start,
-            Duration = duration ?? current.Duration,
-        });
+        if (!TimeText.TryParse(value, out MediaTime time)) return MessageStrings.InvalidString;
+        if (time < MediaTime.Zero && allowsZero) return MessageStrings.ValueLessThanZero;
+        return time <= MediaTime.Zero && !allowsZero ? MessageStrings.ValueLessThanOrEqualToZero : null;
     }
 
     [GeneratedRegex(@"^\s*(\d+)\s*[xX×,]\s*(\d+)\s*$")]

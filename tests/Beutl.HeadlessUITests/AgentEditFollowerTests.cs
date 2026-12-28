@@ -10,8 +10,8 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
-using Beutl.Editor.Components.SceneSettingsTab;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.PropertyEditors;
@@ -206,7 +206,7 @@ public sealed class AgentEditFollowerTests
             ElementPropertyTabViewModel properties = fixture.PropertyTabs.Single();
             int reveals = 0;
             using IDisposable revealing = properties.RevealRequested.Subscribe(_ => reveals++);
-            Assert.That(fixture.Editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null), Is.True);
+            Assert.That(fixture.Editor.DockHost.OpenToolTabFromExtension(PreviewSettingsTabExtension.Instance, target: null), Is.True);
             if (closed)
                 fixture.Editor.CloseToolTab(properties);
             if (anotherInFrontElsewhere)
@@ -219,7 +219,7 @@ public sealed class AgentEditFollowerTests
             HeadlessTestHelpers.Render(5);
             IToolContext? left = fixture.FrontTool(DockAnchor.Left);
             IToolContext? right = fixture.FrontTool(DockAnchor.Right);
-            Assert.That(right, Is.InstanceOf<SceneSettingsTabViewModel>());
+            Assert.That(right, Is.InstanceOf<PreviewSettingsTabViewModel>());
             ElementPropertyTabViewModel[] propertyTabs = fixture.PropertyTabs;
             await using AgentHostEndpoint host = fixture.CreateHost();
             await host.StartAsync();

@@ -476,7 +476,7 @@ public abstract class VectorEditorBase : PropertyEditor
         if (DataValidationErrors.GetHasErrors(this))
         {
             // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
-            if (HasUnconfirmedEdit) Values!.RaiseConfirmedIfChanged();
+            if (HasUnconfirmedEdit || _edited) Values!.RaiseConfirmedIfChanged();
         }
         else
         {

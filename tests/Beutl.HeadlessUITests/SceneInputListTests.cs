@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -16,8 +17,8 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.Components.SceneInputs.Views;
 using Beutl.Editor.Components.TransitionTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -672,11 +673,9 @@ public sealed class SceneInputListTests
             Assert.That(scene.Inputs, Is.Empty);
             Assert.That(shape.Opacity.HasExpression, Is.False);
             Assert.That(host.Tab.Inputs.Items, Is.Empty);
-            Assert.That(host.Tab.Inputs.IsEmpty.Value, Is.True);
         });
 
-        host.Tab.SampleRate.Value = 48000;
-        await host.Tab.Apply.ExecuteAsync();
+        await host.Tab.SetSampleRateAsync(48000);
         HeadlessTestHelpers.Settle();
         Assert.That(scene.SampleRate.Value, Is.EqualTo(48000));
 
@@ -689,81 +688,29 @@ public sealed class SceneInputListTests
     }
 
     [AvaloniaTest]
-    public async Task The_fields_above_still_wait_for_apply_and_discard_leaves_the_inputs_alone()
+    public async Task A_change_of_the_settings_above_leaves_the_inputs_alone()
     {
         (Project project, Scene scene, EditViewModel editor) =
-            await TestShell.OpenNewSceneAsync("scene-input-list-apply", duration: MediaTime.FromSeconds(6));
+            await TestShell.OpenNewSceneAsync("scene-input-list-settings", duration: MediaTime.FromSeconds(6));
         var shape = new RectShape { Opacity = { Value = 50 } };
-        Element element = (await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5)))
-            .Elements.Single();
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(5));
         SceneInput input = SceneInputOperations.Create(scene, [shape.Opacity], MediaTime.Zero);
         SceneInputOperations.Link(input, [shape.Opacity]);
         editor.HistoryManager.Commit("test setup");
         using TabHost host = await TabHost.AttachAsync(project, scene, editor, width: 560, height: 1000);
         await RevealHostTests.UntilSettled(host.View);
         SceneInputItemView row = await RowOfAsync(host, input);
-        int undoBefore = editor.HistoryManager.UndoCount;
-        PixelSize originalSize = scene.FrameSize.Value;
-        MediaTime originalStart = scene.Start.Value;
-        MediaTime originalDuration = scene.Duration.Value;
-        int originalSampleRate = scene.SampleRate.Value;
-        float originalVolume = scene.MasterVolume.Value;
-        int originalLayers = host.Tab.LayerCount.Value;
-        SceneInputItemViewModel itemBefore = (SceneInputItemViewModel)row.DataContext!;
+        var item = (SceneInputItemViewModel)row.DataContext!;
 
-        Vector2Editor<int> sizeEditor = host.View.FindControl<Vector2Editor<int>>("sizeEditor")!;
-        TextBox start = host.View.FindControl<TextBox>("StartInputTextBox")!;
-        TextBox duration = host.View.FindControl<TextBox>("DurationInputTextBox")!;
-        NumberEditor<int> layers = host.View.FindControl<NumberEditor<int>>("countEditor")!;
-        NumberEditor<int> sampleRate = host.View.FindControl<NumberEditor<int>>("sampleRateEditor")!;
-        NumberEditor<float> volume = host.View.FindControl<NumberEditor<float>>("masterVolumeEditor")!;
-        sizeEditor.FirstValue = 800;
-        sizeEditor.SecondValue = 600;
-        start.Text = "00:00:02";
-        duration.Text = "00:00:12";
-        layers.Value = originalLayers + 1;
-        sampleRate.Value = 48000;
-        volume.Value = 40f;
-        HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(scene.FrameSize.Value, Is.EqualTo(originalSize));
-            Assert.That(scene.Start.Value, Is.EqualTo(originalStart));
-            Assert.That(scene.Duration.Value, Is.EqualTo(originalDuration));
-            Assert.That(scene.SampleRate.Value, Is.EqualTo(originalSampleRate));
-            Assert.That(scene.MasterVolume.Value, Is.EqualTo(originalVolume));
-            Assert.That(scene.Inputs, Is.EqualTo(new[] { input }));
-            Assert.That(host.Tab.Inputs.Items.Single(), Is.SameAs(itemBefore));
-        });
-
-        Button revert = host.View.FindControl<Button>("RevertButton")!;
-        revert.Command!.Execute(null);
-        HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(sizeEditor.FirstValue, Is.EqualTo(originalSize.Width));
-            Assert.That(sizeEditor.SecondValue, Is.EqualTo(originalSize.Height));
-            Assert.That(start.Text, Is.EqualTo(TimeText.Format(originalStart)));
-            Assert.That(duration.Text, Is.EqualTo(TimeText.Format(originalDuration)));
-            Assert.That(layers.Value, Is.EqualTo(originalLayers));
-            Assert.That(sampleRate.Value, Is.EqualTo(originalSampleRate));
-            Assert.That(volume.Value, Is.EqualTo(originalVolume));
-            Assert.That(scene.Inputs, Is.EqualTo(new[] { input }));
-            Assert.That(host.Tab.Inputs.Items.Single(), Is.SameAs(itemBefore));
-            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoBefore));
-        });
-
-        sizeEditor.FirstValue = 800;
-        sizeEditor.SecondValue = 600;
-        sampleRate.Value = 48000;
-        await host.Tab.Apply.ExecuteAsync();
+        await host.Tab.SetFrameSizeAsync(new PixelSize(800, 600));
+        await host.Tab.SetSampleRateAsync(48000);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
             Assert.That(scene.FrameSize.Value, Is.EqualTo(new PixelSize(800, 600)));
             Assert.That(scene.SampleRate.Value, Is.EqualTo(48000));
             Assert.That(scene.Inputs, Is.EqualTo(new[] { input }));
-            Assert.That(host.Tab.Inputs.Items.Single(), Is.SameAs(itemBefore));
+            Assert.That(host.Tab.Inputs.Items.Single(), Is.SameAs(item));
         });
     }
 
@@ -1041,7 +988,7 @@ public sealed class SceneInputListTests
     {
         private TabHost(
             Project project, Scene scene, EditViewModel editor, Window window,
-            SceneSettingsTabViewModel tab, SceneSettingsTabView view)
+            ScenePanelViewModel tab, ScenePanelView view)
         {
             Project = project;
             Scene = scene;
@@ -1055,15 +1002,15 @@ public sealed class SceneInputListTests
         public Scene Scene { get; }
         public EditViewModel Editor { get; }
         public Window Window { get; }
-        public SceneSettingsTabViewModel Tab { get; }
-        public SceneSettingsTabView View { get; }
+        public ScenePanelViewModel Tab { get; }
+        public ScenePanelView View { get; }
 
         public static async Task<TabHost> AttachAsync(
             Project project, Scene scene, EditViewModel editor,
             int width = 560, int height = 1000, ThemeVariant? theme = null)
         {
-            var tab = new SceneSettingsTabViewModel(editor);
-            var view = new SceneSettingsTabView { DataContext = tab };
+            var tab = new ScenePanelViewModel(editor, editor.Scene, Observable.Return(true));
+            var view = new ScenePanelView { DataContext = tab };
             var window = new Window
             {
                 Content = view,

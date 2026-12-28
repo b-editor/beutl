@@ -541,6 +541,19 @@ public class ElementClipboardServiceTests
         });
     }
 
+    [TestCase(1, FrameFit.Fit)]
+    [TestCase(0, FrameFit.None)]
+    public async Task PasteAsync_Bitmap_FitsTheFrameWhenItIsLarger(int wider, FrameFit expected)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(_scene.FrameSize.Value.Width + wider, 8);
+        using SkiaSharp.SKData png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        _clipboard.SetBitmap(png.ToArray());
+
+        await _service.PasteAsync(_scene, MediaTime.Zero, 0);
+
+        Assert.That(_scene.Children.Single().Objects.OfType<SourceImage>().Single().FrameFit.Value, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task PasteAsync_SingleElementFormat_NoFreeSlot_IsRefused()
     {

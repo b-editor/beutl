@@ -7,8 +7,8 @@ using Beutl.Animation;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
@@ -36,13 +36,13 @@ public sealed class SceneLocatorTests
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-keeps-front", duration: s_duration);
         Element clip = AddClip(scene, new RectShape());
-        editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
+        editor.DockHost.OpenToolTabFromExtension(PreviewSettingsTabExtension.Instance, target: null);
         var window = ShowEditor(editor);
         try
         {
             IEditorClock clock = editor.GetRequiredService<IEditorClock>();
             clock.Seek(MediaTime.Zero);
-            BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
+            BeutlToolDockable settings = Tool<PreviewSettingsTabViewModel>(editor);
             Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext), "Scene Settings must start in front.");
 
             ((ISceneLocator)editor).Locate(new SceneLocation { Scene = scene, Element = clip }, SceneLocateOptions.None);
@@ -110,11 +110,11 @@ public sealed class SceneLocatorTests
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-reveal-properties", duration: s_duration);
         Element clip = AddClip(scene, new RectShape());
-        editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
+        editor.DockHost.OpenToolTabFromExtension(PreviewSettingsTabExtension.Instance, target: null);
         var window = ShowEditor(editor);
         try
         {
-            BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
+            BeutlToolDockable settings = Tool<PreviewSettingsTabViewModel>(editor);
             Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext), "Scene Settings must start in front.");
 
             ((ISceneLocator)editor).Locate(new SceneLocation { Scene = scene, Element = clip }, SceneLocateOptions.RevealProperties);
@@ -145,11 +145,11 @@ public sealed class SceneLocatorTests
         animation.KeyFrames.Add(keyFrame);
         shape.Width.SetKeyFrameAnimation(animation);
         Element clip = AddClip(scene, shape);
-        editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
+        editor.DockHost.OpenToolTabFromExtension(PreviewSettingsTabExtension.Instance, target: null);
         var window = ShowEditor(editor);
         try
         {
-            BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
+            BeutlToolDockable settings = Tool<PreviewSettingsTabViewModel>(editor);
             var place = new SceneLocation { Scene = scene, Element = clip, TargetObject = shape, PropertyName = nameof(RectShape.Width) };
             ((ISceneLocator)editor).Locate(place, SceneLocateOptions.None);
             HeadlessTestHelpers.Settle();

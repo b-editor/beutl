@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics;
+﻿using Beutl.Editor.Services;
+using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
@@ -40,6 +41,17 @@ public sealed class VideoSourceEditorViewModel : LocalFileSourceEditorViewModel<
     internal DeinterlaceFieldOrder? SelectedDeinterlaceFieldOrder => GetSelectedValue(_deinterlaceFieldOrder);
     internal DeinterlaceMethod? SelectedDeinterlaceMethod => GetSelectedValue(_deinterlaceMethod);
     internal DeinterlaceFrameRateMode? SelectedDeinterlaceFrameRate => GetSelectedValue(_deinterlaceFrameRate);
+
+    // Takes the file that a person picked. A video that had none starts as one that is added with its file.
+    internal void Open(string path)
+    {
+        if (IsDisposed || Mirrors((editor, _) => ((VideoSourceEditorViewModel)editor).Open(path))) return;
+
+        if (CanEdit.Value && GetEditingValue() is not { HasUri: true } && _video is { FrameFit.Value: FrameFit.None })
+            _video.FrameFit.Value = InitialFrameFit.Video;
+
+        SetValue(VideoSource.Open(path));
+    }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {

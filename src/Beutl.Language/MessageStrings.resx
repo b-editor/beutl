@@ -421,8 +421,8 @@ Do you want to restart the application?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Linked to the scene input "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>To add an input, press + and click a property, or choose "Link to Scene Input" in the menu of a property.</value>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Add an input by clicking the property to link to it. "Link to Scene Input" in the menu of a property adds one as well.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
     <value>Select an element and click the properties to make inputs of. Press Esc to finish.</value>
@@ -513,9 +513,6 @@ Do you want to restart the application?</value>
   </data>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>The selected element renders nothing (0 × 0 px), so it cannot be saved as an image.</value>
-  </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Apply was canceled because the scene settings became invalid while pausing playback.</value>
   </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Validation is unavailable here; the script was not checked.</value>

@@ -1,4 +1,4 @@
-﻿namespace Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+﻿namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // What the property menu of a scene input row runs, without knowing the list the row sits in.
 internal interface ISceneInputCommands
