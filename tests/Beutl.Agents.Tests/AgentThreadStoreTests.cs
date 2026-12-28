@@ -85,7 +85,8 @@ public sealed class AgentThreadStoreTests
             await store.AppendAsync(project, new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Look",
                 [new(picture, "Pasted image", "image/png", "PNG", true)],
                 Notes: [new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: noted)]));
-            await new AgentDraftStore(directory.FullName).SaveByKeyAsync(project, "draft", new AgentDraft("Draft", [new(picture)]));
+            await new AgentDraftStore(directory.FullName).SaveByKeyAsync(project, "draft", new AgentDraft("Draft", [new(picture)],
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: noted)]));
 
             HomeLayoutMigrationResult result = HomeLayoutMigration.Run(directory.FullName, () => false);
 
@@ -98,6 +99,7 @@ public sealed class AgentThreadStoreTests
                 Assert.That(message.Attachments!.Single().Path, Is.EqualTo(Path.Combine(moved, "paste-1.png")));
                 Assert.That(message.Notes!.Single().ImagePath, Is.EqualTo(Path.Combine(moved, "frame-1.jpg")));
                 Assert.That(draft.Draft!.Attachments.Single().Path, Is.EqualTo(Path.Combine(moved, "paste-1.png")));
+                Assert.That(draft.Draft!.Notes!.Single().ImagePath, Is.EqualTo(Path.Combine(moved, "frame-1.jpg")));
             });
         }
         finally

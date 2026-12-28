@@ -36,4 +36,4 @@ Beutl keeps everything it writes for a user in one folder, `~/.beutl` or the fol
 - Such builds do not find the rest: they begin with no agent threads, paired phones or browser profile, and download CEF and Node.js again. What they write directly in the home is not taken over.
 - Paths of sent files in transcripts of agent threads still name the old folder. `HomeLayout.ResolveFormerPath` finds the files.
 
-When builds without the layout are out of use, the copies and the entries that such builds share can go into the folders as well: add them to `HomeLayout`, and the next start moves them.
+When builds without the layout are out of use, the entries that such builds share can go into the folders as well: add them to `HomeLayout`, and the next start moves them. The copies of the settings files need a step that deletes them, as `HomeLayout` has their entries already.

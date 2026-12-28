@@ -33,11 +33,12 @@ internal static class HomeLayoutMigration
     private static readonly TimeSpan s_lockTimeout = TimeSpan.FromSeconds(30);
 
     // Runs when the application starts, before anything asks HomeLayout for a path. Only tests give more than the home.
-    public static HomeLayoutMigrationResult Run(string home, Func<bool>? isInUse = null, Action? beforeRecord = null)
+    public static HomeLayoutMigrationResult Run(string home, Func<bool>? isInUse = null, Action? beforeMoves = null)
     {
         var moved = new List<string>();
         var failures = new List<(string, Exception)>();
         bool isPostponed = false;
+        Exception? unrecorded = null;
         try
         {
             if (HomeLayout.ReadMarker(home) is { } marker && HomeLayout.Entries.All(marker.Contains))
@@ -47,22 +48,36 @@ internal static class HomeLayoutMigration
             using FileStream? gate = Lock(home);
             IReadOnlySet<string>? known = HomeLayout.ReadMarker(home);
             HashSet<string> placed = [.. known ?? FrozenSet<string>.Empty];
+            // What an interrupted start had moved and not recorded any more. This process has to use it there even when it
+            // moves nothing itself: it would begin new files in the old places.
+            string[] found = [.. HomeLayout.Entries.Where(entry => !placed.Contains(entry)
+                && !Path.Exists(Path.Combine(home, entry)) && Path.Exists(HomeLayout.GetPlacedPath(home, entry)))];
+            placed.UnionWith(found);
+            if (gate is not null && found.Length > 0)
+                Record(placed);
+
             string[] left = [.. HomeLayout.Entries.Where(entry => !placed.Contains(entry))];
             // A Beutl that runs has worked out its paths already, and would begin new files in the old places.
             isPostponed = gate is null
-                || (left.Any(entry => Path.Exists(Path.Combine(home, entry))) && (IsWindowOpen(home) || (isInUse ?? IsAnotherBeutlRunning)()));
+                || (left.Any(entry => Path.Exists(Path.Combine(home, entry)))
+                    && (IsWindowOpen(home) || (isInUse ?? IsAnotherBeutlRunning)()));
             if (isPostponed)
                 return new HomeLayoutMigrationResult(moved, isPostponed, failures);
 
             // Before anything moves: where the record cannot be written, everything has to stay.
             HomeLayout.WriteMarker(home, placed);
+            beforeMoves?.Invoke();
             foreach (string entry in left)
             {
                 try
                 {
-                    if (Place(home, entry))
-                        moved.Add(entry);
+                    bool isMoved = Place(home, entry);
                     placed.Add(entry);
+                    if (isMoved)
+                    {
+                        moved.Add(entry);
+                        Record(placed);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -70,9 +85,9 @@ internal static class HomeLayoutMigration
                 }
             }
 
-            beforeRecord?.Invoke();
-            // When this fails, the process still uses the new places, and the next start records them.
-            HomeLayout.WriteMarker(home, placed);
+            Record(placed);
+            if (unrecorded is not null)
+                failures.Add(("home-layout.json", unrecorded));
             if (known is null)
                 DeleteAiLeftovers(home, failures);
         }
@@ -82,6 +97,20 @@ internal static class HomeLayoutMigration
         }
 
         return new HomeLayoutMigrationResult(moved, isPostponed, failures);
+
+        // When this fails, the process still uses the new places, and the next start finds the files there.
+        void Record(IReadOnlyCollection<string> placed)
+        {
+            try
+            {
+                HomeLayout.WriteMarker(home, placed);
+                unrecorded = null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                unrecorded = ex;
+            }
+        }
     }
 
     private static bool Place(string home, string entry)
@@ -171,14 +200,18 @@ internal static class HomeLayoutMigration
     // Whether a window of 2.0.0-preview.23 or later is open on this home, whatever its process is called: `dotnet Beutl.dll`,
     // as a debugger starts it, does not have the name of Beutl.
     private static bool IsWindowOpen(string home)
+        => IsHeld(Path.Combine(home, HomeLayout.AgentAttachmentsLock))
+            || IsHeld(Path.Combine(
+                Path.GetDirectoryName(HomeLayout.GetPlacedPath(home, HomeLayout.AgentThreads))!, HomeLayout.AgentAttachmentsLock));
+
+    private static bool IsHeld(string path)
     {
         try
         {
-            using FileStream _ = File.Open(
-                Path.Combine(home, HomeLayout.AgentAttachmentsLock), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using FileStream _ = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             return false;
         }
-        catch (FileNotFoundException)
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return false;
         }

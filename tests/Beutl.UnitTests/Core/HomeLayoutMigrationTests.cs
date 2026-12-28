@@ -89,11 +89,12 @@ public class HomeLayoutMigrationTests
     }
 
     // Its process can have any name, as `dotnet Beutl.dll` does.
-    [Test]
-    public void Nothing_moves_while_a_window_is_open_on_the_home()
+    [TestCase("")]
+    [TestCase("state")]
+    public void Nothing_moves_while_a_window_is_open_on_the_home(string folder)
     {
         WriteFormerHome();
-        string lease = Path.Combine(_home, ".agent-attachments.lock");
+        string lease = Path.Combine(Directory.CreateDirectory(Path.Combine(_home, folder)).FullName, ".agent-attachments.lock");
 
         HomeLayoutMigrationResult first;
         using (File.Open(lease, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read))
@@ -110,7 +111,7 @@ public class HomeLayoutMigrationTests
         WriteFormerHome();
         string marker = HomeLayout.GetMarkerPath(_home);
 
-        HomeLayoutMigrationResult first = HomeLayoutMigration.Run(_home, () => false, beforeRecord: () =>
+        HomeLayoutMigrationResult first = HomeLayoutMigration.Run(_home, () => false, beforeMoves: () =>
         {
             File.Delete(marker);
             Directory.CreateDirectory(marker);
@@ -161,6 +162,22 @@ public class HomeLayoutMigrationTests
         Assert.That(HomeLayout.ReadMarker(_home), Is.EquivalentTo(HomeLayout.Entries));
         Assert.That(ReadEntry(HomeLayout.GetPath(_home, HomeLayout.AgentThreads)), Is.EqualTo("agent-threads"));
         Assert.That(File.ReadAllText(HomeLayout.GetPath(_home, HomeLayout.Settings)), Is.EqualTo("the copy"));
+    }
+
+    // Otherwise it would begin a second set of threads in the old place, which a later start does not take over.
+    [Test]
+    public void What_an_interrupted_start_moved_is_used_there_while_the_rest_has_to_wait()
+    {
+        WriteFormerHome();
+        HomeLayout.WriteMarker(_home, []);
+        Directory.Move(Path.Combine(_home, "agent-threads"), HomeLayout.GetPlacedPath(_home, HomeLayout.AgentThreads));
+
+        HomeLayoutMigrationResult result = Run(isInUse: true);
+
+        Assert.That((result.IsPostponed, result.Placed.Count), Is.EqualTo((true, 0)));
+        Assert.That(ReadEntry(HomeLayout.GetPath(_home, HomeLayout.AgentThreads)), Is.EqualTo("agent-threads"));
+        Assert.That(HomeLayout.GetPath(_home, HomeLayout.Browser), Is.EqualTo(Path.Combine(_home, "browser")));
+        Assert.That(HomeLayout.ReadMarker(_home), Is.EqualTo(new[] { HomeLayout.AgentThreads }));
     }
 
     [Test]
