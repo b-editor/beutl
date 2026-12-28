@@ -692,7 +692,7 @@ public sealed class RemoteComputerLinkTests
         laptop.Store.Link(studio.Device);
 
         await laptop.Host.UnlinkAsync(studio.Key);
-        await WaitUntilAsync(() => studio.Refused == 1 && !laptop.Host.IsTelling);
+        await WaitUntilAsync(() => studio.Refused > 0 && !laptop.Host.IsTelling);
         Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { studio.Key.Value }),
             "anyone on the way could have refused, so the other computer may still count on the link");
 
@@ -725,7 +725,7 @@ public sealed class RemoteComputerLinkTests
         await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
         laptop.Store.Link(studio.Device);
         await laptop.Host.UnlinkAsync(studio.Key);
-        await WaitUntilAsync(() => studio.Refused == 1 && !laptop.Host.IsTelling);
+        await WaitUntilAsync(() => studio.Refused > 0 && !laptop.Host.IsTelling);
 
         studio.Trust = RemoteTrust.Trusted;
         laptop.Store.Link(studio.Device);
@@ -736,11 +736,32 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
+    public async Task WhatFailsIsToldAgainWhenTheRelaysListChangedMeanwhile()
+    {
+        Computer laptop = await StartAsync("MacBook Air");
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var studio = new StandIn(_relay, RemoteTrust.Trusted) { Answer = answer.Task };
+        await studio.ConnectAsync();
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
+        laptop.Store.Link(studio.Device);
+        await laptop.Host.UnlinkAsync(studio.Key);
+        await WaitUntilAsync(() => studio.Calls == 1);
+
+        // The list with the third computer is only read once the one with the second has been dealt with.
+        await StartAsync("Another PC");
+        await StartAsync("A third PC");
+        await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 3);
+        answer.SetException(new RemoteRpcException(RemoteErrorCodes.InternalError, "It cannot save this."));
+
+        await WaitUntilAsync(() => studio.Calls > 1);
+    }
+
+    [Test]
     public async Task ToldToAComputerThatIsCutOffIsRepeatedAndHoldsUpNothing()
     {
         // Longer than the test takes, so nothing here comes from the end of that time.
         Computer laptop = await StartAsync("MacBook Air", peerTimeout: TimeSpan.FromHours(1));
-        await using var studio = new StandIn(_relay, RemoteTrust.Trusted) { Answers = false };
+        await using var studio = new StandIn(_relay, RemoteTrust.Trusted) { Answer = new TaskCompletionSource().Task };
         await studio.ConnectAsync();
         await WaitUntilAsync(() => laptop.Host.OnlinePeers.Count == 1);
         laptop.Store.Link(studio.Device);
@@ -749,10 +770,11 @@ public sealed class RemoteComputerLinkTests
 
         // First one computer connects to the relay anew, then the other.
         await laptop.Host.SetControlAllowedAsync(true);
-        await WaitUntilAsync(() => studio.Calls == 2);
+        await WaitUntilAsync(() => studio.Calls > 1);
         await studio.DisconnectAsync();
+        int calls = studio.Calls;
         await studio.ConnectAsync();
-        await WaitUntilAsync(() => studio.Calls == 3);
+        await WaitUntilAsync(() => studio.Calls > calls);
 
         await laptop.Host.DisposeAsync().AsTask().WaitAsync(s_timeout);
         Assert.That(laptop.Store.UnlinkedComputers, Is.EqualTo(new[] { studio.Key.Value }));
@@ -785,7 +807,7 @@ public sealed class RemoteComputerLinkTests
                 {
                     Interlocked.Increment(ref _calls);
                     Called.TrySetResult(method);
-                    if (!Answers) await Task.Delay(Timeout.Infinite, cancellationToken);
+                    await Answer.WaitAsync(cancellationToken);
                     // It is not linked from here on.
                     Trust = RemoteTrust.LinkOnly;
                     return null;
@@ -802,7 +824,8 @@ public sealed class RemoteComputerLinkTests
 
         public int Refused => Volatile.Read(ref _refused);
 
-        public bool Answers { get; init; } = true;
+        // What it waits for before it answers.
+        public Task Answer { get; init; } = Task.CompletedTask;
 
         public int Calls => Volatile.Read(ref _calls);
 
@@ -811,7 +834,8 @@ public sealed class RemoteComputerLinkTests
 
         public async Task ConnectAsync()
         {
-            _client = new RemoteRelayClient(await _relay.ConnectAsync(RemoteRelayPeer.HostRole, Key, "Studio PC", "Test OS"));
+            _client = new RemoteRelayClient(await _relay.ConnectAsync(RemoteRelayPeer.HostRole, Key, "Studio PC", "Test OS"),
+                _client?.LostConnections ?? []);
             _client.TransportOpened += transport => _ = _host.AcceptAsync(transport);
             _ = _client.Start();
         }

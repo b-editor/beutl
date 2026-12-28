@@ -40,6 +40,8 @@ public sealed partial class RemoteDesktopHost
     private readonly List<RemotePublicKey> _asking = [];
     // Computers that are being told right now that the link has ended.
     private readonly Dictionary<RemotePublicKey, Task> _telling = [];
+    // Those of them that are to be told anew after that, as when they came back to the relay meanwhile.
+    private readonly HashSet<RemotePublicKey> _tellAgain = [];
     // Computers that took this one for a phone when they were told, and asked their user about it. They are left alone
     // until they come back to the relay, as after an update, or the user ends a link with them again.
     private readonly HashSet<RemotePublicKey> _tookForPhone = [];
@@ -81,7 +83,7 @@ public sealed partial class RemoteDesktopHost
         finally
         {
             lock (_gate) _asking.Remove(computer);
-            TellUnlinkedComputers();
+            TellUnlinked(computer);
         }
     }
 
@@ -208,7 +210,7 @@ public sealed partial class RemoteDesktopHost
     {
         await EndLinkAsync(computer, tell: true).ConfigureAwait(false);
         lock (_gate) _tookForPhone.Remove(computer);
-        TellUnlinkedComputers();
+        TellUnlinked(computer);
     }
 
     // Refused first, so that a failed write does not let the computer in again. Its sessions end last: it looks whether
@@ -332,20 +334,31 @@ public sealed partial class RemoteDesktopHost
         lock (_gate) _tookForPhone.RemoveWhere(computer => !IsOnline(computer));
         foreach (string value in _store.UnlinkedComputers)
         {
-            if (!RemotePublicKey.TryParse(value, out RemotePublicKey? computer) || !IsOnline(computer)) continue;
-            lock (_gate)
+            if (RemotePublicKey.TryParse(value, out RemotePublicKey? computer)) TellUnlinked(computer);
+        }
+    }
+
+    private void TellUnlinked(RemotePublicKey computer)
+    {
+        if (!_store.UnlinkedComputers.Contains(computer.Value)) return;
+        lock (_gate)
+        {
+            if (_run is null || !IsOnline(computer) || _tookForPhone.Contains(computer) || _asking.Contains(computer)) return;
+            if (_telling.ContainsKey(computer))
             {
-                if (_run is null || _tookForPhone.Contains(computer) || _asking.Contains(computer) || _telling.ContainsKey(computer))
-                    continue;
-                CancellationToken stopping = _run.Token;
-                _telling[computer] = Task.Run(() => TellUnlinkedAsync(computer, stopping), CancellationToken.None);
+                // What is under way may fail with a connection that is gone by now.
+                _tellAgain.Add(computer);
+                return;
             }
+            CancellationToken stopping = _run.Token;
+            _telling[computer] = Task.Run(() => TellUnlinkedAsync(computer, stopping), CancellationToken.None);
         }
     }
 
     private async Task TellUnlinkedAsync(RemotePublicKey computer, CancellationToken stopping)
     {
         using var ending = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        bool again = false;
         try
         {
             ending.CancelAfter(_options.PeerTimeout);
@@ -379,7 +392,7 @@ public sealed partial class RemoteDesktopHost
         }
         catch (OperationCanceledException) when (ending.IsCancellationRequested)
         {
-            // This computer has left the relay, or the connection dropped.
+            // This computer has left the relay, the connection dropped, or there was no answer in time.
         }
         catch (Exception ex)
         {
@@ -389,12 +402,17 @@ public sealed partial class RemoteDesktopHost
         }
         finally
         {
-            lock (_gate) _telling.Remove(computer);
+            lock (_gate)
+            {
+                _telling.Remove(computer);
+                again = _tellAgain.Remove(computer);
+            }
         }
-        if (!ending.IsCancellationRequested) return;
-        // Both may be back already, and a computer is passed over while it is being told.
+        // Without a change on the relay, only a computer that did not answer is tried again. When this one is the reason,
+        // the list that it gets once it is back on the relay starts this anew.
+        if (!again && (stopping.IsCancellationRequested || !ending.IsCancellationRequested)) return;
         await Task.Delay(_options.MinRetryDelay, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        TellUnlinkedComputers();
+        TellUnlinked(computer);
     }
 
     internal bool IsTelling { get { lock (_gate) return _telling.Count > 0; } }
