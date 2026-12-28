@@ -57,7 +57,7 @@ internal sealed class FavoritesManager : IDisposable
         }.Where(folder => EnsureFixedFolder(folder.Path)).ToArray();
 
         FileSystemEnumerator.RefreshCollection(_thumbnails, FavoriteItems,
-            fixedFolders.Select(folder => new FileEntry(folder.Path, true)).Concat(EnumerateFavorites()));
+            fixedFolders.Select(folder => FileEntry.Place(folder.Path)).Concat(EnumerateFavorites()), includeChildren: false);
 
         FixedCount = fixedFolders.Length;
         for (int i = 0; i < fixedFolders.Length; i++)
@@ -72,7 +72,7 @@ internal sealed class FavoritesManager : IDisposable
         foreach (string path in Favorites)
         {
             if (Directory.Exists(path))
-                yield return new FileEntry(path, true);
+                yield return FileEntry.Place(path);
             else if (File.Exists(path))
                 yield return new FileEntry(path, false);
         }

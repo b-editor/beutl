@@ -79,7 +79,7 @@ public sealed partial class FileBrowserTabViewModel
         ];
         (string Name, string Location)[] present = [.. all.Where(folder => Directory.Exists(folder.Location))];
         FileSystemEnumerator.RefreshCollection(
-            _thumbnails, SharedFolders, present.Select(folder => new FileEntry(folder.Location, true)), includeChildren: false);
+            _thumbnails, SharedFolders, present.Select(folder => FileEntry.Place(folder.Location)), includeChildren: false);
         for (int i = 0; i < present.Length; i++)
             SharedFolders[i].Name.Value = present[i].Name;
 
@@ -175,7 +175,7 @@ public sealed partial class FileBrowserTabViewModel
         places.AddRange(drives);
 
         FileSystemEnumerator.RefreshCollection(
-            _thumbnails, Locations, places.Select(place => new FileEntry(place.Path, true)), includeChildren: false);
+            _thumbnails, Locations, places.Select(place => FileEntry.Place(place.Path)), includeChildren: false);
         for (int i = 0; i < places.Count; i++)
         {
             Locations[i].Name.Value = places[i].Name;

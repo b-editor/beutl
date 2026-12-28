@@ -33,15 +33,15 @@ public class FileSystemItemViewModel : IDisposable
     private string? _packageDisplayName;
     private FileKind? _kind;
 
-    internal FileSystemItemViewModel(FileThumbnailService thumbnails, FileEntry entry)
-        : this(thumbnails, entry.Path, entry.IsDirectory)
+    public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
+        : this(thumbnails, new FileEntry(fullPath, isDirectory))
     {
-        Entry = entry;
     }
 
-    public FileSystemItemViewModel(FileThumbnailService thumbnails, string fullPath, bool isDirectory)
+    internal FileSystemItemViewModel(FileThumbnailService thumbnails, FileEntry entry)
     {
-        Entry = new FileEntry(fullPath, isDirectory);
+        (string fullPath, bool isDirectory) = (entry.Path, entry.IsDirectory);
+        Entry = entry;
         _thumbnails = thumbnails;
         FullPath = fullPath;
         IsDirectory = isDirectory;
@@ -60,7 +60,8 @@ public class FileSystemItemViewModel : IDisposable
         if (isDirectory)
         {
             Children = [];
-            AddPlaceholderIfNeeded();
+            if (!entry.IsPlace)
+                AddPlaceholderIfNeeded();
         }
 
         IsExpanded.Subscribe(value =>

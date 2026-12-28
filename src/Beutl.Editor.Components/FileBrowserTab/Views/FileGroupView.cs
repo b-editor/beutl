@@ -86,6 +86,8 @@ internal sealed class FileGroupView : Panel
         Entries.Margin = new Thickness(0, group.Title != null ? 0 : 4, 0, IsRows ? 4 : 6);
         Entries.ItemsSource = group.Items;
         _stuck = default;
+        _heading.RenderTransform = null;
+        Entries.Clip = null;
         InvalidateMeasure();
     }
 

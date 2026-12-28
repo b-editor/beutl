@@ -110,7 +110,12 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
             }
 
             foreach (DirectoryInfo folder in folders)
+            {
+                token.ThrowIfCancellationRequested();
+                if (results.Count >= maxCount) return;
+
                 SearchRecursive(folder, matches, results, followed, token);
+            }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException or FileNotFoundException)
         {

@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -109,7 +110,12 @@ public partial class FileBrowserTabView : UserControl
             .Subscribe(_ => UpdateEmptyState(viewModel))
             .DisposeWith(_subscriptions);
         viewModel.FavoriteItems.CollectionChangedAsObservable()
-            .Subscribe(_ => UpdateFavoriteButton(viewModel))
+            .Subscribe(_ =>
+            {
+                UpdateFavoriteButton(viewModel);
+                // Once the place has its control.
+                Dispatcher.UIThread.Post(() => MarkCurrentPlace(viewModel), DispatcherPriority.Loaded);
+            })
             .DisposeWith(_subscriptions);
     }
 

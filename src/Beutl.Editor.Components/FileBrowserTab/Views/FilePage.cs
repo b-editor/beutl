@@ -63,6 +63,12 @@ internal sealed class FilePage : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         Unfollow();
+        // The next view of these files does not know which pictures this one has kept.
+        while (_left.TryDequeue(out FileSystemItemViewModel? item))
+        {
+            if (!_realized.Contains(item))
+                item.HideDetails();
+        }
     }
 
     private void Follow()

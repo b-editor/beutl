@@ -196,7 +196,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
 - The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
 - A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
-- A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash.
+- A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 

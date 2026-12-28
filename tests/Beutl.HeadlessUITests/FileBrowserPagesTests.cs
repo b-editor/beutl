@@ -252,6 +252,41 @@ public sealed class FileBrowserPagesTests
     }
 
     [AvaloniaTest]
+    public async Task The_order_is_offered_where_it_applies()
+    {
+        Write("a.txt");
+        using Scope scope = await OpenAsync(folder: true);
+        Button button = scope.View.FindControl<Button>("ViewModeButton")!;
+        foreach ((FileBrowserViewMode mode, bool sorts) in new[] { (FileBrowserViewMode.List, true), (FileBrowserViewMode.Tree, false) })
+        {
+            scope.Browser.ViewMode.Value = mode;
+            HeadlessTestHelpers.Render(3);
+            scope.Click(button);
+            Assert.That(scope.View.OpenedMenu!.Items.OfType<FAMenuFlyoutItemBase>().Any(item => item is FAMenuFlyoutItem { Text: var text } && text == Strings.FileBrowser_SortBy), Is.EqualTo(sorts));
+            scope.View.OpenedMenu.Hide();
+            HeadlessTestHelpers.Render(3);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_new_favorite_is_marked_as_the_open_folder_and_not_looked_into()
+    {
+        Write("a.txt");
+        using Scope scope = await OpenAsync(width: 800, folder: true);
+        scope.Browser.ToggleFavorite(_root);
+        try
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => scope.View.GetVisualDescendants().OfType<FileEntryControl>()
+                .Any(entry => entry.Item?.FullPath == _root && entry.Classes.Contains("current")));
+            Assert.That(scope.Browser.FavoriteItems.Single(item => item.FullPath == _root).Children, Is.Empty);
+        }
+        finally
+        {
+            scope.Browser.ToggleFavorite(_root);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clicks_and_keys_select_files()
     {
         foreach (string name in (string[])["1.txt", "2.txt", "3.txt", "4.txt"]) Write(name);
