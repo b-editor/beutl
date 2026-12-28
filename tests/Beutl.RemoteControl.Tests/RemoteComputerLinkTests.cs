@@ -175,7 +175,7 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
-    public async Task ACodeThatIsNotConfirmedEndsWhatTheOtherUserAllowed()
+    public async Task ACodeThatIsNotConfirmedEndsWhatTheOtherUserAllowed([Values] bool isCancelled)
     {
         var (laptop, studio) = await StartTwoAsync();
         laptop.ConfirmsCodes = false;
@@ -186,9 +186,16 @@ public sealed class RemoteComputerLinkTests
         Assert.That(new RemoteDeviceStore(Path.Combine(_directory, "MacBook Air")).UnlinkedComputers,
             Is.EqualTo(new[] { studio.Key.Value }), "the other computer is told even if Beutl is closed now");
 
-        await cancellation.CancelAsync();
-
-        Assert.That(async () => await link.WaitAsync(s_timeout), Throws.InstanceOf<OperationCanceledException>());
+        if (isCancelled)
+        {
+            await cancellation.CancelAsync();
+            Assert.That(async () => await link.WaitAsync(s_timeout), Throws.InstanceOf<OperationCanceledException>());
+        }
+        else
+        {
+            laptop.Host.DenyLink(confirm);
+            Assert.That(await link.WaitAsync(s_timeout), Is.EqualTo(RemoteLinkResult.Unreachable));
+        }
         Assert.That(laptop.Host.AllowLink(confirm), Is.False);
         // Telling the other computer ends every session with it, so a new question waits for that.
         Task<RemoteLinkResult> again = laptop.AskAsync(studio);

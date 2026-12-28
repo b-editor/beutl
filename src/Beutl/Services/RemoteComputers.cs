@@ -388,7 +388,7 @@ internal sealed class RemoteComputers : IDisposable
             _attempts.Clear();
         }
         foreach (Attempt attempt in attempts) attempt.Cancellation.Cancel();
-        // The store takes on the new account next, and must not get a computer that asked in the one before.
+        // The store takes on the new account next, and must not get a computer of the one before.
         foreach (RemoteLinkRequest request in _host.LinkRequests) _host.DenyLink(request);
         Changed?.Invoke(this, EventArgs.Empty);
     }

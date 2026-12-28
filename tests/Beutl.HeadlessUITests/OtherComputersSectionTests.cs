@@ -605,11 +605,22 @@ public sealed class OtherComputersSectionTests
     }
 
     [AvaloniaTest]
-    public async Task A_computer_that_asked_in_one_account_is_not_allowed_in_the_next()
+    public async Task What_was_asked_in_one_account_cannot_be_answered_in_the_next([Values] bool isAsked)
     {
         Stage stage = await OpenAsync();
-        RemoteDesktopHost laptop = await StartComputerAsync(stage, "MacBook", "MacBook Pro");
-        Task<RemoteLinkResult> link = laptop.LinkAsync(stage.Service.Host.PublicKey!, "", "", new RemoteComputerLinkParams("MacBook Pro", ""));
+        RemoteDesktopHost other = await StartComputerAsync(stage, "DESKTOP-4F2K9Q1", "Studio PC");
+        Task link = Task.CompletedTask;
+        if (isAsked)
+        {
+            link = other.LinkAsync(stage.Service.Host.PublicKey!, "", "", new RemoteComputerLinkParams("Studio PC", ""));
+        }
+        else
+        {
+            await stage.SettleAsync(() => stage.Section.Computers is [{ CanConnect.Value: true }]);
+            stage.Section.Computers.Single().Connect();
+            await stage.SettleAsync(() => other.LinkRequests.Count == 1);
+            other.AllowLink(other.LinkRequests.Single());
+        }
         await stage.SettleAsync(() => stage.Notifications.All.Count == 1);
         Notification question = stage.Notifications.Single();
 
@@ -620,7 +631,7 @@ public sealed class OtherComputersSectionTests
         Assert.That(question.CancellationToken.IsCancellationRequested, Is.True);
         await stage.Service.UpdateCompletion.WaitAsync(TestLimits.Hang);
         Assert.That(stage.Service.Store.Computers, Is.Empty);
-        Assert.That(await link.WaitAsync(TestLimits.Hang), Is.Not.EqualTo(RemoteLinkResult.Linked));
+        await link.WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]

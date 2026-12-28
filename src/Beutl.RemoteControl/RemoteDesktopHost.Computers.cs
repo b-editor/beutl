@@ -7,8 +7,8 @@ public enum RemoteLinkStep
 {
     // The other computer asks. AllowLink or DenyLink answers it.
     Allow,
-    // The other computer's user has allowed what this one asked for. AllowLink confirms the code here as well;
-    // cancelling LinkAsync gives up.
+    // The other computer's user has allowed what this one asked for. AllowLink confirms the code here as well, and
+    // DenyLink, or cancelling LinkAsync, gives up.
     Confirm,
     // This user has allowed it. The code stays in view until the other computer's user has compared it there.
     Allowed,
@@ -86,8 +86,8 @@ public sealed partial class RemoteDesktopHost
     }
 
     // Someone between the two computers could have given the answer, and this one would then trust the wrong key. So it
-    // makes the link only after its own user has compared the code too. False when the other computer ended the session
-    // first, as when its user took the link back: it does not show the code any more.
+    // makes the link only after its own user has compared the code too. False when they gave up, or when the other
+    // computer ended the session first, as when its user took the link back: it does not show the code any more.
     private async Task<bool> ConfirmAsync(RemoteSession session, RemoteLinkRequest request, CancellationToken cancellationToken)
     {
         var confirm = new PendingLink(request);
@@ -187,17 +187,18 @@ public sealed partial class RemoteDesktopHost
         return true;
     }
 
-    // Refuses this question only: the computer may ask again.
+    // Refuses a computer that asks, or does not confirm the code of one that allowed the link. That goes for this question
+    // only: the computers may try again.
     public void DenyLink(RemoteLinkRequest request)
     {
-        PendingLink? asked;
+        PendingLink? denied;
         lock (_gate)
         {
-            asked = _links.Find(link => link.Request == request && request.Step == RemoteLinkStep.Allow);
-            if (asked is null) return;
-            _links.Remove(asked);
+            denied = _links.Find(link => link.Request == request && request.Step != RemoteLinkStep.Allowed);
+            if (denied is null) return;
+            _links.Remove(denied);
         }
-        asked.Answer.TrySetResult(false);
+        denied.Answer.TrySetResult(false);
         LinkRequestsChanged?.Invoke(this, EventArgs.Empty);
     }
 
