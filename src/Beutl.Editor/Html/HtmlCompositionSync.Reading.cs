@@ -380,7 +380,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // Something locked keeps the clip on its layer. What the file says of its media it has been given, and is not given again later.
-        void SkipLayer(ReadClip clip, Element element)
+        void SkipLayer(ReadClip clip, Element element, DirtyKinds pending)
         {
             Skip(clip.Item.ClipId);
             Guid id = element.Id.Value;
@@ -388,7 +388,7 @@ internal sealed partial class HtmlCompositionSync
             {
                 // Where its media was held back too, it stays compared with all that it was last given.
                 deferred.TryAdd(id, new DeferredEdit(
-                    ToRaw(clip.Item) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
+                    RawAfterUpdate(clip.Item, previous, pending) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
                     placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults));
             }
         }
@@ -497,6 +497,12 @@ internal sealed partial class HtmlCompositionSync
                     {
                         Skip(item.ClipId, existing.Element);
                     }
+                    else if (pending.HasFlag(DirtyKinds.Media) && item.Clip is { } pendingClip
+                        && RawChanged(placement, existing.Element, pendingClip, layerOnly: false))
+                    {
+                        // What the person changes of the media is written first, and what the file says of it is kept to be read after that.
+                        Defer(item.ClipId, existing.Element);
+                    }
 
                     if (item.Role == HtmlElementRole.Clip) kept.Add(item.ClipId);
                     clips.Add(new ReadClip(item, existing.Element, HtmlClipReading.Held));
@@ -521,7 +527,16 @@ internal sealed partial class HtmlCompositionSync
                     && RawChanged(placement, existing.Element, held, layerOnly: false))
                 {
                     // What a person is changing of the media is written first, and what the file says of it is read after that.
-                    Defer(item.ClipId, existing.Element);
+                    DeferredEdit? waiting = placement.Deferred.GetValueOrDefault(existing.Element.Id.Value);
+                    ClipRaw? previous = waiting?.Raw;
+                    if (previous is null && placement.Raw.TryGetValue(item.ClipId, out ClipRaw known))
+                    {
+                        previous = known;
+                    }
+
+                    deferred[existing.Element.Id.Value] = new DeferredEdit(
+                        previous is { } acceptedFrom ? RawAfterUpdate(item, acceptedFrom, pending) : null,
+                        waiting?.Defaults ?? placement.Defaults);
                 }
 
                 TimeRange after = existing.Element.Range;
@@ -592,14 +607,26 @@ internal sealed partial class HtmlCompositionSync
 
                 if (room.Blocked.Contains(clip.Key))
                 {
-                    SkipLayer(clip, element);
+                    SkipLayer(clip, element, dirty.GetValueOrDefault(clip.Item.ClipId));
                 }
-                else if (room.Clips.TryGetValue(clip.Key, out int layer) && layer != element.ZIndex.Value)
+                else
                 {
-                    element.ZIndex.Value = layer;
-                    if (!updated.Contains(clip.Item.ClipId))
+                    if (room.Clips.TryGetValue(clip.Key, out int layer) && layer != element.ZIndex.Value)
                     {
-                        updated.Add(clip.Item.ClipId);
+                        element.ZIndex.Value = layer;
+                        if (!updated.Contains(clip.Item.ClipId))
+                        {
+                            updated.Add(clip.Item.ClipId);
+                        }
+                    }
+
+                    if (clip.Reading == HtmlClipReading.Relayered && clip.Item.Clip is { } layerClip
+                        && deferred.TryGetValue(element.Id.Value, out DeferredEdit? relayerWaiting) && relayerWaiting.Raw is { } waitingRaw)
+                    {
+                        deferred[element.Id.Value] = relayerWaiting with
+                        {
+                            Raw = waitingRaw with { TrackIndex = layerClip.TrackIndex, ZIndex = layerClip.ZIndex },
+                        };
                     }
                 }
             }
@@ -680,7 +707,9 @@ internal sealed partial class HtmlCompositionSync
                     if (placement.Deferred.TryGetValue(t.Element.Id.Value, out DeferredEdit? waiting)
                         && !deferred.ContainsKey(t.Element.Id.Value)
                         && VariablesWouldChange(placement, t, plan.Variables, newDefaults, waiting.Defaults)
-                        && deferred.TryAdd(t.Element.Id.Value, waiting))
+                        && deferred.TryAdd(
+                            t.Element.Id.Value,
+                            new DeferredEdit(placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : null, waiting.Defaults)))
                     {
                         skipped.Add(NameOf(path, t.ClipId));
                     }
@@ -1049,29 +1078,26 @@ internal sealed partial class HtmlCompositionSync
             return changed;
         }
 
-        if ((dirty & DirtyKinds.Timing) == 0)
+        if (!dirty.HasFlag(DirtyKinds.Start) && !SameTime(element.Start.Value, item.Start))
         {
-            if (!SameTime(element.Start.Value, item.Start))
+            if (apply)
             {
-                if (apply)
-                {
-                    element.Start.Value = item.Start;
-                }
-
-                changed = true;
+                element.Start.Value = item.Start;
             }
 
-            // A length that nobody could tell (the clip says none, and its media cannot be measured here) is the default, and does not
-            // take the place of the length that the element has.
-            if (!item.LengthIsGuess && !SameTime(element.Length.Value, item.Length))
-            {
-                if (apply)
-                {
-                    element.Length.Value = item.Length;
-                }
+            changed = true;
+        }
 
-                changed = true;
+        // A length that nobody could tell (the clip says none, and its media cannot be measured here) is the default, and does not
+        // take the place of the length that the element has.
+        if (!dirty.HasFlag(DirtyKinds.Length) && !item.LengthIsGuess && !SameTime(element.Length.Value, item.Length))
+        {
+            if (apply)
+            {
+                element.Length.Value = item.Length;
             }
+
+            changed = true;
         }
 
         if (!dirty.HasFlag(DirtyKinds.Media) && ChangedMedia(placement, element, item.Clip) is { } media)
@@ -1139,6 +1165,8 @@ internal sealed partial class HtmlCompositionSync
             return true;
         }
 
+        // The file asks for the layer when its track index or z-index changed, even where the arrangement would give the clip the same layer;
+        // no trial run of the arrangement is made.
         if (relayered || UpdateElement(placement, existing, item, plan, pending, given: null, placed: null, apply: false))
         {
             return true;
@@ -1324,6 +1352,22 @@ internal sealed partial class HtmlCompositionSync
         HtmlClipInfo clip = item.Clip!;
         return new ClipRaw(clip.TrackIndex, clip.ZIndex, clip.Source, clip.MediaStart, clip.PlaybackRate, clip.Volume,
             item.Start.Flicks, item.LengthIsGuess ? null : item.Length.Flicks);
+    }
+
+    // What the element was last given when UpdateElement has brought it to the file with the person's pending edit not written yet.
+    private static ClipRaw RawAfterUpdate(HtmlPlannedElement item, ClipRaw previous, DirtyKinds dirty)
+    {
+        ClipRaw current = ToRaw(item);
+        bool media = dirty.HasFlag(DirtyKinds.Media);
+        return new ClipRaw(
+            previous.TrackIndex,
+            previous.ZIndex,
+            media ? previous.Source : current.Source,
+            media ? previous.MediaStart : current.MediaStart,
+            media ? previous.PlaybackRate : current.PlaybackRate,
+            media ? previous.Volume : current.Volume,
+            dirty.HasFlag(DirtyKinds.Start) ? previous.Start : current.Start,
+            dirty.HasFlag(DirtyKinds.Length) || item.LengthIsGuess ? previous.Length : current.Length);
     }
 
     private static void RememberRaw(Placement placement, HtmlCompositionPlan plan)
