@@ -21,14 +21,14 @@
             </Border>
 
             <UniformGrid x:Name="kinds"
-                         ColumnSpacing="6"
+                         ColumnSpacing="8"
                          IsEnabled="{Binding CanEdit.Value}"
                          Rows="1" />
 
             <Grid ColumnDefinitions="*,Auto"
                   IsEnabled="{Binding CanEdit.Value}"
                   IsVisible="{Binding Loop.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Margin="3,6,8,0"
+                <TextBlock Margin="0,0,8,0"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource PropertyFieldNameForeground}"
                            Text="{x:Static lang:Strings.Loop_Range}"
