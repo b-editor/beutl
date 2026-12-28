@@ -270,6 +270,22 @@ public sealed class PreviewMotionPathTests
     }
 
     [AvaloniaTest]
+    public async Task The_path_goes_on_as_long_as_another_in_a_group_moves_what_it_turns_around()
+    {
+        RectShape child = Moving(Box(), [(0, -300), (1, 0)], null);
+        RectShape other = Moving(Box(), [(0, 300), (3, -500)], null);
+        DrawableGroup group = Group(child, new RotationTransform(30));
+        group.Children.Add(other);
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => group);
+        await SeekAsync(host, 0.5);
+        SceneRenderer renderer = host.Editor.Renderer.Value;
+        DrawnTransform[] drawn = RenderThread.Dispatcher.Invoke(() => renderer.GetDrawnTransforms(child))!;
+        MotionPath path = MotionPath.Create(child, host.Elements[0].Range, new Rational(30, 1), drawn, MediaTime.FromSeconds(0.5))!;
+        Assert.That(path.Frames, Has.Count.EqualTo(121));
+        Assert.That(Point.Distance(path.Frames[30].ToAvaPoint(), path.Frames[90].ToAvaPoint()), Is.GreaterThan(20));
+    }
+
+    [AvaloniaTest]
     public async Task The_path_goes_on_as_long_as_the_group_moves()
     {
         RectShape child = Moving(Box(), [(0, -300), (1, 0)], null);
@@ -532,6 +548,28 @@ public sealed class PreviewMotionPathTests
         Assert.That((host.Player.CurrentFrame.Value, host.View.motionPathOverlay.Shown is null), Is.EqualTo((MediaTime.FromSeconds(1), false)));
         await host.PressAsync(At(host, 1), times: 2);
         Assert.That(host.View.motionPathOverlay.Shown, Is.Null, "The path is out of the way while the text is edited.");
+    }
+
+    // Its first frame is the one after the start.
+    [AvaloniaTest]
+    public async Task A_press_on_the_first_keyframe_of_an_element_that_starts_between_two_frames_stays_in_it()
+    {
+        using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), s_x, s_y));
+        host.Elements[0].Start.Value = MediaTime.FromSeconds(0.01);
+        await host.RenderAsync();
+        await host.PressAsync(At(host, 0));
+        Assert.That(host.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromFrames(1, new Rational(30, 1))));
+        Assert.That(Shown(host).Keys[0].IsCurrent, Is.True);
+    }
+
+    // The new keyframe of X is on a frame, and that of Y beside it.
+    [AvaloniaTest]
+    public async Task A_keyframe_that_the_menu_adds_between_two_frames_changes_no_movement()
+    {
+        using PreviewEditingHost host = await OpenAsync(() => Moving(Box(), [(0, 0), (2, 200)], [(0, 100), (1.01, -100), (2, 100)]));
+        await ChooseAsync(host, OpenMenu(host, At(host, 1)), string.Format(Strings.MotionPath_AddKeyFrame, "X"));
+        Assert.That(Times(TranslateOf(host).X), Is.EqualTo(new[] { 0, 1.0, 2 }));
+        Assert.That(Values(TranslateOf(host).X), Is.EqualTo(new[] { 0f, 100, 200 }).Within(1e-3));
     }
 
     [AvaloniaTest]

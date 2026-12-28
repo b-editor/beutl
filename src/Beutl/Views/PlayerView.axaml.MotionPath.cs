@@ -144,12 +144,14 @@ public partial class PlayerView
         motionPathOverlay.Show(content);
     }
 
-    // The frame that shows the object at a keyframe: the last one it is in for a keyframe at its end.
+    // The frame that shows the object at a keyframe: the last one it is in for a keyframe at its end, and the first one for a keyframe
+    // at its start where that is between two frames.
     private static MediaTime FindShownTime(MediaTime time, Element element, Rational rate)
     {
         MediaTime frame = time.RoundToFrame(rate, MidpointRounding.AwayFromZero);
         MediaTime last = MediaTime.FromFrames(element.Range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1, rate);
-        return frame > last ? last : frame;
+        MediaTime first = element.Range.Start.RoundToFrame(rate, MidpointRounding.ToPositiveInfinity);
+        return frame > last ? last : frame < first ? first : frame;
     }
 
     private MotionPathOverlay.Key? FindMotionPathKey(AvaPoint point)

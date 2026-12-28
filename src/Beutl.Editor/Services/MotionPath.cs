@@ -209,7 +209,7 @@ internal sealed class MotionPath
     // An object as the frame drew it. AfterTransform puts its origin back in its place, and aligns it.
     private sealed record HeldObject(Drawable? Owner, Rect Bounds, Point Origin, Matrix AfterTransform, Matrix Matrix)
     {
-        private readonly bool _isMoving = Owner?.Transform.Value is { } transform && IsMoving(transform);
+        public bool Moves { get; } = Owner?.Transform.Value is { IsEnabled.Value: true } transform && IsMoving(transform);
 
         // One whose transform cannot be told apart from the rest stays as it was drawn.
         public static HeldObject Create(DrawnTransform drawn)
@@ -221,7 +221,7 @@ internal sealed class MotionPath
         }
 
         public Rect FindPlace(CompositionContext context)
-            => Bounds.TransformToAABB(_isMoving && Owner!.Transform.Evaluate(context) is { } transform
+            => Bounds.TransformToAABB(Moves && Owner!.Transform.Evaluate(context) is { } transform
                 ? Matrix.CreateTranslation(-Origin.X, -Origin.Y) * CreateMatrix(transform, context) * AfterTransform
                 : Matrix);
     }
@@ -257,7 +257,8 @@ internal sealed class MotionPath
             Move(parts, _drawn.Matrix);
         }
 
-        public bool IsMoving => _drawn.Owner?.Transform.Value is { IsEnabled.Value: true } transform && MotionPath.IsMoving(transform);
+        // What it turns around moves with the others in it.
+        public bool IsMoving => _held.Moves || _others?.Any(other => other.Moves) == true;
 
         // Whether it matters what the transform turns around.
         public static bool TurnsOrScales(DrawnTransform drawn)

@@ -153,8 +153,10 @@ internal sealed class MotionPathEdit
                 if ((read(key) ?? _added.GetValueOrDefault(key).KeyFrame) is not { } keyFrame) continue;
 
                 // Without what the calculation leaves behind the comma.
-                float from = _starts.GetValueOrDefault(key, start(key));
-                keyFrame.Value.Value = step == 0 ? from : MathF.Round(from + step, 3) + 0f;
+                // One that is only added keeps the value of its own time, which can lie beside that of the point.
+                keyFrame.Value.Value = step != 0 ? MathF.Round(_starts.GetValueOrDefault(key, start(key)) + step, 3) + 0f
+                    : _added.TryGetValue(key, out var added) ? added.Value
+                    : _starts[key];
                 if (read(key) is not null) _written.Add(key);
             }
         }
