@@ -1,4 +1,5 @@
-﻿using Beutl.RemoteControl;
+﻿using System.Net.WebSockets;
+using Beutl.RemoteControl;
 
 namespace Beutl.RemoteControl.Tests;
 
@@ -114,6 +115,43 @@ public sealed class RemoteRelayClientTests
         await phone.Completion.WaitAsync(s_timeout);
         Assert.That(await transport.ReceiveAsync(default), Is.Null);
         await Assert.ThrowsAsync<IOException>(async () => await transport.SendAsync("late", default));
+    }
+
+    [Test]
+    public async Task ConnectionsOfAnEarlierSocketEndAsSoonAsASocketCanTellTheirPeer()
+    {
+        // Every socket takes the place of the one before, so the phone never sees the desktop leave.
+        await using var relay = new FakeRelay { MissesClosedSockets = true };
+        using var desktopKey = RemoteIdentity.Create();
+        using var phoneKey = RemoteIdentity.Create();
+        var first = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"));
+        var opened = RemotePair.NewSource<RemoteRelayTransport>();
+        first.TransportOpened += transport => opened.TrySetResult(transport);
+        _ = first.Start();
+        await using var phone = new RemoteRelayClient(await relay.ConnectAsync("client", phoneKey.PublicKey, "Phone"));
+        _ = phone.Start();
+        await WaitUntilAsync(() => phone.Peers.Count == 1);
+        RemoteRelayTransport transport = phone.Open(desktopKey.PublicKey.Fingerprint);
+        await transport.SendAsync("hello", default);
+        await opened.Task.WaitAsync(s_timeout);
+        await first.DisposeAsync();
+        Assert.That(first.LostConnections, Is.EqualTo(new[] { (phoneKey.PublicKey.Fingerprint, transport.Connection) }));
+
+        // This one is gone before it can send anything.
+        WebSocket dropped = await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop");
+        dropped.Abort();
+        await using var second = new RemoteRelayClient(dropped, first.LostConnections);
+        await second.Start().WaitAsync(s_timeout);
+        Assert.That(second.LostConnections, Is.EqualTo(first.LostConnections));
+        Task<string?> ended = transport.ReceiveAsync(default).AsTask();
+        Assert.That(ended.IsCompleted, Is.False);
+
+        var third = new RemoteRelayClient(await relay.ConnectAsync("host", desktopKey.PublicKey, "Desktop"), second.LostConnections);
+        _ = third.Start();
+
+        Assert.That(await ended.WaitAsync(s_timeout), Is.Null);
+        await third.DisposeAsync();
+        Assert.That(third.LostConnections, Is.Empty);
     }
 
     [Test]

@@ -62,9 +62,9 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
     private CancellationTokenSource? _run;
     private Task _runTask = Task.CompletedTask;
     private RemoteRelayClient? _relay;
-    // The connections that the last relay sockets had when they closed. When this computer is back before the relay has
+    // The connections that the last relay socket had when it closed. When this computer is back before the relay has
     // seen the old socket close, the other devices do not see it leave, and would wait on them for ever.
-    private readonly List<(string Peer, string Connection)> _lostConnections = [];
+    private IReadOnlyList<(string Peer, string Connection)> _lostConnections = [];
     private RemoteRelayStatus _status;
 
     public RemoteDesktopHost(RemoteDeviceStore store, RemoteDesktopHostOptions options)
@@ -163,7 +163,7 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         lock (_gate)
         {
             _pending.Clear();
-            _lostConnections.Clear();
+            _lostConnections = [];
         }
         PendingChanged?.Invoke(this, EventArgs.Empty);
         SetStatus(RemoteRelayStatus.Stopped);
@@ -334,24 +334,22 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             {
                 EnsureHost();
                 RemotePublicKey key;
-                lock (_gate) key = _identity!.PublicKey;
+                IReadOnlyList<(string Peer, string Connection)> lost;
+                lock (_gate)
+                {
+                    key = _identity!.PublicKey;
+                    lost = _lostConnections;
+                }
                 WebSocket socket = await _options.ConnectRelay(key, cancellationToken).ConfigureAwait(false);
-                await using var relay = new RemoteRelayClient(socket);
+                await using var relay = new RemoteRelayClient(socket, lost);
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
                 relay.PeersChanged += () =>
                 {
                     PeersChanged?.Invoke(this, EventArgs.Empty);
                     TellUnlinkedComputers();
                 };
-                (string Peer, string Connection)[] lost;
-                lock (_gate)
-                {
-                    _relay = relay;
-                    lost = [.. _lostConnections];
-                    _lostConnections.Clear();
-                }
+                lock (_gate) _relay = relay;
                 Task completion = relay.Start();
-                foreach (var (peer, connection) in lost) relay.PostClose(peer, connection);
                 connectedAt = DateTimeOffset.UtcNow;
                 SetStatus(RemoteRelayStatus.Online);
                 await completion.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -369,7 +367,7 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             {
                 lock (_gate)
                 {
-                    if (_relay is not null) _lostConnections.AddRange(_relay.LostConnections);
+                    if (_relay is not null) _lostConnections = _relay.LostConnections;
                     _relay = null;
                 }
                 PeersChanged?.Invoke(this, EventArgs.Empty);
