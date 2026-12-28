@@ -72,7 +72,7 @@ public sealed partial class BrushEditorViewModel
     internal Matrix ReadBrushTransform(Rect box)
     {
         var context = new CompositionContext(CurrentTimeValue);
-        if (Value.Value is not { Transform.Value: { IsEnabled.Value: true } transform } brush) return Matrix.Identity;
+        if (Value.Value is not { } brush || brush.Transform.Evaluate(context) is not { IsEnabled.Value: true } transform) return Matrix.Identity;
 
         Matrix origin = Matrix.CreateTranslation(brush.TransformOrigin.Evaluate(context).ToPixels(box.Size) + box.Position);
         return (-origin) * transform.CreateMatrix(context) * origin;
