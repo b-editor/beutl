@@ -281,9 +281,11 @@ public sealed class FileBrowserPagesTests
         Write("a.txt");
         using Scope scope = await OpenAsync(folder: true);
         Button button = scope.View.FindControl<Button>("ViewModeButton")!;
-        foreach ((FileBrowserViewMode mode, bool sorts) in new[] { (FileBrowserViewMode.List, true), (FileBrowserViewMode.Tree, false) })
+        foreach ((FileBrowserViewMode mode, string search, bool sorts) in new[]
+                 { (FileBrowserViewMode.List, "", true), (FileBrowserViewMode.Tree, "", false), (FileBrowserViewMode.Tree, "a", true) })
         {
             scope.Browser.ViewMode.Value = mode;
+            scope.Browser.SearchText.Value = search;
             HeadlessTestHelpers.Render(3);
             scope.Click(button);
             Assert.That(scope.View.OpenedMenu!.Items.OfType<FAMenuFlyoutItemBase>().Any(item => item is FAMenuFlyoutItem { Text: var text } && text == Strings.FileBrowser_SortBy), Is.EqualTo(sorts));

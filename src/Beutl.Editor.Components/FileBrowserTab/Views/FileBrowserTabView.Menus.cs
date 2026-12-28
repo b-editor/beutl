@@ -46,8 +46,8 @@ public partial class FileBrowserTabView
         // The project's media are in one list, whatever folders they are in.
         if (viewModel.Page.Value == FileBrowserPage.Folder)
             AddMode(FileBrowserViewMode.Tree, Strings.TreeView);
-        // The tree is by name.
-        if (viewModel.Page.Value != FileBrowserPage.Folder || viewModel.ViewMode.Value != FileBrowserViewMode.Tree)
+        // The tree is by name. A search shows a list in its place.
+        if (!FolderTree.IsVisible)
         {
             menu.Items.Add(new FAMenuFlyoutSeparator());
             menu.Items.Add(new FAMenuFlyoutItem { Text = Strings.FileBrowser_SortBy, IsEnabled = false });
