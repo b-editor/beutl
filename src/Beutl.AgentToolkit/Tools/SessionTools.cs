@@ -12,6 +12,7 @@ using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.JsonConverters;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
@@ -33,7 +34,25 @@ public sealed record RecoveryIncident(
     string ElementFile,
     string Reason,
     string? TypeName,
-    string? Message);
+    string? Message)
+{
+    internal static RecoveryIncident? FromObject(Scene scene, string elementFile, object value)
+    {
+        if (value is GraphNode { UnavailablePorts: { Count: > 0 } ports })
+        {
+            ports[0].Port.Data.TryGetDiscriminator(out string? missingType);
+            return new(scene.Id.Value.ToString(), scene.Name.Value, elementFile,
+                nameof(FallbackReason.TypeNotFound), missingType, null);
+        }
+
+        if (value is not IFallback fallback) return null;
+        fallback.TryGetTypeName(out string? typeName);
+        if (string.Equals(typeName, IdentityHelper.WriteDiscriminator(fallback.GetType()), StringComparison.Ordinal))
+            typeName = null;
+        return new(scene.Id.Value.ToString(), scene.Name.Value, elementFile,
+            fallback.Reason.ToString(), typeName, fallback.ErrorMessage);
+    }
+}
 
 public sealed record OpenProjectResponse(string Session, string Source, SessionSummary Summary)
 {
@@ -129,12 +148,12 @@ public sealed class SessionTools(
         {
             foreach (Element element in scene.Children)
             {
-                IFallback[] fallbacks = SerializedGraphTraversal.Enumerate(element)
-                    .OfType<IFallback>()
-                    .ToArray();
-
                 string elementFile = DescribeElementFile(scene, element);
-                AddFallbackIncidents(scene, elementFile, fallbacks, incidents);
+                foreach (object value in SerializedGraphTraversal.Enumerate(element))
+                {
+                    if (RecoveryIncident.FromObject(scene, elementFile, value) is { } incident)
+                        incidents.Add(incident);
+                }
                 AddSuppressedRecoveryIncidents(scene, elementFile, element, incidents);
             }
         }
@@ -195,33 +214,6 @@ public sealed class SessionTools(
                 Path.GetDirectoryName(sceneUri.LocalPath)!,
                 uri.LocalPath).Replace('\\', '/')
             : element.Name.Value;
-    }
-
-    private static void AddFallbackIncidents(
-        Scene scene,
-        string elementFile,
-        IFallback[] fallbacks,
-        List<RecoveryIncident> incidents)
-    {
-        foreach (IFallback fallback in fallbacks)
-        {
-            fallback.TryGetTypeName(out string? typeName);
-            if (string.Equals(
-                    typeName,
-                    IdentityHelper.WriteDiscriminator(fallback.GetType()),
-                    StringComparison.Ordinal))
-            {
-                typeName = null;
-            }
-
-            incidents.Add(new RecoveryIncident(
-                scene.Id.Value.ToString(),
-                scene.Name.Value,
-                elementFile,
-                fallback.Reason.ToString(),
-                typeName,
-                fallback.ErrorMessage));
-        }
     }
 
     private static void AddSuppressedRecoveryIncidents(

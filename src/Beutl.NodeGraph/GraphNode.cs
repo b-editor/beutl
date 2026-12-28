@@ -215,6 +215,7 @@ public abstract partial class GraphNode : EngineObject
     {
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
+            var previous = UnavailablePorts;
             if (preserveUnavailable) UnavailablePorts = null;
             int index = -1;
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
@@ -224,7 +225,13 @@ public abstract partial class GraphNode : EngineObject
                 if (preserveUnavailable && itemJson.TryGetDiscriminator(out string? _)
                     && itemJson.GetDiscriminator() == null)
                 {
-                    (UnavailablePorts ??= []).Add(new UnavailablePort(index, itemJson));
+                    RootFileVersions.RecordKeptUnknownData();
+                    // A retained boundary can be populated on its own during an edit. Its mirror belongs
+                    // to the enclosing group, which will not be read again in that case.
+                    var slot = new UnavailablePort(index, itemJson);
+                    if (previous != null && Guid.TryParse(itemJson[nameof(Id)]?.ToString(), out Guid id))
+                        slot.Mirror = previous.FirstOrDefault(p => p.Port.HasId(id))?.Mirror;
+                    (UnavailablePorts ??= []).Add(slot);
                     continue;
                 }
 

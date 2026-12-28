@@ -353,6 +353,7 @@ public class GroupNodeTests
                 if (cycle == 2)
                     File.WriteAllText(file, File.ReadAllText(file).Replace(missing, known));
                 var loaded = CoreSerializer.RestoreFromUri<Element>(element.Uri);
+                ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(loaded);
                 var model = ((NodeGraphDrawable)loaded.Objects.Single()).Model.Value!;
                 var restored = model.Nodes.OfType<GroupNode>().Single();
                 if (cycle == 0)
@@ -389,6 +390,15 @@ public class GroupNodeTests
                 }
                 if (cycle != 1) continue;
 
+                // apply_edit populates the retained boundary without repopulating the owning group.
+                foreach (GraphNode boundary in restored.Group.Value.Nodes)
+                {
+                    JsonObject data = CoreSerializer.SerializeToJsonObject(boundary);
+                    var first = boundary.Items.First();
+                    data["Items"]!.AsArray().Single(o => o!["Id"]!.ToString() == first.Id.Value.ToString())!["Name"] = "Renamed";
+                    CoreSerializer.PopulateFromJsonObject(boundary, data);
+                }
+
                 CoreSerializer.StoreToUri(loaded, element.Uri);
             }
         }
@@ -416,6 +426,85 @@ public class GroupNodeTests
     }
 
     private const string Missing = "[AbsentExtension]Example:Unavailable";
+
+    private static Scene RestoreScene(Uri uri)
+    {
+        Scene scene = CoreSerializer.RestoreFromUri<Scene>(uri);
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(scene);
+        return scene;
+    }
+
+    [Test]
+    public void MissingMirrorsKeepNewValuesAndLinks([Values] bool outputSide, [Values(0, 1, 2, 3)] int missing,
+        [Values(0, 2)] int reopenCount, [Values] bool keepLiveMirrors)
+    {
+        var graph = new GraphModel();
+        var group = new GroupNode();
+        graph.Nodes.Add(group);
+        using var fixture = NodeGraphTestHelpers.AttachToScene(graph, "lost-mirrors");
+        GraphNode side = outputSide ? new GroupOutput() : new GroupInput();
+        group.Group.Value.Nodes.Add(side);
+        for (int i = 0; i < 3; i++) side.Items.Add(CreatePort(outputSide, $"P{i}"));
+        Uri uri = fixture.Scene.Uri!;
+        string path = fixture.Scene.Children.Single().Uri!.LocalPath;
+        CoreSerializer.StoreToUri(fixture.Scene, uri);
+        bool Absent(int i) => missing == 3 ? i != 1 : i == missing;
+        var types = Hide(path, [.. side.Items.Where((_, i) => Absent(i)).Select(p => p.Id.Value)]);
+        var json = JsonNode.Parse(File.ReadAllText(path))!;
+        var mirrors = Objects(json).Single(o => o.ContainsKey("node-tree"))["Items"]!.AsArray();
+        for (int i = mirrors.Count - 1; i >= 0; i--)
+            if (!keepLiveMirrors || Absent(i)) mirrors.RemoveAt(i);
+        File.WriteAllText(path, json.ToJsonString());
+
+        Scene scene = RestoreScene(uri);
+        GraphModel model = Model(scene);
+        if (keepLiveMirrors)
+            Assert.That(Group(scene).Items.Select(p => p.Id.Value),
+                Is.EqualTo(group.Items.Where((_, i) => !Absent(i)).Select(p => p.Id.Value)));
+        var expected = new Dictionary<string, (Guid Port, Guid Link, float Value)>();
+        foreach (var port in Group(scene).Items)
+        {
+            float value = 100 + expected.Count;
+            Connection link;
+            if (port is DefaultInputPort<float> input)
+            {
+                var property = input.GetProperty()!;
+                property.SetValue(value);
+                var animation = new KeyFrameAnimation<float>();
+                animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = value + 10 } });
+                property.Animation = animation;
+                link = model.Connect(input, NodeGraphTestHelpers.Source(model, value, $"S{value}"));
+            }
+            else
+            {
+                var sink = new ExpressionNode();
+                model.Nodes.Add(sink);
+                link = model.Connect(sink.InputPort, (IOutputPort)port);
+            }
+            expected.Add(port.Name.Value, (port.Id.Value, link.Id.Value, value));
+        }
+
+        for (int cycle = 0; cycle <= reopenCount; cycle++)
+        {
+            CoreSerializer.StoreToUri(scene, uri);
+            if (cycle == reopenCount) Show(path, types);
+            scene = RestoreScene(uri);
+            GroupNode restored = Group(scene);
+            Assert.That(restored.Items.Count, Is.EqualTo(cycle == reopenCount ? 3 : expected.Count));
+            foreach (var (name, original) in expected)
+            {
+                var port = restored.Items.Single(p => p.Name.Value == name);
+                Assert.That(port.Id.Value, Is.EqualTo(original.Port), $"cycle {cycle}, {name}");
+                Assert.That(GraphModel.GetPortConnections(port).Single().Value?.Id.Value, Is.EqualTo(original.Link));
+                if (port is DefaultInputPort<float> input)
+                {
+                    var property = input.GetProperty()!;
+                    Assert.That(property.GetValue(), Is.EqualTo(original.Value));
+                    Assert.That(property.Animation!.KeyFrames.OfType<KeyFrame<float>>().Single().Value.Value, Is.EqualTo(original.Value + 10));
+                }
+            }
+        }
+    }
 
     private static GraphModel Model(Scene scene)
         => scene.Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;
@@ -479,12 +568,12 @@ public class GroupNodeTests
         CoreSerializer.StoreToUri(fixture.Scene, uri);
         var types = missing ? Hide(path, group.Items[0].Id.Value, input.Items[0].Id.Value) : [];
 
-        Scene scene = CoreSerializer.RestoreFromUri<Scene>(uri);
+        Scene scene = RestoreScene(uri);
         scene.Children.Single().Name.Value = "Edited";
         CoreSerializer.StoreToUri(scene, uri);
         Show(path, types);
 
-        Scene recovered = CoreSerializer.RestoreFromUri<Scene>(uri);
+        Scene recovered = RestoreScene(uri);
         GroupNode group2 = Group(recovered);
         var transform2 = ((DefaultInputPort<Transform>)group2.Items[0]).GetProperty()!.GetValue() as TranslateTransform;
         INestedInputPort? port = transform2 == null ? null : NodeGraphTestHelpers.Find(group2, transform2.X);
@@ -533,7 +622,7 @@ public class GroupNodeTests
         string path = fixture.Scene.Children.Single().Uri!.LocalPath;
         CoreSerializer.StoreToUri(fixture.Scene, uri);
         var types = Hide(path, output.Items[0].Id.Value, input.Items[0].Id.Value, group.Items[0].Id.Value, group.Items[1].Id.Value);
-        Scene scene = CoreSerializer.RestoreFromUri<Scene>(uri);
+        Scene scene = RestoreScene(uri);
         using var history = new HistoryHarness(scene);
         var service = new NodeGraphMutationService(history.History);
         GraphModel owner = Model(scene).EnumerateGraphs().Single(g => g.Nodes.Any(n => n.Id.Value == node.Id.Value));
@@ -552,7 +641,7 @@ public class GroupNodeTests
         {
             CoreSerializer.StoreToUri(scene, uri);
             Show(path, types);
-            GraphModel restored = Model(CoreSerializer.RestoreFromUri<Scene>(uri));
+            GraphModel restored = Model(RestoreScene(uri));
             var graphs = restored.EnumerateGraphs().ToArray();
             int expected = undone ? 4 : disconnect ? 3 : which switch
             {
@@ -595,9 +684,13 @@ public class GroupNodeTests
         string path = fixture.Scene.Children.Single().Uri!.LocalPath;
         CoreSerializer.StoreToUri(fixture.Scene, uri);
         var types = Hide(path, original[1], original[3], side.Items[1].Id.Value, side.Items[3].Id.Value);
-        Scene scene = CoreSerializer.RestoreFromUri<Scene>(uri);
         var project = new Project();
+        Scene scene;
+        using (RootFileVersions.BeginReading(project))
+            scene = CoreSerializer.RestoreFromUri<Scene>(uri);
         project.Items.Add(scene);
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(project);
+        Assert.That(KeptUnknownDataNotice.Create(project), Is.Not.Null);
         Assert.That(UndisplayableDataScanner.Scan(scene).Select(e => e.Kind), Is.EqualTo(new[] { UndisplayableDataKind.TypeNotFound }));
         Assert.That(UndisplayableDataScanner.CountIssues(scene.Children.Single())[UndisplayableDataKind.TypeNotFound], Is.EqualTo(1));
         Assert.That(ProjectAssetReferences.Capture(project, [], [], default).Incomplete, Is.True);
@@ -623,10 +716,10 @@ public class GroupNodeTests
         void Check(Guid[] expected)
         {
             CoreSerializer.StoreToUri(scene, uri);
-            Scene reopened = CoreSerializer.RestoreFromUri<Scene>(uri);
+            Scene reopened = RestoreScene(uri);
             Assert.That(Group(reopened).Items.Select(p => p.Id.Value), Is.EqualTo(loaded.Items.Select(p => p.Id.Value)));
             Show(path, types);
-            var restored = Group(CoreSerializer.RestoreFromUri<Scene>(uri));
+            var restored = Group(RestoreScene(uri));
             Assert.That(restored.Items.Select(p => p.Id.Value), Is.EqualTo(expected));
             Assert.That(restored.Items.Select(p => p.Name.Value), Is.EqualTo(restored.Group.Value.Nodes.Single().Items.Select(p => p.Name.Value)));
         }

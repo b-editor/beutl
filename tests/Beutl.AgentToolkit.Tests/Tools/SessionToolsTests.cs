@@ -14,6 +14,8 @@ using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -178,6 +180,41 @@ public sealed class SessionToolsTests
         }
 
         return projectPath;
+    }
+
+    [Test]
+    public async Task Opening_and_rendering_report_unavailable_group_ports_once_per_boundary()
+    {
+        string projectPath = Path.Combine(TestWorkspace.CreateDirectory(), "ports.bep");
+        Project project = ProjectOperations.CreateProject(new ProjectCreateOptions(
+            projectPath, 64, 64, new Rational(30), TimeSpan.FromSeconds(1)));
+        Scene scene = project.Items.OfType<Scene>().Single();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1));
+        var drawable = new NodeGraphDrawable();
+        element.AddObject(drawable);
+        var group = new GroupNode();
+        drawable.Model.Value!.Nodes.Add(group);
+        var input = new GroupInput();
+        group.Group.Value.Nodes.Add(input);
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "First" } });
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Second" } });
+        ProjectOperations.Save(project);
+        string path = element.Uri!.LocalPath;
+        const string missing = "[Missing.Assembly]Example:MissingPortValue";
+        File.WriteAllText(path, File.ReadAllText(path).Replace("[System.Private.CoreLib]System:Single", missing));
+
+        var manager = new AgentSessionManager();
+        using var source = new FileSessionSource(TestFonts.Manager);
+        var tools = TestSessions.CreateSessionTools(source, manager);
+        var opened = await tools.OpenProject(projectPath);
+
+        Assert.That(opened.IsSuccess, Is.True, opened.Error?.Message);
+        Assert.That(opened.Value!.Warnings, Is.Not.Empty);
+        var incident = opened.Value.RecoveryIncidents.Single();
+        Assert.That(incident.Reason, Is.EqualTo(nameof(FallbackReason.TypeNotFound)));
+        Assert.That(incident.TypeName, Does.Contain(missing));
+        var restored = (Scene)manager.CurrentSession!.Root;
+        Assert.That(UnloadedObjectDiagnostics.CollectForTime(restored, MediaTime.Zero, []), Has.Count.EqualTo(1));
     }
 
     [Test]

@@ -356,8 +356,9 @@ public partial class GroupNode : GraphNode
         {
             foreach (var (index, port) in UnavailableMirrors())
             {
-                if (port.Mirror != null)
-                    items.Insert(Math.Min(index, items.Count), port.Mirror.Serialize(this));
+                // Earlier versions could discard a whole side of Items. An empty populate leaves
+                // the default mirror intact on recovery and reserves its place until then.
+                items.Insert(Math.Min(index, items.Count), port.Mirror?.Serialize(this) ?? new JsonObject());
             }
 
             if (_unmatchedItems != null)
@@ -383,6 +384,12 @@ public partial class GroupNode : GraphNode
         {
             _unmatchedItems = null;
             var missing = UnavailableMirrors().ToDictionary(pair => pair.Index, pair => pair.Port);
+            // A file saved without the missing mirrors can already have values for every live port.
+            // In that case the saved list is compact and has no unavailable slots to consume.
+            if (missing.Count > 0 && context.Contains("node-tree") && itemsArray.Count == Items.Count
+                && itemsArray.All(item => item?.GetDiscriminator() != null))
+                missing.Clear();
+
             int savedIndex = 0;
             int liveIndex = 0;
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())

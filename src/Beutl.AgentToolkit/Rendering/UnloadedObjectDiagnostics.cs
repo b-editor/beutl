@@ -350,8 +350,7 @@ internal static class UnloadedObjectDiagnostics
     private static void CollectElementIncidents(Scene scene, Element element, List<UnloadedIncident> incidents)
     {
         string elementFile = DescribeElementFile(scene, element);
-        IFallback[] fallbacks = CollectOwnedFallbacks(element);
-        AddFallbackIncidents(scene, elementFile, fallbacks, incidents);
+        CollectOwnedIncidents(scene, elementFile, element, incidents);
         AddSuppressedRecoveryIncidents(scene, elementFile, element, incidents);
     }
 
@@ -380,17 +379,15 @@ internal static class UnloadedObjectDiagnostics
         string inputName = string.IsNullOrWhiteSpace(input.Name.Value)
             ? input.Id.Value.ToString()
             : input.Name.Value;
-        IFallback[] fallbacks = CollectOwnedFallbacks(input);
-        AddFallbackIncidents(scene, inputName, fallbacks, incidents);
+        CollectOwnedIncidents(scene, inputName, input, incidents);
         AddSuppressedRecoveryIncidents(scene, inputName, input, incidents);
     }
 
     // Stop at nested Scene values so a direct SceneDrawable/SceneSound.ReferencedScene.Value is scoped through
     // CollectEmbeddedScenes instead of being attributed unconditionally to the referencing element.
-    private static IFallback[] CollectOwnedFallbacks(CoreObject owner)
+    private static void CollectOwnedIncidents(Scene scene, string elementFile, CoreObject owner, List<UnloadedIncident> incidents)
     {
-        var seen = new HashSet<IFallback>(ReferenceEqualityComparer.Instance);
-        var fallbacks = new List<IFallback>();
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         CoreSerializer.Visit(owner, visit =>
         {
             if ((visit.Value is Scene || visit.Value is EngineObject { IsEnabled.Value: false })
@@ -399,14 +396,13 @@ internal static class UnloadedObjectDiagnostics
                 return CoreSerializationVisitAction.SkipChildren;
             }
 
-            if (visit.Value is IFallback fallback && seen.Add(fallback))
+            if (RecoveryIncident.FromObject(scene, elementFile, visit.Value) is { } incident && seen.Add(visit.Value))
             {
-                fallbacks.Add(fallback);
+                incidents.Add(new UnloadedIncident(incident, visit.Value, ClassifyFallbackTarget(visit.Value)));
             }
 
             return CoreSerializationVisitAction.Continue;
         });
-        return fallbacks.ToArray();
     }
 
     private static void CollectEmbeddedScenes(
@@ -574,7 +570,7 @@ internal static class UnloadedObjectDiagnostics
         return percent / 100.0;
     }
 
-    private static UnloadedIncidentTarget ClassifyFallbackTarget(IFallback fallback)
+    private static UnloadedIncidentTarget ClassifyFallbackTarget(object fallback)
     {
         return fallback switch
         {
@@ -593,36 +589,6 @@ internal static class UnloadedObjectDiagnostics
                 Path.GetDirectoryName(sceneUri.LocalPath)!,
                 uri.LocalPath).Replace('\\', '/')
             : element.Name.Value;
-    }
-
-    private static void AddFallbackIncidents(
-        Scene scene,
-        string elementFile,
-        IFallback[] fallbacks,
-        List<UnloadedIncident> incidents)
-    {
-        foreach (IFallback fallback in fallbacks)
-        {
-            fallback.TryGetTypeName(out string? typeName);
-            if (string.Equals(
-                    typeName,
-                    IdentityHelper.WriteDiscriminator(fallback.GetType()),
-                    StringComparison.Ordinal))
-            {
-                typeName = null;
-            }
-
-            incidents.Add(new UnloadedIncident(
-                new RecoveryIncident(
-                    scene.Id.Value.ToString(),
-                    scene.Name.Value,
-                    elementFile,
-                    fallback.Reason.ToString(),
-                    typeName,
-                    fallback.ErrorMessage),
-                fallback,
-                ClassifyFallbackTarget(fallback)));
-        }
     }
 
     private static void AddSuppressedRecoveryIncidents(
