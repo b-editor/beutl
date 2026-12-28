@@ -89,14 +89,23 @@ public class FontManagerForkTests
             Assert.That(NameOf(new Typeface(family)), Is.EqualTo("Roboto-Medium"));
             Assert.That(NameOf(new Typeface(family, weight: FontWeight.Light)), Is.EqualTo("Roboto-Regular"));
             Assert.That(export.IsRegistered(TestFontFiles.Roboto), Is.EqualTo(host.IsRegistered(TestFontFiles.Roboto)));
-            // A text without a font, or with one that is not there, is in the default font of that computer.
-            Assert.That(NameOf(new Typeface(FontFamily.Default)), Is.EqualTo("Roboto-Medium"));
+            // A text with a font that is not there, or without one as in a script, is in the default font of that computer.
             Assert.That(NameOf(new Typeface(new FontFamily("Beutl Test Missing"))), Is.EqualTo("Roboto-Medium"));
+            Assert.That(MeasureScriptText(""), Is.EqualTo(MeasureScriptText(family.Name)));
             Assert.That(export.GetFallbackFamilies().Families, Is.EqualTo(new[] { s_family }));
             Assert.That(host.GetFallbackFamilies().Families, Is.Empty);
         });
 
         string? NameOf(Typeface typeface) => export.ResolveSkia(typeface).PostScriptName;
+
+        float MeasureScriptText(string font)
+        {
+            using var bitmap = new SKBitmap(1, 1);
+            using var target = new SKCanvas(bitmap);
+            using var canvas = new CSharpScriptCanvas(target, export);
+            canvas.SetFont(font, 40);
+            return canvas.MeasureText("Beutl 123").Width;
+        }
     }
 
     [Test]
@@ -106,15 +115,17 @@ public class FontManagerForkTests
         Directory.CreateDirectory(installed);
         File.WriteAllBytes(Path.Combine(installed, "fonts.ttc"), FontCollectionTests.CreateCollection("Roboto-Regular.ttf", "Roboto-Medium.ttf"));
         FontManager host = TestFontFiles.CreateManager(installed), project = host.Fork();
-        project.LoadProjectFonts(CreateProject("project", 0x00010000));
+        string own = Path.Combine(_root, "project", "resources", "fonts");
+        Directory.CreateDirectory(own);
+        File.WriteAllBytes(Path.Combine(own, "axes.ttf"), TestFontFiles.Read("BeutlTestAxes.ttf"));
+        project.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(_root, "project", "project.bep")) });
         host.SetFallbackFonts([TestFontFiles.Roboto], s_family);
 
-        ExportFonts fonts = project.DescribeFonts([TestFontFiles.Roboto.Name, s_family.Name, "Beutl Test Missing"]);
+        ExportFonts fonts = project.DescribeFonts([TestFontFiles.Roboto.Name, "Beutl Test Axes", "Beutl Test Missing"]);
 
-        SKTypeface own = project.ResolveSkia(new Typeface(s_family));
         Assert.Multiple(() =>
         {
-            Assert.That(fonts.Faces.Keys, Is.EquivalentTo(new[] { "Roboto-Regular", "Roboto-Medium", own.PostScriptName }));
+            Assert.That(fonts.Faces.Keys, Is.EquivalentTo(new[] { "Roboto-Regular", "Roboto-Medium", "BeutlTestAxes-Regular" }));
             Assert.That(fonts.Faces["Roboto-Medium"], Is.EqualTo(new Typeface(TestFontFiles.Roboto, weight: FontWeight.Medium)));
             Assert.That((fonts.Default, fonts.Emoji), Is.EqualTo((host.DefaultTypeface.FontFamily, s_family)));
             Assert.That(fonts.Fallback, Is.EqualTo(new[] { TestFontFiles.Roboto }));

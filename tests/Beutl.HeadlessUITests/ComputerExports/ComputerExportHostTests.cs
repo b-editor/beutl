@@ -108,9 +108,9 @@ public sealed class ComputerExportHostTests
         var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
         await using LinkedComputers computers = all;
         (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("font-elsewhere", 96, 54, duration: MediaTime.FromSeconds(0.1));
-        ProjectFontChangeTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
+        FontFamily family = ComputerExportPackageTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
         FontManager fonts = TestShell.FontManager.Fork();
-        await AddAsync(editor, new TextBlock { Text = { Value = "II" }, FontFamily = { Value = ProjectFontChangeTests.Family }, Size = { Value = 40 } }, 0);
+        await AddAsync(editor, new TextBlock { Text = { Value = "II" }, FontFamily = { Value = family }, Size = { Value = 40 } }, 0);
         scene.Duration.Value = MediaTime.FromSeconds(0.1);
         byte[] withoutFont = await ExportHereAsync(scene, encoder, fonts);
         fonts.LoadProjectFonts(project);
@@ -119,7 +119,7 @@ public sealed class ComputerExportHostTests
 
         await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
         (_, RemoteComputerExportStartParams start) = await SendAsync(
-            connection, scene, encoder, fonts, change: text => text.Replace(ProjectFontChangeTests.Family.Name, "Another Name"));
+            connection, scene, encoder, fonts, change: text => text.Replace(family.Name, "Another Name"));
         await StartAsync(connection, start);
         RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
 

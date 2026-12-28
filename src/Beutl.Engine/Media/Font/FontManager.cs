@@ -691,9 +691,6 @@ public sealed partial class FontManager
             face = project.Get(typeface);
             return true;
         }
-        // As a script asks for the default font, which is another one on the other computer.
-        if (_elsewhere is { } elsewhere && typeface.FontFamily == FontFamily.Default && elsewhere.Default != FontFamily.Default)
-            return TryResolveTypeface(new Typeface(elsewhere.Default, typeface.Style, typeface.Weight), out face);
         if (_parent is not null)
         {
             lock (_parent._gate)
