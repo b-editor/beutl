@@ -13,6 +13,7 @@ using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -86,6 +87,10 @@ public sealed class LibraryAddingTests
         seen.IsLocked.Value = true;
         Assert.That(library.FindAddTarget(blur), Is.EqualTo(new LibraryAddTarget(false, "\"Box\" is locked")));
         seen.IsLocked.Value = false;
+        // As a link to the effects of another element is.
+        shape.FilterEffect.Expression = Expression.Create<FilterEffect?>("null");
+        Assert.That(library.FindAddTarget(blur), Is.EqualTo(new LibraryAddTarget(false, "Expression is set")));
+        shape.FilterEffect.Expression = null;
 
         Select(editor, seen, other, heard);
         editor.HistoryManager.Commit();

@@ -103,11 +103,15 @@ public sealed partial class LibraryTabViewModel
             return new(false, Format(missing, selected[0]));
 
         Element[] editable = [.. suitable.Where(element => ElementEditability.IsEditable(element))];
-        return editable switch
+        if (editable.Length == 0)
+            return new(false, Format(Strings.Library_Locked, suitable[0]));
+
+        Element[] targets = [.. editable.Where(element => !ElementEffectEdits.IsComputed(element, entry.Format))];
+        return targets switch
         {
-            [] => new(false, Format(Strings.Library_Locked, suitable[0])),
+            [] => new(false, MessageStrings.ExpressionIsSet),
             [Element only] => new(true, Format(Strings.Library_ApplyTo, only)),
-            _ => new(true, string.Format(CultureInfo.CurrentCulture, Strings.Library_ApplyToSelection, editable.Length)),
+            _ => new(true, string.Format(CultureInfo.CurrentCulture, Strings.Library_ApplyToSelection, targets.Length)),
         };
     }
 

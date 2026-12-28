@@ -9,6 +9,7 @@ using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -74,12 +75,17 @@ public sealed class LibraryDropTests
         using DataTransfer compressor = scope.Drag(LibraryKind.Audio, typeof(CompressorEffect));
         ElementViewModel shape = scope.ViewModelOf<RectShape>();
         ElementViewModel sound = scope.ViewModelOf<SourceSound>();
+        IExpressionProperty<AudioEffect?> effect = sound.Model.Objects.OfType<SourceSound>().Single().Effect;
 
         Assert.That(scope.Raise(DragDrop.DragOverEvent, shape, compressor).DragEffects, Is.EqualTo(DragDropEffects.None));
+        effect.Expression = Expression.Create<AudioEffect?>("null");
+        Assert.That(scope.Raise(DragDrop.DragOverEvent, sound, compressor).DragEffects, Is.EqualTo(DragDropEffects.None),
+            "An expression gives the effects of the sound.");
+        effect.Expression = null;
         Assert.That(scope.Raise(DragDrop.DragOverEvent, sound, compressor).DragEffects, Is.EqualTo(DragDropEffects.Copy));
         scope.Raise(DragDrop.DropEvent, sound, compressor);
 
-        var effects = (AudioEffectGroup)sound.Model.Objects.OfType<SourceSound>().Single().Effect.Value!;
+        var effects = (AudioEffectGroup)effect.Value!;
         Assert.That(effects.Children.Single(), Is.TypeOf<CompressorEffect>());
     }
 

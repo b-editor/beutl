@@ -218,7 +218,9 @@ public sealed partial class TimelineTabView
         {
             ElementViewModel? target = ViewModel is { } timeline
                                        && FindDropElement(timeline, e, e.GetPosition(TimelinePanel)) is { IsEditable.Value: true } element
-                                       && (effectFormat == null || ElementEffectEdits.FindTarget(element.Model, effectFormat) != null)
+                                       && (effectFormat == null
+                                           || (ElementEffectEdits.FindTarget(element.Model, effectFormat) != null
+                                               && !ElementEffectEdits.IsComputed(element.Model, effectFormat)))
                 ? element
                 : null;
             ShowDropTarget(target);

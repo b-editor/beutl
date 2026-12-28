@@ -114,6 +114,9 @@ public class ElementEffectEditsTests
         Assert.Multiple(() =>
         {
             Assert.That(added, Is.False);
+            Assert.That(ElementEffectEdits.IsComputed(computedElement, KnownLibraryItemFormats.FilterEffect), Is.True);
+            Assert.That(ElementEffectEdits.IsComputed(computedElement, KnownLibraryItemFormats.Transform), Is.False);
+            Assert.That(ElementEffectEdits.IsComputed(lockedElement, KnownLibraryItemFormats.FilterEffect), Is.False);
             Assert.That(Effects(locked), Is.Empty);
             Assert.That(computed.FilterEffect.HasExpression, Is.True);
             Assert.That(_harness.History.UndoCount, Is.EqualTo(steps), "Nothing changed, so there is no step to undo.");
