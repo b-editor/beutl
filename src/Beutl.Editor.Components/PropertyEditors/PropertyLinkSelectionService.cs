@@ -80,6 +80,12 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         });
     }
 
+    public void RefreshRows()
+    {
+        if (!_disposed && _isSelecting.Value)
+            _isSelecting.ForceNotify();
+    }
+
     public void FinishLinkSelection()
     {
         IPropertyPicker? picker = _picker;
@@ -116,8 +122,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         if (_picker is { } picker)
         {
             picker.Pick(target);
-            // Other rows can be taken after it, so tell them.
-            _isSelecting.ForceNotify();
+            RefreshRows();
             return true;
         }
 

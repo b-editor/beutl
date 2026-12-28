@@ -80,6 +80,9 @@ public abstract partial class Drawable : EngineObject
         // draws in. A text lays it out on each part that it draws, and this is the first. Null without such a box.
         internal virtual (Rect Box, Matrix Transform)? FindBrushBox(bool ofStroke) => null;
 
+        // Whether all of its box stands for the object where one points at it, as what it draws has gaps.
+        internal virtual bool IsHitByBox => false;
+
         // Whether RenderCore draws the content in the parent's coordinates rather than under a transform of its own.
         internal virtual bool RecordsContentInParentSpace => false;
 

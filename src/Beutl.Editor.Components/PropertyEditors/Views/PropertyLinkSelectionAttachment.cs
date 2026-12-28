@@ -90,6 +90,8 @@ internal sealed class PropertyLinkSelectionAttachment
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || _selection is not { IsSelectingLinkTarget.Value: true }) return;
+        // A popup, such as the menu of an element in the preview, closes first.
+        if (e.Source is Visual source && source.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null) return;
 
         _selection.FinishLinkSelection();
         e.Handled = true;

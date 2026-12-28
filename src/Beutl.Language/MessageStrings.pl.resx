@@ -440,7 +440,7 @@ Czy chcesz uruchomić aplikację ponownie?</value>
     <value>Dodaj wejście, klikając właściwość, która ma być z nim połączona. Można też użyć polecenia „Połącz z wejściem sceny” w menu właściwości.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Wybierz element i kliknij właściwości, które mają stać się wejściami. Naciśnij Esc, aby zakończyć.</value>
+    <value>Wybierz właściwości, które mają stać się wejściami: kliknij element w podglądzie lub pole wybranego elementu. Naciśnij Esc, aby zakończyć.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Wybierz element i kliknij właściwości, które chcesz połączyć z „{0}”. Naciśnij Esc, aby zakończyć.</value>

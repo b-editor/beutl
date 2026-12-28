@@ -440,7 +440,7 @@ Voulez-vous redémarrer l'application ?</value>
     <value>Ajoutez une entrée en cliquant sur la propriété à lui lier. « Lier à une entrée de la scène », dans le menu d'une propriété, en ajoute une aussi.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Sélectionnez un élément et cliquez sur les propriétés à transformer en entrées. Appuyez sur Esc pour terminer.</value>
+    <value>Choisissez les propriétés à transformer en entrées : cliquez sur un élément de l'aperçu ou sur un champ de l'élément sélectionné. Appuyez sur Esc pour terminer.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Sélectionnez un élément et cliquez sur les propriétés à connecter à « {0} ». Appuyez sur Esc pour terminer.</value>

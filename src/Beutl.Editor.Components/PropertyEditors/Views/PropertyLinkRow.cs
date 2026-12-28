@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -165,11 +166,13 @@ internal sealed class PropertyLinkRow : Panel
         Children.Add(_overlay);
     }
 
-    // While a property is picked, the rows a click cannot take step back, except the one the link starts from.
+    // While a property is picked, the rows a click cannot take step back, except the one the link starts from, and the inputs
+    // of the scene, which are what a picker makes or connects.
     private void UpdateFade()
     {
         bool fades = _selection is { IsSelectingLinkTarget.Value: true } selection
-            && !selection.CanLinkTo(_viewModel) && !selection.IsSource(_viewModel);
+            && !selection.CanLinkTo(_viewModel) && !selection.IsSource(_viewModel)
+            && (selection.Picker is null || _viewModel.GetService<ISceneInputCommands>() is null);
         Fade(Editor, fades);
         if (_linkedControl is not null)
             Fade(_linkedControl, fades);

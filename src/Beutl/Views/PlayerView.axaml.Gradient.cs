@@ -77,7 +77,7 @@ public partial class PlayerView
             _gradientPlace = null;
             _unseenGradient = null;
             ShowGradient();
-            if (_textEdit is null) ShowEditCursor(null);
+            if (_textEdit is null && _inputTarget is null) ShowEditCursor(null);
             return;
         }
 

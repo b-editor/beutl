@@ -353,6 +353,8 @@ public partial class TextBlock : Drawable
         }
 
         // A tag can give letters a fill or a stroke that is not the text's own.
+        internal override bool IsHitByBox => true;
+
         internal override (Rect Box, Matrix Transform)? FindBrushBox(bool ofStroke)
         {
             foreach (TextPartLayout.Run run in GetTextPartLayout().Runs)

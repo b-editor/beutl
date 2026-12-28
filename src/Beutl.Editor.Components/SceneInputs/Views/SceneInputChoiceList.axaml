@@ -1,0 +1,53 @@
+<UserControl x:Class="Beutl.Editor.Components.SceneInputs.Views.SceneInputChoiceList"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Beutl.Editor.Components.SceneInputs.ViewModels"
+             MaxWidth="360"
+             x:CompileBindings="True"
+             x:DataType="vm:SceneInputChoicesViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ChoiceTemplate" x:DataType="vm:SceneInputChoiceViewModel">
+            <ToggleButton HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{Binding Name}"
+                          Classes="box"
+                          IsChecked="{Binding IsInput}"
+                          Theme="{StaticResource PropertyListToggleButton}">
+                <ToggleButton.Tag>
+                    <Panel>
+                        <TextBlock MaxWidth="180"
+                                   IsVisible="{Binding ValueText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding ValueText}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Border Width="18"
+                                Height="18"
+                                Background="{StaticResource ColorControlCheckeredBackgroundBrush}"
+                                BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                IsVisible="{Binding HasSwatch}">
+                            <!--  Inside the outline.  -->
+                            <Border Background="{Binding Swatch}" CornerRadius="3" />
+                        </Border>
+                    </Panel>
+                </ToggleButton.Tag>
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </ToggleButton>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel XYFocus.NavigationModes="Keyboard">
+            <TextBlock Margin="8,8,8,4"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{Binding Name}"
+                       TextTrimming="CharacterEllipsis" />
+            <ItemsControl ItemTemplate="{StaticResource ChoiceTemplate}" ItemsSource="{Binding Frequent}" />
+            <Border Height="1"
+                    Margin="8,4"
+                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    IsVisible="{Binding HasOthers}" />
+            <ItemsControl ItemTemplate="{StaticResource ChoiceTemplate}" ItemsSource="{Binding Others}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

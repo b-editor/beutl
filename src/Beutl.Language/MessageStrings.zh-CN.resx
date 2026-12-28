@@ -440,7 +440,7 @@
     <value>单击要链接的属性即可添加输入。也可以在属性菜单中选择“链接到场景输入”。</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>选择一个元素并单击要设为输入的属性。按 Esc 结束。</value>
+    <value>选择要设为输入的属性：单击预览中的元素，或所选元素的字段。按 Esc 结束。</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>选择一个元素并单击要连接到“{0}”的属性。按 Esc 结束。</value>
