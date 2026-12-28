@@ -125,6 +125,18 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     /// <param name="removeUndeclared">Whether the variables the page does not declare are taken off the clip.</param>
     /// <returns>Whether the variables changed.</returns>
     public bool SyncVariables(IReadOnlyList<HtmlVariableDeclaration> declarations, bool removeUndeclared = false)
+        => SyncVariablesCore(declarations, removeUndeclared, alsoRemove: null, apply: true);
+
+    /// <summary>Whether <see cref="SyncVariables"/> would change the variables, without changing them.</summary>
+    internal bool WouldSyncVariables(
+        IReadOnlyList<HtmlVariableDeclaration> declarations, bool removeUndeclared, Func<HtmlVariable, bool> alsoRemove)
+        => SyncVariablesCore(declarations, removeUndeclared, alsoRemove, apply: false);
+
+    private bool SyncVariablesCore(
+        IReadOnlyList<HtmlVariableDeclaration> declarations,
+        bool removeUndeclared,
+        Func<HtmlVariable, bool>? alsoRemove,
+        bool apply)
     {
         ArgumentNullException.ThrowIfNull(declarations);
         bool changed = false;
@@ -135,20 +147,31 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             declared.TryAdd(declaration.Id, declaration);
         }
 
+        var present = new HashSet<string>(StringComparer.Ordinal);
         for (int i = Variables.Count - 1; i >= 0; i--)
         {
             HtmlVariable variable = Variables[i];
             bool keep = declared.TryGetValue(variable.Name.Value, out HtmlVariableDeclaration? declaration)
                 ? variable.GetType() == VariableTypeFor(declaration)
                 : !removeUndeclared;
-            if (!keep)
+            if (alsoRemove is not null && alsoRemove(variable))
+            {
+                keep = false;
+            }
+
+            if (keep)
+            {
+                present.Add(variable.Name.Value);
+                continue;
+            }
+
+            changed = true;
+            if (apply)
             {
                 Variables.RemoveAt(i);
-                changed = true;
             }
         }
 
-        var present = new HashSet<string>(Variables.Select(v => v.Name.Value), StringComparer.Ordinal);
         foreach (HtmlVariableDeclaration declaration in declared.Values)
         {
             if (present.Contains(declaration.Id))
@@ -156,8 +179,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 continue;
             }
 
-            Variables.Add(CreateVariable(declaration));
             changed = true;
+            if (!apply)
+            {
+                continue;
+            }
+
+            Variables.Add(CreateVariable(declaration));
+            present.Add(declaration.Id);
         }
 
         return changed;

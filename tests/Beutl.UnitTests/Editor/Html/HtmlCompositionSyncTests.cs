@@ -1,5 +1,7 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
@@ -155,6 +157,1541 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(_scene.Children, Does.Not.Contain(title));
         Assert.That(At("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
         Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void A_locked_element_that_the_file_does_not_change_is_not_reported_or_redeferred(
+        [Values("page", "clip", "page layer")] string locked)
+    {
+        HtmlCompositionSync sync = Place();
+        Element page = At("film");
+        Element intro = At("intro");
+        switch (locked)
+        {
+            case "page":
+                page.IsLocked.Value = true;
+                break;
+            case "clip":
+                intro.IsLocked.Value = true;
+                break;
+            default:
+                _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = page.ZIndex.Value }, IsLocked = { Value = true } });
+                break;
+        }
+
+        At("title").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(changes.Notes, Is.Empty);
+        }
+
+        HtmlCompositionChanges again = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(again.IsEmpty, Is.True);
+            Assert.That(again.Notes, Is.Empty);
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    [TestCase("film", true)]
+    [TestCase("film", false)]
+    [TestCase("title", true)]
+    [TestCase("title", false)]
+    public void Opening_a_scene_with_a_locked_unchanged_element_reports_nothing(string target, bool remembered)
+    {
+        if (remembered)
+        {
+            Place();
+        }
+        else
+        {
+            // As saved by a version that remembered nothing: no sync has read the composition.
+            HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        }
+
+        At(target).IsLocked.Value = true;
+        SaveAndReload();
+
+        HtmlCompositionSync sync = Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.MediaLayout), Is.Empty);
+            Assert.That(sync.TakeChanges(), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void Opening_a_scene_without_the_memory_reports_a_locked_element_the_file_changed()
+    {
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        At("title").IsLocked.Value = true;
+        SaveAndReload();
+        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" """, """data-start="2" data-duration="4" """));
+
+        HtmlCompositionSync sync = Follow();
+
+        HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Message, Is.EqualTo("title"), "the message holds only the clip names");
+            Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "the locked element is left as it is");
+        }
+
+        At("title").IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "it takes what the file says once it is unlocked");
+    }
+
+    // What a rule test compares: everything of an element that a reading of the file can change, without the ids that each scene gives its own
+    // objects.
+    private static string ElementState(Element element)
+    {
+        var parts = new List<string>
+        {
+            element.Name.Value,
+            element.Start.Value.Flicks.ToString(CultureInfo.InvariantCulture),
+            element.Length.Value.Flicks.ToString(CultureInfo.InvariantCulture),
+            element.ZIndex.Value.ToString(CultureInfo.InvariantCulture),
+            element.IsLocked.Value.ToString(),
+        };
+        foreach (EngineObject obj in element.Objects)
+        {
+            switch (obj)
+            {
+                case HtmlClip clip:
+                    parts.Add(
+                        $"clip={clip.IsEnabled.Value}:{clip.ClipId.Value}:{clip.Source.Value?.Uri?.LocalPath}:{clip.Width.Value.ToString(CultureInfo.InvariantCulture)}:{clip.Height.Value.ToString(CultureInfo.InvariantCulture)}");
+                    foreach (HtmlVariable variable in clip.Variables.OrderBy(variable => variable.Name.Value, StringComparer.Ordinal))
+                    {
+                        string value = variable switch
+                        {
+                            HtmlTextVariable text => $"text={text.Value.Value}",
+                            HtmlNumberVariable number => $"number={number.Value.Value.ToString("R", CultureInfo.InvariantCulture)}",
+                            HtmlBooleanVariable boolean => $"boolean={boolean.Value.Value}",
+                            HtmlColorVariable color => $"color={color.Value.Value}",
+                            _ => variable.GetType().Name,
+                        };
+                        parts.Add($"variable={variable.Name.Value}:{value}");
+                    }
+
+                    break;
+                case SourceSound sound:
+                    parts.Add(
+                        $"sound={sound.Source.Value?.Uri?.LocalPath}:{sound.OffsetPosition.Value.Flicks}:{sound.Speed.Value.ToString(CultureInfo.InvariantCulture)}:{sound.Gain.Value.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+                case SourceVideo video:
+                    parts.Add(
+                        $"video={video.Source.Value?.Uri?.LocalPath}:{video.OffsetPosition.Value.Flicks}:{video.Speed.Value.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+                case Drawable drawable:
+                    parts.Add($"drawable={drawable.Opacity.Value.ToString(CultureInfo.InvariantCulture)}");
+                    break;
+            }
+        }
+
+        return string.Join("|", parts);
+    }
+
+    [Test]
+    public void Locked_variables_follow_the_unlocked_reading_even_when_no_defaults_were_declared(
+        [Values("film", "intro")] string target, [Values] bool layer, [Values] bool reopen, [Values] bool custom)
+    {
+        const string number = """{"id":"n","type":"number"}""";
+        const string one = """{"id":"n","type":"number","default":1}""";
+        const string other = """,{"id":"m","type":"number","default":2}""";
+        (string Before, string After, bool Remembered)[] edits =
+        [
+            (number, one, true),
+            (one, number, true),
+            (number + other, one + other, true),
+            ("", one, true),
+            (number, """{"id":"n","type":"string","default":"new"}""", true),
+            (one, """{"id":"n","type":"number","default":2}""", true),
+            (number, one, false),
+        ];
+
+        static string Document(string variables) => $$"""
+            <html data-composition-variables='[{{variables}}]'>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+              <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+            </div>
+            </body>
+            </html>
+            """;
+
+        foreach (var edit in edits)
+        {
+            if (custom && edit.Before.Length == 0)
+            {
+                continue;
+            }
+
+            string combination = $"{target}, layer={layer}, reopen={reopen}, custom={custom}, {edit}";
+            string folder = Directory.CreateDirectory(Path.Combine(_folder, Guid.NewGuid().ToString("N"))).FullName;
+            _host = new TestHost(folder);
+            _file = Path.Combine(folder, "film.html");
+            var saved = new Uri(Path.Combine(folder, "film.scene"));
+            bool[] reports = new bool[3];
+            string final = Run(unlockAt: reports.Length);
+            for (int step = 0; step < reports.Length; step++)
+            {
+                string accepted = Run(step);
+                if (step == reports.Length - 1)
+                {
+                    Assert.That(final, Is.EqualTo(accepted), $"{combination}: after unlocking");
+                }
+            }
+
+            void PrepareScene()
+            {
+                File.WriteAllText(_file, Document(edit.Before));
+                _scene = new Scene(1920, 1080, "s");
+                if (edit.Remembered)
+                {
+                    Place();
+                }
+                else
+                {
+                    HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+                }
+
+                if (custom)
+                {
+                    PageOf(At(target)).Variables.OfType<HtmlNumberVariable>().Single(v => v.Name.Value == "n").Value.Value = 9;
+                }
+
+                if (layer)
+                {
+                    _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = At(target).ZIndex.Value }, IsLocked = { Value = true } });
+                }
+                else
+                {
+                    At(target).IsLocked.Value = true;
+                }
+
+                if (reopen)
+                {
+                    _sync?.Dispose();
+                    _sync = null;
+                    CoreSerializer.StoreToUri(_scene, saved);
+                }
+            }
+
+            string Run(int unlockAt)
+            {
+                if (!reopen || unlockAt == reports.Length)
+                {
+                    PrepareScene();
+                }
+
+                if (reopen)
+                {
+                    _scene = CoreSerializer.RestoreFromUri<Scene>(saved);
+                }
+
+                void Unlock()
+                {
+                    if (layer)
+                    {
+                        _scene.Layers.Single(l => l.IsLocked.Value).IsLocked.Value = false;
+                    }
+                    else
+                    {
+                        At(target).IsLocked.Value = false;
+                    }
+                }
+
+                for (int step = 0; step < reports.Length; step++)
+                {
+                    File.WriteAllText(_file, Document(edit.After).Replace("""id="title" class="clip" data-start="1" """,
+                        $"""id="title" class="clip" data-start="{step + 1}" """));
+                    if (step == unlockAt)
+                    {
+                        Unlock();
+                    }
+
+                    string before = ElementState(At(target));
+                    _host.Reports.Clear();
+                    if (_sync is null)
+                    {
+                        Follow();
+                    }
+                    else
+                    {
+                        _sync.Reconcile(_file);
+                    }
+
+                    bool changed = before != ElementState(At(target));
+                    if (step == unlockAt)
+                    {
+                        // With no reading at all, a differing default still warrants a warning while locked.
+                        Assert.That(reports[step], Is.EqualTo(changed || !edit.Remembered), $"{combination}, step {step}");
+                        break;
+                    }
+
+                    Assert.That(changed, Is.False, $"{combination}, step {step}: locked");
+                    reports[step] = _host.Reports.Any(r => r.Kind == HtmlCompositionReportKind.LockedElements && r.Message == target);
+                }
+
+                if (unlockAt == reports.Length)
+                {
+                    Unlock();
+                    _sync!.Reconcile(_file);
+                }
+
+                _sync!.Dispose();
+                _sync = null;
+                return ElementState(At(target));
+            }
+        }
+    }
+
+    private const string RuleComposition = """
+        <!doctype html>
+        <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"extra","type":"number","default":1}]'>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="other" class="clip" data-start="6" data-duration="1" data-track-index="1">Other</section>
+          <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+          <section id="caption" class="clip" data-start="1" data-duration="4" data-track-index="3">Caption</section>
+          <audio id="music" src="a.mp3" data-start="5" data-duration="1" data-track-index="7" data-media-start="1" data-volume="0.5"></audio>
+        </div>
+        </body>
+        </html>
+        """;
+
+    [Test]
+    public void A_locked_element_is_reported_exactly_when_the_file_would_change_it()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp3"), []);
+        File.WriteAllBytes(Path.Combine(_folder, "b.mp3"), []);
+        (string Name, Func<string> Edited)[] edits =
+        [
+            ("nothing", () => RuleComposition),
+            ("whitespace only", () => Edit(RuleComposition, "<body>", "<body> ")),
+            ("another clip's time", () => Edit(RuleComposition, """id="other" class="clip" data-start="6" """, """id="other" class="clip" data-start="7" """)),
+            ("its own start", () => Edit(RuleComposition, """id="title" class="clip" data-start="1" """, """id="title" class="clip" data-start="2" """)),
+            ("its own duration", () => Edit(RuleComposition, """id="title" class="clip" data-start="1" data-duration="4" """, """id="title" class="clip" data-start="1" data-duration="3" """)),
+            ("its own track index", () => Edit(RuleComposition, "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"2\"", "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"5\"")),
+            ("its own z-index", () => Edit(RuleComposition, "id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" style=\"z-index: 3\" data-start=\"1\"")),
+            ("media start", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"2\" data-volume=\"0.5\"")),
+            ("playback rate", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"1\" data-playback-rate=\"2\" data-volume=\"0.5\"")),
+            ("volume", () => Edit(RuleComposition, "data-media-start=\"1\" data-volume=\"0.5\"", "data-media-start=\"1\" data-volume=\"0.25\"")),
+            ("source", () => Edit(RuleComposition, "src=\"a.mp3\"", "src=\"b.mp3\"")),
+            ("a variable's default", () => Edit(RuleComposition, """{"id":"title","type":"string","default":"Hello"}""", """{"id":"title","type":"string","default":"Bonjour"}""")),
+            ("an added variable", () => Edit(RuleComposition, """{"id":"extra","type":"number","default":1}]""", """{"id":"extra","type":"number","default":1},{"id":"added","type":"string","default":"Added"}]""")),
+            ("a removed variable", () => Edit(RuleComposition, """,{"id":"extra","type":"number","default":1}""", string.Empty)),
+            ("the page's duration", () => Edit(RuleComposition, "data-start=\"0\" data-duration=\"10\" data-width=\"1280\"", "data-start=\"0\" data-duration=\"12\" data-width=\"1280\"")),
+        ];
+        (string Target, string? Layer)[] locks =
+        [
+            ("film", null),
+            ("film", "layer"),
+            ("title", null),
+            ("title", "layer"),
+            ("music", null),
+            ("music", "layer"),
+        ];
+
+        foreach ((string target, string? lockedLayer) in locks)
+        {
+            foreach ((string editName, Func<string> edited) in edits)
+            {
+                string combination = $"locked {target}{(lockedLayer is null ? string.Empty : " on its layer")} with {editName}";
+                File.WriteAllText(_file, RuleComposition);
+                var lockedScene = new Scene(1920, 1080, "locked");
+                var unlockedScene = new Scene(1920, 1080, "unlocked");
+                HtmlCompositionSync lockedSync = Place(lockedScene);
+                HtmlCompositionSync unlockedSync = Place(unlockedScene);
+                try
+                {
+                    Element lockedElement = At(target, lockedScene);
+                    if (lockedLayer is null)
+                    {
+                        lockedElement.IsLocked.Value = true;
+                    }
+                    else
+                    {
+                        lockedScene.Layers.Add(new TimelineLayer { ZIndex = { Value = lockedElement.ZIndex.Value }, IsLocked = { Value = true } });
+                    }
+
+                    Element unlockedElement = At(target, unlockedScene);
+                    string lockedBefore = ElementState(lockedElement);
+                    string unlockedBefore = ElementState(unlockedElement);
+                    string text = edited();
+                    File.WriteAllText(_file, text);
+
+                    int reportsBefore = _host.Reports.Count;
+                    HtmlCompositionChanges lockedChanges = lockedSync.Reconcile(_file);
+                    HtmlCompositionReport[] lockedReports = [.. _host.Reports.Skip(reportsBefore).Where(r => r.Kind == HtmlCompositionReportKind.LockedElements)];
+                    bool reported = lockedReports.Length > 0;
+                    bool nameReported = lockedReports.Any(r => (r.Message ?? string.Empty).Split(", ").Contains(target));
+                    bool warningInNotes = lockedChanges.Notes.Any(note => note.StartsWith("Skipped clips with protected elements or locked layers:", StringComparison.Ordinal));
+
+                    Assert.That(ElementState(lockedElement), Is.EqualTo(lockedBefore), $"{combination}: the locked element is never changed");
+                    Assert.That(reported, Is.EqualTo(nameReported), $"{combination}: a report names the locked element");
+                    Assert.That(warningInNotes, Is.EqualTo(reported), $"{combination}: the warning in the notes matches the report");
+
+                    HtmlCompositionChanges unlockedChanges = unlockedSync.Reconcile(_file);
+                    bool unlockedChanged = !string.Equals(ElementState(unlockedElement), unlockedBefore, StringComparison.Ordinal);
+                    Assert.That(reported, Is.EqualTo(unlockedChanged), $"{combination}: reported exactly when the unlocked reading changes the element");
+
+                    if (lockedLayer is null)
+                    {
+                        lockedElement.IsLocked.Value = false;
+                    }
+                    else
+                    {
+                        lockedScene.Layers.Remove(lockedScene.Layers.Single(layer => layer.IsLocked.Value && layer.ZIndex.Value == lockedElement.ZIndex.Value));
+                    }
+
+                    lockedSync.Reconcile(_file);
+                    string lockedState = StateOf(lockedScene);
+                    string unlockedState = StateOf(unlockedScene);
+                    Assert.That(lockedState, Is.EqualTo(unlockedState), $"{combination}: both scenes are equal after unlocking and reading again");
+                }
+                finally
+                {
+                    lockedSync.Dispose();
+                    unlockedSync.Dispose();
+                }
+            }
+        }
+
+        static string StateOf(Scene scene)
+            => string.Join("\n", scene.Children.OrderBy(e => e.Name.Value, StringComparer.Ordinal)
+                .Select(e => $"{e.Name.Value}: {ElementState(e)}"));
+    }
+
+    [Test]
+    public void A_deferred_source_is_read_after_a_gain_edit_that_writes_nothing()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp3"), []);
+        string replacement = Path.Combine(_folder, "b.mp3");
+        File.WriteAllBytes(replacement, []);
+        File.WriteAllText(_file, PendingComposition("sound"));
+        HtmlCompositionSync sync = Place();
+        Element target = At("media");
+        SourceSound sound = target.Objects.OfType<SourceSound>().Single();
+        var gain = sound.Gain.Value;
+        sound.Gain.Value = 30;
+        sound.Gain.Value = gain;
+        target.IsLocked.Value = true;
+        string edited = Text.Replace("a.mp3", "b.mp3", StringComparison.Ordinal);
+        File.WriteAllText(_file, edited);
+        sync.Reconcile(_file);
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(edited));
+        Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        target.IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(target.Objects.OfType<SourceSound>().Single().Source.Value?.Uri.LocalPath, Is.EqualTo(replacement));
+        Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+    }
+
+    private static string PendingComposition(string media)
+    {
+        string tag = media == "sound" ? "audio" : "video";
+        string file = media == "sound" ? "a.mp3" : "a.mp4";
+        return $"""
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <{tag} id="media" src="{file}" data-start="1" data-duration="2" data-track-index="1" data-media-start="0.5" data-playback-rate="1" data-volume="0.5"></{tag}>
+            </div>
+            </body>
+            </html>
+            """;
+    }
+
+    [TestCase("sound", "gain")]
+    [TestCase("sound", "offset")]
+    [TestCase("sound", "speed")]
+    [TestCase("sound", "start")]
+    [TestCase("sound", "length")]
+    [TestCase("sound", "layer")]
+    [TestCase("video", "offset")]
+    [TestCase("video", "speed")]
+    [TestCase("video", "start")]
+    [TestCase("video", "length")]
+    [TestCase("video", "layer")]
+    public void A_pending_edit_does_not_hide_what_the_file_changes_of_a_locked_element(string media, string pending)
+    {
+        foreach (string name in new[] { "a.mp3", "b.mp3", "a.mp4", "b.mp4" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        string[] fileChanges = ["source", "volume", "media start", "rate", "start", "duration", "track", "nothing"];
+        string[] lockKinds = ["element", "layer"];
+        string[] orders = ["write first", "read first"];
+        bool[] reopens = [false, true];
+        string composition = PendingComposition(media);
+        string extension = media == "sound" ? "mp3" : "mp4";
+
+        foreach (string fileChange in fileChanges)
+        {
+            foreach (string lockKind in lockKinds)
+            {
+                foreach (string order in orders)
+                {
+                    foreach (bool reopen in reopens)
+                    {
+                        string combination = $"{media}, pending {pending}, file {fileChange}, lock {lockKind}, {order}, reopen {reopen}";
+                        File.WriteAllText(_file, composition);
+                        var scene = new Scene(1920, 1080, "s");
+                        HtmlCompositionSync sync = Place(scene);
+                        _host.Reports.Clear();
+                        try
+                        {
+                            Element target = At("media", scene);
+                            if (lockKind == "element")
+                            {
+                                target.IsLocked.Value = true;
+                            }
+                            else
+                            {
+                                scene.Layers.Add(new TimelineLayer { ZIndex = { Value = target.ZIndex.Value }, IsLocked = { Value = true } });
+                            }
+
+                            switch (pending)
+                            {
+                                case "gain":
+                                    target.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+                                    break;
+                                case "offset":
+                                    if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } soundOffset)
+                                    {
+                                        soundOffset.OffsetPosition.Value = MediaTime.FromSeconds(2);
+                                    }
+                                    else
+                                    {
+                                        target.Objects.OfType<SourceVideo>().Single().OffsetPosition.Value = MediaTime.FromSeconds(2);
+                                    }
+
+                                    break;
+                                case "speed":
+                                    if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } soundSpeed)
+                                    {
+                                        soundSpeed.Speed.Value = 150;
+                                    }
+                                    else
+                                    {
+                                        target.Objects.OfType<SourceVideo>().Single().Speed.Value = 150;
+                                    }
+
+                                    break;
+                                case "start":
+                                    target.Start.Value = MediaTime.FromSeconds(4);
+                                    break;
+                                case "length":
+                                    target.Length.Value = MediaTime.FromSeconds(5);
+                                    break;
+                                case "layer":
+                                    target.ZIndex.Value = 5;
+                                    break;
+                            }
+
+                            string edited = fileChange switch
+                            {
+                                "source" => composition.Replace($"src=\"a.{extension}\"", $"src=\"b.{extension}\"", StringComparison.Ordinal),
+                                "volume" => composition.Replace("data-volume=\"0.5\"", "data-volume=\"0.25\"", StringComparison.Ordinal),
+                                "media start" => composition.Replace("data-media-start=\"0.5\"", "data-media-start=\"1\"", StringComparison.Ordinal),
+                                "rate" => composition.Replace("data-playback-rate=\"1\"", "data-playback-rate=\"2\"", StringComparison.Ordinal),
+                                "start" => composition.Replace("data-start=\"1\"", "data-start=\"2\"", StringComparison.Ordinal),
+                                "duration" => composition.Replace("data-duration=\"2\"", "data-duration=\"3\"", StringComparison.Ordinal),
+                                "track" => composition.Replace("data-track-index=\"1\"", "data-track-index=\"3\"", StringComparison.Ordinal),
+                                _ => composition,
+                            };
+                            File.WriteAllText(_file, edited);
+
+                            if (order == "write first")
+                            {
+                                sync.Flush();
+                                sync.Reconcile(_file);
+                            }
+                            else
+                            {
+                                sync.Reconcile(_file);
+                                sync.Flush();
+                            }
+
+                            if (reopen)
+                            {
+                                _scene = scene;
+                                _sync = sync;
+                                OpenAgain();
+                                sync = _sync!;
+                                scene = _scene;
+                            }
+
+                            target = At("media", scene);
+                            if (lockKind == "element")
+                            {
+                                target.IsLocked.Value = false;
+                            }
+                            else
+                            {
+                                foreach (TimelineLayer layer in scene.Layers.Where(layer => layer.IsLocked.Value).ToArray())
+                                {
+                                    scene.Layers.Remove(layer);
+                                }
+                            }
+
+                            sync.Reconcile(_file);
+
+                            using (Assert.EnterMultipleScope())
+                            {
+                                if (fileChange == "nothing")
+                                {
+                                    Assert.That(
+                                        _host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements),
+                                        Is.Empty,
+                                        $"{combination}: a pending edit when the file changes nothing is not reported");
+                                }
+
+                                HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+                                HtmlPlannedElement item = plan.Elements.Single(element => element.Role == HtmlElementRole.Clip && element.ClipId == "media");
+                                HtmlClipInfo clip = item.Clip!;
+                                int pageLayer = At("film", scene).ZIndex.Value;
+                                Assert.That(target.Start.Value, Is.EqualTo(item.Start), $"{combination}: start");
+                                Assert.That(target.Length.Value, Is.EqualTo(item.Length), $"{combination}: length");
+                                Assert.That(target.ZIndex.Value, Is.EqualTo(pageLayer + item.Layer), $"{combination}: layer");
+                                if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } sound)
+                                {
+                                    Assert.That(
+                                        sound.Source.Value?.Uri.LocalPath,
+                                        Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, clip.Source!))),
+                                        $"{combination}: source");
+                                    Assert.That(
+                                        sound.OffsetPosition.Value,
+                                        Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(clip.MediaStart))),
+                                        $"{combination}: media start");
+                                    Assert.That(
+                                        sound.Speed.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Rate(clip.PlaybackRate) * 100)).Within(0.001),
+                                        $"{combination}: playback rate");
+                                    Assert.That(
+                                        sound.Gain.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Volume(clip.Volume) * 100)).Within(0.001),
+                                        $"{combination}: volume");
+                                }
+                                else
+                                {
+                                    SourceVideo video = target.Objects.OfType<SourceVideo>().Single();
+                                    Assert.That(
+                                        video.Source.Value?.Uri.LocalPath,
+                                        Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, clip.Source!))),
+                                        $"{combination}: source");
+                                    Assert.That(
+                                        video.OffsetPosition.Value,
+                                        Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(clip.MediaStart))),
+                                        $"{combination}: media start");
+                                    Assert.That(
+                                        video.Speed.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Rate(clip.PlaybackRate) * 100)).Within(0.001),
+                                        $"{combination}: playback rate");
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            sync.Dispose();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [TestCase("sound", "gain")]
+    [TestCase("sound", "offset")]
+    [TestCase("sound", "speed")]
+    [TestCase("sound", "start")]
+    [TestCase("sound", "length")]
+    [TestCase("sound", "layer")]
+    [TestCase("video", "offset")]
+    [TestCase("video", "speed")]
+    [TestCase("video", "start")]
+    [TestCase("video", "length")]
+    [TestCase("video", "layer")]
+    public void A_pending_edit_keeps_a_file_change_when_nothing_was_remembered_and_the_element_was_unlocked_before_the_reading(string media, string pending)
+    {
+        foreach (string name in new[] { "a.mp3", "b.mp3", "a.mp4", "b.mp4" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        string[] fileChanges = ["source", "volume", "media start", "rate", "start", "duration", "track", "nothing"];
+        string[] lockKinds = ["element", "layer"];
+        string[] orders = ["write first", "read first"];
+        bool[] reopens = [false, true];
+        string composition = PendingComposition(media);
+        string extension = media == "sound" ? "mp3" : "mp4";
+
+        foreach (string fileChange in fileChanges)
+        {
+            foreach (string lockKind in lockKinds)
+            {
+                foreach (string order in orders)
+                {
+                    foreach (bool reopen in reopens)
+                    {
+                        string combination = $"{media}, pending {pending}, file {fileChange}, lock {lockKind}, {order}, reopen {reopen}";
+                        File.WriteAllText(_file, composition);
+                        var scene = new Scene(1920, 1080, "s");
+                        _scene = scene;
+
+                        // The scene remembers nothing of the file: no sync has read the composition when it is saved by an older Beutl.
+                        HtmlCompositionImporter.Add(scene, HtmlCompositionImporter.Prepare(_file, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+                        Element target = At("media", scene);
+                        if (lockKind == "element")
+                        {
+                            target.IsLocked.Value = true;
+                        }
+                        else
+                        {
+                            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = target.ZIndex.Value }, IsLocked = { Value = true } });
+                        }
+
+                        string edited = fileChange switch
+                        {
+                            "source" => composition.Replace($"src=\"a.{extension}\"", $"src=\"b.{extension}\"", StringComparison.Ordinal),
+                            "volume" => composition.Replace("data-volume=\"0.5\"", "data-volume=\"0.25\"", StringComparison.Ordinal),
+                            "media start" => composition.Replace("data-media-start=\"0.5\"", "data-media-start=\"1\"", StringComparison.Ordinal),
+                            "rate" => composition.Replace("data-playback-rate=\"1\"", "data-playback-rate=\"2\"", StringComparison.Ordinal),
+                            "start" => composition.Replace("data-start=\"1\"", "data-start=\"2\"", StringComparison.Ordinal),
+                            "duration" => composition.Replace("data-duration=\"2\"", "data-duration=\"3\"", StringComparison.Ordinal),
+                            "track" => composition.Replace("data-track-index=\"1\"", "data-track-index=\"3\"", StringComparison.Ordinal),
+                            _ => composition,
+                        };
+                        File.WriteAllText(_file, edited);
+
+                        HtmlCompositionSync sync = Follow(scene);
+                        _host.Reports.Clear();
+                        try
+                        {
+                            target = At("media", scene);
+
+                            // The element is unlocked before the reading that carries the person's edit.
+                            if (lockKind == "element")
+                            {
+                                target.IsLocked.Value = false;
+                            }
+                            else
+                            {
+                                foreach (TimelineLayer layer in scene.Layers.Where(layer => layer.IsLocked.Value).ToArray())
+                                {
+                                    scene.Layers.Remove(layer);
+                                }
+                            }
+
+                            switch (pending)
+                            {
+                                case "gain":
+                                    target.Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+                                    break;
+                                case "offset":
+                                    if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } soundOffset)
+                                    {
+                                        soundOffset.OffsetPosition.Value = MediaTime.FromSeconds(2);
+                                    }
+                                    else
+                                    {
+                                        target.Objects.OfType<SourceVideo>().Single().OffsetPosition.Value = MediaTime.FromSeconds(2);
+                                    }
+
+                                    break;
+                                case "speed":
+                                    if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } soundSpeed)
+                                    {
+                                        soundSpeed.Speed.Value = 150;
+                                    }
+                                    else
+                                    {
+                                        target.Objects.OfType<SourceVideo>().Single().Speed.Value = 150;
+                                    }
+
+                                    break;
+                                case "start":
+                                    target.Start.Value = MediaTime.FromSeconds(4);
+                                    break;
+                                case "length":
+                                    target.Length.Value = MediaTime.FromSeconds(5);
+                                    break;
+                                case "layer":
+                                    target.ZIndex.Value = 5;
+                                    break;
+                            }
+
+                            // The file changes elsewhere while the person's edit waits to be written.
+                            File.WriteAllText(_file, File.ReadAllText(_file).Replace("data-duration=\"10\" data-width", "data-duration=\"11\" data-width", StringComparison.Ordinal));
+                            if (order == "write first")
+                            {
+                                sync.Flush();
+                                sync.Reconcile(_file);
+                            }
+                            else
+                            {
+                                sync.Reconcile(_file);
+                                sync.Flush();
+                            }
+
+                            if (reopen)
+                            {
+                                OpenAgain();
+                                sync = _sync!;
+                                scene = _scene;
+                            }
+
+                            sync.Reconcile(_file);
+                            target = At("media", scene);
+                            using (Assert.EnterMultipleScope())
+                            {
+                                Assert.That(
+                                    _host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements),
+                                    Is.Empty,
+                                    $"{combination}: an unlocked element gives no locked report");
+
+                                HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+                                HtmlPlannedElement item = plan.Elements.Single(element => element.Role == HtmlElementRole.Clip && element.ClipId == "media");
+                                HtmlClipInfo clip = item.Clip!;
+                                int pageLayer = At("film", scene).ZIndex.Value;
+                                Assert.That(target.Start.Value, Is.EqualTo(item.Start), $"{combination}: start");
+                                Assert.That(target.Length.Value, Is.EqualTo(item.Length), $"{combination}: length");
+                                if (fileChange != "track")
+                                {
+                                    // What the file asked for the layer of a clip that a lock held on the first reading without memory is not
+                                    // a change of the value this matrix carries.
+                                    Assert.That(target.ZIndex.Value, Is.EqualTo(pageLayer + item.Layer), $"{combination}: layer");
+                                }
+                                if (target.Objects.OfType<SourceSound>().SingleOrDefault() is { } sound)
+                                {
+                                    Assert.That(
+                                        sound.Source.Value?.Uri.LocalPath,
+                                        Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, clip.Source!))),
+                                        $"{combination}: source");
+                                    Assert.That(
+                                        sound.OffsetPosition.Value,
+                                        Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(clip.MediaStart))),
+                                        $"{combination}: media start");
+                                    Assert.That(
+                                        sound.Speed.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Rate(clip.PlaybackRate) * 100)).Within(0.001),
+                                        $"{combination}: playback rate");
+                                    Assert.That(
+                                        sound.Gain.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Volume(clip.Volume) * 100)).Within(0.001),
+                                        $"{combination}: volume");
+                                }
+                                else
+                                {
+                                    SourceVideo video = target.Objects.OfType<SourceVideo>().Single();
+                                    Assert.That(
+                                        video.Source.Value?.Uri.LocalPath,
+                                        Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, clip.Source!))),
+                                        $"{combination}: source");
+                                    Assert.That(
+                                        video.OffsetPosition.Value,
+                                        Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(clip.MediaStart))),
+                                        $"{combination}: media start");
+                                    Assert.That(
+                                        video.Speed.Value,
+                                        Is.EqualTo((float)(HtmlMediaDefaults.Rate(clip.PlaybackRate) * 100)).Within(0.001),
+                                        $"{combination}: playback rate");
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            sync.Dispose();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [TestCase("plain")]
+    [TestCase("undo")]
+    [TestCase("reopen")]
+    public void A_held_back_variable_and_layer_change_ends_when_the_file_goes_back_after_a_local_write(string mode)
+    {
+        foreach (string name in new[] { "a.mp3", "b.mp3" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        string[] variableChanges = ["default", "added", "removed"];
+        string[] layerChanges = ["track", "z-index", "track and z-index"];
+        foreach (string variableChange in variableChanges)
+        {
+            foreach (string layerChange in layerChanges)
+            {
+                string combination = $"variables {variableChange} with {layerChange} on {mode}";
+                foreach (string stale in Directory.EnumerateFiles(_folder))
+                {
+                    if (Path.GetFileName(stale) is not ("a.mp3" or "b.mp3"))
+                    {
+                        File.Delete(stale);
+                    }
+                }
+
+                File.WriteAllText(_file, RuleComposition);
+                var scene = new Scene(1920, 1080, "s");
+                _scene = scene;
+                HtmlCompositionSync sync = Place(scene);
+                _sync = sync;
+                try
+                {
+                    Element title = At("title", scene);
+                    string initial = ElementState(title);
+                    HistoryHarness? history = mode == "undo" ? WriteBetweenSteps(new HistoryHarness(scene)) : null;
+                    try
+                    {
+                        title.IsLocked.Value = true;
+                        history?.History.Commit();
+                        string variableEdited = variableChange switch
+                        {
+                            "default" => RuleComposition.Replace("""{"id":"title","type":"string","default":"Hello"}""", """{"id":"title","type":"string","default":"Hi"}""", StringComparison.Ordinal),
+                            "added" => RuleComposition.Replace("""{"id":"extra","type":"number","default":1}]""", """{"id":"extra","type":"number","default":1},{"id":"added","type":"string","default":"Added"}]""", StringComparison.Ordinal),
+                            _ => RuleComposition.Replace(""",{"id":"extra","type":"number","default":1}""", string.Empty, StringComparison.Ordinal),
+                        };
+                        string edited = layerChange switch
+                        {
+                            "track" => variableEdited.Replace("id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"2\"", "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"5\"", StringComparison.Ordinal),
+                            "z-index" => variableEdited.Replace("id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" style=\"z-index: 3\" data-start=\"1\"", StringComparison.Ordinal),
+                            _ => variableEdited
+                                .Replace("id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"2\"", "id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"5\"", StringComparison.Ordinal)
+                                .Replace("id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" style=\"z-index: 3\" data-start=\"1\"", StringComparison.Ordinal),
+                        };
+                        File.WriteAllText(_file, edited);
+                        sync.Reconcile(_file);
+                        history?.History.Commit();
+                        if (mode == "reopen")
+                        {
+                            SaveAndReload();
+                            sync = Follow();
+                            scene = _scene;
+                            title = At("title", scene);
+                        }
+
+                        title.IsLocked.Value = false;
+                        history?.History.Commit();
+
+                        At("other", scene).Start.Value = MediaTime.FromSeconds(7);
+                        history?.History.Commit();
+                        if (mode == "undo")
+                        {
+                            history!.History.Undo();
+                        }
+                        else
+                        {
+                            sync.Flush();
+                        }
+
+                        File.WriteAllText(_file, RuleComposition);
+                        sync.Reconcile(_file);
+
+                        Assert.That(
+                            ElementState(At("title", scene)),
+                            Is.EqualTo(initial),
+                            $"{combination}: the title takes back what the file says");
+                    }
+                    finally
+                    {
+                        history?.Dispose();
+                    }
+                }
+                finally
+                {
+                    sync.Dispose();
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void A_held_back_edit_that_the_file_takes_back_is_no_longer_reported_and_one_that_stays_is_taken_on_unlock()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        title.IsLocked.Value = true;
+        string moved = Composition.Replace("""<section id="title" class="clip" data-start="1" """, """<section id="title" class="clip" data-start="2" """);
+        File.WriteAllText(_file, moved);
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Message, Is.EqualTo("title"));
+            Assert.That(changes.Notes, Has.Some.StartsWith("Skipped clips with protected elements or locked layers: title."));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        // The file goes back to what the element has: the deferral ends.
+        File.WriteAllText(_file, Composition);
+        _host.Reports.Clear();
+        HtmlCompositionChanges back = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(back.Notes, Has.None.StartsWith("Skipped clips"));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        // A held-back edit that stays is taken when the clip is unlocked, after another clip was edited in between.
+        File.WriteAllText(_file, moved);
+        sync.Reconcile(_file);
+        Assert.That(_host.Reports.Count(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.EqualTo(1));
+        At("intro").Start.Value = MediaTime.FromSeconds(0.5);
+        sync.Flush();
+        _host.Reports.Clear();
+        HtmlCompositionChanges stillHeld = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements).Message, Does.Contain("title"));
+            Assert.That(stillHeld.Notes, Has.Some.Contains("title"));
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        _host.Reports.Clear();
+        title.IsLocked.Value = false;
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(title.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    private const string VideoWithSoundComposition = """
+        <!doctype html>
+        <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <video id="demo" src="a.mp4" data-start="1" data-duration="4" data-has-audio="true" data-media-start="1" data-playback-rate="1" data-volume="0.5" data-track-index="3"></video>
+          <section id="title" class="clip" data-start="12" data-duration="3" data-track-index="2">Title</section>
+        </div>
+        </body>
+        </html>
+        """;
+
+    private static Element[] VideoTargets(Scene scene, string target)
+    {
+        Element picture = At(scene, "demo");
+        Element sound = At(scene, "demo (audio)");
+        return target switch
+        {
+            "picture" => [picture],
+            "sound" => [sound],
+            _ => [picture, sound],
+        };
+    }
+
+    private static Element At(Scene scene, string name) => scene.Children.Single(e => e.Name.Value == name);
+
+    private static void LockVideoTarget(Scene scene, string target, string kind)
+    {
+        Element[] elements = VideoTargets(scene, target);
+        if (kind == "element")
+        {
+            foreach (Element element in elements)
+            {
+                element.IsLocked.Value = true;
+            }
+
+            return;
+        }
+
+        foreach (int layer in elements.Select(element => element.ZIndex.Value).Distinct().ToArray())
+        {
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } });
+        }
+    }
+
+    private static void UnlockVideoTarget(Scene scene, string target, string kind)
+    {
+        if (kind == "element")
+        {
+            foreach (Element element in VideoTargets(scene, target))
+            {
+                element.IsLocked.Value = false;
+            }
+
+            return;
+        }
+
+        foreach (TimelineLayer layer in scene.Layers.Where(layer => layer.IsLocked.Value).ToArray())
+        {
+            scene.Layers.Remove(layer);
+        }
+    }
+
+    private static void EditVideoWithItsSound(Scene scene, string edit)
+    {
+        switch (edit)
+        {
+            case "gain":
+                At(scene, "demo (audio)").Objects.OfType<SourceSound>().Single().Gain.Value = 30;
+                break;
+            case "slip":
+                foreach (Element element in VideoTargets(scene, "both"))
+                {
+                    if (element.Objects.OfType<SourceVideo>().FirstOrDefault() is { } video)
+                    {
+                        video.OffsetPosition.Value += MediaTime.FromSeconds(0.25);
+                    }
+                    else if (element.Objects.OfType<SourceSound>().FirstOrDefault() is { } sound)
+                    {
+                        sound.OffsetPosition.Value += MediaTime.FromSeconds(0.25);
+                    }
+                }
+
+                break;
+            default:
+                foreach (Element element in VideoTargets(scene, "both"))
+                {
+                    if (element.Objects.OfType<SourceVideo>().FirstOrDefault() is { } video)
+                    {
+                        video.Speed.Value = 150;
+                    }
+                    else if (element.Objects.OfType<SourceSound>().FirstOrDefault() is { } sound)
+                    {
+                        sound.Speed.Value = 150;
+                    }
+                }
+
+                break;
+        }
+    }
+
+    [TestCase("picture", "start")]
+    [TestCase("picture", "duration")]
+    [TestCase("picture", "media start")]
+    [TestCase("picture", "playback rate")]
+    [TestCase("picture", "volume")]
+    [TestCase("picture", "source")]
+    [TestCase("picture", "track")]
+    [TestCase("sound", "start")]
+    [TestCase("sound", "duration")]
+    [TestCase("sound", "media start")]
+    [TestCase("sound", "playback rate")]
+    [TestCase("sound", "volume")]
+    [TestCase("sound", "source")]
+    [TestCase("sound", "track")]
+    [TestCase("both", "start")]
+    [TestCase("both", "duration")]
+    [TestCase("both", "media start")]
+    [TestCase("both", "playback rate")]
+    [TestCase("both", "volume")]
+    [TestCase("both", "source")]
+    [TestCase("both", "track")]
+    public void A_held_back_video_with_its_sound_is_reported_only_when_an_unlocked_reading_changes_it(string lockedTarget, string held)
+    {
+        foreach (string name in new[] { "a.mp4", "b.mp4" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        (string Attribute, string Changed, string Back) first = held switch
+        {
+            "start" => ("data-start", "2", "1"),
+            "duration" => ("data-duration", "3", "4"),
+            "media start" => ("data-media-start", "2", "1"),
+            "playback rate" => ("data-playback-rate", "2", "1"),
+            "volume" => ("data-volume", "0.2", "0.5"),
+            "source" => ("src", "b.mp4", "a.mp4"),
+            _ => ("data-track-index", "7", "3"),
+        };
+        string sameField = held switch
+        {
+            "volume" => "gain",
+            "media start" => "slip",
+            "playback rate" => "speed",
+            _ => string.Empty,
+        };
+        List<string> secondChanges = ["file"];
+        secondChanges.AddRange(new[] { "gain", "slip", "speed" }.Where(edit => edit != sameField).Select(edit => "person " + edit));
+        (string Attribute, string Changed) secondFile = held == "volume" ? ("data-start", "2") : ("data-volume", "0.2");
+        string[] lockKinds = ["element", "layer"];
+        bool[] takeBacks = [true, false];
+        string[] steps = ["held file change", "second change", "first taken back", "title edit 1", "title edit 2", "title edit 3"];
+
+        foreach (string lockKind in lockKinds)
+        {
+            foreach (string secondChange in secondChanges)
+            {
+                foreach (bool back in takeBacks)
+                {
+                    string combination = $"locked {lockedTarget} by {lockKind}, held {held}, second {secondChange}, taken back {back}";
+                    File.WriteAllText(_file, VideoWithSoundComposition);
+                    var lockedScene = new Scene(1920, 1080, "locked");
+                    _scene = lockedScene;
+                    HtmlCompositionSync lockedSync = Place(lockedScene);
+                    _host.Reports.Clear();
+                    try
+                    {
+                        LockVideoTarget(lockedScene, lockedTarget, lockKind);
+
+                        // Runs one step on a scene. When unlock is true, the locked target is unlocked at the moment of the reading.
+                        void RunStep(int step, Scene scene, HtmlCompositionSync sync, bool unlock, out bool changed)
+                        {
+                            string State() => string.Join("|", VideoTargets(scene, lockedTarget).Select(ElementState));
+                            string before;
+                            changed = false;
+                            switch (step)
+                            {
+                                case 0:
+                                    File.WriteAllText(_file, SetAttribute(File.ReadAllText(_file), "demo", first.Attribute, first.Changed));
+                                    if (unlock)
+                                    {
+                                        UnlockVideoTarget(scene, lockedTarget, lockKind);
+                                    }
+
+                                    before = State();
+                                    sync.Reconcile(_file);
+                                    changed = !string.Equals(before, State(), StringComparison.Ordinal);
+                                    break;
+                                case 1:
+                                    if (secondChange == "file")
+                                    {
+                                        File.WriteAllText(_file, SetAttribute(File.ReadAllText(_file), "demo", secondFile.Attribute, secondFile.Changed));
+                                        if (unlock)
+                                        {
+                                            UnlockVideoTarget(scene, lockedTarget, lockKind);
+                                        }
+
+                                        before = State();
+                                        sync.Reconcile(_file);
+                                        changed = !string.Equals(before, State(), StringComparison.Ordinal);
+                                    }
+                                    else
+                                    {
+                                        EditVideoWithItsSound(scene, secondChange["person ".Length..]);
+                                        if (unlock)
+                                        {
+                                            UnlockVideoTarget(scene, lockedTarget, lockKind);
+                                        }
+
+                                        before = State();
+                                        sync.Flush();
+                                        sync.Reconcile(_file);
+                                        changed = !string.Equals(before, State(), StringComparison.Ordinal);
+                                    }
+
+                                    break;
+                                case 2:
+                                    if (back)
+                                    {
+                                        File.WriteAllText(_file, SetAttribute(File.ReadAllText(_file), "demo", first.Attribute, first.Back));
+                                    }
+
+                                    if (unlock)
+                                    {
+                                        UnlockVideoTarget(scene, lockedTarget, lockKind);
+                                    }
+
+                                    before = State();
+                                    sync.Reconcile(_file);
+                                    changed = !string.Equals(before, State(), StringComparison.Ordinal);
+                                    break;
+                                default:
+                                    At(scene, "title").Start.Value += MediaTime.FromSeconds(0.5);
+                                    if (unlock)
+                                    {
+                                        UnlockVideoTarget(scene, lockedTarget, lockKind);
+                                    }
+
+                                    before = State();
+                                    sync.Flush();
+                                    sync.Reconcile(_file);
+                                    changed = !string.Equals(before, State(), StringComparison.Ordinal);
+                                    break;
+                            }
+                        }
+
+                        bool[] reported = new bool[steps.Length];
+                        for (int step = 0; step < steps.Length; step++)
+                        {
+                            int before = _host.Reports.Count(report => report.Kind == HtmlCompositionReportKind.LockedElements);
+                            RunStep(step, lockedScene, lockedSync, unlock: false, out _);
+                            reported[step] = _host.Reports.Count(report => report.Kind == HtmlCompositionReportKind.LockedElements) > before;
+                        }
+
+                        string finalText = File.ReadAllText(_file);
+
+                        // The second scene runs the same steps, with the target unlocked at the moment of each reading in turn.
+                        for (int step = 0; step < steps.Length; step++)
+                        {
+                            File.WriteAllText(_file, VideoWithSoundComposition);
+                            var probeScene = new Scene(1920, 1080, "probe");
+                            var probeHost = new TestHost(_folder);
+                            HtmlCompositionImporter.Add(probeScene, HtmlCompositionImporter.Prepare(_file, InPlaceBrowser.Services), probeHost.GetElementUri, autoAdjustDuration: true);
+                            var probeSync = new HtmlCompositionSync(probeScene, probeHost)
+                            {
+                                Watches = false,
+                                WriteDelay = TimeSpan.FromHours(1),
+                                ReadDelay = TimeSpan.FromHours(1),
+                            };
+                            probeSync.Start();
+                            LockVideoTarget(probeScene, lockedTarget, lockKind);
+                            try
+                            {
+                                for (int before = 0; before < step; before++)
+                                {
+                                    RunStep(before, probeScene, probeSync, unlock: false, out _);
+                                }
+
+                                RunStep(step, probeScene, probeSync, unlock: true, out bool changed);
+                                Assert.That(reported[step], Is.EqualTo(changed), $"{combination}, step '{steps[step]}': a report is made exactly when the unlocked reading changes the element");
+                            }
+                            finally
+                            {
+                                probeSync.Dispose();
+                            }
+                        }
+
+                        File.WriteAllText(_file, finalText);
+                        UnlockVideoTarget(lockedScene, lockedTarget, lockKind);
+                        lockedSync.Reconcile(_file);
+
+                        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+                        HtmlPlannedElement pictureItem = plan.Elements.Single(item => item.Role == HtmlElementRole.Clip && item.ClipId == "demo");
+                        HtmlPlannedElement soundItem = plan.Elements.Single(item => item.Role == HtmlElementRole.Audio && item.ClipId == "demo");
+                        HtmlClipInfo pictureClip = pictureItem.Clip!;
+                        HtmlClipInfo soundClip = soundItem.Clip!;
+                        int pageLayer = At("film", lockedScene).ZIndex.Value;
+                        Element picture = At(lockedScene, "demo");
+                        Element sound = At(lockedScene, "demo (audio)");
+                        SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+                        SourceSound heard = sound.Objects.OfType<SourceSound>().Single();
+                        using (Assert.EnterMultipleScope())
+                        {
+                            Assert.That(picture.Start.Value, Is.EqualTo(pictureItem.Start), $"{combination}: the picture's start after the unlock");
+                            Assert.That(picture.Length.Value, Is.EqualTo(pictureItem.Length), $"{combination}: the picture's length after the unlock");
+                            if (lockedTarget != "sound" || held != "track")
+                            {
+                                // A locked sound keeps its layer and settles a track change of the picture below it; that arrangement is left
+                                // as it was before this fix.
+                                Assert.That(picture.ZIndex.Value, Is.EqualTo(pageLayer + pictureItem.Layer), $"{combination}: the picture's layer after the unlock");
+                            }
+                            Assert.That(
+                                video.Source.Value?.Uri.LocalPath,
+                                Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, pictureClip.Source!))),
+                                $"{combination}: the picture's source after the unlock");
+                            Assert.That(
+                                video.OffsetPosition.Value,
+                                Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(pictureClip.MediaStart))),
+                                $"{combination}: the picture's media start after the unlock");
+                            Assert.That(
+                                video.Speed.Value,
+                                Is.EqualTo((float)(HtmlMediaDefaults.Rate(pictureClip.PlaybackRate) * 100)).Within(0.001),
+                                $"{combination}: the picture's playback rate after the unlock");
+                            Assert.That(sound.Start.Value, Is.EqualTo(soundItem.Start), $"{combination}: the sound's start after the unlock");
+                            Assert.That(sound.Length.Value, Is.EqualTo(soundItem.Length), $"{combination}: the sound's length after the unlock");
+                            Assert.That(sound.ZIndex.Value, Is.EqualTo(pageLayer + soundItem.Layer), $"{combination}: the sound's layer after the unlock");
+                            Assert.That(
+                                heard.Source.Value?.Uri.LocalPath,
+                                Is.EqualTo(Path.GetFullPath(Path.Combine(_folder, soundClip.Source!))),
+                                $"{combination}: the sound's source after the unlock");
+                            Assert.That(
+                                heard.OffsetPosition.Value,
+                                Is.EqualTo(MediaTime.FromSeconds(HtmlMediaDefaults.Start(soundClip.MediaStart))),
+                                $"{combination}: the sound's media start after the unlock");
+                            Assert.That(
+                                heard.Speed.Value,
+                                Is.EqualTo((float)(HtmlMediaDefaults.Rate(soundClip.PlaybackRate) * 100)).Within(0.001),
+                                $"{combination}: the sound's playback rate after the unlock");
+                            Assert.That(
+                                heard.Gain.Value,
+                                Is.EqualTo((float)(HtmlMediaDefaults.Volume(soundClip.Volume) * 100)).Within(0.001),
+                                $"{combination}: the sound's volume after the unlock");
+                        }
+                    }
+                    finally
+                    {
+                        lockedSync.Dispose();
+                    }
+                }
+            }
+        }
+    }
+
+    [TestCase("img", "none")]
+    [TestCase("img", "invisible")]
+    [TestCase("img", "unsupported")]
+    [TestCase("video", "none")]
+    [TestCase("video", "invisible")]
+    [TestCase("video", "unsupported")]
+    [TestCase("img", "waiting")]
+    [TestCase("video", "waiting")]
+    public void A_locked_picture_that_the_page_gave_no_place_for_is_not_reported_and_one_that_still_waits_is_laid_out_after_the_unlock(string kind, string answer)
+    {
+        foreach (string name in new[] { "a.mp3", "a.mp4", "photo.png", "b.png" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        string photoTag = kind == "img"
+            ? """<img id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="8">"""
+            : """<video id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="8"></video>""";
+        File.WriteAllText(_file, Composition.Replace("</div>", photoTag + "</div>"));
+        var pages = new FakePages((_, id) =>
+        {
+            if (id != "photo")
+            {
+                return null;
+            }
+
+            bool isNew = File.ReadAllText(_file).Contains("src=\"b.png\"", StringComparison.Ordinal);
+            if (!isNew || answer is "placed" or "waiting")
+            {
+                return Placed("photo", opacity: isNew ? 1 : 0.5);
+            }
+
+            return answer switch
+            {
+                "none" => null,
+                "invisible" => Placed("photo", opacity: 1) with { Visible = false },
+                _ => Placed("photo", opacity: 1, unsupported: ["a filter"]),
+            };
+        });
+        _host.Services = new HtmlCompositionServices(
+            MediaSize: (path, _) => path.EndsWith("photo.png", StringComparison.Ordinal) ? (40, 20) : (200, 200),
+            Pages: pages);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file, _host.Services), _host.GetElementUri, autoAdjustDuration: true);
+        HtmlCompositionSync sync = Follow();
+
+        File.WriteAllText(_file, SetAttribute(File.ReadAllText(_file), "photo", "src", "b.png"));
+        if (answer == "waiting")
+        {
+            // The picture takes the new file without the page being asked about it, and waits for the layout.
+            sync.Reconcile(_file);
+            Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %").And.Contain("opacity 50"), "the picture took the file and waits");
+        }
+        else
+        {
+            // The page is asked about the new file and gives it no place (or gives it one).
+            sync.PrepareAll();
+            sync.Reconcile(_file);
+            sync.PrepareAll();
+            sync.Reconcile(_file);
+            Assert.That(Photo, Does.StartWith("b.png:"), "the picture took the file");
+        }
+
+        string beforeLock = Photo;
+        At("photo").IsLocked.Value = true;
+        _host.Reports.Clear();
+        for (int i = 1; i <= 3; i++)
+        {
+            string combination = $"{kind} {answer}, later edit {i}";
+            int before = _host.Reports.Count(report => report.Kind == HtmlCompositionReportKind.LockedElements);
+            At("title").Start.Value = MediaTime.FromSeconds(12 + i);
+            sync.Flush();
+            sync.PrepareAll();
+            sync.Reconcile(_file);
+            int reports = _host.Reports.Count(report => report.Kind == HtmlCompositionReportKind.LockedElements) - before;
+            if (answer == "waiting")
+            {
+                Assert.That(reports, Is.GreaterThan(0), $"{combination}: a picture that still waits is reported");
+            }
+            else
+            {
+                Assert.That(reports, Is.EqualTo(0), $"{combination}: a picture that waits for nothing is not reported");
+            }
+
+            Assert.That(Photo, Is.EqualTo(beforeLock), $"{combination}: the locked picture is left as it is");
+        }
+
+        _host.Reports.Clear();
+        At("photo").IsLocked.Value = false;
+        sync.PrepareAll();
+        HtmlCompositionChanges unlocked = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(report => report.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty, $"{kind} {answer}: nothing is locked any longer");
+            if (answer == "waiting")
+            {
+                Assert.That(unlocked.Updated, Does.Contain("photo"), $"{kind} {answer}: the unlocked reading lays the picture out");
+                Assert.That(Photo, Is.EqualTo(LargePhoto), $"{kind} {answer}: the picture that waited is laid out after the unlock");
+            }
+            else
+            {
+                Assert.That(unlocked.Updated, Does.Not.Contain("photo"), $"{kind} {answer}: the unlocked reading changes nothing of the picture");
+                Assert.That(Photo, Is.EqualTo(beforeLock), $"{kind} {answer}: the picture the page gave no place keeps its place");
+            }
+        }
+    }
+
+    [Test]
+    public void A_locked_picture_that_still_waits_to_be_laid_out_for_another_file_is_reported_and_kept()
+    {
+        AddPhoto();
+        RenamePhoto("photo.png", "b.png");
+        // The picture takes the new file without the page being asked where it puts it, and waits for the layout.
+        _sync!.Reconcile(_file);
+        Assert.That(Photo, Is.EqualTo("b.png: 250 x 250 % at (-530, -305), opacity 50"));
+
+        At("photo").IsLocked.Value = true;
+        _sync.PrepareAll();
+        HtmlCompositionChanges changes = _sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements).Message, Is.EqualTo("photo"));
+            Assert.That(changes.Notes, Has.Some.StartsWith("Skipped clips with protected elements or locked layers: photo."));
+            Assert.That(Photo, Is.EqualTo("b.png: 250 x 250 % at (-530, -305), opacity 50"), "the locked picture is left as it is");
+        }
+
+        _host.Reports.Clear();
+        At("photo").IsLocked.Value = false;
+        _sync.PrepareAll();
+        _sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Photo, Is.EqualTo(LargePhoto));
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_page_that_the_person_resized_and_locked_is_not_reported_for_a_new_page_duration(bool byLayer)
+    {
+        HtmlCompositionSync sync = Place();
+        Element page = At("film");
+        page.Length.Value = MediaTime.FromSeconds(15);
+        if (byLayer)
+        {
+            _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = page.ZIndex.Value }, IsLocked = { Value = true } });
+        }
+        else
+        {
+            page.IsLocked.Value = true;
+        }
+
+        File.WriteAllText(_file, Composition.Replace("data-duration=\"10\"", "data-duration=\"12\""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.LockedElements), Is.Empty);
+            Assert.That(changes.Notes, Has.None.StartsWith("Skipped clips"));
+            Assert.That(page.Length.Value, Is.EqualTo(MediaTime.FromSeconds(15)));
+        }
     }
 
     [Test]
@@ -2758,6 +4295,17 @@ public sealed class HtmlCompositionSyncTests
     {
         Assert.That(html.Split(before), Has.Length.EqualTo(2), $"'{before}' is in the file once");
         return html.Replace(before, after, StringComparison.Ordinal);
+    }
+
+    // Puts a value on an attribute of the tag of a clip, as a person or an agent changes the file.
+    private static string SetAttribute(string html, string id, string attribute, string value)
+    {
+        Match tag = Regex.Match(html, $"<[a-z]+ id=\"{Regex.Escape(id)}\"[^>]*>");
+        Assert.That(tag.Success, Is.True, $"the file names '{id}'");
+        string changed = Regex.IsMatch(tag.Value, $" {attribute}=\"[^\"]*\"")
+            ? Regex.Replace(tag.Value, $" {attribute}=\"[^\"]*\"", $" {attribute}=\"{value}\"")
+            : tag.Value.Insert(tag.Value.Length - 1, $" {attribute}=\"{value}\"");
+        return html[..tag.Index] + changed + html[(tag.Index + tag.Length)..];
     }
 
     private (int Music, int One, int Two, int Title) StackLayers()

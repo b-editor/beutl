@@ -320,7 +320,7 @@ internal sealed partial class HtmlCompositionSync
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
 
         /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
-        public Dictionary<string, JsonElement> Defaults { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, JsonElement> Defaults { get; set; } = s_missingDefaults;
 
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }
@@ -383,7 +383,7 @@ internal sealed partial class HtmlCompositionSync
     /// <summary>
     /// The file that a picture was laid out for, or null when it was given another one since, with whether that was a step of history.
     /// </summary>
-    private readonly record struct LaidOutPicture(string? Source, bool IsStep = false);
+    private readonly record struct LaidOutPicture(string? Source, bool IsStep = false, bool Waits = false);
 
     private readonly record struct ClipRaw(
         int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume, long? Start, long? Length);

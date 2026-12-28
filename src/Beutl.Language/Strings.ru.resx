@@ -266,6 +266,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>Эти элементы — копии клипов из файла. Они остаются как есть и не следуют за файлом: {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>Изменения файла не были применены к этим клипам, потому что их элементы или слои заблокированы или защищены: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Сохраните все несохранённые правки и дождитесь завершения активных экспортов, прежде чем снова открывать проект с диска.</value>
   </data>

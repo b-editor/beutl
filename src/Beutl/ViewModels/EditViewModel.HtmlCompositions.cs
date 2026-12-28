@@ -235,7 +235,7 @@ public sealed partial class EditViewModel
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message));
                         break;
                     case HtmlCompositionReportKind.LockedElements:
-                        notifications.ShowWarning(title, report.Message ?? string.Empty);
+                        notifications.ShowWarning(title, string.Format(Strings.HtmlCompositionLockedElementsFormat, report.Message));
                         break;
                     case HtmlCompositionReportKind.CopiedElements:
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message));
