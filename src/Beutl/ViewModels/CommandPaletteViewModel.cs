@@ -260,7 +260,7 @@ public sealed class CommandPaletteViewModel : IDisposable
     {
         var interaction = new CommandPaletteInteractionSession(this, item.DisplayName);
         _interaction = interaction;
-        _viewConfig.UpdateRecentCommand(item.Command.Id);
+        RememberCommand(item.Command.Id);
         try
         {
             Task operation = item.ExecuteAsync(interaction);
@@ -284,6 +284,19 @@ public sealed class CommandPaletteViewModel : IDisposable
             }
 
             interaction.Dispose();
+        }
+    }
+
+    // A change of the settings saves them, which can fail. The command, which may itself be Save, runs all the same.
+    private void RememberCommand(string commandId)
+    {
+        try
+        {
+            _viewConfig.UpdateRecentCommand(commandId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to update the recent commands. Command: {CommandId}", commandId);
         }
     }
 

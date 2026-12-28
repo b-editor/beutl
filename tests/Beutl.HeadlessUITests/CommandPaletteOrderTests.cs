@@ -117,6 +117,34 @@ public sealed class CommandPaletteOrderTests
         Assert.That(Ids(palette)[..3], Is.EqualTo(new[] { "test.export", "test.trim", "test.zoom" }));
     }
 
+    [AvaloniaTest]
+    public async Task A_command_still_runs_when_the_recent_commands_cannot_be_saved()
+    {
+        int runs = 0;
+        var (palette, _) = CommandPaletteTestHost.CreatePalette(_ =>
+        {
+            runs++;
+            return Task.CompletedTask;
+        });
+        using (palette)
+        {
+            ViewConfig.ConfigurationChanged += FailToSave;
+            try
+            {
+                palette.Open();
+                await palette.ExecuteSelectedAsync();
+            }
+            finally
+            {
+                ViewConfig.ConfigurationChanged -= FailToSave;
+            }
+
+            Assert.That((runs, palette.IsOpen.Value), Is.EqualTo((1, false)));
+        }
+
+        static void FailToSave(object? sender, EventArgs e) => throw new IOException("The disk is full.");
+    }
+
     private static string[] Ids(CommandPaletteViewModel palette)
         => [.. palette.FilteredCommands.Select(item => item.Command.Id)];
 
