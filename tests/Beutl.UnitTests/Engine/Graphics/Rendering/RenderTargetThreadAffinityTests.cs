@@ -1,9 +1,11 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Threading;
+using Beutl.UnitTests.Engine.Graphics.Backend;
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -169,13 +171,13 @@ public class RenderTargetThreadAffinityTests
                 occupied.Set();
                 release.Wait(TimeSpan.FromSeconds(30));
             });
-            Assert.That(occupied.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(occupied.Wait(TestLimits.Hang), Is.True);
 
             caller = Task.Run(() => GpuResourceRelease.Run(
                 dispatcher,
                 () => Interlocked.Increment(ref executions)));
             Assert.That(
-                SpinWait.SpinUntil(() => caller.IsCompleted, TimeSpan.FromSeconds(10)),
+                SpinWait.SpinUntil(() => caller.IsCompleted, TestLimits.Hang),
                 Is.True,
                 "Run did not return after its bounded wait");
             Assert.That(executions, Is.Zero);
@@ -187,7 +189,7 @@ public class RenderTargetThreadAffinityTests
             release.Set();
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcherJoined = dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcherJoined = dispatcher.Thread.Join(TestLimits.Hang);
         }
 
         Assert.Multiple(() =>
@@ -203,10 +205,14 @@ public class RenderTargetThreadAffinityTests
     [Test]
     public void Repeated_canvas_dispose_behind_a_busy_owning_thread_queues_one_cleanup()
     {
+        VulkanTestEnvironment.EnsureAvailable();
         ImmediateCanvas canvas = RenderThread.Dispatcher.Invoke(() =>
             new ImmediateCanvas(RenderTarget.CreateNull(4, 4), RenderIntent.Preview, 1f, 1f, new Size(4, 4)));
         using var occupied = new ManualResetEventSlim(false);
         using var release = new ManualResetEventSlim(false);
+        // Each cleanup flushes once, and an operation carries the observer to the render thread.
+        var cleanups = new ConcurrentQueue<ImmediateCanvasFlushKind>();
+        using IDisposable observer = ImmediateCanvas.ObserveFlushes(cleanups.Enqueue);
 
         try
         {
@@ -220,9 +226,8 @@ public class RenderTargetThreadAffinityTests
             Assert.That(Task.Run(canvas.Dispose).Wait(TimeSpan.FromSeconds(30)), Is.True);
             Assert.That(canvas.IsDisposed, Is.False, "precondition: the first Dispose left the cleanup queued");
 
-            // A guard on IsDisposed alone would queue a rival cleanup and block for the full deadline.
-            Assert.That(Task.Run(canvas.Dispose).Wait(TimeSpan.FromSeconds(1)), Is.True,
-                "a second Dispose must be turned away immediately, not queue another cleanup");
+            // A guard on IsDisposed alone would queue a rival cleanup here.
+            Assert.That(Task.Run(canvas.Dispose).Wait(TestLimits.Hang), Is.True);
         }
         finally
         {
@@ -231,6 +236,8 @@ public class RenderTargetThreadAffinityTests
 
         RenderThread.Dispatcher.Invoke(() => { });
         Assert.That(canvas.IsDisposed, Is.True);
+        Assert.That(cleanups, Is.EqualTo(new[] { ImmediateCanvasFlushKind.CanvasClose }),
+            "a second Dispose must be turned away, not queue another cleanup");
     }
 
     // The deadline exists for a release that never starts. Once it is running on the owner thread,
@@ -358,20 +365,20 @@ public class RenderTargetThreadAffinityTests
                 occupied.Set();
                 release.Wait(TimeSpan.FromSeconds(30));
             });
-            Assert.That(occupied.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(occupied.Wait(TestLimits.Hang), Is.True);
             caller.Start();
-            Assert.That(callerEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(callerEntered.Wait(TestLimits.Hang), Is.True);
             Assert.That(WaitUntilBlocked(caller), Is.True);
 
             dispatcher.Shutdown();
-            Assert.That(caller.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(caller.Join(TestLimits.Hang), Is.True);
         }
         finally
         {
             release.Set();
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcher.Thread.Join(TestLimits.Hang);
         }
 
         Assert.Multiple(() =>
@@ -399,18 +406,18 @@ public class RenderTargetThreadAffinityTests
 
         try
         {
-            Assert.That(started.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(started.Wait(TestLimits.Hang), Is.True);
             dispatcher.Shutdown();
             Assert.That(caller.IsCompleted, Is.False);
             finish.Set();
-            result = await caller.WaitAsync(TimeSpan.FromSeconds(5));
+            result = await caller.WaitAsync(TestLimits.Hang);
         }
         finally
         {
             finish.Set();
             if (!dispatcher.HasShutdownStarted)
                 dispatcher.Shutdown();
-            dispatcherJoined = dispatcher.Thread.Join(TimeSpan.FromSeconds(5));
+            dispatcherJoined = dispatcher.Thread.Join(TestLimits.Hang);
         }
 
         Assert.Multiple(() =>
@@ -490,33 +497,37 @@ public class RenderTargetThreadAffinityTests
         });
     }
 
-    private static bool WaitUntilReleased(SKSurface surface)
+    // A flush lets go of what the finished commands used, which the render thread does as well. Two threads at that at the
+    // same time broke Skia's list of resources, and Skia stopped the process (#6483).
+    [Test]
+    public void A_canvas_that_is_closed_outside_the_render_thread_does_not_flush_the_shared_GPU_context()
     {
-        for (int i = 0; i < 300; i++)
+        VulkanTestEnvironment.EnsureAvailable();
+        var flushes = new List<ImmediateCanvasFlushKind>();
+        using (ImmediateCanvas.ObserveFlushes(flushes.Add))
+        using (RenderTarget target = RenderTarget.Create(4, 4)!)
+        using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview))
         {
-            if (surface.Handle == IntPtr.Zero)
-            {
-                return true;
-            }
-
-            Thread.Sleep(10);
+            canvas.Clear();
         }
 
-        return false;
+        Assert.That(flushes, Is.Empty);
+
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using (ImmediateCanvas.ObserveFlushes(flushes.Add))
+            using (RenderTarget target = RenderTarget.Create(4, 4)!)
+            using (var canvas = new ImmediateCanvas(target, RenderIntent.Preview))
+            {
+                canvas.Clear();
+            }
+        });
+        Assert.That(flushes, Does.Contain(ImmediateCanvasFlushKind.CanvasClose), "The thread that owns the context does.");
     }
+
+    private static bool WaitUntilReleased(SKSurface surface)
+        => SpinWait.SpinUntil(() => surface.Handle == IntPtr.Zero, TestLimits.Hang);
 
     private static bool WaitUntilBlocked(Thread thread)
-    {
-        for (int i = 0; i < 300; i++)
-        {
-            if ((thread.ThreadState & ThreadState.WaitSleepJoin) != 0)
-            {
-                return true;
-            }
-
-            Thread.Sleep(10);
-        }
-
-        return false;
-    }
+        => SpinWait.SpinUntil(() => (thread.ThreadState & ThreadState.WaitSleepJoin) != 0, TestLimits.Hang);
 }

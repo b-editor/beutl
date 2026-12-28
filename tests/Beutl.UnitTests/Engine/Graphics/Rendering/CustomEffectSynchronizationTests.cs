@@ -296,45 +296,49 @@ public sealed class CustomEffectSynchronizationTests
     public void PublicFilterEffectExecutor_RetainsEffectItemCanvasAndSourceFlushes()
     {
         VulkanTestEnvironment.EnsureAvailable();
-        var bounds = new Rect(0, 0, 16, 12);
-        using var source = new CpuRenderTarget(new PixelSize(
-            (int)bounds.Width,
-            (int)bounds.Height));
-        source.Value.Canvas.Clear(SKColors.OrangeRed);
-        source.Value.Flush();
-        using Bitmap expected = source.Snapshot();
-        using var targets = new EffectTargets
+        // The context belongs to the render thread, and nothing flushes it from another one.
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            new EffectTarget(source, bounds, EffectiveScale.At(1)),
-        };
-        var effect = CreateCopyingCustomEffect();
-        using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
-        using var context = new FilterEffectContext(bounds);
-        context.ApplyTransactional(resource);
-        using var builder = new SKImageFilterBuilder();
-        using var executor = new FilterEffectExecutor(
-            targets,
-            builder,
-            RenderIntent.Preview,
-            RenderRequestPurpose.Auxiliary,
-            drawableBrushMaterializer: null,
-            outputScale: 1,
-            workingScale: 1,
-            maxWorkingScale: 1);
-        var flushes = new List<ImmediateCanvasFlushKind>();
-
-        using (ImmediateCanvas.ObserveFlushes(flushes.Add))
-            executor.Apply(context);
-
-        using Bitmap actual = executor.CurrentTargets.Single().RenderTarget!.Snapshot();
-        Assert.Multiple(() =>
-        {
-            Assert.That(actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()), Is.True);
-            Assert.That(flushes, Is.EqualTo(new[]
+            var bounds = new Rect(0, 0, 16, 12);
+            using var source = new CpuRenderTarget(new PixelSize(
+                (int)bounds.Width,
+                (int)bounds.Height));
+            source.Value.Canvas.Clear(SKColors.OrangeRed);
+            source.Value.Flush();
+            using Bitmap expected = source.Snapshot();
+            using var targets = new EffectTargets
             {
-                ImmediateCanvasFlushKind.SourceSurface,
-                ImmediateCanvasFlushKind.CanvasClose,
-            }), "The public standalone executor must retain its effectItem source and context flushes.");
+                new EffectTarget(source, bounds, EffectiveScale.At(1)),
+            };
+            var effect = CreateCopyingCustomEffect();
+            using FilterEffect.Resource resource = effect.ToResource(CompositionContext.Default);
+            using var context = new FilterEffectContext(bounds);
+            context.ApplyTransactional(resource);
+            using var builder = new SKImageFilterBuilder();
+            using var executor = new FilterEffectExecutor(
+                targets,
+                builder,
+                RenderIntent.Preview,
+                RenderRequestPurpose.Auxiliary,
+                drawableBrushMaterializer: null,
+                outputScale: 1,
+                workingScale: 1,
+                maxWorkingScale: 1);
+            var flushes = new List<ImmediateCanvasFlushKind>();
+
+            using (ImmediateCanvas.ObserveFlushes(flushes.Add))
+                executor.Apply(context);
+
+            using Bitmap actual = executor.CurrentTargets.Single().RenderTarget!.Snapshot();
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.GetPixelSpan().SequenceEqual(expected.GetPixelSpan()), Is.True);
+                Assert.That(flushes, Is.EqualTo(new[]
+                {
+                    ImmediateCanvasFlushKind.SourceSurface,
+                    ImmediateCanvasFlushKind.CanvasClose,
+                }), "The public standalone executor must retain its effectItem source and context flushes.");
+            });
         });
     }
 

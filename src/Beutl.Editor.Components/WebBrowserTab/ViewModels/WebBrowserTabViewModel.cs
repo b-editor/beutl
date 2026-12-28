@@ -336,7 +336,8 @@ internal sealed class WebBrowserTabViewModel : IToolContext
         _canGoBack.Value = canGoBack;
         _canGoForward.Value = canGoForward;
         _errorMessage.Value = isSuccess || _navigationStopped ? null : Strings.WebPageLoadFailed;
-        _navigationStopped = false;
+        // A stopped page can report its end twice, in Stop() and again after it. The mark lasts until something loads.
+        if (isSuccess) _navigationStopped = false;
     }
 
     private void RejectNavigation()
