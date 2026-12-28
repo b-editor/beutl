@@ -1,15 +1,21 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Immutable;
+using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
@@ -21,8 +27,10 @@ using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using BtlMatrix = Beutl.Graphics.Matrix;
 using Point = Avalonia.Point;
+using Rect = Avalonia.Rect;
 using RelativePoint = Beutl.Graphics.RelativePoint;
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 using Vector = Avalonia.Vector;
 
 namespace Beutl.HeadlessUITests;
@@ -296,6 +304,45 @@ public sealed class PreviewGradientTests
     }
 
     [AvaloniaTest]
+    public async Task The_marked_color_stays_the_same_one_when_the_window_moves_it_past_another()
+    {
+        TestGpu.RequireAnyDevice();
+        LinearGradientBrush gradient = Linear(0, 0.5f, 1, 0.5f);
+        gradient.GradientStops[0].Offset.Value = 0.3f;
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() => Shape(gradient));
+        await OpenFillAsync(host);
+        BrushEditorViewModel brush = OpenBrushOf(host)!;
+        double beside = 20 / host.View.transformHandlesOverlay.FrameScale;
+        await host.PressAsync(new Point(340 + 300, 360 - beside));
+
+        GradientStopsSlider slider = host.Window.OpenedPopups.SelectMany(popup => popup.Child!.GetVisualDescendants()).OfType<GradientStopsSlider>().Single();
+        Thumb[] thumbs = [.. slider.GetVisualDescendants().OfType<Thumb>().OrderBy(thumb => thumb.TranslatePoint(default, slider)!.Value.X)];
+        TopLevel window = TopLevel.GetTopLevel(slider)!;
+        Point from = CenterOf(thumbs[1]), to = CenterOf(thumbs[0]) - new Vector(20, 0);
+        window.MouseMove(from);
+        window.MouseDown(from, MouseButton.Left);
+        for (int i = 1; i <= 4; i++) window.MouseMove(from + ((to - from) * i / 4), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(to, MouseButton.Left);
+        await host.RenderAsync();
+        Assert.That(gradient.GradientStops[0].Offset.Value, Is.LessThan(0.3));
+        Assert.Multiple(() =>
+        {
+            Assert.That(gradient.GradientStops.Select(stop => stop.Color.Value), Is.EqualTo(new[] { Colors.Lime, Colors.Red, Colors.Blue }));
+            Assert.That(brush.SelectedStop.Value, Is.Zero);
+            Assert.That(host.View.gradientOverlay.Shown!.Selected, Is.Zero);
+        });
+
+        brush.FlipGradient();
+        await host.RenderAsync();
+        Assert.That(gradient.GradientStops[brush.SelectedStop.Value].Color.Value, Is.EqualTo(Colors.Lime), "also after the button that flips them");
+        await host.PressAsync(PreviewEditingHost.Middle + new Vector(200, -100));
+        await host.PressKeysAsync(PreviewAction.Delete);
+        Assert.That(gradient.GradientStops.Select(stop => stop.Color.Value), Is.EqualTo(new[] { Colors.Blue, Colors.Red }));
+
+        Point CenterOf(Visual visual) => visual.TranslatePoint(new Rect(visual.Bounds.Size).Center, window)!.Value;
+    }
+
+    [AvaloniaTest]
     public async Task The_window_and_the_line_go_when_another_object_is_pressed()
     {
         TestGpu.RequireAnyDevice();
@@ -439,6 +486,61 @@ public sealed class PreviewGradientTests
         await DragAsync(host, new Point(340 + 600, 360), new Point(800, 300));
         await DragAsync(host, new Point(600, 360), new Point(500, 360));
         Assert.That((gradient.EndPoint.Value.Point.X, gradient.GradientStops.Count, host.History.UndoCount), Is.EqualTo((1f, 3, steps)));
+    }
+
+    [AvaloniaTest]
+    public async Task An_end_that_an_expression_or_a_locked_element_gives_is_shown_where_it_is_drawn_and_stays_there()
+    {
+        TestGpu.RequireAnyDevice();
+        LinearGradientBrush gradient = Linear(0, 0.5f, 1, 0.5f), followed = Linear(0.25f, 0.5f, 1, 0.5f);
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(
+            () => Shape(gradient), () => PreviewEditingHost.Rect(80, 80, -560, -280, followed));
+        gradient.StartPoint.Expression = new ReferenceExpression<RelativePoint>(followed.Id.Value, nameof(LinearGradientBrush.StartPoint));
+        gradient.EndPoint.Expression = Expression.Create<RelativePoint>(
+            "new Beutl.Graphics.RelativePoint(0.75f, 0.5f, Beutl.Graphics.RelativeUnit.Relative)");
+        await OpenFillAsync(host);
+        GradientPlacement Placed() => host.View.gradientOverlay.Shown!.Placement;
+        Assert.That((Placed().From.X, Placed().To.X), Is.EqualTo((150f, 450f)));
+
+        // The end of the links is edited.
+        await DragAsync(host, new Point(340 + 150, 360), new Point(340 + 60, 360));
+        Assert.That((gradient.StartPoint.Value.Point.X, followed.StartPoint.Value.Point.X), Is.EqualTo((0, 0.1)).Within(0.003));
+
+        host.Elements[1].IsLocked.Value = true;
+        host.History.Commit();
+        int steps = host.History.UndoCount;
+        await DragAsync(host, new Point(340 + 60, 360), new Point(340 + 200, 360));
+        await DragAsync(host, new Point(340 + 450, 360), new Point(340 + 550, 360));
+        Assert.Multiple(() =>
+        {
+            Assert.That(followed.StartPoint.Value.Point.X, Is.EqualTo(0.1).Within(0.003));
+            Assert.That(gradient.EndPoint.Value.Point.X, Is.EqualTo(1));
+            Assert.That((Placed().From.X, Placed().To.X), Is.EqualTo((60f, 450f)).Within(2));
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+        });
+    }
+
+    // The handles of an effect are not there either while the line is.
+    [AvaloniaTest]
+    public async Task A_hidden_handle_of_an_effect_is_not_pressed()
+    {
+        TestGpu.RequireAnyDevice();
+        using PreviewEditingHost host = await PreviewEditingHost.OpenAsync(() =>
+        {
+            RectShape shape = Shape(Linear(0, 0.5f, 1, 0.5f));
+            ((FilterEffectGroup)shape.FilterEffect.Value!).Children.Add(new CornerPin());
+            return shape;
+        });
+        await OpenFillAsync(host);
+        TransformHandlesOverlay overlay = host.View.transformHandlesOverlay;
+        host.Selection.Select(((FilterEffectGroup)Object(host).FilterEffect.Value!).Children.Single());
+        await host.RenderAsync();
+        Point corner = new Point(340, 210) * overlay.FrameScale;
+        Assert.That((overlay.HidesHandles, overlay.HitTestEditingHandle(corner)), Is.EqualTo((true, ((IEditingHandleProvider, EditingHandle)?)null)));
+
+        OpenBrushOf(host)!.RequestedWindow.Value = false;
+        await host.RenderAsync();
+        Assert.That((overlay.HidesHandles, overlay.HitTestEditingHandle(corner) is not null), Is.EqualTo((false, true)));
     }
 
     private static double[] Offsets(GradientBrush brush) => [.. brush.GradientStops.Select(stop => (double)stop.Offset.Value)];
