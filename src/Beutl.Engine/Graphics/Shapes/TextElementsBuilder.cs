@@ -127,9 +127,11 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
         }
     }
 
-    public void Append(string text)
-    {
-        _elements.Add(new TextElement()
+    public void Append(string text) => _elements.Add(Create(text));
+
+    // The text with what the tags around it give it.
+    internal TextElement Create(string text)
+        => new()
         {
             Text = text,
             FontFamily = _curFontFamily,
@@ -143,8 +145,7 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             IgnoreLineBreaks = _singleLine,
             Pen = _curPen,
             Ruby = _curRuby,
-        });
-    }
+        };
 
     public void AppendTokens(Span<Token> tokens)
     {
@@ -156,8 +157,9 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             if (!noParse && token.Type == TokenType.TagStart &&
                 TryParseTag(token.Text, out TagInfo tag))
             {
+                // The closing tag of a font that is not installed belongs to it, and not to the one around it.
                 if (tag.TryGetFont(fonts, out FontFamily? font1))
-                    PushFontFamily(font1);
+                    PushFontFamily(font1 ?? _curFontFamily);
                 else if (tag.TryGetSize(out float size1))
                     PushSize(size1);
                 else if (tag.TryGetColor(out Color color1))

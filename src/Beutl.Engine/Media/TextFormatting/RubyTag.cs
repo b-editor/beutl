@@ -80,7 +80,8 @@ internal readonly record struct RubyTag(int Start, int BaseStart, int BaseEnd, i
         var expected = new RubyTag(start, start + tag.Length, end + tag.Length, end + tag.Length + ClosingTag.Length, Clean(reading));
         List<RubyTag> before = FindAll(text);
         List<RubyTag> after = FindAll(added);
-        return after.Count == before.Count + 1 && after.Contains(expected) ? (added, expected) : null;
+        // A tag that is cut in two becomes a part of the text.
+        return after.Count == before.Count + 1 && after.Contains(expected) && GetContent(added) == GetContent(text) ? (added, expected) : null;
     }
 
     public (string Text, RubyTag Tag) WithReading(string text, string reading)
@@ -100,6 +101,9 @@ internal readonly record struct RubyTag(int Start, int BaseStart, int BaseEnd, i
 
     // The reading that a tag can hold: it ends at the first of these characters.
     public static string Clean(string reading) => string.Concat(reading.Where(c => c is not ('<' or '>' or '\n' or '\r'))).Trim();
+
+    private static string GetContent(string text)
+        => string.Concat(Tokenize(text).ToArray().Where(token => token.Type == TokenType.Content).Select(token => token.Text.ToString()));
 
     private static Span<Token> Tokenize(string text)
     {

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -138,7 +139,8 @@ internal sealed class PreviewEditingHost : IDisposable
         return View.image.TranslatePoint(new Point(framePoint.X * scale, framePoint.Y * scale), Window)!.Value;
     }
 
-    // The next press is the first click of its own, even at the same place and right after this one.
+    // The next press is the first click of its own, even at the same place and right after this one. Two clicks are a double click
+    // only while they come quickly, so that what they are on has to be selected before, which takes a while.
     public async Task PressAsync(Point at, RawInputModifiers modifiers = RawInputModifiers.None, MouseButton button = MouseButton.Left, int times = 1)
     {
         Point point = ToWindow(at);
@@ -170,10 +172,23 @@ internal sealed class PreviewEditingHost : IDisposable
         await PressKeyAsync(keys.Key, (RawInputModifiers)keys.KeyModifiers);
     }
 
+    // The first of the keys that the platform has for what a text box does.
+    public Task PressKeysAsync(Func<PlatformHotkeyConfiguration, List<KeyGesture>> find)
+    {
+        KeyGesture keys = find(Application.Current!.PlatformSettings!.HotkeyConfiguration)[0];
+        return PressKeyAsync(keys.Key, (RawInputModifiers)keys.KeyModifiers);
+    }
+
     public async Task PressKeyAsync(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Window.KeyPress(key, modifiers, PhysicalKey.None, null);
         Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        await RenderAsync();
+    }
+
+    public async Task TypeAsync(string text)
+    {
+        foreach (char letter in text) Window.KeyTextInput(letter.ToString());
         await RenderAsync();
     }
 

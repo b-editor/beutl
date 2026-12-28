@@ -449,13 +449,24 @@ public partial class TextBlock : Drawable
                 Wrapping != TextWrapping.Wrap);
         }
 
-        private TextElement[] CreateSourceElements(FontManager fonts)
+        // Where the characters of the text are drawn, without its tags. For the render thread.
+        internal TextCharacterMap CreateCharacterMap()
         {
-            if (string.IsNullOrEmpty(Text)) return [];
+            TextPartLayout parts = GetTextPartLayout();
+            TextElements elements = GetTextElements();
+            FontManager fonts = _fonts!;
+            TextElement[] source = _sourceElements ?? [];
+            TextElement end = elements is [.., var last] ? last : CreateBuilder(fonts).Create(string.Empty);
+            using FormattedText font = end.CreateFormattedText(fonts, 0, 0);
+            FontExtent extent = FontExtent.Of(font.Metrics);
+            return TextCharacterMap.Create(
+                parts, elements, source,
+                _flowLayout is { } layout ? _flow!.MapToSource(layout) : null, font,
+                GetLayout().GetNextPosition(new LineExtent(-extent.Ascent, extent.Height, 0)), MeasureCore(Graphics.Size.Infinity));
+        }
 
-            var tokenizer = new FormattedTextTokenizer(Text);
-            tokenizer.Tokenize();
-            var options = new FormattedTextInfo(
+        private TextElementsBuilder CreateBuilder(FontManager fonts)
+            => new(fonts, new FormattedTextInfo(
                 Typeface: new Typeface(FontFamily ?? fonts.DefaultTypeface.FontFamily, FontStyle, FontWeight),
                 Size: Size,
                 Brush: Fill,
@@ -465,9 +476,15 @@ public partial class TextBlock : Drawable
                 LetterSpacing = LetterSpacing,
                 Axes = _axes,
                 Features = FontFeatures,
-            };
+            });
 
-            var builder = new TextElementsBuilder(fonts, options);
+        private TextElement[] CreateSourceElements(FontManager fonts)
+        {
+            if (string.IsNullOrEmpty(Text)) return [];
+
+            var tokenizer = new FormattedTextTokenizer(Text);
+            tokenizer.Tokenize();
+            TextElementsBuilder builder = CreateBuilder(fonts);
             builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
             return builder.Items.ToArray();
         }

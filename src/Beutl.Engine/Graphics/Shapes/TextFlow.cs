@@ -32,8 +32,9 @@ internal sealed class TextFlow
         public float RoomAtEnd { get; init; }
     }
 
-    // The text up to a line break, which stands in Element. EmptyExtent is the width that a column has for the line break alone.
-    private sealed record Paragraph(Cluster[] Clusters, int Element, float EmptyExtent);
+    // The text up to a line break, which stands in Element, at Break from the start of the text. EmptyExtent is the width that a
+    // column has for the line break alone.
+    private sealed record Paragraph(Cluster[] Clusters, int Element, float EmptyExtent, int Break);
 
     internal readonly record struct Line(int Paragraph, int Start, int End);
 
@@ -63,6 +64,7 @@ internal sealed class TextFlow
         try
         {
             var paragraph = new ParagraphBuilder(fonts, elements, vertical, alternates, shapers);
+            int offset = 0;
             for (int i = 0; i < elements.Length; i++)
             {
                 TextElement element = elements[i];
@@ -73,18 +75,20 @@ internal sealed class TextFlow
                     if (text[end] is not ('\n' or '\r')) continue;
 
                     int length = end - start;
+                    int lineBreak = offset + end;
                     paragraph.Append(i, start, length);
                     if (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n') end++;
                     start = end + 1;
-                    if (!element.IgnoreLineBreaks) flow._paragraphs.Add(paragraph.Build(i, isBreakAlone: length == 0));
+                    if (!element.IgnoreLineBreaks) flow._paragraphs.Add(paragraph.Build(i, isBreakAlone: length == 0, lineBreak));
                 }
 
                 paragraph.Append(i, start, text.Length - start);
+                offset += text.Length;
             }
 
             // A row after the last line break has no height, but a column has its width.
             if (!paragraph.IsEmpty || vertical || flow._paragraphs.Count == 0)
-                flow._paragraphs.Add(paragraph.Build(elements.Length - 1, isBreakAlone: paragraph.IsEmpty));
+                flow._paragraphs.Add(paragraph.Build(elements.Length - 1, isBreakAlone: paragraph.IsEmpty, offset));
         }
         finally
         {
@@ -125,7 +129,7 @@ internal sealed class TextFlow
     // The elements of the text with a line break at the end of each line. They are the ones that were given if nothing changes.
     public TextElement[] CreateElements(Layout layout)
     {
-        if (layout.Scale == 1 && layout.Lines.Count == _paragraphs.Count) return _elements;
+        if (IsUnchanged(layout)) return _elements;
 
         var elements = new List<TextElement>();
         var text = new StringBuilder();
@@ -162,6 +166,30 @@ internal sealed class TextFlow
             if (text.Length > 0) elements.Add(_elements[element].CopyWith(text.ToString(), layout.Scale));
             text.Clear();
         }
+    }
+
+    private bool IsUnchanged(Layout layout) => layout.Scale == 1 && layout.Lines.Count == _paragraphs.Count;
+
+    // For each character of the text that CreateElements gives, the one of the text that was given, or -1 for a line break that is
+    // only there because the line was full. Null if nothing changes.
+    public int[]? MapToSource(Layout layout)
+    {
+        if (IsUnchanged(layout)) return null;
+
+        var starts = new int[_elements.Length];
+        for (int i = 1; i < starts.Length; i++) starts[i] = starts[i - 1] + _elements[i - 1].Text.Length;
+
+        var map = new List<int>();
+        for (int i = 0; i < layout.Lines.Count; i++)
+        {
+            Line line = layout.Lines[i];
+            if (i > 0)
+                map.Add(layout.Lines[i - 1].Paragraph is var previous && previous != line.Paragraph ? _paragraphs[previous].Break : -1);
+            foreach (Cluster cluster in _paragraphs[line.Paragraph].Clusters.AsSpan(line.Start..line.End))
+                map.AddRange(Enumerable.Range(starts[cluster.Element] + cluster.Start, cluster.Length));
+        }
+
+        return [.. map];
     }
 
     // A text with more line breaks than it may have lines keeps those it has.
@@ -311,7 +339,7 @@ internal sealed class TextFlow
             }
         }
 
-        public Paragraph Build(int element, bool isBreakAlone)
+        public Paragraph Build(int element, bool isBreakAlone, int lineBreak)
         {
             string text = _text.ToString();
             var clusters = new List<Cluster>(text.Length);
@@ -342,7 +370,7 @@ internal sealed class TextFlow
             _sources.Clear();
             _advances.Clear();
             _extents.Clear();
-            return new Paragraph([.. clusters], element, emptyExtent);
+            return new Paragraph([.. clusters], element, emptyExtent, lineBreak);
         }
 
         private Cluster CreateCluster(string text, int start, int end, LineEnd before)

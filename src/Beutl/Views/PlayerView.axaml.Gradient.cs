@@ -52,7 +52,7 @@ public partial class PlayerView
 
     // The gradient whose window is open, on the object with the handles.
     private BrushEditorViewModel? FindOpenGradient()
-        => DataContext is PlayerViewModel viewModel
+        => _textEdit is null && DataContext is PlayerViewModel viewModel
             && viewModel.EditViewModel.GetService<OpenBrush>()?.Current.Value is { IsDisposed: false, Value.Value: GradientBrush } brush
             && brush.Painted is Drawable painted && ReferenceEquals(painted, transformHandlesOverlay.Drawable)
                 ? brush
@@ -63,7 +63,7 @@ public partial class PlayerView
 
     private void UpdateHiddenHandles()
     {
-        transformHandlesOverlay.HidesHandles = FindGradient() is not null;
+        transformHandlesOverlay.HidesHandles = FindGradient() is not null || _textEdit is not null;
         UpdateSelectionBar();
     }
 
@@ -76,7 +76,7 @@ public partial class PlayerView
             _gradientPlace = null;
             _unseenGradient = null;
             ShowGradient();
-            ShowEditCursor(null);
+            if (_textEdit is null) ShowEditCursor(null);
             return;
         }
 

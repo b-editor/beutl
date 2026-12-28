@@ -600,6 +600,9 @@ Você ainda pode abrir as cópias locais.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Parte deste elemento não pôde ser carregada, então ele é somente leitura. As edições dele não são salvas até que o tipo ausente esteja disponível ou o objeto indisponível seja removido.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Uma expressão fornece este texto, por isso ele não pode ser editado na pré-visualização.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>As árvores de nós do Beutl 1.x não foram migradas</value>
   </data>

@@ -91,6 +91,13 @@ public partial class PlayerView
         menu.Opening += (sender, e) =>
         {
             TakeMenuFramePoint();
+            if (_textEdit is not null)
+            {
+                ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
+                ShowTextMenu();
+                return;
+            }
+
             bool isFrameOnly = IsFrameOnlyView;
             // The camera tool takes the right button, but the frame-only view has no tools.
             if (!isFrameOnly && DataContext is PlayerViewModel viewModel && viewModel.IsCameraMode.Value)

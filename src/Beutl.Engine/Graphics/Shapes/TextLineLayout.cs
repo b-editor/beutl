@@ -91,6 +91,22 @@ internal sealed class TextLineLayout : IDisposable
             _lines[i].Position = positions[i];
     }
 
+    // What the line takes across the text, without its readings, and where its baseline is, or the middle of its column.
+    public (float From, float To, float Base) GetPlace(Line line)
+    {
+        float position = _vertical ? _extent - line.Position : line.Position;
+        float from = position - line.Extent.Before;
+        return (from, from + line.Extent.Height, position);
+    }
+
+    // Where the baseline of a row of the extent would be below the others.
+    public float GetNextPosition(LineExtent extent)
+    {
+        Span<float> positions = new float[_lines.Count + 1];
+        LineExtent.Place([.. _lines.Select(line => line.Extent), extent], _spacing, positions);
+        return positions[^1] + (_lines.Count > 0 ? _lines[0].Position - positions[0] : 0);
+    }
+
     // start is where the line begins in a longer one.
     public Matrix GetTransform(Line line, in Run run, float start)
     {

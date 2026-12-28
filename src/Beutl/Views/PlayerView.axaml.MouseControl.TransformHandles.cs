@@ -175,7 +175,8 @@ public partial class PlayerView
             // _shift from the modifier state on the pointer event.
             _shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
-            if (Kind == TransformHandlesOverlay.HandleKind.None)
+            // A double click is for what is under the mark in the middle.
+            if (Kind == TransformHandlesOverlay.HandleKind.None || (Kind == TransformHandlesOverlay.HandleKind.Center && e.ClickCount == 2))
             {
                 OnPressedHitTest(e, pp);
                 return;
@@ -349,6 +350,14 @@ public partial class PlayerView
             _capturedPointer = e.Pointer;
 
             e.Handled = true;
+
+            var pressedPoint = new BtlPoint((float)scaledStartPosition.X, (float)scaledStartPosition.Y);
+            if (e.ClickCount == 2 && View.FindText(ViewModel, element, drawable, pressedPoint) is var (textElement, text))
+            {
+                ResetSession();
+                View.BeginTextEdit(ViewModel, textElement, text, pressedPoint);
+                return;
+            }
 
             // Double-click on shape → path editor
             if (e.ClickCount == 2 && drawable is Graphics.Shapes.Shape shape)

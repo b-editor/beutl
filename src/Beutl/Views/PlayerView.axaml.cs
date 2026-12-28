@@ -73,6 +73,7 @@ public partial class PlayerView : UserControl
         SetupFrameOnlyInput();
         SetupMarkerPins();
         SetupSelectionBar();
+        SetupTextEditing();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
@@ -410,6 +411,7 @@ public partial class PlayerView : UserControl
             SubscribeTransformOverlay(vm);
             SubscribeSelectionBar(vm);
             SubscribeGradient(vm);
+            SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
@@ -435,10 +437,12 @@ public partial class PlayerView : UserControl
                 markerOverlay.Zoom = matrix.M11;
                 noteOverlay.Zoom = matrix.M11;
                 gradientOverlay.Zoom = matrix.M11;
+                textEditOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
                 UpdateSelectionBar();
+                ShowTextEdit();
             })
             .DisposeWith(_disposables);
     }
@@ -489,8 +493,15 @@ public partial class PlayerView : UserControl
             .Subscribe(visible =>
             {
                 transformHandlesOverlay.IsVisible = visible;
-                if (visible) UpdateTransformHandles();
-                else ClearTransformHandleOverlay();
+                if (visible)
+                {
+                    UpdateTransformHandles();
+                }
+                else
+                {
+                    EndTextEdit();
+                    ClearTransformHandleOverlay();
+                }
             })
             .DisposeWith(_disposables);
     }
@@ -867,6 +878,7 @@ public partial class PlayerView : UserControl
         {
             image.InvalidateVisual();
             UpdateTransformHandles();
+            UpdateTextEdit();
         });
     }
 

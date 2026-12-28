@@ -45,6 +45,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private GlyphOutline[] _glyphOutlines = [];
     private bool _geometriesStale;
     private GlyphPart[] _glyphParts = [];
+    private bool _isRightToLeft;
     private readonly ScaledTextCache _scaledCache;
     private readonly Dictionary<int, (ShapedGlyph Glyph, FormattedText? Text)> _nonOutlineGlyphs = [];
     private readonly List<Rect> _nonOutlineBounds = [];
@@ -264,6 +265,20 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return _strokePath;
     }
 
+    // Covers what the stroke draws outside of the letters, and maybe a part of the letters. It needs no cut.
+    internal SKPath? GetStrokeCover()
+    {
+        MeasureAndSetField();
+        return Pen is { StrokeAlignment: StrokeAlignment.Inside } ? null : _strokePath;
+    }
+
+    // The boxes of the glyphs that are pictures, such as those of emoji.
+    internal IReadOnlyList<Rect> GetNonOutlineBounds()
+    {
+        MeasureAndSetField();
+        return _nonOutlineBounds;
+    }
+
     internal SKPath? GetStrokePath(float density)
     {
         density = NormalizeDensity(density);
@@ -383,6 +398,13 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         MeasureAndSetField();
         return _glyphParts;
+    }
+
+    // The direction that all of it is written in.
+    internal bool IsRightToLeft()
+    {
+        MeasureAndSetField();
+        return _isRightToLeft;
     }
 
     // Another text that is drawn as this one, which the caller owns.
@@ -593,6 +615,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         using var fillBuilder = new SKPathBuilder();
         if (updatePathList)
         {
+            _isRightToLeft = rightToLeft;
             ClearNonOutlineGlyphs();
             if (_glyphParts.Length != glyphCount)
                 _glyphParts = new GlyphPart[glyphCount];

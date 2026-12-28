@@ -479,6 +479,9 @@
                         <!--  The gradient whose window is open, in place of the handles.  -->
                         <local:GradientOverlay Name="gradientOverlay" />
 
+                        <!--  The caret of the text that is edited.  -->
+                        <local:TextEditOverlay Name="textEditOverlay" />
+
                         <!--  Markers pinned to points of the frame, over the handles: a press on a pin edits or moves it.  -->
                         <local:PreviewMarkerOverlay Name="markerOverlay" />
 
@@ -492,15 +495,20 @@
                 <!--  Outside the frame panel, so that it keeps its size at any zoom.  -->
                 <Canvas Name="selectionBarHost" ClipToBounds="True">
                     <Canvas.Styles>
-                        <!--  The keys of the preview keep working after a click, so nothing in the bar takes the focus.  -->
-                        <Style Selector="Button">
+                        <!--  The keys of the preview keep working after a click, so nothing in the bars takes the focus.  -->
+                        <Style Selector=":is(Button)">
                             <Setter Property="MinWidth" Value="28" />
                             <Setter Property="Height" Value="28" />
                             <Setter Property="Padding" Value="6,0" />
                             <Setter Property="HorizontalContentAlignment" Value="Center" />
                             <Setter Property="VerticalContentAlignment" Value="Center" />
                             <Setter Property="Focusable" Value="False" />
+                        </Style>
+                        <Style Selector="Button">
                             <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
+                        </Style>
+                        <Style Selector="ToggleButton">
+                            <Setter Property="Theme" Value="{StaticResource PropertyFieldIconToggleButton}" />
                         </Style>
                         <Style Selector="icons|FluentIcon">
                             <Setter Property="FontSize" Value="16" />
@@ -523,6 +531,11 @@
                                                controls:RevealMotion.IsShown="False"
                                                controls:RevealMotion.Mode="Fade"
                                                DataContext="{x:Null}" />
+                    <local:TextStyleBar Name="textStyleBar"
+                                        controls:RevealMotion.IsShown="False"
+                                        controls:RevealMotion.Mode="Fade" />
+                    <!--  Where the caret of the picture is, so that the window of the input method opens there.  -->
+                    <local:PreviewTextInput Name="textInput" IsVisible="False" />
                 </Canvas>
 
                 <Canvas Name="effectComparisonOverlay" ClipToBounds="True" IsVisible="False">

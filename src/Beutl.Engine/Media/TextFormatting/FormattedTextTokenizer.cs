@@ -32,42 +32,36 @@ public readonly struct FormattedTextTokenizer(string str)
         }
     }
 
-    private void Process(StringSpan s, int start, int length)
-    {
-        StringSpan prev = s.Slice(0, start);
-        StringSpan tag = s.Slice(start, length);
-        StringSpan next = s.Slice(start + length);
-
-        if (prev.Length > 0 && prev.IsValid())
-        {
-            Tokenize(prev);
-        }
-
-        if (tag.Length > 0 && tag.IsValid())
-        {
-            TokenizeTag(tag);
-        }
-
-        if (next.Length > 0 && next.IsValid())
-        {
-            Tokenize(next);
-        }
-    }
-
+    // A tag has no other bracket in it, so one that stands alone is a part of the text.
     private void Tokenize(StringSpan s)
     {
         ReadOnlySpan<char> span = s.AsSpan();
-        int tagStart = span.IndexOf("<", StringComparison.Ordinal);
-        int tagLength = tagStart < 0 ? 0 : span[tagStart..].IndexOf('>') + 1;
+        int content = 0;
+        int next = 0;
+        while (span[next..].IndexOf('<') is >= 0 and var offset)
+        {
+            int start = next + offset;
+            int length = span[(start + 1)..].IndexOfAny('<', '>') + 2;
+            if (length < 2) break;
 
-        if (tagLength > 0)
-        {
-            Process(s, tagStart, tagLength);
+            next = start + length;
+            if (span[next - 1] == '<')
+            {
+                next--;
+                continue;
+            }
+
+            AddContent(s.Slice(content, start - content));
+            TokenizeTag(s.Slice(start, length));
+            content = next;
         }
-        else if (s.Length > 0)
-        {
-            Result.Add(new Token(s, TokenType.Content));
-        }
+
+        AddContent(s.Slice(content));
+    }
+
+    private void AddContent(StringSpan s)
+    {
+        if (s.Length > 0) Result.Add(new Token(s, TokenType.Content));
     }
 
     private void TokenizeTag(StringSpan s)

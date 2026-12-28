@@ -600,6 +600,9 @@ Bạn vẫn có thể mở các bản sao cục bộ.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Một phần của phần tử này không thể tải nên nó chỉ đọc. Các chỉnh sửa của nó không được lưu cho đến khi có kiểu còn thiếu hoặc đối tượng không khả dụng được gỡ bỏ.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Văn bản này do một biểu thức tạo ra nên không thể sửa trong bản xem trước.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Cây nút từ Beutl 1.x chưa được di chuyển</value>
   </data>

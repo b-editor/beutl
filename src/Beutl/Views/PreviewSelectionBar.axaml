@@ -12,6 +12,12 @@
             Padding="3,0"
             Classes="OverlayCard">
         <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Click="OnActionClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    IsVisible="{Binding HasText}"
+                    Tag="{x:Static vm:PreviewAction.EditText}">
+                <icons:FluentIcon Icon="TextEditStyle" />
+            </Button>
             <Button x:Name="fillButton"
                     Click="OnActionClick"
                     IsEnabled="{Binding CanEdit.Value}"

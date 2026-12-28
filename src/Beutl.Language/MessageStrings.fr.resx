@@ -600,6 +600,9 @@ Vous pourrez toujours ouvrir les copies locales.</value>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Une partie de cet élément n'a pas pu être chargée, il est donc en lecture seule. Ses modifications ne sont pas enregistrées tant que le type manquant n'est pas disponible ou que l'objet indisponible n'est pas retiré.</value>
   </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Une expression fournit ce texte, il ne peut donc pas être modifié dans l'aperçu.</value>
+  </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Les arbres de nœuds de Beutl 1.x n'ont pas été migrés</value>
   </data>

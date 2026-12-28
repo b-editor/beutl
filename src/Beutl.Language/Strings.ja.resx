@@ -768,11 +768,29 @@
   <data name="FlipVertically" xml:space="preserve">
     <value>上下反転</value>
   </data>
+  <data name="EditText" xml:space="preserve">
+    <value>テキストを編集</value>
+  </data>
   <data name="EditPath" xml:space="preserve">
     <value>パスを編集</value>
   </data>
   <data name="CenterInFrame" xml:space="preserve">
     <value>中央に配置</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>太字</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>斜体</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>サイズを小さく</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>サイズを大きく</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>その他の色</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>上揃え</value>

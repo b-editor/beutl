@@ -19,6 +19,7 @@ namespace Beutl.ViewModels;
 // What can be done with what is selected in the preview, for the bar beside it and for the menu.
 internal enum PreviewAction
 {
+    EditText,
     Fill,
     EditPath,
     Fit,
@@ -96,6 +97,8 @@ internal sealed class PreviewSelectionViewModel : IPropertyEditorContextVisitor,
 
     public ReactivePropertySlim<bool> CanDelete { get; } = new();
 
+    public bool HasText => Drawable is TextBlock;
+
     public bool HasFill => Fill is not null;
 
     public bool HasPath => Drawable is GeometryShape { Data.Value: PathGeometry };
@@ -118,6 +121,7 @@ internal sealed class PreviewSelectionViewModel : IPropertyEditorContextVisitor,
     // What is offered, in the order it is shown in.
     public IEnumerable<PreviewAction> Actions => new (PreviewAction Action, bool IsOffered)[]
     {
+        (PreviewAction.EditText, HasText),
         (PreviewAction.Fill, HasFill),
         (PreviewAction.EditPath, HasPath),
         (PreviewAction.Fit, HasFit),
