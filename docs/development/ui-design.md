@@ -30,9 +30,10 @@ These are fixed:
 | Bar at the top of a tool tab | 38 px high, with a line below | `ToolTabBar` |
 | Field, and heading of a row that opens | 32 px high | `PropertyFieldHeight` |
 | Between two fields, beside and below each other | 8 px | `PropertyFieldsPanel` |
-| Popup with fields | 8 px on all sides | `PropertyFieldFlyoutPresenter` |
+| Popup with fields | 8 px on all sides | `FlyoutPresenter` in `Popups.axaml`, the default |
 | Popup with a list | 4 px on all sides | `CompactFlyoutPresenterTheme` |
 | Head of a popup, with its title, tabs, or close button | 40 px high | `DraggablePickerFlyoutPresenter` and the other presenters beside it |
+| Foot of a popup or a panel, with its buttons | 8 px around buttons that are 32 px high, with a line above | `PopupFoot`, or the panel itself |
 
 ## Alignment
 
@@ -131,7 +132,12 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag` |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
-| A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
+| A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
+| A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |
+| Any other popup | `Flyout`, whose title has the theme `PopupTitle`, and the titles of its sections `PopupSectionTitle`. One with a list has `CompactFlyoutPresenterTheme` |
+| The frame of a `Popup` | `Border` with the theme `PopupBorder` |
+| A field in a popup that is made in code | `PopupFields` |
+| A button with words among fields | `Button` with the theme `PropertyActionButton` |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
@@ -140,6 +146,14 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+
+## Popups
+
+A popup is a piece of the panel that it opens over, so look at both in one capture, not at the popup alone.
+
+- It has the fields of the property panel, with their names in them, and not labels above plain boxes. Its title, its fields, and its buttons have the same left edge.
+- The head has the title on the left, in the normal weight. Its buttons are on the right, over the icons that end the fields. A title that comes from a menu loses the ellipsis, which stood for the popup.
+- What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
 
 ## The property panel
 

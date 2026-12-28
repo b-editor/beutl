@@ -12,7 +12,8 @@ using FluentAvalonia.Core;
 
 namespace Beutl.Controls.PropertyEditors;
 
-// Based on FluentAvalonia's FAPickerFlyoutPresenter, with a drag area.
+// The frame of a popup with a title, which it is dragged by. One that waits to be confirmed has the buttons for it at its
+// foot, any other a close button in its head.
 public partial class DraggablePickerFlyoutPresenter : ContentControl
 {
     private readonly CompositeDisposable _disposables = [];
@@ -25,7 +26,6 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
     private Point _point;
     private IPointer? _dragPointer;
 
-    private const string AcceptDismiss = ":acceptdismiss";
     private const string AcceptButton = "AcceptButton";
     private const string DismissButton = "DismissButton";
     private const string CloseButton = "CloseButton";
@@ -36,6 +36,9 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
     public event TypedEventHandler<DraggablePickerFlyoutPresenter, EventArgs>? Dismissed;
 
     public event TypedEventHandler<DraggablePickerFlyoutPresenter, EventArgs>? CloseClicked;
+
+    [GeneratedStyledProperty]
+    public partial string? Title { get; set; }
 
     [GeneratedStyledProperty]
     public partial bool ShowHideButtons { get; set; }
@@ -84,15 +87,6 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
             return true;
 
         return base.RegisterContentPresenter(presenter);
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == ShowHideButtonsProperty)
-        {
-            PseudoClasses.Set(AcceptDismiss, ShowHideButtons);
-        }
     }
 
     private void OnDismissClick(object? sender, RoutedEventArgs e)

@@ -14,10 +14,6 @@
              x:DataType="vm:TitleBarStatusViewModel"
              mc:Ignorable="d">
     <UserControl.Styles>
-        <Style Selector="StackPanel.section > TextBlock.header">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,2" />
-        </Style>
         <Style Selector="Grid.rows > TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -42,19 +38,17 @@
             Theme="{StaticResource TitleBarButtonStyle}">
         <Button.Flyout>
             <Flyout Closed="OnFlyoutClosed"
-                    FlyoutPresenterTheme="{StaticResource CompactFlyoutPresenterTheme}"
                     Opening="OnFlyoutOpening"
                     Placement="BottomEdgeAlignedRight">
                 <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Width="320"
-                                Margin="12,8"
                                 Grid.IsSharedSizeScope="True"
                                 Spacing="16">
-                        <TextBlock Text="{x:Static lang:StatusStrings.Title}" Theme="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Static lang:StatusStrings.Title}" Theme="{StaticResource PopupTitle}" />
 
                         <!--  描画環境  -->
-                        <StackPanel Classes="section" Spacing="4">
-                            <TextBlock Classes="header" Text="{x:Static lang:StatusStrings.Rendering}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Static lang:StatusStrings.Rendering}" Theme="{StaticResource PopupSectionTitle}" />
                             <TextBlock Classes="warning"
                                        IsVisible="{Binding IsGraphicsUnavailable.Value}"
                                        Text="{x:Static lang:StatusStrings.GraphicsUnavailable}"
@@ -98,8 +92,8 @@
                         </StackPanel>
 
                         <!--  リソース使用量  -->
-                        <StackPanel Classes="section" Spacing="4">
-                            <TextBlock Classes="header" Text="{x:Static lang:StatusStrings.Resources}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Static lang:StatusStrings.Resources}" Theme="{StaticResource PopupSectionTitle}" />
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
                                   RowDefinitions="Auto,Auto,Auto"
@@ -126,8 +120,8 @@
                         </StackPanel>
 
                         <!--  バックグラウンド処理  -->
-                        <StackPanel Classes="section" Spacing="4">
-                            <TextBlock Classes="header" Text="{x:Static lang:StatusStrings.BackgroundTasks}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Static lang:StatusStrings.BackgroundTasks}" Theme="{StaticResource PopupSectionTitle}" />
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
                                   RowDefinitions="Auto,Auto"
@@ -288,8 +282,8 @@
                         </StackPanel>
 
                         <!--  連携サービス  -->
-                        <StackPanel Classes="section" Spacing="4">
-                            <TextBlock Classes="header" Text="{x:Static lang:StatusStrings.ConnectedServices}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Static lang:StatusStrings.ConnectedServices}" Theme="{StaticResource PopupSectionTitle}" />
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
                                   RowDefinitions="Auto,Auto"

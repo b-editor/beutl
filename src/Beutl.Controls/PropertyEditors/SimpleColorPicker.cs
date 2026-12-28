@@ -28,8 +28,6 @@ public enum SimpleColorPickerInputType
 public partial class SimpleColorPicker : TemplatedControl
 {
     private readonly CompositeDisposable _disposables = [];
-    private ColorSpectrum? _spectrum;
-    // In place of the spectrum, in a theme that has less height than width for it.
     private ColorPlane? _plane;
     private ColorSpectrum? _ringSpectrum;
     private ColorPreviewer? _previewer;
@@ -142,8 +140,6 @@ public partial class SimpleColorPicker : TemplatedControl
         return IsAlphaEnabled || color.A == 255 ? color : color.WithAlpha(255);
     }
 
-    private Control? Box => _spectrum ?? (Control?)_plane;
-
     private ColorSlider?[] GetColorSliders() => [
         _thirdComponentSlider,
         _spectrumAlphaSlider,
@@ -165,7 +161,6 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void FindTemplateParts(INameScope nameScope)
     {
-        _spectrum = nameScope.Find<ColorSpectrum>("Spectrum");
         _plane = nameScope.Find<ColorPlane>("Plane");
         _ringSpectrum = nameScope.Find<ColorSpectrum>("RingSpectrum");
         _previewer = nameScope.Find<ColorPreviewer>("Previewer");
@@ -190,12 +185,6 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void RegisterEvents()
     {
-        if (_spectrum != null)
-        {
-            _spectrum.ColorChanged += OnSpectrumColorChanged;
-            _press.Add(_spectrum);
-            AddKeys(_spectrum);
-        }
         if (_plane != null)
         {
             _plane.ColorChanged += OnSpectrumColorChanged;
@@ -403,7 +392,7 @@ public partial class SimpleColorPicker : TemplatedControl
     {
         PseudoClasses.Set(":details", value == true);
 
-        if (Box is { } box && _ringSpectrum != null && _previewer != null)
+        if (_plane != null && _ringSpectrum != null && _previewer != null)
         {
             if (value != true)
             {
@@ -411,7 +400,7 @@ public partial class SimpleColorPicker : TemplatedControl
             }
             else
             {
-                box.IsVisible = _ringSpectrum.IsVisible = false;
+                _plane.IsVisible = _ringSpectrum.IsVisible = false;
             }
 
             _previewer.IsVisible = value == true;
@@ -420,14 +409,14 @@ public partial class SimpleColorPicker : TemplatedControl
 
     private void OnToggleSpectrumShapeButtonIsCheckedChanged(bool? value)
     {
-        if (Box is { } box && _ringSpectrum != null && _thirdComponentSlider != null)
+        if (_plane != null && _ringSpectrum != null && _thirdComponentSlider != null)
         {
             _ringSpectrum.IsVisible = value == true;
-            box.IsVisible = value != true;
+            _plane.IsVisible = value != true;
 
             _thirdComponentSlider.ColorComponent = value == true
                 ? _ringSpectrum.ThirdComponent
-                : _spectrum?.ThirdComponent ?? ColorComponent.Component1;
+                : ColorComponent.Component1;
         }
     }
 
@@ -648,9 +637,6 @@ public partial class SimpleColorPicker : TemplatedControl
             Color = color;
             HsvColor hsv = HsvColor.FromHsv(color.Hue, color.Saturationf, color.Valuef);
 
-            if (_spectrum != null)
-                _spectrum.HsvColor = hsv;
-
             if (_plane != null)
                 _plane.HsvColor = hsv;
 
@@ -696,11 +682,6 @@ public partial class SimpleColorPicker : TemplatedControl
     {
         _disposables.Clear();
 
-        if (_spectrum != null)
-        {
-            _spectrum.ColorChanged -= OnSpectrumColorChanged;
-            _press.Remove(_spectrum);
-        }
         if (_plane != null)
         {
             _plane.ColorChanged -= OnSpectrumColorChanged;

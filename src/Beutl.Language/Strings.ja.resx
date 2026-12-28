@@ -3819,7 +3819,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>出る速度</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影響度（%）</value>
+    <value>影響度</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>チャンネル</value>

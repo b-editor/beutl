@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:lang="using:Beutl.Language">
+
+    <!--  What every popup is made of: the frame, the head with its title or tabs, and the foot of one that waits to be
+          confirmed. docs/development/ui-design.md has the measures.  -->
+
+    <!--  A popup leaves as much room around its fields as a panel.  -->
+    <ControlTheme x:Key="{x:Type FlyoutPresenter}"
+                  BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
+                  TargetType="FlyoutPresenter">
+        <Setter Property="Padding" Value="8" />
+    </ControlTheme>
+
+    <!--  One with a list, whose rows bring their own room.  -->
+    <ControlTheme x:Key="CompactFlyoutPresenterTheme"
+                  BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
+                  TargetType="FlyoutPresenter">
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="MinWidth" Value="240" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="CompactFlyoutItemButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="16,0,12,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </ControlTheme>
+
+    <!--  The frame, for a Popup without a presenter.  -->
+    <ControlTheme x:Key="PopupBorder" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource FlyoutPresenterBackground}" />
+        <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FlyoutBorderThemeBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource FlyoutBorderThemeThickness}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
+    </ControlTheme>
+
+    <!--  The title of a popup without a head of its own. With the room around it, it is as high as a head.  -->
+    <ControlTheme x:Key="PopupTitle" TargetType="TextBlock">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="LineHeight" Value="24" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </ControlTheme>
+
+    <!--  The title of some of its fields.  -->
+    <ControlTheme x:Key="PopupSectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </ControlTheme>
+
+    <!--  The head is 40 px high and is what the popup is dragged by. Its buttons stand over the icons that end the fields.  -->
+    <ControlTheme x:Key="PopupHeadButton"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="PopupCloseButton"
+                  BasedOn="{StaticResource PopupHeadButton}"
+                  TargetType="Button">
+        <Setter Property="Margin" Value="0,6,12,6" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.Close}" />
+        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Close}" />
+        <Setter Property="Content">
+            <Template>
+                <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+            </Template>
+        </Setter>
+    </ControlTheme>
+
+    <!--  The foot is that of a panel: a line, and the main action at the end, in the accent color.  -->
+    <ControlTheme x:Key="PopupFoot" TargetType="Border">
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PickerFlyoutPresenterDivider}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </ControlTheme>
+</ResourceDictionary>

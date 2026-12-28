@@ -118,7 +118,7 @@ public sealed class PickerFlyoutLayoutTests
                 new ElementSource.EngineObject(() => new RectShape()))]);
         ElementView element = host.View.GetVisualDescendants().OfType<ElementView>().Single();
         element.FindControl<FAMenuFlyoutItem>("changeColor")!.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
-        var presenter = GetPresenter<SimpleColorPickerFlyoutPresenter>(host.Window);
+        var presenter = GetPresenter<DraggablePickerFlyoutPresenter>(host.Window);
         ToggleButton details = presenter.GetVisualDescendants().OfType<ToggleButton>()
             .Single(button => button.Name == "ToggleDetailsButton");
         details.IsChecked = true;

@@ -3823,7 +3823,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>In uscita</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influenza (%)</value>
+    <value>Influenza</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canali</value>

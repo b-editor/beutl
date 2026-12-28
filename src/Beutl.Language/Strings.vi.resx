@@ -3823,7 +3823,7 @@ khi bật ghi lịch sử.</value>
     <value>Đầu ra</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Mức ảnh hưởng (%)</value>
+    <value>Mức ảnh hưởng</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kênh</value>

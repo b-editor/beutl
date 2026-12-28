@@ -3824,7 +3824,7 @@ when history recording is enabled.</value>
     <value>Outgoing</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influence (%)</value>
+    <value>Influence</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Channels</value>

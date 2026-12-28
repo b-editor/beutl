@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -71,7 +72,7 @@ public class PropertyMarkerMenuTests
                 Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
             });
 
-            Popup popup = window.OpenedPopups.Single(open => open.Child is FAPickerFlyoutPresenter);
+            Popup popup = window.OpenedPopups.Single(open => open.Child is DraggablePickerFlyoutPresenter);
             TextBox note = popup.Child!.GetVisualDescendants().OfType<TextBox>().Single(text => text.AcceptsReturn);
             int beforeNote = history.UndoCount;
             note.Text = "tuned on purpose";

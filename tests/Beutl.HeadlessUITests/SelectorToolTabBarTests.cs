@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
 using Beutl.Editor.Components.AudioVisualizerTab.Views;
 using Beutl.Editor.Components.ColorGradingTab.ViewModels;
@@ -123,7 +124,7 @@ public class SelectorToolTabBarTests
             Click(zebraSettings);
             Assert.That(zebraSettings.Flyout!.IsOpen, Is.True);
             var zebraContent = (Control)((Flyout)zebraSettings.Flyout).Content!;
-            zebraContent.GetLogicalDescendants().OfType<NumericUpDown>().First().Value = 0.75m;
+            zebraContent.GetLogicalDescendants().OfType<NumberSliderEditor<float>>().First().ApplyValue(0.75f);
             HeadlessTestHelpers.Settle();
             Assert.That(scopes.ZebraHighThreshold.Value, Is.EqualTo(0.75f));
             zebraSettings.Flyout.Hide();

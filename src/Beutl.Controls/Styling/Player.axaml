@@ -186,12 +186,7 @@
                                                IsLightDismissEnabled="False"
                                                Placement="Top"
                                                PlacementTarget="{Binding ElementName=PART_CurrentTimeTextBox}">
-                                            <Border Padding="0"
-                                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                    BorderThickness="1"
-                                                    BoxShadow="0 4 16 0 #40000000"
-                                                    CornerRadius="{DynamicResource OverlayCornerRadius}">
+                                            <Border Theme="{StaticResource PopupBorder}">
                                                 <ListBox Name="PART_MarkerListBox"
                                                          MinWidth="200"
                                                          MaxHeight="240"
@@ -202,13 +197,12 @@
                                                         <DataTemplate x:DataType="controls:PlayerMarkerEntry">
                                                             <Grid ColumnDefinitions="*,Auto">
                                                                 <TextBlock Grid.Column="0"
-                                                                           FontWeight="SemiBold"
                                                                            Text="{Binding Name}"
                                                                            VerticalAlignment="Center"
                                                                            TextTrimming="CharacterEllipsis" />
                                                                 <TextBlock Grid.Column="1"
                                                                            Margin="12,0,0,0"
-                                                                           FontSize="11"
+                                                                           FontSize="12"
                                                                            VerticalAlignment="Center"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                            Text="{Binding TimeText}" />

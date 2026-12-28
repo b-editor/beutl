@@ -2592,7 +2592,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Salida</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influencia (%)</value>
+    <value>Influencia</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canales</value>

@@ -2592,7 +2592,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>传出</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影响（%）</value>
+    <value>影响</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>通道</value>

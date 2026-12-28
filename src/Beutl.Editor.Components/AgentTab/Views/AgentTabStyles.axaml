@@ -167,9 +167,6 @@
     <Style Selector="MenuFlyoutPresenter">
         <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForeground}" />
     </Style>
-    <Style Selector="FlyoutPresenter.agent-thread-picker">
-        <Setter Property="Padding" Value="8" />
-    </Style>
     <Style Selector="FlyoutPresenter.agent-model-picker">
         <Setter Property="Padding" Value="0" />
         <Setter Property="MaxWidth" Value="520" />

@@ -1,18 +1,19 @@
 ﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Editor.Components.Views;
 
 public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
 {
-    private ToggleSwitch? _enabledToggle;
-    private NumericUpDown? _bpmUpDown;
+    private BooleanEditor? _enabledField;
+    private NumberSliderEditor<decimal>? _bpmField;
     private ComboBox? _subdivisionCombo;
-    private NumericUpDown? _offsetUpDown;
+    private NumberSliderEditor<decimal>? _offsetField;
     private BpmGridOptions _initialOptions;
 
     public static readonly StyledProperty<decimal> BpmProperty =
@@ -35,75 +36,56 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
 
     public event EventHandler<BpmGridOptions>? OptionsChanged;
 
-    // The grid flyout and the BPM estimate flyout share these boxes, so both keep the same limits.
-    internal static NumericUpDown CreateBpmInput(decimal value) => new()
-    {
-        Minimum = 1,
-        Maximum = 999,
-        Value = value,
-        Increment = 1,
-        FormatString = "0.0#",
-        MinWidth = 140,
-    };
+    // The grid flyout and the BPM estimate flyout share these fields, so both keep the same limits.
+    internal static NumberSliderEditor<decimal> CreateBpmField(decimal value)
+        => PopupFields.CreateNumber(Strings.BpmValue, value, 1m, 999m, 1m, "0.0#");
 
-    internal static NumericUpDown CreateOffsetInput(decimal value) => new()
-    {
-        Minimum = 0,
-        Maximum = 600,
-        Value = value,
-        Increment = 0.01m,
-        FormatString = "F3",
-        MinWidth = 140,
-    };
+    internal static NumberSliderEditor<decimal> CreateOffsetField(decimal value)
+        => PopupFields.CreateNumber(Strings.BpmOffset, value, 0m, 600m, 0.01m, "F3");
 
     protected override Control CreatePresenter()
     {
-        _enabledToggle = new ToggleSwitch
+        _enabledField = new BooleanEditor
         {
-            IsChecked = IsEnabledChecked,
-            OnContent = Strings.ShowBpmGrid,
-            OffContent = Strings.ShowBpmGrid,
+            EditorStyle = PropertyEditorStyle.Field,
+            Header = Strings.ShowBpmGrid,
+            Value = IsEnabledChecked,
         };
-        _enabledToggle.IsCheckedChanged += (_, _) => RaiseOptionsChanged();
+        _enabledField.ValueConfirmed += (_, _) => RaiseOptionsChanged();
 
-        _bpmUpDown = CreateBpmInput(Bpm);
-        _bpmUpDown.ValueChanged += (_, _) => RaiseOptionsChanged();
+        _bpmField = CreateBpmField(Bpm);
+        _bpmField.ValueChanged += (_, _) => RaiseOptionsChanged();
 
         _subdivisionCombo = new ComboBox
         {
             ItemsSource = new[] { 1, 2, 3, 4, 6, 8 },
             SelectedItem = Subdivisions,
-            MinWidth = 140,
         };
         _subdivisionCombo.SelectionChanged += (_, _) => RaiseOptionsChanged();
 
-        _offsetUpDown = CreateOffsetInput(OffsetSeconds);
-        _offsetUpDown.ValueChanged += (_, _) => RaiseOptionsChanged();
+        _offsetField = CreateOffsetField(OffsetSeconds);
+        _offsetField.ValueChanged += (_, _) => RaiseOptionsChanged();
 
-        var content = new StackPanel
+        var pfp = new DraggablePickerFlyoutPresenter
         {
-            Spacing = 8,
-            Margin = new Thickness(4),
-            Children =
+            // The label of the menu, whose ellipsis stands for this popup.
+            Title = Strings.BpmGrid.TrimEnd('…'),
+            Width = 300,
+            ShowHideButtons = true,
+            Content = new StackPanel
             {
-                _enabledToggle,
-                new TextBlock { Text = Strings.BpmValue },
-                _bpmUpDown,
-                new TextBlock { Text = Strings.BeatSubdivisions },
-                _subdivisionCombo,
-                new TextBlock { Text = Strings.BpmOffset },
-                _offsetUpDown,
-            }
+                Spacing = 8,
+                Children =
+                {
+                    _enabledField,
+                    _bpmField,
+                    PopupFields.CreateChoice(Strings.BeatSubdivisions, _subdivisionCombo),
+                    _offsetField,
+                }
+            },
         };
-
-        var pfp = new FAPickerFlyoutPresenter
-        {
-            Width = 240,
-            Padding = new Thickness(8),
-            Content = content,
-        };
-        pfp.Confirmed += OnFlyoutConfirmed;
-        pfp.Dismissed += OnFlyoutDismissed;
+        pfp.Confirmed += (_, _) => OnConfirmed();
+        pfp.Dismissed += (_, _) => OnDismissed();
 
         return pfp;
     }
@@ -113,14 +95,14 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
         base.OnOpening(args);
         _initialOptions = CurrentOptions();
 
-        if (_enabledToggle != null)
-            _enabledToggle.IsChecked = IsEnabledChecked;
-        if (_bpmUpDown != null)
-            _bpmUpDown.Value = Bpm;
+        if (_enabledField != null)
+            _enabledField.Value = IsEnabledChecked;
+        if (_bpmField != null)
+            _bpmField.Value = Bpm;
         if (_subdivisionCombo != null)
             _subdivisionCombo.SelectedItem = Subdivisions;
-        if (_offsetUpDown != null)
-            _offsetUpDown.Value = OffsetSeconds;
+        if (_offsetField != null)
+            _offsetField.Value = OffsetSeconds;
     }
 
     protected override void OnConfirmed()
@@ -129,14 +111,7 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
         Hide();
     }
 
-    protected override bool ShouldShowConfirmationButtons() => true;
-
-    private void OnFlyoutConfirmed(FAPickerFlyoutPresenter sender, object args)
-    {
-        OnConfirmed();
-    }
-
-    private void OnFlyoutDismissed(FAPickerFlyoutPresenter sender, object args)
+    private void OnDismissed()
     {
         IsEnabledChecked = _initialOptions.IsEnabled;
         Bpm = (decimal)_initialOptions.Bpm;
@@ -148,14 +123,14 @@ public sealed partial class BpmGridFlyout : FAPickerFlyoutBase
 
     private void SyncPropertiesFromControls()
     {
-        if (_enabledToggle != null)
-            IsEnabledChecked = _enabledToggle.IsChecked == true;
-        if (_bpmUpDown?.Value != null)
-            Bpm = _bpmUpDown.Value.Value;
+        if (_enabledField != null)
+            IsEnabledChecked = _enabledField.Value;
+        if (_bpmField != null)
+            Bpm = _bpmField.Value;
         if (_subdivisionCombo?.SelectedItem is int sub)
             Subdivisions = sub;
-        if (_offsetUpDown?.Value != null)
-            OffsetSeconds = _offsetUpDown.Value.Value;
+        if (_offsetField != null)
+            OffsetSeconds = _offsetField.Value;
     }
 
     private void RaiseOptionsChanged()

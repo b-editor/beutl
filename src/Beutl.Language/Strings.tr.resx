@@ -3823,7 +3823,7 @@ indirilen medya burada görünür.</value>
     <value>Giden</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Etki (%)</value>
+    <value>Etki</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kanallar</value>

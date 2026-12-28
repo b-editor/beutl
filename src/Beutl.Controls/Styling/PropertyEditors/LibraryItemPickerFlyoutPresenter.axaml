@@ -4,7 +4,6 @@
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:ui="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
                     x:CompileBindings="True">
     <DataTemplate x:Key="LibraryItemPicker_ItemTemplate" x:DataType="local:PinnableLibraryItem">
         <controls:MarqueeTextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" ToolTip.Tip="{Binding Description}" />
@@ -166,8 +165,8 @@
         <Setter Property="ItemTemplate" Value="{StaticResource LibraryItemPicker_ItemTemplate}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Padding="{DynamicResource FlyoutBorderThemePadding}"
-                        Background="{TemplateBinding Background}"
+                <Border Background="{TemplateBinding Background}"
+                        BackgroundSizing="InnerBorderEdge"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
@@ -177,7 +176,7 @@
                               VerticalAlignment="Top"
                               Background="Transparent"
                               ColumnDefinitions="*,Auto">
-                            <WrapPanel Name="TabLayout" Margin="4,4,0,4">
+                            <WrapPanel Name="TabLayout" Margin="12,6,0,6">
                                 <ToggleButton Name="ShowSearchBoxButton" IsChecked="{TemplateBinding ShowSearchBox, Mode=TwoWay}">
                                     <icons:FluentIcon Icon="Search" />
                                 </ToggleButton>
@@ -205,44 +204,22 @@
 
                             <Button Name="CloseButton"
                                     Grid.Column="1"
-                                    Width="32"
-                                    Height="32"
-                                    Margin="4"
-                                    Padding="0"
-                                    HorizontalAlignment="Right"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    Theme="{StaticResource TransparentButton}">
-                                <ui:FAFontIcon FontFamily="{DynamicResource SymbolThemeFontFamily}" Glyph="&#xE711;" />
-                            </Button>
+                                    IsVisible="{TemplateBinding ShowHideButtons, Converter={x:Static BoolConverters.Not}}"
+                                    Theme="{StaticResource PopupCloseButton}" />
                         </Grid>
 
                         <Border Grid.Row="2"
-                                BorderBrush="{DynamicResource PickerFlyoutPresenterDivider}"
-                                BorderThickness="0,1,0,0">
-
-                            <Panel Name="AcceptDismissContainer"
-                                   Height="{DynamicResource PickerAcceptDismissRegionHeight}"
-                                   IsVisible="False">
-                                <Grid ColumnDefinitions="*,*">
-                                    <Button Name="AcceptButton"
-                                            Margin="4,4,2,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="18" Icon="Checkmark" />
-                                    </Button>
-                                    <Button Name="DismissButton"
-                                            Grid.Column="1"
-                                            Margin="2,4,4,4"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            Theme="{StaticResource FlyoutAcceptDismiss}">
-                                        <icons:FluentIcon FontSize="16" Icon="Dismiss" />
-                                    </Button>
-                                </Grid>
-
-                            </Panel>
+                                IsVisible="{TemplateBinding ShowHideButtons}"
+                                Theme="{StaticResource PopupFoot}">
+                            <UniformGrid ColumnSpacing="8" Rows="1">
+                                <Button Name="DismissButton"
+                                        Content="{x:Static lang:Strings.Cancel}"
+                                        Theme="{StaticResource PropertyActionButton}" />
+                                <Button Name="AcceptButton"
+                                        Classes="accent"
+                                        Content="{x:Static lang:Strings.OK}"
+                                        Theme="{StaticResource PropertyActionButton}" />
+                            </UniformGrid>
                         </Border>
 
                         <!--  A native popup at the pointer keeps the size it opened with, so the search box takes its row from the list.  -->
@@ -381,10 +358,7 @@
 
         <Style Selector="^ /template/ WrapPanel#TabLayout">
             <Style Selector="^ > ToggleButton">
-                <Setter Property="Width" Value="32" />
-                <Setter Property="Height" Value="32" />
-                <Setter Property="Margin" Value="0,0,4,0" />
-                <Setter Property="Theme" Value="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}" />
+                <Setter Property="Theme" Value="{StaticResource PropertyFieldIconToggleButton}" />
             </Style>
         </Style>
     </ControlTheme>

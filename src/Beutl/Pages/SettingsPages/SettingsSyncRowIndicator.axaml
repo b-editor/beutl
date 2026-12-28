@@ -57,7 +57,7 @@
                                 <StackPanel Spacing="4">
                                     <!--  A row that edits several settings names each one.  -->
                                     <TextBlock Margin="16,4,16,0"
-                                               FontSize="11"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                IsVisible="{CompiledBinding HasTitle}"
                                                Text="{CompiledBinding Title}"
@@ -78,7 +78,7 @@
                                                                        TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1"
                                                                        VerticalAlignment="Center"
-                                                                       FontSize="11"
+                                                                       FontSize="12"
                                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                        Text="{CompiledBinding KindText}" />
                                                             <icons:FluentIcon Grid.Column="2"
@@ -105,7 +105,7 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Grid.Column="1"
                                                                    VerticalAlignment="Center"
-                                                                   FontSize="11"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    Text="{CompiledBinding KindText}" />
                                                     </Grid>

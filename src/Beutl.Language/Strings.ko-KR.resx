@@ -2592,7 +2592,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>나가는 속도</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>영향(%)</value>
+    <value>영향</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>채널</value>

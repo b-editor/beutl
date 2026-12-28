@@ -31,9 +31,9 @@
                              ToolTip.Tip="{x:Static lang:AgentStrings.BackgroundThreadActivity}" />
                 </Grid>
                 <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="agent-thread-picker"
+                    <Flyout Placement="BottomEdgeAlignedLeft"
                             Opening="OnThreadPickerOpening" Opened="OnThreadPickerOpened" Closed="OnThreadPickerClosed">
-                        <StackPanel Width="282" Spacing="6">
+                        <StackPanel Width="282" Spacing="8">
                             <TextBox x:Name="ThreadSearchBox" Text="{Binding ThreadSearch, Mode=TwoWay}" FontSize="12"
                                      MinHeight="30" PlaceholderText="{x:Static lang:AgentStrings.SearchThreads}"
                                      AutomationProperties.Name="{x:Static lang:AgentStrings.SearchThreads}" />
@@ -121,11 +121,11 @@
                     </Flyout>
                 </Button.Flyout>
                 <FlyoutBase.AttachedFlyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="agent-thread-picker"
+                    <Flyout Placement="BottomEdgeAlignedLeft"
                             Opened="OnThreadActionOpened" Closed="OnThreadActionClosed">
                         <Panel Width="248">
                             <StackPanel x:Name="RenameForm" Spacing="8">
-                                <TextBlock Text="{x:Static lang:AgentStrings.RenameThread}" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Static lang:AgentStrings.RenameThread}" Theme="{StaticResource PopupTitle}" />
                                 <TextBox x:Name="RenameTextBox" PlaceholderText="{x:Static lang:AgentStrings.ThreadName}"
                                          AutomationProperties.Name="{x:Static lang:AgentStrings.ThreadName}" />
                                 <Button Click="OnCommitThreadAction" Classes="accent"
@@ -133,9 +133,9 @@
                                         Content="{x:Static lang:AgentStrings.Save}" HorizontalAlignment="Right" />
                             </StackPanel>
                             <StackPanel x:Name="DeleteForm" Spacing="8">
-                                <TextBlock Text="{x:Static lang:AgentStrings.DeleteConfirm}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Static lang:AgentStrings.DeleteConfirm}" Theme="{StaticResource PopupTitle}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="DeleteTitle" Classes="agent-secondary" TextTrimming="CharacterEllipsis" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                     <Button Click="OnCancelThreadAction" Content="{x:Static lang:AgentStrings.Cancel}" />
                                     <Button Click="OnCommitThreadAction" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                             Content="{x:Static lang:AgentStrings.Delete}" />

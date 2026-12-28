@@ -2,24 +2,22 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using FluentAvalonia.UI.Controls;
+using Beutl.Controls.PropertyEditors;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Controls;
 
-// A flyout with a header over a text box; Confirmed passes the text when the flyout is confirmed.
+// A popup with a title over a text box; Confirmed passes the text when the popup is confirmed.
 public abstract class TextInputFlyout : FAPickerFlyoutBase
 {
-    private readonly string _header;
-    private readonly double _width;
+    private readonly string _title;
     private readonly string? _placeholderText;
     private readonly bool _selectAllOnOpening;
     private TextBox? _textBox;
 
-    private protected TextInputFlyout(string header, double width, string? placeholderText, bool selectAllOnOpening)
+    private protected TextInputFlyout(string title, string? placeholderText, bool selectAllOnOpening)
     {
-        _header = header;
-        _width = width;
+        _title = title;
         _placeholderText = placeholderText;
         _selectAllOnOpening = selectAllOnOpening;
     }
@@ -31,25 +29,15 @@ public abstract class TextInputFlyout : FAPickerFlyoutBase
     protected override Control CreatePresenter()
     {
         _textBox ??= CreateTextBox();
-        var pfp = new FAPickerFlyoutPresenter()
+        var pfp = new DraggablePickerFlyoutPresenter
         {
-            Width = _width,
-            Padding = new(8, 4),
-            Content = new StackPanel
-            {
-                Spacing = 4,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = _header
-                    },
-                    _textBox
-                }
-            }
+            Title = _title,
+            Width = 300,
+            ShowHideButtons = true,
+            Content = _textBox,
         };
-        pfp.Confirmed += OnFlyoutConfirmed;
-        pfp.Dismissed += OnFlyoutDismissed;
+        pfp.Confirmed += (_, _) => OnConfirmed();
+        pfp.Dismissed += (_, _) => Hide();
         // As in the other pickers, Enter confirms and Escape cancels. The text box handles Enter itself, so the
         // keys are taken on their way down to it. A focused button takes Enter itself, as cancel does to cancel.
         pfp.AddHandler(InputElement.KeyDownEvent, (_, e) =>
@@ -98,14 +86,4 @@ public abstract class TextInputFlyout : FAPickerFlyoutBase
     }
 
     private TextBox CreateTextBox() => new() { PlaceholderText = _placeholderText };
-
-    private void OnFlyoutDismissed(FAPickerFlyoutPresenter sender, object args)
-    {
-        Hide();
-    }
-
-    private void OnFlyoutConfirmed(FAPickerFlyoutPresenter sender, object args)
-    {
-        OnConfirmed();
-    }
 }

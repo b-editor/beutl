@@ -145,7 +145,7 @@ public sealed class ColorPickerConfirmTests
     }
 
     [AvaloniaTest]
-    [TestCase("Spectrum")]
+    [TestCase("Plane")]
     [TestCase("ThirdComponentSlider")]
     [TestCase("SpectrumAlphaSlider")]
     public void A_key_on_a_spectrum_or_slider_is_confirmed_when_it_is_released(string name)

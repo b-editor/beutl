@@ -3823,7 +3823,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Исходящая</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Влияние (%)</value>
+    <value>Влияние</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Каналы</value>

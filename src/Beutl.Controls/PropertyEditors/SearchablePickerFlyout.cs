@@ -7,7 +7,7 @@ using Avalonia.Styling;
 
 namespace Beutl.Controls.PropertyEditors;
 
-// Picks an item of an ISearchablePickerViewModel. Enter or the checkmark confirms the highlighted item, and Escape
+// Picks an item of an ISearchablePickerViewModel. Enter or the OK button confirms the highlighted item, and Escape
 // cancels even from the search box.
 public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
     : ConfirmablePickerFlyout<SearchablePickerFlyout, LibraryItemPickerFlyoutPresenter>

@@ -1,12 +1,11 @@
-﻿using Avalonia;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Editor.Components.Views;
@@ -19,7 +18,7 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
     private readonly FontManager _fonts;
     private readonly DecoderRegistry? _decoders;
     private readonly Action<BpmGridOptions> _apply;
-    private FAPickerFlyoutPresenter? _presenter;
+    private DraggablePickerFlyoutPresenter? _presenter;
     private CancellationTokenSource? _cancellation;
 
     public BpmEstimateFlyout(
@@ -48,10 +47,12 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        _presenter = new FAPickerFlyoutPresenter
+        _presenter = new DraggablePickerFlyoutPresenter
         {
-            Width = 240,
-            Padding = new Thickness(8),
+            // The label of the menu, whose ellipsis stands for this popup.
+            Title = Strings.EstimateBpmMenu.TrimEnd('…'),
+            Width = 300,
+            ShowHideButtons = true,
             Content = _view,
         };
         _presenter.Confirmed += (_, _) => OnConfirmed();
@@ -75,8 +76,6 @@ internal sealed class BpmEstimateFlyout : FAPickerFlyoutBase
             Hide();
         }
     }
-
-    protected override bool ShouldShowConfirmationButtons() => true;
 
     public async Task AnalyzeAsync()
     {
