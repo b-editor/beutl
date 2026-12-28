@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:sys="clr-namespace:System;assembly=netstandard">
     <!--
         Overrides for wieslawsoltes/Dock's Fluent theme. The original Fluent
@@ -7,6 +8,24 @@
         *Brush key directly — overriding only the upstream alias would not
         take effect once the original theme dictionary has been parsed.
     -->
+
+    <!--
+        Text: must be visible on all tab states. In a merged dictionary, so that the high contrast ThemeDictionary below
+        wins over it; every other theme takes these.
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary>
+            <SolidColorBrush x:Key="TerminalForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockThemeForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockTabForegroundBrush" Color="{DynamicResource TextFillColorSecondary}" />
+            <SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockDocumentTabSelectedForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockDocumentTabPointerOverForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="DockDocumentTabCloseSelectedForegroundBrush" Color="{DynamicResource TextFillColorSecondary}" />
+            <SolidColorBrush x:Key="DockDocumentTabClosePointerOverForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
+        </ResourceDictionary>
+    </ResourceDictionary.MergedDictionaries>
 
     <ResourceDictionary.ThemeDictionaries>
         <!--  Dark: darker surfaces to match MainWindowBackground (#111).  -->
@@ -56,9 +75,21 @@
             <SolidColorBrush x:Key="DockChromeButtonHoverBackgroundBrush" Color="{DynamicResource SubtleFillColorSecondary}" />
             <SolidColorBrush x:Key="DockChromeButtonPressedBackgroundBrush" Color="{DynamicResource SubtleFillColorTertiary}" />
         </ResourceDictionary>
+
+        <!--  High contrast: only FluentAvalonia's brushes have its colors; the TextFillColor* colors are red there.  -->
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <StaticResource x:Key="TerminalForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockThemeForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockTabForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+            <StaticResource x:Key="DockTabSelectedForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockTabActiveForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockDocumentTabSelectedForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockDocumentTabPointerOverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DockDocumentTabCloseSelectedForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+            <StaticResource x:Key="DockDocumentTabClosePointerOverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+        </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <SolidColorBrush x:Key="TerminalForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
     <!--  Splitter dividers are exclusive to the border theme.  -->
     <SolidColorBrush x:Key="DockSplitterIdleBrush" Color="Transparent" />
     <SolidColorBrush x:Key="DockSplitterHoverBrush" Color="Transparent" />
@@ -72,21 +103,11 @@
     <SolidColorBrush x:Key="DockApplicationAccentForegroundBrush" Color="{DynamicResource TextOnAccentFillColorPrimary}" />
     <SolidColorBrush x:Key="DockApplicationAccentBrushIndicator" Color="{DynamicResource SystemAccentColor}" />
     <SolidColorBrush x:Key="DockThemeAccentBrush" Color="{DynamicResource SystemAccentColor}" />
-    <SolidColorBrush x:Key="DockThemeForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
     <SolidColorBrush x:Key="DockTargetIndicatorBrush" Color="{DynamicResource SystemAccentColor}" Opacity="0.22" />
     <SolidColorBrush x:Key="DockTargetIndicatorBorderBrush" Color="{DynamicResource SystemAccentColor}" />
 
-    <!--  Tab foregrounds: must be visible on all states  -->
-    <SolidColorBrush x:Key="DockTabForegroundBrush" Color="{DynamicResource TextFillColorSecondary}" />
-    <SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
-    <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
     <SolidColorBrush x:Key="DockTabActiveIndicatorBrush" Color="{DynamicResource SystemAccentColor}" />
     <SolidColorBrush x:Key="DockTabCloseHoverBackgroundBrush" Color="{DynamicResource SubtleFillColorTertiary}" />
-
-    <SolidColorBrush x:Key="DockDocumentTabSelectedForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
-    <SolidColorBrush x:Key="DockDocumentTabPointerOverForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
-    <SolidColorBrush x:Key="DockDocumentTabCloseSelectedForegroundBrush" Color="{DynamicResource TextFillColorSecondary}" />
-    <SolidColorBrush x:Key="DockDocumentTabClosePointerOverForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
 
     <SolidColorBrush x:Key="DockChromeButtonDangerHoverBrush" Color="{DynamicResource SystemFillColorCriticalBackground}" />
 

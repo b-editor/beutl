@@ -130,7 +130,7 @@
                                             </Style>
                                             <Style Selector="icons|FluentIcon.hasAnimation">
                                                 <Setter Property="Icon" Value="Diamond" />
-                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCaution}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                             </Style>
                                         </icons:FluentIcon.Styles>
                                     </icons:FluentIcon>
@@ -140,7 +140,7 @@
                                                       FontSize="9"
                                                       HorizontalAlignment="Right"
                                                       VerticalAlignment="Bottom"
-                                                      Foreground="{DynamicResource SystemFillColorSuccess}"
+                                                      Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                       Icon="MathFormula"
                                                       IsHitTestVisible="False"
                                                       IsVisible="{Binding HasExpression.Value}" />
@@ -156,7 +156,7 @@
                                 <icons:FluentIcon FontSize="14"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource SystemFillColorSuccess}"
+                                                  Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                                                   Icon="MathFormula" />
                             </Border>
                         </Grid>

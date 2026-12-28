@@ -48,15 +48,15 @@
                     </Style>
                     <Style Selector="icons|FluentIcon.hasAnimation">
                         <Setter Property="Icon" Value="Diamond" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCaution}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                     </Style>
                     <Style Selector="icons|FluentIcon.hasExpression:not(.hasAnimation):not(.linked)">
                         <Setter Property="Icon" Value="MathFormula" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccess}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                     </Style>
                     <Style Selector="icons|FluentIcon.linked:not(.hasAnimation)">
                         <Setter Property="Icon" Value="Link" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccess}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                     </Style>
                 </icons:FluentIcon.Styles>
             </icons:FluentIcon>
@@ -67,7 +67,7 @@
                               HorizontalAlignment="Right"
                               VerticalAlignment="Bottom"
                               Classes.linked="{Binding IsLinked.Value}"
-                              Foreground="{DynamicResource SystemFillColorSuccess}"
+                              Foreground="{DynamicResource SystemFillColorSuccessBrush}"
                               IsHitTestVisible="False">
                 <icons:FluentIcon.Styles>
                     <Style Selector="icons|FluentIcon">

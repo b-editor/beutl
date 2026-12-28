@@ -3,17 +3,28 @@
         xmlns:icons="using:FluentIcons.Avalonia.Fluent"
         xmlns:lang="using:Beutl.Language"
         xmlns:md="using:LiveMarkdown.Avalonia"
+        xmlns:sty="using:FluentAvalonia.Styling"
         xmlns:views="using:Beutl.Editor.Components.AgentTab.Views">
     <Styles.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://LiveMarkdown.Avalonia/Defaults.axaml" />
+                <!--  Merged, so that the high contrast dictionary below wins over them.  -->
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource TextFillColorPrimary}" />
+                    <SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource TextFillColorPrimary}" />
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
-            <SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource TextFillColorPrimary}" />
+            <ResourceDictionary.ThemeDictionaries>
+                <!--  Only FluentAvalonia's brushes have the colors of high contrast; its TextFillColor* colors are red there.  -->
+                <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                    <StaticResource x:Key="ForegroundColor" ResourceKey="TextFillColorPrimaryBrush" />
+                    <StaticResource x:Key="CodeInlineColor" ResourceKey="TextFillColorPrimaryBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BorderColor" Color="{DynamicResource DividerStrokeColorDefault}" />
             <SolidColorBrush x:Key="CardBackgroundColor" Color="{DynamicResource ControlFillColorDefault}" />
             <SolidColorBrush x:Key="SecondaryCardBackgroundColor" Color="{DynamicResource ControlFillColorDefault}" />
-            <SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource TextFillColorPrimary}" />
             <SolidColorBrush x:Key="QuoteBorderColor" Color="{DynamicResource ControlStrokeColorDefault}" />
         </ResourceDictionary>
     </Styles.Resources>
