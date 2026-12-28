@@ -348,7 +348,7 @@
     <value>설정한 시간 간격으로 소리를 반복합니다 (에코, 오디오 딜레이 / echo, audio delay).</value>
   </data>
   <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
-    <value>방이나 홀에서 반사되는 소리를 더합니다(리버브, 잔향, 방, 홀, 공간감).</value>
+    <value>방이나 홀에서 반사되는 소리를 더합니다 (리버브, 잔향, 방, 홀, 공간감 / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>주파수 대역별로 레벨을 높이거나 낮춥니다 (EQ, 그래픽 이퀄라이저, 톤 조절 / EQ, graphic equalizer, tone control).</value>

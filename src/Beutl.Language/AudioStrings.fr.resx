@@ -348,7 +348,7 @@
     <value>Répète le son après un retard réglable (écho, retard audio / echo, audio delay).</value>
   </data>
   <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
-    <value>Ajoute au son les réflexions d’une pièce ou d’une salle (réverb, réverbération, pièce, salle, ambiance).</value>
+    <value>Ajoute au son les réflexions d’une pièce ou d’une salle (réverb, réverbération, pièce, salle, ambiance / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Augmente ou réduit le niveau de chaque bande de fréquences (EQ, égaliseur graphique, réglage de tonalité / EQ, graphic equalizer, tone control).</value>

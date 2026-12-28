@@ -344,7 +344,7 @@
     <value>指定した間隔で音を繰り返します（エコー、ディレイ / echo, audio delay）。</value>
   </data>
   <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
-    <value>部屋やホールで響くような反射音を加えます（リバーブ、残響、ルーム、ホール、アンビエンス）。</value>
+    <value>部屋やホールで響くような反射音を加えます（リバーブ、残響、ルーム、ホール、アンビエンス / reverb, reverberation, room, hall, ambience）。</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>周波数帯ごとの音量を上げ下げします（EQ、グラフィックイコライザー、音質調整 / EQ, graphic equalizer, tone control）。</value>

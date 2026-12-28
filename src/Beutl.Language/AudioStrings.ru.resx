@@ -348,7 +348,7 @@
     <value>Повторяет звук с настраиваемой задержкой (эхо, звуковая задержка / echo, audio delay).</value>
   </data>
   <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
-    <value>Добавляет отражения звука в комнате или зале (реверб, реверберация, комната, зал, атмосфера).</value>
+    <value>Добавляет отражения звука в комнате или зале (реверб, реверберация, комната, зал, атмосфера / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Повышает или понижает уровень отдельных полос частот (эквалайзер, графический эквалайзер, тембр / EQ, graphic equalizer, tone control).</value>

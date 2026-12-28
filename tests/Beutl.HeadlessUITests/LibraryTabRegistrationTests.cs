@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Beutl.Audio.Effects;
 using Beutl.Collections;
 using Beutl.Configuration;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
@@ -67,6 +68,8 @@ public sealed class LibraryTabRegistrationTests
     [TestCase("ja-JP", "パース", typeof(CornerPin))]
     [TestCase("ja-JP", "テキストアニメーター", typeof(DelayAnimationEffect))]
     [TestCase("ja-JP", "範囲アニメーター", typeof(RangeAnimatorEffect))]
+    [TestCase("ja-JP", "reverberation", typeof(ReverbEffect))]
+    [TestCase("pl", "ambience", typeof(ReverbEffect))]
     [TestCase("es", "capa de ajuste", typeof(SourceBackdrop))]
     [TestCase("es", "adjustment", typeof(SourceBackdrop))]
     [TestCase("es", "spill", typeof(ChromaKey))]

@@ -348,7 +348,7 @@
     <value>经过可调的延迟后重复播放声音（回声、音频延迟 / echo, audio delay）。</value>
   </data>
   <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
-    <value>为声音添加房间或大厅中的反射声（混响、回响、房间、大厅、环境音）。</value>
+    <value>为声音添加房间或大厅中的反射声（混响、回响、房间、大厅、环境音 / reverb, reverberation, room, hall, ambience）。</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>提升或降低各个频段的电平（EQ、图形均衡器、音色控制 / EQ, graphic equalizer, tone control）。</value>

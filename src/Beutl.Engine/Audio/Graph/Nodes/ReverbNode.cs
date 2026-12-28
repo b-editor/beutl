@@ -73,6 +73,10 @@ public sealed class ReverbNode : AudioNode
     {
         using var owned = input;
         var output = new AudioBuffer(input.SampleRate, input.ChannelCount, input.SampleCount);
+        // An empty block must not hide a seek from the next block with samples.
+        if (input.SampleCount == 0)
+            return output;
+
         try
         {
             if (_sampleRate != context.SampleRate || _channels != input.ChannelCount)
@@ -103,6 +107,7 @@ public sealed class ReverbNode : AudioNode
         }
         catch
         {
+            _lastTimeRangeEnd = null;
             output.Dispose();
             throw;
         }
@@ -178,13 +183,7 @@ public sealed class ReverbNode : AudioNode
             effect.Process(stereo);
             var outL = output.GetChannelData(left).Slice(offset, count);
             var outR = output.GetChannelData(right).Slice(offset, count);
-            // Keep the network warm but bypass NAudio's ramp to zero.
-            if (s.Mix == 0)
-            {
-                l.CopyTo(outL);
-                r.CopyTo(outR);
-            }
-            else if (left == right)
+            if (left == right)
             {
                 for (int i = 0; i < count; i++)
                     outL[i] = (stereo[2 * i] + stereo[2 * i + 1]) * 0.5f;

@@ -141,21 +141,66 @@ public class ReverbEffectTests
         Assert.That(Render(effect, 2, 1024), Is.EqualTo(expected));
     }
 
+    [TestCase(1)]
+    [TestCase(2)]
+    public void Mix_dip_to_zero_and_back_preserves_the_smoothing_ramp(int channels)
+    {
+        const int frames = 128;
+        var animation = new KeyFrameAnimation<float>();
+        foreach (var (sample, mix) in new[] { (0, 100), (32, 0), (64, 100) })
+        {
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = ExactDuration(sample, Rate) },
+                Value = { Value = mix },
+            });
+        }
+
+        var effect = new ReverbEffect();
+        effect.Mix.SetKeyFrameAnimation(animation);
+        using var graph = new AudioContext(Rate, channels);
+        var node = effect.CreateNode(graph, graph.AddNode(new ConstantInputNode(Rate, channels, frames, 1)));
+        using var output = node.Process(AtSample(0, frames, Rate));
+        // Before the first reflection only the dry gain changes. The 10 ms smoother
+        // moves by at most one time constant's reciprocal per sample.
+        var data = output.GetChannelData(0);
+        Assert.That(data[32], Is.GreaterThan(data[0]));
+        Assert.That(data[^1], Is.LessThan(data[64]));
+        for (int i = 1; i < frames; i++)
+            Assert.That(Math.Abs(data[i] - data[i - 1]), Is.LessThanOrEqualTo(1f / (Rate * 0.01f)), $"sample {i}");
+    }
+
     [Test]
-    public void Seek_matches_continuous_render_after_silence()
+    public void Empty_animated_block_does_not_hide_a_seek()
+    {
+        using var graph = new AudioContext(Rate, 1);
+        var effect = new ReverbEffect();
+        Animate(effect.Mix, 80);
+        var node = effect.CreateNode(graph, graph.AddNode(new Source(1)));
+        using var impulse = node.Process(AtSample(0, 1, Rate));
+        using var empty = node.Process(AtSample(Rate, 0, Rate));
+        Assert.That(empty.SampleCount, Is.Zero);
+        using var after = node.Process(AtSample(Rate, 4096, Rate));
+        Assert.That(after.GetChannelData(0).ContainsAnyExcept(0f), Is.False);
+    }
+
+    [TestCase(1, 0)]
+    [TestCase(2, 0)]
+    [TestCase(6, 2)]
+    public void Seek_matches_continuous_render_after_silence(int channels, int active)
     {
         const int start = 7000;
-        using var graph = new AudioContext(Rate, 2);
+        using var graph = new AudioContext(Rate, channels);
         var effect = new ReverbEffect();
-        var node = effect.CreateNode(graph, graph.AddNode(new Source(2, impulse: start)));
+        var node = effect.CreateNode(graph, graph.AddNode(new Source(channels, active, start)));
         using var continuous = node.Process(AtSample(0, start + 4096, Rate));
         using var seek = node.Process(AtSample(start, 4096, Rate));
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < channels; i++)
             Assert.That(seek.GetChannelData(i).ToArray(), Is.EqualTo(continuous.GetChannelData(i)[start..].ToArray()));
 
         effect.Mix.Value = 100;
         using var wet = node.Process(AtSample(start, 1, Rate));
-        Assert.That(wet.GetChannelData(0)[0], Is.Zero);
+        Assert.That(wet.GetChannelData(active)[0], Is.Zero);
     }
 
     [TestCase(6, 0, 1)]
