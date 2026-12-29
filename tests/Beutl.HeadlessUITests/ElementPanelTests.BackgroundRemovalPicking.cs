@@ -541,6 +541,33 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task Hovering_keeps_the_last_of_what_it_was_shown_alone()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+
+        async Task HoverAsync(float x, float y)
+        {
+            BackgroundMatte? before = picking.Overlay.Scene!.Hovered;
+            picking.Hover(x, y);
+            await picking.UntilAsync(() => picking.Overlay.Scene!.Hovered is { } shown && !ReferenceEquals(shown, before));
+            await picking.SettledAsync();
+        }
+
+        // Away from the disc, and then beside it, where what a click picks is answered with the disc.
+        for (int step = 0; step < 6; step++)
+            await HoverAsync(0.55f + (step * 0.03f), 0.2f);
+        for (int step = 0; step < 6; step++)
+            await HoverAsync(0.36f + (step * 0.004f), 0.5f);
+
+        // The click of the project, and the last of the pointer by itself and with the disc.
+        Assert.That(session.KeptMasks, Is.EqualTo(3));
+    }
+
+    [AvaloniaTest]
     public async Task A_click_is_taken_on_the_frame_it_was_made_on_after_the_playhead_has_moved()
     {
         using var picking = await Picking.OpenAsync();

@@ -51,8 +51,12 @@ internal sealed class SubjectPickingSession : IDisposable
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _ended = new();
     private readonly BackgroundRemovalPicks _picksAtStart;
-    // The masks of the clicks on the picture that is shown, by those clicks.
+    // The masks of the clicks of the project on the picture that is shown, by those clicks.
     private readonly Dictionary<string, BackgroundMatte?> _masks = new(StringComparer.Ordinal);
+    // Of what is asked for besides, as while the pointer moves, only the last is kept: a click by itself, and with the subject that
+    // it touches.
+    private (string Key, BackgroundMatte? Mask)? _alone;
+    private (string Key, BackgroundMatte? Mask)? _joined;
     // Clicks that the model has not answered yet.
     private readonly List<PendingClick> _pending = [];
     // The steps of the history that the clicks of this picking made, each with the picks before it.
@@ -111,6 +115,9 @@ internal sealed class SubjectPickingSession : IDisposable
     public SubjectPickScene? Scene { get; private set; }
 
     public event Action? Changed;
+
+    // How many masks are held for the picture, for tests.
+    internal int KeptMasks => _masks.Count + (_alone is null ? 0 : 1) + (_joined is null ? 0 : 1);
 
     // Raised where the model could not answer.
     public event Action? Failed;
@@ -425,6 +432,8 @@ internal sealed class SubjectPickingSession : IDisposable
         Shown? last = _shown;
         _shown = next;
         _masks.Clear();
+        _alone = null;
+        _joined = null;
         _picked = [];
         _hovered = null;
         if (last == null) return;
@@ -456,6 +465,7 @@ internal sealed class SubjectPickingSession : IDisposable
         BackgroundRemovalPicks picks = Effect.Picks.Value;
         var found = new List<(int Subject, BackgroundMatte Mask)>();
         var own = new HashSet<int>();
+        var used = new HashSet<string>(StringComparer.Ordinal);
         foreach (IGrouping<int, BackgroundRemovalPick> subject in picks
                      .Where(pick => pick.Frame == shown.Frame)
                      .GroupBy(pick => pick.Subject)
@@ -463,7 +473,16 @@ internal sealed class SubjectPickingSession : IDisposable
                      .OrderBy(clicks => clicks.Key))
         {
             own.Add(subject.Key);
-            if (await SelectAsync(shown, [.. subject]) is { } mask) found.Add((subject.Key, mask));
+            BackgroundRemovalPick[] clicks = [.. subject];
+            used.Add(KeyOf(clicks));
+            if (await SelectAsync(shown, clicks, Kept.OfTheProject) is { } mask) found.Add((subject.Key, mask));
+        }
+
+        // Those of clicks that were taken back since are let go of.
+        if (ReferenceEquals(_shown, shown))
+        {
+            foreach (string key in _masks.Keys.Where(key => !used.Contains(key)).ToArray())
+                _masks.Remove(key);
         }
 
         if (picks.Any(pick => pick.Adds && !own.Contains(pick.Subject)))
@@ -478,15 +497,52 @@ internal sealed class SubjectPickingSession : IDisposable
         return found;
     }
 
-    private async Task<BackgroundMatte?> SelectAsync(Shown shown, BackgroundRemovalPick[] clicks)
+    // What a mask that is asked for is kept as.
+    private enum Kept
     {
-        string key = string.Join(';', clicks.Select(pick => FormattableString.Invariant($"{pick.X:R},{pick.Y:R},{pick.Adds}")));
-        // Those of the picture that is shown alone are kept.
-        if (ReferenceEquals(_shown, shown) && _masks.TryGetValue(key, out BackgroundMatte? mask)) return mask;
+        OfTheProject,
+        Alone,
+        Joined,
+    }
+
+    private static string KeyOf(BackgroundRemovalPick[] clicks)
+        => string.Join(';', clicks.Select(pick => FormattableString.Invariant($"{pick.X:R},{pick.Y:R},{pick.Adds}")));
+
+    private async Task<BackgroundMatte?> SelectAsync(Shown shown, BackgroundRemovalPick[] clicks, Kept kept)
+    {
+        string key = KeyOf(clicks);
+        // Only the masks of the picture that is shown are held.
+        BackgroundMatte? mask;
+        if (ReferenceEquals(_shown, shown) && (_masks.TryGetValue(key, out mask) || TryGetLast(key, out mask)))
+        {
+            if (kept == Kept.OfTheProject) _masks[key] = mask;
+            return mask;
+        }
 
         mask = await shown.Picker.SelectAsync(clicks, _ended.Token);
-        if (ReferenceEquals(_shown, shown)) _masks[key] = mask;
+        if (!ReferenceEquals(_shown, shown)) return mask;
+
+        switch (kept)
+        {
+            case Kept.OfTheProject:
+                _masks[key] = mask;
+                break;
+            case Kept.Alone:
+                _alone = (key, mask);
+                break;
+            case Kept.Joined:
+                _joined = (key, mask);
+                break;
+        }
+
         return mask;
+    }
+
+    private bool TryGetLast(string key, out BackgroundMatte? mask)
+    {
+        (string Key, BackgroundMatte? Mask)? last = _alone?.Key == key ? _alone : _joined?.Key == key ? _joined : null;
+        mask = last?.Mask;
+        return last != null;
     }
 
     // It is taken on the frame that it was made on, whose picker stays open until what waits for it is done, also where the playhead
@@ -498,7 +554,7 @@ internal sealed class SubjectPickingSession : IDisposable
 
         IReadOnlyList<(int Subject, BackgroundMatte Mask)> picked = await FindPickedAsync(shown);
         bool takesAway = SubjectPickMath.TakesAway(picked, x, y, asksToTakeAway);
-        BackgroundMatte? alone = takesAway ? null : await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)]);
+        BackgroundMatte? alone = takesAway ? null : await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)], Kept.Alone);
         if (_ended.IsCancellationRequested || click.IsTakenBack
             || !ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element))
         {
@@ -526,7 +582,7 @@ internal sealed class SubjectPickingSession : IDisposable
         BackgroundMatte? hovered = null;
         if (SubjectPickMath.SubjectAt(_picked, x, y) == null)
         {
-            hovered = await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)]);
+            hovered = await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)], Kept.Alone);
             if (hovered != null && SubjectPickMath.FindTouched(_picked, hovered) is { } touched)
             {
                 BackgroundRemovalPick[] joined =
@@ -534,7 +590,7 @@ internal sealed class SubjectPickingSession : IDisposable
                     .. Effect.Picks.Value.Where(pick => pick.Frame == shown.Frame && pick.Subject == touched),
                     new(shown.Frame, x, y, true, touched),
                 ];
-                if (joined.Length > 1 && joined.Any(pick => pick.Adds)) hovered = await SelectAsync(shown, joined);
+                if (joined.Length > 1 && joined.Any(pick => pick.Adds)) hovered = await SelectAsync(shown, joined, Kept.Joined);
             }
         }
 
