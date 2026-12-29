@@ -18,7 +18,7 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
 
     internal ColorGradingPropertiesEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface == PropertyEditorSurface.Field;
+        bool isField = surface.ShowsFields();
         Resources["ViewModelToViewConverter"] = isField
             ? PropertyEditorContextToViewConverter.Field
             : PropertyEditorContextToViewConverter.Instance;
@@ -27,6 +27,7 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
         {
             // The effect's own row opens and closes there, so its fields need no button for that.
             rows.Margin = default;
+            FieldLayout.Space(rows);
             openButton.IsVisible = false;
             openField.IsVisible = true;
             expandProps.IsVisible = false;

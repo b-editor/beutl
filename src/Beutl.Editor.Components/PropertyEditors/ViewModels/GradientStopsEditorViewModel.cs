@@ -1,9 +1,9 @@
 ﻿using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Media;
-using Microsoft.Extensions.DependencyInjection;
 
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 using AM = Avalonia.Media;
 
@@ -12,7 +12,9 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<GradientStop>>
 {
     private readonly IDisposable? _displayStopsRevoker;
+    private readonly ReactivePropertySlim<GradientStopFieldsViewModel?> _selectedFields = new();
     private IDisposable? _disposable;
+    private bool _showsFields;
 
     public GradientStopsEditorViewModel(IPropertyAdapter<ICoreList<GradientStop>> property)
         : base(property)
@@ -29,9 +31,16 @@ public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<Gr
             _disposable?.Dispose();
 
             var t = v.ToAvaGradientStopsSync(CurrentTime);
-            _disposable = t.Item2;
+            // An empty list can get stops, as by a Redo, while none is selected.
+            _disposable = new CompositeDisposable(
+                t.Item2,
+                t.Item1.CollectionChangedAsObservable()
+                    .Where(_ => SelectedItem.Value is null)
+                    .Subscribe(_ => UpdateSelectedFields()));
             Stops.Value = t.Item1;
+            UpdateSelectedFields();
         }).DisposeWith(Disposables);
+        SelectedItem.Subscribe(_ => UpdateSelectedFields()).DisposeWith(Disposables);
     }
 
     public ReadOnlyReactivePropertySlim<ICoreList<GradientStop>> Value { get; }
@@ -43,17 +52,35 @@ public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<Gr
 
     public ReactivePropertySlim<AM.GradientStop?> SelectedItem { get; } = new();
 
-    // The slider remains available in a node, with expandable per-stop properties for wiring.
-    public ReactivePropertySlim<ListEditorViewModel<GradientStop?>?> NodeItems { get; } = new();
+    // The values of the selected stop where they are fields below the slider, as in a node, which has ports for them.
+    internal IReadOnlyReactiveProperty<GradientStopFieldsViewModel?> SelectedFields => _selectedFields;
 
-    public override void Accept(IPropertyEditorContextVisitor visitor)
+    // Shows the values of a stop as fields, so one is always selected.
+    internal void ShowFields()
     {
-        base.Accept(visitor);
-        if (this.GetService<IPropertyEditorControlHost>() != null)
+        _showsFields = true;
+        UpdateSelectedFields();
+    }
+
+    private void UpdateSelectedFields()
+    {
+        if (!_showsFields) return;
+
+        AM.GradientStops? stops = Stops.Value;
+        if (stops is { Count: > 0 } && (SelectedItem.Value is not { } selected || !stops.Contains(selected)))
         {
-            NodeItems.Value ??= new ListEditorViewModel<GradientStop?>(PropertyAdapter);
-            NodeItems.Value.Accept(new ChildVisitor(this));
+            // Which comes back here.
+            SelectedItem.Value = stops[0];
+            return;
         }
+
+        int index = SelectedItem.Value is { } shown ? stops?.IndexOf(shown) ?? -1 : -1;
+        GradientStop? stop = Value.Value is { } list && index >= 0 && index < list.Count ? list[index] : null;
+        if (ReferenceEquals(stop, _selectedFields.Value?.Stop)) return;
+
+        GradientStopFieldsViewModel? previous = _selectedFields.Value;
+        _selectedFields.Value = stop is null ? null : new GradientStopFieldsViewModel(this, Value.Value!, stop);
+        previous?.Dispose();
     }
 
     protected override void Dispose(bool disposing)
@@ -61,8 +88,8 @@ public class GradientStopsEditorViewModel : PropertyEditorViewModel<ICoreList<Gr
         base.Dispose(disposing);
         _disposable?.Dispose();
         _displayStopsRevoker?.Dispose();
-        NodeItems.Value?.Dispose();
-        NodeItems.Dispose();
+        _selectedFields.Value?.Dispose();
+        _selectedFields.Dispose();
     }
 
     public void InsertGradientStop(int index, GradientStop item)

@@ -307,13 +307,15 @@
                                 Theme="{StaticResource PropertyFieldBorder}"
                                 ToolTip.Tip="{TemplateBinding HeaderTooltip}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBox x:Name="PART_InnerTextBox"
-                                         MaxHeight="160"
-                                         Margin="10,8,10,8"
-                                         HorizontalContentAlignment="Left"
-                                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
-                                         PlaceholderText="{TemplateBinding Header}"
-                                         Text="{TemplateBinding Text, Mode=TwoWay}" />
+                                <local:PropertyFieldPanel>
+                                    <TextBox x:Name="PART_InnerTextBox"
+                                             MaxHeight="160"
+                                             Margin="10,8,10,8"
+                                             HorizontalContentAlignment="Left"
+                                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                             PlaceholderText="{TemplateBinding Header}"
+                                             Text="{TemplateBinding Text, Mode=TwoWay}" />
+                                </local:PropertyFieldPanel>
 
                                 <ContentPresenter Name="PART_MenuContentPresenter"
                                                   Grid.Column="1"

@@ -18,15 +18,15 @@ public sealed class FrameFitEditorViewModel(IPropertyAdapter<FrameFit> property)
             return;
         }
 
-        bool isMoved = CanEdit.Value && PutInPlace();
+        bool isMoved = CanEdit.Value && PutInPlace(PropertyAdapter);
         base.ConfirmEdit(oldValue, newValue);
         if (isMoved) Commit();
     }
 
     // A position that moves or follows something stays as it is.
-    private bool PutInPlace()
+    internal static bool PutInPlace(IPropertyAdapter<FrameFit> property)
     {
-        if (PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not Drawable { Transform: { HasExpression: false, Value: var transform } }
+        if (property.GetEngineProperty()?.GetOwnerObject() is not Drawable { Transform: { HasExpression: false, Value: var transform } }
             || CanonicalTransformLayout.FindCanonicalTransforms(transform).Translate is not { } translate)
         {
             return false;
@@ -42,5 +42,19 @@ public sealed class FrameFitEditorViewModel(IPropertyAdapter<FrameFit> property)
         }
 
         return isMoved;
+    }
+}
+
+// The same as a choice from a list.
+internal sealed class FrameFitListEditorViewModel(IPropertyAdapter<FrameFit> property) : EnumEditorViewModel<FrameFit>(property)
+{
+    // The box also confirms what it shows when that follows the playhead, which is no edit.
+    public override void ConfirmEdit(int oldValue, int newValue)
+    {
+        if (IsDisposed || FromEdit(newValue) == ShownValue.Value) return;
+
+        bool isMoved = CanEdit.Value && FrameFitEditorViewModel.PutInPlace(PropertyAdapter);
+        base.ConfirmEdit(oldValue, newValue);
+        if (isMoved) Commit();
     }
 }

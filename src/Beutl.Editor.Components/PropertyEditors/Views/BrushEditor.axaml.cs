@@ -19,6 +19,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
+internal enum BrushEditorForm
+{
+    // A row that opens in place, with a preview that opens the window and a button for the menu.
+    Row,
+
+    // A field of the element panel: all of it opens the window, and a right click the menu.
+    Field,
+
+    // A heading between fields, as in a node: it opens in place, its swatch opens the window, and a right click the menu.
+    Heading,
+}
+
 public sealed partial class BrushEditor : UserControl
 {
     private BrushEditorFlyout? _flyout;
@@ -28,21 +40,19 @@ public sealed partial class BrushEditor : UserControl
     // Of the parts of the window that are not fields of their own.
     private readonly SerialDisposable _shown = new();
     private readonly LazyPresenterEditorParts _parts;
-    private readonly bool _isField;
+    private readonly BrushEditorForm _form;
     private readonly SerialDisposable _windowRequests = new();
     private readonly SerialDisposable _sharedStop = new();
     // Whose brush the open window shows. The field can be given another one while it closes.
     private BrushEditorViewModel? _windowOwner;
 
-    public BrushEditor() : this(isField: false)
+    public BrushEditor() : this(BrushEditorForm.Row)
     {
     }
 
-    // isField shows the brush as a field of the element panel: a swatch that opens the picker, and the menu with a right
-    // click.
-    internal BrushEditor(bool isField)
+    internal BrushEditor(BrushEditorForm form)
     {
-        _isField = isField;
+        _form = form;
         InitializeComponent();
         _parts = new LazyPresenterEditorParts(
             expandToggle,
@@ -59,7 +69,7 @@ public sealed partial class BrushEditor : UserControl
         var expandFlyout = (FAMenuFlyout)ExpandMenuButton.ContextFlyout!;
         AttachLazyBrushTypeItems(expandFlyout);
         EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, expandFlyout);
-        if (isField)
+        if (form == BrushEditorForm.Field)
         {
             fieldBorder.ContextFlyout = expandFlyout;
             rootGrid.Children.Remove(expandToggle);
@@ -68,6 +78,13 @@ public sealed partial class BrushEditor : UserControl
         else
         {
             rootGrid.Children.Remove(fieldBorder);
+        }
+
+        if (form == BrushEditorForm.Heading)
+        {
+            ExpandMenuButton.ContextFlyout = null;
+            expandToggle.ContextFlyout = expandFlyout;
+            expandToggle.Tag = ((IDataTemplate)Resources["HeadingValueTemplate"]!).Build(null);
         }
 
         DragDrop.SetAllowDrop(this, true);
@@ -79,7 +96,7 @@ public sealed partial class BrushEditor : UserControl
     {
         base.OnDataContextChanged(e);
         // A field shows a reference like any other brush.
-        if (!_isField) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
+        if (_form != BrushEditorForm.Field) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
         if (_fields is not null) ShowFields();
         FollowWindowRequests();
     }
@@ -372,10 +389,10 @@ public sealed partial class BrushEditor : UserControl
         _flyout.BackgroundStops = BackgroundStops;
 
         // Pointer placement keeps the native popup's initial size, but the spectrum and tabs change its height.
-        if (_isField)
-            SideWindow.Show(_flyout, fieldButton);
-        else
+        if (_form == BrushEditorForm.Row)
             _flyout.ShowAt(BrushPreviewButton);
+        else
+            SideWindow.Show(_flyout, _form == BrushEditorForm.Field ? fieldButton : expandToggle);
     }
 
     // The preview selects colors too, and marks the one that is selected.

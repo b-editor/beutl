@@ -18,7 +18,7 @@ public sealed partial class DelayAnimationPropertiesEditor : UserControl
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (surface != PropertyEditorSurface.Field) return;
+        if (!surface.ShowsFields()) return;
 
         rows.Spacing = PropertyFieldsPanel.Gap;
         chart.Margin = default;

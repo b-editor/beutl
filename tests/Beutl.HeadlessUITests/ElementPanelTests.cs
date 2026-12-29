@@ -402,6 +402,28 @@ public sealed partial class ElementPanelTests
         double Top(Control control) => control.TranslatePoint(default, panel.View)!.Value.Y;
     }
 
+    [AvaloniaTest]
+    public async Task The_unit_of_separated_numbers_is_a_field_above_the_row_that_they_share()
+    {
+        var mosaic = new MosaicEffect();
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), mosaic));
+        OpenHeadings(panel.View);
+        await panel.RestAsync();
+        PropertyEditorViewModel origin = panel.Editor(mosaic.Origin);
+        origin.SeparateComponents();
+        await panel.RestAsync();
+
+        ComponentEditors apart = panel.View.GetVisualDescendants().OfType<ComponentEditors>().Single(editors => editors.Combined?.DataContext == origin);
+        PropertyEditor[] fields = [.. apart.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible)];
+        Avalonia.Rect[] places = [.. fields.Select(field => new Avalonia.Rect(field.TranslatePoint(default, apart)!.Value, field.Bounds.Size))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(fields.Select(field => field.EditorStyle), Is.EqualTo(Enumerable.Repeat(PropertyEditorStyle.Field, 3)));
+            Assert.That(places[0].Width, Is.EqualTo(apart.Bounds.Width));
+            Assert.That(places[1].Top, Is.EqualTo(places[2].Top).And.EqualTo(places[0].Bottom + 8));
+        });
+    }
+
     // Older projects can hold one effect without a group around it.
     [AvaloniaTest]
     public async Task An_effect_that_is_in_no_group_has_a_row_which_deletes_it()

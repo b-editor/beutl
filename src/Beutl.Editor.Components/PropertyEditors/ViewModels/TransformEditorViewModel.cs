@@ -96,7 +96,7 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
             ObserveExtensionProvider()
                 .Take(1)
                 .Where(_ => this.GetService<GraphNode>() == null
-                    && PropertiesEditorViewModel.SurfaceOf(this) != PropertyEditorSurface.Field
+                    && !PropertiesEditorViewModel.SurfaceOf(this).ShowsFields()
                     && Value.Value is not TransformGroup)
                 .Subscribe(_ => IsExpanded.Value = true)
                 .DisposeWith(Disposables);

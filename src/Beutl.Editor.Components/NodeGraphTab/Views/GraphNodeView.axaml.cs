@@ -6,8 +6,10 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Language;
 using Beutl.NodeGraph;
 
@@ -29,6 +31,8 @@ public partial class GraphNodeView : UserControl
     public GraphNodeView()
     {
         InitializeComponent();
+        PropertyFieldsPanel.SetIsInNode(nodeContent, true);
+        PropertyFieldPanel.SetGripWidth(nodeContent, FieldLayout.NodeTextInset - FieldLayout.TextInset);
         AddHandler(PointerPressedEvent, OnResizePressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnResizeHover, RoutingStrategies.Tunnel);
         PointerExited += (_, _) => { if (_resize == null) ClearValue(CursorProperty); };
@@ -85,12 +89,15 @@ public partial class GraphNodeView : UserControl
 
     // The height alone picks the row, so a nested row's indent still drops on it. Rows hold their nested rows,
     // so the last one to start above the point is the innermost, and past its end the point is in no row.
-    internal NodePortView? FindPortRow(Point point)
+    // An input and an output can stand side by side at one height, so the caller says which of them it looks for.
+    internal NodePortView? FindPortRow(Point point, bool isInput)
     {
         NodePortView? row = null;
         double top = double.NegativeInfinity;
         foreach (NodePortView view in this.GetVisualDescendants().OfType<NodePortView>())
         {
+            if (view.NamesPortOnly && (view.DataContext is InputPortViewModel) != isInput) continue;
+
             if (view.IsEffectivelyVisible && view.TranslatePoint(default, this) is { Y: var y } && y <= point.Y && y >= top)
             {
                 row = view;

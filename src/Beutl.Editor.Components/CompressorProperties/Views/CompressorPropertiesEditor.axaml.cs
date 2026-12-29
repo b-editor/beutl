@@ -15,7 +15,7 @@ public sealed partial class CompressorPropertiesEditor : UserControl
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (surface != PropertyEditorSurface.Field) return;
+        if (!surface.ShowsFields()) return;
 
         rows.Spacing = PropertyFieldsPanel.Gap;
         curve.Margin = default;

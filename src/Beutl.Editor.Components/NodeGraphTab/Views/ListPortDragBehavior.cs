@@ -284,7 +284,7 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
     private Point FindWireEnd(Point canvasPoint)
         => _canvas != null
             && AssociatedObject is { Tag: ConnectionViewModel connVM, DataContext: NodePortViewModel portVM }
-            && NodePortPoint.FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel targetVM } target
+            && NodePortPoint.FindDropTarget(_canvas, canvasPoint, portVM) is { DataContext: NodePortViewModel targetVM } target
             && portVM.CanRewireListSlot(connVM, targetVM)
             && target.TranslatePoint(new(5, 5), _canvas) is { } center
                 ? center
@@ -300,7 +300,7 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
         if (_canvas != null
             && AssociatedObject is { Tag: ConnectionViewModel connVM, DataContext: NodePortViewModel portVM }
-            && NodePortPoint.FindDropTarget(_canvas, canvasPoint)?.DataContext is NodePortViewModel targetVM
+            && NodePortPoint.FindDropTarget(_canvas, canvasPoint, portVM)?.DataContext is NodePortViewModel targetVM
             && targetVM != portVM)
         {
             portVM.RewireListSlot(connVM, targetVM);

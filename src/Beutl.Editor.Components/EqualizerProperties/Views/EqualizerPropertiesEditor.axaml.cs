@@ -13,7 +13,7 @@ public sealed partial class EqualizerPropertiesEditor : UserControl
 
     internal EqualizerPropertiesEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface == PropertyEditorSurface.Field;
+        bool isField = surface.ShowsFields();
         Resources["ViewModelToViewConverter"] = isField
             ? PropertyEditorContextToViewConverter.Field
             : PropertyEditorContextToViewConverter.Instance;

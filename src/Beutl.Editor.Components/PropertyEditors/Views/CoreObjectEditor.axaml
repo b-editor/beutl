@@ -56,6 +56,7 @@
     <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">
         <ToggleButton x:Name="expandToggle"
                       Margin="8,4"
+                      Content="{Binding Header}"
                       IsChecked="{Binding IsExpanded.Value}"
                       IsVisible="{Binding !IsPresenter.Value}"
                       Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}"
@@ -79,7 +80,6 @@
                     <icons:FluentIcon Icon="New" />
                 </Button>
             </ToggleButton.Tag>
-            <TextBlock Text="{Binding Header}" />
         </ToggleButton>
 
         <Panel x:Name="content"
