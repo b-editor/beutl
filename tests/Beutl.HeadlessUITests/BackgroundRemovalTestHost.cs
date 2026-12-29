@@ -35,6 +35,8 @@ internal sealed class DarkBorderTheme : IDisposable
 internal sealed class BackgroundRemovalTestHost : IDisposable
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    // The frames a second of the video that subjects are picked on.
+    public const int PickRate = 10;
     // The time that each frame takes by the clock that measures it.
     private static readonly TimeSpan s_frameTime = TimeSpan.FromSeconds(6.4);
     private static bool s_isDecoderRegistered;
@@ -306,13 +308,14 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    // The block in its top left corner tells the number of a frame by its blue.
+    // The block in its top left corner tells the number of a frame by its blue. It has few frames, as each is followed for every
+    // subject before an analysis is done.
     private sealed class PickReader : MediaReader
     {
-        private const int Width = 640, Height = 360;
+        private const int Width = 640, Height = 360, Frames = 20;
 
         public override VideoStreamInfo VideoInfo { get; }
-            = new("test", 60, new Beutl.Media.PixelSize(Width, Height), new Rational(30, 1));
+            = new("test", Frames, new Beutl.Media.PixelSize(Width, Height), new Rational(PickRate, 1));
 
         public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
 
@@ -322,7 +325,7 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            if (frame is < 0 or >= 60)
+            if (frame is < 0 or >= Frames)
             {
                 image = null;
                 return false;

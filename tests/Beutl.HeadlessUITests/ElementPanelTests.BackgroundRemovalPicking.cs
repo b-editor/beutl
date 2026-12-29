@@ -363,13 +363,13 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(picks.Skip(1).Select(pick => (pick.Frame, pick.Subject, pick.Adds)),
-                Is.EqualTo(new[] { (30, 0, true), (30, 0, false) }));
+                Is.EqualTo(new[] { (BackgroundRemovalTestHost.PickRate, 0, true), (BackgroundRemovalTestHost.PickRate, 0, false) }));
             Assert.That(picks[1].X, Is.EqualTo(s_disc.X).Within(0.1));
         });
         picking.Editor.HistoryManager.Undo();
         Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1), "One click, one step.");
         await picking.ClickAsync(s_box.X, s_box.Y, picks: 2);
-        Assert.That(picking.Effect.Picks.Value[1], Is.EqualTo(picking.Effect.Picks.Value[1] with { Frame = 30, Subject = 1 }));
+        Assert.That(picking.Effect.Picks.Value[1], Is.EqualTo(picking.Effect.Picks.Value[1] with { Frame = BackgroundRemovalTestHost.PickRate, Subject = 1 }));
     }
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
@@ -377,7 +377,7 @@ public sealed partial class ElementPanelTests
     {
         using var theme = new DarkBorderTheme();
         using var picking = await Picking.OpenAsync();
-        for (int frame = 36; frame < 60; frame++)
+        for (int frame = 12; frame < 20; frame++)
             picking.Host.Models.Tracker.Hidden.Add(frame);
         await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
@@ -389,14 +389,15 @@ public sealed partial class ElementPanelTests
         (double text, double link) = (Middle(picking.Panel, "text"), Middle(picking.Panel, "linkButton"));
         Assert.Multiple(() =>
         {
-            // The frame 36 is at 1.2 seconds.
+            // The frame 12 is at 1.2 seconds, and a scene of 30 frames a second shows it from the frame before on, which is nearer to it
+            // than to the frame 11.
             Assert.That(hidden.Text, Is.EqualTo("0:01から被写体が見えません"));
             Assert.That(hidden.Mark, Is.EqualTo(BackgroundRemovalMark.Warning));
             Assert.That(link, Is.EqualTo(text).Within(0.5), "The words of the link are on the line of the text.");
         });
 
         Click(picking.Panel, "linkButton");
-        Assert.That(picking.Panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.2)));
+        Assert.That(picking.Panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromFrames(35, new Rational(30, 1))));
     }
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
@@ -961,13 +962,23 @@ public sealed partial class ElementPanelTests
 
         public async Task PressSwitchAsync(BackgroundRemovalSubjects word)
         {
-            // A row about an analysis can come and go above the switch, and move it between where it is found and where it is
-            // pressed, so the press waits until nothing is on its way.
-            await UntilAsync(() => Session(Panel).IsSettled && Session(Panel).GetActivities().All(activity
-                => activity.Status.State is not (BackgroundMatteAnalysisState.Running or BackgroundMatteAnalysisState.Waiting)));
             BackgroundRemovalSubjectsEditor editor = View(Panel).GetVisualDescendants()
                 .OfType<BackgroundRemovalSubjectsEditor>().Single();
             TabStripItem item = editor.GetVisualDescendants().OfType<TabStripItem>().Single(item => word.Equals(item.Tag));
+            // The row about an analysis comes and goes above the switch, and moves it. The panel hears of the end of an analysis a moment
+            // after it, and lays itself out after that, so the press waits until the row is gone and the switch has stood still.
+            AvaPoint? place = null;
+            int still = 0;
+            await UntilAsync(() =>
+            {
+                AvaPoint? now = Avalonia.VisualExtensions.TranslatePoint(item, default, Panel.Window);
+                bool isQuiet = Session(Panel).IsSettled && Model(Panel).Row.Value?.Action != BackgroundRemovalAction.Stop
+                    && Session(Panel).GetActivities().All(activity
+                        => activity.Status.State is not (BackgroundMatteAnalysisState.Running or BackgroundMatteAnalysisState.Waiting));
+                still = isQuiet && now == place ? still + 1 : 0;
+                place = now;
+                return still >= 2;
+            });
             // Not at the place of the press before, which would make two quick ones a double click.
             double aside = _presses++ % 2 == 0 ? -8 : 8;
             HeadlessTestHelpers.Click(item, new AvaPoint((item.Bounds.Width / 2) + aside, item.Bounds.Height / 2), move: true);
