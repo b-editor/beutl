@@ -4,6 +4,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
@@ -213,6 +214,42 @@ public sealed class BackgroundRemovalFinderTests
         Scene scene = CreateScene(CreateElement(group, length: 1));
 
         Assert.That(Find(scene, 3).Single().Frame, Is.EqualTo(3));
+    }
+
+    // Each of the two is drawn for half a second past the cut, and an export wants the frames that it shows there.
+    [Test]
+    public async Task An_export_wants_what_both_sides_of_a_transition_draw()
+    {
+        SourceVideo first = CreateVideo();
+        SourceVideo second = CreateVideo();
+        // Its frames are other ones than those of the first.
+        second.OffsetPosition.Value = MediaTime.FromSeconds(1.5);
+        foreach (SourceVideo video in new[] { first, second })
+            ((BackgroundRemoval)video.FilterEffect.Value!).ReduceFlicker.Value = false;
+        Element outgoing = CreateElement(first, length: 1);
+        Element incoming = CreateElement(second, start: 1, length: 1);
+        outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        Scene scene = CreateScene(outgoing, incoming);
+        var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2));
+
+        IReadOnlyList<BackgroundRemovalNeed> needs = await BackgroundRemovalPreparation.CollectAsync(
+            scene, range, s_rate, new SceneRenderServices(Decoders: CreateDecoders(new Recorder())), CancellationToken.None);
+        int[] wanted = [.. needs.SelectMany(need => need.Wanted.Frames.Enumerate()).Distinct().Order()];
+        int[] drawn = [.. Run(scene, [.. Enumerable.Range(0, 60)]).Drawn.Distinct().Order()];
+        TimeRange[] ranges = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using var finder = new BackgroundRemovalFinder(scene, new SceneRenderServices(Decoders: CreateDecoders()));
+            return new[] { finder.GetDrawnRange(outgoing), finder.GetDrawnRange(incoming) };
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(wanted, Is.EqualTo(drawn));
+            Assert.That(wanted, Is.EqualTo(Enumerable.Range(0, 30).Concat(Enumerable.Range(45, 30))));
+            Assert.That(ranges[0].End, Is.EqualTo(MediaTime.FromSeconds(1.5)));
+            Assert.That(ranges[1].Start, Is.EqualTo(MediaTime.FromSeconds(0.5)));
+        });
     }
 
     // The scene is named, and no child of what shows it.
