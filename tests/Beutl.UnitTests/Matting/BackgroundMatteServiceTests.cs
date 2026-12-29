@@ -18,10 +18,12 @@ public sealed class BackgroundMatteServiceTests
 {
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
     private string _folder = null!;
+    private NumberedDecoder _decoder = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _decoder = new NumberedDecoder();
         _folder = Directory.CreateTempSubdirectory("beutl_matting_").FullName;
         File.WriteAllText(VideoPath, "a video");
     }
@@ -36,12 +38,14 @@ public sealed class BackgroundMatteServiceTests
     [Test]
     public void A_preview_gets_nothing_first_and_is_told_when_the_matte_is_there()
     {
-        using var models = new Models();
+        using var gate = new ManualResetEventSlim();
+        using var models = new Models { Gate = gate };
         using BackgroundMatteService service = Create(models);
         using var added = new AutoResetEvent(false);
         service.MatteAdded += (_, _) => added.Set();
 
         BackgroundMatte? first = service.FindForFile(Frame(4), Request(reducesFlicker: false));
+        gate.Set();
         bool wasTold = added.WaitOne(s_limit);
         BackgroundMatte? second = service.FindForFile(Frame(4), Request(reducesFlicker: false));
 
@@ -210,6 +214,24 @@ public sealed class BackgroundMatteServiceTests
             Assert.That(missing!.Values[0], Is.EqualTo(Model.ValueOf(5)));
             Assert.That(meanwhile!.Values[0], Is.EqualTo(Model.ValueOf(4) + 50).Or.EqualTo(Model.ValueOf(4)), "either, as it is made now");
             Assert.That(output!.Values[0], Is.EqualTo(Model.ValueOf(4)));
+        });
+    }
+
+    [Test]
+    public void Frames_around_that_another_computer_was_not_asked_for_are_made_here_with_the_frame()
+    {
+        using (var mac = new Models { Standard = MatteModelNames.Vision, Offset = 50 })
+        using (BackgroundMatteService service = Create(mac))
+            service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
+
+        using var models = new Models { Standard = MatteModelNames.BiRefNetForStandard };
+        using BackgroundMatteService again = Create(models);
+        BackgroundMatte? matte = again.FindForFile(Frame(4), Request(waits: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(matte!.Values[0], Is.EqualTo(Model.ValueOf(4)));
+            Assert.That(models.Seen, Is.EquivalentTo(new[] { 2, 3, 4, 5, 6 }));
         });
     }
 
@@ -392,6 +414,72 @@ public sealed class BackgroundMatteServiceTests
     }
 
     [Test]
+    public void A_preview_that_failed_is_told_when_a_render_gets_the_matte()
+    {
+        using var models = new Models { Fails = true };
+        using BackgroundMatteService service = Create(models);
+        using var added = new AutoResetEvent(false);
+        service.MatteAdded += (_, _) => added.Set();
+        using var failed = new AutoResetEvent(false);
+        models.Entered = () => failed.Set();
+
+        service.FindForFile(Frame(4), Request(reducesFlicker: false));
+        Assert.That(failed.WaitOne(s_limit), Is.True);
+        models.Fails = false;
+        service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
+
+        Assert.That(added.WaitOne(s_limit), Is.True);
+    }
+
+    [Test]
+    public void A_reader_that_fails_is_opened_again()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundMatteRequest request = Request(waits: true, reducesFlicker: false);
+        service.FindForFile(Frame(3), request);
+        _decoder.FailsUntilOpened = true;
+
+        BackgroundMatte? matte = service.FindForFile(Frame(4), request);
+
+        Assert.That((matte?.Values[0], _decoder.Opened), Is.EqualTo(((byte?)Model.ValueOf(4), 2)));
+    }
+
+    [Test]
+    public void A_video_can_have_more_frames_than_it_says()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        _decoder.Extra = 1;
+
+        BackgroundMatte? matte = service.FindForFile(Frame(30), Request(waits: true, reducesFlicker: false));
+
+        Assert.That(matte?.Values[0], Is.EqualTo(Model.ValueOf(30)));
+    }
+
+    // The end of the video is remembered, and this is not.
+    [Test]
+    public void A_frame_that_cannot_be_read_is_tried_again_and_does_not_end_a_render()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundMatteRequest request = Request(waits: true, reducesFlicker: false);
+        _decoder.Unreadable = 4;
+
+        BackgroundMatte? unread = service.FindForFile(Frame(4), request);
+        BackgroundMatte? beside = service.FindForFile(Frame(5), Request(waits: true));
+        _decoder.Unreadable = null;
+        BackgroundMatte? later = service.FindForFile(Frame(4), request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unread, Is.Null);
+            Assert.That(beside?.Values[0], Is.InRange(Model.ValueOf(5), Model.ValueOf(6)), "The middle of the four that are there.");
+            Assert.That(later?.Values[0], Is.EqualTo(Model.ValueOf(4)));
+        });
+    }
+
+    [Test]
     public void The_file_of_an_image_is_one_picture()
     {
         string path = Path.Combine(_folder, "still.png");
@@ -487,7 +575,7 @@ public sealed class BackgroundMatteServiceTests
     private BackgroundMatteService Create(Models models, TimeProvider? time = null)
     {
         var decoders = new DecoderRegistry(new());
-        decoders.Register(new NumberedDecoder());
+        decoders.Register(_decoder);
         return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"), time);
     }
 
@@ -567,9 +655,24 @@ public sealed class BackgroundMatteServiceTests
     {
         public string Name => "Numbered";
 
-        public MediaReader? Open(string file, MediaOptions options) => IsSupported(file)
-            ? new NumberedReader(File.ReadAllText(file).Contains("brighter") ? 1 : 0)
-            : null;
+        public int Opened { get; private set; }
+
+        // As a reader does that has failed for good.
+        public bool FailsUntilOpened { get; set; }
+
+        public int? Unreadable { get; set; }
+
+        // The frames that are there beyond the number that the reader tells.
+        public int Extra { get; set; }
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            if (!IsSupported(file))
+                return null;
+            Opened++;
+            FailsUntilOpened = false;
+            return new NumberedReader(this, File.ReadAllText(file).Contains("brighter") ? 1 : 0);
+        }
 
         public bool IsSupported(string file) => Path.GetExtension(file) == ".numbered";
 
@@ -578,7 +681,7 @@ public sealed class BackgroundMatteServiceTests
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class NumberedReader(int step) : MediaReader
+    private sealed class NumberedReader(NumberedDecoder decoder, int step) : MediaReader
     {
         private const int FrameCount = 30;
 
@@ -593,7 +696,9 @@ public sealed class BackgroundMatteServiceTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            image = frame is >= 0 and < FrameCount ? Ref<Bitmap>.Create(Gray(frame + step)) : null;
+            image = frame >= 0 && frame < FrameCount + decoder.Extra && frame != decoder.Unreadable && !decoder.FailsUntilOpened
+                ? Ref<Bitmap>.Create(Gray(frame + step))
+                : null;
             return image != null;
         }
 

@@ -21,7 +21,7 @@ To try a file before it is published, set `BEUTL_MATTING_MODELS` to its folder.
 
 ## Publishing
 
-The files are assets of the release `matting-models-<n>` of this repository. A published release cannot be changed, so a new model is a new release, with its number in `BackgroundModelComponent`.
+The files are assets of the release `matting-models-<n>` of this repository. A published release cannot be changed, so a new model is a new release. `BackgroundModelComponent` names it: change `Version`, `Url`, `Size` and `Sha256` together.
 
 Publish it as a **pre-release**. A full release would be registered as a version of Beutl (`reflect-release.yml`), and offered as the latest one. `publish-nuget.yml` starts for a pre-release as well, finds no package in it, and fails without publishing anything.
 

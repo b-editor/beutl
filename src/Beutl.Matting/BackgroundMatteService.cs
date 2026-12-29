@@ -79,11 +79,11 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return null;
 
         int index = frame.Index ?? 0;
-        if (Choose(request, source, (UInt128)index) is not { } chosen)
+        bool usesNeighbors = request.ReducesFlicker && frame.Index != null;
+        if (Choose(request, source, (UInt128)index, usesNeighbors) is not { } chosen)
             return request.Waits ? throw new BackgroundMatteException("No model finds subjects on this computer.") : null;
 
         MatteFile file = chosen.File;
-        bool usesNeighbors = request.ReducesFlicker && frame.Index != null;
         List<BackgroundMatte> mattes = Collect(file, index, usesNeighbors, out List<int> missing);
         if (missing.Count > 0 && chosen.Model is { } model)
         {
@@ -102,7 +102,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                 => new(file, (UInt128)number, model, frame with { Index = frame.Index is null ? null : number }, source, null, done);
         }
 
-        // The frame itself comes first, and has none where the video has no such frame.
+        // The frame itself comes first, and has none where the video has no such frame, or none that can be read.
         if (!file.TryGet((UInt128)index, out BackgroundMatte? own))
             return request.Waits ? null : FindForeign(request, source, (UInt128)index);
         if (own == null || !usesNeighbors || mattes.Count < 3)
@@ -116,7 +116,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         ArgumentNullException.ThrowIfNull(picture);
         SKBitmap copy = MattePictures.Create(picture);
         UInt128 key = MattePictures.GetKey(copy);
-        (MatteFile File, string? Model)? found = Choose(request, DrawnPictures, key);
+        (MatteFile File, string? Model)? found = Choose(request, DrawnPictures, key, usesNeighbors: false);
         if (found is not { } chosen)
         {
             copy.Dispose();
@@ -185,7 +185,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
     // is used as long as nothing is missing in it that was asked for. Then all of the video is done here.
     //
     // The matte is read, not only looked up, since one that is damaged is missing as well.
-    private (MatteFile File, string? Model)? Choose(in BackgroundMatteRequest request, string source, UInt128 key)
+    private (MatteFile File, string? Model)? Choose(
+        in BackgroundMatteRequest request, string source, UInt128 key, bool usesNeighbors)
     {
         string? own = _models.GetName(request.Accuracy);
         MatteFile? ownFile = own == null ? null : GetFile(request.Folder, source, own);
@@ -202,7 +203,15 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
 
         if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
-            return (foreign, null);
+        {
+            // The frames around it are missing where they were not asked for there.
+            List<int> missing = [];
+            if (usesNeighbors)
+                Collect(foreign, (int)key, usesNeighbors, out missing);
+            if (own == null || missing.Count == 0)
+                return (foreign, null);
+        }
+
         return ownFile == null ? null : (ownFile, own);
     }
 
@@ -392,22 +401,25 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                 if (model == null)
                     return;
 
-                job.File.Add(job.Key, Find(job, model));
+                if (!TryFind(job, model, out BackgroundMatte? matte))
+                {
+                    // It is not kept, so that it is tried again. The render that waits has no picture of such a frame either.
+                    s_logger.LogWarning("A frame could not be read to look for its subjects");
+                    MarkFailed(job);
+                    job.Done?.TrySetResult();
+                    return;
+                }
+
+                job.File.Add(job.Key, matte);
             }
 
             job.Done?.TrySetResult();
-            if (job.Done == null)
-                NotifyAdded(job);
+            NotifyAdded(job);
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not look for the subjects of a picture");
-            if (job.Done == null)
-            {
-                lock (_lock)
-                    _failed[(job.File, job.Key)] = _time.GetTimestamp();
-            }
-
+            MarkFailed(job);
             job.Done?.TrySetException(
                 ex as BackgroundMatteException ?? new BackgroundMatteException("The background could not be removed.", ex));
         }
@@ -415,6 +427,12 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         {
             job.Picture?.Dispose();
         }
+    }
+
+    private void MarkFailed(Job job)
+    {
+        lock (_lock)
+            _failed[(job.File, job.Key)] = _time.GetTimestamp();
     }
 
     private void NotifyAdded(Job job)
@@ -446,10 +464,15 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             MatteAdded?.Invoke(this, EventArgs.Empty);
     }
 
-    private BackgroundMatte? Find(Job job, IMatteModel model)
+    // False where the frame could not be read. There is no matte after the last one.
+    private bool TryFind(Job job, IMatteModel model, out BackgroundMatte? matte)
     {
+        matte = null;
         if (job.Picture is { } picture)
-            return model.Find(picture);
+        {
+            matte = model.Find(picture);
+            return true;
+        }
 
         MediaFrame frame = job.Frame!.Value;
         if (frame.Index is not { } index)
@@ -460,25 +483,36 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             if (image.IsOffline || image.Bitmap is not { } bitmap)
                 throw new BackgroundMatteException($"{frame.Path} could not be read.");
             using SKBitmap still = MattePictures.Create(bitmap);
-            return model.Find(still);
+            matte = model.Find(still);
+            return true;
         }
 
         // By its content, since another video can take the place of one that is open.
-        if (_reader == null || _readerOf != job.Source)
+        MediaReader reader = _reader != null && _readerOf == job.Source ? _reader : Open(frame, job.Source);
+        if (!reader.ReadVideo(index, out Ref<Bitmap>? read))
         {
-            _reader?.Dispose();
-            _reader = null;
-            _reader = MediaReader.Open(
-                frame.Path, new MediaOptions(MediaMode.Video) { IsBackground = true, Deinterlace = frame.Deinterlace }, _decoders());
-            _readerOf = job.Source;
+            // The number of frames is an estimate for some files. There can be more, so it says nothing about one that was read, and fewer, so
+            // that one before it that cannot be read is no reason for an output to fail.
+            if (reader.VideoInfo.NumFrames is > 0 and long count && index >= count)
+                return true;
+            // The reader may have failed for good.
+            if (!Open(frame, job.Source).ReadVideo(index, out read))
+                return false;
         }
-
-        // After its last frame a video has no picture, which is remembered as well.
-        if (!_reader.ReadVideo(index, out Ref<Bitmap>? read))
-            return null;
 
         using (read)
         using (SKBitmap shown = MattePictures.Create(read.Value))
-            return model.Find(shown);
+            matte = model.Find(shown);
+        return true;
+    }
+
+    private MediaReader Open(MediaFrame frame, string? source)
+    {
+        _reader?.Dispose();
+        _reader = null;
+        _reader = MediaReader.Open(
+            frame.Path, new MediaOptions(MediaMode.Video) { IsBackground = true, Deinterlace = frame.Deinterlace }, _decoders());
+        _readerOf = source;
+        return _reader;
     }
 }

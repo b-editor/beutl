@@ -230,7 +230,29 @@ public sealed class MattingComponentTests
         using var models = new MatteModels(Manager(server), _home, Runtime(), new BackgroundModelComponent(_home));
         models.Register();
 
-        Assert.That(() => models.Get(MatteModelNames.BiRefNet, _timeout.Token), Throws.TypeOf<BackgroundMatteException>());
+        Assert.That(() => models.Get(MatteModelNames.BiRefNet, _timeout.Token), Throws.TypeOf<BackgroundMatteException>().With.Message.StartsWith("ONNX Runtime could not be installed. "));
+    }
+
+    // Nothing that Beutl installs would change which one is used then.
+    [Test]
+    [NonParallelizable]
+    public async Task A_model_in_a_folder_that_the_user_names_is_not_ours_to_install()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(_home, "own")).FullName;
+        File.WriteAllText(Path.Combine(folder, BackgroundModelComponent.FileName), "x");
+        string? before = Environment.GetEnvironmentVariable(BackgroundModelComponent.OverrideVariable);
+        Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, folder);
+        try
+        {
+            RuntimeComponentInfo? found = await new BackgroundModelComponent(_home).FindInstalledAsync(_timeout.Token);
+
+            Assert.That((found?.Origin, found?.CanInstall, found?.Directory),
+                Is.EqualTo(((RuntimeComponentOrigin?)RuntimeComponentOrigin.External, (bool?)false, folder)));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, before);
+        }
     }
 
     private string RuntimeFolder => HomeLayout.GetPath(_home, HomeLayout.OnnxRuntime);

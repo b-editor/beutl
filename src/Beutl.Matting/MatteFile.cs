@@ -20,6 +20,8 @@ internal sealed class MatteFile : IDisposable
     private const int MaxSide = 4096;
     // Far more than a matte takes, and little enough to be read without a second thought.
     private const int MaxDataLength = 4 * 1024 * 1024;
+    // The frames of nine hours at 60 a second. Entries without data take next to nothing, so a file can have any number of them.
+    private const int MaxEntries = 2_000_000;
     // Playback asks for the frames around each frame, so nearly all of them were read for the frame before.
     private const int MaxDecoded = 8;
     private static readonly ILogger s_logger = Log.CreateLogger<MatteFile>();
@@ -27,6 +29,7 @@ internal sealed class MatteFile : IDisposable
 
     private readonly string _path;
     private readonly string? _overflowPath;
+    private readonly int _maxEntries;
     private readonly Lock _lock = new();
     private readonly Dictionary<UInt128, (long Offset, int Length)> _entries = [];
     // For this process alone, where neither file can be written.
@@ -38,8 +41,9 @@ internal sealed class MatteFile : IDisposable
     private long _end;
 
     // What cannot be written to the file, as in a project that is read-only or that another process has open, goes to the other one.
-    public MatteFile(string path, string? overflowPath = null)
+    public MatteFile(string path, string? overflowPath = null, int maxEntries = MaxEntries)
     {
+        _maxEntries = maxEntries;
         _path = path;
         _overflowPath = overflowPath;
         lock (_lock)
@@ -217,11 +221,21 @@ internal sealed class MatteFile : IDisposable
         }
 
         long position = Header.Length;
+        int count = 0;
         while (position + EntryHeaderSize <= length && RandomAccess.Read(_handle!, header, position) == EntryHeaderSize)
         {
             int size = BinaryPrimitives.ReadInt32LittleEndian(header[16..]);
             if (size is < 0 or > MaxDataLength || position + EntryHeaderSize + size > length)
                 break;
+
+            if (++count > _maxEntries)
+            {
+                // It is left as it is.
+                s_logger.LogWarning("{File} has too many mattes in it", _path);
+                _entries.Clear();
+                _isWritable = false;
+                return;
+            }
 
             _entries[BinaryPrimitives.ReadUInt128LittleEndian(header)] = (position + EntryHeaderSize, size);
             position += EntryHeaderSize + size;

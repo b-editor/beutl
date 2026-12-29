@@ -49,7 +49,11 @@ internal sealed class MatteModels(
             return there;
 
         foreach (RuntimeComponentInstaller? installer in (RuntimeComponentInstaller?[])[_runtimeInstaller, _modelInstaller])
-            installer?.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult();
+        {
+            if (installer?.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult().Failure is { } failure)
+                throw new BackgroundMatteException($"{installer.Component.DisplayName} could not be installed. {failure.Message}");
+        }
+
         return TryOpen() ?? throw new BackgroundMatteException("The model that finds the subjects could not be installed.");
     }
 

@@ -152,6 +152,29 @@ public sealed class MatteFileTests
         Assert.That((again.Contains(1), again.Contains(2)), Is.EqualTo((false, false)));
     }
 
+    // Without data an entry is 20 bytes, so a file of a few gigabytes would fill the memory with its index alone.
+    [Test]
+    public void A_file_with_more_mattes_than_any_video_has_is_not_used_and_left_as_it_is()
+    {
+        using (var file = new MatteFile(FilePath))
+        {
+            for (int i = 0; i < 4; i++)
+                file.Add((UInt128)i, null);
+        }
+
+        byte[] before = File.ReadAllBytes(FilePath);
+        using (var many = new MatteFile(FilePath, maxEntries: 3))
+        {
+            Assert.That(many.Contains(0), Is.False);
+            many.Add(9, Create(9));
+            Assert.That(many.Contains(9), Is.True, "It is kept for this process.");
+        }
+
+        Assert.That(File.ReadAllBytes(FilePath), Is.EqualTo(before));
+        using var enough = new MatteFile(FilePath, maxEntries: 4);
+        Assert.That(enough.Contains(3), Is.True);
+    }
+
     // The editor and an agent's server can have the same project open.
     [Test]
     public void A_second_one_on_the_same_file_reads_it_and_keeps_its_own()
