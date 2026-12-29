@@ -153,7 +153,7 @@ public sealed class BackgroundRemovalTimelineTests
         await TestReset.ResetShellAsync();
         using var host = new BackgroundRemovalTestHost(canPick: true);
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-marks");
-        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 4);
+        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 1);
         var removal = (BackgroundRemoval)((FilterEffectGroup)((SourceVideo)element.Objects[0]).FilterEffect.Value!).Children.Single();
         var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
         try
@@ -161,12 +161,13 @@ public sealed class BackgroundRemovalTimelineTests
             window.Show();
             var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
             await WaitAsync(() => session.IsSettled && View(window, element) != null);
-            // The first frame, the frame at one second, and the first one again for another subject.
+            // The first frame, the one in the middle, and the first one again for another subject. The video is short, as every frame of it is
+            // followed for two subjects before the line goes.
             removal.Subjects.Value = BackgroundRemovalSubjects.Picked;
             removal.Picks.Value = new BackgroundRemovalPicks(
             [
                 new BackgroundRemovalPick(0, 0.3f, 0.5f, true, 0),
-                new BackgroundRemovalPick(30, 0.3f, 0.5f, true, 0),
+                new BackgroundRemovalPick(15, 0.3f, 0.5f, true, 0),
                 new BackgroundRemovalPick(0, 0.7f, 0.5f, true, 1),
             ]);
             editor.HistoryManager.Commit(CommandNames.PickSubject);
@@ -179,7 +180,7 @@ public sealed class BackgroundRemovalTimelineTests
             ElementAnalysisLine line = view.FindDescendantOfType<ElementAnalysisLine>()!;
             Assert.Multiple(() =>
             {
-                Assert.That(PickedAt(window, element), Is.EqualTo(new[] { 0.0, 0.25 }).Within(1e-6));
+                Assert.That(PickedAt(window, element), Is.EqualTo(new[] { 0.0, 0.5 }).Within(1e-6));
                 Assert.That(dots.IsEffectivelyVisible, Is.True);
                 Assert.That(line.IsEffectivelyVisible, Is.True);
                 Assert.That(dots.Bounds.Bottom, Is.LessThanOrEqualTo(line.Bounds.Top + 0.5), "The dots are above the line.");
