@@ -2,6 +2,7 @@
 using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -212,6 +213,22 @@ public sealed class FileBrowserPagesTests
         Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(Path.GetDirectoryName(_root)));
         scope.Click(scope.View.FindControl<Button>("HomeButton")!);
         Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places));
+    }
+
+    [AvaloniaTest]
+    public async Task The_tab_can_be_read_with_and_without_an_open_folder()
+    {
+        using Scope scope = await OpenAsync(folder: true);
+        var bar = scope.View.GetVisualDescendants().OfType<FABreadcrumbBar>().First(bar => bar.IsEffectivelyVisible);
+        AutomationPeer repeater = ControlAutomationPeer.CreatePeerForElement(bar.GetVisualDescendants().OfType<FAItemsRepeater>().Single());
+        Assert.That(repeater.GetChildren(), Is.Not.Empty);
+        RepeaterAutomationTests.ReadAll(scope.View);
+
+        scope.Browser.ShowPlaces();
+        repeater.GetChildren();
+        HeadlessTestHelpers.Render(3);
+        repeater.GetChildren();
+        RepeaterAutomationTests.ReadAll(scope.View);
     }
 
     [AvaloniaTest]
@@ -776,6 +793,32 @@ public sealed class FileBrowserPagesTests
         scope.Click(button);
         FAMenuFlyoutItem source = button.FindAncestorOfType<FilePlacesView>()!.OpenedMenu!.Items.OfType<FAMenuFlyoutItem>().First();
         Assert.That(source.Text, Is.EqualTo(string.Format(MissingMediaStrings.RemoteLabel, "https://example.com/logos.git")));
+    }
+
+    [AvaloniaTest]
+    public void The_row_of_a_shared_folder_follows_its_download()
+    {
+        var folder = new MissingSharedFolderViewModel("logos", "https://example.com/logos.git");
+        var download = new SharedMediaDownload("logos", _root);
+        folder.Show(download);
+        Assert.That(folder.IsProgressUnknown.Value, Is.True);
+
+        download.Report("Receiving objects:  42% (42/100)");
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(folder.Progress.Value, Is.EqualTo(42));
+            Assert.That(folder.IsProgressUnknown.Value, Is.False);
+        });
+
+        download.Cancel();
+        HeadlessTestHelpers.Settle();
+        Assert.That(folder.Status.Value, Is.EqualTo(SettingsStrings.SharedMediaFolder_DownloadCanceling));
+
+        folder.Show(null);
+        download.Report("Receiving objects:  90% (90/100)");
+        HeadlessTestHelpers.Settle();
+        Assert.That(folder.Status.Value, Is.EqualTo(SettingsStrings.SharedMediaFolder_NotOnThisComputer));
     }
 
     // A project that was made on another computer, which has a shared folder that this one does not know.

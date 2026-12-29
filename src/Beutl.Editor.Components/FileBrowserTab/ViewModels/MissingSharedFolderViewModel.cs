@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Components.Helpers;
+﻿using Avalonia.Threading;
+using Beutl.Editor.Components.Helpers;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -27,9 +28,16 @@ internal sealed class MissingSharedFolderViewModel(string name, string? remote)
     // What the row says about the folder: that it is not here, or how far its download is.
     public ReactivePropertySlim<string> Status { get; } = new(SettingsStrings.SharedMediaFolder_NotOnThisComputer);
 
+    // Follows the download until another one, or null, is shown.
     public void Show(SharedMediaDownload? download)
     {
-        Download.Value = download;
+        if (!ReferenceEquals(Download.Value, download))
+        {
+            Download.Value?.Changed -= OnDownloadChanged;
+            Download.Value = download;
+            download?.Changed += OnDownloadChanged;
+        }
+
         IsDownloading.Value = download != null;
         IsProgressUnknown.Value = download?.Percentage == null;
         Progress.Value = download?.Percentage ?? 0;
@@ -41,4 +49,11 @@ internal sealed class MissingSharedFolderViewModel(string name, string? remote)
             _ => SettingsStrings.SharedMediaFolder_DownloadPreparing,
         };
     }
+
+    // Raised on the thread of the download, for each step of it.
+    private void OnDownloadChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (ReferenceEquals(sender, Download.Value))
+            Show(Download.Value);
+    });
 }

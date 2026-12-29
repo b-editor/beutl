@@ -19,7 +19,8 @@ public sealed partial class FileBrowserTabViewModel
     private ISharedMediaFolderHost? _sharedFolderHost;
     // The usual folders of the user, which only the window can find, with their names.
     private IReadOnlyList<(string Path, string Name, Icon Icon)> _userFolders = [];
-    private bool _locationsQueued;
+    private IReadOnlyList<(string Path, string Name, Icon Icon)> _drives = [];
+    private bool _drivesQueued;
 
     internal ObservableCollection<FileSystemItemViewModel> SharedFolders { get; } = [];
 
@@ -41,9 +42,17 @@ public sealed partial class FileBrowserTabViewModel
     {
         FileSystemEnumerator.DisposeAndClear(SharedFolders);
         FileSystemEnumerator.DisposeAndClear(Locations);
+        ClearMissingSharedFolders();
     }
 
-    // Raised on the thread of the download, for each step of it.
+    private void ClearMissingSharedFolders()
+    {
+        foreach (MissingSharedFolderViewModel folder in MissingSharedFolders)
+            folder.Show(null);
+        MissingSharedFolders.Clear();
+    }
+
+    // Raised on the thread of a download that starts or ends.
     private void OnSharedFolderDownloadsChanged(object? sender, EventArgs e)
         => Dispatcher.UIThread.Post(RefreshSharedFolders);
 
@@ -90,7 +99,7 @@ public sealed partial class FileBrowserTabViewModel
         ];
         if (!missing.SequenceEqual(MissingSharedFolders.Select(folder => (folder.Name, folder.Remote))))
         {
-            MissingSharedFolders.Clear();
+            ClearMissingSharedFolders();
             foreach ((string name, string? remote) in missing)
                 MissingSharedFolders.Add(new MissingSharedFolderViewModel(name, remote));
         }
@@ -150,22 +159,25 @@ public sealed partial class FileBrowserTabViewModel
 
     internal ISharedMediaFolderHost? SharedFolderHost => _sharedFolderHost;
 
-    // A drive that is asleep or a network that is gone takes its time to answer, so the drives are read off the UI thread.
+    // A drive that is asleep or a network that is gone takes its time to answer, so the drives are read off the UI thread
+    // and come after the folders.
     private void RefreshLocations()
     {
-        if (_locationsQueued || _disposed) return;
+        ShowLocations();
+        if (_drivesQueued || _disposed) return;
 
-        _locationsQueued = true;
+        _drivesQueued = true;
         Task.Run(FindDrives).ContinueWith(
             task => Dispatcher.UIThread.Post(() =>
             {
-                _locationsQueued = false;
-                ShowLocations(task.IsCompletedSuccessfully ? task.Result : []);
+                _drivesQueued = false;
+                _drives = task.IsCompletedSuccessfully ? task.Result : [];
+                ShowLocations();
             }),
             TaskScheduler.Default);
     }
 
-    private void ShowLocations(IReadOnlyList<(string Path, string Name, Icon Icon)> drives)
+    private void ShowLocations()
     {
         if (_disposed) return;
 
@@ -173,7 +185,7 @@ public sealed partial class FileBrowserTabViewModel
         if (!string.IsNullOrEmpty(_projectDirectory) && Directory.Exists(_projectDirectory))
             places.Add((_projectDirectory, Path.GetFileName(Path.TrimEndingDirectorySeparator(_projectDirectory)), Icon.Folder));
         places.AddRange(_userFolders);
-        places.AddRange(drives);
+        places.AddRange(_drives);
 
         FileSystemEnumerator.RefreshCollection(
             _thumbnails, Locations, places.Select(place => FileEntry.Place(place.Path)), includeChildren: false);
