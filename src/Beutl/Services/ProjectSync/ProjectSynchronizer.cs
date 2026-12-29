@@ -406,10 +406,11 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     private async Task<bool> WriteAsync(Entry entry, string from, bool isChosen)
     {
         await entry.Files.WaitAsync().ConfigureAwait(false);
-        string? made = null;
+        string? made = null, begun = null;
         try
         {
             SyncedProject info = entry.Info;
+            begun = info.Writing;
             if (!IsKept(entry) || _closing.IsCancellationRequested || info.Partners.GetValueOrDefault(from)?.Arrived is not { } arrived || !RemotePublicKey.TryParse(from, out RemotePublicKey? computer))
                 return false;
 
@@ -495,7 +496,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         {
             // Everything is as it was before.
             _logger.LogError(ex, "Could not take in what another computer has changed in a project.");
-            Change(entry, project => project with { Writing = null, File = made is null ? project.File : null });
+            Change(entry, project => project with { Writing = begun, File = made is null ? project.File : null });
             SetProblem(entry, ProjectSyncProblem.Failed);
             return false;
         }

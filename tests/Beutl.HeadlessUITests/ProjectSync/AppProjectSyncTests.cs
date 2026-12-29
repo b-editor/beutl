@@ -212,16 +212,22 @@ public sealed class AppProjectSyncTests
     {
         string there = await Studio.CreateProjectAsync(
             "holiday", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Studio.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
-        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource held = new(TaskCreationOptions.RunContinuationsAsynchronously), opens = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        opens.SetResult();
         int asked = 0;
-        Studio.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Exchange ? opens.Task
+            : method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
         await Studio.Sync.SendAsync(there, Laptop.Key, CancellationToken.None);
         await UntilAsync(() => Studio.GetStatus(there) is { State: SyncedState.Sending, Version.Length: > 0 }, "The project did not arrive.");
         string here = Laptop.Sync.Projects.Single().File!;
+        // Otherwise the copy could be gone before anybody opens it.
+        opens = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Laptop.Hold = method => method == RemoteComputerProjectMethods.Leave ? throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.") : Task.CompletedTask;
         await Studio.Sync.LeaveAsync(Studio.Sync.Projects.Single().Id, Laptop.Key);
 
-        await TestShell.Project.OpenProject(here).WaitAsync(TestLimits.Hang);
+        Task opening = TestShell.Project.OpenProject(here);
+        opens.SetResult();
+        await opening.WaitAsync(TestLimits.Hang);
 
         Assert.That(FileOf(TestShell.Project.CurrentProject.Value!), Is.EqualTo(here));
         await UntilAsync(() => Laptop.Sync.Projects.Single().Partners.Count == 0, "The laptop did not hear that it is over.");

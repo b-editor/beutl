@@ -292,6 +292,7 @@ internal sealed class StorageWriteTransaction : IDisposable
     // when it reads a project for another computer. That is over in a moment.
     private static void MoveFile(string temporaryPath, string destinationPath, bool overwrite)
     {
+        FileStamp? before = null;
         for (int left = 20; ; left--)
         {
             try
@@ -302,8 +303,11 @@ internal sealed class StorageWriteTransaction : IDisposable
             catch (UnauthorizedAccessException) when (left > 0 && overwrite && OperatingSystem.IsWindows()
                                                       && new FileInfo(destinationPath) is { Exists: true, IsReadOnly: false })
             {
+                before ??= FileStamp.Of(destinationPath);
                 InjectFault(StorageWriteStep.Retry, destinationPath);
                 Thread.Sleep(10);
+                // Whoever had it open has written it. The caller has not seen that yet.
+                if (FileStamp.Of(destinationPath) != before) throw;
             }
         }
     }

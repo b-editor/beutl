@@ -587,7 +587,8 @@ internal sealed partial class ProjectSynchronizer
     // While a window has the project, its files can come already: the other computer may be gone when the version is taken in.
     private void LookAhead(Entry entry, RemotePublicKey computer, RemoteComputerProjectVersion version)
     {
-        if (entry.Info.File is not { } file) return;
+        // Once it is written, it is known what it waits for.
+        if (entry.Info is not { File: { } file, Writing: null }) return;
 
         RemoteContent[] needed = [.. version.Files.Concat(version.Sources.SelectMany(source => source.Files)).Select(part => part.Content).DistinctBy(content => content.Sha256)];
         lock (_gate) entry.Ahead[computer] = [.. needed.Where(content => entry.Here?.Contains(content.Sha256) != true && !File.Exists(ProjectWriter.GetStorePath(file, content.Sha256)))];
@@ -695,9 +696,10 @@ internal sealed partial class ProjectSynchronizer
                 var coming = new List<RemoteContentFile>();
                 foreach (RemoteContent content in some)
                 {
-                    var place = new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256));
+                    var place = new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256)) { ExistingFolder = Path.GetDirectoryName(file) };
                     // What has come in part goes on, and needs no room for another copy.
-                    if (File.Exists(place.PartPath) || !await TryCopyAsync(known[content.Sha256], place, closing).ConfigureAwait(false)) coming.Add(place);
+                    if (File.Exists(place.PartPath) || !Directory.Exists(place.ExistingFolder) || !await TryCopyAsync(known[content.Sha256], place, closing).ConfigureAwait(false))
+                        coming.Add(place);
                 }
 
                 Show(0, coming);

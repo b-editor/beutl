@@ -46,7 +46,12 @@ internal static class ProjectChanges
 
 // Another computer that keeps a project the same with this one. State is what it told last, and Arrived is how the version is that has
 // come from there and that this computer has not taken in yet.
-internal sealed record SyncedPartner(bool IsAutomatic = true, RemoteComputerProjectState? State = null, RemoteComputerProjectState? Arrived = null);
+internal sealed record SyncedPartner(bool IsAutomatic = true, RemoteComputerProjectState? State = null, RemoteComputerProjectState? Arrived = null)
+{
+    // What the computer lists the project by when that is not its ID. Another project there can have the same one, as after its folder was
+    // copied.
+    public string? ListedId { get; init; }
+}
 
 // What was in a project before a version of another computer took its place.
 internal sealed record PreviousVersion(

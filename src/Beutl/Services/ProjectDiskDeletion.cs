@@ -113,6 +113,7 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 {
                     if (editorService.AgentWorkspaceHost is { } agents)
                         await agents.Runtime.CloseSessionsAsync(projectFile);
+                    using IDisposable? files = await projectService.HoldSyncedFilesAsync(projectFile);
                     outcome = await Task.Run(() => DeleteIfUnchanged(projectFile, target, protectedFolders));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

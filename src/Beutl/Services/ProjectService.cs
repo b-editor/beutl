@@ -49,6 +49,10 @@ public sealed partial class ProjectService : IDisposable
     // Keeps projects the same with other computers. Null when this computer has nothing to do with others.
     internal ProjectSync.ProjectSynchronizer? Synchronizer { get; set; }
 
+    // For whoever renames or deletes a project, or a folder in it, right after its window has left it. See HoldFilesAsync.
+    internal async Task<IDisposable?> HoldSyncedFilesAsync(string projectFile)
+        => Synchronizer is { } synchronizer ? await synchronizer.HoldFilesAsync(projectFile) : null;
+
     private Beutl.Serialization.SharedMediaFolders CurrentSharedMediaFolders
         => _sharedMediaFolders?.Current ?? Beutl.Serialization.SharedMediaFolders.Default;
 
