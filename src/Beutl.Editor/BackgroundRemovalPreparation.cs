@@ -8,6 +8,9 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
 
+// The mattes that a render wants of one file, and the element that shows the file first.
+internal readonly record struct BackgroundRemovalNeed(BackgroundMatteWanted Wanted, Element Element);
+
 /// <summary>
 /// What a render that writes its output does before it draws, when backgrounds are removed: it has the mattes of the frames that it is
 /// going to draw made, off the render thread. The render would make them one by one while it draws, and hold the preview up for as long.
@@ -34,15 +37,15 @@ internal static class BackgroundRemovalPreparation
         if (services.Decoders?.BackgroundMattes is not IBackgroundMattePreparer preparer)
             return null;
 
-        IReadOnlyList<BackgroundMatteWanted> wanted = await CollectAsync(scene, range, frameRate, services, cancellationToken)
+        IReadOnlyList<BackgroundRemovalNeed> needs = await CollectAsync(scene, range, frameRate, services, cancellationToken)
             .ConfigureAwait(false);
-        return wanted.Count == 0
+        return needs.Count == 0
             ? null
-            : await preparer.PrepareAsync(wanted, progress, cancellationToken).ConfigureAwait(false);
+            : await preparer.PrepareAsync([.. needs.Select(need => need.Wanted)], progress, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The frames of videos and images whose mattes the render of <paramref name="range"/> draws with.</summary>
-    public static async Task<IReadOnlyList<BackgroundMatteWanted>> CollectAsync(
+    public static async Task<IReadOnlyList<BackgroundRemovalNeed>> CollectAsync(
         Scene scene, TimeRange range, Rational? frameRate, SceneRenderServices services, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -64,7 +67,7 @@ internal static class BackgroundRemovalPreparation
         Rational rate = frameRate ?? scene.GetFrameRate();
         var frames = new ExportFrames(scene, range.Start, rate);
         long count = range.Duration > MediaTime.Zero ? Math.Max(1, ExportRange.FrameCount(scene, range, rate)) : 1;
-        var wanted = new Dictionary<BackgroundMatteSubject, HashSet<int>>();
+        var wanted = new Dictionary<BackgroundMatteSubject, (HashSet<int> Frames, Element Element)>();
         var finder = new BackgroundRemovalFinder(scene, services);
         try
         {
@@ -92,9 +95,9 @@ internal static class BackgroundRemovalPreparation
                                 finder.Find(element, time, shots, cancellationToken);
                                 foreach (BackgroundRemovalShot shot in shots)
                                 {
-                                    if (!wanted.TryGetValue(shot.Subject, out HashSet<int>? set))
-                                        wanted[shot.Subject] = set = [];
-                                    shot.AddWanted(set);
+                                    if (!wanted.TryGetValue(shot.Subject, out (HashSet<int> Frames, Element Element) set))
+                                        wanted[shot.Subject] = set = ([], element);
+                                    shot.AddWanted(set.Frames);
                                 }
                             }
                         }
@@ -107,6 +110,10 @@ internal static class BackgroundRemovalPreparation
             RenderThread.Dispatcher.Dispatch(finder.Dispose);
         }
 
-        return [.. wanted.Select(item => new BackgroundMatteWanted(item.Key, MatteFrameSet.Of(item.Value)))];
+        return
+        [
+            .. wanted.Select(item => new BackgroundRemovalNeed(
+                new BackgroundMatteWanted(item.Key, MatteFrameSet.Of(item.Value.Frames)), item.Value.Element)),
+        ];
     }
 }
