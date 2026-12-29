@@ -218,6 +218,15 @@ public sealed partial class EditViewModel
                 .Select(_ => System.Reactive.Unit.Default));
         }
 
+        // While a video is looked at, a matte comes every moment, and each time everything that is cached is drawn anew.
+        if (decoders.BackgroundMattes is { } mattes)
+        {
+            drawAgain = drawAgain.Merge(Observable
+                .FromEventPattern(handler => mattes.MatteAdded += handler, handler => mattes.MatteAdded -= handler)
+                .Select(_ => System.Reactive.Unit.Default)
+                .Sample(TimeSpan.FromMilliseconds(250)));
+        }
+
         drawAgain
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>

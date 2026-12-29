@@ -256,6 +256,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>スピル抑制</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>背景除去</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>精度</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>境界の拡張</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>境界のぼかし</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>ちらつき軽減</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>輝度キー</value>
   </data>
@@ -3321,6 +3342,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>指定した色に近いピクセルを透明にします（キーイング、カラーキー、カラーマット / keying, color key, color matte）。</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>グリーンバックなしで人物や物を残し、背景を透明にします（切り抜き、背景透過、背景を削除、マット、ロトスコープ / cut out, remove background, matting, rotoscope）。</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>画像の明るさに応じて一部を透明にします（キーイング、ルミナンスキー、ルママット / keying, luminance key, luma matte）。</value>

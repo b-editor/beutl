@@ -260,6 +260,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Soppressione dello spill</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Rimozione sfondo</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Precisione</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Alta</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Espandi bordi</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Sfumatura</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Riduci sfarfallio</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>
@@ -3325,6 +3346,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Rende trasparenti i pixel vicini a un colore scelto (keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Mantiene persone e oggetti e rende trasparente lo sfondo, senza green screen (scontorno, rotoscopio / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Rende trasparenti parti dell'immagine in base alla loro luminosità (keying, luminance key, luma matte).</value>

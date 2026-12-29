@@ -260,6 +260,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Khử tràn màu</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Xóa nền</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Độ chính xác</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Tiêu chuẩn</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Cao</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Mở rộng viền</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Làm mềm viền</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Giảm nhấp nháy</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma Key</value>
   </data>
@@ -3325,6 +3346,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Làm các pixel gần với một màu đã chọn trở nên trong suốt (keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Giữ lại người và vật thể và làm nền trong suốt, không cần phông xanh (tách nền, cắt nền / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Làm các phần của ảnh trong suốt theo độ sáng của chúng (keying, luminance key, luma matte).</value>

@@ -260,6 +260,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Spill-Unterdrückung</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Hintergrund entfernen</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Genauigkeit</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Kanten erweitern</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Weiche Kante</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Flimmern reduzieren</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma-Key</value>
   </data>
@@ -3325,6 +3346,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Macht Pixel nahe einer gewählten Farbe transparent (Keying, Color-Key, Farbmatte / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Behält Personen und Objekte und macht den Hintergrund transparent, ohne Greenscreen (Freistellen, Matting, Rotoskopie / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Macht Teile des Bildes je nach Helligkeit transparent (Keying, Luma-Key, Luma-Matte / keying, luminance key, luma matte).</value>

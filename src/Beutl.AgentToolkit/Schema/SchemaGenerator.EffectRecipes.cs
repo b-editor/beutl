@@ -596,6 +596,9 @@ public sealed partial class SchemaGenerator
                 negaposi.Blue.Value = 255;
                 negaposi.Strength.Value = 65;
                 break;
+            case BackgroundRemoval backgroundRemoval:
+                backgroundRemoval.Feather.Value = 1;
+                break;
             case ChromaKey chromaKey:
                 chromaKey.Color.Value = Color.Parse("#ff00ff00");
                 chromaKey.HueRange.Value = 12;

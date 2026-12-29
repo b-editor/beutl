@@ -260,6 +260,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>스필 억제</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>배경 제거</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>정확도</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>표준</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>높음</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>가장자리 확장</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>페더</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>깜박임 줄이기</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>루마 키</value>
   </data>
@@ -3325,6 +3346,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>지정한 색과 비슷한 픽셀을 투명하게 만듭니다 (키잉, 색상 키, 색상 매트 / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>그린 스크린 없이 사람과 사물을 남기고 배경을 투명하게 만듭니다 (누끼, 배경 지우기, 매트, 로토스코핑 / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>밝기를 기준으로 이미지의 일부를 투명하게 만듭니다 (키잉, 루마 키, 휘도 키, 루마 매트 / keying, luminance key, luma matte).</value>
