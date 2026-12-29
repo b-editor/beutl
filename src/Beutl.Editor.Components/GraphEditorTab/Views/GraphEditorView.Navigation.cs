@@ -122,9 +122,14 @@ public partial class GraphEditorView
         double value = (model.Baseline.Value - scroll.Offset.Y - pointerY) / model.ScaleY.Value;
         model.ScaleY.Value = Math.Clamp(model.ScaleY.Value * factor, 0.000001, 1000000);
         model.RefreshVerticalRange();
+        UpdateGraphHeight(model);
         graphPanel.UpdateLayout();
         SetScrollOffset(model, scroll.Offset.WithY(model.Baseline.Value - value * model.ScaleY.Value - pointerY));
     }
+
+    // The panel follows MinHeight one dispatcher turn late, and until then the old height limits the scroll offset.
+    private void UpdateGraphHeight(GraphEditorViewModel model)
+        => graphPanel.Height = Math.Max(model.MinHeight.Value, scroll.Bounds.Height);
 
     private void SetScrollOffset(GraphEditorViewModel model, Vector offset)
     {
@@ -164,6 +169,7 @@ public partial class GraphEditorView
                     / MediaTime.FromSeconds(duration).TimeToPixel(1), 0.001, 100);
                 model.Options.Value = model.Options.Value with { Scale = scale };
             }
+            UpdateGraphHeight(model);
             graphPanel.UpdateLayout();
             double x = heightOnly ? scroll.Offset.X : keys.Min(x => x.Model.KeyTime.Value.TimeToPixel(model.Options.Value.Scale))
                 + model.Margin.Value.Left - padding;
