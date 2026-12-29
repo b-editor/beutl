@@ -2692,6 +2692,15 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Geri yüklendi</value>
   </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Eşitlendi</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>{0} bilgisayarındaki sürüm kullanıldı</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Bu bilgisayardaki sürüm kullanıldı</value>
+  </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Kurtarıldı</value>
   </data>

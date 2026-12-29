@@ -715,6 +715,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Bağlam temizlendi</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Devamı: {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Arka plandaki işin sonucuyla devam etti</value>
   </data>

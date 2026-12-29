@@ -127,6 +127,8 @@ internal enum SnapshotKind
     Restore,
     Recovery,
     Init,
+    // Two computers have gone on with the project, and this version has the files of one of them.
+    Sync,
 }
 
 internal sealed record CheckedOutBranchTip(string RefName, string Commit);
@@ -147,7 +149,16 @@ internal sealed record CommitInfo(
     string Subject,
     string AuthorName,
     DateTimeOffset AuthorDate,
-    SnapshotKind Kind);
+    SnapshotKind Kind)
+{
+    // The name of the computer that made the version, when it came from another one.
+    public string? Computer { get; init; }
+
+    // For a version of the kind Sync, the one whose files it has, and the name of the computer that made that one.
+    public string? UsedCommit { get; init; }
+
+    public string? UsedComputer { get; init; }
+}
 
 internal enum FileChangeStatus
 {

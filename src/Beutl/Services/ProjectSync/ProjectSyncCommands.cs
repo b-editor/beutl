@@ -124,7 +124,8 @@ internal sealed class ProjectSyncCommands : IDisposable
             if (status.Version.Length > 0 && status.State is not (SyncedState.Sending or SyncedState.Receiving) && status.ProblemThere is null)
             {
                 End(sending);
-                _notifications.ShowSuccess(string.Format(SyncStrings.Sent, name), SyncStrings.Sent_Message, TimeSpan.FromSeconds(5));
+                _notifications.ShowSuccess(
+                    string.Format(SyncStrings.Sent, name), status.HasHistory ? SyncStrings.Sent_History_Message : SyncStrings.Sent_Message, TimeSpan.FromSeconds(5));
             }
             else if (status.ProblemThere != sending.Told)
             {

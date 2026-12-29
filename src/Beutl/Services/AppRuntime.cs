@@ -66,8 +66,8 @@ internal sealed partial class AppRuntime
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         RuntimeComponentInstaller? nodeInstaller = appServices.GetRequiredService<RuntimeComponentManager>().Find(NodeComponent.ComponentId);
-        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger),
-            new AgentThreadStore(beutlHome), logger: agentLogger);
+        var agentThreads = new AgentThreadStore(beutlHome);
+        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger), agentThreads, logger: agentLogger);
         ContextCommandManager = ApiApplication.GetResource<ContextCommandManager>();
         SettingsSync = SettingsSyncService.Create(
             ApiApplication, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
@@ -92,7 +92,7 @@ internal sealed partial class AppRuntime
                 ApiApplication.GetResource<PackageManager>(),
                 package => ReceivedExtensions.InstallAsync(ApiApplication, ExtensionStartupRestrictedMode, notifications, package)),
             hashes => new AppProjectSyncServices(LoadedProjects, Configuration, appServices.GetService<SharedMediaFolderService>(),
-                appServices.GetRequiredService<Media.FontManager>(), hashes));
+                appServices.GetRequiredService<Media.FontManager>(), hashes, agentThreads));
         // The files that linked computers send and get, for exports and for projects, are on their way for longer than an export runs.
         // Read one after another, so that the last one tells how it is.
         RemoteDesktopHost host = RemoteControl.Host;

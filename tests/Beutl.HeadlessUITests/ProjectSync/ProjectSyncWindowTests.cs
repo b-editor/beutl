@@ -10,6 +10,9 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.VersionControlTab;
+using Beutl.Editor.Components.VersionControlTab.ViewModels;
+using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
@@ -579,6 +582,79 @@ public sealed class ProjectSyncWindowTests
         // The other version is a project of its own on the computer that had it.
         if (isOther) Assert.That(TestShell.Configuration.ViewConfig.RecentProjects.Count(file => file != here), Is.EqualTo(1));
         else await SyncedWindow.UntilAsync(() => Studio.HasProjects(2), "The version of the other computer is gone.");
+    }
+
+    // With a history, the version that was not chosen is in there, and no project of its own.
+    [AvaloniaTest]
+    public async Task The_history_has_the_versions_of_both_computers()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: true, useLfsWhenAvailable: false);
+        _window = await SyncedWindow.OpenAsync();
+        Studio.Drive.Services.HasGit = true;
+        Studio.Drive.Services.Name = StudioName;
+        string here = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
+        await OpenAsync(here);
+        Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(TestShell.Project.CurrentProject.Value!, _ => Task.FromResult<GitIdentity?>(new GitIdentity("User", "user@localhost"))), Is.True);
+        await SyncedWindow.Commands.SendAsync(here, Studio.Key);
+        await UntilSameHistoryAsync(here);
+        FAInfoBar sent = await UntilToldAsync(string.Format(SyncStrings.Sent, StudioName));
+        string there = Studio.Drive.Services.Projects[0];
+        await Studio.OpenAsync(there);
+        await SetTextAsync("Laptop");
+        SyncedFolder.SetText(there, "Studio");
+        await TestGit.CommitAsync(Studio, there, "In the studio");
+        await TestGit.CloseAsync(Studio, there);
+
+        FAInfoBar both = await UntilToldAsync(SyncStrings.Both_Title);
+        string question = both.Message;
+        Press(both, string.Format(SyncStrings.UseOther, StudioName));
+        await SyncedWindow.UntilAsync(() => ShownText == "Studio", "The version is not chosen.");
+        FAInfoBar taken = await UntilToldAsync(string.Format(SyncStrings.TakenIn, StudioName));
+        await UntilSameHistoryAsync(here);
+        using var tab = new VersionControlTabViewModel(VersionControlTabExtension.Instance, ShownEditor);
+        await UntilAsync(() => tab.Commits.Count >= 4, () => $"The versions are: {string.Join(" / ", tab.Commits.Select(commit => commit.DisplayMessage))}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.Message, Is.EqualTo(SyncStrings.Sent_History_Message));
+            Assert.That(question, Does.EndWith(SyncStrings.Both_History));
+            Assert.That(taken.Message, Is.EqualTo(SyncStrings.TakenIn_History_Message));
+            Assert.That(tab.Commits[0].DisplayMessage, Is.EqualTo(string.Format(Strings.VersionControl_UsedVersion, StudioName)));
+            Assert.That(tab.Commits[0].KindText, Is.EqualTo(Strings.VersionControl_SnapshotSync));
+            Assert.That(tab.Commits.Select(commit => (commit.DisplayMessage, commit.Commit.Computer)), Does.Contain(("In the studio", StudioName)));
+            Assert.That(tab.Commits.Count(commit => commit.Commit.Computer is null), Is.EqualTo(3), "Those of this computer: the choice, what it replaced, and the first one.");
+            Assert.That(TestShell.Configuration.ViewConfig.RecentProjects, Is.EqualTo(new[] { here }));
+            Assert.That(Studio.HasProjects(1), Is.True);
+        });
+    }
+
+    private Task UntilSameHistoryAsync(string here) => UntilAsync(
+        () => Studio.Drive.Services.Projects is [var there] && Laptop.Sync.Find(here) is { Commit: { } commit } laptop && Studio.Sync.Find(there) is { } studio
+            && studio.Commit == commit && studio.Contents == laptop.Contents && laptop.Partners.Values.Concat(studio.Partners.Values).All(partner => partner.Parts is null),
+        () => $"{Laptop.Sync.Find(here)}\n{(Studio.Drive.Services.Projects is [var there] ? Studio.Sync.Find(there) : null)}");
+
+    // The files of the project come, and the user hears why its versions do not.
+    [AvaloniaTest]
+    public async Task Without_Git_LFS_the_user_hears_that_the_history_does_not_come()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: true, useLfsWhenAvailable: false);
+        _window = await SyncedWindow.OpenAsync(hasLfs: false);
+        Studio.Drive.Services.HasGit = Studio.Drive.Services.HasGitLfs = true;
+        Studio.Drive.Services.Name = StudioName;
+        string there = await Studio.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        await TestGit.InitializeAsync(Studio, there);
+        await File.WriteAllTextAsync(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(there)!, ".gitattributes"), "*.mp4 filter=lfs\n");
+        await TestGit.CommitAsync(Studio, there, "Git LFS");
+        string here = await Laptop.Sync.CopyHereAsync(Studio.Key, ProjectReader.ReadId(there)!.Value.ToString(), CancellationToken.None);
+        await SyncedWindow.UntilAsync(() => Laptop.GetStatus(here) is { NeedsLfs: true, State: SyncedState.Same }, "The project does not say what it lacks.");
+
+        await OpenAsync(here);
+
+        FAInfoBar told = await UntilToldAsync(string.Format(SyncStrings.NoLfs_Title, StudioName));
+        Assert.That(told.Message, Is.EqualTo(SyncStrings.NoLfs_Message));
+        Assert.That(GetButtons(told), Is.EqualTo(new[] { SyncStrings.DownloadLfs }));
+        Assert.That(ShownText, Is.EqualTo("One"));
+        Assert.That(Told.Count(bar => bar.Title == told.Title), Is.EqualTo(1));
     }
 
     [AvaloniaTest]

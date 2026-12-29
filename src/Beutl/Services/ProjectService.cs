@@ -696,7 +696,8 @@ public sealed partial class ProjectService : IDisposable
             if (Synchronizer is { } synchronizer && synchronizer.Find(file) is not null)
             {
                 if (activate && showsOpening) openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
-                await synchronizer.BringUpToDateAsync(file, () => TryLetGoAsync(file, transition));
+                string asked = file;
+                file = await synchronizer.BringUpToDateAsync(file, () => TryLetGoAsync(asked, transition));
             }
 
             ProjectSession? target = Sessions.Find(file);

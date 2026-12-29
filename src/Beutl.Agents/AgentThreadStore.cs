@@ -271,7 +271,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
                     return new AgentSessionPoint(sessionId, entryId);
                 // The conversation went on after the last known point, or in no session.
                 case AgentUserMessage or AgentAssistantMessageCompleted { ParentToolCallId: null }
-                    or AgentContextCleared or AgentThreadProviderChanged or AgentCompactionCompleted { UsedHandoff: true }:
+                    or AgentContextCleared or AgentThreadProviderChanged or AgentThreadMoved or AgentCompactionCompleted { UsedHandoff: true }:
                     return null;
             }
         }

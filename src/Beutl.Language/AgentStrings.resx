@@ -717,6 +717,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Context cleared</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Continued on {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Continued after background work</value>
   </data>

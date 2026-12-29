@@ -1007,6 +1007,39 @@
         "timestamp"
       ]
     },
+    "AgentThreadMoved": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "threadMoved"
+        },
+        "computer": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "computer",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentThreadProviderChanged": {
       "type": "object",
       "properties": {
@@ -1123,6 +1156,9 @@
         },
         {
           "$ref": "#/$defs/AgentThreadProviderChanged"
+        },
+        {
+          "$ref": "#/$defs/AgentThreadMoved"
         },
         {
           "$ref": "#/$defs/AgentTurnCompleted"
@@ -3724,6 +3760,99 @@
         "content"
       ]
     },
+    "RemoteComputerProjectGetParams": {
+      "description": "The parameters of computers/projects/get.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "commits": {
+          "description": "The commits that the client has: those that its branches end with. The host gives those that came after them. Absent when the client cannot have a history, as without Git.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "threads": {
+          "description": "What the client has of each thread, by the thread's ID: the Hash of a RemoteComputerProjectThread. The host gives the transcripts of the others.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectHistory": {
+      "description": "The version history of a project. It is the same Git history on every computer, and the commits come as a bundle.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "description": "The commit that the project is based on.",
+          "type": "string"
+        },
+        "branch": {
+          "description": "The branch that ends with it.",
+          "type": "string"
+        },
+        "branches": {
+          "description": "All branches, with the commits that they end with.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "usesLfs": {
+          "description": "Whether the media are in Git LFS. Their contents have their SHA-256 for a name there, and the client gets them like any others.",
+          "type": "boolean"
+        },
+        "hasLfs": {
+          "description": "Whether the computer has Git LFS. No other one begins to use it for the project when one of them does not.",
+          "type": "boolean"
+        },
+        "deleted": {
+          "description": "The files of the commit that are not in the folder of the project any more.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "computer": {
+          "description": "The name of the computer that gives the history.",
+          "type": "string"
+        },
+        "computers": {
+          "description": "The names of the computers that made the commits, for those in the bundle that another one made.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "commit",
+        "branch",
+        "branches",
+        "usesLfs",
+        "hasLfs",
+        "deleted",
+        "computer",
+        "computers"
+      ]
+    },
     "RemoteComputerProjectJoinParams": {
       "description": "The parameters of computers/projects/join.",
       "type": "object",
@@ -3795,6 +3924,22 @@
                   null
                 ],
                 "default": null
+              },
+              "commit": {
+                "description": "The Git commit that the version history of the copy ends with; absent when it has no history.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "threads": {
+                "description": "Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3839,6 +3984,14 @@
         "version": {
           "description": "The contents of a RemoteComputerProjectVersion, compressed with gzip. The client gets them on the direct connection, and those of the files with them.",
           "$ref": "#/$defs/RemoteContent"
+        },
+        "commits": {
+          "description": "The contents of a Git bundle with the commits that the client lacks; absent when it lacks none.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "threads": {
+          "description": "The contents of a RemoteComputerProjectThreads, compressed with gzip; absent when the project has never had a thread.",
+          "$ref": "#/$defs/RemoteContent"
         }
       },
       "required": [
@@ -3847,7 +4000,7 @@
       ]
     },
     "RemoteComputerProjectParams": {
-      "description": "The parameters of computers/projects/get and computers/projects/leave.",
+      "description": "The parameters of computers/projects/leave.",
       "type": "object",
       "properties": {
         "id": {
@@ -3888,6 +4041,14 @@
               "content"
             ]
           }
+        },
+        "reference": {
+          "description": "How the documents in the version history name the file, seen from the folder of the project. It is the name that the first computer had for it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3947,6 +4108,22 @@
             null
           ],
           "default": null
+        },
+        "commit": {
+          "description": "The Git commit that the version history of the copy ends with; absent when it has no history.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "threads": {
+          "description": "Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3955,6 +4132,178 @@
         "changes",
         "changedAt",
         "contents"
+      ]
+    },
+    "RemoteComputerProjectThread": {
+      "description": "A thread of a project.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "changes": {
+          "description": "What the thread contains, as in RemoteComputerProjectState: the ID of each copy of the project whose changes are in it, with a number that is higher after each change.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "hash": {
+          "description": "Stands for what is in the thread; empty for one that has been deleted.",
+          "type": "string"
+        },
+        "origin": {
+          "description": "The copy of the project that the thread was begun in.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
+          "type": "string"
+        },
+        "details": {
+          "default": null
+        },
+        "transcript": {
+          "description": "The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "files": {
+          "description": "The contents of the files that were sent with messages.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "changes",
+        "hash",
+        "origin",
+        "owner"
+      ]
+    },
+    "RemoteComputerProjectThreads": {
+      "description": "The threads that a project has on a computer: the conversations of its user with agents.",
+      "type": "object",
+      "properties": {
+        "threads": {
+          "description": "The threads, and those that have been deleted.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Its ID.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "changes": {
+                "description": "What the thread contains, as in RemoteComputerProjectState: the ID of each copy of the project whose changes are in it, with a number that is higher after each change.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "hash": {
+                "description": "Stands for what is in the thread; empty for one that has been deleted.",
+                "type": "string"
+              },
+              "origin": {
+                "description": "The copy of the project that the thread was begun in.",
+                "type": "string"
+              },
+              "owner": {
+                "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
+                "type": "string"
+              },
+              "details": {
+                "default": null
+              },
+              "transcript": {
+                "description": "The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "files": {
+                "description": "The contents of the files that were sent with messages.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sha256": {
+                      "description": "The SHA-256 of the contents in lowercase hex.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "Their size in bytes.",
+                      "type": "integer"
+                    },
+                    "isValid": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sha256",
+                    "size"
+                  ]
+                },
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "changes",
+              "hash",
+              "origin",
+              "owner"
+            ]
+          }
+        },
+        "computers": {
+          "description": "The names of the computers that the copies of the project are on, by the IDs of the copies, as far as they are known.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "threads",
+        "computers"
       ]
     },
     "RemoteComputerProjectVersion": {
@@ -4041,6 +4390,14 @@
                     "content"
                   ]
                 }
+              },
+              "reference": {
+                "description": "How the documents in the version history name the file, seen from the folder of the project. It is the name that the first computer had for it.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -4121,7 +4478,7 @@
           }
         },
         "replaced": {
-          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it as another project before it takes this one in.",
+          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it, in the version history or as another project, before it takes this one in.",
           "type": [
             "array",
             "null"
@@ -4130,6 +4487,10 @@
             "type": "string"
           },
           "default": null
+        },
+        "history": {
+          "description": "The version history of the project; absent when it has none.",
+          "$ref": "#/$defs/RemoteComputerProjectHistory"
         }
       },
       "required": [

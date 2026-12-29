@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>프로젝트 밖에 있는 미디어 {0}개({1})도 함께 보냅니다.</value></data>
   <data name="Sent" xml:space="preserve"><value>{0}(으)로 보냈습니다</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>어느 컴퓨터에서든 이어서 편집할 수 있습니다.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>버전 기록과 대화도 도착했습니다. 어느 컴퓨터에서든 이어서 편집할 수 있습니다.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>{0}(으)로 보낼 수 없습니다</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>{0}에서 복사할 수 없습니다</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>{0}와(과) 동기화할 수 없습니다</value></data>
   <data name="TakenIn" xml:space="preserve"><value>{0}의 변경 사항을 가져왔습니다</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>프로젝트가 최신 상태입니다.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>프로젝트, 버전 기록, 대화가 최신 상태입니다.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>{0}의 버전 기록을 받을 수 없습니다</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>이 컴퓨터에 Git LFS가 없습니다. 설치하면 다음 동기화 때 기록도 도착합니다.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Git LFS 다운로드</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0}에 새 변경 사항이 있습니다</value></data>
   <data name="New_Message" xml:space="preserve"><value>가져오면 프로젝트가 다시 열립니다.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>가져오기</value></data>

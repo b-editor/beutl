@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Các tệp phương tiện nằm ngoài dự án cũng được gửi: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Đã gửi đến {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Bạn có thể tiếp tục trên cả hai máy tính.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>Lịch sử phiên bản và các cuộc trò chuyện cũng đã ở đó. Bạn có thể tiếp tục trên cả hai máy tính.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Không thể gửi đến {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Không thể sao chép từ {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Không thể đồng bộ với {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Đã nhận các thay đổi từ {0}</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Dự án đã được cập nhật.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Dự án, lịch sử phiên bản và các cuộc trò chuyện đã được cập nhật.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Không thể nhận lịch sử phiên bản từ {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Máy tính này không có Git LFS. Sau khi cài đặt, lịch sử sẽ đến trong lần đồng bộ tiếp theo.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Tải Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} có thay đổi mới</value></data>
   <data name="New_Message" xml:space="preserve"><value>Khi nhận, dự án sẽ được mở lại.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Nhận thay đổi</value></data>

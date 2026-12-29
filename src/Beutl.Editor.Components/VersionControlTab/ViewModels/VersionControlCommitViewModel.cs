@@ -15,7 +15,8 @@ internal sealed class VersionControlCommitViewModel : IDisposable
         _owner = owner;
         Commit = commit;
         KindText = GetKindText(commit.Kind);
-        DisplayMessage = commit.Subject;
+        DisplayMessage = commit.Kind != SnapshotKind.Sync ? commit.Subject
+            : commit.UsedComputer is { } computer ? string.Format(CultureInfo.CurrentCulture, Strings.VersionControl_UsedVersion, computer) : Strings.VersionControl_UsedVersionHere;
         AuthorAndRelativeDate = string.Format(
             CultureInfo.CurrentCulture,
             "{0} · {1}",
@@ -52,7 +53,13 @@ internal sealed class VersionControlCommitViewModel : IDisposable
 
     public string AuthorAndRelativeDate { get; }
 
+    // Goes on with the computer that made the version, unless it is this one.
+    public string ComputerSeparator => Commit.Computer is null ? "" : " · ";
+
     public string AbsoluteLocalDate { get; }
+
+    // A narrow panel has no room for all of it.
+    public string OriginToolTip => AbsoluteLocalDate + ComputerSeparator + Commit.Computer;
 
     public ReadOnlyReactivePropertySlim<bool> IsHostedGitRemote => _owner.IsHostedGitRemote;
 
@@ -109,6 +116,7 @@ internal sealed class VersionControlCommitViewModel : IDisposable
             SnapshotKind.Restore => Strings.VersionControl_SnapshotRestore,
             SnapshotKind.Recovery => Strings.VersionControl_SnapshotRecovery,
             SnapshotKind.Init => Strings.VersionControl_SnapshotInit,
+            SnapshotKind.Sync => Strings.VersionControl_SnapshotSync,
             _ => Strings.VersionControl_SnapshotManual,
         };
     }

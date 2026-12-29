@@ -347,6 +347,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 ResetContextUsage(keepWindow: false);
                 _timeline.Add(new AgentProviderChangeItem(changed));
                 break;
+            case AgentThreadMoved moved:
+                ResetContextUsage(keepWindow: false);
+                // The message that goes on with the conversation is shown already.
+                _timeline.Insert(
+                    _sending is { } next ? _timeline.IndexOf(next) : _timeline.Count,
+                    new AgentTimelineDividerItem(moved.TurnId, string.Format(CultureInfo.CurrentCulture, AgentStrings.ContinuedOnComputer, moved.Computer), Icon.ArrowSwap));
+                break;
             case AgentContextCleared cleared:
                 ResetContextUsage();
                 _timeline.Add(new AgentTimelineDividerItem(cleared.TurnId, AgentStrings.ContextCleared, Icon.ArrowReset));

@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using System.Text.Json;
 using Beutl.Editor;
+using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
@@ -110,7 +111,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         // The computers that the project is just being sent to. They do not know of it before they have agreed.
         public HashSet<RemotePublicKey> SendingTo { get; } = [];
 
+        // How often one of the two has sent the project to the other one, or copied it.
+        public int Shares { get; set; }
+
         public ProjectSyncProblem? Problem { get; set; }
+
+        // How often what a computer has could not be taken in since Beutl was started, by what it was.
+        public Dictionary<(RemotePublicKey Computer, string What), int> Failures { get; } = [];
 
         public Dictionary<RemotePublicKey, Offer> Offers { get; } = [];
 
@@ -282,12 +289,21 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
     // ---- reading and writing the files
 
+    // What is in the project now. A document that Git has written can be new to it, and one of another computer.
+    private Task<ProjectReading> ReadProjectAsync(string file, SyncedFiles files, CancellationToken cancellationToken)
+        => ProjectReader.ReadAsync(file, files, _services, cancellationToken, () => FindDocumentsOfOthersAsync(file, cancellationToken));
+
     // Reads the copy, and counts a change when it is not as it was the last time. Under entry.Files.
     private async Task<ProjectReading> ReadCopyAsync(Entry entry, CancellationToken cancellationToken)
     {
         SyncedProject info = entry.Info;
-        ProjectReading reading = await ProjectReader.ReadAsync(info.File!, info.Files, _services, cancellationToken).ConfigureAwait(false);
+        ProjectReading reading = await ReadProjectAsync(info.File!, info.Files, cancellationToken).ConfigureAwait(false);
+        string? commit = await ReadCommitAsync(info.File!, cancellationToken).ConfigureAwait(false);
         lock (_gate) entry.Here = reading.Paths.Keys.ToHashSet(StringComparer.Ordinal);
+        Change(entry, project => project.Commit == commit ? project : project with { Commit = commit });
+        Change(entry, project => project.Foreign.Count == reading.Foreign.Count ? project : project with { Foreign = reading.Foreign });
+        IReadOnlyDictionary<Guid, SyncedThread> threads = await LookAtThreadsAsync(entry.Info, cancellationToken).ConfigureAwait(false);
+        Change(entry, project => AreSameThreads(project.Threads, threads) ? project : project with { Threads = threads });
         Change(entry, project => reading.Contents == project.Read
             ? HaveSameSources(project.Sources, reading.Sources) ? project : project with { Sources = reading.Sources }
             : project with
@@ -344,6 +360,24 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         }
     }
 
+    // The same for what came besides the documents. The history waits for the choice when both computers have changed something.
+    private string? FindParts(Entry entry)
+    {
+        lock (_gate)
+        {
+            SyncedProject info = entry.Info;
+            if (info.File is null || info.Writing is not null) return null;
+
+            return info.Partners.Where(partner => partner.Value.Parts is { } parts && RemotePublicKey.TryParse(partner.Key, out RemotePublicKey? computer)
+                    && ((parts.Threads is not null && IsPartHere(parts.Transcripts, _files.GetTranscriptsPath(entry.Id, computer)))
+                        || (parts.Commit is not null && IsPartHere(parts.Commits, _files.GetCommitsPath(entry.Id, computer))
+                            && (partner.Value.Arrived is not { } arrived || ProjectChanges.Compare(info.Changes, arrived.Changes) != ProjectOrder.Both))))
+                .Select(partner => partner.Key).FirstOrDefault();
+        }
+    }
+
+    private static bool IsPartHere(RemoteContent? content, string path) => content is null || File.Exists(path);
+
     // Takes in what has come from another computer once no window has the project. While one shows it, that waits until the window
     // lets go of it.
     private async Task TakeInAsync(Entry entry)
@@ -379,7 +413,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     {
         lock (_gate)
         {
-            from = entry.IsShown || _closing.IsCancellationRequested || !IsKept(entry) ? null : FindNew(entry);
+            from = entry.IsShown || _closing.IsCancellationRequested || !IsKept(entry) ? null : FindNew(entry) ?? FindParts(entry);
             bool goesOn = from is not null || entry.HasTakeIn;
             entry.HasTakeIn = false;
             if (!goesOn) entry.IsTakingIn = false;
@@ -401,8 +435,8 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         return isWritten;
     }
 
-    // Puts the version that has come from a computer into the folder of the project. isChosen is set when the user prefers it to what is
-    // here. No window has the project meanwhile. False when nothing was written.
+    // Puts the version that has come from a computer into the folder of the project, with its history. isChosen is set when the user prefers
+    // it to what is here. No window has the project meanwhile. False when nothing was taken in.
     private async Task<bool> WriteAsync(Entry entry, string from, bool isChosen)
     {
         await entry.Files.WaitAsync().ConfigureAwait(false);
@@ -411,10 +445,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         {
             SyncedProject info = entry.Info;
             begun = info.Writing;
-            if (!IsKept(entry) || _closing.IsCancellationRequested || info.Partners.GetValueOrDefault(from)?.Arrived is not { } arrived || !RemotePublicKey.TryParse(from, out RemotePublicKey? computer))
+            if (!IsKept(entry) || _closing.IsCancellationRequested || info.Partners.GetValueOrDefault(from) is not { } sender || sender is { Arrived: null, Parts: null }
+                || !RemotePublicKey.TryParse(from, out RemotePublicKey? computer))
                 return false;
 
             RemoteComputerProjectVersion version = await ProjectVersionFile.ReadAsync(_files.GetArrivedPath(entry.Id, computer), _closing.Token).ConfigureAwait(false);
+            if (sender.Arrived is not { } arrived) return await TakeInPartsAsync(entry, computer, version).ConfigureAwait(false);
+
             if (FileFormat.Compare(version.MinAppVersion, BeutlApplication.Version) is null or > 0)
             {
                 SetProblem(entry, ProjectSyncProblem.Outdated);
@@ -431,11 +468,11 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 if (order is ProjectOrder.Same or ProjectOrder.Newer)
                 {
                     Change(entry, project => project.With(from, partner => partner with { Arrived = null }));
-                    return false;
+                    return await TakeInPartsAsync(entry, computer, version).ConfigureAwait(false);
                 }
 
-                // It has been changed since somebody looked last.
-                if (order == ProjectOrder.Both && !isChosen) return false;
+                // It has been changed since somebody looked last. The conversations of both are there before the user chooses.
+                if (order == ProjectOrder.Both && !isChosen) return await TakeInThreadsAsync(entry, computer).ConfigureAwait(false) && TellOf(entry);
             }
 
             string file = info.File ?? (made = await ChooseFileAsync(version.Name).ConfigureAwait(false));
@@ -444,8 +481,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             {
                 await ProjectVersionFile.WriteAsync(_files.GetPreviousPath(entry.Id), before.Version, _closing.Token).ConfigureAwait(false);
                 if (order == ProjectOrder.Both || version.Replaced?.Contains(info.Contents) == true)
+                {
+                    await RecordAsync(info.File!, SafetyMessage, SnapshotKind.Safety).ConfigureAwait(false);
                     await KeepAsync(info.File!, before, info.Foreign).ConfigureAwait(false);
+                }
             }
+
+            IReadOnlySet<string>? changed = await FindChangedAsync(file).ConfigureAwait(false);
 
             // From here on it goes on, even when Beutl ends. Until it is over, what was foreign and what is going to be counts.
             Change(entry, project => project with
@@ -454,12 +496,19 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 Writing = from,
                 Foreign = [.. project.Foreign.Union(writer.Files.Foreign)],
                 IsUntouched = project.IsUntouched || project.File is null,
-                Previous = before is null ? project.Previous : new PreviousVersion(info.Sources, info.Awaited, from, info.ChangedAt),
+                Previous = before is null ? project.Previous : new PreviousVersion(info.Sources, info.Awaited, from, info.ChangedAt, info.Commit),
             });
             writer.Write();
             MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
-            (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
+            Joined? joined = await JoinHistoryAsync(entry, file, computer, version, isTaken: true, isChosen: order == ProjectOrder.Both, FindOwnFiles(version), changed).ConfigureAwait(false);
+            if (joined is not null)
+            {
+                file = await FollowAsync(entry, file, joined.File, isListed: info.File is not null).ConfigureAwait(false);
+                files = files with { Awaited = files.Awaited.Concat(joined.Awaited).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer) };
+            }
+
+            (string read, files) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
             // Whoever hears that it is here finds it, and Beutl does it again when it ends before that.
             if (info.File is null || info.Writing is not null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Change(entry, project =>
@@ -476,14 +525,18 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                     Contents = arrived.Contents,
                     Read = read,
                     Replaced = version.Replaced ?? [],
-                    Sources = sources,
+                    Sources = files.Sources,
                     Awaited = files.Awaited,
                     Foreign = files.Foreign,
+                    Commit = joined?.Commit ?? project.Commit,
                     Writing = null,
                     Unseen = before is null ? project.Unseen : from,
-                }).With(from, partner => partner with { Arrived = null });
+                }).With(from, partner => (joined is null ? partner : partner.WithMedia(joined.Media)) with { Arrived = null });
             });
             CleanStore(file, before?.Version, files);
+            await TakeInThreadsAsync(entry, computer).ConfigureAwait(false);
+            await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
+            await PutOwnNamesAsync(entry, _closing.Token).ConfigureAwait(false);
             Tell(entry);
             foreach (string partner in entry.Info.Partners.Keys)
             {
@@ -507,24 +560,80 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         }
     }
 
+    // Takes in what came besides the documents, which are the same on both computers or have been changed only here.
+    private async Task<bool> TakeInPartsAsync(Entry entry, RemotePublicKey computer, RemoteComputerProjectVersion version)
+    {
+        if (entry.Info is not { File: { } file, Writing: null } || !File.Exists(file)) return false;
+
+        ProjectReading own = await ReadCopyAsync(entry, _closing.Token).ConfigureAwait(false);
+        bool isAny = await TakeInThreadsAsync(entry, computer).ConfigureAwait(false);
+        if (isAny)
+        {
+            Tell(entry);
+            GetPartner(computer).Files.Set();
+        }
+
+        bool isSame = entry.Info.Partners.GetValueOrDefault(computer.Value)?.State is { } there
+            && (there.Contents == entry.Info.Contents || ProjectChanges.Compare(entry.Info.Changes, there.Changes) == ProjectOrder.Same);
+        // What the two do not tell apart, such as what helps to find moved files, comes from the history.
+        Joined? joined = await JoinHistoryAsync(
+            entry, file, computer, version, isTaken: isSame ? null : false, isChosen: false,
+            isSame ? IsOwnDocument : FindOwnFiles(own.Version), await FindChangedAsync(file).ConfigureAwait(false)).ConfigureAwait(false);
+        if (joined is null) return isAny || entry.Info.Partners.GetValueOrDefault(computer.Value)?.Parts is null;
+
+        await FollowAsync(entry, file, joined.File, isListed: true).ConfigureAwait(false);
+        Change(entry, project => (project with
+        {
+            Commit = joined.Commit,
+            Awaited = project.Awaited.Concat(joined.Awaited).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer),
+        }).With(computer.Value, partner => partner.WithMedia(joined.Media)));
+        await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
+        await PutOwnNamesAsync(entry, _closing.Token).ConfigureAwait(false);
+        Tell(entry);
+        GetPartner(computer).Files.Set();
+        return true;
+    }
+
+    // Something else can have been in the way, such as another program that uses the repository. After a few times, it waits for the next
+    // version of the other computer.
+    private bool IsForAnotherTime(Entry entry, RemotePublicKey computer, string what)
+    {
+        lock (_gate) return (entry.Failures[(computer, what)] = entry.Failures.GetValueOrDefault((computer, what)) + 1) < MaxAttempts;
+    }
+
+    private bool TellOf(Entry entry)
+    {
+        Tell(entry);
+        return true;
+    }
+
+    // The project file can have got another name.
+    private async Task<string> FollowAsync(Entry entry, string before, string file, bool isListed)
+    {
+        if (before == file) return file;
+
+        Change(entry, project => project with { File = file, Name = Path.GetFileNameWithoutExtension(file) });
+        if (isListed) await _services.RenameProjectAsync(before, file).ConfigureAwait(false);
+        return file;
+    }
+
     private static bool IsNotWritable(Exception exception)
         => exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ProjectNotSyncableException or ArgumentException;
 
     // Reads what has just been written, to tell from it later what the user does. The documents are there now, so this must not fail:
     // contents is what other computers know the version by, and what it is taken for when it cannot be read.
-    private async Task<(string Contents, IReadOnlyDictionary<string, SyncedSource> Sources)> ReadWrittenAsync(
-        Entry entry, string file, SyncedFiles files, string contents)
+    private async Task<(string Contents, SyncedFiles Files)> ReadWrittenAsync(Entry entry, string file, SyncedFiles files, string contents)
     {
         try
         {
-            ProjectReading reading = await ProjectReader.ReadAsync(file, files, _services, CancellationToken.None).ConfigureAwait(false);
+            ProjectReading reading = await ReadProjectAsync(file, files, CancellationToken.None).ConfigureAwait(false);
             lock (_gate) entry.Here = reading.Paths.Keys.ToHashSet(StringComparer.Ordinal);
-            return (reading.Contents, reading.Sources);
+            return (reading.Contents, files with { Sources = reading.Sources, Foreign = reading.Foreign });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectNotSyncableException)
         {
             _logger.LogWarning(ex, "Could not read the version of a project that has just been written.");
-            return (contents, files.Sources);
+            return (contents, files);
         }
     }
 
@@ -533,7 +642,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     {
         string portable = PortableFileName.RemoveInvalidCharacters(name).TrimEnd(' ', '.');
         if (portable.Length == 0 || PortableFileName.IsWindowsReservedName(portable)) portable = $"_{portable}";
-        return Reserve(await _services.GetProjectsFolderAsync().ConfigureAwait(false), portable);
+        // The version history has only one name for the project file.
+        string file = Reserve(await _services.GetProjectsFolderAsync().ConfigureAwait(false), portable);
+        return Path.Combine(Path.GetDirectoryName(file)!, $"{portable}.{EditorConstants.ProjectFileExtension}");
     }
 
     // The file of a project in a folder that is still to be made. Until Release, no other project with the name gets the same one.

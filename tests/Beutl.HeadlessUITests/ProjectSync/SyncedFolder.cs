@@ -1,4 +1,6 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Agents;
+using Beutl.Editor.VersionControl;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -159,7 +161,9 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         }
     }
 
-    public override string ComputerName => "Test PC";
+    public override string ComputerName => Name;
+
+    public string Name { get; set; } = "Test PC";
 
     // The projects that a window has loaded.
     public HashSet<string> Loaded { get; } = [];
@@ -211,6 +215,12 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         return Task.CompletedTask;
     }
 
+    public override Task RenameProjectAsync(string file, string renamed)
+    {
+        lock (_gate) _projects[_projects.IndexOf(file)] = renamed;
+        return Task.CompletedTask;
+    }
+
     public override Task LookAtWindowsAsync(string file, Action<bool> tell)
     {
         lock (_gate) tell(Loaded.Contains(file));
@@ -229,12 +239,16 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         return true;
     }
 
-    public override async Task<bool> ReplaceAsync(string file, Func<Task> change)
+    public override async Task<bool> ReplaceAsync(string file, Func<Task<string>> change)
     {
-        await change();
+        string changed = await change();
         lock (_gate)
         {
-            if (Loaded.Contains(file)) Reopened.Add(file);
+            if (Loaded.Remove(file))
+            {
+                Loaded.Add(changed);
+                Reopened.Add(changed);
+            }
         }
 
         return true;
@@ -245,5 +259,27 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         lock (_gate) Arrived.AddRange(files);
     }
 
-    public override Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken) => Task.FromResult(HasHistory);
+    public override async Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken)
+    {
+        if (HasHistory || !HasGit || !ProjectHistory.IsThere(file)) return HasHistory;
+
+        using ProjectHistory history = (await OpenHistoryAsync(file, cancellationToken))!;
+        string root = Path.GetDirectoryName(file)!;
+        return await history.Git.HasCommittedAsync([.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(root, document))], cancellationToken);
+    }
+
+    // The conversations of the computer.
+    public override AgentThreadStore Threads { get; } = new(folder.Get("beutl"));
+
+    // Git is installed on the computer.
+    public bool HasGit { get; set; }
+
+    public bool HasGitLfs { get; set; }
+
+    public override Task<(bool HasGit, bool HasLfs)> FindGitAsync(CancellationToken cancellationToken) => Task.FromResult((HasGit, HasGitLfs));
+
+    public override Task<ProjectHistory?> OpenHistoryAsync(string file, CancellationToken cancellationToken)
+        => HasGit ? ProjectHistory.OpenAsync(file, TestGit.CreateLocator(HasGitLfs), CreateRunner, cancellationToken) : Task.FromResult<ProjectHistory?>(null);
+
+    public Func<string, IGitCliRunner> CreateRunner { get; set; } = TestGit.CreateRunner;
 }

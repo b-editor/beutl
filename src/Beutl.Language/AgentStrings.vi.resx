@@ -715,6 +715,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Đã xóa ngữ cảnh</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Tiếp tục trên {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Đã tiếp tục với kết quả của công việc nền</value>
   </data>

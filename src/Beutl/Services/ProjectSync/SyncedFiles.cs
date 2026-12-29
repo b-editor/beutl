@@ -8,6 +8,9 @@ namespace Beutl.Services.ProjectSync;
 // files that it needs around it, such as "index.html" or "models/tree.gltf".
 internal sealed record SyncedSource(string Path, string Name)
 {
+    // How the documents in the version history name the file, seen from the folder of the project: as the first computer that had it does.
+    public string? Reference { get; init; }
+
     // The folder that Name starts from.
     [JsonIgnore]
     public string Root => System.IO.Path.GetFullPath(System.IO.Path.Combine(

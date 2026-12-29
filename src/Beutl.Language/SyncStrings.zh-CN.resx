@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>项目文件夹之外的 {0} 个素材（{1}）也会一并发送。</value></data>
   <data name="Sent" xml:space="preserve"><value>已发送到 {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>你可以在任意一台电脑上继续编辑。</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>版本历史记录和对话也已送达。你可以在任意一台电脑上继续编辑。</value></data>
   <data name="CannotSend" xml:space="preserve"><value>无法发送到 {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>无法从 {0} 复制</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>无法与 {0} 同步</value></data>
   <data name="TakenIn" xml:space="preserve"><value>已获取 {0} 的更改</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>项目已是最新。</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>项目、版本历史记录和对话均已是最新。</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>无法接收 {0} 的版本历史记录</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>此电脑上没有 Git LFS。安装后，历史记录会在下次同步时送达。</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>下载 Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} 上有新更改</value></data>
   <data name="New_Message" xml:space="preserve"><value>获取后，项目会重新打开。</value></data>
   <data name="TakeIn" xml:space="preserve"><value>获取更改</value></data>

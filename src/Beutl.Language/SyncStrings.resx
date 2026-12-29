@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Media files outside the project are sent too: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Sent to {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>You can continue on either computer.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>The version history and the threads are there, too. You can continue on either computer.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Cannot send to {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Cannot copy from {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Cannot sync with {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Updated with the changes from {0}</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>The project is up to date.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>The project, its version history and its threads are up to date.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Cannot get the version history of {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS is not on this computer. Once you have installed it, the history comes with the next sync.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Download Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} has new changes</value></data>
   <data name="New_Message" xml:space="preserve"><value>The project opens again when you get them.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Get Changes</value></data>
