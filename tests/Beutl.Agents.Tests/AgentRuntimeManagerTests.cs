@@ -151,41 +151,44 @@ public sealed class AgentRuntimeManagerTests
             var bridge = new PermissionBridge();
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
             string project = Path.Combine(directory.FullName, "project.beutl");
-            int number = 0;
-            foreach (var first in opens)
+            // A thread begins with each open and goes on to others, and the k-th step goes k places further in the list. So
+            // every open follows every other one, and itself, and each of them is also the first that a thread has.
+            for (int start = 0; start < opens.Length; start++)
             {
-                foreach (var second in opens)
+                // Its own provider, so that no other thread has a say in what this one shows.
+                var provider = new AgentProviderDescriptor($"acp-{start}", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
+                var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+                bool live = false;
+                int next = start;
+                string before = "nothing";
+                for (int step = 0; step <= opens.Length; step++)
                 {
-                    // Its own provider, so that no other thread has a say in what this one shows.
-                    var provider = new AgentProviderDescriptor($"acp-{number++}", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
-                    var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
-                    bool live = false;
-                    foreach (var (report, opened) in new[] { first, second })
+                    var (report, opened) = opens[next];
+                    bridge.OnOpen = request =>
                     {
-                        bridge.OnOpen = request =>
+                        // As the worker does, a session that gives way closes before the next one starts.
+                        if (live)
                         {
-                            // As the worker does, a session that gives way closes before the next one starts.
-                            if (live)
-                            {
-                                bridge.Emit(new AgentSessionStateChanged(
-                                    request.ThreadId, null, DateTimeOffset.UtcNow, AgentSessionState.Closed));
-                            }
-                            if (report is { } state)
-                                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, state));
-                            live = opened;
-                            return opened ? new AgentSessionInfo(request.ExternalSessionId, IsNewSession: true)
-                                : throw new InvalidOperationException("Session creation failed.");
-                        };
-                        var run = RunTurnAsync(runtime, project, thread.Id, provider, "Test", []);
-                        if (opened)
-                            await run;
-                        else
-                            await Assert.ThatAsync(async () => await run, Throws.TypeOf<InvalidOperationException>());
-                        var expected = opened ? report ?? AgentAuthState.Unknown
-                            : report == AgentAuthState.Unauthenticated ? AgentAuthState.Unauthenticated : AgentAuthState.Unknown;
-                        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected),
-                            $"{first}, then {second}: after ({report}, opened: {opened})");
-                    }
+                            bridge.Emit(new AgentSessionStateChanged(
+                                request.ThreadId, null, DateTimeOffset.UtcNow, AgentSessionState.Closed));
+                        }
+                        if (report is { } state)
+                            bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, state));
+                        live = opened;
+                        return opened ? new AgentSessionInfo(request.ExternalSessionId, IsNewSession: true)
+                            : throw new InvalidOperationException("Session creation failed.");
+                    };
+                    var run = RunTurnAsync(runtime, project, thread.Id, provider, "Test", []);
+                    if (opened)
+                        await run;
+                    else
+                        await Assert.ThatAsync(async () => await run, Throws.TypeOf<InvalidOperationException>());
+                    var expected = opened ? report ?? AgentAuthState.Unknown
+                        : report == AgentAuthState.Unauthenticated ? AgentAuthState.Unauthenticated : AgentAuthState.Unknown;
+                    Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected),
+                        $"{before}, then ({report}, opened: {opened}), on the thread that began with {opens[start]}");
+                    before = $"({report}, opened: {opened})";
+                    next = (next + step) % opens.Length;
                 }
             }
         }
