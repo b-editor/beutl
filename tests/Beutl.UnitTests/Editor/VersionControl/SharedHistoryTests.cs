@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Beutl.Editor.VersionControl;
 
 namespace Beutl.UnitTests.Editor.VersionControl;
@@ -154,11 +155,28 @@ public class SharedHistoryTests : RealGitTestRepository
     [Test]
     public async Task Different_versions_of_Beutl_come_to_the_same_history()
     {
-        await ShareAsync(("movie.bep", "first"), (Document, Name("a.mp4")));
-        await CommitFileAsync("movie.bep", "written by one", "on the laptop");
-        await CommitThereAsync("movie.bep", "written by the other", "in the studio");
+        await ShareAsync(("movie.bep", """{"appVersion":"1.0.0","Name":"a"}"""), (Document, Name("a.mp4")));
+        await CommitFileAsync("movie.bep", """{"appVersion":"2.0.0","Name":"a"}""", "on the laptop");
+        await CommitThereAsync("movie.bep", """{"appVersion":"2.1.0","Name":"a"}""", "in the studio");
 
         await JoinBothAsync();
+    }
+
+    // The laptop has made a version of something else after that, while it did not know the one of the studio.
+    [Test]
+    public async Task The_settings_that_the_project_has_are_in_the_version_that_joins_both()
+    {
+        const string Settings = """{"appVersion":"1.0.0","Name":"new"}""";
+        await ShareAsync(("movie.bep", """{"appVersion":"1.0.0","Name":"old"}"""), ("notes.txt", "a"));
+        await CommitThereAsync("movie.bep", Settings, "in the studio");
+        await CommitFileAsync("notes.txt", "b", "on the laptop");
+        await MakeLaterAsync();
+        Write(Root, "movie.bep", Settings);
+
+        await JoinBothAsync();
+
+        Assert.That((await _here.GetStatusAsync(default)).Changes.Select(change => change.Path), Has.None.EqualTo("movie.bep"));
+        Assert.That((await _there.GetStatusAsync(default)).IsClean, Is.True);
     }
 
     // Both do it at the same time, without a user.
@@ -664,6 +682,15 @@ public class SharedHistoryTests : RealGitTestRepository
         string file = Path.Combine(folder, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, text);
+    }
+
+    // The last version of the laptop is a minute younger than it was.
+    private async Task MakeLaterAsync()
+    {
+        string commit = (await RunGitAsync("cat-file", "commit", "HEAD")).Stdout;
+        string later = Regex.Replace(commit, @"^(committer .* )(\d+)(?= )", match => $"{match.Groups[1].Value}{long.Parse(match.Groups[2].Value) + 60}", RegexOptions.Multiline);
+        string id = (await Runner.RunAsync(Repository, ["hash-object", "-t", "commit", "-w", "--stdin"], GitCommandOptions.Local with { StandardInput = later }, default)).Stdout.Trim();
+        await RunGitAsync("update-ref", "HEAD", id);
     }
 
     private async Task<SharedHistoryMedia[]> FindMissingMediaAsync() => [.. (await _there.FindMediaAsync(default)).Where(media => !File.Exists(media.Key)).Select(media => media.Value)];

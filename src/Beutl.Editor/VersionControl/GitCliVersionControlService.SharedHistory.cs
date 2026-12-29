@@ -671,16 +671,37 @@ internal sealed partial class GitCliVersionControlService
     private static HashSet<string> ReadParents(byte[] commit)
         => [.. Encoding.UTF8.GetString(commit).Split('\n').TakeWhile(static line => line.Length > 0).Where(static line => line.StartsWith("parent ", StringComparison.Ordinal))];
 
-    // Whether the scenes of the version and their elements are what is in the folder now. The other documents can have another name on
-    // another computer, or something in them that every computer writes by itself.
+    // Whether the version has the project as it is in the folder now. What every computer writes by itself does not count, so that both come
+    // to the same answer: the version of Beutl in the project file, and what only helps to find files again.
     private static async Task<bool> HasDocumentsOfAsync(RepositoryInfo repository, IGitCliRunner runner, string commit, CancellationToken cancellationToken)
     {
         SharedHistoryFiles? files = ReadSharedFiles(repository);
-        return (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false))
-            .Where(static file => Path.GetExtension(file.Key).TrimStart('.') is var type && (type.Equals(EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
-                || type.Equals(EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase)))
-            .All(file => TryReadWorktreeFile(repository, file.Key) is { } text
-                && HashGitObject("blob", files?.ToHistory(file.Key, text) ?? text, IsSha256Id(file.Value.Id)) == file.Value.Id);
+        KeyValuePair<string, (string Mode, string Id)>[] documents = [.. (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false))
+            .Where(static file => IsSharedDocument(file.Key) && Path.GetFileName(file.Key) != MediaFingerprintFile.FileName)];
+        IReadOnlyDictionary<string, byte[]> projects = await ReadRawObjectsAsync(
+                repository, runner, documents.Where(static file => file.Key.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase)).Select(static file => file.Value.Id),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return documents.All(file =>
+        {
+            if (TryReadWorktreeFile(repository, file.Key) is not { } text) return false;
+
+            text = files?.ToHistory(file.Key, text) ?? text;
+            return projects.TryGetValue(file.Value.Id, out byte[]? project)
+                ? WithoutAppVersion(text).AsSpan().SequenceEqual(WithoutAppVersion(project)) : HashGitObject("blob", text, IsSha256Id(file.Value.Id)) == file.Value.Id;
+        });
+    }
+
+    private static byte[] WithoutAppVersion(byte[] project)
+    {
+        try
+        {
+            return JsonStrings.ReplaceMember(project, FileFormat.AppVersionKey, "");
+        }
+        catch (JsonException)
+        {
+            return project;
+        }
     }
 
     private static long ReadCommitTime(byte[] commit)
