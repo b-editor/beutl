@@ -119,105 +119,106 @@ public sealed class ElementSplitSpeedTests
     // A card given through the flow is left out under the frame rate controller because it shows nothing even
     // before the cut, as on main; #6447, #6320 and #6352 also keep their under-controller differences on main,
     // so those cases are not required here.
-    [Test]
-    public void SplitPlayback_ThreeDimensionScenes()
+    [TestCase("card", -31, "controller", "one", 15)]
+    [TestCase("card", 0, "innerStep", "two", 0)]
+    [TestCase("card", -40, "outerStep", "batch", 0)]
+    [TestCase("card with group", -40, "innerStep", "one", 0)]
+    [TestCase("card with group", 20, "outerStep", "two", 15)]
+    [TestCase("card with group", -31, "controller", "batch", 0)]
+    [TestCase("card with decorator", -31, "outerStep", "one", 15)]
+    [TestCase("card with decorator", 20, "controller", "two", 0)]
+    [TestCase("card with decorator", -40, "innerStep", "batch", 0)]
+    [TestCase("card with brush", 0, "outerStep", "one", 0)]
+    [TestCase("card with brush", -40, "controller", "two", 15)]
+    [TestCase("card with brush", -31, "innerStep", "batch", 0)]
+    [TestCase("Group3D", -40, "controller", "one", 0)]
+    [TestCase("Group3D", 20, "innerStep", "two", 0)]
+    [TestCase("Group3D", -31, "outerStep", "batch", 15)]
+    [TestCase("Group3D in Group3D", -31, "innerStep", "one", 0)]
+    [TestCase("Group3D in Group3D", 20, "outerStep", "two", 15)]
+    [TestCase("Group3D in Group3D", -40, "controller", "batch", 0)]
+    [TestCase("Extrusion3D", 0, "innerStep", "one", 0)]
+    [TestCase("Extrusion3D", -40, "outerStep", "two", 15)]
+    [TestCase("Extrusion3D", -31, "controller", "batch", 0)]
+    [TestCase("card through flow", -40, "outerStep", "one", 15)]
+    [TestCase("card through flow", -31, "outerStep", "two", 0)]
+    [TestCase("card through flow", 20, "innerStep", "batch", 0)]
+    [TestCase("3D scene in card", 0, "controller", "one", 0)]
+    [TestCase("3D scene in card", -31, "innerStep", "two", 15)]
+    [TestCase("3D scene in card", -40, "outerStep", "batch", 0)]
+    public void SplitPlayback_ThreeDimensionScenes(string layout, int offset, string retime, string cut, int innerStart)
     {
         var rate = new Rational(30);
         var start = MediaTime.FromSeconds(5);
         MediaTime F(int frames) => MediaTime.FromFrames(frames, rate);
-        string[] layouts =
-        [
-            "card", "card with group", "card with decorator", "card with brush",
-            "Group3D", "Group3D in Group3D", "Extrusion3D", "card through flow", "3D scene in card"
-        ];
-        int[] offsets = [-31, -40, 0, 20];
-        int[] innerStarts = [0, 15];
-        (string Name, Action<Element, SceneDrawable, EngineObject[]> Apply)[] retimes =
-        [
-            ("4fps controller", (element, _, _) =>
-                element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } })),
-            ("SteppedMotion on scene", (_, scene, _) =>
-                scene.FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } }),
-            ("SteppedMotion on Scene3D", (_, _, objects) =>
-                objects.OfType<Scene3D>().Last().FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } }),
-        ];
-        (string Name, Action<Scene, Element, MediaTime, MediaTime> Cut)[] cuts =
-        [
-            ("one cut", (scene, element, cut, _) => _service.Split(scene, [element], cut)),
-            ("two cuts", (scene, element, cut, second) =>
-            {
-                _service.Split(scene, [element], cut);
-                _service.Split(scene, [Back()], second);
-            }),
-            ("batch silence split", (scene, element, cut, second) =>
-                new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
-                    .Apply(scene, element, [new TimeRange(cut, second - cut)], SilenceSplitMode.SplitOnly, false)),
-        ];
+        var times = FramesFrom(start, 0, 120, rate);
 
-        static SceneDrawable.Resource FindScene(CompositionFrame frame)
+        (double[] Starts, bool[] Drawn, (MediaTime? Time, bool Visible, double Start, bool Drawn)[] Held) ReadFrames()
         {
-            foreach (Drawable.Resource root in frame.Objects.OfType<Drawable.Resource>())
-                foreach (EngineObject.Resource resource in Descendants(root))
-                    if (resource is SceneDrawable.Resource scene)
-                        return scene;
-            throw new InvalidOperationException("The frame shows no SceneDrawable.");
+            var held = new List<(MediaTime?, bool, double, bool)>();
+            var live = ReadSceneFrames(times, frame =>
+            {
+                var roots = frame.Objects.OfType<Drawable.Resource>();
+                var current = roots.SelectMany(Descendants).OfType<SceneDrawable.Resource>().Single();
+                if (retime == "controller") return current;
+
+                // The held input is evaluated separately. A Scene3D fed through the flow can hold
+                // no card even before the cut, so compare the sample clock even for an empty input.
+                Drawable.Resource target = retime == "innerStep" ? current : roots.OfType<Scene3D.Resource>().Single();
+                var sample = ((SteppedMotion.Resource)target.FilterEffect!).Sample;
+                var picture = sample?.Resource is { } resource
+                    ? Descendants(resource).OfType<SceneDrawable.Resource>().SingleOrDefault()?.Frame
+                    : null;
+                bool visible = sample is { IsVisible: true };
+                held.Add((sample?.Time, visible, picture?.Time.Start.ToSeconds() ?? double.NaN,
+                    visible && picture is { Objects.Length: > 0 }));
+                return current;
+            });
+            return (live.Starts, live.Drawn, [.. held]);
         }
 
+        PutSceneInAProject();
+        Scene inner = CreateInnerScene(MediaTime.Zero, F(innerStart));
+        var scene = new SceneDrawable { OffsetPosition = { Value = F(offset) } };
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        EngineObject[] objects = ArrangeSceneInThreeDimensions(layout, scene);
+        Element element = AddElement(start, F(120), objects);
+        switch (retime)
+        {
+            case "controller":
+                element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+                break;
+            case "innerStep":
+                scene.FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } };
+                break;
+            case "outerStep":
+                objects.OfType<Scene3D>().Single().FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } };
+                break;
+            default:
+                throw new ArgumentException(nameof(retime));
+        }
+
+        var uncut = ReadFrames();
+        var first = start + F(31);
+        var second = start + F(62);
+        if (cut == "batch")
+            new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+                .Apply(_harness.Scene, element, [new TimeRange(first, second - first)], SilenceSplitMode.SplitOnly, false);
+        else
+        {
+            _service.Split(_harness.Scene, [element], first);
+            if (cut == "two") _service.Split(_harness.Scene, [Back()], second);
+        }
+
+        var after = ReadFrames();
+        string label = $"{layout}, offset {offset} frames, {retime}, {cut}, inner starts at frame {innerStart}";
         Assert.Multiple(() =>
         {
-            for (int layoutIndex = 0; layoutIndex < layouts.Length; layoutIndex++)
-            {
-                string layout = layouts[layoutIndex];
-                int layoutGroup = layoutIndex / 3;
-                for (int variant = 0; variant < 3; variant++)
-                {
-                    int positiveVariant = (4 - layoutIndex % 3) % 3;
-                    int offset = variant == positiveVariant
-                        ? offsets[2 + (layoutIndex % 2)]
-                        : offsets[(layoutIndex + (variant < positiveVariant ? variant : variant - 1)) % 2];
-                    int retimeIndex = (layoutIndex + variant) % retimes.Length;
-                    // A card given through the flow is left out under the frame rate controller.
-                    if (layout == "card through flow" && retimes[retimeIndex].Name == "4fps controller")
-                        retimeIndex = 1 + ((layoutIndex + variant) & 1);
-                    int cutIndex = (layoutGroup + variant) % cuts.Length;
-                    int innerStart = innerStarts[(layoutIndex + variant) & 1];
-                    string label = $"{layout}, offset {offset} frames, {retimes[retimeIndex].Name}, " +
-                                   $"{cuts[cutIndex].Name}, inner starts at frame {innerStart}";
-
-                    var outerHarness = _harness;
-                    var outerService = _service;
-                    _harness = new SceneHistoryHarness("beutl_split_speed_3d_scene", start: MediaTime.Zero,
-                        duration: MediaTime.FromSeconds(60));
-                    _service = new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(),
-                        decoders: _decoders);
-                    try
-                    {
-                        PutSceneInAProject();
-                        Scene inner = CreateInnerScene(MediaTime.Zero, F(innerStart));
-                        var scene = new SceneDrawable { OffsetPosition = { Value = F(offset) } };
-                        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
-                        EngineObject[] objects = ArrangeSceneInThreeDimensions(layout, scene);
-                        Element element = AddElement(start, MediaTime.FromFrames(120, rate), objects);
-                        retimes[retimeIndex].Apply(element, scene, objects);
-                        MediaTime[] times = FramesFrom(start, 0, 120, rate);
-                        var uncut = ReadSceneFrames(times, FindScene);
-
-                        cuts[cutIndex].Cut(_harness.Scene, element, start + F(31), start + F(62));
-                        var after = ReadSceneFrames(times, FindScene);
-                        Assert.That(_harness.Scene.Children,
-                            Has.Count.EqualTo(cuts[cutIndex].Name == "one cut" ? 2 : 3), label);
-                        Assert.That(uncut.Drawn.Any(static drawn => drawn), Is.True, label);
-                        Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6), label);
-                        Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn), label);
-                    }
-                    finally
-                    {
-                        _harness.Dispose();
-                        _harness = outerHarness;
-                        _service = outerService;
-                    }
-                }
-            }
+            Assert.That(_harness.Scene.Children, Has.Count.EqualTo(cut == "one" ? 2 : 3), label);
+            Assert.That(uncut.Drawn.Any(static drawn => drawn), Is.True, label);
+            Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6), label);
+            Assert.That(after.Held, Is.EqualTo(uncut.Held), label);
+            Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn), label);
         });
     }
 
