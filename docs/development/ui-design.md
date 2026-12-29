@@ -221,6 +221,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 ## Interaction
 
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
+- A dialog that makes something starts with the settings of what is open where it was asked for, such as the size and the frame rate of the open scene for a new one. Fixed values are for when nothing is open.
 - What keeps a long task from starting is told before the button is pressed, above the settings of the task, with how to put it right. Where Beutl can do that itself, the notice has a link for it, as in the export panel (`ExportNoticeViewModel`).
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.

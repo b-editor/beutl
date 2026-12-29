@@ -143,7 +143,7 @@ public class NewSceneEntryPointTests
         var window = new Window { Width = 800, Height = 720, Content = behind };
         window.Show();
         behind.Focus();
-        var viewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, disk.Exists);
+        var viewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, current: null, disk.Exists);
         var dialog = new CreateNewScene { DataContext = viewModel };
         Task<FAContentDialogResult>? closed = null;
         try
@@ -388,6 +388,39 @@ public class NewSceneEntryPointTests
     }
 
     [AvaloniaTest]
+    public async Task The_dialog_starts_with_the_settings_of_the_scene_that_is_open()
+    {
+        (Project project, Scene open, _) = await TestShell.OpenNewSceneAsync("new-scene-like-the-open-one", 1080, 1920, sampleRate: 48000);
+        try
+        {
+            open.FrameRate.Value = new Rational(30000, 1001);
+            open.ChannelLayout.Value = SpeakerLayout.Surround51;
+            static (PixelSize, string, int, SpeakerLayout) Shown(CreateNewSceneViewModel dialog)
+                => (dialog.Size.Value, dialog.FrameRate.Value, dialog.SampleRate.Value, dialog.ChannelLayout.Value);
+            static (int, int, Rational, int, SpeakerLayout) Settings(Scene scene)
+                => (scene.FrameSize.Value.Width, scene.FrameSize.Value.Height, scene.FrameRate.Value, scene.SampleRate.Value, scene.ChannelLayout.Value);
+
+            var dialog = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, open);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Shown(dialog), Is.EqualTo((new PixelSize(1080, 1920), "29.97", 48000, SpeakerLayout.Surround51)));
+                Assert.That(Shown(new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor)),
+                    Is.EqualTo((new PixelSize(1920, 1080), "30", 44100, SpeakerLayout.Stereo)), "Without an open scene");
+            });
+
+            await dialog.Checking;
+            await dialog.Create.ExecuteAsync();
+            HeadlessTestHelpers.Settle();
+            Scene created = project.Items.OfType<Scene>().Single(scene => scene != open);
+            Assert.That(Settings(created), Is.EqualTo(Settings(open)));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(640, 360, 800, 600, true, false)]
     [TestCase(360, 640, 480, 720, true, false)]
     [TestCase(640, 360, 360, 640, false, false)]
@@ -501,7 +534,7 @@ public class NewSceneEntryPointTests
             Window = new Window { Width = 800, Height = 720, Content = Behind };
             Window.Show();
             Behind.Focus();
-            ViewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, _disk.Exists);
+            ViewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, current: null, _disk.Exists);
             Dialog = new CreateNewScene { DataContext = ViewModel };
             Closed = Dialog.ShowAsync(Window);
         }
