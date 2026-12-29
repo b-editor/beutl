@@ -59,8 +59,10 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         SubjectPicking.Value = session;
         _pickingSubjects.Value = effect;
 
-        // Playing, another element and another tool end picking, and keep the clicks.
-        IsPlaying.Where(static playing => playing).Subscribe(_ => FinishPickingSubjects()).DisposeWith(subscriptions);
+        // Playing, another element and another tool end picking, and keep the clicks. What plays as picking starts is being paused.
+        IsPlaying.SkipWhile(static playing => playing).Where(static playing => playing)
+            .Subscribe(_ => FinishPickingSubjects())
+            .DisposeWith(subscriptions);
         _editorSelection.SelectedObject.Skip(1)
             .Where(selected => !ReferenceEquals(FindElement(selected), element))
             .Subscribe(_ => FinishPickingSubjects())
@@ -84,7 +86,9 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         session.Refresh();
     }
 
-    public void FinishPickingSubjects()
+    public void FinishPickingSubjects() => EndPickingSubjects(takesPending: true);
+
+    private void EndPickingSubjects(bool takesPending)
     {
         if (SubjectPicking.Value is not { } session) return;
 
@@ -92,7 +96,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         _pickingSubscriptions = null;
         SubjectPicking.Value = null;
         _pickingSubjects.Value = null;
-        session.Dispose();
+        session.End(takesPending);
     }
 
     // Ends picking and takes back the clicks that it added.
@@ -101,7 +105,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         if (SubjectPicking.Value is not { } session) return;
 
         session.Revert();
-        FinishPickingSubjects();
+        EndPickingSubjects(takesPending: false);
     }
 
     private void CheckPickedEffect(SubjectPickingSession session)
@@ -120,7 +124,10 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             || !BackgroundRemovalFinder.CanPick(session.Effect)
             || Scene?.Children.Contains(session.Element) != true)
         {
-            FinishPickingSubjects();
+            // Where all are kept the clicks still count for later. Elsewhere there is nothing to take them.
+            EndPickingSubjects(
+                takesPending: session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked
+                    && session.Effect.FindHierarchicalParent<Element>() != null);
             return;
         }
 

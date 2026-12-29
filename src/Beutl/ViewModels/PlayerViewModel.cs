@@ -1118,7 +1118,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         renderCts?.Cancel();
         EndEffectComparison();
         StopPuppetPinPlacement();
-        FinishPickingSubjects();
+        EndPickingSubjects(takesPending: false);
         SetSelectedPuppetPin(null);
         Disposing?.Invoke(this, EventArgs.Empty);
         UpdateCleanPreviewConsumers(0);

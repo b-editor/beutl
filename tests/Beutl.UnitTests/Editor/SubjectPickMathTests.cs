@@ -29,8 +29,8 @@ public sealed class SubjectPickMathTests
     {
         BackgroundRemovalPicks picks = Picks(new BackgroundRemovalPick(0, 0.2f, 0.2f, true, 0));
         (int, BackgroundMatte)[] picked = [(0, Square(10, 10))];
-        // 3 pixels apart, within the gap; then 10 apart.
-        BackgroundRemovalPicks near = SubjectPickMath.Click(picks, 0, 0.4f, 0.2f, false, picked, Square(33, 10))!;
+        // The nearest columns are 2 apart, within the gap; then 11 apart.
+        BackgroundRemovalPicks near = SubjectPickMath.Click(picks, 0, 0.4f, 0.2f, false, picked, Square(31, 10))!;
         BackgroundRemovalPicks far = SubjectPickMath.Click(picks, 0, 0.5f, 0.2f, false, picked, Square(40, 10))!;
         BackgroundRemovalPicks nothing = SubjectPickMath.Click(picks, 0, 0.9f, 0.9f, false, picked, null)!;
 
@@ -106,10 +106,28 @@ public sealed class SubjectPickMathTests
     }
 
     [Test]
+    public void The_set_of_a_new_frame_keeps_the_clicks_that_still_hold_there()
+    {
+        BackgroundRemovalPicks picks = Picks(
+            new BackgroundRemovalPick(0, 0.2f, 0.2f, true, 0),
+            // These rule the frame 30: one on what it shows, one off it, and one where the click takes away.
+            new BackgroundRemovalPick(10, 0.3f, 0.3f, true, 0),
+            new BackgroundRemovalPick(10, 0.9f, 0.9f, true, 0),
+            new BackgroundRemovalPick(10, 0.6f, 0.4f, true, 0),
+            new BackgroundRemovalPick(40, 0.5f, 0.2f, true, 0));
+        BackgroundRemovalPicks changed = SubjectPickMath.Click(picks, 30, 0.6f, 0.4f, false, [(0, Square(10, 10, 60, 40))], null)!;
+
+        Assert.That(changed.Skip(5), Is.EqualTo(new BackgroundRemovalPick[]
+        {
+            new(30, 0.3f, 0.3f, true, 0), new(30, 0.6f, 0.4f, false, 0),
+        }));
+    }
+
+    [Test]
     public void Nothing_is_added_past_the_clicks_that_are_kept()
     {
         var full = new BackgroundRemovalPicks(
-            Enumerable.Range(0, BackgroundRemovalPicks.MaxCount - 1).Select(_ => new BackgroundRemovalPick(0, 0.5f, 0.5f, true, 0)));
+            Enumerable.Range(0, BackgroundRemovalPicks.MaxCount).Select(_ => new BackgroundRemovalPick(0, 0.5f, 0.5f, true, 0)));
 
         Assert.That(SubjectPickMath.Click(full, 0, 0.9f, 0.9f, false, [], null), Is.Null);
     }

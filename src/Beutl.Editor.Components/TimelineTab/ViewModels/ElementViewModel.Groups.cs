@@ -91,9 +91,11 @@ public sealed partial class ElementViewModel
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         AnalysisLineMargin = Fold.Select(fold => new Thickness(0, 0, 0, fold is null ? 0 : GetFoldedHeight(fold)))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        // Above the line of the analysis, whether or not it is there, so that they do not move when it goes.
-        PickMarksMargin = Fold.Select(fold => new Thickness(
-                -1, 0, -1, (fold is null ? 0 : GetFoldedHeight(fold)) + Views.ElementAnalysisLine.LineHeight))
+        // Above the line of the analysis, whether or not it is there, so that they do not move when it goes. Where the element has
+        // marks of keyframes, they stand above those.
+        PickMarksMargin = Fold.CombineLatest(KeyFrameMarkTimes, KeyFrameRepeatTimes, (fold, keys, repeats) => new Thickness(
+                -1, 0, -1, (fold is null ? 0 : GetFoldedHeight(fold)) + Views.ElementAnalysisLine.LineHeight
+                    + (keys.Count > 0 || repeats.Count > 0 ? Views.ElementKeyFrameMarks.MarkSize : 0)))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         Fold.DisposeWith(_disposables);
         Tail.DisposeWith(_disposables);

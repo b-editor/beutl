@@ -159,8 +159,12 @@ public sealed partial class ElementPanelTests
         Assert.That(player.SubjectPicking.Value, Is.Null);
         selection.Select(picking.Panel.Element);
 
+        // Started while the scene plays, picking pauses it and stays.
+        player.IsPlaying.Value = true;
         player.StartPickingSubjects(picking.Effect);
+        await picking.UntilAsync(() => !player.IsPlaying.Value);
         await picking.ShownAsync();
+        Assert.That(player.SubjectPicking.Value, Is.Not.Null);
         player.IsPlaying.Value = true;
         Assert.That(player.SubjectPicking.Value, Is.Null);
         player.IsPlaying.Value = false;
@@ -168,8 +172,40 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_click_that_the_model_has_yet_to_answer_is_kept_by_Enter_and_dropped_by_Escape()
+    {
+        using var picking = await Picking.OpenAsync();
+        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        // The tracker is on its way, so the clicks wait for it.
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+        picking.Click(s_disc.X, s_disc.Y);
+        picking.Key(Key.Enter, PhysicalKey.Enter);
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
+            Assert.That(picking.Effect.Picks.Value, Is.Empty);
+        });
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.UntilAsync(() => session.Settled.IsCompleted);
+        Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+
+        picking.PressButton();
+        await picking.ShownAsync();
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        session = picking.Editor.Player.SubjectPicking.Value!;
+        picking.Click(s_box.X, s_box.Y);
+        picking.Key(Key.Escape, PhysicalKey.Escape);
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.UntilAsync(() => session.Settled.IsCompleted);
+        Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+    }
+
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task A_click_is_read_through_the_flip_the_turn_the_scale_and_the_crop_of_the_video()
     {
+        using var theme = new DarkBorderTheme();
         // Filling a 640 x 480 frame scales the video by 4 / 3 and crops its sides. It is then made smaller, flipped and turned.
         const float Fit = 4f / 3f, Turn = MathF.PI / 7;
         Matrix transform = Matrix.CreateScale(-0.6f, 0.6f) * Matrix.CreateRotation(Turn);

@@ -58,6 +58,8 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         subjects.Content = null;
         if (viewModel.Subjects is { } context && converter.Build(context) is { } field)
         {
+            // As a row of the list gets it, for the menu of the field.
+            subjects.DataContext = context;
             subjects.Content = field;
             if ((field as BackgroundRemovalSubjectsEditor
                 ?? field.GetLogicalDescendants().OfType<BackgroundRemovalSubjectsEditor>().FirstOrDefault()) is { } words)

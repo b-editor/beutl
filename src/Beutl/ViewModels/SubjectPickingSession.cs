@@ -50,6 +50,10 @@ internal sealed class SubjectPickingSession : IDisposable
     private Task _line = Task.CompletedTask;
     private bool _isStale;
     private bool _isRefreshing;
+    // Picking is over, though a click that was made before may still be on its way.
+    private bool _isOver;
+    // The pictures that are no longer shown, which are freed once what is drawn has let go of them.
+    private readonly List<WriteableBitmap> _retired = [];
 
     // The picture of one frame of the file, and the model's view of it.
     private sealed record Shown(
@@ -86,7 +90,7 @@ internal sealed class SubjectPickingSession : IDisposable
     // Looks at the frame at the playhead again, after it moved, the project was edited or the preview was drawn.
     public void Refresh()
     {
-        if (_ended.IsCancellationRequested) return;
+        if (_isOver) return;
 
         _isStale = true;
         if (!_isRefreshing) Track(RefreshAsync());
@@ -94,7 +98,7 @@ internal sealed class SubjectPickingSession : IDisposable
 
     public void Hover((float X, float Y)? point)
     {
-        if (_ended.IsCancellationRequested) return;
+        if (_isOver) return;
 
         _pointer = point;
         if (point is null)
@@ -118,7 +122,7 @@ internal sealed class SubjectPickingSession : IDisposable
 
     public void Click(float x, float y, bool asksToTakeAway)
     {
-        if (_ended.IsCancellationRequested || _shown is not { } shown) return;
+        if (_isOver || _shown is not { } shown) return;
 
         var pending = (shown.Frame, x, y, !(asksToTakeAway || SubjectPickMath.SubjectAt(_picked, x, y) != null));
         _pending.Add(pending);
@@ -147,18 +151,56 @@ internal sealed class SubjectPickingSession : IDisposable
         _history.Commit(CommandNames.CancelPickingSubjects);
     }
 
+    // Ends picking. With takesPending, the clicks that the model has yet to answer are still taken.
+    public void End(bool takesPending)
+    {
+        if (_isOver) return;
+
+        _isOver = true;
+        Scene = null;
+        Changed?.Invoke();
+        if (takesPending && _pending.Count > 0)
+        {
+            Track(InLine(() =>
+            {
+                Dispose();
+                return Task.CompletedTask;
+            }));
+        }
+        else
+        {
+            Dispose();
+        }
+    }
+
     public void Dispose()
     {
         if (_ended.IsCancellationRequested) return;
 
+        _isOver = true;
         _ended.Cancel();
-        _shown?.Picker.Dispose();
-        _shown = null;
+        if (_shown is { } shown)
+        {
+            shown.Picker.Dispose();
+            _retired.Add(shown.Picture);
+            _shown = null;
+        }
+
         Scene = null;
         Changed?.Invoke();
+        FreeRetired();
     }
 
-    private void Track(Task task) => Settled = Task.WhenAll(Settled, task);
+    private void Track(Task task) => Settled = Settled.IsCompleted ? task : Task.WhenAll(Settled, task);
+
+    private void FreeRetired()
+    {
+        foreach (WriteableBitmap picture in _retired.Where(picture => !ReferenceEquals(Scene?.Picture, picture)).ToArray())
+        {
+            _retired.Remove(picture);
+            picture.Dispose();
+        }
+    }
 
     // Runs after what was asked of the model before, on the UI thread.
     private Task InLine(Func<Task> action)
@@ -202,12 +244,12 @@ internal sealed class SubjectPickingSession : IDisposable
         _isRefreshing = true;
         try
         {
-            while (_isStale && !_ended.IsCancellationRequested)
+            while (_isStale && !_isOver)
             {
                 _isStale = false;
                 await FindPictureAsync();
                 _placement = await _player.FindSubjectPlacementAsync(Effect);
-                if (_ended.IsCancellationRequested) return;
+                if (_isOver) return;
 
                 Publish();
                 if (_shown != null) Track(InLine(UpdatePickedAsync));
@@ -236,7 +278,7 @@ internal sealed class SubjectPickingSession : IDisposable
         BackgroundRemovalPicture? found = await _mattes.FindPictureAsync(
             Element, time, Effect, _shown is { } known ? (known.Subject, known.Frame) : null, _ended.Token);
         using Bitmap? picture = found?.Picture;
-        if (_ended.IsCancellationRequested) return;
+        if (_isOver) return;
 
         if (found == null)
         {
@@ -259,6 +301,7 @@ internal sealed class SubjectPickingSession : IDisposable
         _hovered = null;
         if (last == null) return;
 
+        _retired.Add(last.Picture);
         // After what still waits for it.
         Track(InLine(() =>
         {
@@ -366,7 +409,7 @@ internal sealed class SubjectPickingSession : IDisposable
 
     private void Publish()
     {
-        if (_ended.IsCancellationRequested) return;
+        if (_isOver) return;
 
         Scene = _shown is { } shown && _placement is { } placement
             ? new SubjectPickScene(
@@ -377,5 +420,6 @@ internal sealed class SubjectPickingSession : IDisposable
                 ])
             : null;
         Changed?.Invoke();
+        FreeRetired();
     }
 }

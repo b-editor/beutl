@@ -183,6 +183,11 @@ public sealed class BackgroundRemovalTimelineTests
                 Assert.That(dots.IsEffectivelyVisible, Is.True);
                 Assert.That(line.IsEffectivelyVisible, Is.True);
                 Assert.That(dots.Bounds.Bottom, Is.LessThanOrEqualTo(line.Bounds.Top + 0.5), "The dots are above the line.");
+                ElementKeyFrameMarks keys = view.FindDescendantOfType<ElementKeyFrameMarks>()!;
+                Assert.That(
+                    dots.Bounds.Center.Y + (ElementPickMarks.Diameter / 2),
+                    Is.LessThanOrEqualTo(keys.Bounds.Center.Y - (ElementKeyFrameMarks.MarkSize / 2) + 0.5),
+                    "A dot covers no mark of a keyframe at its frame.");
                 // The one at the start is whole.
                 Assert.That(ElementPickMarks.CenterAt(0, dots.Bounds.Width), Is.GreaterThanOrEqualTo(ElementPickMarks.Diameter / 2));
             });

@@ -9,8 +9,13 @@ internal static class SubjectPickMath
     // A point of a mask with more than half the values is the subject's.
     private const byte Half = 127;
 
-    // How far apart, in values of a mask of 256 x 256, two masks can be and still touch.
-    public const int TouchGap = 4;
+    // How far apart, in values of a mask of 256 x 256, two masks can be and still touch. On pictures of a cup and of a cat, what
+    // is picked by a part of one thing overlaps what the whole gives, so this only covers the seam between two soft edges. A wider
+    // gap would reach into the background: a handle is 2 away from the table behind it.
+    public const int TouchGap = 2;
+
+    // As fractions of the picture, how near to a click that takes away an earlier click is that it cannot stay an adding one.
+    private const float TooNear = 0.05f;
 
     // The subject whose mask is at a point, the surest one where several are.
     public static int? SubjectAt(IReadOnlyList<(int Subject, BackgroundMatte Mask)> picked, float x, float y)
@@ -137,28 +142,53 @@ internal static class SubjectPickMath
         BackgroundRemovalPicks picks, int frame, float x, float y, bool takesAway,
         IReadOnlyList<(int Subject, BackgroundMatte Mask)> picked, BackgroundMatte? alone)
     {
-        // There is room for a click and the one that may have to go before it.
-        if (picks.Count + 2 > BackgroundRemovalPicks.MaxCount)
-            return null;
-
         int? under = SubjectAt(picked, x, y);
         if (takesAway || under != null)
         {
             if (under is not { } subject)
                 return null;
 
-            BackgroundRemovalPicks changed = picks;
-            // A frame whose clicks only take away defines nothing, so its set starts with a click inside what it shows of the subject.
-            if (!picks.Any(pick => pick.Adds && pick.Frame == frame && pick.Subject == subject)
-                && InteriorPoint(picked.First(item => item.Subject == subject).Mask, x, y) is { } inside)
-            {
-                changed = changed.Add(new BackgroundRemovalPick(frame, inside.X, inside.Y, true, subject));
-            }
-
-            return changed.Add(new BackgroundRemovalPick(frame, x, y, false, subject));
+            var click = new BackgroundRemovalPick(frame, x, y, false, subject);
+            // A frame whose clicks only take away defines nothing, so its set starts with adding clicks of its own.
+            BackgroundRemovalPick[] added = picks.Any(pick => pick.Adds && pick.Frame == frame && pick.Subject == subject)
+                ? [click]
+                : [.. CarryOver(picks, picked.First(item => item.Subject == subject).Mask, click), click];
+            return Append(picks, added);
         }
 
         int number = (alone == null ? null : FindTouched(picked, alone)) ?? NextSubject(picks);
-        return picks.Add(new BackgroundRemovalPick(frame, x, y, true, number));
+        return Append(picks, [new BackgroundRemovalPick(frame, x, y, true, number)]);
+    }
+
+    private static BackgroundRemovalPicks? Append(BackgroundRemovalPicks picks, BackgroundRemovalPick[] added)
+        => picks.Count + added.Length > BackgroundRemovalPicks.MaxCount ? null : new BackgroundRemovalPicks(picks.Concat(added));
+
+    // The adding clicks of the subject that rule the frame, as far as they are still on what it shows of it and away from the click that
+    // takes away: they are the ones that picked it, and one point made up in their place may pick a small part of it alone. Where none
+    // is left, one point well inside what it shows.
+    private static IEnumerable<BackgroundRemovalPick> CarryOver(
+        BackgroundRemovalPicks picks, BackgroundMatte mask, BackgroundRemovalPick click)
+    {
+        BackgroundRemovalPick[] adds = [.. picks.Where(pick => pick.Adds && pick.Subject == click.Subject)];
+        if (adds.Length > 0)
+        {
+            // The last frame before this one that has them, and else the first one after it.
+            int ruling = adds.Any(pick => pick.Frame < click.Frame)
+                ? adds.Where(pick => pick.Frame < click.Frame).Max(pick => pick.Frame)
+                : adds.Min(pick => pick.Frame);
+            BackgroundRemovalPick[] kept =
+            [
+                .. adds.Where(pick => pick.Frame == ruling
+                        && SubjectAt([(click.Subject, mask)], pick.X, pick.Y) != null
+                        && MathF.Sqrt(((pick.X - click.X) * (pick.X - click.X)) + ((pick.Y - click.Y) * (pick.Y - click.Y))) >= TooNear)
+                    .Select(pick => pick with { Frame = click.Frame }),
+            ];
+            if (kept.Length > 0)
+                return kept;
+        }
+
+        return InteriorPoint(mask, click.X, click.Y) is { } inside
+            ? [click with { X = inside.X, Y = inside.Y, Adds = true }]
+            : [];
     }
 }
