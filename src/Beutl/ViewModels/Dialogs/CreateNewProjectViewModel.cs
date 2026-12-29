@@ -1,5 +1,4 @@
 ﻿using System.Collections.ObjectModel;
-using Avalonia;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
@@ -18,8 +17,6 @@ namespace Beutl.ViewModels.Dialogs;
 
 public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposable
 {
-    private static readonly IReadOnlyList<int> s_sampleRates = [44100, 48000, 96000];
-
     private readonly ILogger _logger = Log.CreateLogger<CreateNewProjectViewModel>();
     private readonly CompositeDisposable _disposables = [];
     private readonly ProjectService _projectService;
@@ -54,29 +51,6 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         _templateLibrary = templateLibrary;
         _ = DetectGitAsync();
 
-        // The size editor takes the width and the height apart, while the checks the new-document dialogs share
-        // read Size. Each follows the other; the second update of a change sets the value it already has.
-        Width.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
-        Height.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
-        Width.CombineLatest(Height, (width, height) => new PixelSize(width, height))
-            .Subscribe(size => Size.Value = size)
-            .AddTo(_disposables);
-        Size.Subscribe(size =>
-            {
-                Width.Value = size.Width;
-                Height.Value = size.Height;
-            })
-            .AddTo(_disposables);
-
-        AspectRatio = Width.CombineLatest(Height, AspectRatioText.Format)
-            .ToReadOnlyReactivePropertySlim(string.Empty)
-            .AddTo(_disposables);
-        Destination = Location.CombineLatest(Name, (location, name) => string.Format(
-                Strings.CreateNewProject_Destination,
-                Path.Combine(location ?? string.Empty, name ?? string.Empty) + Path.DirectorySeparatorChar))
-            .ToReadOnlyReactivePropertySlim(string.Empty)
-            .AddTo(_disposables);
-
         BuiltInTemplates = ProjectTemplateItem.CreateBuiltIn();
         double agentShare = BuiltInDockLayouts.GetAgentShare(
             windowWidth, BeutlDockFactory.GetProjectListWidth(windowWidth, configuration.ViewConfig));
@@ -108,20 +82,6 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
 
         Create.Subscribe(CreateAsync).AddTo(_disposables);
     }
-
-    /// <summary>Gets the folder the project is created in, as the dialog shows it under the location.</summary>
-    public ReadOnlyReactivePropertySlim<string> Destination { get; }
-
-    /// <summary>Gets the width the size editor shows, which <see cref="NewDocumentViewModel.Size"/> follows.</summary>
-    public ReactiveProperty<int> Width { get; } = new(1920);
-
-    /// <summary>Gets the height the size editor shows, which <see cref="NewDocumentViewModel.Size"/> follows.</summary>
-    public ReactiveProperty<int> Height { get; } = new(1080);
-
-    /// <summary>Gets the shape of the frame, such as 16:9.</summary>
-    public ReadOnlyReactivePropertySlim<string> AspectRatio { get; }
-
-    public IReadOnlyList<int> SampleRates => s_sampleRates;
 
     /// <summary>
     /// Gets whether the size, frame rate and audio can be changed. A user template's scenes keep their own, so its
@@ -177,11 +137,6 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     internal Task TemplatesLoading { get; } = Task.CompletedTask;
 
     internal INotificationService Notifications => _projectService.Notifications;
-
-    public void SwapSize()
-    {
-        (Width.Value, Height.Value) = (Height.Value, Width.Value);
-    }
 
     /// <summary>Selects <paramref name="template"/> in whichever list holds it.</summary>
     public void SelectTemplate(ProjectTemplateItem template)

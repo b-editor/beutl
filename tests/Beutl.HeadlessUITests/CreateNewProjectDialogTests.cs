@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
@@ -918,6 +919,40 @@ public class CreateNewProjectDialogTests
         finally
         {
             disk.Release();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // As in the new scene dialog (#6218).
+    [AvaloniaTest]
+    public async Task A_second_Enter_while_the_dialog_closes_does_not_create_the_project_again()
+    {
+        await TestReset.ResetShellAsync();
+        using var disk = new HeldDisk();
+        disk.Release();
+        CreateNewProjectViewModel viewModel = CreateViewModel(NewLocation(), disk);
+        int created = 0;
+        using IDisposable counter = viewModel.Create.Subscribe(() =>
+        {
+            created++;
+            return Task.CompletedTask;
+        });
+        try
+        {
+            await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+            await AnsweredAsync(viewModel);
+            int clicks = 0;
+            shown.Dialog.PrimaryButtonClick += (_, _) => clicks++;
+
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await shown.Closed.WaitAsync(s_answerTimeout);
+            Assert.That((clicks, created), Is.EqualTo((2, 1)));
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
+        }
+        finally
+        {
             await TestReset.ResetShellAsync();
         }
     }

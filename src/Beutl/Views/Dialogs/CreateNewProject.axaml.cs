@@ -1,9 +1,7 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
@@ -11,14 +9,12 @@ using Beutl.Logging;
 using Beutl.ViewModels.Dialogs;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
-using Reactive.Bindings.Extensions;
 
 namespace Beutl.Views.Dialogs;
 
 public sealed partial class CreateNewProject : LargeContentDialog
 {
     private static readonly ILogger s_logger = Log.CreateLogger<CreateNewProject>();
-    private readonly CompositeDisposable _bindings = [];
 
     public CreateNewProject()
     {
@@ -30,36 +26,16 @@ public sealed partial class CreateNewProject : LargeContentDialog
 
     private CreateNewProjectViewModel? ViewModel => DataContext as CreateNewProjectViewModel;
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        _bindings.Clear();
-        if (ViewModel is { } viewModel)
-        {
-            // The generic editor's values take no XAML binding, so they are bound here.
-            SizeEditor.Bind(Vector2Editor<int>.FirstValueProperty, viewModel.Width.ToPropertyBinding(BindingMode.TwoWay))
-                .DisposeWith(_bindings);
-            SizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
-                .DisposeWith(_bindings);
-            _bindings.Add(ProposedNameSelection.Keep(viewModel, NameBox));
-        }
-    }
-
     protected override void OnOpened()
     {
         base.OnOpened();
         // The name is what a new project needs most, so typing replaces it straight away.
-        Dispatcher.UIThread.Post(() =>
-        {
-            NameBox.Focus();
-            NameBox.SelectAll();
-        });
+        Fields.FocusName();
     }
 
     protected override void OnClosed(FAContentDialogClosedEventArgs args)
     {
         base.OnClosed(args);
-        _bindings.Clear();
         // Whichever way the dialog closes, a template deleted in it is gone.
         ViewModel?.FinishTemplateDeletion();
     }
@@ -67,14 +43,8 @@ public sealed partial class CreateNewProject : LargeContentDialog
     protected override void OnPrimaryButtonClick(FAContentDialogButtonClickEventArgs args)
     {
         base.OnPrimaryButtonClick(args);
-        // Enter reaches here with the button disabled too.
-        if (ViewModel is not { CanCreate.Value: true } viewModel)
-        {
+        if (ViewModel?.TryCreate() != true)
             args.Cancel = true;
-            return;
-        }
-
-        viewModel.Create.Execute();
     }
 
     // Enter in the search box keeps the dialog open rather than creating the project.
@@ -97,25 +67,10 @@ public sealed partial class CreateNewProject : LargeContentDialog
         }
 
         viewModel.SelectTemplate(template);
-        if (viewModel.CanCreate.Value)
+        if (viewModel.TryCreate())
         {
             e.Handled = true;
-            viewModel.Create.Execute();
             Hide(FAContentDialogResult.Primary);
-        }
-    }
-
-    private void SwapSize_Click(object? sender, RoutedEventArgs e)
-    {
-        ViewModel?.SwapSize();
-    }
-
-    private async void PickLocation(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } viewModel
-            && await LocationPicker.PickFolderAsync(this) is { } localPath)
-        {
-            viewModel.Location.Value = localPath;
         }
     }
 

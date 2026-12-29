@@ -129,6 +129,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
+| A dialog with fields | `LargeContentDialog`, with `FitsContentHeight` when it has only a few of them |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
