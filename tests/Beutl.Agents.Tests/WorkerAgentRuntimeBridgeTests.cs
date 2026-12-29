@@ -384,6 +384,72 @@ public sealed class WorkerAgentRuntimeBridgeTests
         }
     }
 
+    [Test]
+    public async Task ClaudeFallsBackToModelWindowWhenFirstContextUsageRequestTimesOut()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var request = Turn(session, "phase4 usage timeout");
+        var response = await bridge.RunTurnAsync(request, _timeout.Token);
+
+        Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+        Assert.That(ReadMockLog(), Does.Contain("claude get_context_usage"));
+        var completed = entries.OfType<AgentTurnCompleted>().Single(entry => entry.TurnId == request.TurnId);
+        Assert.That(completed.ContextUsage, Is.EqualTo(new AgentContextUsage(118_000, 1_000_000, 113_000, 5_000, 20_000)));
+    }
+
+    [Test]
+    public async Task ClaudeUsesTheEffectiveWindowForResultsAndStreamsPerModel()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        foreach (var (suffix, stream, result) in new[]
+        {
+            ("limited", 200_000, 400_000),
+            ("limited", 400_000, 400_000),
+            ("timeout", 400_000, 400_000),
+            ("switch", 200_000, 1_000_000)
+        })
+        {
+            var request = Turn(session, "phase4 usage " + suffix);
+            var response = await bridge.RunTurnAsync(request, _timeout.Token);
+            Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+            var turn = entries.Where(entry => entry.TurnId == request.TurnId);
+            Assert.That(turn.OfType<AgentContextUsageUpdated>().First().Usage.ContextWindowTokens, Is.EqualTo(stream), suffix);
+            Assert.That(turn.OfType<AgentTurnCompleted>().Single().ContextUsage,
+                Is.EqualTo(new AgentContextUsage(118_000, result, 113_000, 5_000, 20_000)), suffix);
+        }
+        Assert.That(ReadMockLog().Count(line => line == "claude get_context_usage"), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task ClaudeAsksForUncheckedAutoCallsWithoutGrantingSessionAccess()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        AgentPermissionRequest? prompt = null;
+        bridge.PermissionHandler = (request, _) =>
+        {
+            prompt = request;
+            return Task.FromResult(AgentPermissionDecision.AllowAlways);
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = AgentPermissionMode.Auto };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "unchecked"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog(), Does.Contain("claude ask unchecked").And.Contain("updated=undefined"));
+            Assert.That(prompt?.Options?.Select(option => option.Decision), Is.EqualTo(new[]
+            {
+                AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce, AgentPermissionDecision.RejectAlways
+            }));
+        });
+    }
+
     [TestCase("phase4 usage", 150_000)]
     [TestCase("phase4 usage fallback", 200_000)]
     public async Task ClaudeMeasuresTheLatestAssistantRequestAndUpdatesTheWindowFromModelUsage(string text, int window)
@@ -990,8 +1056,32 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    private async Task WaitForPendingContextQuery()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        while (!File.Exists(Path.Combine(_directory.FullName, "context-pending")))
+            await timer.WaitForNextTickAsync(_timeout.Token);
+    }
+
     [Test]
-    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands()
+    public async Task ClaudeAnswersInputAcceptedDuringContextQuery()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "phase4 usage timeout");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await WaitForPendingContextQuery();
+
+        Assert.That(await bridge.SteerTurnAsync(turn with { Text = "say hello" }, _timeout.Token), Is.True);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Hello again"));
+    }
+
+    [TestCase("work until interrupted")]
+    [TestCase("phase4 usage timeout")]
+    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands(string prompt)
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
@@ -1005,9 +1095,12 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var first = Turn(session, "leave a command running");
         await bridge.RunTurnAsync(first, _timeout.Token);
-        var stopped = Turn(session, "work until interrupted");
+        var stopped = Turn(session, prompt);
         var run = bridge.RunTurnAsync(stopped, _timeout.Token);
-        await working.Task.WaitAsync(_timeout.Token);
+        if (prompt == "phase4 usage timeout")
+            await WaitForPendingContextQuery();
+        else
+            await working.Task.WaitAsync(_timeout.Token);
         await bridge.CancelTurnAsync(session.ThreadId, stopped.TurnId, _timeout.Token);
         Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
 

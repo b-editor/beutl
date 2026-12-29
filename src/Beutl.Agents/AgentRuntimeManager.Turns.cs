@@ -542,7 +542,9 @@ public sealed partial class AgentRuntimeManager
             return AgentPermissionDecision.AllowOnce;
 
         var key = (request.McpServerName, request.ToolName, request.Description);
-        if (session.RememberedDecisions.TryGetValue(key, out var remembered))
+        if (session.RememberedDecisions.TryGetValue(key, out var remembered)
+            && (remembered == AgentPermissionDecision.RejectAlways || request.Options is null
+                || request.Options.Any(option => option.Decision == AgentPermissionDecision.AllowAlways)))
             return remembered;
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);
