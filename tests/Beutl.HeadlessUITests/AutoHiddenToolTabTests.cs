@@ -13,6 +13,7 @@ using Beutl.Extensibility;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
+using Beutl.Views.Dock;
 using Dock.Model.Controls;
 using Dock.Model.Core;
 using static Beutl.HeadlessUITests.AgentEditFollowerTests;
@@ -168,7 +169,7 @@ public sealed class AutoHiddenToolTabTests
     public void New_tool_survives_dismissing_the_preview(
         [Values(DockAnchor.Left, DockAnchor.Right, DockAnchor.Bottom)] DockAnchor anchor,
         [Values] bool empty,
-        [Values("Selection", "PreviewSettings", "ExplicitTarget", "Switcher")] string trigger)
+        [Values("Selection", "PreviewSettings", "ExplicitTarget", "Picker", "Switcher")] string trigger)
     {
         _fixture.Select(_fixture.Near);
         var properties = _fixture.PropertyTabs.Single();
@@ -206,6 +207,18 @@ public sealed class AutoHiddenToolTabTests
             case "PreviewSettings":
                 _fixture.Editor.Player.OpenPreviewSettings.Execute();
                 break;
+            case "Picker":
+                HeadlessTestHelpers.Render(3);
+                var plus = _fixture.Window.GetVisualDescendants().OfType<ToolTabAddButton>()
+                    .Single(button => button.DataContext == preview);
+                plus.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+                HeadlessTestHelpers.Render(3);
+                var page = _fixture.Window.GetVisualDescendants().OfType<NewToolTabView>().Single();
+                var picker = (NewToolTabDockable)page.DataContext!;
+                picker.SearchText = HistoryTabExtension.Instance.Name;
+                page.SearchBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+                HeadlessTestHelpers.Render(3);
+                break;
             case "ExplicitTarget":
                 Assert.That(Host.OpenToolTab(new PreviewSettingsTabViewModel(_fixture.Editor), preview), Is.True);
                 break;
@@ -221,6 +234,8 @@ public sealed class AutoHiddenToolTabTests
 
         var added = Host.Factory.EnumerateTools().Except(before).SingleOrDefault();
         Assert.That(added, Is.Not.Null);
+        if (trigger == "Picker")
+            Assert.That(added!.ToolContext.Extension, Is.SameAs(HistoryTabExtension.Instance));
         Assert.That(added!.Owner, Is.Not.SameAs(preview));
         Host.Factory.HidePreviewingDockables(root);
         Assert.That(added.Owner, Is.SameAs(owner));
