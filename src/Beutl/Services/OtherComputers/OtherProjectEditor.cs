@@ -1,8 +1,13 @@
-﻿using Beutl.Editor.Models;
+﻿using System.Security.Cryptography;
+using System.Text;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels;
 using Reactive.Bindings;
@@ -11,24 +16,34 @@ namespace Beutl.Services.OtherComputers;
 
 // Stands in for the editor of a project that is on another computer. Its scene has the elements of the one over there as they are on the
 // timeline, with nothing in them, and nobody edits it here. On the UI thread.
-internal sealed class OtherProjectEditor : IEditorContext, IReadOnlyEditorContext
+internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
 {
     private readonly IServiceProvider _services;
+    private readonly ExportRuns _runs;
+    private readonly ReactivePropertySlim<string?> _picture = new();
     private readonly TimelineOptionsProviderImpl _options;
     private readonly EditorClockImpl _clock;
     private readonly EditorSelectionImpl _selection = new();
     private readonly NoFrames _frames = new();
 
-    // services are those of the window.
-    public OtherProjectEditor(IServiceProvider services)
+    // editors and services are those of the window.
+    public OtherProjectEditor(EditorService editors, IServiceProvider services)
     {
+        EditorService = editors;
         _services = services;
+        _runs = new ExportRuns(editors);
         Scene = new Scene(1920, 1080, "");
         _options = new TimelineOptionsProviderImpl(Scene);
         _clock = new EditorClockImpl(Scene);
     }
 
     public Scene Scene { get; }
+
+    public EditorService EditorService { get; }
+
+    public SceneElsewhere? Elsewhere { get; private set; }
+
+    public bool HasAllElements { get; private set; } = true;
 
     public CoreObject Object => Scene;
 
@@ -43,6 +58,9 @@ internal sealed class OtherProjectEditor : IEditorContext, IReadOnlyEditorContex
         if (serviceType == typeof(IEditorClock)) return _clock;
         if (serviceType == typeof(IEditorSelection)) return _selection;
         if (serviceType == typeof(IBufferStatus)) return _frames;
+        if (serviceType == typeof(ExtensionProvider)) return EditorService.ExtensionProvider;
+        if (serviceType == typeof(IOutputRunHost)) return _runs;
+        if (serviceType == typeof(IOutputPresetStore)) return OutputPresetService.Instance;
         return serviceType == typeof(IEditorContext) ? this : _services.GetService(serviceType);
     }
 
@@ -56,7 +74,28 @@ internal sealed class OtherProjectEditor : IEditorContext, IReadOnlyEditorContex
     {
     }
 
-    public void Show(RemoteSceneInfo scene)
+    // project is the one of the scene, on a computer that folder has what is kept of here. False when the scene is the one that shows already.
+    public bool Show(ExportComputer computer, RemoteProjectOpened project, RemoteSceneInfo scene, string folder)
+    {
+        Show(scene);
+        if (Elsewhere?.Path == scene.Path) return false;
+
+        // The queue of its exports finds it by this again.
+        Scene.Id.Value = new Guid(Hash($"{computer.Key.Value}\n{project.Project.Id}\n{scene.Path}").AsSpan(0, 16));
+        // As the panel names the exports of a scene here. The other system can allow names that this one does not.
+        string name = project.Scenes.Count == 1 ? project.Project.Name : Path.GetFileNameWithoutExtension(scene.Path[(scene.Path.LastIndexOfAny(['/', '\\']) + 1)..]);
+        Elsewhere = new SceneElsewhere(
+            computer, project.Project.Id, scene.Path, RemoteFilePaths.RemoveInvalidCharacters(name, "export"),
+            Path.Combine(folder, $"{Convert.ToHexStringLower(Hash(project.Project.Id))[..16]}.exports.json"), _picture);
+        return true;
+    }
+
+    private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
+
+    // The file with a frame of the scene.
+    public void ShowPicture(string file) => _picture.Value = file;
+
+    private void Show(RemoteSceneInfo scene)
     {
         Scene.Name.Value = scene.Name;
         Scene.FrameSize.Value = new PixelSize(Math.Max(1, scene.Width), Math.Max(1, scene.Height));
@@ -68,6 +107,14 @@ internal sealed class OtherProjectEditor : IEditorContext, IReadOnlyEditorContex
     {
         Scene.FrameRate.Value = ReadRate(timeline.FrameRate);
         Scene.Duration.Value = MediaTime.FromSeconds(timeline.Duration);
+        if (timeline.Format is { } format)
+        {
+            Scene.FrameSize.Value = new PixelSize(Math.Max(1, format.Width), Math.Max(1, format.Height));
+            Scene.SampleRate.Value = format.SampleRate;
+            if (Enum.TryParse(format.Speakers, out SpeakerLayout speakers)) Scene.ChannelLayout.Value = speakers;
+        }
+
+        HasAllElements = !timeline.IsTruncated;
         var before = Scene.Children.ToDictionary(element => element.Id.Value);
         foreach (RemoteTimelineTrack track in timeline.Tracks)
         {
@@ -123,6 +170,17 @@ internal sealed class OtherProjectEditor : IEditorContext, IReadOnlyEditorContex
         _selection.Dispose();
         _options.Dispose();
         return ValueTask.CompletedTask;
+    }
+
+    // The exports of the queue need nothing of what is open here.
+    private sealed class ExportRuns(EditorService editors) : IOutputRunHost
+    {
+        public IDisposable TryBeginOutputOperation() => Disposable.Empty;
+
+        // The other computer makes it, and SentExports lists it.
+        public IDisposable TrackRunningOutput(OutputProfileItem item) => Disposable.Empty;
+
+        public IRunningOutput? FindRunningOutputWriting(string destination) => EditorWorkspace.FindRunningOutputWriting(editors, destination);
     }
 
     // No frame is rendered here.

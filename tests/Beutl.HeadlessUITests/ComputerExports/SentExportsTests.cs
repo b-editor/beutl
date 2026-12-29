@@ -367,8 +367,9 @@ public sealed class SentExportsTests
         var encoder = new FrameEncoder();
         LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
         SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+        var scene = (SceneToSend)request.Source;
         ComputerExportPackage package = await Task.Run(() => ComputerExportPackage.Create(
-            request.Scene, null, request.Settings.Format, request.Fonts, request.MinAppVersion));
+            scene.Scene, null, request.Settings.Format, scene.Fonts, scene.MinAppVersion));
 
         // A small file says nothing of the speed.
         app.Exports.LearnSpeed(studio.Key, 1000, TimeSpan.FromSeconds(1));
@@ -418,9 +419,9 @@ public sealed class SentExportsTests
         controller.VideoSettings.FrameRate.Value = scene.GetFrameRate();
         controller.AudioSettings.SampleRate.Value = scene.GetSampleRate();
         return new SentExportRequest(
-            Guid.NewGuid(), new ExportComputer(computer.Key, computer.Name), Path.Combine(Destination, file), SceneSnapshot.Capture(scene), scene.Id.Value,
-            TestShell.FontManager, null,
-            new ComputerExportSettings(file, ComputerExportFormats.Describe(encoder, controller), null, null, FrameFitMode.Letterbox, 1, null), FileFormat.Floor);
+            Guid.NewGuid(), new ExportComputer(computer.Key, computer.Name), Path.Combine(Destination, file), scene.Id.Value,
+            new SceneToSend(SceneSnapshot.Capture(scene), null, TestShell.FontManager, FileFormat.Floor),
+            new ComputerExportSettings(file, ComputerExportFormats.Describe(encoder, controller), null, null, FrameFitMode.Letterbox, 1, null));
     }
 
     // Holds back what is written after the first bytes, which are those of a file.

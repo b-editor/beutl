@@ -184,6 +184,10 @@ internal sealed partial class ExportPanelViewModel
         {
             save();
         }
+        catch (DirectoryNotFoundException) when (_elsewhere is not null)
+        {
+            // What this computer keeps of another one goes with their link.
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "The export queue could not be saved.");

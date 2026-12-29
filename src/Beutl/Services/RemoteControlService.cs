@@ -218,7 +218,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
         {
             ComputerExportHost = new ComputerExportHost(Host, Store, contents, Path.Combine(directory, "computer-exports"), exports, Computers.GetName,
                 (computer, export) => Methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
-                    session => session.Peer.Equals(computer)));
+                    session => session.Peer.Equals(computer)),
+                projects is IRemoteProjectLoader and IRemoteSceneSource ? new HostedScenes(Projects!, (IRemoteProjectLoader)projects, (IRemoteSceneSource)projects) : null);
             ComputerExportHost.Register(Methods);
             SentExports = new SentExports(Host, Store, Path.Combine(directory, "sent-exports"), hashes, exports, _notifications);
         }

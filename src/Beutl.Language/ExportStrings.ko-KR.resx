@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>전송할 파일 없음</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>수신  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>수신  {0}({1})</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>{0} 확인 중…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>다른 컴퓨터를 선택하면 프로젝트와 미디어, 글꼴을 보내 내보내고, 완성된 파일을 여기서 선택한 폴더로 받습니다.</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0}에서 내보내고, 완성된 파일을 여기서 선택한 폴더로 받습니다.</value>
   </data>
 </root>

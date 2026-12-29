@@ -26,14 +26,20 @@ public sealed class OutputService : IDisposable
     private CancellationTokenSource? _unreadableNotice;
 
     public OutputService(IEditorContext editorContext)
+        : this(editorContext, Path.Combine(
+            Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
+            EditorConstants.BeutlFolder, "output-profile.json"))
+    {
+    }
+
+    // For a scene whose folder is not on this computer.
+    internal OutputService(IEditorContext editorContext, string filePath)
     {
         _editorContext = editorContext;
         _object = editorContext.Object;
         _runHost = editorContext.GetRequiredService<IOutputRunHost>();
         _extensionProvider = editorContext.GetRequiredService<ExtensionProvider>();
-        _filePath = Path.Combine(
-            Path.GetDirectoryName(editorContext.GetRequiredService<Scene>().Uri!.LocalPath)!,
-            EditorConstants.BeutlFolder, "output-profile.json");
+        _filePath = filePath;
     }
 
     public ICoreList<OutputProfileItem> Items => _items;

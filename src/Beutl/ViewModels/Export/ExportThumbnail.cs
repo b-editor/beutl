@@ -5,6 +5,7 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Services.OtherComputers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -12,8 +13,8 @@ using Reactive.Bindings;
 namespace Beutl.ViewModels.Export;
 
 // The pictures of the export panel: frames of the scene as the export would fit them into the output. It has a small renderer
-// of its own while the panel is open, so that the preview stays where it is.
-internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
+// of its own while the panel is open, so that the preview stays where it is. Of a scene on another computer there is one frame only.
+internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<ExportThumbnail>();
     // Used on the render thread only.
@@ -55,6 +56,8 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
     {
         try
         {
+            if (editor.Elsewhere is { } elsewhere) return elsewhere.Picture.Value is { } file ? await Task.Run(() => Fit(file, output, fit)) : null;
+
             Scene scene = editor.Scene;
             PixelSize size = scene.FrameSize.Value;
             FontManager fonts = editor.GetRequiredService<FontManager>();
@@ -77,6 +80,13 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
             _logger.LogWarning(ex, "A picture of the export panel could not be drawn.");
             return null;
         }
+    }
+
+    private static Avalonia.Media.IImage Fit(string file, PixelSize output, FrameFitMode fit)
+    {
+        using Bitmap frame = Bitmap.FromFile(file);
+        using Bitmap picture = ExportPicture.Fit(frame, output, fit);
+        return picture.ToAvaWriteableBitmap();
     }
 
     private async Task DrawAsync()

@@ -3505,6 +3505,10 @@
         "format": {
           "description": "What the export writes.",
           "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "scene": {
+          "description": "The scene, when it is one of the host, which then looks for its media instead; absent for one that the client sends.",
+          "$ref": "#/$defs/RemoteComputerExportScene"
         }
       },
       "required": [
@@ -3615,6 +3619,24 @@
         "problems"
       ]
     },
+    "RemoteComputerExportRange": {
+      "description": "A part of a scene.",
+      "type": "object",
+      "properties": {
+        "start": {
+          "description": "Where it starts, in seconds from the scene's start.",
+          "type": "number"
+        },
+        "length": {
+          "description": "Its length in seconds.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "length"
+      ]
+    },
     "RemoteComputerExportResults": {
       "description": "What came of an export.",
       "type": "object",
@@ -3651,6 +3673,81 @@
       },
       "required": [
         "files"
+      ]
+    },
+    "RemoteComputerExportScene": {
+      "description": "A scene that the host has itself.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The scene's path from projects/open.",
+          "type": "string"
+        },
+        "range": {
+          "description": "The part that is exported; absent for all of it.",
+          "$ref": "#/$defs/RemoteComputerExportRange"
+        }
+      },
+      "required": [
+        "projectId",
+        "scene"
+      ]
+    },
+    "RemoteComputerExportSceneParams": {
+      "description": "The parameters of computers/exports/startScene. The host exports the scene as it is when it gets them.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID, which the client chooses.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "scene": {
+          "description": "The scene that is exported.",
+          "$ref": "#/$defs/RemoteComputerExportScene"
+        },
+        "fileName": {
+          "description": "The name of the file that the export writes.",
+          "type": "string"
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "videoSettings": {
+          "default": null
+        },
+        "audioSettings": {
+          "default": null
+        },
+        "frameFit": {
+          "description": "How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".",
+          "type": "string",
+          "default": "Letterbox"
+        },
+        "supersampling": {
+          "description": "How many times larger the scene is rendered in each direction.",
+          "type": "integer",
+          "default": 1
+        },
+        "sizeLimit": {
+          "description": "How many bytes the file may have; absent for any number.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "scene",
+        "fileName",
+        "format"
       ]
     },
     "RemoteComputerExportStartParams": {
@@ -6629,6 +6726,34 @@
         "message"
       ]
     },
+    "RemoteSceneFormat": {
+      "description": "What the picture and the sound of a scene are like.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "type": "integer"
+        },
+        "sampleRate": {
+          "description": "Samples per second.",
+          "type": "integer"
+        },
+        "speakers": {
+          "description": "The speakers that the sound is for: \"Mono\", \"Stereo\", \"Surround51\" or \"Surround71\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "sampleRate",
+        "speakers"
+      ]
+    },
     "RemoteSceneInfo": {
       "description": "A scene of a project the phone opened.",
       "type": "object",
@@ -7727,6 +7852,10 @@
         "isTruncated": {
           "description": "Elements were left out to fit one message: tracks carry the elements that start first.",
           "type": "boolean"
+        },
+        "format": {
+          "description": "The scene's picture and sound; absent from a host of an earlier version.",
+          "$ref": "#/$defs/RemoteSceneFormat"
         }
       },
       "required": [

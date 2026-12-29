@@ -155,7 +155,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | The state of something, in a word | `StatusLabel` |
 | Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
-| A project that stays on another computer | `OtherProjectView`, in the place of the editor and with its parts: the same tabs, Agent tab, and timeline. What needs the project here is left out and not disabled. A bar above the picture says what can be done, and in the color of a warning when that computer is away. What was there last stays, dimmed, until it is back |
+| A project that stays on another computer | `OtherProjectView`, in the place of the editor and with its parts: the same tabs, Agent tab, timeline and export panel. What needs the project here is left out and not disabled. A bar above the picture says what can be done, and in the color of a warning when that computer is away. What was there last stays, dimmed, until it is back |
 
 ## Popups
 

@@ -1,12 +1,14 @@
-﻿using Beutl.Logging;
+﻿using Beutl.Editor;
+using Beutl.Logging;
+using Beutl.Media.Source;
 using Beutl.RemoteControl;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.ComputerExports;
 
-// Makes exports for the linked computers. The other computer has sent everything as contents before it asks for one, so an
-// export goes on whether that computer stays or not. One runs at a time, in the order they were asked for. What came of it is
-// kept for a day, also when Beutl is started again, for the computer that asked for it and no other.
+// Makes exports for the linked computers. The other computer has sent everything as contents before it asks for one, or names a scene
+// of this one, so an export goes on whether that computer stays or not. One runs at a time, in the order they were asked for. What came
+// of it is kept for a day, also when Beutl is started again, for the computer that asked for it and no other.
 internal sealed class ComputerExportHost : IAsyncDisposable
 {
     internal static readonly TimeSpan Retention = TimeSpan.FromHours(24);
@@ -15,6 +17,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     private readonly RemoteDeviceStore _store;
     private readonly RemoteContentStore _contents;
     private readonly ComputerExportServices _services;
+    private readonly IHostedScenes? _scenes;
     private readonly string _directory;
     private readonly Func<RemotePublicKey, string> _nameOf;
     private readonly Action<RemotePublicKey, RemoteComputerExport> _tell;
@@ -25,16 +28,18 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task _queue = Task.CompletedTask;
 
-    // tell brings news of an export to the computer that it is for, when that one is there.
+    // tell brings news of an export to the computer that it is for, when that one is there. Without scenes, this computer exports only
+    // what others send.
     public ComputerExportHost(
         RemoteDesktopHost host, RemoteDeviceStore store, RemoteContentStore contents, string directory, ComputerExportServices services,
-        Func<RemotePublicKey, string> nameOf, Action<RemotePublicKey, RemoteComputerExport> tell)
+        Func<RemotePublicKey, string> nameOf, Action<RemotePublicKey, RemoteComputerExport> tell, IHostedScenes? scenes = null)
     {
         _host = host;
         _store = store;
         _contents = contents;
         _directory = directory;
         _services = services;
+        _scenes = scenes;
         _nameOf = nameOf;
         _tell = tell;
         ReadFolders();
@@ -45,12 +50,19 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     {
         const string capability = RemoteComputerExportMethods.Capability;
         methods.AddForComputers<RemoteComputerExportNeeds, RemoteComputerExportProblems>(capability, RemoteComputerExportMethods.Check,
-            async (_, needs, cancellationToken) => new RemoteComputerExportProblems(
-                await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false)));
+            async (_, needs, cancellationToken) => new RemoteComputerExportProblems(await FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false)));
         methods.AddForComputers<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(capability, RemoteComputerExportMethods.Install,
             (_, parameters, cancellationToken) => InstallAsync(parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
-            (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters).WaitAsync(cancellationToken));
+            (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters.Id, parameters.Job, export => export.Prepare(_contents))
+                .WaitAsync(cancellationToken));
+        if (_scenes is { } scenes)
+        {
+            methods.AddForComputers<RemoteComputerExportSceneParams, RemoteComputerExport>(
+                RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene,
+                (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters, scenes).WaitAsync(cancellationToken));
+        }
+
         methods.AddForComputers<RemoteComputerExportParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Status,
             (session, parameters, _) => Task.FromResult(GetState(session.Peer, parameters.Id)));
         methods.AddForComputers<RemoteComputerExportParams, object?>(capability, RemoteComputerExportMethods.Remove,
@@ -62,6 +74,19 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             });
     }
 
+    private async Task<IReadOnlyList<RemoteComputerExportProblem>> FindProblemsAsync(RemoteComputerExportNeeds needs, CancellationToken cancellationToken)
+    {
+        if (needs.Scene is not { } scene || _scenes is null) return await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false);
+
+        (string Path, bool IsMedia)[] files = await _scenes.ReadAsync(
+            scene, found => HostedExport.FindSources(found, OwnScene.GetRange(found, scene.Range), needs.Format)
+                .Select(source => (source.Uri.LocalPath, source is VideoSource or SoundSource)).Distinct().ToArray(), cancellationToken).ConfigureAwait(false);
+        needs = needs with { MediaTypes = [.. files.Where(file => file.IsMedia).Select(file => Path.GetExtension(file.Path)).Distinct()] };
+        IReadOnlyList<RemoteComputerExportProblem> problems = await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false);
+        string[] missing = [.. files.Select(file => file.Path).Where(path => !File.Exists(path)).Select(path => Path.GetFileName(path))];
+        return missing.Length == 0 ? problems : [.. problems, HostedExport.DescribeUnreadable(missing)];
+    }
+
     private Task<RemoteComputerExportInstallResult> InstallAsync(RemoteComputerExportInstallParams parameters)
     {
         switch (parameters)
@@ -69,7 +94,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             case { Component: { } component, Extension: null }:
                 return _services.InstallComponentAsync(component);
             case { Component: null, Extension: { } package }:
-                if (!package.IsValid || !_contents.Contains(package)) throw HostedExport.Missing([package]);
+                if (!package.IsValid || !_contents.Contains(package)) throw SentProject.Missing([package]);
                 return _services.InstallExtensionAsync(_contents.GetPath(package));
             default:
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Name either a component or the package of an extension.");
@@ -125,17 +150,31 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         }
     }
 
-    private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, RemoteComputerExportStartParams parameters)
+    // The scene is copied here, so edits made from now on do not reach the export, however long it waits for its turn.
+    private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, RemoteComputerExportSceneParams parameters, IHostedScenes scenes)
+    {
+        if (!_store.IsLinked(computer)) throw NotLinked();
+
+        SceneSnapshot.SceneCapture capture = await scenes.ReadAsync(parameters.Scene, SceneSnapshot.Capture, _stop.Token).ConfigureAwait(false);
+        RemoteContent job = OwnScene.Identify(parameters, capture);
+        var settings = new HostedExportSettings(
+            parameters.FileName, parameters.Format, parameters.VideoSettings, parameters.AudioSettings, parameters.FrameFit, parameters.Supersampling,
+            parameters.SizeLimit);
+        return await StartAsync(computer, parameters.Id, job, export => export.Prepare(new OwnScene(settings, capture, parameters.Scene.Range))).ConfigureAwait(false);
+    }
+
+    // job stands for what is exported and how.
+    private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, Guid id, RemoteContent job, Action<HostedExport> prepare)
     {
         await _starting.WaitAsync().ConfigureAwait(false);
         try
         {
             if (!_store.IsLinked(computer)) throw NotLinked();
 
-            if (Find(computer, parameters.Id) is { } known)
+            if (Find(computer, id) is { } known)
             {
                 // Asked for again, unless the one before came to nothing or was of something else.
-                if (known.Job == parameters.Job
+                if (known.Job == job
                     && known.State is { State: not (RemoteComputerExportState.Failed or RemoteComputerExportState.Stopped) } state)
                     return state;
 
@@ -144,7 +183,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
 
             // Of its own: what is left of an earlier export with the ID can still be on its way out.
             string folder = Path.Combine(_directory, Guid.NewGuid().ToString("N"));
-            var export = new HostedExport(_services, Offer, folder, computer, _nameOf(computer), parameters.Id, parameters.Job)
+            var export = new HostedExport(_services, Offer, folder, computer, _nameOf(computer), id, job)
             {
                 StoppedWithItsQueue = StopAll,
             };
@@ -156,7 +195,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
                 if (_store.IsLinked(computer)) _tell(computer, state);
             };
             // Reads the drive.
-            await Task.Run(() => export.Prepare(_contents)).ConfigureAwait(false);
+            await Task.Run(() => prepare(export)).ConfigureAwait(false);
             Add(export);
             RemoteComputerExport started = export.State;
             if (_store.IsLinked(computer)) return started;

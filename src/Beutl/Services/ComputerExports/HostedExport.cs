@@ -6,9 +6,9 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
+using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
@@ -26,8 +26,8 @@ internal sealed class ComputerExportException(RemoteComputerExportProblem proble
     public RemoteComputerExportProblem Problem { get; } = problem;
 }
 
-// An export that this computer makes for another one, in a folder of its own: the files of the project under their names, and what
-// came of it. The folder outlives this process once the export has ended.
+// An export that this computer makes for another one, in a folder of its own: the files that were sent for it, and what came of it. The
+// folder outlives this process once the export has ended.
 internal sealed class HostedExport : IRunningOutput
 {
     private const string FilesFolder = "files";
@@ -36,9 +36,6 @@ internal sealed class HostedExport : IRunningOutput
     private const string RecordFile = "export.json";
     // Keeps a problem below the size that a message can have.
     private const int MaxNames = 100;
-    private const int MaxMessages = 10;
-    // Decoders can be short of memory, or of the graphics card.
-    private const int MaxDecoders = 4;
     // How often the other computer is told how far the export is.
     private static readonly TimeSpan s_tellInterval = TimeSpan.FromMilliseconds(500);
 
@@ -52,7 +49,7 @@ internal sealed class HostedExport : IRunningOutput
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _gate = new();
     private readonly string _computerName;
-    private RemoteComputerExportJob? _job;
+    private HostedExportSource? _source;
     private string _name = "";
     private RemoteComputerExport _state;
     private IDisposable? _offered;
@@ -136,37 +133,14 @@ internal sealed class HostedExport : IRunningOutput
 
     internal Action? StoppedWithItsQueue { get; init; }
 
-    // Puts the files where the project expects them. ContentsChanged when some of them have not been sent.
+    // For a project that was sent. ContentsChanged when some of its files are not here.
     public void Prepare(RemoteContentStore contents)
     {
-        if (!Job.IsValid || !contents.Contains(Job)) throw Missing([Job]);
+        var project = SentProject.Read(contents, Job, Path.Combine(_folder, FilesFolder));
+        Prepare(project);
         try
         {
-            using FileStream stream = File.OpenRead(contents.GetPath(Job));
-            _job = JsonSerializer.Deserialize<RemoteComputerExportJob>(stream, RemoteJson.Options);
-        }
-        catch (JsonException ex)
-        {
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, ex.Message);
-        }
-
-        if (_job is not { } job || job.Files.Any(file => !file.Content.IsValid))
-            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The job of the export is not valid.");
-        RemoteContent[] missing = [.. job.Files.Select(file => file.Content).Where(content => !contents.Contains(content)).Distinct()];
-        if (missing.Length > 0) throw Missing(missing);
-
-        _name = RemoteFilePaths.RemoveInvalidCharacters(job.FileName, "export");
-        DeleteFolder();
-        try
-        {
-            foreach (RemoteComputerExportFile file in job.Files)
-            {
-                string path = FindFile(file.Path);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                // The project knows its files by name, and the store by their contents. The file stays while the export needs it,
-                // whatever becomes of the store.
-                FileCopies.Link(contents.GetPath(file.Content), path);
-            }
+            project.Place(contents);
         }
         catch (Exception ex)
         {
@@ -175,23 +149,19 @@ internal sealed class HostedExport : IRunningOutput
         }
     }
 
-    internal static RemoteRpcException Missing(IReadOnlyList<RemoteContent> contents) => new(
-        RemoteErrorCodes.ContentsChanged, "The host does not have all the files of the export.",
-        RemoteJson.ToElement(new RemoteContentsChanged([.. contents.Take(RemoteContentList.MaxCount).Select(content => content.Sha256)])));
-
-    // The path comes from the other computer, whose system may allow names that this one does not.
-    private string FindFile(string path)
+    public void Prepare(HostedExportSource source)
     {
-        string root = Path.Combine(_folder, FilesFolder);
-        string[] parts = path.Split('/');
-        if (Array.Exists(parts, part => part is "" or "." or ".." || part.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
-            throw new ComputerExportException(new RemoteComputerExportProblem(RemoteComputerExportProblemKind.Media, [path]));
-        return Path.Combine([root, .. parts]);
+        _source = source;
+        _name = RemoteFilePaths.RemoveInvalidCharacters(source.Settings.FileName, "export");
+        DeleteFolder();
     }
 
     // Ends in any case, and does not fail.
     public async Task RunAsync()
     {
+        HostedExportSource source = _source!;
+        // The export stays for a day, and what it is made from can be large.
+        _source = null;
         // It was stopped while it waited.
         if (Ended.IsCompleted) return;
 
@@ -200,7 +170,7 @@ internal sealed class HostedExport : IRunningOutput
             _stop.Token.ThrowIfCancellationRequested();
             Show(new RemoteComputerExport(State.Id, RemoteComputerExportState.Running), isNews: true);
             _progress.Start();
-            End(RemoteComputerExportState.Completed, results: await ExportAsync(_job!, _stop.Token).ConfigureAwait(false));
+            End(RemoteComputerExportState.Completed, results: await ExportAsync(source, _stop.Token).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
@@ -213,18 +183,16 @@ internal sealed class HostedExport : IRunningOutput
         }
     }
 
-    private async Task<RemoteContentFile[]> ExportAsync(RemoteComputerExportJob job, CancellationToken cancellationToken)
+    private async Task<RemoteContentFile[]> ExportAsync(HostedExportSource source, CancellationToken cancellationToken)
     {
-        (Project project, Scene scene) = OpenScene(job);
-        // The fonts that came with the project go before those of this computer.
-        FontManager fonts = _services.Fonts.Fork();
-        fonts.LoadExportFonts(project, job.Fonts is { } known ? ReadFonts(known) : null);
-        ChosenEncoder encoder = await _services.ChooseEncoderAsync(job.Format, job.VideoSettings, job.AudioSettings, cancellationToken).ConfigureAwait(false);
-        CheckMedia(job, scene, cancellationToken);
-        FrameFitMode fit = Enum.TryParse(job.FrameFit, out FrameFitMode mode) ? mode : FrameFitMode.Letterbox;
-        if (job.Format.Video is { } video)
+        HostedExportSettings settings = source.Settings;
+        (Scene scene, FontManager fonts) = source.Open(_services.Fonts);
+        ChosenEncoder encoder = await _services.ChooseEncoderAsync(settings.Format, settings.Video, settings.Audio, cancellationToken).ConfigureAwait(false);
+        CheckMedia(source, scene, cancellationToken);
+        FrameFitMode fit = Enum.TryParse(settings.FrameFit, out FrameFitMode mode) ? mode : FrameFitMode.Letterbox;
+        if (settings.Format.Video is { } video)
         {
-            CheckSize(scene, job.Supersampling);
+            CheckSize(scene, settings.Supersampling);
             // Without it, the export would succeed with the 3D objects missing.
             await StillRenderer.ThrowIfGpuContextUnavailableAsync(scene, null, cancellationToken).ConfigureAwait(false);
             await DrawPictureAsync(scene, fonts, new PixelSize(video.Width, video.Height), fit).ConfigureAwait(false);
@@ -234,13 +202,13 @@ internal sealed class HostedExport : IRunningOutput
         Directory.CreateDirectory(folder);
         var export = new SceneExport(scene, encoder.Encoder, Path.Combine(folder, Name))
         {
-            FrameRate = Rational.TryParse(job.Format.Video?.FrameRate, CultureInfo.InvariantCulture, out Rational rate) ? rate : scene.GetFrameRate(),
-            SampleRate = job.Format.Audio?.SampleRate ?? scene.GetSampleRate(),
-            RenderScale = Math.Max(1, job.Supersampling),
+            FrameRate = GetRate(settings.Format) ?? scene.GetFrameRate(),
+            SampleRate = settings.Format.Audio?.SampleRate ?? scene.GetSampleRate(),
+            RenderScale = Math.Max(1, settings.Supersampling),
             FrameFit = fit,
             Video = encoder.Video,
             Audio = encoder.Audio,
-            SizeLimit = job.SizeLimit,
+            SizeLimit = settings.SizeLimit,
             Publishing = _progress.Publish,
         };
         (IReadOnlyList<string> files, _) = await export.RunAsync(fonts, _services.Decoders, _progress, cancellationToken).ConfigureAwait(false);
@@ -258,69 +226,23 @@ internal sealed class HostedExport : IRunningOutput
         return LocateResults(await ContentHashes.ComputeAsync(list, cancellationToken).ConfigureAwait(false), results);
     }
 
-    // Without what the project cannot be read with, such as an extension, the video would come out different and nobody would be told.
-    private (Project, Scene) OpenScene(RemoteComputerExportJob job)
+    private static Rational? GetRate(RemoteComputerExportFormat format)
+        => Rational.TryParse(format.Video?.FrameRate, CultureInfo.InvariantCulture, out Rational rate) ? rate : null;
+
+    // What an export of a part of a scene reads from files. On the thread that owns the scene.
+    public static IEnumerable<IFileSource> FindSources(Scene scene, TimeRange range, RemoteComputerExportFormat format)
+        => ExportSourceValidator.EnumerateFileSources(
+            scene, ExportRange.From(scene, range), format.Video is not null, format.Audio is not null, GetRate(format));
+
+    public static RemoteComputerExportProblem DescribeUnreadable(IEnumerable<string> names)
+        => new(RemoteComputerExportProblemKind.Media, [.. names.Distinct().Take(MaxNames)]);
+
+    private void CheckMedia(HostedExportSource source, Scene scene, CancellationToken cancellationToken)
     {
-        var folders = new SharedMediaFolders(
-            [new(RemoteComputerExportJob.FolderName, Path.Combine(_folder, FilesFolder))], Path.Combine(_folder, "elsewhere"));
-        using (SharedMediaFolders.Use(folders))
-        using (DeserializationIncidents.Capture capture = DeserializationIncidents.BeginCapture())
-        {
-            Project project = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(FindFile(job.Project)));
-            HashSet<Guid?> unreadable = [.. job.Unreadable ?? []];
-            DeserializationIncidents.DeserializationIncident[] incidents =
-                [.. capture.Incidents.Where(incident => !unreadable.Contains(incident.ObjectId))];
-            if (incidents.Length > 0) throw new ComputerExportException(Describe(incidents));
-
-            // An application of its own keeps the expressions of the project from reaching the projects that are open here.
-            _ = new BeutlApplication { Projects = { project } };
-            return (project, project.Items.OfType<Scene>().FirstOrDefault(scene => scene.Id.Value == job.Scene)
-                ?? throw new InvalidDataException("The project of the export does not have its scene."));
-        }
-    }
-
-    private static RemoteComputerExportProblem Describe(DeserializationIncidents.DeserializationIncident[] incidents)
-    {
-        (string? Type, string? Message)[] objects =
-        [
-            .. incidents.Select(incident => (
-                incident.TypeName ?? (incident.Fallback?.TryGetTypeName(out string? name) == true ? name : null),
-                incident.Message ?? incident.Fallback?.ErrorMessage)),
-        ];
-        string[] unknown = [.. objects.Select(obj => obj.Type).OfType<string>().Where(type => TypeFormat.ToType(type) is null).Distinct()];
-        return unknown.Length > 0
-            ? new RemoteComputerExportProblem(RemoteComputerExportProblemKind.Types, unknown)
-            : new RemoteComputerExportProblem(RemoteComputerExportProblemKind.Other,
-                Message: string.Join('\n', objects.Select(obj => $"{obj.Type}: {obj.Message}").Distinct().Take(MaxMessages)));
-    }
-
-    private static ExportFonts ReadFonts(RemoteComputerExportFonts fonts) => new(
-        fonts.Faces.DistinctBy(face => face.Name).ToDictionary(face => face.Name, face => new Typeface(
-            new FontFamily(face.Family), Enum.TryParse(face.Style, out FontStyle style) ? style : FontStyle.Normal, (FontWeight)face.Weight)),
-        new FontFamily(fonts.Default), [.. fonts.Fallback.Select(name => new FontFamily(name))], fonts.Emoji is { } emoji ? new FontFamily(emoji) : null);
-
-    // What the other computer reads has to open here too, where the system can have other codecs.
-    private void CheckMedia(RemoteComputerExportJob job, Scene scene, CancellationToken cancellationToken)
-    {
-        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
-            scene, ExportRange.From(scene), job.Format.Video is not null, job.Format.Audio is not null,
-            Rational.TryParse(job.Format.Video?.FrameRate, CultureInfo.InvariantCulture, out Rational rate) ? rate : null);
-        string root = Path.Combine(_folder, FilesFolder);
-        string[] unreadable =
-        [
-            // A file of this computer that happens to be where the project looks is not the one that was meant.
-            .. sources.Where(path => RemoteFilePaths.IsOutside(root, path)).Select(path => Path.GetFileName(path)),
-            .. ExportSourceValidator.GetMissingPaths(sources).Select(path => Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/')),
-            .. job.Files.Where(file => file.Streams is not null)
-                .AsParallel().WithDegreeOfParallelism(MaxDecoders).WithCancellation(cancellationToken)
-                .Where(file => Enum.TryParse(file.Streams, out MediaMode streams) && !MediaCheck.CanOpen(_services.Decoders, FindFile(file.Path), streams))
-                .Select(file => file.Path),
-        ];
-        if (unreadable.Length > 0)
-        {
-            throw new ComputerExportException(new RemoteComputerExportProblem(
-                RemoteComputerExportProblemKind.Media, [.. unreadable.Distinct().Take(MaxNames)]));
-        }
+        HashSet<string> paths =
+            [.. FindSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value), source.Settings.Format).Select(file => file.Uri.LocalPath)];
+        string[] unreadable = [.. source.FindUnreadable(paths, _services.Decoders, cancellationToken)];
+        if (unreadable.Length > 0) throw new ComputerExportException(DescribeUnreadable(unreadable));
     }
 
     // For the lists of exports. Nothing else draws the scene yet.

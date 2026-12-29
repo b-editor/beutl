@@ -242,6 +242,8 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
+        // It has no link with this one any more, or nobody is signed in.
+        if (_elsewhere is { } elsewhere && _computer is null) Refuse(string.Format(ExportStrings.Computer_Unlinked, elsewhere.Computer.Name));
         if (Scene.Children.Count == 0) Refuse(ExportStrings.SceneEmpty);
         if (draft.Controller.Value is not { } controller)
         {
@@ -250,8 +252,8 @@ internal sealed partial class ExportPanelViewModel
         }
 
         // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
-        if (_computer is null && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
-        if (_computer is null && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
+        if (IsExportedHere && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
+        if (IsExportedHere && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
             && await installer.FindInstalledAsync() is null)
         {
             notices.Add(new ExportNoticeViewModel(
@@ -268,7 +270,7 @@ internal sealed partial class ExportPanelViewModel
         if (missing.Count > 0)
         {
             notices.Add(new ExportNoticeViewModel(
-                string.Format(ExportStrings.MissingMedia, missing.Count), ExportStrings.Relink, () => _ = _editor.ShowMissingMediaAsync()));
+                string.Format(ExportStrings.MissingMedia, missing.Count), ExportStrings.Relink, () => _ = (_editor as EditViewModel)?.ShowMissingMediaAsync()));
             canExport = false;
         }
 
@@ -312,7 +314,7 @@ internal sealed partial class ExportPanelViewModel
     // Nothing is on the timeline any more, and the scene goes on.
     private void AddEmptyEndNotice(List<ExportNoticeViewModel> notices)
     {
-        if (_range is not null || Scene.Children.Count == 0) return;
+        if (_range is not null || Scene.Children.Count == 0 || !_editor.HasAllElements) return;
 
         TimeRange scene = SceneRange;
         MediaTime end = Scene.Children.Max(element => element.Range.End);

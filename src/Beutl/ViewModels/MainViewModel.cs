@@ -128,7 +128,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _editorService.AgentWorkspaceHost?.ThreadSessions.StopTurnsOfProjectsNotLoaded(
                 file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft));
 
-        OtherProjects = new OtherProjectSlot(_projectService, Services);
+        OtherProjects = new OtherProjectSlot(_projectService, _editorService, Services);
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         // What the user picks of a scene in a window of its own brings that window to the front.
         Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
@@ -157,6 +157,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             .Select(tab => tab?.Context ?? Observable.Return<IEditorContext?>(null))
             .Switch()
             .Select(context => (context as EditViewModel)?.ExportPanel)
+            .CombineLatest(OtherProjects.ExportPanel, static (own, other) => other ?? own)
             .ToReadOnlyReactivePropertySlim();
         Status = new TitleBarStatusViewModel(
             IsRunningStartupTasks,
@@ -198,7 +199,7 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     public EditorHostViewModel EditorHost { get; }
 
-    // What the export button of the title bar opens, for the scene that shows. Null while none does.
+    // What the export button of the title bar opens, for the scene that shows, also when it is on another computer. Null while none does.
     internal ReadOnlyReactivePropertySlim<Export.ExportPanelViewModel?> ExportPanel { get; }
 
     public ProjectListViewModel ProjectList { get; }

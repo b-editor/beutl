@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
+using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.FFmpegIpc;
@@ -18,6 +19,7 @@ using Beutl.RemoteControl;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Beutl.Services.PrimitiveImpls;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,8 +46,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private const string VideoSettingsKey = "VideoSettings";
     private const string AudioSettingsKey = "AudioSettings";
 
-    private readonly EditViewModel _editViewModel;
-    internal INotificationService Notifications => _editViewModel.GetRequiredService<INotificationService>();
+    private readonly IExportEditor _editor;
+    internal INotificationService Notifications => _editor.GetRequiredService<INotificationService>();
     private readonly ILogger _logger = Log.CreateLogger<OutputViewModel>();
     private readonly ReadOnlyObservableCollection<ControllableEncodingExtension> _encoders;
     private readonly CompositeDisposable _disposable = [];
@@ -57,10 +59,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private TaskCompletionSource _left = new();
     private bool _stopsQueue;
 
-    public OutputViewModel(EditViewModel editViewModel)
+    internal OutputViewModel(IExportEditor editor)
     {
-        _editViewModel = editViewModel;
-        Model = editViewModel.Scene;
+        _editor = editor;
+        Model = editor.Scene;
         Controller = SelectedEncoder
             .CombineLatest(DestinationFile)
             .CombineWithPrevious()
@@ -118,7 +120,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposable);
 
-        _editViewModel.ExtensionProvider
+        editor.GetRequiredService<ExtensionProvider>()
             .GetExtensions<ControllableEncodingExtension>()
             .AsObservableChangeSet()
             .Filter(DestinationFile.Select<string?, Func<ControllableEncodingExtension, bool>>(f => f == null
@@ -155,14 +157,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// <summary>How many bytes the file may have, or null for any number. One that has more is encoded again.</summary>
     internal long? SizeLimit { get; set; }
 
-    /// <summary>The computer that exports, or null for this one.</summary>
-    internal ExportComputer? Computer { get; set; }
+    /// <summary>The computer that exports, or null for this one. A scene of another computer is exported there.</summary>
+    internal ExportComputer? Computer { get => _editor.Elsewhere?.Computer ?? field; set; }
 
     string? IOutputElsewhere.ComputerKey => Computer?.Key.Value;
 
     string? IOutputElsewhere.ComputerName => Computer?.Name;
 
-    private SentExports? SentExports => _editViewModel.GetService<RemoteControlService>()?.SentExports;
+    private SentExports? SentExports => _editor.GetService<RemoteControlService>()?.SentExports;
 
     /// <summary>Tells the exports that another computer makes for this output from all others. It is saved with the output.</summary>
     public Guid Id { get; private set; } = Guid.NewGuid();
@@ -272,7 +274,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         {
             LogEncodingSettings(selectedEncoder, export);
             (IReadOnlyList<string> files, long bytes) = await export.RunAsync(
-                _editViewModel.GetRequiredService<Beutl.Media.FontManager>(), _editViewModel.GetRequiredService<DecoderRegistry>(),
+                _editor.GetRequiredService<Beutl.Media.FontManager>(), _editor.GetRequiredService<DecoderRegistry>(),
                 _progress, cancellationToken);
             _written = (files[0], bytes);
             _preparation = export.Preparation;
@@ -348,17 +350,20 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         ControllableEncodingExtension? encoder = SelectedEncoder.Value;
         EncodingController? controller = Controller.Value;
         EnsureHasSettings(file, encoder, controller);
+        var settings = new ComputerExportSettings(
+            Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
+            EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
+            FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit);
+        if (_editor.Elsewhere is { } elsewhere)
+            return new SentExportRequest(Id, computer, file, Model.Id.Value, new SceneThere(elsewhere.Describe(Range.Value)), settings);
+
         IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
             Model, Range.Value is { } range ? ExportRange.From(Model, range) : ExportRange.From(Model), controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
-        var request = new SentExportRequest(
-            Id, computer, file, SceneSnapshot.Capture(Model), Model.Id.Value, _editViewModel.GetRequiredService<Beutl.Media.FontManager>(), Range.Value,
-            new ComputerExportSettings(
-                Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
-                EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
-                FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit),
+        var scene = new SceneToSend(
+            SceneSnapshot.Capture(Model), Range.Value, _editor.GetRequiredService<Beutl.Media.FontManager>(),
             Model.FindHierarchicalParent<Project>()?.MinAppVersion ?? FileFormat.Floor);
         EnsureNoSourceIsMissing(await Task.Run(() => ExportSourceValidator.GetMissingPaths(sources), cancellationToken));
-        return request;
+        return new SentExportRequest(Id, computer, file, Model.Id.Value, scene, settings);
     }
 
     // An output that an earlier version saved can lack some.
@@ -443,9 +448,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     {
         // Every editor of every window shares one frame cache budget, so clearing it for this export
         // makes room in the background tabs and in the other windows too.
-        _editViewModel.EditorService.ClearAllEditorCaches();
+        _editor.EditorService.ClearAllEditorCaches();
         // An export prepares on a worker, and the tabs change on the UI thread.
-        EditViewModel[] editors = Dispatcher.UIThread.Invoke(() => _editViewModel.EditorService.TabItems
+        EditViewModel[] editors = Dispatcher.UIThread.Invoke(() => _editor.EditorService.TabItems
             .Select(item => item.Context.Value)
             .OfType<EditViewModel>()
             .ToArray());
@@ -551,9 +556,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     private void ReadFromJsonCore(JsonObject json, bool applyingPreset)
     {
-        if (DestinationFile.Value == null && applyingPreset)
+        if (DestinationFile.Value == null && applyingPreset && Model.Uri is { LocalPath: { } path })
         {
-            string path = Model.Uri!.LocalPath;
             DestinationFile.Value = Path.Combine(
                 Path.GetDirectoryName(path)!,
                 $"{Path.GetFileNameWithoutExtension(path)}.mp4");
@@ -574,7 +578,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         if (json.TryGetPropertyValueAsJsonValue(nameof(SelectedEncoder), out string? encoderStr)
             && TypeFormat.ToType(encoderStr) is { } encoderType
-            && _editViewModel.ExtensionProvider.GetExtensions<ControllableEncodingExtension>()
+            && _editor.GetRequiredService<ExtensionProvider>().GetExtensions<ControllableEncodingExtension>()
                 .FirstOrDefault(x => x.GetType() == encoderType) is { } encoder)
         {
             SelectedEncoder.Value = encoder;

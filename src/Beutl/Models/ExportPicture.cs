@@ -21,6 +21,12 @@ internal static class ExportPicture
     {
         renderer.Render(renderer.Compositor.EvaluateGraphics(time));
         using Bitmap frame = renderer.Snapshot();
+        return Fit(frame, output, fit);
+    }
+
+    // A frame in the shape of the output.
+    public static Bitmap Fit(Bitmap frame, PixelSize output, FrameFitMode fit)
+    {
         using Bitmap shown = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
         return fit == FrameFitMode.Letterbox
             ? AddBars(shown, output)

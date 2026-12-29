@@ -3,6 +3,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Services.OtherComputers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -27,7 +28,9 @@ internal sealed partial class ExportPanelViewModel : IDisposable
 
     private readonly ILogger _logger = Log.CreateLogger<ExportPanelViewModel>();
     private readonly CompositeDisposable _disposables = [];
-    private readonly EditViewModel _editor;
+    private readonly IExportEditor _editor;
+    // Where the scene is when that is another computer, which exports it then.
+    private readonly SceneElsewhere? _elsewhere;
     private readonly OutputService _service;
     private readonly OutputQueue _queue;
     private readonly INotificationService _notifications;
@@ -35,12 +38,13 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     private bool _isRestored;
     private bool _isDisposed;
 
-    public ExportPanelViewModel(EditViewModel editor)
+    public ExportPanelViewModel(IExportEditor editor)
     {
         _editor = editor;
+        _elsewhere = editor.Elsewhere;
         _notifications = editor.GetRequiredService<INotificationService>();
         _queue = new OutputQueue(editor.GetRequiredService<IOutputRunHost>(), _notifications);
-        _service = new OutputService(editor);
+        _service = _elsewhere is null ? new OutputService(editor) : new OutputService(editor, _elsewhere.QueueFile);
         _edits = new SerialDisposable().DisposeWith(_disposables);
         _draftChanges = new SerialDisposable().DisposeWith(_disposables);
         _progress = new SerialDisposable().DisposeWith(_disposables);
@@ -62,6 +66,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         InitializeSettings();
         InitializePresets();
         Page.Skip(1).Subscribe(_ => OnPageChanged()).DisposeWith(_disposables);
+        _elsewhere?.Picture.Skip(1).Subscribe(_ => RenewThumbnail()).DisposeWith(_disposables);
         // Once the scene is there, as its queue is read for them.
         if (SentExports?.HasExportOf(Scene.Id.Value) == true) Dispatcher.UIThread.Post(ResumeExports);
 

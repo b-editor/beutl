@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>Không có gì để gửi</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>Cần nhận  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>Cần nhận  {0} ({1})</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>Đang kiểm tra {0}…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>Máy tính khác nhận dự án cùng tệp phương tiện và phông chữ, xuất rồi gửi tệp về thư mục đã chọn ở đây.</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0} xuất dự án, và tệp được đưa về thư mục đã chọn ở đây.</value>
   </data>
 </root>

@@ -1,0 +1,256 @@
+﻿using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Beutl.Audio;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Language;
+using Beutl.Media;
+using Beutl.RemoteControl;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.ViewModels.Export;
+using Beutl.Views;
+using Beutl.Views.Export;
+
+namespace Beutl.HeadlessUITests.ProjectSync;
+
+// The export of a project of another computer: that one makes it, and the file comes to this one. The sound of the scene is exported,
+// which needs no graphics card.
+[TestFixture, NonParallelizable]
+public sealed class OtherProjectExportTests
+{
+    private const string StudioName = "Studio PC";
+    private const string File = "trip.mp3";
+    private OtherProjectStage _stage = null!;
+
+    private ExportPanelViewModel Panel => _stage.Panel;
+
+    private string Destination => _stage.Harness.PathOf(File);
+
+    // Every test disposes it itself, as nothing is torn down after one that fails.
+    private async Task<OtherProjectStage> StartAsync(bool isOld = false, bool opensPanel = true)
+    {
+        _stage = await OtherProjectStage.StartAsync(isOld);
+        if (!opensPanel) return _stage;
+
+        await _stage.OpenAsync();
+        await _stage.Harness.OpenPanelAsync();
+        return _stage;
+    }
+
+    // Exports the sound, and stands still half way over there.
+    private async Task<TaskCompletionSource> StartExportAsync()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _stage.StudioEncoder.Release = release.Task;
+        await _stage.Harness.NameSoundAsync(File);
+        Panel.Export();
+        await _stage.UntilAsync(() => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0.4), "The export does not begin.");
+        return release;
+    }
+
+    [AvaloniaTest]
+    public async Task The_other_computer_exports_and_the_file_arrives_here()
+    {
+        await using OtherProjectStage stage = await StartAsync(opensPanel: false);
+        ExportButton button = _stage.Window.GetVisualDescendants().OfType<ExportButton>().Single();
+        Assert.That(button.IsEffectivelyVisible, Is.False, "There is nothing to export on the start screen.");
+        await _stage.OpenAsync();
+        Assert.That(button.IsEffectivelyVisible, Is.True);
+        HeadlessTestHelpers.Click(button.GetVisualDescendants().OfType<Button>().Single(), move: true, ticks: 4);
+        await _stage.Harness.SettleAsync();
+        await _stage.Harness.NameSoundAsync(File);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((Panel.HasComputers.Value, Panel.ComputerName.Value), Is.EqualTo((true, StudioName)));
+            Assert.That(Panel.GetComputers().Select(computer => (computer.Name, computer.Detail, computer.IsSelected)), Is.EqualTo(new[] { (StudioName, (string?)null, true) }));
+            Assert.That(Panel.ComputersTip, Does.StartWith(StudioName));
+            Assert.That(_stage.Harness.Notices, Is.Empty);
+            Assert.That(Panel.TimeText.Value, Is.EqualTo(string.Format(ExportStrings.ToReceive, Panel.SizeText.Value)));
+            Assert.That(Panel.SizeText.Value, Is.Not.Empty);
+            Assert.That(Panel.CanExport.Value, Is.True);
+        }
+
+        Panel.Export();
+        await _stage.Harness.WaitUntilIdleAsync();
+
+        ExportJobViewModel job = Panel.PastJobs.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(job.IsCompleted.Value, Is.True, job.Status.Value);
+            Assert.That(job.Status.Value, Does.EndWith(ExportFormat.Separator + StudioName));
+            Assert.That((job.Item.Result?.File, new FileInfo(Destination).Length), Is.EqualTo((Destination, 1000)));
+            Assert.That(_stage.StudioEncoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { File }));
+            Assert.That(_stage.Harness.Encoder.Encoded, Is.Empty);
+            Assert.That(_stage.Studio.Answered, Does.Contain(RemoteComputerExportMethods.StartScene).And.Not.Contain(RemoteContentMethods.Receive), "Nothing is sent.");
+        }
+
+        // Neither of the two keeps what is not needed any more.
+        await _stage.UntilAsync(() => !Directory.EnumerateFileSystemEntries(_stage.Studio.ExportsDirectory).Any(), "The studio keeps the file.");
+        await _stage.UntilAsync(() => !Directory.EnumerateFileSystemEntries(_stage.App.SentDirectory).Any(), "Something is left here.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_key_and_the_menu_of_a_scene_here_open_the_panel_too()
+    {
+        await using OtherProjectStage stage = await StartAsync(opensPanel: false);
+        MainMenuItem item = TestShell.MainViewModel.Commands.MenuItems.SelectMany(menu => menu.Items ?? []).Single(item => item.GestureCommand == "editor.export");
+        Assert.That(item.Command!.CanExecute(null), Is.False);
+        await _stage.OpenAsync();
+        Assert.That(item.Command.CanExecute(null), Is.True);
+        item.Command.Execute(null);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Panel.IsOpen.Value, Is.True);
+
+        _stage.Window.GetVisualDescendants().OfType<OtherProjectView>().Single().Focus();
+        _stage.Window.KeyPressQwerty(PhysicalKey.E, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        Assert.That(Panel.IsOpen.Value, Is.False);
+        await OtherProjectStage.CloseAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.That(item.Command.CanExecute(null), Is.False);
+    }
+
+    // The names, the size and the sound of the video are those of the scene over there, also once they have changed.
+    [AvaloniaTest]
+    public async Task The_settings_go_by_the_scene_over_there()
+    {
+        await using OtherProjectStage stage = await StartAsync(opensPanel: false);
+        _stage.StudioScene.FrameSize.Value = new PixelSize(1280, 720);
+        _stage.StudioScene.ChannelLayout.Value = SpeakerLayout.Mono;
+        _stage.TellTimeline();
+        await _stage.OpenAsync();
+        await _stage.Harness.OpenPanelAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Panel.FileName.Value, Is.EqualTo("Summer trip.mp4"));
+            Assert.That(_stage.Harness.Video.DestinationSize.Value, Is.EqualTo(new PixelSize(1280, 720)));
+            Assert.That((_stage.Harness.Audio.Channels.Value, _stage.Harness.Audio.SampleRate.Value), Is.EqualTo((1, 44100)));
+            Assert.That(Panel.LengthText.Value, Is.EqualTo("0:01"));
+            Assert.That(Panel.Purposes.Select(purpose => purpose.Purpose), Does.Not.Contain(ExportPurpose.Extension));
+        }
+
+        _stage.StudioScene.FrameSize.Value = new PixelSize(1080, 1920);
+        _stage.StudioScene.SampleRate.Value = 48000;
+        _stage.StudioScene.ChannelLayout.Value = SpeakerLayout.Stereo;
+        _stage.TellTimeline();
+        await _stage.UntilAsync(() => _stage.Harness.Video.DestinationSize.Value == new PixelSize(1080, 1920), "The size does not change.");
+        Assert.That((_stage.Harness.Audio.Channels.Value, _stage.Harness.Audio.SampleRate.Value), Is.EqualTo((2, 48000)));
+    }
+
+    [AvaloniaTest]
+    public async Task Only_the_part_that_is_chosen_is_exported()
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        await _stage.Harness.NameSoundAsync(File);
+        Panel.RangeStart.Value = 0.2;
+        Panel.RangeEnd.Value = 0.7;
+        await _stage.Harness.SettleAsync();
+        long samples = 0;
+        _stage.StudioEncoder.Encoding = (_, sound) =>
+        {
+            samples = sound.SampleCount;
+            return Task.CompletedTask;
+        };
+
+        Panel.Export();
+        await _stage.Harness.WaitUntilIdleAsync();
+
+        Assert.That(Panel.PastJobs.Single().IsCompleted.Value, Is.True, Panel.PastJobs.Single().Status.Value);
+        Assert.That(samples, Is.EqualTo(22050).Within(10));
+    }
+
+    [AvaloniaTest]
+    public async Task What_is_missing_over_there_is_told_before()
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        await _stage.Harness.NameSoundAsync(File);
+        Assert.That(Panel.CanExport.Value, Is.True);
+
+        System.IO.File.Delete(_stage.Sound);
+        _stage.StudioScene.Children[0].Length.Value = MediaTime.FromSeconds(0.8);
+        _stage.TellTimeline();
+        await _stage.UntilAsync(() => _stage.Harness.Notices.Any(), "Nothing is told.");
+
+        Assert.That(_stage.Harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.Computer_NoMedia, StudioName, "sound.wav") }));
+        Assert.That(Panel.CanExport.Value, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task An_older_Beutl_over_there_cannot_do_it()
+    {
+        await using OtherProjectStage stage = await StartAsync(isOld: true);
+
+        Assert.That(_stage.Harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.Computer_TooOld, StudioName) }));
+        Assert.That(Panel.CanExport.Value, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task Nothing_can_be_exported_while_the_other_computer_is_away()
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        await _stage.Studio.StopAsync();
+        await _stage.UntilAsync(() => !Panel.CanExport.Value && _stage.Harness.Notices.Any(), "Nothing is told.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_stage.Harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.Computer_Offline, StudioName) }));
+            Assert.That((Panel.ComputerName.Value, Panel.GetComputers().Single().Detail), Is.EqualTo((StudioName, SettingsStrings.OtherComputers_Offline)));
+        }
+
+        await _stage.Studio.StartAsync();
+        await _stage.UntilAsync(() => Panel.CanExport.Value && !_stage.Harness.Notices.Any(), "It does not go on.");
+    }
+
+    // It does not need the project any more once the studio has taken it on.
+    [AvaloniaTest]
+    public async Task An_export_goes_on_when_the_project_is_closed([Values] bool restarts)
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        TaskCompletionSource release = await StartExportAsync();
+        if (restarts)
+        {
+            await _stage.RestartAsync(async () =>
+            {
+                release.SetResult();
+                await _stage.UntilAsync(() => _stage.StudioEncoder.Encoded.Count == 1 && _stage.Studio.Outputs.Count == 0, "The studio does not go on.");
+            });
+        }
+        else
+        {
+            await OtherProjectStage.CloseAsync();
+            Assert.That(TestShell.MainViewModel.ExportPanel.Value, Is.Null);
+            release.SetResult();
+        }
+
+        await _stage.UntilAsync(() => System.IO.File.Exists(Destination) && TestShell.Editor.RunningOutputs.Value.IsEmpty, "The file does not arrive.");
+        // The queue has it, and the export button tells of it.
+        await _stage.OpenAsync();
+        await _stage.UntilAsync(() => Panel.PastJobs.Count == 1, "The queue does not have the export.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Panel.PastJobs.Single().IsCompleted.Value, Is.True, Panel.PastJobs.Single().Status.Value);
+            Assert.That(Panel.ButtonState.Value, Is.EqualTo(ExportButtonState.Completed));
+            Assert.That(_stage.StudioEncoder.Encoded, Has.Count.EqualTo(1));
+        }
+
+        // From the menu of its row.
+        Panel.PastJobs.Single().Export();
+        await _stage.Harness.WaitUntilIdleAsync();
+        Assert.That((Panel.PastJobs.Single().IsCompleted.Value, _stage.StudioEncoder.Encoded.Count), Is.EqualTo((true, 2)));
+    }
+
+    // The queue shows how far it is, where nothing had to be sent first.
+    [AvaloniaTest]
+    public async Task The_progress_begins_with_the_export()
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        TaskCompletionSource release = await StartExportAsync();
+
+        // Half of what comes before the file does.
+        Assert.That(Panel.ActiveJobs.Single().Ratio.Value, Is.EqualTo(0.45).Within(0.02));
+        release.SetResult();
+        await _stage.Harness.WaitUntilIdleAsync();
+        Assert.That(Panel.PastJobs.Single().IsCompleted.Value, Is.True);
+    }
+}

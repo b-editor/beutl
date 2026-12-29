@@ -2,7 +2,7 @@
 
 using Avalonia.Controls;
 using Beutl.ProjectSystem;
-using Beutl.ViewModels;
+using Beutl.Services.OtherComputers;
 using Beutl.ViewModels.Tools;
 
 namespace Beutl.Services.PrimitiveImpls;
@@ -19,9 +19,9 @@ public sealed class SceneOutputExtension : OutputExtension
         IEditorContext editorContext,
         [NotNullWhen(true)] out IOutputContext? context)
     {
-        if (editorContext is EditViewModel editViewModel)
+        if (editorContext is IExportEditor editor)
         {
-            context = new OutputViewModel(editViewModel);
+            context = new OutputViewModel(editor);
             return true;
         }
         else

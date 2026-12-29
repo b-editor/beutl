@@ -5,6 +5,7 @@ using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.Dock;
+using Beutl.ViewModels.Export;
 using Dock.Model.Core;
 using DynamicData;
 using DynamicData.Binding;
@@ -80,7 +81,7 @@ internal sealed partial class WindowCommands
                 MainMenuItem.Separator,
                 new(Strings.RenameProjectMenu) { Command = MenuBar.RenameProject, Icon = Icon.Rename },
                 new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
-                CreateSceneEditorItem(SceneEditorExtension.ExportCommandId, Icon.ArrowExport),
+                CreateSceneEditorItem(SceneEditorExtension.ExportCommandId, Icon.ArrowExport, KeepsToOneScene ? null : Main.OtherProjects.ExportPanel),
                 new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
                 new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
                 new(Strings.ImportProject) { Command = MenuBar.ImportProject, Icon = Icon.ArrowImport },
@@ -341,8 +342,9 @@ internal sealed partial class WindowCommands
         ];
     }
 
-    // Runs a command of the scene editor on the scene that the window shows.
-    private MainMenuItem CreateSceneEditorItem(string id, Icon? icon = null)
+    // Runs a command of the scene editor on the scene that the window shows. exportPanel is for the one that a scene of another computer
+    // has as well.
+    private MainMenuItem CreateSceneEditorItem(string id, Icon? icon = null, IReadOnlyReactiveProperty<ExportPanelViewModel?>? exportPanel = null)
     {
         _sceneCommands ??= SceneEditorExtension.Instance.ContextCommands.ToDictionary(command => command.Id);
         IObservable<EditViewModel?> selectedEditor = ObserveSelectedEditor().Select(editor => editor as EditViewModel);
@@ -353,6 +355,7 @@ internal sealed partial class WindowCommands
                 : editor.IsEnabled.CombineLatest(editor.CanExecuteChanged.StartWith(Unit.Default),
                     (enabled, _) => enabled && definition.CanRun(editor, new ContextCommandExecution(id) { EditorContext = editor })))
             .Switch()
+            .CombineLatest(exportPanel ?? Observable.Return<ExportPanelViewModel?>(null), static (can, elsewhere) => can || elsewhere is not null)
             .DistinctUntilChanged()
             .ObserveOnUIDispatcher();
         var command = new AsyncReactiveCommand(canExecute).WithSubscribe(Execute);
@@ -369,7 +372,10 @@ internal sealed partial class WindowCommands
         Task Execute()
         {
             if (EnabledSceneEditor is not { } editor)
+            {
+                exportPanel?.Value?.Toggle();
                 return Task.CompletedTask;
+            }
 
             var execution = new ContextCommandExecution(id) { EditorContext = editor };
             return definition.CanRun(editor, execution) ? definition.RunAsync(editor, execution) : Task.CompletedTask;
