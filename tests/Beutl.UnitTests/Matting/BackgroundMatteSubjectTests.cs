@@ -413,6 +413,61 @@ public sealed class BackgroundMatteSubjectTests
         });
     }
 
+    [TestCase(15, TestName = "A_damaged_record_of_a_track_is_followed_again_from_the_one_before_it")]
+    [TestCase(0, TestName = "A_damaged_record_of_an_anchor_has_the_subject_picked_again")]
+    public void A_damaged_record_of_a_track_is_made_again(int damaged)
+    {
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (var models = new Models())
+        using (BackgroundMatteService service = Create(models))
+        using (IBackgroundMatteAnalysis analysis = service.Open(Subject(picks)))
+        {
+            analysis.Want(MatteFrameSet.Range(0, 21));
+            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        string track = Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes"), "*.track").Single();
+        Damage(track, damaged);
+        using var later = new Models();
+        using (BackgroundMatteService service = Create(later))
+        using (IBackgroundMatteAnalysis analysis = service.Open(Subject(picks)))
+        {
+            analysis.Want(MatteFrameSet.Range(0, 26));
+            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        using var file = new TrackFile(track);
+        Assert.Multiple(() =>
+        {
+            // A damaged frame is followed again from the one before it, with all of the memory there. A damaged anchor is picked
+            // again, and what was followed from it is taken up as it is.
+            int again = damaged == 0 ? 21 : damaged;
+            Assert.That(later.Tracker.Followed, Is.EqualTo(Enumerable.Range(again, 26 - again)));
+            Assert.That(later.Tracker.Memories.First(), Is.EqualTo(new[] { 0, again - 6, again - 5, again - 4, again - 3, again - 2, again - 1 }));
+            Assert.That(later.Tracker.Clicked, damaged == 0 ? Is.Not.Empty : Is.Empty);
+            Assert.That(file.TryGet(damaged, out _), Is.True);
+        });
+    }
+
+    // Spoils the mask of the record of one frame: the records follow the header, each with its frame and length.
+    private static void Damage(string track, int frame)
+    {
+        byte[] bytes = File.ReadAllBytes(track);
+        for (int at = 8; at < bytes.Length;)
+        {
+            int length = BitConverter.ToInt32(bytes, at + 16);
+            if (BitConverter.ToUInt64(bytes, at) == (ulong)frame)
+            {
+                const int Before = sizeof(float) + (ITrackerModel.PointerLength * 2);
+                bytes.AsSpan(at + 20 + Before, length - Before).Fill(0xFF);
+            }
+
+            at += 20 + length;
+        }
+
+        File.WriteAllBytes(track, bytes);
+    }
+
     // As on a Mac with an Intel processor, which has no ONNX Runtime.
     [Test]
     public void Without_a_tracker_what_was_followed_elsewhere_is_shown_and_the_rest_fails()

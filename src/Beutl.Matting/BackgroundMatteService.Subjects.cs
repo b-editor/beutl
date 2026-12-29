@@ -117,7 +117,9 @@ public sealed partial class BackgroundMatteService
             return TrackStep.Stepped;
         }
 
-        TrackState state = GetTrack(plan, anchor, file, direction, tracker);
+        if (GetTrack(plan, anchor, file, direction, tracker) is not { } state)
+            return TrackStep.Stepped;
+
         // The frame was passed before and could not be read.
         if ((state.Last - target) * direction >= 0)
             return TrackStep.Unreachable;
@@ -141,8 +143,9 @@ public sealed partial class BackgroundMatteService
         return TrackStep.Stepped;
     }
 
-    // The state of a track: what is left of the last time, or taken up again from the file.
-    private TrackState GetTrack(TrackPlan plan, SubjectAnchor anchor, TrackFile file, int direction, ITrackerModel tracker)
+    // The state of a track: what is left of the last time, or taken up again from the file. Null where the record of the anchor is
+    // damaged.
+    private TrackState? GetTrack(TrackPlan plan, SubjectAnchor anchor, TrackFile file, int direction, ITrackerModel tracker)
     {
         string path = GetTrackPath(plan, anchor);
         for (LinkedListNode<TrackState>? node = _tracks.First; node != null; node = node.Next)
@@ -155,38 +158,55 @@ public sealed partial class BackgroundMatteService
             }
         }
 
-        int last = FindLast(file, anchor.Frame, direction);
-
-        if (!file.TryGet(anchor.Frame, out TrackEntry? picked)
-            || TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? pickedFrame) != FrameRead.Read)
+        // A record that turns out to be damaged while the memory is taken up is forgotten, and the track then ends before it.
+        while (true)
         {
-            throw new BackgroundMatteException($"{plan.Subject.Path} could not be read.");
-        }
-
-        var state = new TrackState(path, direction, SubjectTracker.Start(tracker, pickedFrame!, picked!), anchor.Frame);
-        // Only what the memory keeps of the frames that were followed: the pointers of the last ones, and the pictures of the very last.
-        int first = direction > 0
-            ? Math.Max(anchor.Frame + 1, last - (SubjectTracker.Pointers - 2))
-            : Math.Min(anchor.Frame - 1, last + (SubjectTracker.Pointers - 2));
-        for (int frame = first; (last - frame) * direction >= 0; frame += direction)
-        {
-            if (!file.TryGet(frame, out TrackEntry? entry))
-                break;
-            IEncodedFrame? encoded = null;
-            if ((last - frame) * direction < SubjectTracker.Memories - 1
-                && TryEncode(plan, frame, tracker, false, out encoded) != FrameRead.Read)
+            int last = FindLast(file, anchor.Frame, direction);
+            if (!file.TryGet(anchor.Frame, out TrackEntry? picked))
             {
-                encoded = null;
+                // That of the anchor itself: the subject is picked again before it is followed.
+                if (!file.Contains(anchor.Frame))
+                    return null;
+                throw new BackgroundMatteException($"{plan.Subject.Path} could not be read.");
             }
 
-            state.Tracker.Recall(encoded, entry!);
-        }
+            if (TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? pickedFrame) != FrameRead.Read)
+                throw new BackgroundMatteException($"{plan.Subject.Path} could not be read.");
 
-        state.Last = last;
-        _tracks.AddFirst(state);
-        while (_tracks.Count > MaxTracks)
-            _tracks.RemoveLast();
-        return state;
+            var state = new TrackState(path, direction, SubjectTracker.Start(tracker, pickedFrame!, picked!), anchor.Frame);
+            // Only what the memory keeps of the frames that were followed: the pointers of the last ones, and the pictures of the very
+            // last.
+            int first = direction > 0
+                ? Math.Max(anchor.Frame + 1, last - (SubjectTracker.Pointers - 2))
+                : Math.Min(anchor.Frame - 1, last + (SubjectTracker.Pointers - 2));
+            bool isDamaged = false;
+            for (int frame = first; (last - frame) * direction >= 0; frame += direction)
+            {
+                if (!file.TryGet(frame, out TrackEntry? entry))
+                {
+                    isDamaged = !file.Contains(frame);
+                    break;
+                }
+
+                IEncodedFrame? encoded = null;
+                if ((last - frame) * direction < SubjectTracker.Memories - 1
+                    && TryEncode(plan, frame, tracker, false, out encoded) != FrameRead.Read)
+                {
+                    encoded = null;
+                }
+
+                state.Tracker.Recall(encoded, entry!);
+            }
+
+            if (isDamaged)
+                continue;
+
+            state.Last = last;
+            _tracks.AddFirst(state);
+            while (_tracks.Count > MaxTracks)
+                _tracks.RemoveLast();
+            return state;
+        }
     }
 
     private void MakeOnTheWay(TrackPlan plan, int frame, IMatteModel model, Func<int, bool> isWanted)
