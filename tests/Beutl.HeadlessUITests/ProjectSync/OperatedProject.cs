@@ -232,6 +232,10 @@ internal sealed class OperatedProject
         }
     }
 
+    // Something of a newer Beutl.
+    public void TellUnknown(Guid thread) => _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Event, new RemoteThreadEvents(
+        thread.ToString("D"), [new RemoteTimelineEntry(JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["$type"] = "from-the-future" }))]));
+
     // The agent answers, and the turn is over.
     public void Finish(Guid thread, string answer)
     {

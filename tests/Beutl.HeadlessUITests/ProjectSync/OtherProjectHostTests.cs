@@ -193,6 +193,36 @@ public sealed class OtherProjectHostTests
     }
 
     [AvaloniaTest]
+    public async Task The_settings_of_a_thread_change_over_there_unless_its_agent_is_at_work()
+    {
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            if (request.Text == "Wait") await Task.Delay(Timeout.Infinite, cancellationToken);
+            Answer(request, "Done.");
+        };
+        Here.Prompt = "First";
+        await Here.SendAsync().WaitAsync(TestLimits.Hang);
+        Guid thread = Here.SelectedThreadId!.Value;
+        await FollowAsync(There, thread);
+
+        await Here.SetPermissionModeAsync(Here.PermissionModes.Single(choice => choice.Mode == AgentPermissionMode.Supervised));
+        await _computers.Runtime.SetModelAsync("", thread, "another", "high");
+        await UntilAsync(() => There.SelectedPermissionMode.Mode == AgentPermissionMode.Supervised, "The permissions do not change there.");
+        AgentThreadMetadata there = There.Threads.Single(known => known.Id == thread);
+        Assert.That((there.Model, there.ReasoningEffort), Is.EqualTo(("another", "high")));
+
+        There.Prompt = "Wait";
+        Task sending = There.SendAsync();
+        await UntilAsync(() => Here.IsRunning, "The turn does not show here.");
+        OtherProjectException? error = await Assert.ThrowsAsync<OtherProjectException>(
+            () => _computers.Runtime.SetModelAsync("", thread, null, null).WaitAsync(TestLimits.Hang));
+        Assert.That(error!.Message, Is.EqualTo(Language.AgentStrings.ThreadBusy));
+        await Here.StopAsync();
+        await sending.WaitAsync(TestLimits.Hang);
+        await UntilSameAsync();
+    }
+
+    [AvaloniaTest]
     public async Task The_timeline_follows_the_scene()
     {
         Assert.That(_computers.Session.Timeline!.Tracks, Is.Empty);
@@ -239,6 +269,9 @@ public sealed class OtherProjectHostTests
         public OtherProjectSession Session { get; private set; } = null!;
 
         public AgentTabViewModel Here { get; private set; } = null!;
+
+        // What the tab of the laptop asks the studio with.
+        public IAgentRuntime Runtime => _host.Runtime;
 
         public static async Task<Harness> StartAsync(string directory)
         {

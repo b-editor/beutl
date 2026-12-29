@@ -1149,6 +1149,9 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Bu kart, Beutl'un daha yeni veya kullanılamayan bir sürümü tarafından oluşturuldu.</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Sorunu {0} üzerinde giderip yeniden deneyin.</value>
+  </data>
   <data name="ProviderElsewhere" xml:space="preserve">
     <value>{0} üzerindeki {1}</value>
   </data>

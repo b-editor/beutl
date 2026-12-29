@@ -929,6 +929,9 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Esta tarjeta se creó con una versión más reciente o no disponible de Beutl.</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Soluciona esto en {0} y vuelve a intentarlo.</value>
+  </data>
   <data name="ProviderElsewhere" xml:space="preserve">
     <value>{1} en {0}</value>
   </data>
