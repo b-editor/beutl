@@ -120,6 +120,9 @@ internal sealed partial class AgentThreadTimeline
     {
         if (entry is AgentToolCallStarted)
             FinishReasoning(entry, parentId);
+        // The thought of a call's own work ends with the call. Its turn may have ended already, so nothing else would end it.
+        else if (entry is AgentToolCallCompleted)
+            FinishReasoning(entry, tool.ToolCallId);
         if (parentId is not null || tool.Parent is not null || tool.IsBackgroundWork)
             return;
         if (entry is AgentToolCallStarted)

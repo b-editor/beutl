@@ -366,6 +366,70 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task LateWorkOfAnAcpChildEndsItsRowInTheTurnThatHoldsIt()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        Guid? first = null;
+        bridge.Script = (request, _) =>
+        {
+            var (thread, turn, _, _) = request;
+            var now = DateTimeOffset.UtcNow;
+            if (first is not { } origin)
+            {
+                first = turn;
+                bridge.Emit(new AgentToolCallStarted(thread, turn, now, "spawn", "Spawn", BackgroundTitle: "Spawn"));
+                bridge.Emit(new AgentToolCallStarted(thread, turn, now, "subagent:a", "Subagent", ParentToolCallId: "spawn",
+                    Subagent: new("Reviewer", "Render check"), IsBackground: true, BackgroundTitle: "Render check"));
+                bridge.Emit(new AgentToolCallUpdated(thread, turn, now, "subagent:a", AgentToolStatus.Running,
+                    ParentToolCallId: "spawn"));
+                bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "spawn", AgentToolStatus.Completed));
+                return Task.CompletedTask;
+            }
+
+            // The child goes on after its turn, and what it does reaches that turn while the next one runs.
+            bridge.Emit(new AgentReasoningDelta(thread, origin, now, "Checking frames", "subagent:a"));
+            bridge.Emit(new AgentAssistantTextDelta(thread, origin, now, "All frames ", "words", "subagent:a"));
+            bridge.Emit(new AgentAssistantMessageCompleted(thread, origin, now, "All frames rendered.", "words", "subagent:a"));
+            bridge.Emit(new AgentReasoningDelta(thread, origin, now, "Reporting", "subagent:a"));
+            bridge.Emit(new AgentToolCallCompleted(thread, origin, now, "subagent:a", AgentToolStatus.Completed,
+                ParentToolCallId: "spawn"));
+            bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Checked.", "answer"));
+            return Task.CompletedTask;
+        };
+        model.Prompt = "Render it";
+        await model.SendAsync();
+        model.Prompt = "Is it done?";
+        await model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentToolItem>()
+            .SelectMany(tool => tool.Children.OfType<AgentToolItem>()).Any(child => child.IsSuccessful));
+        Check(model);
+        using var restored = workspace.CreateWorkspace(workspace.Editor);
+        await restored.InitializeAsync();
+        Check(restored);
+
+        static void Check(AgentTabViewModel model)
+        {
+            // The call of the first turn is the only one at the top level: the child is under it, not in the second turn.
+            var spawn = model.Timeline.OfType<AgentToolItem>().Single();
+            var child = spawn.Children.OfType<AgentToolItem>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That((child.Title, child.WorkKindLabel, child.IsSuccessful),
+                    Is.EqualTo(("Render check", "Reviewer", true)));
+                Assert.That(child.Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("All frames rendered."));
+                // Its thoughts end with its row, as the turn that would end them already has.
+                Assert.That(child.Children.OfType<AgentReasoningItem>().Select(thought => thought.IsFinished),
+                    Is.EqualTo(new[] { true, true }));
+                Assert.That(model.Timeline.OfType<AgentReasoningItem>(), Is.Empty);
+                Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Checked."));
+            });
+        }
+    }
+
+    [AvaloniaTest]
     public async Task SubagentTimelineScopesStreamsAndReparentsLateChildrenAfterReload()
     {
         await using var workspace = new AgentTabTestWorkspace();
