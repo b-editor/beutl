@@ -243,6 +243,9 @@ internal sealed partial class ProjectSynchronizer
             if (!IsOnline(computer)) return;
 
             using ComputerConnections.Lease lease = await _connections.OpenAsync(computer, _closing.Token).ConfigureAwait(false);
+            // By now the two can share it again, and the other computer would take this for the end of that.
+            if (FindEntry(id)?.Info.Partners.ContainsKey(computer.Value) == true) return;
+
             await lease.Connection.RequestAsync(
                 RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Leave, new RemoteComputerProjectParams(id), _closing.Token).ConfigureAwait(false);
         }
