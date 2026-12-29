@@ -40,7 +40,7 @@ The notes have the source, the checksum and the license of the model.
 | File | What it does |
 | --- | --- |
 | `edgetam-encoder.onnx` | Looks at a frame once, for everything below |
-| `edgetam-click.onnx` | Finds the subject that the clicks on a frame pick: three candidates, and whether it is there |
+| `edgetam-click.onnx` | Finds the subject that the clicks on a frame pick: three candidates, and whether it is there. The clicks are applied one after the other, and each gets the mask before, as SAM 2 refines: without it, a click that takes a part away often leaves it |
 | `edgetam-remember.onnx` | Turns a frame and the mask of the subject on it into what the tracker remembers |
 | `edgetam-follow.onnx` | Finds the subject on the next frame from what is remembered |
 

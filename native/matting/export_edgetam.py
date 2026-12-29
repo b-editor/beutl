@@ -43,10 +43,15 @@ def download(folder):
             raise SystemExit(f"{path} is not the pinned file")
 
 
-def decode(model, high0, high1, features, points, labels):
+def decode(model, high0, high1, features, points, labels, prior=None, has_prior=None):
     """The mask decoder for one subject: three candidates, how good each one is, what stands for each in the memory, and whether
-    the subject is there at all. Features have the embedding of a frame without memory or the memory already in them."""
+    the subject is there at all. Features have the embedding of a frame without memory or the memory already in them. Prior is the
+    mask that the clicks before made, which a later click corrects rather than replaces."""
     sparse, dense = model.prompt_encoder(input_points=points, input_labels=labels, input_boxes=None, input_masks=None)
+    if prior is not None:
+        # Clamped as SAM 2 clamps the logits that it feeds back.
+        fed = model.prompt_encoder.mask_embed(torch.clamp(prior, -32, 32))
+        dense = torch.where(has_prior.reshape(1, 1, 1, 1) > 0.5, fed, dense)
     masks, scores, tokens, presence = model.mask_decoder(
         image_embeddings=features,
         image_positional_embeddings=model.get_image_wide_positional_embeddings(),
@@ -73,14 +78,15 @@ class Encoder(torch.nn.Module):
 
 
 class Click(torch.nn.Module):
-    """The subject that the clicks on one frame pick."""
+    """The subject that the clicks on one frame pick. The clicks are applied one after the other, each with the mask before."""
 
     def __init__(self, model):
         super().__init__()
         self.model = model
 
-    def forward(self, high0, high1, features, points, labels):
-        return decode(self.model, high0, high1, features + self.model.no_memory_embedding.reshape(1, 256, 1, 1), points, labels)
+    def forward(self, high0, high1, features, points, labels, prior, has_prior):
+        features = features + self.model.no_memory_embedding.reshape(1, 256, 1, 1)
+        return decode(self.model, high0, high1, features, points, labels, prior, has_prior)
 
 
 class Remember(torch.nn.Module):
@@ -282,18 +288,20 @@ def main():
     first = tuple(torch.from_numpy(value) for value in (high0, high1, features))
     point = torch.tensor([[[[0.4 * SIDE, 0.5 * SIDE]]]])
     label = torch.ones(1, 1, 1, dtype=torch.int64)
+    clicked = level + ["points", "labels", "prior", "has_prior"]
+    nothing = (torch.zeros(1, 1, MASK_SIDE, MASK_SIDE), torch.zeros(1))
     masks, scores, pointers, presence = export(
-        Click(model), first + (point, label), level + ["points", "labels"], seen, paths["click"],
-        {"points": {2: "clicks"}, "labels": {2: "clicks"}})
+        Click(model), first + (point, label) + nothing, clicked, seen, paths["click"], {"points": {2: "clicks"}, "labels": {2: "clicks"}})
     best = int(np.argmax(scores[0]))
     print(f"the click finds the ball with an overlap of {overlap(masks[0, best], balls[0]):.3f}, presence {presence[0]:.1f}")
-    # Another number of clicks than the one the graph was written with.
+    # Another number of clicks than the one the graph was written with, and the mask of the first fed back.
     two = (torch.tensor([[[[0.4 * SIDE, 0.5 * SIDE], [0.1 * SIDE, 0.1 * SIDE]]]]), torch.tensor([[[1, 0]]]))
+    two += (torch.from_numpy(masks[:, best : best + 1]), torch.ones(1))
     session = onnxruntime.InferenceSession(paths["click"], providers=["CPUExecutionProvider"])
-    actual = session.run(None, dict(zip(level + ["points", "labels"], [value.numpy() for value in first + two])))
+    actual = session.run(None, dict(zip(clicked, [value.numpy() for value in first + two])))
     with torch.no_grad():
         expected = Click(model).eval()(*first, *two)
-    print(f"  with two clicks: largest difference {max(np.abs(a - b.numpy()).max() for a, b in zip(actual, expected)):.1e}")
+    print(f"  with a second click: largest difference {max(np.abs(a - b.numpy()).max() for a, b in zip(actual, expected)):.1e}")
 
     mask = torch.from_numpy(masks[:, best : best + 1])
     memory = export(
