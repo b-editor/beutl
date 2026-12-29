@@ -671,8 +671,24 @@ public sealed class ProjectSyncWindowTests
         await SyncedWindow.UntilAsync(() => Told.Length == 0, "It is closed there now.");
     }
 
+    // On Windows, making a link needs a right that few users have.
     [AvaloniaTest]
-    public async Task Copying_a_project_here_can_be_cancelled_while_the_other_computer_gets_it_ready()
+    [Platform(Exclude = "Win")]
+    public async Task A_project_that_is_opened_by_a_link_is_the_same()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        (string here, string there) = await ShareAsync(isOpen: false);
+        string link = Laptop.Drive.Get("videos");
+        Directory.CreateSymbolicLink(link, System.IO.Path.GetDirectoryName(here)!);
+        await OpenAsync(System.IO.Path.Combine(link, System.IO.Path.GetFileName(here)));
+
+        await Studio.EditAsync(there, "Two");
+
+        await UntilToldAsync(string.Format(SyncStrings.New_Title, StudioName));
+    }
+
+    // A project of the studio, which does not have a copy of it ready before held is over. Another project is open.
+    private async Task<RecentProjectItem> ListSlowProjectAsync(Task held)
     {
         _window = await SyncedWindow.OpenAsync();
         await OpenAsync(_window.CreateProject("trip", SyncedFolder.CreateText("One")));
@@ -680,10 +696,33 @@ public sealed class ProjectSyncWindowTests
         Studio.Listed.Add((Listed("game", ProjectReader.ReadId(there)!.ToString()), []));
         Studio.Tell();
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", "game");
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Join ? held : Task.CompletedTask;
+        return SyncedWindow.GetItem("game", isElsewhere: true);
+    }
+
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_copy_is_opened_unless_something_else_was_opened_meanwhile(bool isOther)
+    {
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Studio.Hold = method => method == RemoteComputerProjectMethods.Join ? held.Task : Task.CompletedTask;
-        RecentProjectItem item = SyncedWindow.GetItem("game", isElsewhere: true);
-        FAMenuFlyout menu = (await _window.OpenMenuAsync(item))!;
+        RecentProjectItem item = await ListSlowProjectAsync(held.Task);
+        Task opening = SyncedWindow.Commands.OpenAsync(Studio.Key, item.Project!);
+        if (isOther) await OpenAsync(_window!.CreateProject("wedding", SyncedFolder.CreateText("Three")));
+
+        held.SetResult();
+        await opening.WaitAsync(TestLimits.Hang);
+
+        await SyncedWindow.UntilAsync(() => ShownText == (isOther ? "Three" : "Two"), "The window shows something else.");
+        await SyncedWindow.UntilAsync(() => SyncedWindow.Commands.Overview.FindCopy(Studio.Key, item.Project!.Id) is not null, "The copy did not come.");
+    }
+
+    [AvaloniaTest]
+    public async Task Copying_a_project_here_can_be_cancelled_while_the_other_computer_gets_it_ready()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        RecentProjectItem item = await ListSlowProjectAsync(held.Task);
+        FAMenuFlyout menu = (await _window!.OpenMenuAsync(item))!;
         Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
         Choose(menu, SyncStrings.CopyHere);
         await SyncedWindow.UntilAsync(() => item.Sync.Value == ProjectSyncText.Preparing, "Nobody gets it ready.");

@@ -142,8 +142,6 @@ internal sealed class RecentProjectsFeed : IDisposable
         if (item.IsRemoteOnly) return;
 
         IReadOnlyList<SyncedStatus> statuses = _overview?.GetStatuses(item.FullName) ?? [];
-        // Another path can lead to the same project.
-        if (statuses.Count == 0) statuses = _overview?.GetStatuses(item.CanonicalFile.Value) ?? [];
         item.Sync.Value = _overview?.IsPreparing(item.FullName) == true ? ProjectSyncText.Preparing : ProjectSyncText.Describe(statuses, key => _overview!.GetName(key));
     }
 

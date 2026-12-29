@@ -45,8 +45,9 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
 
     public string GetName(RemotePublicKey key) => FindComputer(key)?.Name ?? SettingsStrings.OtherComputers_Unknown;
 
-    // How the project of a file is, for each computer that shares it.
-    public IReadOnlyList<SyncedStatus> GetStatuses(string? file) => file is null ? [] : _statuses.GetValueOrDefault(file, []);
+    // How the project of a file is, for each computer that shares it. A link can lead to the file as well.
+    public IReadOnlyList<SyncedStatus> GetStatuses(string? file)
+        => file is null ? [] : _statuses.GetValueOrDefault(file) ?? (_synchronizer.Find(file)?.File is { } known ? _statuses.GetValueOrDefault(known, []) : []);
 
     // The project file here of a project that another computer lists, or null when the two do not share it.
     public string? FindCopy(RemotePublicKey computer, string id)
