@@ -74,6 +74,27 @@
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Filtre türü</value>
   </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Alçak geçiren</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Yüksek geçiren</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Bant geçiren</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Çentik</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Tepe</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Alçak raf</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Yüksek raf</value>
+  </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Frekans (Hz)</value>
   </data>

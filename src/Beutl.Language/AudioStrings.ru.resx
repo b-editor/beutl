@@ -74,6 +74,27 @@
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Тип фильтра</value>
   </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Нижних частот</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Верхних частот</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Полосовой</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Режекторный</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Пиковый</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Низкая полка</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Высокая полка</value>
+  </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Частота (Гц)</value>
   </data>

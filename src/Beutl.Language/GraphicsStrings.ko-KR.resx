@@ -743,6 +743,12 @@
   <data name="HighContrast_InvertStyle" xml:space="preserve">
     <value>반전 스타일</value>
   </data>
+  <data name="HighContrastInvertStyle_InvertBrightness" xml:space="preserve">
+    <value>밝기</value>
+  </data>
+  <data name="HighContrastInvertStyle_InvertLightness" xml:space="preserve">
+    <value>명도</value>
+  </data>
   <data name="HueRotate" xml:space="preserve">
     <value>색조 회전</value>
   </data>
@@ -823,6 +829,18 @@
   </data>
   <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
     <value>방출기 모양</value>
+  </data>
+  <data name="EmitterShape_Point" xml:space="preserve">
+    <value>점</value>
+  </data>
+  <data name="EmitterShape_Line" xml:space="preserve">
+    <value>선</value>
+  </data>
+  <data name="EmitterShape_Circle" xml:space="preserve">
+    <value>원</value>
+  </data>
+  <data name="EmitterShape_Box" xml:space="preserve">
+    <value>사각형</value>
   </data>
   <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
     <value>방출기 너비</value>
@@ -1478,6 +1496,15 @@
   <data name="TextBlock_FontStyle" xml:space="preserve">
     <value>글꼴 스타일</value>
   </data>
+  <data name="FontStyle_Normal" xml:space="preserve">
+    <value>일반</value>
+  </data>
+  <data name="FontStyle_Italic" xml:space="preserve">
+    <value>기울임꼴</value>
+  </data>
+  <data name="FontStyle_Oblique" xml:space="preserve">
+    <value>오블리크</value>
+  </data>
   <data name="TextBlock_FontWeight" xml:space="preserve">
     <value>글꼴 두께</value>
   </data>
@@ -1605,7 +1632,13 @@
     <value>타원</value>
   </data>
   <data name="Geometry_FillType" xml:space="preserve">
-    <value>채우기 유형</value>
+    <value>채우기 규칙</value>
+  </data>
+  <data name="PathFillType_Winding" xml:space="preserve">
+    <value>비제로</value>
+  </data>
+  <data name="PathFillType_EvenOdd" xml:space="preserve">
+    <value>짝수-홀수</value>
   </data>
   <data name="GradientBrush_GradientStops" xml:space="preserve">
     <value>그라데이션 중지점</value>
@@ -2396,6 +2429,12 @@
   <data name="TransformOrigin" xml:space="preserve">
     <value>변형 원점</value>
   </data>
+  <data name="RelativeUnit_Relative" xml:space="preserve">
+    <value>상대</value>
+  </data>
+  <data name="RelativeUnit_Absolute" xml:space="preserve">
+    <value>절대</value>
+  </data>
   <data name="Width" xml:space="preserve">
     <value>너비</value>
   </data>
@@ -2437,6 +2476,15 @@
   </data>
   <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
     <value>주파수 배율</value>
+  </data>
+  <data name="FrequencyScale_Linear" xml:space="preserve">
+    <value>선형</value>
+  </data>
+  <data name="FrequencyScale_Logarithmic" xml:space="preserve">
+    <value>로그</value>
+  </data>
+  <data name="FrequencyScale_Mel" xml:space="preserve">
+    <value>멜</value>
   </data>
   <data name="AudioVisualizer_FloorDb" xml:space="preserve">
     <value>하한 (dB)</value>
@@ -2489,6 +2537,12 @@
   <data name="SpectrumShape_Direction" xml:space="preserve">
     <value>방향</value>
   </data>
+  <data name="RadialSpectrumDirection_Outward" xml:space="preserve">
+    <value>바깥쪽</value>
+  </data>
+  <data name="RadialSpectrumDirection_Inward" xml:space="preserve">
+    <value>안쪽</value>
+  </data>
   <data name="WaveformShape_MinMaxBar" xml:space="preserve">
     <value>최소최대 막대</value>
   </data>
@@ -2527,6 +2581,9 @@
   </data>
   <data name="WaveformShape_DotMode" xml:space="preserve">
     <value>점 모드</value>
+  </data>
+  <data name="DotsWaveformMode_MinMax" xml:space="preserve">
+    <value>위아래</value>
   </data>
   <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
     <value>대상에 적용</value>

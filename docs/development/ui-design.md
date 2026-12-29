@@ -12,7 +12,7 @@ Values are given with the key or file that holds them. If the two differ, the co
 
 ## What a screen says
 
-- Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name.
+- Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name. `ChoiceNameTests` finds the choices of the property panel that have none.
 - Use the terms of video editing, such as **Linear**, **Ease Out**, and **Group**, and the word that Beutl's resources already have. Do not replace a term with a casual phrase. Headings are short and plain, such as **Details** or **Other**. Items on the timeline are elements, not clips. [UI text conventions](ui-text-conventions.md) covers menus.
 - Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
 - Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.

@@ -74,6 +74,27 @@
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>필터 유형</value>
   </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>로우패스</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>하이패스</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>밴드패스</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>노치</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>피크</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>로우 셸프</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>하이 셸프</value>
+  </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>주파수 (Hz)</value>
   </data>
