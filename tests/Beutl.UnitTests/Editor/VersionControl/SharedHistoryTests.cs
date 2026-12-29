@@ -134,6 +134,31 @@ public class SharedHistoryTests : RealGitTestRepository
         });
     }
 
+    // Both computers have the project like this, and one of their clocks is wrong.
+    [Test]
+    public async Task The_version_that_the_project_is_like_is_used([Values] bool isThere)
+    {
+        await ShareAsync(("movie.bep", "first"), (Document, Name("a.mp4")));
+        await CommitFileAsync(Document, Name("b.mp4"), "on the laptop");
+        await CommitThereAsync(Document, Name("c.mp4"), "in the studio");
+        string current = Name(isThere ? "c.mp4" : "b.mp4");
+        Write(Root, Document, current);
+        Write(_studio, Document, current);
+        string toStudio = Path.Combine(CreateTemporaryDirectory(), "bundle"), toLaptop = toStudio + "2";
+        SharedHistory here = (await _here.ExportHistoryAsync(toStudio, await _there.GetSharedCommitsAsync(default), default))!;
+        SharedHistory there = (await _there.ExportHistoryAsync(toLaptop, await _here.GetSharedCommitsAsync(default), default))!;
+
+        SharedHistoryJoined? studio = await TakeAsync(_there, here, toStudio, Laptop, Studio, isTaken: null, isChosen: false);
+        SharedHistoryJoined? laptop = await TakeAsync(_here, there, toLaptop, Studio, Laptop, isTaken: null, isChosen: false);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(studio!.Commit, Is.EqualTo(laptop!.Commit));
+            Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
+            Assert.That((await _there.GetStatusAsync(default)).IsClean, Is.True);
+        });
+    }
+
     [Test]
     public async Task A_document_that_names_a_file_by_its_place_here_is_not_changed()
     {
@@ -260,17 +285,19 @@ public class SharedHistoryTests : RealGitTestRepository
     {
         string old = await CommitPointerAsync("clip.mp4", "old"), current = await CommitPointerAsync("clip.mp4", "current");
         Write(_studio, "movie.bep", "x");
-        (_, SharedHistoryJoined? joined) = await SendAsync(_here, _there, Laptop, Studio);
-        IReadOnlyList<SharedHistoryMedia> missing = await _there.FindMissingMediaAsync(default);
-        string folder = await _there.GetSharedMediaFolderAsync(default);
-        Write("/", GitCliVersionControlService.GetSharedMediaPath(folder, old).TrimStart('/'), "old");
+        (SharedHistory history, SharedHistoryJoined? joined) = await SendAsync(_here, _there, Laptop, Studio);
+        SharedHistoryMedia[] missing = await FindMissingMediaAsync();
+        string place = (await _there.FindMediaAsync(default)).Single(media => media.Value.Sha256 == old).Key;
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        await File.WriteAllTextAsync(place, "old");
 
         Assert.Multiple(async () =>
         {
+            Assert.That(history.UsesLfs, Is.True, "No rule says so any more, and the versions still need Git LFS.");
             Assert.That(joined!.Missing, Is.EqualTo(new Dictionary<string, SharedHistoryMedia> { ["clip.mp4"] = new(current, 7) }));
             Assert.That(File.Exists(Path.Combine(_studio, "clip.mp4")), Is.False, "A pointer is no video.");
             Assert.That(missing.Select(media => media.Sha256), Is.EquivalentTo(new[] { old, current }));
-            Assert.That((await _there.FindMissingMediaAsync(default)).Select(media => media.Sha256), Is.EqualTo(new[] { current }));
+            Assert.That((await FindMissingMediaAsync()).Select(media => media.Sha256), Is.EqualTo(new[] { current }));
         });
     }
 
@@ -352,7 +379,7 @@ public class SharedHistoryTests : RealGitTestRepository
         SharedHistory history = (await _there.ExportHistoryAsync(bundle, await _here.GetSharedCommitsAsync(default), default))!;
         // It says that the laptop has made it.
         if (isClaimed) history = history with { Computers = new Dictionary<string, string> { [history.Commit] = Laptop } };
-        await TakeAsync(_here, history, bundle, Studio, Laptop, isTaken: null, isChosen: false);
+        await TakeAsync(_here, history, bundle, Studio, Laptop, isTaken: true, isChosen: false);
         IReadOnlySet<string> merged = await _here.FindDocumentsOfOthersAsync(default);
         IReadOnlyList<CommitInfo> versions = await GetVersionsAsync(_here);
         await CommitFileAsync(Document, Name("b.mp4", "changed"), "changed on the laptop");
@@ -366,6 +393,22 @@ public class SharedHistoryTests : RealGitTestRepository
             Assert.That(changed, Is.Empty);
             Assert.That(await _here.FindDocumentsOfOthersAsync(default), Is.EqualTo(new[] { Document }), "Nobody writes a document by bringing it back.");
         });
+    }
+
+    // It has names that only this computer has for its files, and looks changed when they are taken for those.
+    [Test]
+    public async Task A_document_of_another_computer_with_names_of_this_one_stays_its_own([Values] bool isWrittenByGit)
+    {
+        await ShareAsync(("movie.bep", "first"), (Document, Name("../a.mp4")));
+        SharedHistoryFiles files = Files(("../Videos/clip.mp4", "resources/clip.mp4"));
+        await _here.WriteSharedFilesAsync(files, default);
+        await CommitThereAsync(Document, Name("../resources/clip.mp4", "../../Videos/clip.mp4"), "in the studio");
+        byte[] document = await File.ReadAllBytesAsync(Path.Combine(_studio, Document));
+        await File.WriteAllBytesAsync(Path.Combine(Root, Document), isWrittenByGit ? document : files.ToThisComputer(Document, document));
+
+        await SendAsync(_there, _here, Studio, Laptop, isTaken: true);
+
+        Assert.That(await _here.FindDocumentsOfOthersAsync(default), Is.EqualTo(new[] { Document }));
     }
 
     // Who has made the versions is in a file of its own.
@@ -441,6 +484,107 @@ public class SharedHistoryTests : RealGitTestRepository
         });
     }
 
+    // The user has made the repository, and has not told Beutl to record versions.
+    [Test]
+    public async Task A_history_that_is_not_one_of_Beutl_stays_here()
+    {
+        await base.CommitFileAsync("movie.bep", "first", "first");
+        string bundle = Path.Combine(CreateTemporaryDirectory(), "bundle");
+
+        Assert.That(await _here.GetSharedTipAsync(default), Is.Null);
+        Assert.That(await _here.ExportHistoryAsync(bundle, [], default), Is.Null);
+        Assert.That(File.Exists(bundle), Is.False);
+    }
+
+    // On Windows nobody can replace a file that another program has open.
+    [Test]
+    public async Task Nothing_has_changed_when_a_file_cannot_be_written()
+    {
+        await ShareAsync(("movie.bep", "first"), ("notes.txt", "a"));
+        await CommitThereAsync("notes.txt", "b", "in the studio");
+        SharedHistoryTip before = (await _here.GetSharedTipAsync(default))!;
+        using var here = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher: null, _ => new FailingRunner(CreateRunner(), "checkout-index"));
+
+        Assert.That(async () => await SendAsync(_there, here, Studio, Laptop, isTaken: true), Throws.InstanceOf<GitOperationException>());
+
+        Assert.That(await _here.GetSharedTipAsync(default), Is.EqualTo(before));
+        Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
+        // It works with the next version.
+        await CommitThereAsync("notes.txt", "c", "again");
+        await SendAsync(_there, _here, Studio, Laptop, isTaken: true);
+        Assert.That(await File.ReadAllTextAsync(Path.Combine(Root, "notes.txt")), Is.EqualTo("c"));
+        Assert.That((await GetVersionsAsync(_here)).Select(version => version.Subject), Is.EqualTo(new[] { "again", "in the studio", "first" }));
+    }
+
+    private sealed class FailingRunner(IGitCliRunner runner, string command) : IGitCliRunner
+    {
+        public Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository, IReadOnlyList<string> arguments, GitCommandOptions options, CancellationToken cancellationToken, IProgress<string>? stderrProgress = null)
+            => arguments.Contains(command) ? throw new GitOperationException(1, "error: unable to unlink old 'notes.txt'") : runner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) => runner.GetRecoverableRepositoryLock(repository);
+    }
+
+    // Git would clear its way otherwise.
+    [TestCase("notes")]
+    [TestCase("notes/a.txt")]
+    [TestCase("cache.bin")]
+    public async Task What_is_here_and_in_no_version_stays(string own)
+    {
+        await ShareAsync(("movie.bep", "first"));
+        await File.WriteAllTextAsync(Path.Combine(Root, ".git", "info", "exclude"), "*.bin\nnotes\n");
+        Write(Root, own, "mine");
+        await CommitThereAsync(own switch { "notes" => "notes/b.txt", "notes/a.txt" => "notes", _ => own }, "theirs", "in the studio");
+
+        await SendAsync(_there, _here, Studio, Laptop, isTaken: true);
+
+        Assert.That(await File.ReadAllTextAsync(Path.Combine(Root, own)), Is.EqualTo("mine"));
+        Assert.That((await GetVersionsAsync(_here))[0].Subject, Is.EqualTo("in the studio"));
+    }
+
+    // Another program uses the repository, or this system does not know such a name.
+    [Test]
+    public async Task Nothing_has_changed_when_the_history_cannot_be_taken_in([Values] bool isInUse)
+    {
+        await ShareAsync(("movie.bep", "first"), ("notes.txt", "a"));
+        SharedHistoryTip before = (await _here.GetSharedTipAsync(default))!;
+        string commit;
+        string bundle = Path.Combine(CreateTemporaryDirectory(), "bundle");
+        var there = new RepositoryInfo(_studio, _studio);
+        if (isInUse)
+        {
+            await CommitThereAsync("notes.txt", "b", "in the studio");
+            await File.WriteAllTextAsync(Path.Combine(Root, ".git", "index.lock"), "");
+        }
+        else
+        {
+            // No Git takes a file with such a name in, and some systems do not take others.
+            string blob = (await CreateRunner().RunAsync(there, ["rev-parse", "HEAD:notes.txt"], GitCommandOptions.Local, default)).Stdout.Trim();
+            string hooks = await MakeTreeAsync($"100644 blob {blob}\tpost-commit\n"), git = await MakeTreeAsync($"040000 tree {hooks}\thooks\n");
+            string tree = await MakeTreeAsync($"100644 blob {blob}\tmovie.bep\n040000 tree {git}\t.git\n");
+            commit = (await CreateRunner().RunAsync(
+                there, ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit-tree", tree, "-p", "HEAD", "-m", "in the studio\n\nBeutl-Snapshot: manual"], GitCommandOptions.Local, default)).Stdout.Trim();
+            await CreateRunner().RunAsync(there, ["update-ref", "HEAD", commit], GitCommandOptions.Local, default);
+        }
+
+        commit = (await CreateRunner().RunAsync(there, ["rev-parse", "HEAD"], GitCommandOptions.Local, default)).Stdout.Trim();
+        await CreateRunner().RunAsync(there, ["bundle", "create", bundle, "--branches"], GitCommandOptions.Local, default);
+        var history = new SharedHistory(commit, "main", new Dictionary<string, string> { ["main"] = commit }, HasBundle: true, UsesLfs: false, [], new Dictionary<string, string>());
+
+        Assert.That(async () => await TakeAsync(_here, history, bundle, Studio, Laptop, isTaken: true, isChosen: false), Throws.InstanceOf<GitOperationException>());
+        File.Delete(Path.Combine(Root, ".git", "index.lock"));
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _here.GetSharedTipAsync(default), Is.EqualTo(before));
+            Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
+            Assert.That(File.Exists(Path.Combine(Root, ".git", "hooks", "post-commit")), Is.False);
+        });
+
+        async Task<string> MakeTreeAsync(string entries)
+            => (await CreateRunner().RunAsync(there, ["mktree"], GitCommandOptions.Local with { StandardInput = entries }, default)).Stdout.Trim();
+    }
+
     [TestCase("../../Videos/clip.mp4", "Scene/title.belm", "../Videos/clip.mp4")]
     [TestCase("../resources/clip.mp4", "Scene/title.belm", "resources/clip.mp4")]
     [TestCase("../../../clip.mp4", "Scene/title.belm", "../../clip.mp4")]
@@ -458,6 +602,9 @@ public class SharedHistoryTests : RealGitTestRepository
 
     // ---- what the tests are made of
 
+    // As Beutl makes them.
+    private new Task CommitFileAsync(string path, string text, string message) => base.CommitFileAsync(path, text, message + "\n\nBeutl-Snapshot: manual");
+
     private static string Name(string file, string text = "") => $$"""{"Source":"{{file}}","Text":"{{text}}"}""";
 
     private static SharedHistoryFiles Files(params (string There, string Here)[] references)
@@ -469,6 +616,8 @@ public class SharedHistoryTests : RealGitTestRepository
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, text);
     }
+
+    private async Task<SharedHistoryMedia[]> FindMissingMediaAsync() => [.. (await _there.FindMediaAsync(default)).Where(media => !File.Exists(media.Key)).Select(media => media.Value)];
 
     // What Git LFS would have made of the file. Returns the hash of its contents.
     private async Task<string> CommitPointerAsync(string path, string text)
@@ -494,7 +643,7 @@ public class SharedHistoryTests : RealGitTestRepository
         }
 
         await RunGitAsync("add", "-A");
-        await RunGitAsync("commit", "-m", "first");
+        await RunGitAsync("commit", "-m", "first\n\nBeutl-Snapshot: manual");
         await SendAsync(_here, _there, Laptop, Studio);
     }
 

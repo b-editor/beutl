@@ -55,7 +55,7 @@ internal static class ThreadMerge
             // A conversation that somebody goes on with is not deleted.
             bool isKept = known.Hash == theirs.State.Hash || (order == ProjectOrder.Both && theirs.State.IsDeleted);
             if (isKept) changes.Add(new ThreadChange(id, new SharedThread(known with { Changes = merged }), IsOwn: true));
-            else if (theirs.State.IsDeleted || (order == ProjectOrder.Both && known.IsDeleted && theirs.Transcript is not null)) changes.Add(new ThreadChange(id, With(theirs, merged)));
+            else if (theirs.State.IsDeleted || (known.IsDeleted && theirs.Transcript is not null)) changes.Add(new ThreadChange(id, With(theirs, merged)));
             // Without the conversation, it comes the next time.
             else if (theirs is { Transcript: { } transcript, Details: { } details } && await own(id).ConfigureAwait(false) is { Transcript: { } ownTranscript, Details: { } ownDetails } mine)
             {

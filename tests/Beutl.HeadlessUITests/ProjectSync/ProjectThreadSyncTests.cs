@@ -223,7 +223,7 @@ public sealed class ProjectThreadSyncTests
         (string here, string there) = await ShareAsync(file);
 
         AgentUserAttachment[] arrived = [.. (await Threads(_all.Studio).ReadTimelineAsync(there, thread.Id)).OfType<AgentUserMessage>().Single().Attachments!];
-        await SyncedComputer.UntilAsync(() => File.Exists(arrived[0].Path) && _all.Studio.Sync.Find(there)!.Media.Count == 0, () => $"The picture did not arrive at {arrived[0].Path}.");
+        await SyncedComputer.UntilAsync(() => File.Exists(arrived[0].Path) && _all.Studio.Sync.Find(there)!.Partners.Values.All(partner => partner.Media.Count == 0), () => $"The picture did not arrive at {arrived[0].Path}.");
         await SayAsync(_all.Studio, there, thread.Id, "Again");
         await CloseAsync(_all.Studio, there);
         await UntilSameAsync(here, there);
@@ -240,6 +240,51 @@ public sealed class ProjectThreadSyncTests
         });
 
         static AgentUserAttachment Attach(string path) => new(path, Path.GetFileName(path), null, null, IsImage: true);
+    }
+
+    // The computer that has gone on with it heard first that it was deleted, and has told both.
+    [Test]
+    public async Task A_deleted_conversation_that_goes_on_comes_back()
+    {
+        Guid id = Guid.NewGuid();
+        var details = new AgentThreadMetadata(id, "claude", "Title", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, AgentPermissionMode.Auto);
+        var deleted = new SyncedThread("laptop", new Dictionary<string, long> { ["laptop"] = 2 }, "");
+        var kept = new SharedThread(new SyncedThread("laptop", new Dictionary<string, long> { ["laptop"] = 2, ["studio"] = 1 }, "hash"), details, "text\n");
+
+        IReadOnlyList<ThreadChange> changes = await ThreadMerge.MergeAsync(
+            new Dictionary<Guid, SyncedThread> { [id] = deleted }, new Dictionary<Guid, SharedThread> { [id] = kept }, _ => Task.FromResult<SharedThread?>(null), new Dictionary<string, string>());
+
+        Assert.That(changes.Single().Thread.Transcript, Is.EqualTo("text\n"));
+        Assert.That(changes.Single().Thread.State.Changes, Is.EqualTo(kept.State.Changes));
+    }
+
+    // Neither changes the project, and both have files that come after everything else.
+    [Test]
+    public async Task Pictures_come_together_with_a_version()
+    {
+        foreach (SyncedComputer computer in new[] { _all.Laptop, _all.Studio }) computer.Drive.Services.HasGit = computer.Drive.Services.HasGitLfs = true;
+        string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One")), folder = Path.GetDirectoryName(file)!;
+        await TestGit.InitializeAsync(_all.Laptop, file);
+        (string here, string there) = await ShareAsync(file);
+        await SyncedComputer.UntilAsync(() => _all.Studio.Sync.Find(there)!.Commit is not null, () => "The history did not arrive.");
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("a clip"u8));
+        string media = Beutl.Editor.VersionControl.GitCliVersionControlService.GetSharedMediaPath(Path.Combine(folder, ".git", "lfs", "objects"), hash);
+        Directory.CreateDirectory(Path.GetDirectoryName(media)!);
+        await File.WriteAllTextAsync(media, "a clip");
+        await File.WriteAllTextAsync(Path.Combine(folder, "clip.txt"), $"version https://git-lfs.github.com/spec/v1\noid sha256:{hash}\nsize 6\n");
+        await TestGit.CommitAsync(_all.Laptop, here, "With a clip");
+        AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(here, "claude", "Pictures", AgentPermissionMode.Auto);
+        string picture = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        await SayAsync(_all.Laptop, here, thread.Id, "Look", new AgentUserAttachment(picture, "sea.png", null, null, IsImage: true));
+
+        await CloseAsync(_all.Laptop, here);
+        await UntilSameAsync(here, there);
+
+        string arrived = (await Threads(_all.Studio).ReadTimelineAsync(there, thread.Id)).OfType<AgentUserMessage>().Single().Attachments![0].Path;
+        await SyncedComputer.UntilAsync(() => _all.Studio.Sync.Find(there) is { Commit: { } commit } project && commit == _all.Laptop.Sync.Find(here)!.Commit
+            && project.Partners.Values.All(partner => partner.Media.Count == 0), () => Describe(_all.Studio, there));
+        Assert.That(await File.ReadAllBytesAsync(arrived), Is.EqualTo(await File.ReadAllBytesAsync(picture)));
+        Assert.That(File.Exists(Beutl.Editor.VersionControl.GitCliVersionControlService.GetSharedMediaPath(Path.Combine(Path.GetDirectoryName(there)!, ".git", "lfs", "objects"), hash)), Is.True);
     }
 
     // The file is called something else there, which does not make it another conversation.

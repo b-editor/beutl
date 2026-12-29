@@ -47,6 +47,19 @@ public sealed class AgentSharedTranscriptTests
         Assert.That(await TakeInAsync(transcript), Is.EqualTo(new[] { $"there:{Private}" }));
     }
 
+    [Test]
+    public void Another_thread_has_its_own_ID_and_says_the_same()
+    {
+        Guid other = Guid.NewGuid();
+        AgentUserMessage message = Say("Look");
+        message = message with { Text = $"In {message.ThreadId} and \"threadId\":\"{message.ThreadId}\"" };
+        AgentToolCallStarted call = new(message.ThreadId, message.TurnId, message.Timestamp, "1", "read_thread", Input: JsonSerializer.SerializeToElement(new { threadId = message.ThreadId }));
+
+        string reassigned = AgentSharedTranscript.Reassign(Write(message, call), message.ThreadId, other);
+
+        Assert.That(reassigned, Is.EqualTo(Write(message with { ThreadId = other }, call with { ThreadId = other })));
+    }
+
     // Something that is not what it looks like could make this computer give a file away that nobody here has sent.
     [TestCase("line")]
     [TestCase("escape")]

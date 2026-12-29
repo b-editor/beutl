@@ -134,7 +134,7 @@ internal sealed partial class ProjectSynchronizer
         {
             SyncedProject info = project ?? entry.Info;
             long missing = GetWanted(entry, computer).Sum(content => content.Size) + GetLaterParts(entry, computer).Sum(content => content.Size)
-                + info.Media.Values.Sum(content => content.Size);
+                + (info.Partners.GetValueOrDefault(computer.Value)?.Media.Values.Sum(content => content.Size) ?? 0);
             return new RemoteComputerProjectState(info.Id, info.Name, info.Changes, info.ChangedAt, info.Contents, entry.IsShown, missing > 0 ? missing : null, entry.Problem switch
             {
                 ProjectSyncProblem.NoDirectConnection => RemoteComputerProjectProblem.NoDirectConnection,
@@ -755,7 +755,10 @@ internal sealed partial class ProjectSynchronizer
 
     private Entry? FindLacking(RemotePublicKey computer, IReadOnlySet<Guid>? waiting = null)
         => GetEntries(computer).FirstOrDefault(entry => waiting?.Contains(entry.Id) != true && entry.Info.File is not null
-            && (GetWanted(entry, computer).Count > 0 || GetLaterParts(entry, computer).Count > 0 || entry.Info.Media.Count > 0));
+            && (GetWanted(entry, computer).Count > 0 || GetLaterParts(entry, computer).Count > 0 || GetMedia(entry, computer).Count > 0));
+
+    private static IReadOnlyDictionary<string, RemoteContent> GetMedia(Entry entry, RemotePublicKey computer)
+        => entry.Info.Partners.GetValueOrDefault(computer.Value)?.Media ?? new Dictionary<string, RemoteContent>();
 
     // Something is here that could not be put into its place. On Windows nobody can take the place of a file that is open.
     private static bool HasUnplaced(Entry entry)
@@ -769,7 +772,7 @@ internal sealed partial class ProjectSynchronizer
         // What is on this computer already does not have to come over the network.
         RemoteContent[] wanted = [.. GetWanted(entry, partner.Key).OrderBy(content => content.Size)];
         // The media of earlier versions come last: nobody waits for them.
-        KeyValuePair<string, RemoteContent>[] media = [.. entry.Info.Media.OrderBy(place => place.Value.Size)];
+        KeyValuePair<string, RemoteContent>[] media = [.. GetMedia(entry, partner.Key).OrderBy(place => place.Value.Size)];
         bool hasLaterParts = GetLaterParts(entry, partner.Key).Count > 0;
         ILookup<string, string> known = _services.Hashes.FindFiles(wanted.Concat(media.Select(place => place.Value)).Select(content => content.Sha256).ToHashSet());
         long total = wanted.Sum(content => content.Size) + media.Sum(place => place.Value.Size), done = 0, placedAt = Stopwatch.GetTimestamp();
@@ -834,7 +837,7 @@ internal sealed partial class ProjectSynchronizer
             {
                 // The project is complete without them.
                 EnsureRoom(file, media.Sum(place => place.Value.Size));
-                await FetchMediaAsync(connection, entry, media, known, Show, size => done += size).ConfigureAwait(false);
+                await FetchMediaAsync(connection, entry, partner.Key, media, known, Show, size => done += size).ConfigureAwait(false);
                 isAny = true;
             }
 
@@ -873,7 +876,7 @@ internal sealed partial class ProjectSynchronizer
 
     // Puts the media of earlier versions where Git LFS looks for them.
     private async Task FetchMediaAsync(
-        RemoteComputerConnection connection, Entry entry, KeyValuePair<string, RemoteContent>[] media, ILookup<string, string> known,
+        RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, KeyValuePair<string, RemoteContent>[] media, ILookup<string, string> known,
         Action<long, IReadOnlyList<RemoteContentFile>> show, Action<long> finish)
     {
         foreach (RemoteContent[] some in Group(media.Select(place => place.Value)))
@@ -900,9 +903,8 @@ internal sealed partial class ProjectSynchronizer
             finish(some.Sum(content => content.Size));
         }
 
-        IReadOnlyDictionary<string, RemoteContent> before = entry.Info.Media;
-        // Those that did not come now do not come later either: every version tells anew what is missing.
-        Change(entry, project => project with { Media = project.Media.Where(place => !before.ContainsKey(place.Key)).ToDictionary() });
+        // Those that did not come now do not come later either: every version tells anew what is missing. Others can have been added meanwhile.
+        Change(entry, project => project.With(computer.Value, partner => partner with { Media = partner.Media.Except(media).ToDictionary(SyncedFiles.PathComparer) }));
     }
 
     // How many bytes of the contents are not on the drive yet. What has come in part goes on where it has ended.
@@ -989,7 +991,7 @@ internal sealed partial class ProjectSynchronizer
             project = file;
             Change(entry, info => info with { Awaited = files.Awaited });
             await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
-            ProjectReading after = await ProjectReader.ReadAsync(file, files, _services, CancellationToken.None).ConfigureAwait(false);
+            ProjectReading after = await ReadProjectAsync(file, files, CancellationToken.None).ConfigureAwait(false);
             lock (_gate) entry.Here = after.Paths.Keys.ToHashSet(StringComparer.Ordinal);
             // The user can also have saved something in the meantime. That is still to be counted by the next one who reads the project.
             if (ProjectVersionFile.GetDocumentsHash(after.Version) == ProjectVersionFile.GetDocumentsHash(before.Version))

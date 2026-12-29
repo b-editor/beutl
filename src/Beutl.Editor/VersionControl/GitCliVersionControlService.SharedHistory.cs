@@ -326,10 +326,17 @@ internal sealed partial class GitCliVersionControlService
                 }
 
                 SharedHistoryFiles? files = ReadSharedFiles(repository);
-                return (await ListFilesAsync(repository, runner, tree: null, cancellationToken).ConfigureAwait(false))
-                    .Where(file => IsSharedDocument(file.Key) && !own.GetValueOrDefault(file.Value.Id) && TryReadWorktreeFile(repository, file.Key) is { } text
-                        && HashGitObject("blob", files?.ToHistory(file.Key, text) ?? text, IsSha256Id(file.Value.Id)) == file.Value.Id)
-                    .Select(static file => file.Key).ToHashSet(StringComparer.Ordinal);
+                KeyValuePair<string, (string Mode, string Id)>[] others = [.. (await ListFilesAsync(repository, runner, tree: null, cancellationToken).ConfigureAwait(false))
+                    .Where(file => IsSharedDocument(file.Key) && !own.GetValueOrDefault(file.Value.Id))];
+                IReadOnlyDictionary<string, byte[]> contents = await ReadRawObjectsAsync(repository, runner, others.Select(static file => file.Value.Id).Distinct(), cancellationToken)
+                    .ConfigureAwait(false);
+                return others.Where(file => !contents.TryGetValue(file.Value.Id, out byte[]? content) || IsAsWritten(file.Key, content)).Select(static file => file.Key).ToHashSet(StringComparer.Ordinal);
+
+                // With the names of the history or those of this computer.
+                bool IsAsWritten(string path, byte[] content)
+                    => TryReadWorktreeFile(repository, path) is { } text
+                       && (text.AsSpan().SequenceEqual(content)
+                           || (files is not null && (files.ToHistory(path, text).AsSpan().SequenceEqual(content) || text.AsSpan().SequenceEqual(files.ToThisComputer(path, content)))));
             },
             cancellationToken);
     }
@@ -337,7 +344,7 @@ internal sealed partial class GitCliVersionControlService
     // ---- giving the history away
 
     // What the history ends with. Null when it cannot be shared: the repository has other things than the project in it, is not on a
-    // branch, or Git is in the middle of something.
+    // branch, or Git is in the middle of something. One that Beutl records no versions in is nothing but the user's own.
     internal Task<SharedHistoryTip?> GetSharedTipAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
@@ -347,7 +354,7 @@ internal sealed partial class GitCliVersionControlService
             cancellationToken);
     }
 
-    private static async Task<SharedHistoryTip?> GetSharedTipCoreAsync(RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
+    private async Task<SharedHistoryTip?> GetSharedTipCoreAsync(RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
     {
         // One that lacks its older commits cannot give them away.
         if (repository.IsNestedInForeignRepo || !Directory.Exists(Path.Combine(repository.RepoRoot, ".git")) || File.Exists(GetSharedPath(repository, "shallow"))) return null;
@@ -359,7 +366,9 @@ internal sealed partial class GitCliVersionControlService
             if (!IsValidLocalBranchRef(head)) return null;
 
             await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-            return new SharedHistoryTip(GetBranchShortName(head), await TryResolveCommitAsync(repository, runner, "HEAD", cancellationToken).ConfigureAwait(false));
+            string? commit = await TryResolveCommitAsync(repository, runner, "HEAD", cancellationToken).ConfigureAwait(false);
+            return commit is null || await HasVersionTrackingOptInCoreAsync(repository, cancellationToken).ConfigureAwait(false)
+                ? new SharedHistoryTip(GetBranchShortName(head), commit) : null;
         }
         catch (Exception ex) when (ex is GitOperationException { ExitCode: 1 } or VersionControlConflictedException)
         {
@@ -412,10 +421,12 @@ internal sealed partial class GitCliVersionControlService
 
                 WorkspaceStatus status = await GetStatusCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
                 SharedHistoryComputers? computers = ReadShared<SharedHistoryComputers>(repository, SharedHistoryComputers.Path);
+                IReadOnlyDictionary<string, SharedHistoryMedia> media = await FindMediaCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
                 return new SharedHistory(
-                    commit, tip.Branch, branches, added.Length > 0, UsesLfs(repository),
+                    commit, tip.Branch, branches, added.Length > 0, media.Count > 0 || UsesLfs(repository),
                     [.. FileChange.SplitRenames(status.Changes).Where(static change => change.Status == FileChangeStatus.Deleted).Select(static change => change.Path)],
-                    added.Where(version => computers?.Find(version) is not null).ToDictionary(static version => version, version => computers!.Find(version)!));
+                    added.Where(version => computers?.Find(version) is not null).ToDictionary(static version => version, version => computers!.Find(version)!))
+                { Media = media };
             },
             cancellationToken);
     }
@@ -455,16 +466,7 @@ internal sealed partial class GitCliVersionControlService
 
     private static bool IsCommitId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigitLower);
 
-    // The folder of the contents of files in Git LFS, which have their hash for a name.
-    internal Task<string> GetSharedMediaFolderAsync(CancellationToken cancellationToken)
-    {
-        ThrowIfDisposed();
-        return RunSerializedAsync(
-            async () => await GetLfsObjectStorageAsync(GetRepository(), await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
-                .ConfigureAwait(false),
-            cancellationToken);
-    }
-
+    // Where Git LFS has the contents of a file.
     internal static string GetSharedMediaPath(string folder, string sha256) => Path.Combine(folder, sha256[..2], sha256[2..4], sha256);
 
     // ---- taking the history of another computer in
@@ -559,9 +561,21 @@ internal sealed partial class GitCliVersionControlService
                 await PrepareSharedRepositoryAsync(repository, runner, availability, join.Commit, cancellationToken).ConfigureAwait(false);
                 string result = tip.Commit is null
                     ? join.Commit : await JoinCommitsAsync(repository, runner, $"refs/heads/{tip.Branch}", tip.Commit, join, cancellationToken).ConfigureAwait(false);
-                await MoveBranchesAsync(repository, runner, tip, result, join, cancellationToken).ConfigureAwait(false);
+                // The branch goes last: somebody else can be using the index or one of the files, or this system cannot have a file with one of
+                // the names. The history is as it was then.
                 await runner.RunAsync(repository, ["read-tree", "-i", "-m", result], s_unbounded, cancellationToken).ConfigureAwait(false);
-                IReadOnlyDictionary<string, SharedHistoryMedia> missing = await WriteOtherFilesAsync(repository, runner, tip.Commit, result, join, cancellationToken).ConfigureAwait(false);
+                IReadOnlyDictionary<string, SharedHistoryMedia> missing;
+                try
+                {
+                    missing = await WriteOtherFilesAsync(repository, runner, tip.Commit, result, join, cancellationToken).ConfigureAwait(false);
+                    await MoveBranchesAsync(repository, runner, tip, result, join, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    await runner.RunAsync(repository, tip.Commit is { } before ? ["read-tree", "-i", "-m", before] : ["read-tree", "--empty"], s_unbounded, CancellationToken.None).ConfigureAwait(false);
+                    throw;
+                }
+
                 await ForgetSharedRefsAsync(repository, runner, from, cancellationToken).ConfigureAwait(false);
                 await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
                 string[] projects =
@@ -623,13 +637,17 @@ internal sealed partial class GitCliVersionControlService
 
         IReadOnlyDictionary<string, byte[]> raw = await ReadRawObjectsAsync(repository, runner, [own, other], cancellationToken).ConfigureAwait(false);
         (long ownTime, long otherTime) = (ReadCommitTime(raw[own]), ReadCommitTime(raw[other]));
-        // Both computers can do this at the same time without a user. Then they have to come to the same commit.
-        string used = join.IsTaken switch
+        // Both computers can do this at the same time without a user. Then they have to come to the same commit. The project is the same on
+        // both, and the clocks of the computers need not be.
+        bool isOwn = join.IsTaken == false, isOther = join.IsTaken == true;
+        if (join.IsTaken is null)
         {
-            true => other,
-            false => own,
-            _ => ownTime != otherTime ? ownTime > otherTime ? own : other : string.CompareOrdinal(own, other) > 0 ? own : other,
-        };
+            isOwn = await HasDocumentsOfAsync(repository, runner, own, cancellationToken).ConfigureAwait(false);
+            isOther = await HasDocumentsOfAsync(repository, runner, other, cancellationToken).ConfigureAwait(false);
+        }
+
+        string used = isOwn != isOther ? isOwn ? own : other
+            : ownTime != otherTime ? ownTime > otherTime ? own : other : string.CompareOrdinal(own, other) > 0 ? own : other;
         string identity = ReadHeader(raw[used], "author "u8) is { } author && author.LastIndexOf('>') is > 0 and var end ? author[..(end + 1)] : "Beutl <>";
         long time = Math.Max(ownTime, otherTime);
         if (join.IsChosen)
@@ -647,6 +665,15 @@ internal sealed partial class GitCliVersionControlService
         string id = HashGitObject("commit", content, IsSha256Id(own));
         await WriteGitObjectsAsync(repository, runner, "commit", [(id, content)], cancellationToken).ConfigureAwait(false);
         return id;
+    }
+
+    // Whether the documents of the version are what is in the folder now.
+    private static async Task<bool> HasDocumentsOfAsync(RepositoryInfo repository, IGitCliRunner runner, string commit, CancellationToken cancellationToken)
+    {
+        SharedHistoryFiles? files = ReadSharedFiles(repository);
+        return (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false)).Where(static file => IsSharedDocument(file.Key))
+            .All(file => TryReadWorktreeFile(repository, file.Key) is { } text
+                && HashGitObject("blob", files?.ToHistory(file.Key, text) ?? text, IsSha256Id(file.Value.Id)) == file.Value.Id);
     }
 
     private static long ReadCommitTime(byte[] commit)
@@ -701,14 +728,12 @@ internal sealed partial class GitCliVersionControlService
             if (join.IsOwn(change.Path) || join.Changed?.Contains(change.Path) == true || ProjectPathRules.IsReserved(change.Path)) continue;
 
             string file = GetWorktreePath(repository, change.Path);
-            // A file that was here before the history is the user's.
-            bool isKept = before is null || join.Changed is null;
             if (change.Status == FileChangeStatus.Deleted)
             {
-                if (!isKept) File.Delete(file);
+                if (join.Changed is not null) File.Delete(file);
             }
-            // The other computer can have had it no longer.
-            else if (!join.Deleted.Contains(change.Path) && !(isKept && File.Exists(file)))
+            // The other computer can have had it no longer. And what is here and in no version is the user's, whatever it is.
+            else if (!join.Deleted.Contains(change.Path) && !((change.Status == FileChangeStatus.Added || join.Changed is null) && IsTaken(repository, change.Path)))
             {
                 written.Add(change.Path);
             }
@@ -728,6 +753,19 @@ internal sealed partial class GitCliVersionControlService
 
         await CheckOutAsync(repository, runner, [.. written.Where(path => !missing.ContainsKey(path))], cancellationToken).ConfigureAwait(false);
         return missing;
+    }
+
+    // Whether there is something at the place, or a file where a folder of it would have to be.
+    private static bool IsTaken(RepositoryInfo repository, string path)
+    {
+        if (Directory.Exists(GetWorktreePath(repository, path))) return true;
+
+        for (string place = path; place.Length > 0; place = place.LastIndexOf('/') is > 0 and var end ? place[..end] : "")
+        {
+            if (File.Exists(GetWorktreePath(repository, place))) return true;
+        }
+
+        return false;
     }
 
     // Those of the files that are pointers of Git LFS, with what they point to.
@@ -752,28 +790,33 @@ internal sealed partial class GitCliVersionControlService
         return media;
     }
 
-    // The contents in Git LFS that the versions need and that are not here.
-    internal Task<IReadOnlyList<SharedHistoryMedia>> FindMissingMediaAsync(CancellationToken cancellationToken)
+    // The contents in Git LFS that the versions need, by the paths that they have on this computer, whether they are there or not. Empty
+    // when the history is not shared.
+    internal Task<IReadOnlyDictionary<string, SharedHistoryMedia>> FindMediaAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        return RunSerializedAsync<IReadOnlyList<SharedHistoryMedia>>(
+        return RunSerializedAsync(
             async () =>
             {
                 RepositoryInfo repository = GetRepository();
                 IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
-                GitCommandResult objects = await runner.RunAsync(
-                        repository, ["rev-list", "--objects", $"--filter=blob:limit={GitLfsFormat.MaxPointerBytes + 1}", "--branches"], s_unbounded, cancellationToken)
-                    .ConfigureAwait(false);
-                // A commit has no path.
-                IEnumerable<string> blobs = SplitLines(objects.Stdout).Where(static line => line.Contains(' ')).Select(static line => line[..line.IndexOf(' ')]);
-                string folder = await GetLfsObjectStorageAsync(repository, runner, cancellationToken).ConfigureAwait(false);
-                return
-                [
-                    .. (await ReadMediaAsync(repository, runner, blobs, cancellationToken).ConfigureAwait(false)).Values.DistinctBy(static media => media.Sha256)
-                        .Where(media => !File.Exists(GetSharedMediaPath(folder, media.Sha256))),
-                ];
+                return await GetSharedTipCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is { Commit: not null }
+                    ? await FindMediaCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) : new Dictionary<string, SharedHistoryMedia>();
             },
             cancellationToken);
+    }
+
+    private static async Task<IReadOnlyDictionary<string, SharedHistoryMedia>> FindMediaCoreAsync(
+        RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
+    {
+        GitCommandResult objects = await runner.RunAsync(
+                repository, ["rev-list", "--objects", $"--filter=blob:limit={GitLfsFormat.MaxPointerBytes + 1}", "--branches"], s_unbounded, cancellationToken)
+            .ConfigureAwait(false);
+        // A commit has no path.
+        IEnumerable<string> blobs = SplitLines(objects.Stdout).Where(static line => line.Contains(' ')).Select(static line => line[..line.IndexOf(' ')]);
+        string folder = await GetLfsObjectStorageAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        return (await ReadMediaAsync(repository, runner, blobs, cancellationToken).ConfigureAwait(false)).Values.DistinctBy(static media => media.Sha256)
+            .ToDictionary(media => GetSharedMediaPath(folder, media.Sha256), StringComparer.Ordinal);
     }
 
     private static async Task ForgetSharedRefsAsync(RepositoryInfo repository, IGitCliRunner runner, string from, CancellationToken cancellationToken)

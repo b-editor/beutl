@@ -174,7 +174,7 @@ internal sealed partial class ProjectSynchronizer
             if (parts.Transcripts is not null)
             {
                 RemoteComputerProjectThreads theirs = await ProjectVersionFile.ReadThreadsAsync(path, _closing.Token).ConfigureAwait(false);
-                await MergeThreadsAsync(entry, store, file, theirs).ConfigureAwait(false);
+                await MergeThreadsAsync(entry, computer, store, file, theirs).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (IsThreadFailure(ex))
@@ -191,7 +191,7 @@ internal sealed partial class ProjectSynchronizer
         return true;
     }
 
-    private async Task MergeThreadsAsync(Entry entry, AgentThreadStore store, string file, RemoteComputerProjectThreads theirs)
+    private async Task MergeThreadsAsync(Entry entry, RemotePublicKey computer, AgentThreadStore store, string file, RemoteComputerProjectThreads theirs)
     {
         IReadOnlyDictionary<Guid, SyncedThread> here = await LookAtThreadsAsync(entry.Info, _closing.Token).ConfigureAwait(false);
         Dictionary<Guid, AgentThreadMetadata> all = (await store.ListAsync(file, _closing.Token).ConfigureAwait(false)).ToDictionary(thread => thread.Id);
@@ -226,9 +226,7 @@ internal sealed partial class ProjectSynchronizer
         {
             var threads = new Dictionary<Guid, SyncedThread>(here);
             foreach (ThreadChange change in changes) threads[change.Id] = change.Thread.State;
-            var media = new Dictionary<string, RemoteContent>(project.Media, SyncedFiles.PathComparer);
-            foreach ((string place, RemoteContent content) in coming) media[place] = content;
-            return project with { Threads = threads, Computers = computers, Media = media };
+            return (project with { Threads = threads, Computers = computers }).With(computer.Value, partner => partner.WithMedia(coming));
         });
         // What they are read as from now on is what they are.
         IReadOnlyDictionary<Guid, SyncedThread> after = await LookAtThreadsAsync(entry.Info, _closing.Token).ConfigureAwait(false);

@@ -127,11 +127,32 @@ internal static class AgentSharedTranscript
         }
     }
 
-    // Every other character of the line stays, as the computers compare what they have. names gets those that the files have afterwards.
+    // names gets those that the files have afterwards.
     private static string RenameFiles(string line, Func<string, string?> rename, HashSet<string> names)
+        => Replace(line, (list, member, path) =>
+        {
+            if ((list, member) is not (("attachments", "path") or ("notes", "imagePath")))
+                return null;
+            string name = rename(path) ?? path;
+            names.Add(name);
+            return name;
+        });
+
+    // The same conversation as another thread. What was said in it stays, also about the thread.
+    public static string Reassign(string transcript, Guid from, Guid to)
+    {
+        var text = new StringBuilder(transcript.Length);
+        foreach (string line in transcript.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            text.Append(Replace(line, (list, member, id) => list is null && member == "threadId" && Guid.TryParse(id, out var thread) && thread == from ? to.ToString("D") : null)).Append('\n');
+        return text.ToString();
+    }
+
+    // Gives texts of an event others: replace gets the member that has the text, with the list that it is in, unless it is the event's own.
+    // Every other character of the line stays, as the computers compare what they have.
+    private static string Replace(string line, Func<string?, string, string, string?> replace)
     {
         byte[] json = Encoding.UTF8.GetBytes(line);
-        var renamed = new MemoryStream(json.Length);
+        var replaced = new MemoryStream(json.Length);
         int copied = 0;
         string? list = null;
         try
@@ -139,23 +160,20 @@ internal static class AgentSharedTranscript
             var reader = new Utf8JsonReader(json);
             while (reader.Read())
             {
-                if (reader.TokenType != JsonTokenType.PropertyName)
+                if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth is not (1 or 3))
                     continue;
-                if (reader.CurrentDepth == 1)
-                {
-                    list = reader.GetString();
-                    continue;
-                }
-                if (reader.CurrentDepth != 3 || (list, reader.GetString()) is not (("attachments", "path") or ("notes", "imagePath"))
-                    || !reader.Read() || reader.TokenType != JsonTokenType.String)
+                bool isOwn = reader.CurrentDepth == 1;
+                string member = reader.GetString()!;
+                if (isOwn)
+                    list = member;
+                if (!reader.Read() || reader.TokenType != JsonTokenType.String)
                     continue;
 
-                string path = reader.GetString()!, name = rename(path) ?? path;
-                names.Add(name);
-                if (name == path)
+                string text = reader.GetString()!;
+                if (replace(isOwn ? null : list, member, text) is not { } other || other == text)
                     continue;
-                renamed.Write(json, copied, (int)reader.TokenStartIndex - copied);
-                renamed.Write(JsonSerializer.SerializeToUtf8Bytes(name, AgentJson.StoredOptions));
+                replaced.Write(json, copied, (int)reader.TokenStartIndex - copied);
+                replaced.Write(JsonSerializer.SerializeToUtf8Bytes(other, AgentJson.StoredOptions));
                 copied = (int)reader.BytesConsumed;
             }
         }
@@ -166,13 +184,9 @@ internal static class AgentSharedTranscript
 
         if (copied == 0)
             return line;
-        renamed.Write(json, copied, json.Length - copied);
-        return Encoding.UTF8.GetString(renamed.GetBuffer(), 0, (int)renamed.Length);
+        replaced.Write(json, copied, json.Length - copied);
+        return Encoding.UTF8.GetString(replaced.GetBuffer(), 0, (int)replaced.Length);
     }
-
-    // The same conversation as another thread.
-    public static string Reassign(string transcript, Guid from, Guid to)
-        => transcript.Replace(from.ToString("D"), to.ToString("D"), StringComparison.OrdinalIgnoreCase);
 
     private static JsonObject? Parse(string line)
     {

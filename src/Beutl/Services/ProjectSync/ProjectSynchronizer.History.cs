@@ -58,7 +58,12 @@ internal sealed partial class ProjectSynchronizer
                 history is null ? null : new RemoteComputerProjectHistory(
                     history.Commit, history.Branch, history.Branches, history.UsesLfs, own.CanUseLfs, history.Deleted, _services.ComputerName, history.Computers),
                 history is { HasBundle: true } ? new RemoteContentFile(await ContentHashes.ComputeAsync(path, cancellationToken).ConfigureAwait(false), path) : null,
-                FindMedia(await own.Git.GetSharedMediaFolderAsync(cancellationToken).ConfigureAwait(false)));
+                [
+                    // It asks for them once it has the versions.
+                    .. (history?.Media ?? await own.Git.FindMediaAsync(cancellationToken).ConfigureAwait(false))
+                        .Select(media => (media.Value.Sha256, File: new FileInfo(media.Key))).Where(media => media.File.Exists)
+                        .Select(media => new RemoteContentFile(new RemoteContent(media.Sha256, media.File.Length), media.File.FullName)).Where(file => file.Content.IsValid),
+                ]);
         }
         catch (Exception ex) when (IsGitFailure(ex))
         {
@@ -67,14 +72,6 @@ internal sealed partial class ProjectSynchronizer
             return (null, null, []);
         }
     }
-
-    // Those of Git LFS. They have their hash for a name.
-    private static IReadOnlyList<RemoteContentFile> FindMedia(string folder)
-        => !Directory.Exists(folder) ? [] :
-        [
-            .. new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)
-                .Select(file => new RemoteContentFile(new RemoteContent(file.Name, file.Length), file.FullName)).Where(file => file.Content.IsValid),
-        ];
 
     // ---- as the one that gets it
 
@@ -101,8 +98,8 @@ internal sealed partial class ProjectSynchronizer
         }
     }
 
-    // Records what is in the project as a version before something else takes its place, when versions are recorded at all. Whoever needs
-    // to know whether that has worked asks for it.
+    // Records what is in the project as a version before something else takes its place, when Beutl records versions of it at all. Whoever
+    // needs to know whether that has worked asks for it.
     private async Task RecordAsync(string file, string message, SnapshotKind kind)
     {
         if (!ProjectHistory.IsThere(file)) return;
@@ -110,7 +107,8 @@ internal sealed partial class ProjectSynchronizer
         try
         {
             using ProjectHistory? own = await _services.OpenHistoryAsync(file, _closing.Token).ConfigureAwait(false);
-            if (own is { Exists: true }) await own.Git.CommitAllAsync(message, kind, _closing.Token).ConfigureAwait(false);
+            if (own?.Git.Repository is { } repository && await own.Git.HasVersionTrackingOptInAsync(repository, _closing.Token).ConfigureAwait(false))
+                await own.Git.CommitAllAsync(message, kind, _closing.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsGitFailure(ex))
         {
@@ -210,15 +208,14 @@ internal sealed partial class ProjectSynchronizer
                         new SharedHistoryJoin(commit, history.Branch, history.Branches, isTaken, isChosen, isOwn, changed, history.Deleted), from, _closing.Token)
                         .ConfigureAwait(false) is { } result)
                 {
-                    string media = await own.Git.GetSharedMediaFolderAsync(_closing.Token).ConfigureAwait(false);
                     joined = new Joined(
                         result.ProjectFile is { } name ? RenameToHistory(file, name) : file, result.Commit,
                         result.Missing.Where(missing => new RemoteContent(missing.Value.Sha256, missing.Value.Size).IsValid).ToDictionary(
                             missing => Path.GetFullPath(Path.Combine(folder, missing.Key)), missing => new RemoteContent(missing.Value.Sha256, missing.Value.Size), SyncedFiles.PathComparer),
                         history.UsesLfs
-                            ? (await own.Git.FindMissingMediaAsync(_closing.Token).ConfigureAwait(false)).ToDictionary(
-                                missing => GitCliVersionControlService.GetSharedMediaPath(media, missing.Sha256), missing => new RemoteContent(missing.Sha256, missing.Size))
-                                .Where(missing => missing.Value.IsValid).Take(MaxMedia).ToDictionary()
+                            ? (await own.Git.FindMediaAsync(_closing.Token).ConfigureAwait(false)).Where(media => !File.Exists(media.Key))
+                                .Select(media => (media.Key, Content: new RemoteContent(media.Value.Sha256, media.Value.Size))).Where(media => media.Content.IsValid).Take(MaxMedia)
+                                .ToDictionary(media => media.Key, media => media.Content)
                             : new Dictionary<string, RemoteContent>());
                 }
             }

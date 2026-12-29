@@ -89,10 +89,13 @@ internal sealed record SharedHistoryTip(string Branch, string? Commit);
 
 // The history of a copy for another computer. Branches are all of them, with their commits. HasBundle is false when the other computer has
 // every commit already. Deleted are the files that the folder has no longer and the last version still has. Computers are the names of those
-// that the versions were made on, for those of another computer than this one.
+// that the versions were made on, for those of another computer than this one. Media are what the versions have in Git LFS, by path.
 internal sealed record SharedHistory(
     string Commit, string Branch, IReadOnlyDictionary<string, string> Branches, bool HasBundle, bool UsesLfs, IReadOnlyList<string> Deleted,
-    IReadOnlyDictionary<string, string> Computers);
+    IReadOnlyDictionary<string, string> Computers)
+{
+    public IReadOnlyDictionary<string, SharedHistoryMedia> Media { get; init; } = new Dictionary<string, SharedHistoryMedia>();
+}
 
 // How the history of another computer becomes one with that of this one. Commit is what the other one ends with, and Branch and Branches
 // are as in SharedHistory. IsTaken is set when the project has what the other computer had, and IsChosen when a user has decided between two

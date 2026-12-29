@@ -333,7 +333,7 @@ internal sealed partial class ProjectSynchronizer
             ProjectReading own = await ReadCopyAsync(entry, _closing.Token).ConfigureAwait(false);
             if (await JoinHistoryAsync(entry, file, computer, version, isTaken: false, isChosen: true, FindOwnFiles(own.Version), await FindChangedAsync(file).ConfigureAwait(false))
                     .ConfigureAwait(false) is { } joined)
-                Change(entry, project => project with { Commit = joined.Commit, Media = joined.Media });
+                Change(entry, project => (project with { Commit = joined.Commit }).With(computer.Value, partner => partner.WithMedia(joined.Media)));
         }
         catch (Exception ex) when (IsNotWritable(ex))
         {
@@ -393,8 +393,7 @@ internal sealed partial class ProjectSynchronizer
             writer.Write();
             MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
-            (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(
-                entry, file, files, ProjectVersionFile.GetHash(version)).ConfigureAwait(false);
+            (string read, files) = await ReadWrittenAsync(entry, file, files, ProjectVersionFile.GetHash(version)).ConfigureAwait(false);
             Change(entry, project =>
             {
                 entry.Problem = null;
@@ -404,7 +403,7 @@ internal sealed partial class ProjectSynchronizer
                     ChangedAt = DateTimeOffset.UtcNow,
                     Contents = read,
                     Read = read,
-                    Sources = sources,
+                    Sources = files.Sources,
                     Awaited = files.Awaited,
                     Foreign = files.Foreign,
                     Previous = null,

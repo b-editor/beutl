@@ -65,6 +65,12 @@ internal sealed record SyncedPartner(bool IsAutomatic = true, RemoteComputerProj
 
     // Its history has some, and is of no use here for the same reason.
     public bool NeedsLfs { get; init; }
+
+    // Media of earlier versions, and pictures and texts of messages, that are still to come from there, by the places that they go to.
+    public IReadOnlyDictionary<string, RemoteContent> Media { get; init; } = new Dictionary<string, RemoteContent>();
+
+    public SyncedPartner WithMedia(IReadOnlyDictionary<string, RemoteContent> media)
+        => media.Count == 0 ? this : this with { Media = media.Concat(Media).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer) };
 }
 
 // What has come from another computer and is not taken in yet: the commit that its version history ends with, with the contents of the
@@ -106,9 +112,6 @@ internal sealed record SyncedProject(Guid Id, string Copy, string Name, string? 
 
     // The commit that the version history ends with. Null without one.
     public string? Commit { get; init; }
-
-    // Media that only earlier versions have, by the places that they go to, while they are still to come.
-    public IReadOnlyDictionary<string, RemoteContent> Media { get; init; } = new Dictionary<string, RemoteContent>();
 
     // The threads of the project, those that have been deleted among them.
     public IReadOnlyDictionary<Guid, SyncedThread> Threads { get; init; } = new Dictionary<Guid, SyncedThread>();
@@ -211,7 +214,7 @@ internal sealed class SyncedProjectStore(string directory)
         {
             Sources = TranslateSources(project.Sources),
             Awaited = TranslateAwaited(project.Awaited),
-            Media = TranslateAwaited(project.Media),
+            Partners = project.Partners.ToDictionary(partner => partner.Key, partner => partner.Value with { Media = TranslateAwaited(partner.Value.Media) }),
             Previous = project.Previous is { } previous
                 ? previous with { Sources = TranslateSources(previous.Sources), Awaited = TranslateAwaited(previous.Awaited) }
                 : null,
@@ -234,7 +237,8 @@ internal sealed class SyncedProjectStore(string directory)
             Name = Path.GetFileNameWithoutExtension(file),
             Sources = project.Sources.ToDictionary(source => source.Key, source => source.Value with { Path = Rebase(source.Value.Path) }),
             Awaited = project.Awaited.ToDictionary(awaited => Rebase(awaited.Key), awaited => awaited.Value),
-            Media = project.Media.ToDictionary(media => Rebase(media.Key), media => media.Value),
+            Partners = project.Partners.ToDictionary(
+                partner => partner.Key, partner => partner.Value with { Media = partner.Value.Media.ToDictionary(media => Rebase(media.Key), media => media.Value) }),
             Previous = null,
         };
 

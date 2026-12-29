@@ -286,12 +286,15 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
     // ---- reading and writing the files
 
+    // What is in the project now. A document that Git has written can be new to it, and one of another computer.
+    private Task<ProjectReading> ReadProjectAsync(string file, SyncedFiles files, CancellationToken cancellationToken)
+        => ProjectReader.ReadAsync(file, files, _services, cancellationToken, () => FindDocumentsOfOthersAsync(file, cancellationToken));
+
     // Reads the copy, and counts a change when it is not as it was the last time. Under entry.Files.
     private async Task<ProjectReading> ReadCopyAsync(Entry entry, CancellationToken cancellationToken)
     {
         SyncedProject info = entry.Info;
-        ProjectReading reading = await ProjectReader.ReadAsync(
-            info.File!, info.Files, _services, cancellationToken, () => FindDocumentsOfOthersAsync(info.File!, cancellationToken)).ConfigureAwait(false);
+        ProjectReading reading = await ReadProjectAsync(info.File!, info.Files, cancellationToken).ConfigureAwait(false);
         string? commit = await ReadCommitAsync(info.File!, cancellationToken).ConfigureAwait(false);
         lock (_gate) entry.Here = reading.Paths.Keys.ToHashSet(StringComparer.Ordinal);
         Change(entry, project => project.Commit == commit ? project : project with { Commit = commit });
@@ -481,7 +484,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 }
             }
 
-            IReadOnlySet<string> changed = await FindChangedAsync(file).ConfigureAwait(false);
+            IReadOnlySet<string>? changed = await FindChangedAsync(file).ConfigureAwait(false);
 
             // From here on it goes on, even when Beutl ends. Until it is over, what was foreign and what is going to be counts.
             Change(entry, project => project with
@@ -502,7 +505,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 files = files with { Awaited = files.Awaited.Concat(joined.Awaited).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer) };
             }
 
-            (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
+            (string read, files) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
             // Whoever hears that it is here finds it, and Beutl does it again when it ends before that.
             if (info.File is null || info.Writing is not null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Change(entry, project =>
@@ -519,14 +522,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                     Contents = arrived.Contents,
                     Read = read,
                     Replaced = version.Replaced ?? [],
-                    Sources = sources,
+                    Sources = files.Sources,
                     Awaited = files.Awaited,
                     Foreign = files.Foreign,
                     Commit = joined?.Commit ?? project.Commit,
-                    Media = joined?.Media ?? project.Media,
                     Writing = null,
                     Unseen = before is null ? project.Unseen : from,
-                }).With(from, partner => partner with { Arrived = null });
+                }).With(from, partner => (joined is null ? partner : partner.WithMedia(joined.Media)) with { Arrived = null });
             });
             CleanStore(file, before?.Version, files);
             await TakeInThreadsAsync(entry, computer).ConfigureAwait(false);
@@ -577,12 +579,11 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         if (joined is null) return isAny || entry.Info.Partners.GetValueOrDefault(computer.Value)?.Parts is null;
 
         await FollowAsync(entry, file, joined.File, isListed: true).ConfigureAwait(false);
-        Change(entry, project => project with
+        Change(entry, project => (project with
         {
             Commit = joined.Commit,
-            Media = joined.Media,
             Awaited = project.Awaited.Concat(joined.Awaited).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer),
-        });
+        }).With(computer.Value, partner => partner.WithMedia(joined.Media)));
         await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
         await PutOwnNamesAsync(entry, _closing.Token).ConfigureAwait(false);
         Tell(entry);
@@ -611,19 +612,18 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
     // Reads what has just been written, to tell from it later what the user does. The documents are there now, so this must not fail:
     // contents is what other computers know the version by, and what it is taken for when it cannot be read.
-    private async Task<(string Contents, IReadOnlyDictionary<string, SyncedSource> Sources)> ReadWrittenAsync(
-        Entry entry, string file, SyncedFiles files, string contents)
+    private async Task<(string Contents, SyncedFiles Files)> ReadWrittenAsync(Entry entry, string file, SyncedFiles files, string contents)
     {
         try
         {
-            ProjectReading reading = await ProjectReader.ReadAsync(file, files, _services, CancellationToken.None).ConfigureAwait(false);
+            ProjectReading reading = await ReadProjectAsync(file, files, CancellationToken.None).ConfigureAwait(false);
             lock (_gate) entry.Here = reading.Paths.Keys.ToHashSet(StringComparer.Ordinal);
-            return (reading.Contents, reading.Sources);
+            return (reading.Contents, files with { Sources = reading.Sources, Foreign = reading.Foreign });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectNotSyncableException)
         {
             _logger.LogWarning(ex, "Could not read the version of a project that has just been written.");
-            return (contents, files.Sources);
+            return (contents, files);
         }
     }
 

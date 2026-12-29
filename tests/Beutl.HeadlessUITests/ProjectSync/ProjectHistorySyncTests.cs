@@ -331,7 +331,7 @@ public sealed class ProjectHistorySyncTests
 
         string there = await SendAsync(here);
         string arrived = GitCliVersionControlService.GetSharedMediaPath(Path.Combine(Path.GetDirectoryName(there)!, ".git", "lfs", "objects"), hash);
-        await SyncedComputer.UntilAsync(() => _all.Studio.Sync.Find(there) is { Media.Count: 0, Commit: not null }, () => $"{_all.Studio.Sync.Find(there)}");
+        await SyncedComputer.UntilAsync(() => _all.Studio.Sync.Find(there) is { Commit: not null } project && project.Partners.Values.All(partner => partner.Media.Count == 0), () => $"{_all.Studio.Sync.Find(there)}");
 
         Assert.That(await File.ReadAllTextAsync(arrived), Is.EqualTo("a clip"));
         await _all.Laptop.UntilAsync(here, SyncedState.Same);
