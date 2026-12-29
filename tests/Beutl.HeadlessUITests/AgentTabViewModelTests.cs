@@ -454,6 +454,51 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public void NestedToolOrder([Values(
+        "tool link", "link tool",
+        "first link old tool", "first link tool old", "first old link tool", "first tool old link",
+        "link ordinary tool other", "link tool ordinary other", "link cycle tool", "link tool cycle")] string order)
+    {
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var root = new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "root", "Subagent", Subagent: new());
+        var child = root with { ToolCallId = "child", ParentToolCallId = "root" };
+        var tool = child with { ToolCallId = "delegate", Subagent = null };
+        List<AgentTimelineEvent> events = [root, child];
+        foreach (string step in order.Split(' '))
+        {
+            events.Add(step switch
+            {
+                "first" => child with { ParentToolCallId = "old" },
+                "link" => child with { ParentToolCallId = "delegate" },
+                "old" => tool with { ToolCallId = "old" },
+                "tool" => tool,
+                "ordinary" => child with { ParentToolCallId = "other", Subagent = null },
+                "other" => tool with { ToolCallId = "other" },
+                "cycle" => root with { ParentToolCallId = "delegate" },
+                _ => throw new InvalidOperationException()
+            });
+        }
+
+        var live = new AgentThreadTimeline();
+        foreach (var entry in events)
+            live.ApplyEntry(entry);
+        var restored = new AgentThreadTimeline();
+        restored.Restore(events);
+        foreach (var timeline in new[] { live, restored })
+        {
+            string context = $"{order} {(timeline == live ? "live" : "restored")}";
+            var roots = timeline.Items.OfType<AgentToolItem>().ToArray();
+            Assert.That(roots.Select(row => row.ToolCallId), Is.EqualTo(new[] { "root" }), context);
+            var rows = roots.Single().Children.OfType<AgentToolItem>().ToArray();
+            Assert.That(rows.Select(row => row.ToolCallId), Does.Not.Contain("child"), context);
+            var parent = rows.Single(row => row.ToolCallId == "delegate");
+            Assert.That(parent.Children.OfType<AgentToolItem>().Select(row => row.ToolCallId),
+                Is.EqualTo(new[] { "child" }), context);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task AcpNestedRowsSurviveReplayAndReload()
     {
         await using var workspace = new AgentTabTestWorkspace();

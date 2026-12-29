@@ -16,6 +16,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentToolItem> _tools = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentSurfaceItem> _surfaces = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), List<AgentToolItem>> _waitingTools = new();
+    private readonly Dictionary<AgentToolItem, string> _waitingParents = new();
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
     private readonly Dictionary<string, AgentPlanItem> _namedPlans = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
@@ -210,6 +211,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _tools.Clear();
         _surfaces.Clear();
         _waitingTools.Clear();
+        _waitingParents.Clear();
         _messages.Clear();
         _plans.Clear();
         _namedPlans.Clear();
@@ -512,17 +514,33 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         else if (description is not null)
             tool.Describe(description);
 
-        if (!string.IsNullOrEmpty(parentId) && parentId != toolCallId && tool.Parent?.ToolCallId != parentId)
+        // Only a subagent announcement can move an already nested row. Apply this rule before queuing, too.
+        if (!string.IsNullOrEmpty(parentId) && parentId != toolCallId
+            && (tool.Parent is null || description?.Subagent is not null)
+            && _waitingParents.GetValueOrDefault(tool) != parentId)
         {
+            // A newer destination supersedes the old one even if neither tool has arrived yet.
+            if (_waitingParents.Remove(tool, out var previousId))
+            {
+                var previousKey = (entry.TurnId, previousId);
+                var previous = _waitingTools[previousKey];
+                previous.Remove(tool);
+                if (previous.Count == 0)
+                    _waitingTools.Remove(previousKey);
+            }
+
             var parentKey = (entry.TurnId, parentId);
             if (_tools.TryGetValue(parentKey, out var parent))
-                AttachTool(tool, parent, description?.Subagent is not null);
-            else if (tool.Parent is null)
+            {
+                if (tool.Parent != parent)
+                    AttachTool(tool, parent);
+            }
+            else
             {
                 if (!_waitingTools.TryGetValue(parentKey, out var waiting))
                     _waitingTools.Add(parentKey, waiting = []);
-                if (!waiting.Contains(tool))
-                    waiting.Add(tool);
+                waiting.Add(tool);
+                _waitingParents.Add(tool, parentId);
             }
         }
 
@@ -531,17 +549,18 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (_waitingTools.Remove(key, out var children))
         {
             foreach (var child in children)
+            {
+                _waitingParents.Remove(child);
                 AttachTool(child, tool);
+            }
         }
 
         TrackBackgroundWork(tool);
         return tool;
     }
 
-    private void AttachTool(AgentToolItem child, AgentToolItem parent, bool canReparent = false)
+    private void AttachTool(AgentToolItem child, AgentToolItem parent)
     {
-        if (child.Parent is not null && !canReparent)
-            return;
         for (var ancestor = parent; ancestor is not null; ancestor = ancestor.Parent)
         {
             if (ReferenceEquals(ancestor, child))
