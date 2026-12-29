@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Odbicie</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Pętla</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Pętla…</value>
   </data>
@@ -1057,6 +1060,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Edytuj animację w widoku wbudowanym</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Widok wbudowany</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Zamknij widok wbudowany</value>

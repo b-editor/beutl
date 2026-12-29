@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Sekme</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Döngü</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Döngü…</value>
   </data>
@@ -1057,6 +1060,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Animasyonu satır içi görünümde düzenle</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Satır içi görünüm</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Satır içi görünümü kapat</value>

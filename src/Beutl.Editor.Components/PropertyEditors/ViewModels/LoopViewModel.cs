@@ -37,6 +37,8 @@ internal sealed class LoopViewModel : IDisposable
 
     private MediaTime _time;
 
+    public PropertyEditorViewModel Editor => _editor;
+
     public string Title { get; }
 
     public IReadOnlyReactiveProperty<bool> CanEdit { get; }
@@ -60,6 +62,12 @@ internal sealed class LoopViewModel : IDisposable
 
     // Raised when the value has no movement any more that could be repeated.
     public event EventHandler? Ended;
+
+    // Whether the editor's property takes a loop once it has something to repeat. The copy that stands for several elements has
+    // the keyframes of one, and a link leads to another property's.
+    public static bool IsOffered(PropertyEditorViewModel editor)
+        => editor is { LinkedFrom: null, HasLink.Value: false, EditsSeveralElements: false, EngineProperties.Count: > 0 }
+           && editor.SupportsTextExpression;
 
     // Whether the editor's row shows a property that has something to repeat.
     public static bool CanLoop(PropertyEditorViewModel editor) => LoopCurve.FindKeyTimes(editor.EngineProperties).Length > 1;

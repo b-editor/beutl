@@ -82,7 +82,11 @@ internal sealed class MovementViewModel : IDisposable
         Title = string.Format(CultureInfo.CurrentCulture, Strings.Movement_TitleFormat, editor.HeaderWithoutUnit);
         CanEdit = editor.CanEdit;
         _disposables.Add(MovementPart.Observe(editor).Subscribe(Show));
+        if (editor.PropertyAdapter is IExpressionPropertyAdapter expression)
+            _disposables.Add(expression.ObserveExpression.Subscribe(_ => ShowLoop(expression.Expression)));
     }
+
+    public PropertyEditorViewModel Editor => _editor;
 
     public string Title { get; }
 
@@ -93,6 +97,14 @@ internal sealed class MovementViewModel : IDisposable
     public ReactivePropertySlim<IPropertyEditorContext?> End { get; } = new();
 
     public ReactivePropertySlim<Easing?> Easing { get; } = new();
+
+    // Null without a loop, and while another expression is there.
+    public ReactivePropertySlim<KeyFrameLoop?> Loop { get; } = new();
+
+    public ReactivePropertySlim<bool> HasOtherExpression { get; } = new();
+
+    // Whether the value can have a loop.
+    public ReactivePropertySlim<bool> OffersLoop { get; } = new();
 
     // Which part this is, of how many; null when there is one.
     public ReactivePropertySlim<string?> Position { get; } = new();
@@ -186,6 +198,13 @@ internal sealed class MovementViewModel : IDisposable
         HasPrevious.Value = shown.Index > 0;
         HasNext.Value = shown.Index < count - 1;
         Length.Value = ElementKind.FormatLength(shown.End.KeyTime.Value - shown.Start.KeyTime.Value);
+    }
+
+    private void ShowLoop(IExpression? expression)
+    {
+        Loop.Value = KeyFrameLoop.Find(expression);
+        HasOtherExpression.Value = expression is not null && Loop.Value is null;
+        OffersLoop.Value = LoopViewModel.IsOffered(_editor);
     }
 
     // Edits the value of a keyframe as the field edits the one at the playhead, with the same steps and limits, which the
