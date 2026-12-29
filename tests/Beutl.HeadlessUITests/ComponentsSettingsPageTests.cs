@@ -151,6 +151,88 @@ public sealed class ComponentsSettingsPageTests
         Assert.That((whileShown, notifications.All.Count), Is.EqualTo((0, 1)));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_slow_lookup_holds_only_its_own_component_until_the_record_is_written(bool installed)
+    {
+        var owner = new NamedExtension("Tool");
+        ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
+        var pending = new List<Task>();
+        using var recorder = new ExtensionComponentRecorder(_components, _home) { Schedule = start => pending.Add(start()) };
+        var first = new TaskCompletionSource<RuntimeComponentInfo?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var info = new RuntimeComponentInfo("1.0", Path.Combine(_home, "tool"));
+        int calls = 0;
+        var tool = new ScriptedComponent(() => Interlocked.Increment(ref calls) switch
+        {
+            1 => first.Task,
+            2 => Task.FromResult<RuntimeComponentInfo?>(installed ? null : info),
+            3 => throw new IOException("Lookup failed."),
+            _ => Task.FromResult<RuntimeComponentInfo?>(installed ? info : null)
+        });
+        RuntimeComponentInstaller installer = _components.Register(tool, owner);
+        try
+        {
+            var other = new FakeComponent(Path.Combine(_home, "other"), "TOOL");
+            other.Put();
+            _components.Register(other, owner);
+
+            await HeadlessTestHelpers.WaitUntilAsync(() => _components.Records.GetInstalled().Any(r => r.Id == other.Id), pump: false);
+            Assert.That(_components.Records.GetInstalled().Single().Id, Is.EqualTo(other.Id));
+
+            // Reinstall skips the installer's own check. Only the recorder consults the component.
+            await installer.InstallAsync(reinstall: true, CancellationToken.None);
+            await installer.InstallAsync(reinstall: true, CancellationToken.None);
+            Assert.That(calls, Is.EqualTo(1));
+        }
+        finally
+        {
+            first.SetResult(installed ? null : info);
+            await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        Assert.That(calls, Is.EqualTo(4));
+        Assert.That(_components.Records.GetInstalled().Select(r => r.Id),
+            Is.EquivalentTo(installed ? new[] { "tool", "TOOL" } : new[] { "TOOL" }));
+    }
+
+    private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find) : RuntimeComponent
+    {
+        public override string Id => "tool";
+
+        public override string DisplayName => "Tool";
+
+        public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken) => find();
+
+        public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Registration_order_survives_background_work_starting_in_reverse(bool installed)
+    {
+        var owner = new NamedExtension("Tool");
+        ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
+        var work = new List<Func<Task>>();
+        using var recorder = new ExtensionComponentRecorder(_components, _home) { Schedule = work.Add };
+        var old = new FakeComponent(Path.Combine(_home, "old"), "tool");
+        var current = new FakeComponent(Path.Combine(_home, "current"), "tool");
+        if (!installed)
+            old.Put();
+        _components.Register(old, owner);
+        _components.Unregister(old);
+        RuntimeComponentInstaller installer = _components.Register(current, owner);
+        if (installed)
+            await installer.InstallAsync(reinstall: false, CancellationToken.None);
+
+        // Start every callback before waiting for any of them. The old registration starts last.
+        work.Reverse();
+        await Task.WhenAll(work.Select(start => start())).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(_components.Records.GetInstalled().Select(record => record.Directory),
+            Is.EqualTo(installed ? new[] { current.Directory } : Array.Empty<string>()));
+    }
+
     [AvaloniaTest]
     public async Task What_an_uninstalled_extension_left_can_be_removed()
     {

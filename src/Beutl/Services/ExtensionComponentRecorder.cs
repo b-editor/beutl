@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using Beutl.Api.Services;
+﻿using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.Logging;
 using Beutl.RuntimeComponents;
@@ -15,9 +14,7 @@ internal sealed class ExtensionComponentRecorder : IDisposable
 
     private readonly RuntimeComponentManager _components;
     private readonly string _homeDirectory;
-    // One look at a component at a time. A look that began before an installation and ended after the next one
-    // would put down that nothing is there.
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _looks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Task> _pending = new(StringComparer.Ordinal);
 
     public ExtensionComponentRecorder(RuntimeComponentManager components, string homeDirectory)
     {
@@ -26,6 +23,8 @@ internal sealed class ExtensionComponentRecorder : IDisposable
         components.InstallersChanged += RecordAll;
         components.Installed += Record;
     }
+
+    internal Action<Func<Task>> Schedule { get; init; } = work => _ = Task.Run(work);
 
     public void Dispose()
     {
@@ -43,13 +42,42 @@ internal sealed class ExtensionComponentRecorder : IDisposable
     {
         // Not that of a package that its developer has put into the folder for those: nothing says when it is uninstalled.
         if (installer.Owner is Extension extension && ExtensionGuard.GetPackage(extension) is { SideLoad: false } package)
-            _ = Task.Run(() => RecordAsync(installer.Component, package.Name));
+        {
+            // Reserve the position here. The thread pool can start the callbacks in a different order.
+            RuntimeComponent component = installer.Component;
+            string id = component.Id;
+            var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task? previous;
+            lock (_pending)
+            {
+                _pending.TryGetValue(id, out previous);
+                _pending[id] = completed.Task;
+            }
+
+            Schedule(async () =>
+            {
+                try
+                {
+                    if (previous != null)
+                        await previous.ConfigureAwait(false);
+                    await RecordAsync(component, package.Name).ConfigureAwait(false);
+                }
+                finally
+                {
+                    lock (_pending)
+                    {
+                        if (_pending[id] == completed.Task)
+                            _pending.Remove(id);
+                    }
+
+                    completed.SetResult();
+                }
+            });
+        }
     }
 
     private async Task RecordAsync(RuntimeComponent component, string packageId)
     {
-        SemaphoreSlim look = _looks.GetOrAdd(component.Id, static _ => new SemaphoreSlim(1, 1));
-        await look.WaitAsync().ConfigureAwait(false);
         try
         {
             RuntimeComponentInfo? info = await component.FindInstalledAsync(CancellationToken.None).ConfigureAwait(false);
@@ -68,10 +96,6 @@ internal sealed class ExtensionComponentRecorder : IDisposable
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not find out what of {Component} is installed.", component.Id);
-        }
-        finally
-        {
-            look.Release();
         }
     }
 }
