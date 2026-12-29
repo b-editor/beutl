@@ -160,6 +160,37 @@ public sealed class ProjectFilesTests
     }
 
     [AvaloniaTest]
+    public async Task A_file_that_is_still_to_come_keeps_its_place()
+    {
+        string project = _laptop.CreateProject("trip", SyncedFolder.CreateImage(_laptop.WriteImage("pictures/photo.png", SKColors.Red)));
+        ProjectReading first = await _laptop.ReadAsync(project);
+        string file = _studio.Get("projects/copy/copy.bep");
+        SyncedFiles files = await WriteAsync(file, first.Version, SyncedFiles.None, _studio);
+        SyncedFolder.Edit(project, scene => SyncedFolder.AddElement(scene, "new.belm", SyncedFolder.CreateImage(_laptop.WriteImage("other/photo.png", SKColors.Blue)), 1));
+
+        files = await WriteAsync(file, (await _laptop.ReadAsync(project, SyncedFiles.None with { Sources = first.Sources })).Version, files, _studio);
+
+        Assert.That(files.Awaited.Keys, Is.EquivalentTo(new[] { _studio.Get("projects/copy/resources/photo.png"), _studio.Get("projects/copy/resources/photo_1.png") }));
+    }
+
+    // Windows and macOS have one place for both.
+    [AvaloniaTest]
+    [Platform("Linux")]
+    public async Task Files_whose_names_differ_only_in_case_do_not_take_each_others_place()
+    {
+        string project = _laptop.CreateProject(
+            "trip", SyncedFolder.CreateImage(_laptop.WriteImage("projects/trip/resources/photo.PNG", SKColors.Red)),
+            SyncedFolder.CreateImage(_laptop.WriteImage("projects/trip/resources/photo.png", SKColors.Blue)));
+
+        (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
+
+        string[] pictures = SyncedFolder.ReadImages(file);
+        Assert.That(pictures.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(2));
+        Assert.That(pictures.Select(File.ReadAllBytes), Is.EqualTo(SyncedFolder.ReadImages(project).Select(File.ReadAllBytes)));
+        Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
+    }
+
+    [AvaloniaTest]
     public async Task A_page_elsewhere_comes_with_its_folder()
     {
         string page = _laptop.Write("page/index.html", "<p>Hello</p>");
@@ -173,6 +204,19 @@ public sealed class ProjectFilesTests
             Is.EquivalentTo(new[] { "resources/index/index.html", "resources/index/css/style.css" }));
         Assert.That(File.ReadAllText(_studio.Get("projects/copy/Main/0.belm")), Does.Contain("\"../resources/index/index.html\""));
         Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
+    }
+
+    [AvaloniaTest]
+    public async Task A_page_elsewhere_does_not_get_into_a_folder_of_the_project()
+    {
+        string own = _laptop.Write("projects/trip/resources/index/index.html", "own"), page = _laptop.Write("page/index.html", "elsewhere");
+        string project = _laptop.CreateProject(
+            "trip", new HtmlClip { Source = { Value = HtmlSource.Open(own) } }, new HtmlClip { Source = { Value = HtmlSource.Open(page) } });
+
+        (string file, _, _) = await CopyAsync(project);
+
+        Assert.That(SyncedFolder.ReadAll(file).Where(path => path.Key.StartsWith("resources/", StringComparison.Ordinal)), Is.EquivalentTo(
+            new Dictionary<string, string> { ["resources/index/index.html"] = "own", ["resources/index_1/index.html"] = "elsewhere" }));
     }
 
     // The page finds the file by its name.
@@ -709,6 +753,25 @@ public sealed class ProjectFilesTests
         ProjectNotSyncableException? exception = await Assert.CatchAsync<ProjectNotSyncableException>(() => _laptop.ReadAsync(project));
 
         Assert.That(exception!.File, Is.EqualTo(_laptop.Get("projects/trip/A?/Main.scene")));
+    }
+
+    // Several documents are written at the same time.
+    [AvaloniaTest]
+    public async Task When_a_document_has_no_folder_everything_stays_as_it_was()
+    {
+        string project = _laptop.CreateProject("trip", SyncedFolder.CreateText("One"));
+        (string file, SyncedFiles files, _) = await CopyAsync(project);
+        _studio.Write("projects/copy/Main/more", "This is a file.");
+        Dictionary<string, string> before = SyncedFolder.ReadAll(file);
+        SyncedFolder.Edit(project, scene =>
+        {
+            SyncedFolder.GetText(scene).Text.Value = "Changed";
+            SyncedFolder.AddElement(scene, "more/new.belm", SyncedFolder.CreateText("Two"), 1);
+        });
+
+        await Assert.CatchAsync<IOException>(() => CopyAsync(project, files));
+
+        Assert.That(SyncedFolder.ReadAll(file), Is.EquivalentTo(before));
     }
 
     [AvaloniaTest]

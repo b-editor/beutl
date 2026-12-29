@@ -1,6 +1,8 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Composition;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Models;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -202,6 +204,41 @@ public sealed class AppProjectSyncTests
         await TestShell.Project.CloseProjectAsync();
         await UntilAsync(() => SyncedFolder.ReadText(there) == "Two", "The change did not arrive.");
         Assert.That(Laptop.Sync.Find(moved!), Is.Not.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task A_model_that_was_there_before_its_other_files_is_read_again()
+    {
+        string file = Laptop.Drive.Write("models/triangle.gltf", """
+            {
+              "asset": { "version": "2.0" }, "scene": 0, "scenes": [{ "nodes": [0] }], "nodes": [{ "mesh": 0 }],
+              "meshes": [{ "primitives": [{ "attributes": { "POSITION": 1 }, "indices": 0 }] }],
+              "buffers": [{ "uri": "triangle.bin", "byteLength": 44 }],
+              "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": 6 }, { "buffer": 0, "byteOffset": 8, "byteLength": 36 }],
+              "accessors": [
+                { "bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [2], "min": [0] },
+                { "bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3", "max": [1, 1, 0], "min": [0, 0, 0] }
+              ]
+            }
+            """);
+        string part = Path.ChangeExtension(file, ".bin");
+        File.WriteAllBytes(part, [0, 0, 1, 0, 2, 0, 0, 0, .. new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }.SelectMany(BitConverter.GetBytes)]);
+        var model = new ModelSource();
+        model.ReadFrom(new Uri(file));
+        var objects = new Scene3D();
+        objects.Objects.Add(new Model3D { Source = { Value = model } });
+        string project = Laptop.Drive.CreateProject("model", objects);
+        byte[] content = File.ReadAllBytes(part);
+        File.Delete(part);
+        await TestShell.Project.OpenProject(project);
+        ModelSource Shown() => ((Scene)TestShell.Project.CurrentProject.Value!.Items[0]).Children.SelectMany(element => element.Objects).OfType<Scene3D>()
+            .SelectMany(scene => scene.Objects).OfType<Model3D>().Single().Source.Value!;
+        Assert.That(Shown().MeshCount, Is.Zero);
+        File.WriteAllBytes(part, content);
+
+        TestShell.Project.ReadAgain(TestShell.Sessions.Find(project)!, [part]);
+
+        Assert.That(Shown().MeshCount, Is.EqualTo(1));
     }
 
     // Of a project that is in the history, no version is kept as another project.

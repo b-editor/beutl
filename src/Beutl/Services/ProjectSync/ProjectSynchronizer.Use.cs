@@ -343,20 +343,25 @@ internal sealed partial class ProjectSynchronizer
                 file, version, new SyncedFiles(known, previous.Awaited, entry.Info.Foreign), _services, CancellationToken.None).ConfigureAwait(false);
             Change(entry, project => project with { Foreign = [.. project.Foreign.Union(writer.Files.Foreign)] });
             writer.Write();
+            MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
             (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(
                 entry, file, files, ProjectVersionFile.GetHash(version)).ConfigureAwait(false);
-            Change(entry, project => project with
+            Change(entry, project =>
             {
-                Changes = ProjectChanges.Add(project.Changes, project.Copy),
-                ChangedAt = DateTimeOffset.UtcNow,
-                Contents = read,
-                Read = read,
-                Sources = sources,
-                Awaited = files.Awaited,
-                Foreign = files.Foreign,
-                Previous = null,
-                Unseen = null,
+                entry.Problem = null;
+                return project with
+                {
+                    Changes = ProjectChanges.Add(project.Changes, project.Copy),
+                    ChangedAt = DateTimeOffset.UtcNow,
+                    Contents = read,
+                    Read = read,
+                    Sources = sources,
+                    Awaited = files.Awaited,
+                    Foreign = files.Foreign,
+                    Previous = null,
+                    Unseen = null,
+                };
             });
             Tell(entry);
             return true;

@@ -45,6 +45,8 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     private readonly Dictionary<Guid, Entry> _projects = [];
     private readonly Dictionary<RemotePublicKey, Partner> _partners = [];
     private readonly HashSet<Task> _running = [];
+    // Folders that are about to be made for projects. Guarded by itself.
+    private readonly HashSet<string> _reserved = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _closing = new();
     // Nothing is kept from now on. Guarded by _gate.
     private bool _isClosed;
@@ -401,6 +403,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     private async Task<bool> WriteAsync(Entry entry, string from, bool isChosen)
     {
         await entry.Files.WaitAsync().ConfigureAwait(false);
+        string? made = null;
         try
         {
             SyncedProject info = entry.Info;
@@ -429,14 +432,17 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
                 // It has been changed since somebody looked last.
                 if (order == ProjectOrder.Both && !isChosen) return false;
+            }
 
+            string file = info.File ?? (made = await ChooseFileAsync(version.Name).ConfigureAwait(false));
+            ProjectWriter writer = await ProjectWriter.PrepareAsync(file, version, info.Files, _services, _closing.Token).ConfigureAwait(false);
+            if (before is not null)
+            {
                 await ProjectVersionFile.WriteAsync(_files.GetPreviousPath(entry.Id), before.Version, _closing.Token).ConfigureAwait(false);
                 if (order == ProjectOrder.Both || version.Replaced?.Contains(info.Contents) == true)
                     await KeepAsync(info.File!, before, info.Foreign).ConfigureAwait(false);
             }
 
-            string file = info.File ?? await ChooseFileAsync(version.Name).ConfigureAwait(false);
-            ProjectWriter writer = await ProjectWriter.PrepareAsync(file, version, info.Files, _services, CancellationToken.None).ConfigureAwait(false);
             // From here on it goes on, even when Beutl ends. Until it is over, what was foreign and what is going to be counts.
             Change(entry, project => project with
             {
@@ -447,6 +453,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 Previous = before is null ? project.Previous : new PreviousVersion(info.Sources, info.Awaited, from, info.ChangedAt),
             });
             writer.Write();
+            MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
             (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
             Change(entry, project =>
@@ -484,12 +491,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         {
             // Everything is as it was before.
             _logger.LogError(ex, "Could not take in what another computer has changed in a project.");
-            Change(entry, project => project with { Writing = null });
+            Change(entry, project => project with { Writing = null, File = made is null ? project.File : null });
             SetProblem(entry, ProjectSyncProblem.Failed);
             return false;
         }
         finally
         {
+            if (made is not null) Release(made, isMade: entry.Info.File is not null);
             entry.Files.Release();
         }
     }
@@ -515,14 +523,41 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         }
     }
 
-    // For the project of another computer.
+    // For the project of another computer. See Reserve.
     private async Task<string> ChooseFileAsync(string name)
     {
         string portable = PortableFileName.RemoveInvalidCharacters(name).TrimEnd(' ', '.');
         if (portable.Length == 0 || PortableFileName.IsWindowsReservedName(portable)) portable = $"_{portable}";
-        string folder = await _services.GetProjectsFolderAsync().ConfigureAwait(false), own = portable;
-        for (int number = 2; Path.Exists(Path.Combine(folder, own)); number++) own = $"{portable} {number.ToString(CultureInfo.InvariantCulture)}";
-        return Path.Combine(folder, own, $"{own}.{EditorConstants.ProjectFileExtension}");
+        return Reserve(await _services.GetProjectsFolderAsync().ConfigureAwait(false), portable);
+    }
+
+    // The file of a project in a folder that is still to be made. Until Release, no other project with the name gets the same one.
+    private string Reserve(string parent, string name)
+    {
+        string own = name;
+        lock (_reserved)
+        {
+            for (int number = 2; Path.Exists(Path.Combine(parent, own)) || !_reserved.Add(Path.Combine(parent, own)); number++)
+                own = $"{name} {number.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        return Path.Combine(parent, own, $"{own}.{EditorConstants.ProjectFileExtension}");
+    }
+
+    // When nothing came of the project, what there is of its folder goes as well. The next attempt would take another name.
+    private void Release(string file, bool isMade)
+    {
+        string folder = Path.GetDirectoryName(file)!;
+        try
+        {
+            if (!isMade && Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not delete the folder of a project that could not be written.");
+        }
+
+        lock (_reserved) _reserved.Remove(folder);
     }
 
     // What is in the project now becomes another project, as the user has decided against it. Its history has it otherwise.
@@ -531,9 +566,24 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         if (await _services.IsInHistoryAsync(file).ConfigureAwait(false)) return;
 
         string parent = Path.GetDirectoryName(Path.GetDirectoryName(file)) ?? await _services.GetProjectsFolderAsync().ConfigureAwait(false);
-        string name = $"{Path.GetFileNameWithoutExtension(file)} ({PortableFileName.RemoveInvalidCharacters(_services.ComputerName)})", own = name;
-        for (int number = 2; Path.Exists(Path.Combine(parent, own)); number++) own = $"{name} {number.ToString(CultureInfo.InvariantCulture)}";
-        string copy = Path.Combine(parent, own, $"{own}.{EditorConstants.ProjectFileExtension}"), folder = Path.GetDirectoryName(file)!;
+        string copy = Reserve(parent, $"{Path.GetFileNameWithoutExtension(file)} ({PortableFileName.RemoveInvalidCharacters(_services.ComputerName)})");
+        bool isMade = false;
+        try
+        {
+            await KeepAsync(file, before, foreign, copy).ConfigureAwait(false);
+            isMade = true;
+        }
+        finally
+        {
+            Release(copy, isMade);
+        }
+
+        await _services.AddProjectAsync(copy).ConfigureAwait(false);
+    }
+
+    private async Task KeepAsync(string file, ProjectReading before, IReadOnlyCollection<string> foreign, string copy)
+    {
+        string folder = Path.GetDirectoryName(file)!;
         RemoteComputerProjectDocument project = before.Version.Documents[0];
         var id = Guid.NewGuid();
         RemoteComputerProjectVersion version = before.Version with
@@ -549,22 +599,50 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             before.Sources.Where(source => !SharedMediaFolders.IsBelow(folder, source.Value.Path)).ToDictionary(), new Dictionary<string, RemoteContent>(), []);
         ProjectWriter writer = await ProjectWriter.PrepareAsync(copy, version, known, _services, CancellationToken.None).ConfigureAwait(false);
         // Nobody shares it yet. When somebody does, it is still known what only another computer has named in it.
-        if (foreign.Count > 0)
-            Change(Add(new SyncedProject(id, CreateCopyId(), own, copy)), info => info with { Foreign = foreign, Sources = writer.Files.Sources });
-        writer.Write();
-        foreach ((string place, RemoteContent content) in writer.Files.Awaited)
+        Entry? kept = foreign.Count > 0 ? Add(new SyncedProject(id, CreateCopyId(), Path.GetFileNameWithoutExtension(copy), copy)) : null;
+        if (kept is not null) Change(kept, info => info with { Foreign = foreign, Sources = writer.Files.Sources });
+        try
         {
-            if (!before.Paths.TryGetValue(content.Sha256, out string? source)) continue;
+            writer.Write();
+            foreach ((string place, RemoteContent content) in writer.Files.Awaited)
+            {
+                if (!before.Paths.TryGetValue(content.Sha256, out string? source)) continue;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(place)!);
-            FileCopies.Copy(source, place);
-            _services.Hashes.Remember(place, content);
+                Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+                FileCopies.Copy(source, place);
+                _services.Hashes.Remember(place, content);
+            }
         }
-
-        await _services.AddProjectAsync(copy).ConfigureAwait(false);
+        catch when (kept is not null)
+        {
+            Remove(kept);
+            throw;
+        }
     }
 
     // ---- contents that are here and have no place yet
+
+    // What the user has put into the folder without using it in the project is no part of the version before, and nobody could get it
+    // back. It makes room under another name.
+    private void MoveAside(SyncedFiles files, ProjectReading? before)
+    {
+        if (before is null) return;
+
+        foreach (string place in files.Awaited.Keys.Where(place => !before.Used.Contains(place) && File.Exists(place)))
+        {
+            string start = Path.Combine(Path.GetDirectoryName(place)!, Path.GetFileNameWithoutExtension(place)), type = Path.GetExtension(place);
+            try
+            {
+                int number = 1;
+                while (Path.Exists($"{start}_{number}{type}")) number++;
+                File.Move(place, $"{start}_{number}{type}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "A file that is in the place of one of a project could not be moved.");
+            }
+        }
+    }
 
     // Puts those that a version needs into their places, and returns what is still to come.
     private SyncedFiles PlaceStored(string file, SyncedFiles files)
@@ -593,20 +671,17 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     private void CleanStore(string file, RemoteComputerProjectVersion? before, SyncedFiles files)
     {
         string store = Path.GetDirectoryName(ProjectWriter.GetStorePath(file, "_"))!;
-        if (!Directory.Exists(store)) return;
-
         HashSet<string> kept = [.. files.Awaited.Values.Select(content => content.Sha256)];
         if (before is not null) kept.UnionWith(before.Files.Concat(before.Sources.SelectMany(source => source.Files)).Select(part => part.Content.Sha256));
-        foreach (string stored in Directory.EnumerateFiles(store))
+        try
         {
-            try
-            {
-                if (!kept.Contains(Path.GetFileName(stored).Split('.')[0])) File.Delete(stored);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // The next time.
-            }
+            if (!Directory.Exists(store)) return;
+
+            foreach (string stored in Directory.GetFiles(store).Where(stored => !kept.Contains(Path.GetFileName(stored).Split('.')[0]))) File.Delete(stored);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next time.
         }
     }
 

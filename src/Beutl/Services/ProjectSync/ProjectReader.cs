@@ -9,10 +9,11 @@ using Beutl.Serialization;
 
 namespace Beutl.Services.ProjectSync;
 
-// What is in a project. Contents is the hash by which versions are the same, Paths tells where the contents are on this computer, and
-// Sources has the files elsewhere, also those that the project has begun to name.
+// What is in a project. Contents is the hash by which versions are the same, Paths tells where the contents are on this computer, Used has
+// the files that the documents name, by full path, and Sources those elsewhere, also the ones that the project has begun to name.
 internal sealed record ProjectReading(
-    RemoteComputerProjectVersion Version, string Contents, IReadOnlyDictionary<string, string> Paths, IReadOnlyDictionary<string, SyncedSource> Sources)
+    RemoteComputerProjectVersion Version, string Contents, IReadOnlyDictionary<string, string> Paths, IReadOnlySet<string> Used,
+    IReadOnlyDictionary<string, SyncedSource> Sources)
 {
     public IEnumerable<RemoteContentFile> Files => Version.Files.Concat(Version.Extras).Concat(Version.Shared)
         .Concat(Version.Sources.SelectMany(source => source.Files)).Select(file => file.Content)
@@ -45,6 +46,8 @@ internal sealed class ProjectReader
     private readonly object _gate = new();
     // By their paths in the folder of the project, in shared media folders, and in the files of a source.
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
+    // Those by the names that Windows and macOS know them by.
+    private readonly Dictionary<string, string> _folded = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _shared = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, string>> _usedSources = new(StringComparer.Ordinal);
 
@@ -136,11 +139,8 @@ internal sealed class ProjectReader
         Dictionary<string, string> extras = FindExtras();
         string[] fonts = [.. _fonts.Files.Where(file => !SharedMediaFolders.IsBelow(_folder, file))];
         var contents = new ConcurrentDictionary<string, RemoteContent>(SyncedFiles.PathComparer);
-        string[] paths =
-        [
-            .. _files.Values.Concat(_shared.Values).Concat(_usedSources.Values.SelectMany(files => files.Values)).Concat(extras.Values).Concat(fonts)
-                .Distinct(SyncedFiles.PathComparer),
-        ];
+        var used = _files.Values.Concat(_shared.Values).Concat(_usedSources.Values.SelectMany(files => files.Values)).ToHashSet(SyncedFiles.PathComparer);
+        string[] paths = [.. used.Concat(extras.Values).Concat(fonts).Distinct(SyncedFiles.PathComparer)];
         await Parallel.ForEachAsync(paths, new ParallelOptions { MaxDegreeOfParallelism = MaxReaders, CancellationToken = cancellationToken },
             async (path, token) =>
             {
@@ -172,7 +172,7 @@ internal sealed class ProjectReader
             if (!_awaited.ContainsKey(path)) places.TryAdd(content.Sha256, path);
         }
 
-        return new ProjectReading(version, ProjectVersionFile.GetHash(version), places, _sources);
+        return new ProjectReading(version, ProjectVersionFile.GetHash(version), places, used, _sources);
 
         RemoteComputerProjectFile[] GetFiles(Dictionary<string, string> files) =>
         [
@@ -407,11 +407,20 @@ internal sealed class ProjectReader
             .. FindNeighbours(file).Where(part => SharedMediaFolders.IsBelow(_folder, part) && !IsDocument(part))
                 .Select(part => (GetRelativePath(_folder, part), part)).Where(part => !IsReserved(part.Item1)),
         ];
-        if (!parts.All(part => IsPortable(part.Path))) return false;
+        if (!IsDistinct(GetRelativePath(_folder, file)) || !parts.All(part => IsPortable(part.Path) && IsDistinct(part.Path))) return false;
 
         _files[GetRelativePath(_folder, file)] = file;
         foreach ((string path, string part) in parts) _files.TryAdd(path, part);
         return true;
+    }
+
+    // False for a file next to "a.png" that is called "A.png". Windows and macOS have no place for both.
+    private bool IsDistinct(string path)
+    {
+        if (!OperatingSystem.IsLinux()) return true;
+
+        string folded = path.Normalize(NormalizationForm.FormC).ToUpperInvariant();
+        return _folded.TryAdd(folded, path) || _folded[folded] == path;
     }
 
     public static bool IsDocument(string file)

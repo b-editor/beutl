@@ -304,19 +304,27 @@ public sealed class ProjectSyncTests
     public async Task What_was_taken_in_can_be_taken_back()
     {
         (string here, string there) = await ShareAsync();
+        string photo = Studio.Drive.Get("projects/trip/resources/photo.png");
+        byte[] before = File.ReadAllBytes(photo);
         // The same file, with something else in it.
         await Laptop.OpenAsync(here);
         SyncedFolder.SetText(here, "Two");
         Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Blue);
         Laptop.Close(here);
-        string photo = Studio.Drive.Get("projects/trip/resources/photo.png");
-        byte[] before = File.ReadAllBytes(photo);
         await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two" && !File.ReadAllBytes(photo).SequenceEqual(before), () => "The change did not arrive.");
         await Laptop.UntilAsync(here, SyncedState.Same);
         await Studio.OpenAsync(there);
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
+               {
+                   if (step == StorageWriteStep.Replace) throw new IOException("The drive is gone.");
+               }))
+            await Studio.Sync.UndoAsync(Studio.Sync.Find(there)!.Id);
+        Assert.That(Studio.GetStatus(there)!.Problem, Is.EqualTo(ProjectSyncProblem.Failed));
+        Studio.Drive.Services.Reopened.Clear();
 
         await Studio.Sync.UndoAsync(Studio.Sync.Find(there)!.Id);
 
+        Assert.That(Studio.GetStatus(there)!.Problem, Is.Null);
         Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("One"));
         Assert.That(File.ReadAllBytes(photo), Is.EqualTo(before));
         Assert.That(Studio.Drive.Services.Reopened, Is.EqualTo(new[] { there }));
@@ -789,9 +797,15 @@ public sealed class ProjectSyncTests
         await Laptop.Sync.LeaveAsync(Laptop.Sync.Find(here)!.Id, Studio.Key);
         await deleting.Task.WaitAsync(TestLimits.Hang);
 
-        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        busy.SetResult();
-        held.SetResult();
+        try
+        {
+            await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        }
+        finally
+        {
+            busy.SetResult();
+            held.SetResult();
+        }
 
         // Whatever the studio had begun is over then.
         await Studio.StopAsync();
@@ -851,6 +865,122 @@ public sealed class ProjectSyncTests
 
         await SyncedComputer.UntilAsync(() => File.Exists(picture), () => "The picture did not come.");
         await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same, ProblemThere: null }, () => $"The laptop hears {Laptop.GetStatus(here)}.");
+    }
+
+    [AvaloniaTest]
+    public async Task What_has_come_in_part_needs_no_room_any_more()
+    {
+        Studio.Drive.Services.FreeSpace = 10;
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        string photo = Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red);
+        string here = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(photo));
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here)?.ProblemThere == ProjectSyncProblem.StorageFull, () => $"The laptop hears {Laptop.GetStatus(here)}.");
+        string there = Studio.Drive.Services.Projects.Single();
+        RemoteContent content = Studio.Sync.Find(there)!.Awaited.Values.Single();
+        string part = new RemoteContentFile(content, ProjectWriter.GetStorePath(there, content.Sha256)).PartPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+
+        File.WriteAllBytes(part, File.ReadAllBytes(photo)[..^1]);
+        Studio.Drive.Services.FreeSpace = ProjectSynchronizer.ReservedSpace + 1;
+
+        await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same, ProblemThere: null }, () => $"The laptop hears {Laptop.GetStatus(here)}.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_that_cannot_get_its_files_does_not_hold_up_the_others()
+    {
+        Studio.Drive.Services.FreeSpace = 10;
+        Studio.Drive.Services.FullFolder = Studio.Drive.Get("projects/film");
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        string film = await Laptop.CreateProjectAsync("film", SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/film.png", SKColors.Red)));
+        string trip = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/trip.png", SKColors.Blue)));
+        await Laptop.Sync.SendAsync(film, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Laptop.GetStatus(film)?.ProblemThere == ProjectSyncProblem.StorageFull, () => $"The laptop hears {Laptop.GetStatus(film)}.");
+
+        await Laptop.Sync.SendAsync(trip, Studio.Key, CancellationToken.None);
+
+        await Laptop.UntilAsync(trip, SyncedState.Same);
+        Assert.That(Laptop.GetStatus(trip)!.ProblemThere, Is.Null);
+        Assert.That(Laptop.GetStatus(film)!.ProblemThere, Is.EqualTo(ProjectSyncProblem.StorageFull));
+    }
+
+    // The folder for projects is a file at first.
+    [AvaloniaTest]
+    public async Task A_project_that_cannot_be_written_the_first_time_comes_as_soon_as_it_can()
+    {
+        string folder = Studio.Drive.Write("projects");
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        string here = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here)?.ProblemThere == ProjectSyncProblem.Failed, () => $"The laptop hears {Laptop.GetStatus(here)}.");
+
+        File.Delete(folder);
+
+        await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same, ProblemThere: null }, () => $"The laptop hears {Laptop.GetStatus(here)}.");
+        Assert.That(Studio.Drive.Services.Projects, Is.EqualTo(new[] { Studio.Drive.Get("projects/trip/trip.bep") }));
+        Assert.That(Directory.GetFileSystemEntries(folder), Has.Length.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task Two_projects_with_one_name_do_not_get_the_same_folder()
+    {
+        string first = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        string other = Laptop.Drive.CreateProject("other", SyncedFolder.CreateText("Two")), second = Laptop.Drive.Get("elsewhere/trip/trip.bep");
+        Directory.CreateDirectory(Laptop.Drive.Get("elsewhere"));
+        Directory.Move(Path.GetDirectoryName(other)!, Path.GetDirectoryName(second)!);
+        File.Move(Laptop.Drive.Get("elsewhere/trip/other.bep"), second);
+        // Both have chosen a folder before either one is made.
+        using var both = new ManualResetEventSlim();
+        int count = 0;
+        Studio.Drive.Services.Preparing = () =>
+        {
+            if (Interlocked.Increment(ref count) == 2) both.Set();
+            both.Wait(TestLimits.Hang);
+        };
+
+        await Laptop.Sync.SendAsync(first, Studio.Key, CancellationToken.None);
+        await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
+
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, () => "They did not arrive.");
+        Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip 2.bep") }));
+        Assert.That(Studio.Drive.Services.Projects.Select(SyncedFolder.ReadText), Is.EquivalentTo(new[] { "One", "Two" }));
+    }
+
+    // Nobody knows of it, so that no version has it.
+    [AvaloniaTest]
+    public async Task A_file_that_the_user_has_put_into_the_folder_makes_room_and_stays()
+    {
+        (string here, string there) = await ShareAsync();
+        string logo = Studio.Drive.WriteImage("projects/trip/resources/logo.png", SKColors.Blue);
+        byte[] own = File.ReadAllBytes(logo);
+        await Laptop.OpenAsync(here);
+        string used = Laptop.Drive.WriteImage("projects/trip/resources/logo.png", SKColors.Green);
+        SyncedFolder.Edit(here, scene => SyncedFolder.AddElement(scene, "logo.belm", SyncedFolder.CreateImage(used), 5));
+
+        Laptop.Close(here);
+
+        await SyncedComputer.UntilAsync(() => File.Exists(logo) && File.ReadAllBytes(logo).SequenceEqual(File.ReadAllBytes(used)), () => "The logo did not arrive.");
+        Assert.That(File.ReadAllBytes(Studio.Drive.Get("projects/trip/resources/logo_1.png")), Is.EqualTo(own));
+    }
+
+    // Something keeps the project from being read right after its files have got into their places.
+    [AvaloniaTest]
+    public async Task Files_are_there_also_when_the_project_cannot_be_read_with_them()
+    {
+        string here = await Laptop.CreateProjectAsync(
+            "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        Studio.Drive.Services.Reading = () =>
+        {
+            if (Studio.Drive.Services.Projects is [var project] && SyncedFolder.ReadImages(project).All(File.Exists)) throw new ProjectNotSyncableException(project, ProjectNotSyncableReason.Unreadable);
+        };
+
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Arrived.Count == 1, () => "The windows do not hear of the picture.");
+        Assert.That(Studio.Sync.Projects.Single().Awaited, Is.Empty);
+        Studio.Drive.Services.Reading = null;
+        await Laptop.UntilAsync(here, SyncedState.Same);
     }
 
     // The laptop has a newer Beutl.
