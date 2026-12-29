@@ -11,6 +11,7 @@ using Beutl.Media.Mattes;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.Serialization;
+using Microsoft.Extensions.Time.Testing;
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Matting;
@@ -537,17 +538,56 @@ public sealed class BackgroundMatteSubjectTests
     private static BackgroundRemovalPicks Picks(params (int Frame, int Subject)[] picks)
         => new(picks.Select(pick => new BackgroundRemovalPick(pick.Frame, 0.5f, 0.5f, true, pick.Subject)));
 
+    [Test]
+    public void The_video_and_the_pictures_are_let_go_of_once_there_is_nothing_to_do()
+    {
+        using var models = new Models();
+        IBackgroundMatteAnalysis? analysis = null;
+        using var waiting = new SemaphoreSlim(0);
+        // The worker thread waits to let go once it has run out of work, which it has for good when the analysis is done.
+        var time = new IdleTime(() =>
+        {
+            if (analysis?.Status.State == BackgroundMatteAnalysisState.Done)
+                waiting.Release();
+        });
+        using BackgroundMatteService service = Create(models, time);
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (analysis = service.Open(Subject(picks)))
+        {
+            analysis.Want(MatteFrameSet.Range(0, 4));
+            Assert.That(waiting.Wait(s_limit), Is.True);
+            int held = models.Tracker.Held;
+            int closed = _decoder.Closed;
+
+            time.Advance(BackgroundMatteService.s_idleDelay);
+            // The video is the last of it, after the pictures.
+            bool isClosed = _decoder.Closing.Wait(s_limit);
+            int left = models.Tracker.Held;
+            // What comes next opens the video again.
+            BackgroundMatte? later = service.FindForFile(new MediaFrame(VideoPath, 4), Request(picks, waits: true));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(held, Is.GreaterThan(0));
+                Assert.That(closed, Is.Zero);
+                Assert.That(isClosed, Is.True);
+                Assert.That(left, Is.Zero);
+                Assert.That(At(later!, 0.5f, 0.5f), Is.EqualTo(Model.ValueOf(4)));
+            });
+        }
+    }
+
     private BackgroundMatteSubject Subject(BackgroundRemovalPicks picks)
         => new(VideoPath, default, false, ProjectFolder, BackgroundRemovalAccuracy.Standard, picks);
 
     private BackgroundMatteRequest Request(BackgroundRemovalPicks picks, bool waits = false)
         => new(ProjectFolder, BackgroundRemovalAccuracy.Standard, false, waits, CancellationToken.None, picks);
 
-    private BackgroundMatteService Create(Models models)
+    private BackgroundMatteService Create(Models models, TimeProvider? time = null)
     {
         var decoders = new DecoderRegistry(new());
         decoders.Register(_decoder);
-        return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"));
+        return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"), time);
     }
 
     private static byte At(BackgroundMatte matte, float x, float y)
@@ -566,12 +606,31 @@ public sealed class BackgroundMatteSubjectTests
 
     private static int NumberOf(SKBitmap picture) => (int)Math.Round(picture.GetPixelSpan()[0] / 6d);
 
-    private sealed class TrackedFrame(int number) : IEncodedFrame
+    private sealed class TrackedFrame(Tracker tracker, int number) : IEncodedFrame
     {
         public int Number => number;
 
-        public void Dispose()
+        public void Dispose() => tracker.Release();
+    }
+
+    // Says when the worker thread starts to wait for the time after which it lets go.
+    private sealed class IdleTime(Action waits) : FakeTimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => new Timer(base.CreateTimer(callback, state, dueTime, period), waits);
+
+        private sealed class Timer(ITimer inner, Action waits) : ITimer
         {
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                bool changed = inner.Change(dueTime, period);
+                waits();
+                return changed;
+            }
+
+            public void Dispose() => inner.Dispose();
+
+            public ValueTask DisposeAsync() => inner.DisposeAsync();
         }
     }
 
@@ -584,7 +643,14 @@ public sealed class BackgroundMatteSubjectTests
 
         public HashSet<int> Hidden { get; set; } = [];
 
+        private int _held;
+
         public int Encoded { get; private set; }
+
+        // The encoded frames that have not been let go of.
+        public int Held => Volatile.Read(ref _held);
+
+        public void Release() => Interlocked.Decrement(ref _held);
 
         public ConcurrentQueue<(int Clicks, bool HasPrior)> Clicked { get; } = new();
 
@@ -600,7 +666,8 @@ public sealed class BackgroundMatteSubjectTests
         public IEncodedFrame Encode(SKBitmap picture)
         {
             Encoded++;
-            return new TrackedFrame(NumberOf(picture));
+            Interlocked.Increment(ref _held);
+            return new TrackedFrame(this, NumberOf(picture));
         }
 
         public TrackedCandidates Click(IEncodedFrame frame, ReadOnlySpan<SubjectClick> clicks, float[]? prior)
@@ -713,6 +780,18 @@ public sealed class BackgroundMatteSubjectTests
 
         public ConcurrentQueue<int> Reads { get; } = new();
 
+        private int _closed;
+
+        public int Closed => Volatile.Read(ref _closed);
+
+        public SemaphoreSlim Closing { get; } = new(0);
+
+        public void Close()
+        {
+            Interlocked.Increment(ref _closed);
+            Closing.Release();
+        }
+
         public MediaReader? Open(string file, MediaOptions options) => IsSupported(file) ? new NumberedReader(this) : null;
 
         public bool IsSupported(string file) => Path.GetExtension(file) == ".numbered";
@@ -745,5 +824,12 @@ public sealed class BackgroundMatteSubjectTests
 
         public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
             => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                decoder.Close();
+            base.Dispose(disposing);
+        }
     }
 }

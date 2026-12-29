@@ -24,6 +24,8 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     private const int MaxPending = 24;
     private const int MaxRecent = 16;
     internal static readonly TimeSpan s_retryDelay = TimeSpan.FromSeconds(30);
+    // How long the worker thread has nothing to do before it lets go of the video and the pictures that it kept for the next frame.
+    internal static readonly TimeSpan s_idleDelay = TimeSpan.FromSeconds(5);
     // The frame itself, and the two on each side of it, from the inside out.
     private static readonly int[] s_around = [0, 1, -1, 2, -2];
     private static readonly ILogger s_logger = Log.CreateLogger<BackgroundMatteService>();
@@ -46,6 +48,8 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     private Thread? _thread;
     private MediaReader? _reader;
     private string? _readerOf;
+    private ITimer? _idle;
+    private volatile bool _isIdle;
 
     // cacheFolder has the mattes of what is in no project.
     internal BackgroundMatteService(
@@ -194,6 +198,7 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
 
         _signal.Release();
         _thread?.Join();
+        _idle?.Dispose();
         _models.DownloadChanged -= OnDownloadChanged;
         // What waits for an analysis learns that there is none any more.
         AnalysesChanged?.Invoke(this, EventArgs.Empty);
@@ -442,21 +447,53 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         while (true)
         {
             _signal.Wait();
+            bool hasWorked = false;
             while (!_disposed.IsCancellationRequested)
             {
                 // What the user points at comes first, then what the preview and the renders ask for, then the analyses, one frame of which is
                 // made at a time.
-                if (TryPick())
-                    continue;
-                if (Take() is { } job)
-                    Do(job);
-                else if (!TryStep())
-                    break;
+                if (!TryPick())
+                {
+                    if (Take() is { } job)
+                        Do(job);
+                    else if (!TryStep())
+                        break;
+                }
+
+                hasWorked = true;
             }
 
             if (_disposed.IsCancellationRequested)
                 return;
+            if (hasWorked)
+                WaitForIdle();
+            else if (_isIdle)
+                ReleaseIdle();
         }
+    }
+
+    // On the worker thread, each time it has run out of work.
+    private void WaitForIdle()
+    {
+        _isIdle = false;
+        _idle ??= _time.CreateTimer(
+            _ =>
+            {
+                _isIdle = true;
+                _signal.Release();
+            },
+            null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _idle.Change(s_idleDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    // The video is closed, so that it can be moved or replaced, and some 100 MB of pictures are freed. What comes next reads them again.
+    private void ReleaseIdle()
+    {
+        _isIdle = false;
+        ReleaseTracks();
+        _reader?.Dispose();
+        _reader = null;
+        _readerOf = null;
     }
 
     private bool TryStep()

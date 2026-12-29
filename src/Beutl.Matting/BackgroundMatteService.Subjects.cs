@@ -362,7 +362,8 @@ public sealed partial class BackgroundMatteService
         return false;
     }
 
-    private void DisposeTracks()
+    // What following takes up again from the files and the video. On the worker thread, or after it has ended.
+    private void ReleaseTracks()
     {
         _tracks.Clear();
         foreach (((string, int) _, IEncodedFrame frame) in _encoded)
@@ -371,6 +372,11 @@ public sealed partial class BackgroundMatteService
         foreach (((string, int) _, SKBitmap picture) in _pictures)
             picture.Dispose();
         _pictures.Clear();
+    }
+
+    private void DisposeTracks()
+    {
+        ReleaseTracks();
         foreach (TrackFile file in _trackFiles.Values)
             file.Dispose();
     }
