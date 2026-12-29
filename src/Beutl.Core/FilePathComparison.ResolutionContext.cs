@@ -17,6 +17,9 @@ public static partial class FilePathComparison
         private readonly Dictionary<string, DirectoryEntries?> _directoryEntries =
             new(StringComparer.Ordinal);
 
+        // The entries that were there, by the paths that they were asked for with, as strictly as they were resolved.
+        private readonly Dictionary<(string Path, bool RequireListing), (string Path, string? LinkTarget)> _inspected = [];
+
         public ResolutionContext()
             : this(Directory.GetFileSystemEntries, useNativeEntryNames: true)
         {
@@ -35,6 +38,18 @@ public static partial class FilePathComparison
         }
 
         internal void RecordProbe(string path) => _onProbe?.Invoke(path);
+
+        // The spelling of an entry on the drive, and what it links to. Paths have most of their folders in common, and Windows takes
+        // a while for each question.
+        internal (string Path, string? LinkTarget) Inspect(string directory, string component, string candidate, bool requireListing)
+        {
+            if (_inspected.TryGetValue((candidate, requireListing), out (string Path, string? LinkTarget) known)) return known;
+            // It can still be made.
+            if (!Path.Exists(candidate)) return (candidate, TryGetLinkTarget(candidate));
+
+            string path = NormalizeExistingEntrySpelling(directory, component, candidate, this, requireListing);
+            return _inspected[(candidate, requireListing)] = (path, TryGetLinkTarget(path));
+        }
 
         public string ResolveCanonicalPath(string path)
         {

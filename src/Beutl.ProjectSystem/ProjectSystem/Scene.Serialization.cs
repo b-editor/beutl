@@ -309,10 +309,12 @@ public partial class Scene
         using Activity? activity = BeutlApplication.ActivitySource.StartActivity("Scene.SyncronizeFiles");
 
         string sceneDirectory = Path.GetDirectoryName(Uri!.LocalPath)!;
+        FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+        string root = Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(sceneDirectory));
         var uriToElement = pathToElement.Select(path =>
         {
             string fullPath = Path.GetFullPath(Path.Combine(sceneDirectory, path));
-            if (!FilePathComparison.IsSameOrDescendant(sceneDirectory, fullPath))
+            if (!paths.IsSameOrDescendantOfCanonicalRoot(root, fullPath, out _))
                 throw new JsonException($"Element path escapes the scene directory: {path}");
             return UriHelper.CreateFromPath(fullPath);
         }).ToArray();
