@@ -51,6 +51,12 @@ public sealed partial class NewDocumentFields : UserControl
             SizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_bindings);
             _bindings.Add(ProposedNameSelection.Keep(viewModel, NameBox));
+            SizeEditor.GetObservable(DataValidationErrors.HasErrorsProperty)
+                .CombineLatest(
+                    SampleRateBox.GetObservable(DataValidationErrors.HasErrorsProperty),
+                    (size, sampleRate) => size || sampleRate)
+                .Subscribe(unreadable => viewModel.HasUnreadableText.Value = unreadable)
+                .DisposeWith(_bindings);
         }
     }
 

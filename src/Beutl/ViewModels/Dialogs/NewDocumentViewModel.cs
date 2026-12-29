@@ -54,9 +54,10 @@ public abstract class NewDocumentViewModel
                 Path.Combine(location ?? string.Empty, name ?? string.Empty) + Path.DirectorySeparatorChar))
             .ToReadOnlyReactivePropertySlim(string.Empty);
 
-        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, _answer,
-                (name, location, size, framerate, samplerate, answer) =>
+        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, HasUnreadableText, _answer,
+                (name, location, size, framerate, samplerate, unreadable, answer) =>
                     answer is { Exists: false } && answer.IsAbout(name, location)
+                    && !unreadable
                     && NewDocumentValidation.ValidateSize(size) is null
                     && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0)
@@ -92,6 +93,9 @@ public abstract class NewDocumentViewModel
     public ReactiveProperty<int> SampleRate { get; } = new(44100);
 
     public IReadOnlyList<int> SampleRates => s_sampleRates;
+
+    // Whether the size or the sample rate shows a text that is no number, and so not the value it has here. The fields set it.
+    internal ReactivePropertySlim<bool> HasUnreadableText { get; } = new();
 
     public ReactiveProperty<SpeakerLayout> ChannelLayout { get; } = new(SpeakerLayout.Stereo);
 

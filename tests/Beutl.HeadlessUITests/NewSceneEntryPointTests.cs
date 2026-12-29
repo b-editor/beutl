@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Extensibility;
@@ -245,6 +246,35 @@ public class NewSceneEntryPointTests
             Assert.That(scene.NameBox.IsFocused, Is.True);
             Assert.That(scene.Project.Items.OfType<Scene>().Count(), Is.EqualTo(1));
         });
+    }
+
+    // The view model keeps the number from before a text that is none, which the scene must not be made with.
+    [AvaloniaTest]
+    [TestCase("width", "1280")]
+    [TestCase("height", "720")]
+    [TestCase("sample rate", "48000")]
+    public async Task A_text_that_is_no_number_blocks_creation_until_it_is_corrected(string field, string corrected)
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-no-number");
+        await scene.AnswerAsync();
+        Control editor = field == "sample rate"
+            ? scene.Dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "SampleRateBox")
+            : scene.Dialog.GetVisualDescendants().OfType<Vector2Editor<int>>().Single();
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>().ElementAt(field == "height" ? 1 : 0);
+        void Type(string text)
+        {
+            box.Focus();
+            box.SelectAll();
+            scene.Window.KeyTextInput(text);
+            HeadlessTestHelpers.Settle();
+        }
+
+        Assert.That(scene.ViewModel.CanCreate.Value, Is.True);
+        Type("abc");
+        Assert.That((box.Text, scene.ViewModel.CanCreate.Value), Is.EqualTo(("abc", false)));
+
+        Type(corrected);
+        Assert.That((box.Text, scene.ViewModel.CanCreate.Value), Is.EqualTo((corrected, true)));
     }
 
     // The fields are those of the new project dialog, and the dialog is as high as they are, also with an error among

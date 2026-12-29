@@ -123,7 +123,8 @@
                       Tag="{x:Static lang:Strings.FrameRate}"
                       Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}"
                       Theme="{StaticResource PropertyFieldEditableComboBox}" />
-            <ComboBox Classes="hz"
+            <ComboBox x:Name="SampleRateBox"
+                      Classes="hz"
                       IsEditable="True"
                       IsEnabled="{CompiledBinding $parent[dialogs:NewDocumentFields].CanEditFormat}"
                       ItemsSource="{CompiledBinding SampleRates}"
