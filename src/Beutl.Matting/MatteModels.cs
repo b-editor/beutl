@@ -95,7 +95,8 @@ internal sealed class MatteModels(
 
         RuntimeComponentStatus[] statuses = [.. installers.Select(installer => installer.Status)];
         (long done, long total) = MeasureDownload(installers);
-        if (statuses.Any(status => status.IsBusy))
+        // The status of one that has just started is still that of before, which can be a failure.
+        if (statuses.Any(status => status.IsBusy) || installers.Any(installer => installer.IsRunning))
             return new MatteModelDownload(MatteModelDownloadState.Downloading, done, total);
         if (statuses.Select(status => status.Failure).FirstOrDefault(failure => failure != null) is { } failure)
             return new MatteModelDownload(MatteModelDownloadState.Failed, done, total, failure);

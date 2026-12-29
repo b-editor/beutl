@@ -195,6 +195,75 @@ public sealed class BackgroundMatteAnalysisTests
         });
     }
 
+    // Nothing was found there, and this computer finds something in a frame that it makes for the other accuracy.
+    [Test]
+    public void What_this_computer_finds_takes_the_place_of_what_another_one_did_not_find()
+    {
+        using (var mac = new Models { Name = MatteModelNames.Vision, Lost = [0, 1, 2] })
+        using (BackgroundMatteService service = Create(mac))
+        {
+            for (int i = 0; i < 3; i++)
+                service.FindForFile(new MediaFrame(VideoPath, i), Request(waits: true, reducesFlicker: false));
+        }
+
+        using var models = new Models { HighName = MatteModelNames.BiRefNet, Lost = [0, 2] };
+        using BackgroundMatteService here = Create(models);
+        using IBackgroundMatteAnalysis analysis = here.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(here, () => analysis.Status.FoundNoSubject);
+        int seenBefore = models.Seen.Count;
+
+        here.FindForFile(
+            new MediaFrame(VideoPath, 1), Request(waits: true, reducesFlicker: false) with { Accuracy = BackgroundRemovalAccuracy.High });
+        WaitFor(here, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, FoundNoSubject: false });
+        BackgroundMatte? shown = here.FindForFile(new MediaFrame(VideoPath, 1), Request(reducesFlicker: false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(seenBefore, Is.Zero);
+            Assert.That(shown?.Values[0], Is.EqualTo(Model.ValueOf(1)));
+            Assert.That(models.Seen, Is.SupersetOf(new[] { 0, 1, 2 }), "All of it is made here.");
+        });
+    }
+
+    // Another program can cut the file of the mattes off while it is open, except on Windows, which does not let it.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task Mattes_that_are_gone_from_the_file_are_made_again()
+    {
+        BackgroundMatteWanted[] wanted = [new(Subject(), MatteFrameSet.Range(0, 5))];
+        using (var there = new Models())
+        using (BackgroundMatteService service = Create(there))
+            (await service.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        using var models = new Models();
+        using BackgroundMatteService again = Create(models);
+        // It has the file open from here on.
+        await again.EstimateAsync(wanted, CancellationToken.None);
+        string file = Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes")).Single();
+        using (Microsoft.Win32.SafeHandles.SafeFileHandle handle
+            = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            RandomAccess.SetLength(handle, 8);
+        }
+
+        (await again.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+        BackgroundMatte? shown = again.FindForFile(new MediaFrame(VideoPath, 3), Request(waits: true, reducesFlicker: false));
+
+        Assert.That(shown?.Values[0], Is.EqualTo(Model.ValueOf(3)));
+    }
+
+    [Test]
+    public async Task A_preparation_of_no_frames_is_done()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+
+        (await service.PrepareAsync([new(Subject(), MatteFrameSet.Empty)], null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        Assert.That(models.Seen, Is.Empty);
+    }
+
     // The project can come from a computer that has made every matte, and this one can be offline.
     [Test]
     public async Task An_export_that_has_every_matte_downloads_nothing()

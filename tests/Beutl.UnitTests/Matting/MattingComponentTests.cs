@@ -264,6 +264,26 @@ public sealed class MattingComponentTests
         await WaitForAsync(models, download => download.State == MatteModelDownloadState.Failed && server.Requests.Length > requests);
     }
 
+    // It runs on another thread, and says so itself only a moment later. An analysis that looks meanwhile would take it for canceled.
+    [Test]
+    public async Task A_download_is_told_from_the_moment_in_which_it_starts()
+    {
+        var never = new TaskCompletionSource<HttpResponseMessage>();
+        var server = new FakeServer((_, token) => never.Task.WaitAsync(token));
+        using MatteModels models = Models(server);
+        var states = new List<MatteModelDownloadState>();
+
+        for (int i = 0; i < 20; i++)
+        {
+            models.Download(MatteModelNames.BiRefNet, isAskedFor: true);
+            states.Add(models.GetDownload(MatteModelNames.BiRefNet).State);
+            models.CancelDownload(MatteModelNames.BiRefNet);
+            await WaitForAsync(models, download => download.State == MatteModelDownloadState.Missing);
+        }
+
+        Assert.That(states, Is.All.EqualTo(MatteModelDownloadState.Downloading));
+    }
+
     [Test]
     public async Task A_download_that_the_user_canceled_waits_to_be_asked_for()
     {

@@ -69,7 +69,15 @@ internal sealed class RecordFile : IDisposable
             if (_entries.TryGetValue(key, out (long Offset, int Length) entry))
             {
                 data = new byte[entry.Length];
-                return _handle != null && RandomAccess.Read(_handle, data, entry.Offset) == data.Length;
+                if (_handle == null)
+                    return false;
+                if (RandomAccess.Read(_handle, data, entry.Offset) == data.Length)
+                    return true;
+
+                // Something else has cut the file off. What is made from now on goes elsewhere, as nobody knows where the file ends.
+                _entries.Remove(key);
+                _isWritable = false;
+                return false;
             }
 
             if (_unwritten.TryGetValue(key, out byte[]? held))

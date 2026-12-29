@@ -242,10 +242,11 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
             return (ownFile, maker, own!);
 
         // The same model makes the same mattes for the other accuracy.
+        MatteFile? twinFile = null;
         if (own != null && MatteModelNames.IsBiRefNet(own))
         {
             string twin = GetTwin(own);
-            MatteFile twinFile = GetFile(request.Folder, source, twin + suffix);
+            twinFile = GetFile(request.Folder, source, twin + suffix);
             if (twinFile.TryGet(key, out _))
                 return (twinFile, anchors != null && !_models.HasTracker ? null : twin, twin);
         }
@@ -278,11 +279,14 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         => accuracy == BackgroundRemovalAccuracy.High ? null
             : own == MatteModelNames.Vision ? MatteModelNames.BiRefNetForStandard : MatteModelNames.Vision;
 
-    // Whether this computer has made a matte of the video with the model, for any of the anchors.
+    // Whether this computer has made a matte of the video with the model, or with the same one for the other accuracy, for any of the
+    // anchors.
     private bool IsMadeHereAlready(string? folder, string source, string own, SubjectAnchors? anchors)
-        => anchors == null
-            ? !GetFile(folder, source, own).IsEmpty
-            : anchors.SetNames.Any(set => !GetFile(folder, source, own + GetSuffix(set)).IsEmpty);
+    {
+        string[] names = MatteModelNames.IsBiRefNet(own) ? [own, GetTwin(own)] : [own];
+        IEnumerable<string> suffixes = anchors?.SetNames.Select(GetSuffix) ?? [""];
+        return suffixes.Any(suffix => names.Any(name => !GetFile(folder, source, name + suffix).IsEmpty));
+    }
 
     // What the name of a matte file says besides the model: the anchors of picked subjects that rule the frame.
     private static string GetSuffix(SubjectAnchors? anchors, UInt128 frame)

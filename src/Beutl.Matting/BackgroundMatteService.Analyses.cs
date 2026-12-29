@@ -147,7 +147,7 @@ public sealed partial class BackgroundMatteService
         // made, and this one has made none: otherwise the video would be cut out by two models, and all of it is made here.
         public List<int> FindMissing(IEnumerable<int> frames, List<int> foreign)
         {
-            bool usesForeign = _files.Values.All(files => files.Own.IsEmpty);
+            bool usesForeign = _files.Values.All(files => files.Own.IsEmpty && files.Twin?.IsEmpty != false);
             var missing = new List<int>();
             foreach (int frame in frames)
             {
@@ -255,6 +255,9 @@ public sealed partial class BackgroundMatteService
         {
             foreach (BackgroundMatteWanted item in wanted)
             {
+                if (item.Frames.IsEmpty)
+                    continue;
+
                 Handle handle = Open(item.Subject, isUrgent: true);
                 handles.Add(handle);
                 Want(handle, item.Frames);
@@ -1046,15 +1049,16 @@ public sealed partial class BackgroundMatteService
 
                 bool changed = false;
                 // This computer has made a matte of the video now, so what another computer's model made counts no more.
-                if (file == files.Own && analysis.ForeignFrames.Count > 0)
+                if (analysis.ForeignFrames.Count > 0)
                 {
                     analysis.Missing.UnionWith(analysis.ForeignFrames.Where(frame => !sources.IsMadeHere(frame)));
                     analysis.ForeignFrames.Clear();
                     analysis.HasSubject = analysis.HasMatte = false;
                     analysis.Unexamined.Clear();
+                    // The one that was just made is among them where the other computer had it as well.
                     foreach (int frame in analysis.Known.Enumerate())
                     {
-                        if (frame != (int)key && !analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame))
+                        if (!analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame))
                             analysis.Unexamined.Enqueue(frame);
                     }
 
