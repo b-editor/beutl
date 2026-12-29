@@ -161,7 +161,7 @@ internal sealed partial class ProjectSynchronizer
         }
         catch when (isNew)
         {
-            await ForgetAsync(entry, computer, isTold: false).ConfigureAwait(false);
+            await ForgetAsync(entry, computer, isCalledBack: false).ConfigureAwait(false);
             throw;
         }
         finally
@@ -216,6 +216,11 @@ internal sealed partial class ProjectSynchronizer
             check(entry.Id);
             return await written.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            Track(LeaveAsync(entry, computer, isCalledBack: true));
+            throw;
+        }
         finally
         {
             Changed -= check;
@@ -223,12 +228,11 @@ internal sealed partial class ProjectSynchronizer
     }
 
     // The two computers go on with what they have.
-    public async Task LeaveAsync(Guid id, RemotePublicKey computer)
-    {
-        if (FindEntry(id) is not { } entry) return;
+    public Task LeaveAsync(Guid id, RemotePublicKey computer)
+        => FindEntry(id) is { } entry ? LeaveAsync(entry, computer, isCalledBack: false) : Task.CompletedTask;
 
-        await Task.WhenAll(ForgetAsync(entry, computer, isTold: false), TellOfEndAsync(id, computer)).ConfigureAwait(false);
-    }
+    private Task LeaveAsync(Entry entry, RemotePublicKey computer, bool isCalledBack)
+        => Task.WhenAll(ForgetAsync(entry, computer, isCalledBack), TellOfEndAsync(entry.Id, computer));
 
     private async Task TellOfEndAsync(Guid id, RemotePublicKey computer)
     {
@@ -553,8 +557,8 @@ internal sealed partial class ProjectSynchronizer
 
     // ---- the end of it
 
-    // isTold is set when the other computer has ended it.
-    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isTold)
+    // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it.
+    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack)
     {
         Offer? offer;
         lock (_gate) entry.Offers.Remove(computer, out offer);
@@ -571,7 +575,7 @@ internal sealed partial class ProjectSynchronizer
         Delete(_files.GetArrivedPath(entry.Id, computer));
         if (info.Partners.Count > 0) return;
 
-        if (info.File is null)
+        if (info.File is null || info.Writing is not null)
         {
             // Its documents can be on their way into the folder right now.
             await entry.Files.WaitAsync().ConfigureAwait(false);
@@ -580,10 +584,10 @@ internal sealed partial class ProjectSynchronizer
             entry.Files.Release();
         }
 
-        // The rest stays, so that the two copies can be told apart when somebody begins anew. But when the one who sent it has thought
-        // better of it, what is here is no use without the files that are still to come.
+        // The rest stays, so that the two copies can be told apart when somebody begins anew. But when it was called back, what is here is
+        // no use without the files that are still to come.
         if (info is not { Awaited.Count: > 0, File: { } file } || !IsKept(entry)) return;
-        if (isTold && info.IsUntouched) await DeleteAsync(entry, file).ConfigureAwait(false);
+        if (isCalledBack && info.IsUntouched) await DeleteAsync(entry, file).ConfigureAwait(false);
         else _services.OnFilesArrived(file, [.. info.Awaited.Keys]);
     }
 
@@ -660,7 +664,7 @@ internal sealed partial class ProjectSynchronizer
         {
             foreach (string partner in entry.Info.Partners.Keys.ToArray())
             {
-                if (RemotePublicKey.TryParse(partner, out RemotePublicKey? computer) && !_store.IsLinked(computer)) Track(ForgetAsync(entry, computer, isTold: false));
+                if (RemotePublicKey.TryParse(partner, out RemotePublicKey? computer) && !_store.IsLinked(computer)) Track(ForgetAsync(entry, computer, isCalledBack: false));
             }
         }
     }

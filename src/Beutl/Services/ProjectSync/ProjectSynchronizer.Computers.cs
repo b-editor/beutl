@@ -83,7 +83,7 @@ internal sealed partial class ProjectSynchronizer
         methods.AddForComputers<RemoteComputerProjectParams, object?>(capability, RemoteComputerProjectMethods.Leave,
             (session, parameters, _) =>
             {
-                if (FindEntry(parameters.Id) is { } entry) Track(ForgetAsync(entry, session.Peer, isTold: true));
+                if (FindEntry(parameters.Id) is { } entry) Track(ForgetAsync(entry, session.Peer, isCalledBack: true));
                 return Task.FromResult<object?>(null);
             });
     }
@@ -485,7 +485,7 @@ internal sealed partial class ProjectSynchronizer
                 }
 
                 // Nobody waits for that: a window that is about to open the project does not let go of it before this is over.
-                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) Track(ForgetAsync(entry, partner.Key, isTold: true));
+                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) Track(ForgetAsync(entry, partner.Key, isCalledBack: true));
             }
 
             foreach (Entry entry in projects.Where(entry => IsBehind(entry, partner.Key, isAsked)))
@@ -494,8 +494,8 @@ internal sealed partial class ProjectSynchronizer
                 {
                     await GetVersionAsync(lease.Connection, entry, partner.Key, cancellationToken).ConfigureAwait(false);
                 }
-                // The others can go on.
-                catch (Exception ex) when (ex is RemoteRpcException or InvalidDataException or RemoteComputerException { Error: RemoteComputerError.ContentsChanged })
+                // The others can go on. The user hears of the one that they have asked for.
+                catch (Exception ex) when (!isAsked && ex is RemoteRpcException or InvalidDataException or RemoteComputerException { Error: RemoteComputerError.ContentsChanged })
                 {
                     _logger.LogWarning(ex, "Could not get the version of a project that another computer has.");
                 }

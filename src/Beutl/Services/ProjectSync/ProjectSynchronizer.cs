@@ -392,9 +392,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     {
         if (entry.Info.File is not { } file) return await WriteAsync(entry, from, isChosen: false).ConfigureAwait(false);
 
-        // Whoever deletes a project does not want it back. Its files are looked at first, as that takes a while when nobody has read them
-        // yet, and the windows would have to wait for it.
-        if (!File.Exists(file) || (!await RefreshAsync(entry, _closing.Token).ConfigureAwait(false) && entry.Info.Writing is null)) return false;
+        // Whoever deletes a project does not want it back, but one that Beutl was writing when it ended may not be there yet. The files are
+        // looked at first, as that takes a while when nobody has read them yet, and the windows would have to wait for it.
+        if (entry.Info.Writing is null && (!File.Exists(file) || !await RefreshAsync(entry, _closing.Token).ConfigureAwait(false))) return false;
 
         bool isWritten = false;
         await _services.TryChangeAsync(file, async () => isWritten = await WriteAsync(entry, from, isChosen: false).ConfigureAwait(false)).ConfigureAwait(false);
@@ -481,7 +481,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 }).With(from, partner => partner with { Arrived = null });
             });
             CleanStore(file, before?.Version, files);
-            if (info.File is null) await _services.AddProjectAsync(file).ConfigureAwait(false);
+            if (info.File is null || info.Writing is not null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Tell(entry);
             foreach (string partner in entry.Info.Partners.Keys)
             {

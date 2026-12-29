@@ -1,4 +1,5 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Headless.NUnit;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
 using Beutl.Services.ProjectSync;
@@ -947,6 +948,33 @@ public sealed class ProjectSyncTests
         Assert.That(Studio.Drive.Services.Projects.Select(SyncedFolder.ReadText), Is.EquivalentTo(new[] { "One", "Two" }));
     }
 
+    // Both computers go on talking about all of them meanwhile.
+    [AvaloniaTest]
+    public async Task A_project_that_is_being_written_does_not_hold_up_the_others()
+    {
+        (string here, string there) = await ShareAsync();
+        string first = await Laptop.CreateProjectAsync("game", SyncedFolder.CreateText("Two")), second = await Laptop.CreateProjectAsync("wedding", SyncedFolder.CreateText("Three"));
+        using ManualResetEventSlim isWriting = new(), goesOn = new();
+        int count = 0;
+        Studio.Drive.Services.Preparing = () =>
+        {
+            if (Interlocked.Increment(ref count) > 1) return;
+
+            isWriting.Set();
+            goesOn.Wait(TestLimits.Hang * 3);
+        };
+        await Laptop.Sync.SendAsync(first, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => isWriting.IsSet, () => "Nobody writes it.");
+
+        await Laptop.EditAsync(here, "Four");
+        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Four", () => "The change did not come.");
+        await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, () => "The other project has to wait.");
+
+        goesOn.Set();
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 3, () => "The first project did not arrive.");
+    }
+
     // Nobody knows of it, so that no version has it.
     [AvaloniaTest]
     public async Task A_file_that_the_user_has_put_into_the_folder_makes_room_and_stays()
@@ -1035,6 +1063,75 @@ public sealed class ProjectSyncTests
         await SyncedComputer.UntilAsync(() => Studio.Sync.Find(there)!.Writing is null, () => "Nobody has gone on with it.");
         Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("Two"));
         await Studio.UntilAsync(there, SyncedState.Same);
+    }
+
+    // Beutl ended right before it wrote the first document.
+    [AvaloniaTest]
+    public async Task A_project_that_was_about_to_be_written_is_there_after_a_restart()
+    {
+        string here = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One")), there = Studio.Drive.Get("projects/trip/trip.bep");
+        Studio.Drive.Services.Preparing = () => throw new IOException("Not now.");
+        Task paused = Studio.PauseAsync();
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await paused;
+        await Studio.StopAsync();
+        string record = Directory.GetFiles(Studio.Drive.Get("home/projects"), "project.json", SearchOption.AllDirectories).Single();
+        JsonNode project = JsonNode.Parse(File.ReadAllText(record))!;
+        project["file"] = there;
+        project["writing"] = Laptop.Key.Value;
+        File.WriteAllText(record, project.ToJsonString());
+        Studio.Drive.Services.Preparing = null;
+
+        await Studio.StartAsync();
+
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Contains(there), () => "Nobody has gone on with it.");
+        Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("One"));
+        await Studio.UntilAsync(there, SyncedState.Same);
+    }
+
+    // It is opened then, so nothing of it stays when the user does not want to wait for it.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_copy_that_is_cancelled_goes_from_both_computers(bool isWriting)
+    {
+        string there = await Studio.CreateProjectAsync("trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Studio.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        using ManualResetEventSlim isHeld = new(), goesOn = new();
+        Action hold = () =>
+        {
+            isHeld.Set();
+            goesOn.Wait(TestLimits.Hang);
+        };
+        if (isWriting) Laptop.Drive.Services.Preparing = hold;
+        else Studio.Hold = method => method == RemoteComputerProjectMethods.Get ? Task.Run(hold) : Task.CompletedTask;
+        using var cancel = new CancellationTokenSource();
+        Task<string> copying = Laptop.Sync.CopyHereAsync(Studio.Key, ProjectReader.ReadId(there)!.Value.ToString(), cancel.Token);
+        await SyncedComputer.UntilAsync(() => isHeld.IsSet, () => "Nobody copies it.");
+
+        await cancel.CancelAsync();
+
+        await Assert.CatchAsync<OperationCanceledException>(() => copying);
+        goesOn.Set();
+        await SyncedComputer.UntilAsync(() => Laptop.Sync.Projects.Count == 0 && Studio.Sync.Projects.Single().Partners.Count == 0, () => "They go on.");
+        await SyncedComputer.UntilAsync(() => Laptop.Drive.Services.Projects.Count == 0, () => "It is still in the list.");
+        Assert.That(Path.GetDirectoryName(Laptop.Drive.Get("projects/trip/trip.bep")), Does.Not.Exist);
+    }
+
+    [AvaloniaTest]
+    public async Task The_user_hears_why_what_is_new_cannot_come()
+    {
+        (string here, string there) = await ShareAsync();
+        await Laptop.OpenAsync(here);
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Get ? throw new RemoteRpcException(RemoteErrorCodes.ProjectUnreadable, "Not now.") : Task.CompletedTask;
+        await Studio.EditAsync(there, "Two");
+        await Laptop.UntilAsync(here, SyncedState.New);
+        Guid project = Laptop.Sync.Find(here)!.Id;
+
+        await Assert.CatchAsync<RemoteRpcException>(() => Laptop.Sync.SynchronizeAsync(project, Studio.Key, CancellationToken.None));
+
+        Studio.Hold = null;
+        Assert.That(await Laptop.Sync.SynchronizeAsync(project, Studio.Key, CancellationToken.None), Is.True);
+        Assert.That(SyncedFolder.ReadText(here), Is.EqualTo("Two"));
     }
 
     // A window asks for each project that it opens. On Linux, a folder that cannot be listed does not tell how a file in it is spelled.
