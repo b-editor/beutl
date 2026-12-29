@@ -14,7 +14,9 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls.Styling;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Editor.Components.GraphEditorTab.Views;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -534,6 +536,7 @@ public class HighContrastTextTests
             graph.View.FindControl<TimelineScale>("scale")!,
             graph.View.FindControl<TimelineOverlay>("overlay")!,
         ];
+        Panel[] grounds = [graph.View.FindControl<Grid>("grid")!, graph.View.FindControl<Panel>("graphPanel")!];
         graph.Model.Seek(MediaTime.FromSeconds(1));
         graph.Window.RequestedThemeVariant = FluentAvaloniaTheme.HighContrastTheme;
         HeadlessTestHelpers.Render(2);
@@ -545,6 +548,13 @@ public class HighContrastTextTests
         HeadlessCapture.SaveIfRequested(graph.Window, nameof(HighContrastTextTests), "graph-playheads");
         Assert.Multiple(() =>
         {
+            foreach (Panel ground in grounds)
+            {
+                AssertWindowFill(ground.Background, SystemColor(graph.Window, "SystemColorWindowColor"), ground.Name!);
+                foreach (TimelineBarsControl playhead in playheads)
+                    AssertContrast(playhead.SeekBarBrush, ground.Background, 3, $"{playhead.Name} on {ground.Name}");
+            }
+
             foreach (TimelineBarsControl playhead in playheads)
                 Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(highlight), playhead.Name);
         });
@@ -563,23 +573,78 @@ public class HighContrastTextTests
         }
     }
 
+    // WCAG AA asks for a contrast of 4.5 to 1 for text, and of 3 to 1 for the lines and marks of a graph.
+    [AvaloniaTest]
+    public async Task What_the_graph_editor_draws_stands_out_from_its_canvas_in_high_contrast()
+    {
+        using var graph = await GraphEditorContextMenuTests.GraphScope.CreateAsync(separateHandles: true, selectAll: false);
+        graph.Model.SelectedView.Value!.SetSelection([graph.Second]);
+        graph.Window.RequestedThemeVariant = FluentAvaloniaTheme.HighContrastTheme;
+        HeadlessTestHelpers.Render(4);
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(HighContrastTextTests), "graph-palette");
+
+        IBrush canvas = graph.View.FindControl<Panel>("graphPanel")!.Background!;
+        Color highlight = SystemColor(graph.Window, "SystemColorHighlightColor");
+        var times = graph.View.FindControl<TimelineScale>("scale")!;
+        var values = graph.View.FindControl<GraphEditorScale>("verticalScale")!;
+        var key = graph.KeyFrame(graph.First);
+        var selectedKey = graph.KeyFrame(graph.Second);
+        var handle = graph.Handle("ControlPoint2");
+        Line handleLine = ((Panel)handle.Parent!).Children.OfType<Line>().First(line => line.IsVisible);
+        Assert.Multiple(() =>
+        {
+            AssertContrast(times.ScaleBrush, canvas, 4.5, "the times");
+            AssertContrast(Brush(graph.View, "GraphEditorScaleTextBrush"), canvas, 4.5, "the values");
+            AssertContrast(times.TickBrush, canvas, 3, "the ticks between the times");
+            AssertContrast(values.TickBrush, canvas, 3, "the ticks between the values");
+            AssertContrast(times.EndingBarBrush, canvas, 3, "the end of the element");
+            AssertContrast(Brush(graph.View, "GraphEditorGridLineBrush"), canvas, 3, "the lines at the values");
+            AssertContrast(Brush(graph.View, "GraphEditorHandleLineBrush"), canvas, 3, "the brush for the line of a handle");
+            AssertContrast(key.Stroke, canvas, 3, "the curve and its keys");
+            Assert.That(ColorOf(key.Fill), Is.EqualTo(ColorOf(canvas)), "A key that is not selected is hollow.");
+            AssertSelected(selectedKey.Fill, "a selected key");
+            AssertSelected(handle.Fill, "the inside of a control point");
+            AssertSelected(handle.Stroke, "the edge of a control point");
+            AssertSelected(handleLine.Stroke, "the line to a control point");
+        });
+
+        void AssertSelected(IBrush? mark, string description)
+        {
+            Assert.That(ColorOf(mark), Is.EqualTo(highlight), description);
+            AssertContrast(mark, canvas, 3, description);
+        }
+    }
+
     [AvaloniaTest]
     public async Task Timeline_toolbar_checked_state_stands_out_in_high_contrast()
     {
         await TestReset.ResetShellAsync();
         using TimelineTestHost host = await TimelineTestHost.CreateAsync("high-contrast-timeline-toolbar", MediaTime.FromSeconds(2));
-        ToggleButton[] toggles = [host.View.FindControl<ToggleButton>("SnapButton")!, host.View.FindControl<ToggleButton>("RippleButton")!];
+        AssertCheckedToggles(host.Window, [host.View.FindControl<ToggleButton>("SnapButton")!, host.View.FindControl<ToggleButton>("RippleButton")!]);
+    }
+
+    [AvaloniaTest]
+    public async Task Graph_toolbar_checked_state_stands_out_in_high_contrast()
+    {
+        using var graph = await GraphEditorContextMenuTests.GraphScope.CreateAsync();
+        ToggleButton[] toggles = [.. graph.View.FindControl<WrapPanel>("GraphToolbar")!.GetVisualDescendants().OfType<ToggleButton>()];
+        Assert.That(toggles.Select(toggle => toggle.Tag), Is.EqualTo(new[] { "Snap", "TransformBox", "AutoHeight" }));
+        AssertCheckedToggles(graph.Window, toggles);
+    }
+
+    private static void AssertCheckedToggles(Window window, ToggleButton[] toggles)
+    {
         foreach (ThemeVariant theme in ThemePixels.Themes)
         {
-            host.Window.RequestedThemeVariant = theme;
+            window.RequestedThemeVariant = theme;
             HeadlessTestHelpers.Render(2);
             bool highContrast = theme == FluentAvaloniaTheme.HighContrastTheme;
             Color checkedFill = highContrast
-                ? SystemColor(host.Window, "SystemColorHighlightColor")
-                : ColorOf(Brush(host.Window, "ToggleButtonBackgroundIndeterminate"));
+                ? SystemColor(window, "SystemColorHighlightColor")
+                : ColorOf(Brush(window, "ToggleButtonBackgroundIndeterminate"));
             Color checkedText = highContrast
-                ? SystemColor(host.Window, "SystemColorHighlightTextColor")
-                : ColorOf(Brush(host.Window, "ToggleButtonForegroundIndeterminate"));
+                ? SystemColor(window, "SystemColorHighlightTextColor")
+                : ColorOf(Brush(window, "ToggleButtonForegroundIndeterminate"));
 
             foreach (ToggleButton toggle in toggles)
             {
@@ -589,7 +654,7 @@ public class HighContrastTextTests
                     HeadlessTestHelpers.Render(2);
                     ContentPresenter presenter = toggle.GetVisualDescendants().OfType<ContentPresenter>()
                         .Single(control => control.Name == "ContentPresenter");
-                    string context = $"{toggle.Name}, {theme}, checked = {state?.ToString() ?? "indeterminate"}";
+                    string context = $"{toggle.Name ?? toggle.Tag}, {theme}, checked = {state?.ToString() ?? "indeterminate"}";
                     Assert.Multiple(() =>
                     {
                         Assert.That(toggle.IsChecked, Is.EqualTo(state), context);
@@ -613,6 +678,20 @@ public class HighContrastTextTests
             Assert.That(brush.Color, Is.EqualTo(expected), description);
             Assert.That(brush.Opacity, Is.EqualTo(1), description);
         }
+    }
+
+    // Between what a translucent brush leaves on the ground and the ground itself, as in WCAG.
+    private static void AssertContrast(IBrush? mark, IBrush? ground, double minimum, string description)
+    {
+        var brush = (ISolidColorBrush)mark!;
+        Color under = ColorOf(ground);
+        double alpha = brush.Color.A / 255d * brush.Opacity;
+        double drawn = AccentResolution.RelativeLuminance(Color.FromRgb(
+            Mix(brush.Color.R, under.R), Mix(brush.Color.G, under.G), Mix(brush.Color.B, under.B))) + 0.05;
+        double empty = AccentResolution.RelativeLuminance(under) + 0.05;
+        Assert.That(Math.Max(drawn, empty) / Math.Min(drawn, empty), Is.GreaterThanOrEqualTo(minimum), description);
+
+        byte Mix(byte color, byte background) => (byte)Math.Round(double.Lerp(background, color, alpha));
     }
 
     private static Rectangle SelectionMark(Control selection) =>
