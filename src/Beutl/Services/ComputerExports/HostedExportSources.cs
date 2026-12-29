@@ -13,16 +13,22 @@ namespace Beutl.Services.ComputerExports;
 internal sealed record HostedExportSettings(
     string FileName, RemoteComputerExportFormat Format, JsonElement? Video, JsonElement? Audio, string FrameFit, int Supersampling, long? SizeLimit);
 
+// A file that an export reads. Streams is what it needs of a media file.
+internal sealed record HostedExportFile(string Path, MediaMode? Streams);
+
 // What an export for another computer is made from.
 internal abstract class HostedExportSource(HostedExportSettings settings)
 {
+    // Decoders can be short of memory, or of the graphics card.
+    protected const int MaxDecoders = 4;
+
     public HostedExportSettings Settings => settings;
 
     // The scene from the start to the end of what is exported, with its fonts, which can be those of fonts too. On a worker, and once.
     public abstract (Scene Scene, FontManager Fonts) Open(FontManager fonts);
 
-    // The names of the files that cannot be read here. paths has those that the export reads.
-    public abstract IEnumerable<string> FindUnreadable(IReadOnlySet<string> paths, DecoderRegistry decoders, CancellationToken cancellationToken);
+    // The names of those that cannot be read here. files has all that the export reads.
+    public abstract IEnumerable<string> FindUnreadable(IReadOnlyList<HostedExportFile> files, DecoderRegistry decoders, CancellationToken cancellationToken);
 }
 
 // A scene of this computer, as it was when the other one has asked for the export.
@@ -62,8 +68,11 @@ internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.Scen
         return (scene, own);
     }
 
-    public override IEnumerable<string> FindUnreadable(IReadOnlySet<string> paths, DecoderRegistry decoders, CancellationToken cancellationToken)
-        => ExportSourceValidator.GetMissingPaths(paths).Select(path => Path.GetFileName(path));
+    // The export would leave them out, and nobody would be told on the other computer.
+    public override IEnumerable<string> FindUnreadable(IReadOnlyList<HostedExportFile> files, DecoderRegistry decoders, CancellationToken cancellationToken)
+        => files.AsParallel().WithDegreeOfParallelism(MaxDecoders).WithCancellation(cancellationToken)
+            .Where(file => !File.Exists(file.Path) || (file.Streams is { } streams && !MediaCheck.CanOpen(decoders, file.Path, streams)))
+            .Select(file => Path.GetFileName(file.Path));
 }
 
 // A project that the other computer has sent, in the folder of the export: its files under the names that the project has for them.
@@ -71,8 +80,6 @@ internal sealed class SentProject(RemoteComputerExportJob job, string folder)
     : HostedExportSource(new HostedExportSettings(
         job.FileName, job.Format, job.VideoSettings, job.AudioSettings, job.FrameFit, job.Supersampling, job.SizeLimit))
 {
-    // Decoders can be short of memory, or of the graphics card.
-    private const int MaxDecoders = 4;
     private const int MaxMessages = 10;
 
     // ContentsChanged when some of the files have not been sent.
@@ -168,11 +175,11 @@ internal sealed class SentProject(RemoteComputerExportJob job, string folder)
         new FontFamily(fonts.Default), [.. fonts.Fallback.Select(name => new FontFamily(name))], fonts.Emoji is { } emoji ? new FontFamily(emoji) : null);
 
     // What the other computer reads has to open here too, where the system can have other codecs.
-    public override IEnumerable<string> FindUnreadable(IReadOnlySet<string> paths, DecoderRegistry decoders, CancellationToken cancellationToken) =>
+    public override IEnumerable<string> FindUnreadable(IReadOnlyList<HostedExportFile> files, DecoderRegistry decoders, CancellationToken cancellationToken) =>
     [
         // A file of this computer that happens to be where the project looks is not the one that was meant.
-        .. paths.Where(path => RemoteFilePaths.IsOutside(folder, path)).Select(path => Path.GetFileName(path)),
-        .. ExportSourceValidator.GetMissingPaths(paths).Select(path => Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/')),
+        .. files.Select(file => file.Path).Where(path => RemoteFilePaths.IsOutside(folder, path)).Select(path => Path.GetFileName(path)),
+        .. ExportSourceValidator.GetMissingPaths(files.Select(file => file.Path).ToHashSet()).Select(path => Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/')),
         .. job.Files.Where(file => file.Streams is not null)
             .AsParallel().WithDegreeOfParallelism(MaxDecoders).WithCancellation(cancellationToken)
             .Where(file => Enum.TryParse(file.Streams, out MediaMode streams) && !MediaCheck.CanOpen(decoders, FindFile(file.Path), streams))

@@ -829,6 +829,14 @@ public sealed class ComputerExportHostTests
         Assert.That((export.Problem?.Kind, export.Problem?.Names?.Single()), Is.EqualTo((RemoteComputerExportProblemKind.Media, "sound.wav")), Describe(export));
         Assert.That(encoder.Started, Is.Zero);
 
+        // One that is there and that no decoder opens would be silent.
+        File.WriteAllText(Path.Combine(_folder, "sound.wav"), "No sound.");
+        start = start with { Id = Guid.NewGuid() };
+        await StartAsync(connection, start);
+        export = await WaitUntilEndedAsync(connection, start.Id);
+        Assert.That((export.Problem?.Kind, export.Problem?.Names?.Single()), Is.EqualTo((RemoteComputerExportProblemKind.Media, "sound.wav")), Describe(export));
+        Assert.That(encoder.Started, Is.Zero);
+
         RemoteRpcException? error = await Assert.ThrowsAsync<RemoteRpcException>(
             () => StartAsync(connection, start with { Id = Guid.NewGuid(), Scene = start.Scene with { Scene = "/another.scene" } }));
         Assert.That(error!.Code, Is.EqualTo(RemoteErrorCodes.ProjectNotFound));

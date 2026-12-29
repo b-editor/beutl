@@ -841,7 +841,7 @@ The host also exports a scene of a project that it has itself, and nothing is se
   in seconds from the scene's start. The project need not be open, neither for the client nor on the host.
 - **Which edits are in it:** the host takes the scene as it is when the request comes, with what its user has not saved. Edits that
   come later do not reach the export, however long it waits for its turn. The media are read where they are, and the export fails
-  when one of them is missing.
+  when one of them is missing or cannot be opened.
 - **Starting again:** the same `request` again changes nothing, also when the scene has changed since, so the client can repeat it when
   the answer was lost. With another `request`, as when the user asks once more after the video did not arrive, the host gives what it
   has as long as the scene is the same, and exports it as it is by then after an edit.

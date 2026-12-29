@@ -9,6 +9,8 @@ using Beutl.Helpers;
 using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
@@ -242,9 +244,17 @@ internal sealed class HostedExport : IRunningOutput
 
     private void CheckMedia(HostedExportSource source, Scene scene, CancellationToken cancellationToken)
     {
-        HashSet<string> paths =
-            [.. FindSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value), source.Settings.Format).Select(file => file.Uri.LocalPath)];
-        string[] unreadable = [.. source.FindUnreadable(paths, _services.Decoders, cancellationToken)];
+        HostedExportFile[] files =
+        [
+            .. FindSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value), source.Settings.Format)
+                .Select(file => new HostedExportFile(file.Uri.LocalPath, file switch
+                {
+                    VideoSource => MediaMode.Video,
+                    SoundSource => MediaMode.Audio,
+                    _ => null,
+                })).Distinct(),
+        ];
+        string[] unreadable = [.. source.FindUnreadable(files, _services.Decoders, cancellationToken)];
         if (unreadable.Length > 0) throw new ComputerExportException(DescribeUnreadable(unreadable));
     }
 
