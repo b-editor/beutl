@@ -793,6 +793,9 @@ A linked computer has the host export a scene for it. It sends the project and e
 - **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
   gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
   or until `computers/exports/remove`.
+- **The end of the link** stops the exports of that client and deletes them. No `computers/exports/changed` tells it so. While
+  its session is still open, `computers/exports/start` and `computers/exports/status` answer requests that come after the end
+  of the link with `-32004`.
 - **On the client,** Beutl keeps a record of every export that the host has (`state/remote-control/sent-exports/`). The next
   start goes on with it, even when the project is not open. A host that is away is waited for, and one that the client cannot
   reach directly any more is tried again. Several files are written only under the name that the job asks for with a number, as
