@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
@@ -9,6 +10,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Media.Mattes;
 
 namespace Beutl.Editor.Components.BackgroundRemovalProperties.Views;
 
@@ -40,6 +42,7 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
 
         stopButton.Click += OnActionClick;
         linkButton.Click += OnActionClick;
+        pickButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.TogglePicking();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -52,6 +55,24 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         properties.ItemTemplate = new FuncDataTemplate<object?>(
             (item, _) => Build(viewModel, converter, item), supportsRecycling: false);
         properties.ItemsSource = viewModel.Properties;
+        subjects.Content = null;
+        if (viewModel.Subjects is { } context && converter.Build(context) is { } field)
+        {
+            // As a row of the list gets it, for the menu of the field.
+            subjects.DataContext = context;
+            subjects.Content = field;
+            if ((field as BackgroundRemovalSubjectsEditor
+                ?? field.GetLogicalDescendants().OfType<BackgroundRemovalSubjectsEditor>().FirstOrDefault()) is { } words)
+            {
+                Action<BackgroundRemovalSubjects, bool> chosen = viewModel.ChooseSubjects;
+                words.Chosen += chosen;
+                _subscriptions.Add(Disposable.Create(() => words.Chosen -= chosen));
+            }
+        }
+
+        _subscriptions.Add(viewModel.ShowsSubjects.Subscribe(shows => subjects.IsVisible = shows));
+        _subscriptions.Add(viewModel.ShowsPickButton.Subscribe(shows => pickButton.IsVisible = shows));
+        _subscriptions.Add(viewModel.CanStartPicking.Subscribe(can => pickButton.IsEnabled = can));
         _subscriptions.Add(viewModel.Row.Subscribe(Show));
     }
 
@@ -118,11 +139,21 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         text.FontFeatures = [FontFeature.Parse("tnum")];
         ToolTip.SetTip(status, row.ToolTip);
 
-        stopButton.IsVisible = row.Action == BackgroundRemovalAction.Stop;
-        linkButton.IsVisible = row.Action is BackgroundRemovalAction.Resume or BackgroundRemovalAction.Retry;
-        linkButton.Content = row.Action == BackgroundRemovalAction.Resume
-            ? GraphicsStrings.BackgroundRemoval_Resume
-            : ComponentStrings.Retry;
+        stopButton.IsVisible = row.Action is BackgroundRemovalAction.Stop or BackgroundRemovalAction.CancelPickerDownload;
+        string cancel = row.Action == BackgroundRemovalAction.CancelPickerDownload
+            ? Strings.Cancel
+            : GraphicsStrings.BackgroundRemoval_StopAnalysis;
+        ToolTip.SetTip(stopButton, cancel);
+        AutomationProperties.SetName(stopButton, cancel);
+        string? link = row.Action switch
+        {
+            BackgroundRemovalAction.Resume => GraphicsStrings.BackgroundRemoval_Resume,
+            BackgroundRemovalAction.Retry or BackgroundRemovalAction.PickAgain => ComponentStrings.Retry,
+            BackgroundRemovalAction.GoToHidden => GraphicsStrings.BackgroundRemoval_GoTo,
+            _ => null,
+        };
+        linkButton.IsVisible = link is not null;
+        linkButton.Content = link;
 
         progress.IsVisible = row.Progress is not null || row.IsIndeterminate;
         progress.IsIndeterminate = row.IsIndeterminate;

@@ -59,7 +59,23 @@ public sealed partial class BackgroundMatteService
         // The frames whose mattes another computer's model made. They count while this computer has made none for the file.
         public HashSet<int> ForeignFrames { get; } = [];
 
+        // The frames on which a picked subject is not, as far as they have been followed.
+        public SortedSet<int> Hidden { get; } = [];
+
+        public MatteFrameSet? HiddenSet { get; set; }
+
+        // What following has taken since the last matte, which the time that a frame takes is measured by.
+        public double Seconds { get; set; }
+
+        public int Made { get; set; }
+
         public string? Model => Sources?.Model;
+
+        // What has to be downloaded for the model, the tracker among it for picked subjects.
+        public string? Needed => Model is not { } model ? null : Sources!.Anchors == null ? model : MatteModelNames.WithTracker(model);
+
+        // What the time that a frame takes is measured by: following takes as long again for each subject.
+        public string? TimeKey => Sources?.Anchors is { } anchors ? $"{Needed}x{anchors.Subjects.Length}" : Model;
 
         public bool HasSubject { get; set; }
 
@@ -89,26 +105,55 @@ public sealed partial class BackgroundMatteService
         public bool IsUrgent => Handles.Any(handle => handle.IsUrgent && Missing.Any(handle.Frames.Contains));
     }
 
-    // The files that Choose takes the mattes of one video from, and the model that makes what is missing in Own. Source names the content
-    // of the video.
-    private sealed record MatteSources(string Source, string Model, MatteFile Own, MatteFile? Twin, MatteFile? Foreign)
-    {
-        public bool IsMadeHere(UInt128 key) => Own.Contains(key) || Twin?.Contains(key) == true;
+    // The files that Choose takes the mattes of one video from: those that the model makes, what a twin of it made, and what another
+    // computer's model made.
+    private readonly record struct MatteFiles(MatteFile Own, MatteFile? Twin, MatteFile? Foreign);
 
-        public MatteFile? Find(UInt128 key)
-            => Own.Contains(key) ? Own : Twin?.Contains(key) == true ? Twin : Foreign?.Contains(key) == true ? Foreign : null;
+    // The files of one video, and the model that makes what is missing in the own ones. Source names the content of the video. For picked
+    // subjects, the frames that other anchors rule are in other files.
+    private sealed class MatteSources(string source, string model, SubjectAnchors? anchors, Func<string, MatteFiles> open)
+    {
+        private readonly Dictionary<string, MatteFiles> _files = anchors == null
+            ? new(StringComparer.Ordinal) { [""] = open("") }
+            : anchors.SetNames.ToDictionary(set => set, set => open(GetSuffix(set)), StringComparer.Ordinal);
+
+        public string Source => source;
+
+        public string Model => model;
+
+        public SubjectAnchors? Anchors => anchors;
+
+        public MatteFiles At(int frame) => _files[anchors == null ? "" : anchors.GetSetName(frame)];
+
+        public MatteFile Own(int frame) => At(frame).Own;
+
+        public bool IsMadeHere(int frame)
+        {
+            MatteFiles files = At(frame);
+            return files.Own.Contains((UInt128)frame) || files.Twin?.Contains((UInt128)frame) == true;
+        }
+
+        public MatteFile? Find(int frame)
+        {
+            MatteFiles files = At(frame);
+            UInt128 key = (UInt128)frame;
+            return files.Own.Contains(key) ? files.Own
+                : files.Twin?.Contains(key) == true ? files.Twin
+                : files.Foreign?.Contains(key) == true ? files.Foreign
+                : null;
+        }
 
         // The frames that have to be made here. Another computer's mattes count only while they serve every frame that this one has not
         // made, and this one has made none: otherwise the video would be cut out by two models, and all of it is made here.
         public List<int> FindMissing(IEnumerable<int> frames, List<int> foreign)
         {
-            bool usesForeign = Foreign != null && Own.IsEmpty && Twin?.IsEmpty != false;
+            bool usesForeign = _files.Values.All(files => files.Own.IsEmpty && files.Twin?.IsEmpty != false);
             var missing = new List<int>();
             foreach (int frame in frames)
             {
-                if (IsMadeHere((UInt128)frame))
+                if (IsMadeHere(frame))
                     continue;
-                if (usesForeign && Foreign!.Contains((UInt128)frame))
+                if (usesForeign && At(frame).Foreign?.Contains((UInt128)frame) == true)
                     foreign.Add(frame);
                 else
                     missing.Add(frame);
@@ -182,7 +227,10 @@ public sealed partial class BackgroundMatteService
 
                     int count = frames.Count;
                     missing += count;
-                    if (count > 0 && GetFrameTime(sources.Model) is { } each)
+                    string key = sources.Anchors is { } anchors
+                        ? $"{MatteModelNames.WithTracker(sources.Model)}x{anchors.Subjects.Length}"
+                        : sources.Model;
+                    if (count > 0 && GetFrameTime(key) is { } each)
                         seconds += each * count;
                     else if (count > 0)
                         isKnown = false;
@@ -387,11 +435,11 @@ public sealed partial class BackgroundMatteService
                 _installing = null;
             // An export that waits for it keeps the download going, and another one that goes on, for either accuracy.
             if (!analysis.Handles.Any(handle => handle.IsUrgent)
-                && (analysis.Model ?? _models.GetName(analysis.Subject.Accuracy)) is { } model
+                && GetNeeded(analysis) is { } model
                 && !_analyses.Any(other => other != analysis && (!other.IsStopped || other.IsUrgent)
                     // One that has not been looked at yet may need it.
                     && (other.IsPrepared ? other.Missing.Count > 0 : !other.Wanted.IsEmpty)
-                    && (other.Model ?? _models.GetName(other.Subject.Accuracy)) is { } needed
+                    && GetNeeded(other) is { } needed
                     && MatteModelNames.ShareDownload(needed, model)))
             {
                 unneeded = model;
@@ -422,8 +470,11 @@ public sealed partial class BackgroundMatteService
             // What a preview gave up on is tried again as well.
             if (analysis.Sources is { } sources)
             {
-                foreach ((MatteFile File, UInt128 Key) entry in _failed.Keys.Where(entry => entry.File == sources.Own).ToArray())
+                foreach ((MatteFile File, UInt128 Key) entry in _failed.Keys
+                    .Where(entry => entry.Key <= int.MaxValue && entry.File == sources.Own((int)entry.Key)).ToArray())
+                {
                     _failed.Remove(entry);
+                }
             }
 
             analysis.AsksAgain = true;
@@ -432,6 +483,12 @@ public sealed partial class BackgroundMatteService
         Wake();
         Changed();
     }
+
+    // What an analysis has to have downloaded, also before it has been looked at. Under _lock.
+    private string? GetNeeded(Analysis analysis)
+        => analysis.Needed
+            ?? (_models.GetName(analysis.Subject.Accuracy) is not { } model ? null
+                : GetAnchors(analysis.Subject) == null ? model : MatteModelNames.WithTracker(model));
 
     // Under _lock.
     private static void Fail(Analysis analysis, in MatteModelDownload download)
@@ -448,7 +505,7 @@ public sealed partial class BackgroundMatteService
             // What the user installs or retries elsewhere, as in the settings, lets the analyses that failed for want of it go on.
             foreach (Analysis analysis in _analyses)
             {
-                if (analysis is { Failure.Download: not null, Model: { } model }
+                if (analysis is { Failure.Download: not null, Needed: { } model }
                     && _models.GetDownload(model).State is MatteModelDownloadState.Ready or MatteModelDownloadState.Downloading)
                 {
                     analysis.Failure = null;
@@ -468,7 +525,7 @@ public sealed partial class BackgroundMatteService
                 ? analysis.MissingSet ??= MatteFrameSet.Of(analysis.Missing)
                 : analysis.Wanted;
             int count = missing.Count;
-            TimeSpan? remaining = analysis.Model is { } model && GetFrameTime(model) is { } each
+            TimeSpan? remaining = analysis.TimeKey is { } key && GetFrameTime(key) is { } each
                 ? TimeSpan.FromSeconds(each * count)
                 : null;
             BackgroundMatteAnalysisState state = analysis switch
@@ -482,7 +539,7 @@ public sealed partial class BackgroundMatteService
                 _ when _current == null && _installing == null && analysis == FindNext() => BackgroundMatteAnalysisState.Running,
                 _ => BackgroundMatteAnalysisState.Waiting,
             };
-            MatteModelDownload download = state == BackgroundMatteAnalysisState.Installing && analysis.Model is { } installing
+            MatteModelDownload download = state == BackgroundMatteAnalysisState.Installing && analysis.Needed is { } installing
                 ? _models.GetDownload(installing)
                 : MatteModelDownload.Ready;
             return new BackgroundMatteAnalysisStatus(
@@ -493,7 +550,10 @@ public sealed partial class BackgroundMatteService
                 download.BytesDone,
                 download.BytesTotal > 0 ? download.BytesTotal : null,
                 analysis.Failure,
-                analysis.FoundNoSubject);
+                analysis.FoundNoSubject)
+            {
+                HiddenFrames = analysis.HiddenSet ??= MatteFrameSet.Of(analysis.Hidden.Where(analysis.Wanted.Contains)),
+            };
         }
     }
 
@@ -551,6 +611,8 @@ public sealed partial class BackgroundMatteService
             analysis.Unexamined.Clear();
             analysis.Unreadable.Clear();
             analysis.ForeignFrames.Clear();
+            analysis.Hidden.Clear();
+            analysis.HiddenSet = null;
             analysis.HasSubject = analysis.HasMatte = analysis.FoundNoSubject = false;
             analysis.MissingSet = null;
             if (analysis.Failure is { Download: null })
@@ -600,6 +662,13 @@ public sealed partial class BackgroundMatteService
 
         var foreign = new List<int>();
         List<int> missing = sources.FindMissing(wanted.Enumerate(), foreign);
+        List<int> hidden = [];
+        if (sources.Anchors != null)
+        {
+            var plan = new TrackPlan(analysis.Subject, sources);
+            hidden.AddRange(wanted.Enumerate().Where(frame => IsHidden(plan, frame)));
+        }
+
         lock (_lock)
         {
             // More is wanted, or another file took the place of this one, while it was looked through.
@@ -619,6 +688,9 @@ public sealed partial class BackgroundMatteService
             analysis.ForeignFrames.UnionWith(foreign);
             analysis.Known = wanted;
             analysis.MissingSet = null;
+            analysis.Hidden.Clear();
+            analysis.Hidden.UnionWith(hidden);
+            analysis.HiddenSet = null;
             if (hasDropped)
             {
                 // The frames with the subject may be among those that are gone.
@@ -627,8 +699,8 @@ public sealed partial class BackgroundMatteService
                 known = MatteFrameSet.Empty;
             }
 
-            // The mattes that are there now and were not looked into.
-            foreach (int frame in wanted.Enumerate())
+            // The mattes that are there now and were not looked into. Picked subjects are there by their clicks.
+            foreach (int frame in sources.Anchors == null ? wanted.Enumerate() : [])
             {
                 if (!analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame)
                     && (!known.Contains(frame) || wasMissing.Contains(frame)))
@@ -651,12 +723,24 @@ public sealed partial class BackgroundMatteService
         if (!TryGetSource(frame, request, out string? source) || _models.GetName(subject.Accuracy) is not { } model)
             return null;
 
-        MatteFile? twin = !MatteModelNames.IsBiRefNet(model)
-            ? null
-            : GetFile(
-                subject.Folder, source,
-                model == MatteModelNames.BiRefNet ? MatteModelNames.BiRefNetForStandard : MatteModelNames.BiRefNet);
-        return new MatteSources(source, model, GetFile(subject.Folder, source, model), twin, GetForeignFile(request, source, model));
+        return FindSources(subject, source, model, GetAnchors(subject));
+    }
+
+    // The files of a model, whether it is this computer's or the one of the other accuracy that serves a request.
+    private MatteSources FindSources(BackgroundMatteSubject subject, string source, string model, SubjectAnchors? anchors)
+    {
+        string? twin = MatteModelNames.IsBiRefNet(model) ? GetTwin(model) : null;
+        string? foreign = GetForeignName(subject.Accuracy, model);
+        return new MatteSources(source, model, anchors, suffix => new MatteFiles(
+            GetFile(subject.Folder, source, model + suffix),
+            twin == null ? null : GetFile(subject.Folder, source, twin + suffix),
+            foreign == null ? null : GetFile(subject.Folder, source, foreign + suffix)));
+    }
+
+    private bool IsMissing(Analysis analysis, int frame)
+    {
+        lock (_lock)
+            return analysis.Missing.Contains(frame);
     }
 
     // Looks into a few mattes for whether anything is in them.
@@ -686,7 +770,7 @@ public sealed partial class BackgroundMatteService
         bool hasSubject = false;
         foreach (int frame in frames)
         {
-            MatteFile? file = sources.Find((UInt128)frame);
+            MatteFile? file = sources.Find(frame);
             // A matte that is damaged is as if it were not there.
             if (file == null || !file.TryGet((UInt128)frame, out BackgroundMatte? matte))
             {
@@ -736,7 +820,8 @@ public sealed partial class BackgroundMatteService
         lock (_lock)
         {
             bool isNone = analysis.FoundNoSubject;
-            if (analysis.HasSubject)
+            // Picked subjects are there by their clicks, and a frame on which none is left is transparent.
+            if (analysis.HasSubject || analysis.Sources?.Anchors != null)
                 isNone = false;
             else if (analysis.IsPrepared && analysis.Missing.Count == 0 && analysis.Unexamined.Count == 0)
                 isNone = analysis.HasMatte;
@@ -798,11 +883,13 @@ public sealed partial class BackgroundMatteService
             {
                 int frame = NextFrame(chosen);
                 BackgroundMatteSubject subject = chosen.Subject;
+                MatteSources sources = chosen.Sources!;
                 job = new Job(
-                    chosen.Sources!.Own, (UInt128)frame, model,
-                    new MediaFrame(subject.Path, subject.IsStill ? null : frame, subject.Deinterlace), chosen.Sources.Source, null, null)
+                    sources.Own(frame), (UInt128)frame, model,
+                    new MediaFrame(subject.Path, subject.IsStill ? null : frame, subject.Deinterlace), sources.Source, null, null)
                 {
                     Analysis = chosen,
+                    Plan = sources.Anchors == null ? null : new TrackPlan(subject, sources),
                 };
             }
         }
@@ -814,15 +901,48 @@ public sealed partial class BackgroundMatteService
 
         long start = _time.GetTimestamp();
         bool isMade = !job.File.Contains(job.Key);
-        if (Do(job) && isMade)
-            Measure(job.Model, _time.GetElapsedTime(start).TotalSeconds);
+        if (job.Plan == null)
+        {
+            if (Do(job) && isMade)
+                Measure(chosen!.TimeKey!, _time.GetElapsedTime(start).TotalSeconds);
+            return true;
+        }
+
+        // A step of following makes mattes on the way, also none for a while, so the time is shared among those that came.
+        int before;
+        lock (_lock)
+            before = chosen!.Made;
+        Do(job);
+        double taken = _time.GetElapsedTime(start).TotalSeconds;
+        double? each = null;
+        lock (_lock)
+        {
+            chosen.Seconds += taken;
+            if (chosen.Made > before)
+            {
+                each = chosen.Seconds / (chosen.Made - before);
+                chosen.Seconds = 0;
+            }
+        }
+
+        if (each is { } seconds)
+            Measure(chosen.TimeKey!, seconds);
         return true;
     }
 
     private bool IsReady(Analysis analysis, ref Analysis? installing, ref bool changed)
     {
-        if (analysis.Model is not { } model)
+        if (analysis.Needed is not { } model)
             return false;
+
+        // What is missing needs the tracker. What another computer followed already is there without it.
+        if (analysis.Sources!.Anchors != null && !_models.HasTracker)
+        {
+            lock (_lock)
+                analysis.Failure = new BackgroundMatteFailure(null, "This computer cannot follow picked subjects.");
+            changed = true;
+            return false;
+        }
 
         MatteModelDownload download = _models.GetDownload(model);
         bool asks;
@@ -921,14 +1041,17 @@ public sealed partial class BackgroundMatteService
         {
             foreach (Analysis analysis in _analyses)
             {
-                if (analysis.Sources is not { } sources || key > int.MaxValue || (file != sources.Own && file != sources.Twin))
+                if (analysis.Sources is not { } sources || key > int.MaxValue)
+                    continue;
+                MatteFiles files = sources.At((int)key);
+                if (file != files.Own && file != files.Twin)
                     continue;
 
                 bool changed = false;
                 // This computer has made a matte of the video now, so what another computer's model made counts no more.
                 if (analysis.ForeignFrames.Count > 0)
                 {
-                    analysis.Missing.UnionWith(analysis.ForeignFrames.Where(frame => !sources.IsMadeHere((UInt128)frame)));
+                    analysis.Missing.UnionWith(analysis.ForeignFrames.Where(frame => !sources.IsMadeHere(frame)));
                     analysis.ForeignFrames.Clear();
                     analysis.HasSubject = analysis.HasMatte = false;
                     analysis.Unexamined.Clear();
@@ -945,6 +1068,13 @@ public sealed partial class BackgroundMatteService
                 if (analysis.Missing.Remove((int)key))
                 {
                     changed = true;
+                    analysis.Made++;
+                    if (sources.Anchors != null && IsHidden(new TrackPlan(analysis.Subject, sources), (int)key))
+                    {
+                        analysis.Hidden.Add((int)key);
+                        analysis.HiddenSet = null;
+                    }
+
                     if (matte != null)
                     {
                         analysis.HasMatte = true;
@@ -971,7 +1101,7 @@ public sealed partial class BackgroundMatteService
     {
         lock (_lock)
         {
-            if (analysis.Sources?.Own != file)
+            if (analysis.Sources?.Own(frame) != file)
                 return;
 
             analysis.Unreadable.Add(frame);
@@ -983,11 +1113,11 @@ public sealed partial class BackgroundMatteService
         Changed();
     }
 
-    private void FailAnalysis(Analysis analysis, MatteFile file, string message)
+    private void FailAnalysis(Analysis analysis, MatteFile file, int frame, string message)
     {
         lock (_lock)
         {
-            if (analysis.Sources?.Own != file)
+            if (analysis.Sources?.Own(frame) != file)
                 return;
 
             analysis.Failure = new BackgroundMatteFailure(null, message);

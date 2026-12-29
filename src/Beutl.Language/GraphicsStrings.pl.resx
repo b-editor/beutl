@@ -272,6 +272,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>Wysoka</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Obiekty</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Wszystkie</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Wybrane</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>Rozszerz krawędzie</value>
   </data>
@@ -319,6 +328,21 @@
   </data>
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Nie znaleziono obiektu</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Od {0} nie widać obiektu</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Przejdź</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Wybierz ponownie w podglądzie</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Kliknij obiekty, które mają zostać</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Nie można wybrać obiektów</value>
   </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>

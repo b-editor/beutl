@@ -272,6 +272,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>높음</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>피사체</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>모두</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>선택</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>가장자리 확장</value>
   </data>
@@ -319,6 +328,21 @@
   </data>
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>피사체를 찾을 수 없습니다</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>{0}부터 피사체가 보이지 않습니다</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>이동</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>미리보기에서 다시 선택</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>남길 피사체를 클릭하세요</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>피사체를 선택할 수 없습니다</value>
   </data>
   <data name="LumaKey" xml:space="preserve">
     <value>루마 키</value>

@@ -35,22 +35,33 @@ internal sealed class DarkBorderTheme : IDisposable
 internal sealed class BackgroundRemovalTestHost : IDisposable
 {
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    // The frames a second of the video that subjects are picked on.
+    public const int PickRate = 10;
     // The time that each frame takes by the clock that measures it.
     private static readonly TimeSpan s_frameTime = TimeSpan.FromSeconds(6.4);
     private static bool s_isDecoderRegistered;
 
+    private static bool s_isPickDecoderRegistered;
+
     private readonly DecoderRegistry _decoders = ((TestApp)Application.Current!).Decoders;
     private readonly string _folder = Directory.CreateTempSubdirectory("beutl_background_").FullName;
 
-    public BackgroundRemovalTestHost(bool hasTwoModels = false)
+    // With canPick, the computer can follow picked subjects, with a tracker that picks a square around each click.
+    public BackgroundRemovalTestHost(bool hasTwoModels = false, bool canPick = false)
     {
+        if (!s_isPickDecoderRegistered)
+        {
+            _decoders.Register(new PickDecoder());
+            s_isPickDecoderRegistered = true;
+        }
+
         if (!s_isDecoderRegistered)
         {
             _decoders.Register(new Decoder());
             s_isDecoderRegistered = true;
         }
 
-        Models = new TestModels(hasTwoModels);
+        Models = new TestModels(hasTwoModels, canPick);
         var time = new TestTime();
         Models.Made = () => time.Advance(s_frameTime);
         Service = new BackgroundMatteService(Models, () => _decoders, Path.Combine(_folder, "cache"), time);
@@ -75,6 +86,18 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         return new SourceVideo { Source = { Value = source } };
     }
 
+    // A video of 640 x 360 with a disc on the left and a box on the right, which fits the frame.
+    public SourceVideo CreatePeopleObject(string name)
+    {
+        string path = Path.Combine(_folder, name + ".bgpick");
+        File.WriteAllText(path, name);
+        var source = new VideoSource();
+        source.ReadFrom(new Uri(path));
+        var video = new SourceVideo { Source = { Value = source } };
+        video.FrameFit.Value = FrameFit.Fit;
+        return video;
+    }
+
     public SourceImage CreateImageObject(string name)
     {
         string path = Path.Combine(_folder, name + ".png");
@@ -97,8 +120,9 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    internal sealed class TestModels(bool hasTwoModels) : IMatteModelSource
+    internal sealed class TestModels(bool hasTwoModels, bool canPick) : IMatteModelSource
     {
+        private volatile MatteModelDownloadState _trackerState = MatteModelDownloadState.Ready;
         private readonly SemaphoreSlim _permits = new(0);
         private int _made;
         private volatile bool _isOpen;
@@ -136,6 +160,24 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
             _permits.Release(10000);
         }
 
+        public bool HasTracker => canPick;
+
+        public TestTracker Tracker { get; } = new();
+
+        public MatteModelDownloadState TrackerState
+        {
+            get => _trackerState;
+            set
+            {
+                _trackerState = value;
+                DownloadChanged?.Invoke();
+            }
+        }
+
+        public ITrackerModel? TryGetTracker() => TrackerState == MatteModelDownloadState.Ready ? Tracker : null;
+
+        public ITrackerModel GetTracker(CancellationToken cancellationToken) => Tracker;
+
         public string? GetName(BackgroundRemovalAccuracy accuracy)
             => !hasTwoModels ? MatteModelNames.BiRefNetForStandard
                 : accuracy == BackgroundRemovalAccuracy.High ? MatteModelNames.BiRefNet : MatteModelNames.Vision;
@@ -145,19 +187,34 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         public IMatteModel Get(string name, CancellationToken cancellationToken) => new Model(this);
 
         public MatteModelDownload GetDownload(string name)
-            => new(State, 62L << 20, 134L << 20, State == MatteModelDownloadState.Failed ? Failure : null);
+            => name == MatteModelNames.Tracker
+                ? new(TrackerState, 38L << 20, 100L << 20, TrackerState == MatteModelDownloadState.Failed ? Failure : null)
+                : new(State, 62L << 20, 134L << 20, State == MatteModelDownloadState.Failed ? Failure : null);
 
         // What the user's asking makes of a download that failed.
         public MatteModelDownloadState AfterRetry { get; set; } = MatteModelDownloadState.Failed;
 
         public MatteModelDownload Download(string name, bool isAskedFor)
         {
+            if (name == MatteModelNames.Tracker)
+            {
+                if (isAskedFor && TrackerState == MatteModelDownloadState.Failed)
+                    TrackerState = AfterRetry;
+                return GetDownload(name);
+            }
+
             if (isAskedFor && State == MatteModelDownloadState.Failed)
                 State = AfterRetry;
             return GetDownload(name);
         }
 
-        public void CancelDownload(string name) => State = MatteModelDownloadState.Missing;
+        public void CancelDownload(string name)
+        {
+            if (name == MatteModelNames.Tracker)
+                TrackerState = MatteModelDownloadState.Missing;
+            else
+                State = MatteModelDownloadState.Missing;
+        }
 
         public void Dispose()
         {
@@ -180,6 +237,121 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
             {
             }
         }
+    }
+
+    // What it picks is a square around each click that adds, without the squares around those that take away. It follows a subject by
+    // leaving it where it was picked, and does not find it on the hidden frames.
+    internal sealed class TestTracker : ITrackerModel
+    {
+        private const int Side = ITrackerModel.MaskSide;
+        private const int Half = 24;
+
+        public HashSet<int> Hidden { get; } = [];
+
+        public IEncodedFrame Encode(SKBitmap picture) => new Frame(FrameOf(picture));
+
+        public TrackedCandidates Click(IEncodedFrame frame, ReadOnlySpan<SubjectClick> clicks, float[]? prior)
+        {
+            var logits = new float[ITrackerModel.MaskLength];
+            logits.AsSpan().Fill(-10);
+            foreach (SubjectClick click in clicks)
+            {
+                for (int y = 0; y < Side; y++)
+                {
+                    for (int x = 0; x < Side; x++)
+                    {
+                        if (Math.Abs(x + 0.5f - (click.X * Side)) < Half && Math.Abs(y + 0.5f - (click.Y * Side)) < Half)
+                            logits[(y * Side) + x] = click.Adds ? 10 : -10;
+                    }
+                }
+            }
+
+            var mask = new TrackedMask(logits, new float[ITrackerModel.PointerLength], 1);
+            return new TrackedCandidates([mask, mask, mask], [0.9f, 0.1f, 0.1f]);
+        }
+
+        public float[] Remember(IEncodedFrame frame, float[] logits, bool isClicked) => logits;
+
+        public TrackedCandidates Follow(IEncodedFrame frame, IReadOnlyList<float[]> memories, IReadOnlyList<float[]> pointers)
+        {
+            bool isThere = !Hidden.Contains(((Frame)frame).Number);
+            var mask = new TrackedMask(memories[0], new float[ITrackerModel.PointerLength], isThere ? 1 : -1);
+            return new TrackedCandidates([mask, mask, mask], [0.9f, 0.1f, 0.1f]);
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private static int FrameOf(SKBitmap picture) => (int)Math.Round(picture.GetPixel(2, 2).Blue / 4d);
+
+        private sealed class Frame(int number) : IEncodedFrame
+        {
+            public int Number => number;
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+
+    private sealed class PickDecoder : IDecoderInfo
+    {
+        public string Name => "Background removal picking test";
+
+        public MediaReader? Open(string file, MediaOptions options) => IsSupported(file) ? new PickReader() : null;
+
+        public bool IsSupported(string file) => Path.GetExtension(file) == ".bgpick";
+
+        public IEnumerable<string> VideoExtensions() => [".bgpick"];
+
+        public IEnumerable<string> AudioExtensions() => [];
+    }
+
+    // The block in its top left corner tells the number of a frame by its blue. It has few frames, as each is followed for every
+    // subject before an analysis is done.
+    private sealed class PickReader : MediaReader
+    {
+        private const int Width = 640, Height = 360, Frames = 20;
+
+        public override VideoStreamInfo VideoInfo { get; }
+            = new("test", Frames, new Beutl.Media.PixelSize(Width, Height), new Rational(PickRate, 1));
+
+        public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
+
+        public override bool HasVideo => true;
+
+        public override bool HasAudio => false;
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            if (frame is < 0 or >= Frames)
+            {
+                image = null;
+                return false;
+            }
+
+            var bitmap = new Bitmap(Width, Height);
+            Span<Bgra8888> pixels = bitmap.GetPixelSpan<Bgra8888>();
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    bool isDisc = ((x - 160) * (x - 160)) + ((y - 180) * (y - 180)) < 30 * 30;
+                    bool isBox = Math.Abs(x - 480) < 30 && Math.Abs(y - 180) < 40;
+                    pixels[(y * Width) + x] = x < 8 && y < 8 ? new Bgra8888(70, 80, (byte)(frame * 4), 255)
+                        : isDisc ? new Bgra8888(230, 150, 60, 255)
+                        : isBox ? new Bgra8888(60, 180, 170, 255)
+                        : new Bgra8888(70, 80, 88, 255);
+                }
+            }
+
+            image = Ref<Bitmap>.Create(bitmap);
+            return true;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+            => throw new NotSupportedException();
     }
 
     private sealed class TestTime : TimeProvider

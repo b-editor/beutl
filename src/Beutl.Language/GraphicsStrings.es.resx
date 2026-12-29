@@ -272,6 +272,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>Alta</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Sujetos</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Seleccionados</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>Expandir bordes</value>
   </data>
@@ -319,6 +328,21 @@
   </data>
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>No se encontró ningún sujeto</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>El sujeto no se ve desde {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Ir</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Volver a elegir en la vista previa</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Haz clic en los sujetos a conservar</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>No se pueden elegir sujetos</value>
   </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Clave de luminancia</value>

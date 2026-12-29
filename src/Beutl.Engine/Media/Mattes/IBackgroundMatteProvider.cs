@@ -44,12 +44,17 @@ public readonly record struct MediaFrame(string Path, int? Index, VideoDeinterla
 /// <param name="ReducesFlicker">Whether the frames around a frame of a video have a say in its matte.</param>
 /// <param name="Waits">Whether a matte that is not there is made before the call returns, as for a render that writes what it draws.</param>
 /// <param name="CancellationToken">Cancels the wait.</param>
+/// <param name="Picks">
+/// The clicks that pick the subjects to keep, or <see langword="null"/> to keep every one that the model finds. They are about frames of
+/// a file, so a picture that is no frame of one keeps every subject.
+/// </param>
 public readonly record struct BackgroundMatteRequest(
     string? Folder,
     BackgroundRemovalAccuracy Accuracy,
     bool ReducesFlicker,
     bool Waits,
-    CancellationToken CancellationToken);
+    CancellationToken CancellationToken,
+    BackgroundRemovalPicks? Picks = null);
 
 /// <summary>The subjects of a picture could not be looked for, for want of the model or of memory for example.</summary>
 public sealed class BackgroundMatteException(string message, Exception? innerException = null) : Exception(message, innerException);

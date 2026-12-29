@@ -272,6 +272,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>Cao</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Chủ thể</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Đã chọn</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>Mở rộng viền</value>
   </data>
@@ -319,6 +328,21 @@
   </data>
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Không tìm thấy chủ thể</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Không thấy chủ thể từ {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Đi tới</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Chọn lại trong bản xem trước</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Nhấp vào chủ thể cần giữ</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Không thể chọn chủ thể</value>
   </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma Key</value>

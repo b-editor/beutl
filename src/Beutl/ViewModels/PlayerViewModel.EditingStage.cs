@@ -41,9 +41,14 @@ public partial class PlayerViewModel
         AddsSceneInputs.Where(static adds => adds)
             .Subscribe(_ => PathEditor.FigureContext.Value = null)
             .DisposeWith(_disposables);
+        // A click on an element would choose it, where adding inputs has the clicks.
+        AddsSceneInputs.Where(static adds => adds)
+            .Subscribe(_ => FinishPickingSubjects())
+            .DisposeWith(_disposables);
         AreEditingHandlesShown = IsMoveMode
-            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs,
-                static (move, playing, path, frameOnly, addsInputs) => move && !playing && !path && !frameOnly && !addsInputs)
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs, _pickingSubjects,
+                static (move, playing, path, frameOnly, addsInputs, picked)
+                    => move && !playing && !path && !frameOnly && !addsInputs && picked is null)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // Without handles the whole chain shows.

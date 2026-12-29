@@ -462,7 +462,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Effects:BackgroundRemoval
   sealed
-  keys: Accuracy, Animations, Expansion, Expressions, Feather, Id, Invert, IsEnabled, Name, ReduceFlicker
+  keys: Accuracy, Animations, Expansion, Expressions, Feather, Id, Invert, IsEnabled, Name, Picks, ReduceFlicker, Subjects
 [Beutl.Engine]Beutl.Graphics.Effects:BlendEffect
   sealed
   keys: Animations, BlendMode, Brush, Expressions, Id, IsEnabled, Name
@@ -2311,6 +2311,10 @@ Beutl.Utilities
   numbers
   Standard = 0
   High = 1
+[Beutl.Engine]Beutl.Media.Mattes:BackgroundRemovalSubjects
+  numbers
+  All = 0
+  Picked = 1
 [Beutl.Engine]Beutl.Media:AlignmentX
   numbers
   Left = 0

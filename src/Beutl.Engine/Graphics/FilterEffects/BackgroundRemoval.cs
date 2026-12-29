@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
@@ -20,7 +21,21 @@ public sealed partial class BackgroundRemoval : FilterEffect
     public BackgroundRemoval()
     {
         ScanProperties<BackgroundRemoval>();
+        // The preview picks them, and the panel's choice between them comes with that.
+        HideProperty(Subjects);
+        HideProperty(Picks);
     }
+
+    [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Subjects), ResourceType = typeof(GraphicsStrings))]
+    [Browsable(false)]
+    public IProperty<BackgroundRemovalSubjects> Subjects { get; } = Property.CreateValue(BackgroundRemovalSubjects.All);
+
+    // A file can say null, which is no click as well.
+    [Browsable(false)]
+    public IProperty<BackgroundRemovalPicks> Picks { get; } = new ValueOnlyProperty<BackgroundRemovalPicks>(BackgroundRemovalPicks.Empty)
+    {
+        Coerce = static (_, value) => value ?? BackgroundRemovalPicks.Empty,
+    };
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Accuracy), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<BackgroundRemovalAccuracy> Accuracy { get; } = Property.CreateExpression(BackgroundRemovalAccuracy.Standard);
@@ -40,6 +55,12 @@ public sealed partial class BackgroundRemoval : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Invert), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Invert { get; } = Property.CreateAnimatable(false);
+
+    // A project that keeps every subject is saved as before.
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, Subjects) || Subjects.Value != BackgroundRemovalSubjects.All)
+            && (!ReferenceEquals(property, Picks) || Picks.Value.Count > 0)
+            && base.SavesProperty(property);
 
     // The provider and the request are what a picture that is drawn is looked up with, once the callback has it.
     private readonly record struct Cut(
@@ -157,6 +178,10 @@ public sealed partial class BackgroundRemoval : FilterEffect
         // The folder that the mattes are kept with.
         internal string? ProjectFolder => _folder;
 
+        // The clicks that pick what to keep. Until one of them adds a subject, every subject is kept.
+        internal BackgroundRemovalPicks? KeptPicks
+            => Subjects == BackgroundRemovalSubjects.Picked && Picks.Any(static pick => pick.Adds) ? Picks : null;
+
         public override FilterEffectRenderNode CreateRenderNode() => new BackgroundRemovalRenderNode(this);
 
         internal void SetPicture(BackgroundRemovalRenderNode.Picture? picture, RenderIntent intent)
@@ -172,7 +197,7 @@ public sealed partial class BackgroundRemoval : FilterEffect
                 return;
 
             var request = new BackgroundMatteRequest(
-                _folder, Accuracy, ReduceFlicker, Waits: _intent == RenderIntent.Delivery, _cancellationToken);
+                _folder, Accuracy, ReduceFlicker, Waits: _intent == RenderIntent.Delivery, _cancellationToken, KeptPicks);
             BackgroundMatte? matte = null;
             if (_picture is { } picture)
             {

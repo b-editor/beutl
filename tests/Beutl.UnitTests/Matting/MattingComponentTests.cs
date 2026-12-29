@@ -332,6 +332,35 @@ public sealed class MattingComponentTests
         Assert.That(() => models.Get(MatteModelNames.BiRefNet, _timeout.Token), Throws.TypeOf<BackgroundMatteException>().With.Message.StartsWith("ONNX Runtime could not be installed. "));
     }
 
+    [Test]
+    public void The_tracker_is_there_only_with_all_of_its_files()
+    {
+        var component = new SubjectTrackerComponent(_home);
+        string folder = PutOld(Path.Combine(HomeLayout.GetPath(_home, HomeLayout.MattingModels), "edgetam"), "1", EdgeTamModel.EncoderFile, days: 0);
+        File.WriteAllText(Path.Combine(folder, EdgeTamModel.ClickFile), "x");
+        File.WriteAllText(Path.Combine(folder, EdgeTamModel.RememberFile), "x");
+        string? withThree = component.InstalledDirectory;
+        File.WriteAllText(Path.Combine(folder, EdgeTamModel.FollowFile), "x");
+
+        Assert.That((withThree, component.InstalledDirectory), Is.EqualTo(((string?)null, folder)));
+    }
+
+    [Test]
+    public void Picked_subjects_need_the_runtime_their_matte_model_and_the_tracker()
+    {
+        using var models = new MatteModels(
+            Manager(Server()), _home, Runtime(), new BackgroundModelComponent(_home), new SubjectTrackerComponent(_home));
+        models.Register();
+        long runtimeSize = _library.Length + _plugin.Length;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.HasTracker, Is.True);
+            Assert.That(models.GetDownload(MatteModelNames.WithTracker(MatteModelNames.BiRefNet)).BytesTotal,
+                Is.EqualTo(runtimeSize + BackgroundModelComponent.DownloadSize + SubjectTrackerComponent.DownloadSize));
+        });
+    }
+
     // Nothing that Beutl installs would change which one is used then.
     [Test]
     public async Task A_model_in_a_folder_that_the_user_names_is_not_ours_to_install()

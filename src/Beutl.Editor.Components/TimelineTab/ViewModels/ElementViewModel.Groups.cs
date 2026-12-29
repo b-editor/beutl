@@ -65,6 +65,8 @@ public sealed partial class ElementViewModel
 
     internal ReadOnlyReactivePropertySlim<Thickness> AnalysisLineMargin { get; private set; } = null!;
 
+    internal ReadOnlyReactivePropertySlim<Thickness> PickMarksMargin { get; private set; } = null!;
+
     // What the element is called where there is no box to type a name in.
     internal string Label => ElementKind.GetLabel(Model);
 
@@ -88,6 +90,12 @@ public sealed partial class ElementViewModel
                 -1, 0, -1, (fold is null ? 0 : GetFoldedHeight(fold)) + (analyzed is null ? 0 : Views.ElementAnalysisLine.LineHeight)))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         AnalysisLineMargin = Fold.Select(fold => new Thickness(0, 0, 0, fold is null ? 0 : GetFoldedHeight(fold)))
+            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        // Above the line of the analysis, whether or not it is there, so that they do not move when it goes. Where the element has
+        // marks of keyframes, they stand above those.
+        PickMarksMargin = Fold.CombineLatest(KeyFrameMarkTimes, KeyFrameRepeatTimes, (fold, keys, repeats) => new Thickness(
+                -1, 0, -1, (fold is null ? 0 : GetFoldedHeight(fold)) + Views.ElementAnalysisLine.LineHeight
+                    + (keys.Count > 0 || repeats.Count > 0 ? Views.ElementKeyFrameMarks.MarkSize : 0)))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         Fold.DisposeWith(_disposables);
         Tail.DisposeWith(_disposables);

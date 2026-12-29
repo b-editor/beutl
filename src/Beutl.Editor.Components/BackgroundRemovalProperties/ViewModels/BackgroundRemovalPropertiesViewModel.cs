@@ -2,10 +2,13 @@
 using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Matting;
+using Beutl.Media;
+using Beutl.Media.Mattes;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -29,6 +32,9 @@ internal enum BackgroundRemovalAction
     Stop,
     Resume,
     Retry,
+    CancelPickerDownload,
+    PickAgain,
+    GoToHidden,
 }
 
 // What the row above the fields says. Null fields leave their part out.
@@ -39,7 +45,8 @@ internal sealed record BackgroundRemovalRow(
     BackgroundRemovalAction Action = BackgroundRemovalAction.None,
     double? Progress = null,
     bool IsIndeterminate = false,
-    string? ToolTip = null);
+    string? ToolTip = null,
+    MediaTime? Target = null);
 
 // The rows of the background removal with the state of its analysis above them. Which rows there are follows from the picture and the
 // computer: the accuracy where it has two models, and no flicker on an image.
@@ -48,6 +55,11 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly BackgroundRemoval? _effect;
     private readonly ReactivePropertySlim<BackgroundRemovalRow?> _row = new();
+    private readonly ReactivePropertySlim<bool> _showsSubjects = new();
+    private readonly ReactivePropertySlim<bool> _showsPickButton = new();
+    private readonly ReactivePropertySlim<bool> _canStartPicking = new();
+    private IDisposable? _picking;
+    private IPreviewSubjectPicker? _picker;
     private IServiceProvider? _parentServices;
     private BackgroundRemovalSession? _session;
     private bool _editorsCreated;
@@ -62,6 +74,18 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     public PropertyEditorExtension Extension => BackgroundRemovalPropertiesExtension.Instance;
 
     public CoreList<IPropertyEditorContext> Properties { get; } = [];
+
+    // The field of which subjects are kept, which is not among the others as it stands above them.
+    internal IPropertyEditorContext? Subjects { get; private set; }
+
+    // Whether a click on the preview can pick subjects for the effect, so that the field is there.
+    internal IReadOnlyReactiveProperty<bool> ShowsSubjects => _showsSubjects;
+
+    // Whether the button that starts picking on the preview is there, below the field.
+    internal IReadOnlyReactiveProperty<bool> ShowsPickButton => _showsPickButton;
+
+    // Not while the effect is switched off, when a click would do nothing.
+    internal IReadOnlyReactiveProperty<bool> CanStartPicking => _canStartPicking;
 
     // Null while there is nothing to tell, as when every frame has its matte.
     internal IReadOnlyReactiveProperty<BackgroundRemovalRow?> Row => _row;
@@ -89,6 +113,9 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         {
             item.Accept(childVisitor);
         }
+
+        Subjects?.Accept(childVisitor);
+        Refresh();
     }
 
     public void ReadFromJson(JsonObject json)
@@ -96,6 +123,40 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
 
     public void WriteToJson(JsonObject json)
         => NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
+
+    // The field of the subjects stands apart from the others, and goes back with them. The clicks stay for when it is taken again, as
+    // they do when the user chooses to keep all.
+    void ISharedEditorViewModel.Reset()
+    {
+        foreach (PropertyEditorViewModel editor in Properties.OfType<PropertyEditorViewModel>())
+            editor.Reset();
+
+        _effect?.Subjects.Value = _effect.Subjects.DefaultValue;
+    }
+
+    // The user chose a word of the switch: picking starts with the picked subjects, and ends with all of them.
+    internal void ChooseSubjects(BackgroundRemovalSubjects chosen, bool wasChosen)
+    {
+        if (_effect is null || _picker is null) return;
+
+        // While the effect is off, the word is only taken.
+        if (chosen == BackgroundRemovalSubjects.Picked && !(wasChosen && IsPicking) && BackgroundRemovalFinder.IsOn(_effect))
+            _picker.StartPickingSubjects(_effect);
+        else if (IsPicking)
+            _picker.FinishPickingSubjects();
+    }
+
+    internal void TogglePicking()
+    {
+        if (_effect is null || _picker is null) return;
+
+        if (IsPicking)
+            _picker.FinishPickingSubjects();
+        else
+            _picker.StartPickingSubjects(_effect);
+    }
+
+    private bool IsPicking => _picker is not null && ReferenceEquals(_picker.PickingSubjects.Value, _effect);
 
     public void Act()
     {
@@ -112,6 +173,18 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
             case BackgroundRemovalAction.Retry:
                 _session.Retry(_effect);
                 break;
+            case BackgroundRemovalAction.CancelPickerDownload:
+                _picker?.FinishPickingSubjects();
+                _session.CancelPickerDownload();
+                break;
+            case BackgroundRemovalAction.PickAgain:
+                _session.Retry(_effect);
+                _picker?.StartPickingSubjects(_effect);
+                break;
+            case BackgroundRemovalAction.GoToHidden:
+                if (_row.Value.Target is { } target && _parentServices?.GetService<IEditorClock>() is { } clock)
+                    clock.Seek(target);
+                break;
         }
     }
 
@@ -119,16 +192,33 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     {
         _isDisposed = true;
         _session?.Changed -= OnSessionChanged;
+        _picking?.Dispose();
         foreach (IPropertyEditorContext item in Properties)
         {
             item.Dispose();
         }
 
+        Subjects?.Dispose();
         _row.Dispose();
+        _showsSubjects.Dispose();
+        _showsPickButton.Dispose();
+        _canStartPicking.Dispose();
     }
 
     private void Observe()
     {
+        IPreviewSubjectPicker? picker = _parentServices?.GetService<IPreviewSubjectPicker>();
+        if (!ReferenceEquals(picker, _picker))
+        {
+            _picking?.Dispose();
+            _picker = picker;
+            _picking = picker is null
+                ? null
+                : new CompositeDisposable(
+                    picker.PickingSubjects.Subscribe(_ => Refresh()),
+                    picker.PickingFailed.Subscribe(_ => Refresh()));
+        }
+
         BackgroundRemovalSession? session = _parentServices?.GetService<BackgroundRemovalSession>();
         if (ReferenceEquals(session, _session)) return;
 
@@ -144,6 +234,12 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         _editorsCreated = true;
 
         if (_parentServices?.GetService<IPropertyEditorFactory>() is not { } factory) return;
+
+        if (_effect is not null
+            && factory.CreateEditor(new EnginePropertyAdapter<BackgroundRemovalSubjects>(_effect.Subjects, _effect)) is { } subjects)
+        {
+            Subjects = subjects;
+        }
 
         Properties.EnsureCapacity(_props.Count);
         foreach (IPropertyAdapter prop in _props)
@@ -161,7 +257,68 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     {
         if (_isDisposed) return;
 
-        _row.Value = _effect is null || _session?.GetStatus(_effect) is not { } status ? null : Describe(status);
+        if (_effect is null || _session is null)
+        {
+            _row.Value = null;
+            return;
+        }
+
+        _showsSubjects.Value = _picker is not null && _session.CanPickSubjects && BackgroundRemovalFinder.CanPick(_effect)
+            && Subjects is not PropertyEditorViewModel { EditsSeveralElements: true };
+        bool isPicked = _effect.Subjects.Value == BackgroundRemovalSubjects.Picked;
+        _showsPickButton.Value = _showsSubjects.Value && isPicked;
+        _canStartPicking.Value = BackgroundRemovalFinder.IsOn(_effect);
+        _row.Value = DescribeRow(isPicked);
+    }
+
+    // What picking waits for comes before what the analyses do, and where a subject goes unseen is only told once they are done.
+    private BackgroundRemovalRow? DescribeRow(bool isPicked)
+    {
+        BackgroundRemovalEffectStatus? status = _session!.GetStatus(_effect!);
+        // A failure leaves every subject kept, and is told all the same.
+        if (_showsSubjects.Value && (isPicked || IsPicking || ReferenceEquals(_picker!.PickingFailed.Value, _effect)))
+        {
+            if (_session.PickerDownload is { } download)
+                return Describe(download);
+            if (ReferenceEquals(_picker!.PickingFailed.Value, _effect))
+            {
+                return new BackgroundRemovalRow(
+                    GraphicsStrings.BackgroundRemoval_PickFailed, Mark: BackgroundRemovalMark.Failed,
+                    Action: BackgroundRemovalAction.PickAgain);
+            }
+        }
+
+        if (status is null) return null;
+        if (Describe(status) is { } row) return row;
+
+        return isPicked && status.State == BackgroundMatteAnalysisState.Done && _session.FindFirstHidden(_effect!) is { } time
+            ? new BackgroundRemovalRow(
+                Format(GraphicsStrings.BackgroundRemoval_Hidden, FormatTime(time)), Mark: BackgroundRemovalMark.Warning,
+                Action: BackgroundRemovalAction.GoToHidden, Target: time)
+            : null;
+    }
+
+    private static BackgroundRemovalRow Describe(BackgroundMattePickerDownload download)
+        => download.Failure is { } failure
+            ? new BackgroundRemovalRow(
+                GraphicsStrings.BackgroundRemoval_DownloadFailed, Mark: BackgroundRemovalMark.Failed,
+                Action: BackgroundRemovalAction.PickAgain, ToolTip: RuntimeComponentText.DescribeFailure(failure))
+            : new BackgroundRemovalRow(
+                GraphicsStrings.BackgroundRemoval_Downloading,
+                download.DownloadSize is { } size ? RuntimeComponentText.FormatAmount(download.DownloadedBytes, size) : null,
+                Action: BackgroundRemovalAction.CancelPickerDownload,
+                Progress: download.DownloadSize is > 0 and var total
+                    ? Math.Clamp((double)download.DownloadedBytes / total, 0, 1)
+                    : null,
+                IsIndeterminate: download.DownloadSize is null or 0);
+
+    // As the ruler of the timeline writes a time.
+    internal static string FormatTime(MediaTime time)
+    {
+        var span = TimeSpan.FromSeconds(Math.Floor(time.ToSeconds()));
+        return span.TotalHours >= 1
+            ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
 
     internal static BackgroundRemovalRow? Describe(BackgroundRemovalEffectStatus status)

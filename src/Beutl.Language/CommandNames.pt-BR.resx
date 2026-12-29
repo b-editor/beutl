@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Alterar suavização</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Escolher assunto</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Cancelar a escolha</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Colar quadro-chave</value>
   </data>

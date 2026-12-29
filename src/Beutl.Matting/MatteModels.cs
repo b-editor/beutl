@@ -3,19 +3,21 @@ using Beutl.RuntimeComponents;
 
 namespace Beutl.Matting;
 
-// The model of macOS, and the one that is downloaded for everything else.
+// The model of macOS, and those that are downloaded.
 internal sealed class MatteModels(
-    RuntimeComponentManager components, string cacheFolder, OnnxRuntimeComponent runtime, BackgroundModelComponent model) : IMatteModelSource
+    RuntimeComponentManager components, string cacheFolder, OnnxRuntimeComponent runtime, BackgroundModelComponent model,
+    SubjectTrackerComponent? tracker = null) : IMatteModelSource
 {
     private RuntimeComponentInstaller? _runtimeInstaller;
     private RuntimeComponentInstaller? _modelInstaller;
+    private RuntimeComponentInstaller? _trackerInstaller;
     private VisionModel? _vision;
     private BiRefNetModel? _biRefNet;
-    // What the download that goes on has to fetch, so that its size stays the same when one of the two is done.
+    private EdgeTamModel? _edgeTam;
+    // What the downloads that go on have to fetch, so that their size stays the same when one of them is done.
     private readonly Lock _downloadLock = new();
     private readonly Dictionary<RuntimeComponentInstaller, long> _downloaded = [];
-    private bool _needsRuntime;
-    private bool _needsModel;
+    private readonly HashSet<RuntimeComponentInstaller> _needed = [];
 
     public event Action? DownloadChanged;
 
@@ -28,6 +30,11 @@ internal sealed class MatteModels(
         _modelInstaller = components.Register(model);
         Observe(_runtimeInstaller);
         Observe(_modelInstaller);
+        if (tracker != null)
+        {
+            _trackerInstaller = components.Register(tracker);
+            Observe(_trackerInstaller);
+        }
     }
 
     public string? GetName(BackgroundRemovalAccuracy accuracy)
@@ -39,6 +46,8 @@ internal sealed class MatteModels(
         return accuracy == BackgroundRemovalAccuracy.High ? MatteModelNames.BiRefNet : MatteModelNames.BiRefNetForStandard;
     }
 
+    public bool HasTracker => _trackerInstaller != null;
+
     public IMatteModel? TryGet(string name)
     {
         if (name == MatteModelNames.Vision)
@@ -46,7 +55,7 @@ internal sealed class MatteModels(
         if (TryOpen() is { } opened)
             return opened;
 
-        Start(isAskedFor: false);
+        Start(name, isAskedFor: false);
         return null;
     }
 
@@ -55,46 +64,58 @@ internal sealed class MatteModels(
         if (TryGet(name) is { } there)
             return there;
 
-        foreach (RuntimeComponentInstaller? installer in (RuntimeComponentInstaller?[])[_runtimeInstaller, _modelInstaller])
-        {
-            if (installer?.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult().Failure is { } failure)
-                throw new BackgroundMatteException($"{installer.Component.DisplayName} could not be installed. {failure.Message}");
-        }
-
+        Install(name, cancellationToken);
         return TryOpen() ?? throw new BackgroundMatteException("The model that finds the subjects could not be installed.");
+    }
+
+    public ITrackerModel? TryGetTracker()
+    {
+        if (TryOpenTracker() is { } opened)
+            return opened;
+
+        Start(MatteModelNames.Tracker, isAskedFor: false);
+        return null;
+    }
+
+    public ITrackerModel GetTracker(CancellationToken cancellationToken)
+    {
+        if (TryGetTracker() is { } there)
+            return there;
+
+        Install(MatteModelNames.Tracker, cancellationToken);
+        return TryOpenTracker() ?? throw new BackgroundMatteException("The model that follows the subjects could not be installed.");
     }
 
     public MatteModelDownload GetDownload(string name)
     {
-        if (name == MatteModelNames.Vision || IsInstalled)
+        if (IsInstalled(name))
             return MatteModelDownload.Ready;
-        if (_runtimeInstaller == null || _modelInstaller == null)
+        if (InstallersOf(name) is not { } installers)
             return new MatteModelDownload(MatteModelDownloadState.Missing);
 
-        RuntimeComponentStatus runtimeStatus = _runtimeInstaller.Status;
-        RuntimeComponentStatus modelStatus = _modelInstaller.Status;
-        (long done, long total) = MeasureDownload();
+        RuntimeComponentStatus[] statuses = [.. installers.Select(installer => installer.Status)];
+        (long done, long total) = MeasureDownload(installers);
         // The status of one that has just started is still that of before, which can be a failure.
-        if (runtimeStatus.IsBusy || modelStatus.IsBusy || _runtimeInstaller.IsRunning || _modelInstaller.IsRunning)
+        if (statuses.Any(status => status.IsBusy) || installers.Any(installer => installer.IsRunning))
             return new MatteModelDownload(MatteModelDownloadState.Downloading, done, total);
-        if ((runtimeStatus.Failure ?? modelStatus.Failure) is { } failure)
+        if (statuses.Select(status => status.Failure).FirstOrDefault(failure => failure != null) is { } failure)
             return new MatteModelDownload(MatteModelDownloadState.Failed, done, total, failure);
         return new MatteModelDownload(MatteModelDownloadState.Missing, done, total);
     }
 
     public MatteModelDownload Download(string name, bool isAskedFor)
     {
-        if (name == MatteModelNames.Vision || IsInstalled)
+        if (IsInstalled(name))
             return MatteModelDownload.Ready;
-        if (_runtimeInstaller == null || _modelInstaller == null)
+        if (InstallersOf(name) is not { } installers)
             return new MatteModelDownload(MatteModelDownloadState.Missing);
 
-        (RuntimeComponentResult runtimeResult, RuntimeComponentResult modelResult) = Start(isAskedFor);
-        (long done, long total) = MeasureDownload();
-        if (runtimeResult.IsInstalling || modelResult.IsInstalling)
+        RuntimeComponentResult[] results = Start(name, isAskedFor);
+        (long done, long total) = MeasureDownload(installers);
+        if (results.Any(result => result.IsInstalling))
             return new MatteModelDownload(MatteModelDownloadState.Downloading, done, total);
         // One that the user canceled is declined, which is no failure.
-        RuntimeComponentFailure? failure = new[] { runtimeResult.Failure, modelResult.Failure }
+        RuntimeComponentFailure? failure = results.Select(result => result.Failure)
             .FirstOrDefault(failure => failure is { Kind: not RuntimeComponentFailureKind.Declined });
         return failure != null
             ? new MatteModelDownload(MatteModelDownloadState.Failed, done, total, failure)
@@ -103,41 +124,99 @@ internal sealed class MatteModels(
 
     public void CancelDownload(string name)
     {
-        if (name == MatteModelNames.Vision)
+        if (InstallersOf(name) is not { } installers)
             return;
-        _runtimeInstaller?.Cancel();
-        _modelInstaller?.Cancel();
+        foreach (RuntimeComponentInstaller installer in installers)
+        {
+            // The runtime goes on while another model that needs it is downloaded.
+            if (installer != _runtimeInstaller)
+                installer.Cancel();
+        }
+
+        if (installers.Contains(_runtimeInstaller)
+            && (_modelInstaller == null || installers.Contains(_modelInstaller) || !_modelInstaller.Status.IsBusy)
+            && (_trackerInstaller == null || installers.Contains(_trackerInstaller) || !_trackerInstaller.Status.IsBusy))
+        {
+            _runtimeInstaller!.Cancel();
+        }
     }
 
     public void Dispose()
     {
         _vision?.Dispose();
         _biRefNet?.Dispose();
+        _edgeTam?.Dispose();
     }
 
-    private bool IsInstalled => runtime.InstalledDirectory != null && model.InstalledFile != null;
-
-    // One after the other would show the second download only once the first is done.
-    private (RuntimeComponentResult Runtime, RuntimeComponentResult Model) Start(bool isAskedFor)
+    // What a model needs, the runtime among it, or null where this computer cannot install it. Vision comes with macOS.
+    private RuntimeComponentInstaller[]? InstallersOf(string name)
     {
-        lock (_downloadLock)
+        var installers = new List<RuntimeComponentInstaller?>();
+        foreach (string part in name.Split('+'))
         {
-            _needsRuntime |= runtime.InstalledDirectory == null;
-            _needsModel |= model.InstalledFile == null;
+            if (part == MatteModelNames.Vision)
+                continue;
+            installers.Add(part == MatteModelNames.Tracker ? _trackerInstaller : _modelInstaller);
         }
 
-        return (Start(_runtimeInstaller, isAskedFor), Start(_modelInstaller, isAskedFor));
+        if (installers.Count > 0)
+            installers.Insert(0, _runtimeInstaller);
+        return installers.Contains(null) ? null : [.. installers.Distinct()!];
     }
 
-    private static RuntimeComponentResult Start(RuntimeComponentInstaller? installer, bool isAskedFor)
+    private bool IsInstalled(string name)
+        => name.Split('+').All(part => part == MatteModelNames.Vision
+            || (runtime.InstalledDirectory != null
+                && (part == MatteModelNames.Tracker ? tracker?.InstalledDirectory != null : model.InstalledFile != null)));
+
+    private bool IsInstalled(RuntimeComponentInstaller installer)
+        => installer == _runtimeInstaller ? runtime.InstalledDirectory != null
+            : installer == _modelInstaller ? model.InstalledFile != null
+            : tracker?.InstalledDirectory != null;
+
+    private long GetSize(RuntimeComponentInstaller installer)
+        => installer == _runtimeInstaller ? runtime.DownloadSize
+            : installer == _modelInstaller ? BackgroundModelComponent.DownloadSize
+            : SubjectTrackerComponent.DownloadSize;
+
+    private void Install(string name, CancellationToken cancellationToken)
     {
-        if (installer == null)
-            return default;
+        foreach (RuntimeComponentInstaller installer in InstallersOf(name) ?? [])
+        {
+            if (installer.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult().Failure is { } failure)
+                throw new BackgroundMatteException($"{installer.Component.DisplayName} could not be installed. {failure.Message}");
+        }
+    }
+
+    // One after the other would show the second download only once the first is done.
+    private RuntimeComponentResult[] Start(string name, bool isAskedFor)
+    {
+        if (InstallersOf(name) is not { } installers)
+            return [];
+
+        Need(installers);
+        return [.. installers.Where(installer => !IsInstalled(installer)).Select(installer => Start(installer, isAskedFor))];
+    }
+
+    private static RuntimeComponentResult Start(RuntimeComponentInstaller installer, bool isAskedFor)
+    {
         if (!isAskedFor)
             return installer.Start();
 
         Task<RuntimeComponentResult> installing = installer.InstallAsync(reinstall: false, CancellationToken.None);
         return installing.IsCompleted ? installing.GetAwaiter().GetResult() : new RuntimeComponentResult(false, IsInstalling: true);
+    }
+
+    private void Need(IEnumerable<RuntimeComponentInstaller> installers)
+    {
+        lock (_downloadLock)
+        {
+            foreach (RuntimeComponentInstaller installer in installers)
+            {
+                if (!IsInstalled(installer))
+                    _needed.Add(installer);
+            }
+        }
     }
 
     private void Observe(RuntimeComponentInstaller installer)
@@ -150,11 +229,11 @@ internal sealed class MatteModels(
                     _downloaded[installer] = progress.BytesDone;
             }
 
-            if (IsInstalled)
+            lock (_downloadLock)
             {
-                lock (_downloadLock)
+                if (_needed.All(IsInstalled))
                 {
-                    _needsRuntime = _needsModel = false;
+                    _needed.Clear();
                     _downloaded.Clear();
                 }
             }
@@ -164,27 +243,23 @@ internal sealed class MatteModels(
         installer.Installed += () => DownloadChanged?.Invoke();
     }
 
-    // Both downloads together, as far as one is fetched.
-    private (long Done, long Total) MeasureDownload()
+    // The downloads together, as far as they are fetched.
+    private (long Done, long Total) MeasureDownload(RuntimeComponentInstaller[] installers)
     {
+        // The settings can have started one of them as well.
+        Need(installers);
         lock (_downloadLock)
         {
-            // The settings can have started one of them as well.
-            _needsRuntime |= runtime.InstalledDirectory == null;
-            _needsModel |= model.InstalledFile == null;
             long done = 0;
             long total = 0;
-            if (_needsRuntime)
-                Add(_runtimeInstaller!, runtime.DownloadSize, runtime.InstalledDirectory != null);
-            if (_needsModel)
-                Add(_modelInstaller!, BackgroundModelComponent.DownloadSize, model.InstalledFile != null);
-            return (done, total);
-
-            void Add(RuntimeComponentInstaller installer, long size, bool isInstalled)
+            foreach (RuntimeComponentInstaller installer in installers.Where(_needed.Contains))
             {
+                long size = GetSize(installer);
                 total += size;
-                done += isInstalled ? size : Math.Min(size, _downloaded.GetValueOrDefault(installer));
+                done += IsInstalled(installer) ? size : Math.Min(size, _downloaded.GetValueOrDefault(installer));
             }
+
+            return (done, total);
         }
     }
 
@@ -198,5 +273,17 @@ internal sealed class MatteModels(
         OnnxRuntimeLibrary.Load(directory);
         runtime.MarkUsed();
         return _biRefNet = new BiRefNetModel(file, new MatteDeviceChoice(Path.Combine(cacheFolder, "device.txt")));
+    }
+
+    private EdgeTamModel? TryOpenTracker()
+    {
+        if (_edgeTam != null)
+            return _edgeTam;
+        if (runtime.InstalledDirectory is not { } directory || tracker?.InstalledDirectory is not { } files)
+            return null;
+
+        OnnxRuntimeLibrary.Load(directory);
+        runtime.MarkUsed();
+        return _edgeTam = new EdgeTamModel(files, new MatteDeviceChoice(Path.Combine(cacheFolder, "tracker-device.txt")));
     }
 }

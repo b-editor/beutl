@@ -562,6 +562,10 @@ public sealed partial class EditViewModel
         if (HistoryManager.TryCancelGesture())
             return ValueTask.FromResult(true);
 
+        // A click that picks a subject and still waits for the model is what was done last.
+        if (Player.SubjectPicking.Value?.TakeBackWaitingClick() == true)
+            return ValueTask.FromResult(true);
+
         return ExecuteHistoryMutationAsync(
             "Undo",
             "Undoing last command.",

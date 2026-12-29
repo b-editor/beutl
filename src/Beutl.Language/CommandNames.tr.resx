@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Yumuşatmayı değiştir</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Nesne seç</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Nesne seçimini iptal et</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Anahtar kareyi yapıştır</value>
   </data>
