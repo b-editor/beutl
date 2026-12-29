@@ -65,7 +65,10 @@ public class BeutlToolDockable : Tool, IDisposable
             .Subscribe(v =>
             {
                 if (_isDisposed) return;
-                if (IsSelected != v) IsSelected = v;
+                if (IsSelected == v) return;
+                // Dock interprets IsSelected = true as activation in the current owner.
+                if (v && Factory is BeutlDockFactory factory && factory.TryPreviewPinnedTool(this)) return;
+                IsSelected = v;
             });
 
         UnpinCommand.Subscribe(_ =>
