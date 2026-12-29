@@ -19,10 +19,10 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class BackgroundRemovalTimelineTests
 {
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_line_fills_from_the_playhead_and_goes_when_the_analysis_is_done()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         await TestReset.ResetShellAsync();
         using var host = new BackgroundRemovalTestHost();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-timeline");

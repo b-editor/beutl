@@ -17,10 +17,10 @@ public sealed class BackgroundRemovalExportPanelTests
     [TearDown]
     public void RemoveEncoders() => ExportPanelHarness.RemoveEncoders();
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_panel_says_what_is_analyzed_first_and_how_long_that_takes_until_it_is_done()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         await TestReset.ResetShellAsync();
         using var host = new BackgroundRemovalTestHost();
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("background-export", seconds: 2, filled: 0);
@@ -68,10 +68,10 @@ public sealed class BackgroundRemovalExportPanelTests
         }
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public void The_analysis_is_a_stage_of_its_own_in_the_queue()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
 
         Assert.Multiple(() =>
         {

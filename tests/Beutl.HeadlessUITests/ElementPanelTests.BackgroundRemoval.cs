@@ -23,10 +23,10 @@ namespace Beutl.HeadlessUITests;
 // The row above the fields of the background removal, which tells how the analysis of its video or image stands.
 public sealed partial class ElementPanelTests
 {
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task A_video_shows_how_far_its_analysis_is_and_can_be_stopped_and_resumed()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
         // 27 of the 62 frames, the two seconds and the frames that steady the last ones.
@@ -68,10 +68,10 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_model_is_shown_as_it_is_downloaded_and_a_failure_can_be_tried_again()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost();
         host.Models.State = MatteModelDownloadState.Downloading;
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
@@ -102,10 +102,10 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task A_second_video_says_that_it_waits()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
         await RowAsync(panel, row => row.Action == BackgroundRemovalAction.Stop);
@@ -121,10 +121,10 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task A_video_without_a_subject_says_so()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost();
         host.Models.FindsNothing = true;
         host.Models.Open();
@@ -140,10 +140,10 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task An_image_has_neither_a_time_nor_a_button_and_no_flicker_to_reduce()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateImageObject("photo"));
 
@@ -162,10 +162,10 @@ public sealed partial class ElementPanelTests
         });
     }
 
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_accuracy_is_a_switch_where_the_computer_has_two_models()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost(hasTwoModels: true);
         host.Models.Open();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));

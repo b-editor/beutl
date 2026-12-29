@@ -16,10 +16,10 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class BackgroundRemovalTitleBarTests
 {
-    [AvaloniaTest]
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_status_popup_lists_the_analyses_that_run_and_wait_and_stops_them()
     {
-        using var ui = new JapaneseUi();
+        using var theme = new DarkBorderTheme();
         await TestReset.ResetShellAsync();
         using var host = new BackgroundRemovalTestHost();
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-title");

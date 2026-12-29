@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Styling;
 using Beutl.Audio;
@@ -17,29 +16,18 @@ using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
-// The captures and the texts are those of the Japanese editor in the default theme, which is dark.
-internal sealed class JapaneseUi : IDisposable
+
+// The default theme, in which the app is shown. The language has to be set on the test itself (SetUICulture), before the headless
+// host starts to run it: what a timer or a worker reports is put into words outside the test's own flow.
+internal sealed class DarkBorderTheme : IDisposable
 {
-    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-    private readonly CultureInfo _uiCulture = CultureInfo.CurrentUICulture;
     private readonly ThemeVariant? _theme = Application.Current!.RequestedThemeVariant;
     private readonly Avalonia.Media.Color? _accent
         = Application.Current!.Styles.OfType<FluentAvaloniaTheme>().Single().CustomAccentColor;
 
-    public JapaneseUi()
-    {
-        var japanese = CultureInfo.GetCultureInfo("ja-JP");
-        CultureInfo.CurrentCulture = japanese;
-        CultureInfo.CurrentUICulture = japanese;
-        ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-    }
+    public DarkBorderTheme() => ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
 
-    public void Dispose()
-    {
-        CultureInfo.CurrentCulture = _culture;
-        CultureInfo.CurrentUICulture = _uiCulture;
-        ThemeCaptureTests.UseCaptureTheme(_theme!, _accent);
-    }
+    public void Dispose() => ThemeCaptureTests.UseCaptureTheme(_theme!, _accent);
 }
 
 // The removal of backgrounds as the editor has it, with a model that makes a matte only when the test lets it, so that every state of
