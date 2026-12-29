@@ -201,6 +201,11 @@ public sealed class HdrOverlayBitmapLifetimeTests
         using (var emptyPicture = scene.Record())
             empty = Play(emptyPicture);
         await Publish(source);
+        object? drawn = typeof(ScopeControlBase)
+            .GetProperty("DisplayBitmap", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(scope);
+        Assert.That(drawn, Is.Not.Null, $"{kind} has no display bitmap.");
+        HdrOverlayPictureSourceTests.AssertDrawnBitmapIsNotDisposable((IImage)drawn!, kind);
         using var picture = scene.Record();
         var before = Play(picture);
         Assert.That(before.AsSpan().SequenceEqual(empty), Is.False, $"{kind} drew nothing on its first picture.");
@@ -213,6 +218,7 @@ public sealed class HdrOverlayBitmapLifetimeTests
         {
             scope.SourceBitmap = null;
             scope.Refresh();
+            HeadlessTestHelpers.Render();
         }
         else
         {

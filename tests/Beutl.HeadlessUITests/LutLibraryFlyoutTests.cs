@@ -662,7 +662,7 @@ public sealed class LutLibraryFlyoutTests
         throw new InvalidOperationException("The picker is not open.");
     }
 
-    private static void WriteCube(
+    internal static void WriteCube(
         string path, bool invert = false, Func<double, double, double, (double R, double G, double B)>? lut = null)
     {
         var lines = new List<string> { "LUT_3D_SIZE 2" };

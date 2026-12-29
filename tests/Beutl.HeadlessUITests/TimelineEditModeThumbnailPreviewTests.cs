@@ -839,7 +839,7 @@ public class TimelineEditModeThumbnailPreviewTests
         return timeline.AllElements().Single();
     }
 
-    private static async Task<ElementViewModel> OpenVideoClip()
+    internal static async Task<ElementViewModel> OpenVideoClip()
     {
         TestGpu.RequireAnyDevice();
         TestShell.EnsureDecoder<PreviewMediaDecoder>();
