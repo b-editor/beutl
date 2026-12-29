@@ -826,7 +826,8 @@ internal sealed class AppRemoteProjectSources
         {
             if (!File.Exists(projectFile))
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectFileMissing, "The project file no longer exists.");
-            if (_ledger.Current is not { } window || !window.Services.Any())
+            // A project stays in the window that has loaded it, and the current window gets any other one.
+            if ((_ledger.FindWindow(projectFile) ?? _ledger.Current) is not { } window || !window.Services.Any())
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to open the project in.");
             var (projects, editors) = window.Services.First();
 
@@ -906,7 +907,7 @@ internal sealed class AppRemoteProjectSources
         });
 
     private static RemoteRpcException OpenElsewhere()
-        => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window has the project. Close it there first.");
+        => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window is opening the project. Try again in a moment.");
 
     // The services of the windows, the current window first, then the others.
     private IEnumerable<(ProjectService Projects, EditorService Editors)> WindowsCurrentFirst()

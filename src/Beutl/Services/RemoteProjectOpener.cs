@@ -6,11 +6,11 @@ namespace Beutl.Services;
 internal sealed record RemoteLoadedProject(
     bool Joined, IReadOnlyList<RemoteSceneInfo> Scenes, string? PreviewScene, IDisposable Lease);
 
-// Loads projects for phones. The app's implementation loads them in the background of the current window.
+// Loads projects for phones. The app's implementation loads them in the background of the current window, unless a window has them.
 internal interface IRemoteProjectLoader
 {
     // Loads the project, or joins it when it is loaded already, and takes a lease on it. Throws RemoteRpcException
-    // when the file is missing, another window has it, or it cannot be read.
+    // when the file is missing, another window is just opening it, or it cannot be read.
     Task<RemoteLoadedProject> LoadAsync(string projectFile, CancellationToken cancellationToken);
 }
 

@@ -299,7 +299,7 @@ with `-32800`, or with its result if it had already finished.
 | -32010 | The project ID is not in the host's list. |
 | -32011 | The project has no thumbnail. |
 | -32012 | The project file no longer exists. |
-| -32013 | Another window on the host has the project, or is opening it. |
+| -32013 | Another window on the host is just opening the project. |
 | -32014 | The host could not read the project; its window shows why. |
 | -32015 | The host has no window to load the project in. |
 | -32016 | The thread, or the tool call, is not in the project. |
