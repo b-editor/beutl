@@ -143,6 +143,14 @@ public sealed class TimelineContextMenuTests
         Choose(Strings.Lock, wasChecked: true);
         Assert.That(elements.Select(element => element.IsLocked.Value), Is.All.False);
 
+        // A locked one keeps its state, so the check in its menu shows that of the other, which a second click turns back.
+        elements[0].IsLocked.Value = true;
+        HeadlessTestHelpers.Render(3);
+        Choose(Strings.Element_Enabled, wasChecked: false);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, true, true }));
+        Choose(Strings.Element_Enabled, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, false, true }));
+
         void Choose(string text, bool wasChecked)
         {
             var item = (FAToggleMenuFlyoutItem)FindItem(OpenMenu(host, 0), text);
@@ -158,7 +166,9 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateHostAsync(clipCount: 4);
         Element[] elements = [.. host.Model.AllElements().Select(clip => clip.Model)];
         elements[0].IsLocked.Value = true;
+        elements[0].AccentColor.Value = Beutl.Media.Colors.Red;
         elements[1].AccentColor.Value = Beutl.Media.Colors.Teal;
+        elements[2].AccentColor.Value = Beutl.Media.Colors.Lime;
         var history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
         history.Commit("Set up");
         int before = history.UndoCount;
