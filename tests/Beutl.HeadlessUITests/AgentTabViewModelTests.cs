@@ -98,6 +98,174 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamedPlansReplayEachLiveChangeAcrossTurns()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var store = new AgentThreadStore(workspace.Root);
+        var metadata = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, workspace.GetProviders().Single(),
+            "Title plans", AgentPermissionMode.Supervised);
+        var thread = metadata.Id;
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var live = new AgentThreadTimeline();
+        var replay = new AgentThreadTimeline();
+        var history = new List<(AgentTimelineEvent Entry, AgentPlanUpdated[] Expected)>();
+        AgentPlanItem[] Apply(AgentTimelineEvent entry, params AgentPlanUpdated[] expected)
+        {
+            history.Add((entry, expected));
+            live.ApplyEntry(entry);
+            var cards = live.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(cards.Select(p => p.Entry), Is.EqualTo(expected), $"Live event {history.Count}");
+            return cards;
+        }
+
+        var first = new AgentPlanUpdated(thread, turn, now, [new("Review", AgentPlanStepStatus.Pending)], PlanId: "A");
+        var second = first with { PlanId = "a", Steps = [], Markdown = "**Title**" };
+        var legacy = first with { PlanId = null };
+        var firstCard = Apply(first, first).Single();
+        var secondCard = Apply(second, first, second)[1];
+        Apply(legacy, first, second, legacy);
+        Apply(legacy with { Steps = [] }, first, second);
+        turn = Guid.NewGuid();
+        var text = second with { PlanId = "A", TurnId = turn };
+        Assert.That(Apply(text, text, second)[0], Is.SameAs(firstCard));
+        var empty = first with { TurnId = turn, Steps = [] };
+        Assert.That(Apply(empty, empty, second)[0], Is.SameAs(firstCard));
+        var revised = second with { TurnId = turn, Markdown = "Updated" };
+        Assert.That(Apply(revised, empty, revised)[1], Is.SameAs(secondCard));
+        Apply(new AgentPlanRemoved(thread, turn, now, "missing"), empty, revised);
+        var remove = new AgentPlanRemoved(thread, turn, now, "a");
+        Apply(remove, empty);
+        Apply(remove, empty);
+
+        foreach (var (entry, expected) in history)
+        {
+            await store.AppendAsync(workspace.ProjectPath, entry);
+            var saved = await store.ReadTimelineAsync(workspace.ProjectPath, thread);
+            replay.Restore(saved);
+            var restored = replay.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(restored.Select(p => (p.PlanId, p.Entry.TurnId, p.Markdown)),
+                Is.EqualTo(expected.Select(p => (p.PlanId, p.TurnId, p.Markdown))), $"Replay event {saved.Count}");
+            for (int i = 0; i < expected.Length; i++)
+                Assert.That(restored[i].Entry.Steps, Is.EqualTo(expected[i].Steps), $"Replay event {saved.Count}, card {i}");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task NamedPlansStayOutsideCollapsedTurnWorkAcrossTurnsAndRestore()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        int turnNumber = 0;
+        var turn2Updated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishTurn2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            turnNumber++;
+            var now = DateTimeOffset.UtcNow;
+            if (turnNumber == 1)
+            {
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "inspect", "inspect_scene", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "inspect", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Review the opening frame", AgentPlanStepStatus.Completed),
+                     new("Set the title fade", AgentPlanStepStatus.InProgress)], PlanId: "edit"));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Legacy turn step", AgentPlanStepStatus.Completed)]));
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "render", "render_still", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "render", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Drafted the plan."));
+            }
+            else if (turnNumber == 2)
+            {
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "apply", "apply_fade", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "apply", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Review the opening frame", AgentPlanStepStatus.Completed),
+                     new("Set the title fade", AgentPlanStepStatus.Completed)], PlanId: "edit"));
+                turn2Updated.SetResult();
+                await finishTurn2.Task.WaitAsync(ct);
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Applied the fade."));
+            }
+            else
+            {
+                workspace.Bridge.Emit(new AgentPlanRemoved(request.ThreadId, request.TurnId, now, "edit"));
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Cleared the plan."));
+            }
+        };
+
+        viewModel.Prompt = "Draft the opening plan";
+        await viewModel.SendAsync();
+
+        var turn1Work = viewModel.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
+        var namedPlan = viewModel.DisplayTimeline.OfType<AgentPlanItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(turn1Work.IsExpanded, Is.False);
+            Assert.That(namedPlan.PlanId, Is.EqualTo("edit"));
+            Assert.That(namedPlan.Progress, Is.EqualTo("1/2"));
+            Assert.That(turn1Work.Entries.OfType<AgentPlanItem>().Select(p => p.PlanId), Is.EqualTo(new string?[] { null }));
+            Assert.That(turn1Work.Entries.OfType<AgentToolItem>().Select(t => t.ToolName),
+                Is.EqualTo(new[] { "inspect_scene", "render_still" }));
+            Assert.That(viewModel.DisplayTimeline.IndexOf(namedPlan), Is.GreaterThan(viewModel.DisplayTimeline.IndexOf(turn1Work)));
+        });
+
+        viewModel.Prompt = "Apply the fade";
+        Task turn2 = viewModel.SendAsync();
+        try
+        {
+            await turn2Updated.Task.WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => namedPlan.Progress == "2/2");
+            Assert.Multiple(() =>
+            {
+                Assert.That(turn1Work.IsExpanded, Is.False);
+                Assert.That(viewModel.DisplayTimeline.OfType<AgentPlanItem>().Single(), Is.SameAs(namedPlan));
+                Assert.That(namedPlan.Progress, Is.EqualTo("2/2"));
+            });
+        }
+        finally
+        {
+            finishTurn2.TrySetResult();
+            await turn2.WaitAsync(TestLimits.Hang);
+        }
+
+        AssertMultiTurnDisplay(viewModel);
+
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        AssertMultiTurnDisplay(reopened);
+
+        viewModel.Prompt = "Remove the plan";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.DisplayTimeline.OfType<AgentPlanItem>(), Is.Empty);
+        Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Where(p => p.PlanId is not null), Is.Empty);
+
+        using var reopenedAfterRemove = workspace.CreateWorkspace(workspace.Editor);
+        await reopenedAfterRemove.InitializeAsync();
+        Assert.That(reopenedAfterRemove.DisplayTimeline.OfType<AgentPlanItem>(), Is.Empty);
+
+        static void AssertMultiTurnDisplay(AgentTabViewModel model)
+        {
+            var works = model.DisplayTimeline.OfType<AgentTurnWorkItem>().ToArray();
+            var topLevelPlan = model.DisplayTimeline.OfType<AgentPlanItem>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(works, Has.Length.EqualTo(2));
+                Assert.That(works.Select(w => w.IsExpanded), Is.EqualTo(new[] { false, false }));
+                Assert.That(works[0].Entries.OfType<AgentPlanItem>().Select(p => p.PlanId), Is.EqualTo(new string?[] { null }));
+                Assert.That(works[0].Entries.OfType<AgentToolItem>().Select(t => t.ToolName),
+                    Is.EqualTo(new[] { "inspect_scene", "render_still" }));
+                Assert.That(works[1].Entries.OfType<AgentPlanItem>(), Is.Empty);
+                Assert.That(topLevelPlan.PlanId, Is.EqualTo("edit"));
+                Assert.That(topLevelPlan.Progress, Is.EqualTo("2/2"));
+                Assert.That(model.DisplayTimeline.IndexOf(topLevelPlan), Is.GreaterThan(model.DisplayTimeline.IndexOf(works[0])));
+                Assert.That(model.DisplayTimeline.IndexOf(topLevelPlan), Is.LessThan(model.DisplayTimeline.IndexOf(works[1])));
+            });
+        }
+    }
+
+    [AvaloniaTest]
     public async Task APlanGoesAwayWithItsLastStep()
     {
         await using var workspace = new AgentTabTestWorkspace();

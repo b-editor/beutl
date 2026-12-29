@@ -35,6 +35,18 @@ public sealed partial class EditViewModel : IMediaRepairHost
 
     internal CancellationToken MediaRepairCancellationToken => _autoSaveCancellation.Token;
 
+    // When some of them are there, or will not come any more, the others can be missing.
+    private void FollowArrivingFiles()
+    {
+        string[] before = [];
+        EditorService.ArrivingFiles.Subscribe(files =>
+        {
+            bool isLess = before.Any(file => !files.ContainsKey(file));
+            before = [.. files.Keys];
+            if (isLess) NotifyMissingMedia();
+        }).DisposeWith(_disposables);
+    }
+
     private bool MediaReferencesChanged()
     {
         var current = MissingMediaService.GetReferenceKeys(_mediaReferences.GetReferences());
@@ -65,11 +77,17 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 _missingMediaScanRequested = false;
                 await Task.Delay(200, MediaRepairCancellationToken);
                 if (_missingMediaScanRequested) continue;
+                // Looked up first, so that a file that gets here meanwhile does not count as missing.
+                IReadOnlyDictionary<string, double>? arriving = EditorService.FindArrivingFiles is { } find ? await Task.Run(find) : null;
                 IReadOnlyList<MissingMedia> missing = await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences,
                     MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
-                missing = await PullMissingSharedMediaFoldersAsync(missing, MediaRepairCancellationToken);
+                missing = LeaveOutArriving(await PullMissingSharedMediaFoldersAsync(LeaveOutArriving(missing), MediaRepairCancellationToken));
+
+                // Those that are on their way are not lost, and the timeline says how far they are.
+                IReadOnlyList<MissingMedia> LeaveOutArriving(IReadOnlyList<MissingMedia> media) => arriving is not { Count: > 0 } ? media
+                    : [.. media.Where(item => item.ExpectedUri is not { IsFile: true } uri || !arriving.ContainsKey(Path.GetFullPath(uri.LocalPath)))];
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
                 EditorService.ClosePresentSharedMediaFolderNotices();

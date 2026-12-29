@@ -41,6 +41,9 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>HTML 클립 그리기</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>동영상과 오디오 읽기 및 쓰기</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI 에이전트 실행</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>배경을 제거하는 모델을 실행합니다</value></data>
+  <data name="BiRefNet_Purpose" xml:space="preserve"><value>배경 제거를 위해 사람과 사물을 찾습니다</value></data>
+  <data name="EdgeTam_Purpose" xml:space="preserve"><value>배경을 제거할 때 선택한 피사체를 추적합니다</value></data>
   <data name="Status_Label" xml:space="preserve"><value>설치</value></data>
   <data name="Status_Open" xml:space="preserve"><value>추가 구성 요소 열기</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>설치하는 중입니다. 끝나면 파일을 추가합니다.</value></data>

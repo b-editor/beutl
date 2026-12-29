@@ -248,6 +248,95 @@ public sealed class CustomEffectPlacementTests
         Assert.That(targets.CalculateContentBounds(), Is.EqualTo(content));
     }
 
+    // A whole-number Left or Top clips on that pixel, and AutoClip keeps the content's last column and row.
+    [Test]
+    public void Clipping_keeps_the_columns_and_rows_it_leaves()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                ApplyClipping(new Clipping { Left = { Value = 10 } }, 120, 8).Bounds,
+                Is.EqualTo(new Rect(10, 0, 110, 8)),
+                "Left = 10 must start at column 10");
+            Assert.That(
+                ApplyClipping(new Clipping { AutoClip = { Value = true } }, 100, 100).Bounds,
+                Is.EqualTo(new Rect(0, 0, 100, 100)),
+                "AutoClip must keep all of a filled target");
+            Assert.That(
+                ApplyClipping(new Clipping { AutoClip = { Value = true } }, 120, 120, margin: 10).Bounds,
+                Is.EqualTo(new Rect(10, 10, 100, 100)),
+                "AutoClip must keep content 10 px inside the target");
+        });
+    }
+
+    // The margins are in device pixels, and most are a fraction of a pixel at scale 1. At 1.1 and 1.7 these come back from
+    // logical units just under the whole number that they are.
+    [Test]
+    public void Clipping_keeps_every_pixel_of_the_content_at_any_scale(
+        [Values] bool autoClip,
+        [Values] bool autoCenter)
+    {
+        (float Scale, int Margin)[] cases = [(0.5f, 11), (1, 10), (1.1f, 45), (1.37f, 21), (1.5f, 10), (1.7f, 8), (2, 21), (3, 10)];
+        Assert.Multiple(() =>
+        {
+            foreach ((float scale, int margin) in cases)
+            {
+                float side = autoClip ? 0 : margin / scale;
+                var clipping = new Clipping
+                {
+                    Left = { Value = side },
+                    Top = { Value = side },
+                    Right = { Value = side },
+                    Bottom = { Value = side },
+                    AutoClip = { Value = autoClip },
+                    AutoCenter = { Value = autoCenter },
+                };
+                (Rect bounds, int kept) = ApplyClipping(clipping, 120, 120, margin, scale);
+
+                int content = 120 - (2 * margin);
+                string context = $"{margin} px at {scale}x";
+                Assert.That(kept, Is.EqualTo(content * content), context);
+                Assert.That(bounds.X, Is.EqualTo(margin / scale).Within(1e-4f), context);
+                Assert.That(bounds.Y, Is.EqualTo(margin / scale).Within(1e-4f), context);
+            }
+        });
+    }
+
+    // Runs the clipping on a white target, leaving an empty margin on each side. The size and the margin are in device
+    // pixels. Returns the bounds it kept, and how many of the white pixels.
+    private static (Rect Bounds, int WhitePixels) ApplyClipping(
+        Clipping clipping, int width, int height, int margin = 0, float scale = 1)
+    {
+        using RenderTarget backing = CpuRenderTargets.Create(width, height);
+        SKCanvas canvas = backing.Value.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        using (var paint = new SKPaint { Color = SKColors.White })
+            canvas.DrawRect(new SKRect(margin, margin, width - margin, height - margin), paint);
+        canvas.Flush();
+
+        using var targets = new EffectTargets
+        {
+            new EffectTarget(
+                backing,
+                new Rect(0, 0, width / scale, height / scale),
+                EffectiveScale.At(scale),
+                new PixelRect(0, 0, width, height)),
+        };
+        using FilterEffect.Resource resource = clipping.ToResource(CompositionContext.Default);
+        FilterEffectTestHarness.ApplyToTargets(resource, targets, scale);
+
+        EffectTarget kept = targets.Single();
+        using Bitmap alpha = kept.RenderTarget!.SnapshotAlpha();
+        int white = 0;
+        for (int y = 0; y < alpha.Height; y++)
+        {
+            foreach (byte value in alpha.GetRow(y)[..alpha.Width])
+                white += value == byte.MaxValue ? 1 : 0;
+        }
+
+        return (kept.Bounds, white);
+    }
+
     // Runs the effect on content drawn at the given bounds and checks the bounds it goes on with are the ones the
     // effect declares for them.
     private static void AssertBoundsAfter(Rect content, FilterEffect effect)

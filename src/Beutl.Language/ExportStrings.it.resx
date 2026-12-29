@@ -247,6 +247,21 @@
   <data name="Reconnecting" xml:space="preserve">
     <value>Riconnessione…</value>
   </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>Analisi degli sfondi {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>L’analisi della rimozione dello sfondo di “{0}” non è completa. Viene eseguita prima dell’esportazione.</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>L’analisi della rimozione dello sfondo di “{0}” e di altri non è completa. Viene eseguita prima dell’esportazione.</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0} (analisi {1})</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>Analisi {0}</value>
+  </data>
   <data name="ToSend" xml:space="preserve">
     <value>Da inviare  {0}</value>
   </data>

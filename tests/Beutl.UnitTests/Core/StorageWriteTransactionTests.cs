@@ -52,6 +52,72 @@ public class StorageWriteTransactionTests
         Assert.That(Directory.GetFiles(_directory, "*.tmp"), Is.Empty);
     }
 
+    // Windows does not replace a file that somebody has open, and most readers have closed it a moment later.
+    [Test]
+    [Platform("Win")]
+    public void StoreToUri_WaitsForWhoeverReadsTheFile()
+    {
+        string path = PathOf("read.belm");
+        var element = new Element { Name = { Value = "before" }, Uri = new Uri(path) };
+        CoreSerializer.StoreToUri(element, element.Uri);
+        element.Name.Value = "after";
+        int retries = 0;
+        using FileStream reader = File.OpenRead(path);
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
+               {
+                   if (step == StorageWriteStep.Retry && target == path && ++retries == 3) reader.Dispose();
+               }))
+            CoreSerializer.StoreToUri(element, element.Uri);
+
+        Assert.That(retries, Is.EqualTo(3));
+        Assert.That(CoreSerializer.RestoreFromUri<Element>(element.Uri).Name.Value, Is.EqualTo("after"));
+    }
+
+    // Nobody has looked at what it has now, so a save must not take its place.
+    [Test]
+    [Platform("Win")]
+    public void StoreToUri_KeepsWhatSomebodyElseWritesMeanwhile()
+    {
+        string path = PathOf("edited.belm");
+        var element = new Element { Name = { Value = "before" }, Uri = new Uri(path) };
+        CoreSerializer.StoreToUri(element, element.Uri);
+        element.Name.Value = "after";
+        FileStream? writer = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
+               {
+                   if (step != StorageWriteStep.Retry || writer is null) return;
+
+                   writer.SetLength(0);
+                   writer.Write("Mine"u8);
+                   writer.Dispose();
+                   writer = null;
+               }))
+            Assert.Throws<UnauthorizedAccessException>(() => CoreSerializer.StoreToUri(element, element.Uri));
+
+        Assert.That(File.ReadAllText(path), Is.EqualTo("Mine"));
+    }
+
+    [Test]
+    [Platform("Win")]
+    public void StoreToUri_GivesUpOnAFileThatStaysOpenOrIsReadOnly([Values] bool isReadOnly)
+    {
+        string path = PathOf("kept.belm");
+        var element = new Element { Name = { Value = "before" }, Uri = new Uri(path) };
+        CoreSerializer.StoreToUri(element, element.Uri);
+        byte[] before = File.ReadAllBytes(path);
+        element.Name.Value = "after";
+        int retries = 0;
+        if (isReadOnly) File.SetAttributes(path, FileAttributes.ReadOnly);
+        using (isReadOnly ? null : File.OpenRead(path))
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) => retries += step == StorageWriteStep.Retry ? 1 : 0))
+            Assert.Throws<UnauthorizedAccessException>(() => CoreSerializer.StoreToUri(element, element.Uri));
+
+        File.SetAttributes(path, FileAttributes.Normal);
+        Assert.That(retries, isReadOnly ? Is.Zero : Is.GreaterThan(3));
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
+        Assert.That(Directory.GetFiles(_directory, "*.tmp"), Is.Empty);
+    }
+
     [Test]
     public void StoreToUri_UnchangedSceneStillSavesChangedElementAndUpdatesProjectStamp()
     {

@@ -260,6 +260,90 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Suppression des reflets de couleur (spill)</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Suppression de l'arrière-plan</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Précision</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Élevée</value>
+  </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Sujets</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Tous</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Sélection</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Étendre les bords</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Contour progressif</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Réduire le scintillement</value>
+  </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>Analyse en cours</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>Analyse en cours {0} %</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>Environ {0} s restantes</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>Environ {0} min restantes</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>Téléchargement du modèle</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>En attente d’une autre analyse</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>Analyse arrêtée</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>Arrêter l’analyse</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>Impossible de télécharger le modèle</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>Analyse impossible</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>Une erreur s’est produite pendant l’analyse. Consultez le journal pour plus de détails.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>Aucun sujet détecté</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Le sujet n'est plus visible à partir de {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Aller</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Choisir à nouveau dans l'aperçu</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Cliquez sur les sujets à garder</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Impossible de choisir les sujets</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Incrustation luma</value>
   </data>
@@ -3325,6 +3409,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Rend transparents les pixels proches d'une couleur choisie (incrustation, clé de couleur, cache de couleur / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Conserve les personnes et les objets et rend l'arrière-plan transparent, sans fond vert (détourage, rotoscopie / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Rend transparentes des parties de l'image selon leur luminosité (incrustation, clé de luminance, cache luma / keying, luminance key, luma matte).</value>

@@ -21,6 +21,15 @@
   <data name="FrameCacheUsage" xml:space="preserve"><value>{0}（上限: シーンごとに {1}）</value></data>
   <data name="Disabled" xml:space="preserve"><value>無効</value></data>
   <data name="BackgroundTasks" xml:space="preserve"><value>バックグラウンド処理</value></data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>背景除去　{0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>順番待ち</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0}・{1}</value>
+  </data>
   <data name="Startup" xml:space="preserve"><value>起動処理</value></data>
   <data name="Running" xml:space="preserve"><value>実行中</value></data>
   <data name="Done" xml:space="preserve"><value>完了</value></data>

@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>이징 변경</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>피사체 선택</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>피사체 선택 취소</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>키프레임 붙여넣기</value>
   </data>

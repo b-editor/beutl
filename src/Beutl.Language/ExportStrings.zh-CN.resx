@@ -247,6 +247,21 @@
   <data name="Reconnecting" xml:space="preserve">
     <value>正在重新连接…</value>
   </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>正在分析背景 {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>“{0}”的背景移除尚未分析完毕。将在导出前分析。</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>“{0}”等的背景移除尚未分析完毕。将在导出前分析。</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0}（分析 {1}）</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>分析 {0}</value>
+  </data>
   <data name="ToSend" xml:space="preserve">
     <value>待发送  {0}</value>
   </data>

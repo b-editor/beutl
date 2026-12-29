@@ -65,6 +65,7 @@
   <Project Path="src\Beutl.FFmpegWorker\Beutl.FFmpegWorker.csproj" />
   <Project Path="src\Beutl.CefWorker\Beutl.CefWorker.csproj" />
   <Project Path="src\Beutl.Html\Beutl.Html.csproj" />
+  <Project Path="src\Beutl.Matting\Beutl.Matting.csproj" />
   <Project Path="src\Beutl.Extensions.MediaFoundation\Beutl.Extensions.MediaFoundation.csproj" />
   <Project Path="src\Beutl.Language\Beutl.Language.csproj" />
   <Project Path="src\Beutl.PackageTools.UI\Beutl.PackageTools.UI.csproj" />

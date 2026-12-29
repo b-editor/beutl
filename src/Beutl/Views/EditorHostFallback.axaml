@@ -49,6 +49,7 @@
 
         <!-- The frame carries the selection in the grid, so the cell itself draws nothing. -->
         <ControlTheme x:Key="RecentGridItemTheme" TargetType="ListBoxItem">
+            <Setter Property="Width" Value="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static local:EditorHostFallback.ToGridCellWidth}}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="8" />
             <Setter Property="Template">
@@ -62,6 +63,12 @@
                                       ContentTemplate="{TemplateBinding ContentTemplate}" />
                 </ControlTemplate>
             </Setter>
+
+            <!-- As wide as a line, so that it has one of its own. -->
+            <Style Selector="^.heading">
+                <Setter Property="Width" Value="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static local:EditorHostFallback.ToGridWidth}}" />
+                <Setter Property="Padding" Value="8,4,8,0" />
+            </Style>
         </ControlTheme>
 
         <DataTemplate x:Key="RepositorySourceTemplate" x:DataType="vm:RecentProjectItem">
@@ -77,8 +84,9 @@
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate x:Key="RecentGridItemTemplate" x:DataType="vm:RecentProjectItem">
-            <StackPanel Classes.missing="{CompiledBinding IsMissing.Value}"
+        <DataTemplate x:Key="RecentGridItemTemplate" DataType="vm:RecentProjectItem">
+            <StackPanel Classes.away="{CompiledBinding IsAway.Value}"
+                        Classes.missing="{CompiledBinding IsMissing.Value}"
                         Spacing="8"
                         ToolTip.Tip="{CompiledBinding ToolTipText}">
                 <local:WideFramePanel>
@@ -127,16 +135,23 @@
                                         Content="{CompiledBinding}"
                                         ContentTemplate="{StaticResource RepositorySourceTemplate}"
                                         IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <TextBlock VerticalAlignment="Center" FontSize="12"
-                                   Text="{CompiledBinding Status.Value}" TextTrimming="CharacterEllipsis"
-                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                        <!-- The line gets what the time leaves. -->
+                        <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
+                            <local:ProjectSyncLineView Margin="0,0,10,0"
+                                                       DataContext="{CompiledBinding Sync.Value}"
+                                                       IsVisible="{CompiledBinding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12"
+                                       Text="{CompiledBinding Status.Value}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                       Theme="{StaticResource LabelTextBlockStyle}" />
+                        </Grid>
                     </DockPanel>
                 </StackPanel>
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate x:Key="RecentListItemTemplate" x:DataType="vm:RecentProjectItem">
+        <DataTemplate x:Key="RecentListItemTemplate" DataType="vm:RecentProjectItem">
             <Grid Margin="0,4"
+                  Classes.away="{CompiledBinding IsAway.Value}"
                   Classes.missing="{CompiledBinding IsMissing.Value}"
                   ColumnDefinitions="Auto,*,Auto"
                   ColumnSpacing="12"
@@ -170,12 +185,17 @@
                                         Content="{CompiledBinding}"
                                         ContentTemplate="{StaticResource RepositorySourceTemplate}"
                                         IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <TextBlock VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Text="{CompiledBinding DirectoryName}"
-                                   TextTrimming="PathSegmentEllipsis"
-                                   TextWrapping="NoWrap"
-                                   Theme="{StaticResource LabelTextBlockStyle}" />
+                        <Panel>
+                            <TextBlock VerticalAlignment="Center"
+                                       FontSize="12"
+                                       IsVisible="{CompiledBinding Sync.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                                       Text="{CompiledBinding DirectoryName}"
+                                       TextTrimming="PathSegmentEllipsis"
+                                       TextWrapping="NoWrap"
+                                       Theme="{StaticResource LabelTextBlockStyle}" />
+                            <local:ProjectSyncLineView DataContext="{CompiledBinding Sync.Value}"
+                                                       IsVisible="{CompiledBinding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </Panel>
                     </DockPanel>
                 </StackPanel>
                 <Panel Grid.Column="2" VerticalAlignment="Center">
@@ -234,6 +254,10 @@
         <Style Selector=":is(Control).missing local|WideFramePanel, Grid.missing > Border">
             <Setter Property="Opacity" Value="0.5" />
         </Style>
+        <!-- A project of a computer that is away. -->
+        <Style Selector=":is(Panel).away">
+            <Setter Property="Opacity" Value="0.38" />
+        </Style>
 
         <Style Selector="ListBox#recentList">
             <Setter Property="ItemTemplate" Value="{StaticResource RecentListItemTemplate}" />
@@ -246,12 +270,20 @@
         <Style Selector="ListBox#recentList:not(.grid) ListBoxItem">
             <Setter Property="Padding" Value="22,0" />
         </Style>
+        <Style Selector="ListBox#recentList:not(.grid) ListBoxItem.heading">
+            <Setter Property="Padding" Value="22,0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- It is disabled so that it cannot be chosen, not because something is off. -->
+        <Style Selector="ListBox#recentList ListBoxItem.heading:disabled">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <Style Selector="ListBox#recentList.grid">
             <Setter Property="ItemTemplate" Value="{StaticResource RecentGridItemTemplate}" />
             <Setter Property="ItemContainerTheme" Value="{StaticResource RecentGridItemTheme}" />
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
-                    <WrapPanel Margin="16,0,16,16" ItemWidth="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static local:EditorHostFallback.ToGridCellWidth}}" />
+                    <WrapPanel Margin="16,0,16,16" />
                 </ItemsPanelTemplate>
             </Setter>
         </Style>
@@ -436,6 +468,11 @@
                 </Grid>
 
                 <ListBox x:Name="recentList" Grid.Row="1" controls:UiMotion.Slides="False">
+                    <ListBox.DataTemplates>
+                        <DataTemplate DataType="vm:ProjectListHeading">
+                            <local:ProjectListHeadingView />
+                        </DataTemplate>
+                    </ListBox.DataTemplates>
                     <ListBox.Styles>
                         <!-- The rows and tiles after a project that goes move up to close the gap instead of jumping. -->
                         <Style Selector="ListBoxItem">
@@ -443,8 +480,8 @@
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
                             <Setter Property="ContextFlyout">
-                                <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
-                                    <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="RecentItemMenu_Opening">
+                                    <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" />
                                     <ui:FAMenuFlyoutItem Click="RenameRecentProject_Click"
                                                          IsVisible="{CompiledBinding !IsRemoteOnly}"
                                                          Text="{x:Static lang:Strings.RenameMenu}" />

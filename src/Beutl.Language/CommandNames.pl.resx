@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Zmień easing</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Wybierz obiekt</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Anuluj wybór obiektów</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Wklej klatkę kluczową</value>
   </data>

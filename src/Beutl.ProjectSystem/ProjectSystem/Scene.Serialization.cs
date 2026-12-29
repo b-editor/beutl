@@ -309,10 +309,12 @@ public partial class Scene
         using Activity? activity = BeutlApplication.ActivitySource.StartActivity("Scene.SyncronizeFiles");
 
         string sceneDirectory = Path.GetDirectoryName(Uri!.LocalPath)!;
+        FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+        string root = ResolveDirectory(paths, sceneDirectory);
         var uriToElement = pathToElement.Select(path =>
         {
             string fullPath = Path.GetFullPath(Path.Combine(sceneDirectory, path));
-            if (!FilePathComparison.IsSameOrDescendant(sceneDirectory, fullPath))
+            if (!paths.IsSameOrDescendantOfCanonicalRoot(root, fullPath, out _))
                 throw new JsonException($"Element path escapes the scene directory: {path}");
             return UriHelper.CreateFromPath(fullPath);
         }).ToArray();
@@ -331,6 +333,20 @@ public partial class Scene
         activity?.SetTag("addCount", urisAdd.Length);
         activity?.SetTag("removeCount", elementsRemove.Length);
         activity?.SetTag("childrenCount", Children.Count);
+    }
+
+    // The folder of a scene, to tell what is inside it. Below a folder that cannot be listed nothing tells how it is really spelled,
+    // and the path as it is given is the best there is.
+    private static string ResolveDirectory(FilePathComparison.ResolutionContext paths, string directory)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(directory));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        }
     }
 
     private void UpdateInclude(IReadOnlySet<string>? pendingFiles = null)
@@ -373,6 +389,24 @@ public partial class Scene
         string directoryName = Path.GetDirectoryName(Uri!.LocalPath)!;
         return [.. MatchElementFiles(directoryName, [.. _includeElements], [.. _excludeElements])
             .Select(path => Path.GetFullPath(path, directoryName))];
+    }
+
+    // The same for a scene that is not loaded. scene is what its file says. A load refuses a file outside the folder of the scene,
+    // and here it is none of them.
+    internal static string[] FindElementFiles(string sceneFile, JsonObject scene)
+    {
+        if (scene["Elements"] is not JsonObject elements) return [];
+
+        string directoryName = Path.GetDirectoryName(sceneFile)!;
+        IEnumerable<string> includes = elements["Include"] is { } include ? ReadElementPatterns(include) : [];
+        IEnumerable<string> excludes = elements["Exclude"] is { } exclude ? ReadElementPatterns(exclude) : [];
+        FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+        string root = ResolveDirectory(paths, directoryName);
+        return
+        [
+            .. MatchElementFiles(directoryName, includes, excludes).Select(path => Path.GetFullPath(path, directoryName))
+                .Where(path => paths.IsSameOrDescendantOfCanonicalRoot(root, path, out _)),
+        ];
     }
 
     private static string[] MatchElementFiles(

@@ -1,0 +1,60 @@
+<UserControl x:Class="Beutl.Views.ProjectSyncLineView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="using:Beutl.Views"
+             xmlns:vm="using:Beutl.ViewModels"
+             d:DesignWidth="190"
+             x:CompileBindings="True"
+             x:DataType="vm:ProjectSyncLine"
+             ClipToBounds="False"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Grid.line">
+            <Setter Property="TextElement.FontSize" Value="12" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="Grid.line.new">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="Grid.line.caution">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+        <Style Selector="views|CutTextPanel > TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <Grid Classes="line"
+              Classes.caution="{Binding IsCaution}"
+              Classes.new="{Binding IsNew}"
+              ColumnDefinitions="Auto,*">
+            <icons:FluentIcon Margin="0,0,4,0"
+                              VerticalAlignment="Center"
+                              Icon="{Binding ShownIcon}"
+                              IconVariant="{Binding IconVariant}"
+                              IsVisible="{Binding HasIcon}" />
+            <!-- How the project is matters more than the whole name of the computer, which gives way. -->
+            <views:CutTextPanel x:Name="text"
+                                Grid.Column="1"
+                                VerticalAlignment="Center">
+                <TextBlock Text="{Binding TextBefore}" />
+                <TextBlock Text="{Binding TextCut}" />
+                <TextBlock Text="{Binding TextAfter}" />
+            </views:CutTextPanel>
+        </Grid>
+        <!-- In the room below the row, so that nothing moves when files begin or end to come. -->
+        <ProgressBar Height="2"
+                     MinWidth="0"
+                     MinHeight="0"
+                     Margin="0,0,0,-5"
+                     VerticalAlignment="Bottom"
+                     IsVisible="{Binding HasProgress}"
+                     Maximum="1"
+                     Value="{Binding ShownProgress, Mode=OneWay}" />
+    </Panel>
+</UserControl>

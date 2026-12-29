@@ -82,10 +82,7 @@ internal sealed partial class ExportPanelViewModel
             : "";
         if (Purpose.Value == ExportPurpose.Audio && bytes is not null) parts.Add(SizeText.Value);
         Summary.Value = string.Join(ExportFormat.Separator, parts);
-        // Another computer says itself what it takes.
-        if (_computer is not null) return;
-
-        TimeText.Value = Estimate(draft) is { } time ? string.Format(ExportStrings.EstimatedTime, ExportFormat.About(ExportFormat.Time(time))) : "";
+        ShowTime(draft);
     }
 
     private static void DescribeVideo(List<string> parts, EncodingController controller)
@@ -147,8 +144,10 @@ internal sealed partial class ExportPanelViewModel
             {
                 Result: { End: OutputEnd.Finished, Computer: null, Took.TotalSeconds: > 0.5 and var took },
                 Context: OutputViewModel { Controller.Value: { } controller } output,
-            })
-            s_speeds[SpeedKey(output, controller)] = CountWork(output, controller) / took;
+            }
+            // What was analyzed before the render says nothing of how fast it renders.
+            && took - item.Result!.Preparation.TotalSeconds is > 0 and var rendering)
+            s_speeds[SpeedKey(output, controller)] = CountWork(output, controller) / rendering;
     }
 
     private (Guid, string) SpeedKey(OutputViewModel output, EncodingController controller)
@@ -189,13 +188,16 @@ internal sealed partial class ExportPanelViewModel
             var notices = new List<ExportNoticeViewModel>();
             bool canExport = Purpose.Value == ExportPurpose.Extension
                 ? Extension.Value is not null
-                : await FindNoticesAsync(notices, Draft.Value);
+                : await FindNoticesAsync(notices, Draft.Value, version);
             if (IsOutdated()) return;
 
+            // What an earlier check found is not of an export that ended up without one, such as that of an extension.
+            if (_analysisVersion != version) SetAnalysis([], null, version);
             if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
             {
                 Notices.Replace(notices);
                 CanExport.Value = canExport;
+                if (Purpose.Value != ExportPurpose.Extension) ShowTime(Draft.Value);
                 return;
             }
 
@@ -224,7 +226,7 @@ internal sealed partial class ExportPanelViewModel
     }
 
     // False when something stands in the way of the export.
-    private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft)
+    private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft, int version)
     {
         bool canExport = true;
         if (!HasName || draft.DestinationFile.Value is not { } file)
@@ -272,6 +274,7 @@ internal sealed partial class ExportPanelViewModel
 
         AddLengthNotice(notices, controller);
         AddEmptyEndNotice(notices);
+        if (await FindAnalysisAsync(draft, range, version) is { } pending) notices.Add(CreateAnalysisNotice(pending));
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
         // An export that runs now keeps its place, and its file is replaced like any other.

@@ -29,15 +29,8 @@ internal sealed class ComputerExportPackage
 {
     public const string ProjectPath = "project.bep";
     public const string JobPath = "job.json";
-    // A page can only reach what is in its folder. One this large holds other things too, such as a whole project.
-    private const long LargePageFolder = 500_000_000;
-    private const int ManyPageFiles = 2000;
-    private static readonly SearchValues<string> s_textCalls = SearchValues.Create(
-        [nameof(CSharpScriptCanvas.FillText), nameof(CSharpScriptCanvas.StrokeText), nameof(CSharpScriptCanvas.MeasureText)], StringComparison.Ordinal);
-    private const int MaxNameLength = 1000;
     // One drive gives no more to more readers.
     private const int MaxReaders = 4;
-    private static readonly string[] s_pageTexts = [".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg"];
 
     // Stands for the drives of this computer in the references of the project while they are looked for. No text has it.
     private readonly string _rootName = $"beutl-{Guid.NewGuid():N}-";
@@ -49,12 +42,13 @@ internal sealed class ComputerExportPackage
     // The files of scenes and elements.
     private readonly HashSet<string> _objectFiles = new(StringComparer.Ordinal);
     private readonly HashSet<string> _types = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _fontNames = new(StringComparer.Ordinal);
-    private IReadOnlyDictionary<string, IReadOnlyList<string>> _fontFiles = null!;
-    private SearchValues<string> _fontFamilies = null!;
-    private string _defaultFont = "";
+    private readonly NamedFonts _fonts;
 
-    private ComputerExportPackage(Guid scene) => Scene = scene;
+    private ComputerExportPackage(Guid scene, NamedFonts fonts)
+    {
+        Scene = scene;
+        _fonts = fonts;
+    }
 
     public Guid Scene { get; }
 
@@ -87,13 +81,9 @@ internal sealed class ComputerExportPackage
             scene.Duration.Value = part.Duration;
         }
 
-        IReadOnlyDictionary<string, IReadOnlyList<string>> fontFiles = fonts.GetFontFiles();
-        var package = new ComputerExportPackage(scene.Id.Value)
+        var package = new ComputerExportPackage(scene.Id.Value, new NamedFonts(fonts))
         {
             Unreadable = [.. reading.Incidents.Select(incident => incident.ObjectId).OfType<Guid>().Distinct()],
-            _fontFiles = fontFiles,
-            _defaultFont = fonts.DefaultTypeface.FontFamily.Name,
-            _fontFamilies = SearchValues.Create([.. fontFiles.Keys.Where(name => name.Length > 0)], StringComparison.Ordinal),
         };
         package.AddSources(ExportSourceValidator.EnumerateFileSources(
             scene, ExportRange.From(scene), format.Video is not null, format.Audio is not null,
@@ -160,7 +150,7 @@ internal sealed class ComputerExportPackage
             switch (source)
             {
                 case HtmlSource:
-                    AddFolder("pages", file, Path.GetDirectoryName(file)!, FindPageFiles(file));
+                    AddFolder("pages", file, Path.GetDirectoryName(file)!, WebPageFiles.Find(file));
                     break;
                 case ModelSource model:
                     (string folder, string[] parts) = ResourceRelocationService.GetModelFileLayout(file, [.. model.Dependencies]);
@@ -193,51 +183,6 @@ internal sealed class ComputerExportPackage
 
     private static string GetFileType(string file)
         => Path.GetExtension(file) is { Length: > 1 } type && type.Skip(1).All(char.IsAsciiLetterOrDigit) ? type.ToLowerInvariant() : "";
-
-    private static IEnumerable<string> FindPageFiles(string page)
-    {
-        var folder = new DirectoryInfo(Path.GetDirectoryName(page)!);
-        // Without what is hidden, such as the history of a repository.
-        FileInfo[] files = !folder.Exists ? [] :
-        [
-            .. folder.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-                .Where(file => !Path.GetRelativePath(folder.FullName, file.FullName).Split(Path.DirectorySeparatorChar)
-                    .Any(part => part.StartsWith('.') || part == "node_modules"))
-                .Take(ManyPageFiles + 1),
-        ];
-        // A link to somewhere else leads the page nowhere.
-        return files.Length <= ManyPageFiles && files.Sum(file => file.Length) <= LargePageFolder
-            ? files.Select(file => file.FullName).Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file))
-            : FindNamedFiles(page, folder.FullName);
-    }
-
-    // The files of the folder that the page names, or a text that it names does.
-    private static HashSet<string> FindNamedFiles(string page, string folder)
-    {
-        var found = new HashSet<string>(StringComparer.Ordinal) { page };
-        var texts = new Queue<string>([page]);
-        while (texts.TryDequeue(out string? text))
-        {
-            foreach (string name in FindNames(Uri.UnescapeDataString(File.ReadAllText(text))))
-            {
-                foreach (string start in (ReadOnlySpan<string>)[folder, Path.GetDirectoryName(text)!])
-                {
-                    string file = Path.GetFullPath(Path.Combine(start, name.TrimStart('/', '\\')));
-                    if (!File.Exists(file) || !FilePathComparison.IsSameOrDescendant(folder, file) || !found.Add(file)) continue;
-                    if (s_pageTexts.Contains(Path.GetExtension(file).ToLowerInvariant())) texts.Enqueue(file);
-                }
-            }
-        }
-
-        return found;
-    }
-
-    // Whatever can name a file: what is between quotes or brackets, and the parts of it, as in "small.png 1x, large.png 2x".
-    private static IEnumerable<string> FindNames(string text)
-        => text.Split(['"', '\'', '`', '(', ')', '<', '>', '\r', '\n', '\0'], StringSplitOptions.TrimEntries)
-            .SelectMany(part => part.Split([' ', '\t', ',', ';', '=', '?', '#']).Prepend(part))
-            .Where(name => name.Length <= MaxNameLength && name.Contains('.'))
-            .Distinct(StringComparer.Ordinal);
 
     private void WriteProject(Project project, string minAppVersion, FontManager fonts)
     {
@@ -274,10 +219,10 @@ internal sealed class ComputerExportPackage
 
         json.Remove("sharedMediaFolders");
         Rewrite(json, folders);
-        foreach (string file in _fontNames.SelectMany(name => _fontFiles[name]).Distinct(StringComparer.Ordinal))
+        foreach (string file in _fonts.Files)
             Add(fonts.ProjectFontsDirectory is { } own && FilePathComparison.IsSameOrDescendant(own, file) ? "resources/fonts" : "resources/fonts/installed", file);
 
-        ExportFonts known = fonts.DescribeFonts(_fontNames);
+        ExportFonts known = fonts.DescribeFonts(_fonts.Names);
         Fonts = new RemoteComputerExportFonts(
             [
                 .. known.Faces.OrderBy(face => face.Key, StringComparer.Ordinal).Select(face => new RemoteComputerExportFontFace(
@@ -334,12 +279,7 @@ internal sealed class ComputerExportPackage
 
         // A keyframe names the type of its easing under the name of the property.
         if (name is "$type" or nameof(KeyFrame.Easing)) _types.Add(text);
-        else if (_fontFiles.ContainsKey(text)) _fontNames.Add(text);
-        // As in the tags of a text, or in a script.
-        else if (text.AsSpan().ContainsAny(_fontFamilies))
-            _fontNames.UnionWith(_fontFiles.Keys.Where(family => family.Length > 0 && text.Contains(family, StringComparison.Ordinal)));
-        // A script need not name a font for its text.
-        if (text.AsSpan().ContainsAny(s_textCalls) && _fontFiles.ContainsKey(_defaultFont)) _fontNames.Add(_defaultFont);
+        else _fonts.Look(text);
         return false;
     }
 

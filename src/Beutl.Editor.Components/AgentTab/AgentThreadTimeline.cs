@@ -17,6 +17,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentSurfaceItem> _surfaces = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), List<AgentToolItem>> _waitingTools = new();
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
+    private readonly Dictionary<string, AgentPlanItem> _namedPlans = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
     private readonly Dictionary<Guid, AgentAssistantItem> _replyCandidates = new();
     // The turns that no message began, so there is none to send again.
@@ -211,6 +212,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _waitingTools.Clear();
         _messages.Clear();
         _plans.Clear();
+        _namedPlans.Clear();
         _turnHeaders.Clear();
         _replyCandidates.Clear();
         _unaskedTurns.Clear();
@@ -362,6 +364,22 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     else
                         ContextUsage = compacted.ContextUsage ?? new AgentContextUsage(ContextWindowTokens: ContextUsage?.ContextWindowTokens);
                     _timeline.Add(new AgentTimelineDividerItem(compacted.TurnId, AgentStrings.ContextCompacted, Icon.ArrowMinimize));
+                }
+                break;
+            case AgentPlanRemoved removed:
+                if (_namedPlans.Remove(removed.PlanId, out var removedPlan))
+                    _timeline.Remove(removedPlan);
+                break;
+            case AgentPlanUpdated { PlanId: { } planId } named:
+                if (_namedPlans.TryGetValue(planId, out var planCard))
+                {
+                    planCard.Entry = named;
+                }
+                else
+                {
+                    planCard = new AgentPlanItem(named);
+                    _namedPlans.Add(planId, planCard);
+                    _timeline.Add(planCard);
                 }
                 break;
             case AgentPlanUpdated plan:

@@ -55,6 +55,15 @@
   <data name="BackgroundTasks" xml:space="preserve">
     <value>Фоновые задачи</value>
   </data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>Удаление фона: {0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>В очереди</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve">
     <value>Запуск</value>
   </data>

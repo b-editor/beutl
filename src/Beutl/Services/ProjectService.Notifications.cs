@@ -71,8 +71,20 @@ public partial class ProjectService
         }
     }
 
+    // The computers that share a project get what was changed in it once no window shows it any more. Returns the one that has
+    // changed what is shown now.
+    private RemoteControl.RemotePublicKey? TellSynchronizer(ProjectTransitionCommit commit)
+    {
+        if (Synchronizer is not { } synchronizer || commit.Session.FilePath is not { } file) return null;
+        if (commit.Change == ProjectSessionChange.Activated) return synchronizer.OnShown(file);
+
+        if (commit.Change != ProjectSessionChange.Loaded) synchronizer.OnLeft(file);
+        return null;
+    }
+
     private void PublishTransitionCommitted(ProjectTransitionCommit commit)
     {
+        commit = commit with { TakenInFrom = TellSynchronizer(commit) };
         if (TransitionCommitted is not { } transitionCommitted)
         {
             return;

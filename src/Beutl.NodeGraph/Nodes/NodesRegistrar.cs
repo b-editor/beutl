@@ -78,6 +78,7 @@ public static class NodesRegistrar
             .Add<FilterEffectNode<LutEffect>>(GraphicsStrings.LutEffect)
             .Add<FilterEffectNode<BlendEffect>>(GraphicsStrings.BlendEffect)
             .Add<FilterEffectNode<Negaposi>>(GraphicsStrings.Negaposi)
+            .Add<FilterEffectNode<BackgroundRemoval>>(GraphicsStrings.BackgroundRemoval)
             .Add<FilterEffectNode<ChromaKey>>(GraphicsStrings.ChromaKey)
             .Add<FilterEffectNode<ColorKey>>(GraphicsStrings.ColorKey)
             .Add<FilterEffectNode<LumaKey>>(GraphicsStrings.LumaKey)

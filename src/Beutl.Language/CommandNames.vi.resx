@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Đổi easing</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Chọn chủ thể</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Huỷ chọn chủ thể</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Dán khung hình chính</value>
   </data>

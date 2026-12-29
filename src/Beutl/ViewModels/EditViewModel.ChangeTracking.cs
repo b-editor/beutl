@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Infrastructure;
 using Beutl.Editor.Operations;
 using Beutl.Graphics.Rendering;
@@ -314,6 +315,9 @@ public partial class EditViewModel
             ScheduleMediaFingerprints();
             NotifyMissingMedia();
         }
+
+        // Several elements can use the same media, and each of them can go or come.
+        this.GetRequiredService<MediaArrivals>().Refresh();
         // 影響を受けるタイムレンジを取得
         List<TimeRange> affectedRanges = GetAffectedTimeRanges(list, out List<TimeRange> followerRanges);
 

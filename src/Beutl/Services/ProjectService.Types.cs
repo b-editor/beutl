@@ -45,6 +45,9 @@ public partial class ProjectService
     internal sealed record ProjectTransitionCommit(ProjectSessionChange Change, ProjectSession Session)
     {
         internal Project Project => Session.Project;
+
+        // The computer whose version of the project the user sees for the first time, when the project became the one the editor shows.
+        internal RemoteControl.RemotePublicKey? TakenInFrom { get; init; }
     }
 
     // A close no user asked for, such as an idle unload. Where a close would prompt, it is aborted instead.

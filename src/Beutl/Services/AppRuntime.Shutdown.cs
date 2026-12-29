@@ -1,6 +1,7 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Helpers;
+using Beutl.Media.Source;
 using Beutl.ViewModels;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,7 @@ internal sealed partial class AppRuntime
     private readonly List<Task> _windowDisposals = [];
     private Task? _lastWindowDisposal;
     private bool _isLastWindowClosed;
+    private static readonly TimeSpan s_sharing = TimeSpan.FromSeconds(5);
     private readonly Action<BeutlApiApplication> _shutdownHandoff;
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
@@ -160,9 +162,12 @@ internal sealed partial class AppRuntime
     // Cancels a cycle in flight; the outbox keeps what it had not pushed for the next start.
     public void DisposeSettingsSync() => SettingsSync?.Dispose();
 
-    // Closes the relay socket, so the account's phones see this desktop go offline.
+    // Closes the relay socket, so the account's phones see this desktop go offline. The computers that share a project get what has
+    // been changed in it first: they could go on with an old version otherwise.
     public async ValueTask DisposeRemoteControlAsync()
     {
+        if (RemoteControl.Synchronizer is { } synchronizer) await synchronizer.FinishAsync(s_sharing);
+        OfflineMediaPlaceholder.IsExpected = null;
         await RemoteControl.DisposeAsync();
         _keepsAwakeForComputers.Dispose();
     }

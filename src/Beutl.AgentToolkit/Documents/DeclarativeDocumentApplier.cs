@@ -858,8 +858,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         JsonObject desired,
         JsonObject serializedPayload)
     {
-        // Lists (e.g. Element.Objects, KeyFrames) are cleared by their specialized handlers, never by nulling, and an
-        // unsaved field never appears in a document, so its absence carries no intent.
+        // Lists (e.g. Element.Objects, KeyFrames) are cleared by their specialized handlers, and an unsaved field never
+        // appears in a document, so its absence carries no intent. Some defaults are not null, as in
+        // ResetAbsentObjectProperties.
         foreach (IProperty field in SavedBaseFields(target))
         {
             if (field.ValueType.IsValueType
@@ -871,7 +872,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 continue;
             }
 
-            field.Value = null;
+            field.Value = field.DefaultValue;
         }
     }
 

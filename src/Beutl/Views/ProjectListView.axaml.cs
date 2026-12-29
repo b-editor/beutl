@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -65,6 +66,7 @@ public partial class ProjectListView : UserControl
 
     private void OnProjectListContainerPrepared(object? sender, ContainerPreparedEventArgs e)
     {
+        ProjectListHeadingView.Prepare(e.Container, projectList.Items[e.Index]);
         if (_movedItem is not null && ReferenceEquals(e.Container.DataContext, _movedItem))
         {
             _movedItem = null;
@@ -94,8 +96,8 @@ public partial class ProjectListView : UserControl
         base.OnDataContextChanged(e);
         if (_viewModel is not null)
         {
-            _viewModel.HostedRepositorySelected -= OnHostedRepositorySelected;
-            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged -= OnItemsChanged;
+            _viewModel.RemoteItemSelected -= OnRemoteItemSelected;
+            ((INotifyCollectionChanged)_viewModel.Rows).CollectionChanged -= OnItemsChanged;
         }
         _expandedSubscription?.Dispose();
         _expandedSubscription = null;
@@ -105,8 +107,8 @@ public partial class ProjectListView : UserControl
         _viewModel = DataContext as ProjectListViewModel;
         if (_viewModel is not null)
         {
-            _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
-            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged += OnItemsChanged;
+            _viewModel.RemoteItemSelected += OnRemoteItemSelected;
+            ((INotifyCollectionChanged)_viewModel.Rows).CollectionChanged += OnItemsChanged;
             _widthSubscription = _viewModel.PaneWidth.Subscribe(_ => ApplyPaneWidth());
             // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
@@ -247,10 +249,22 @@ public partial class ProjectListView : UserControl
         UpdateResizeGrip();
     }
 
-    // Selecting a hosted repository opens it the way the start screen does: cloning it first.
-    private async void OnHostedRepositorySelected(RecentProjectItem item)
+    // Selecting a hosted repository opens it the way the start screen does: cloning it first. A project of another computer opens when
+    // there is a copy here. Making one can take a while and fill the drive, so that is an item of the menu, which opens then.
+    private async void OnRemoteItemSelected(RecentProjectItem item)
     {
-        await OpenHostedRepositoryAsync(item);
+        if (item is not { Computer: { } computer, Project: { } project })
+        {
+            await OpenHostedRepositoryAsync(item);
+            return;
+        }
+
+        if (_viewModel?.Sync is not { } sync) return;
+
+        if (sync.Overview.FindCopy(computer, project.Id) is not null)
+            await RunAsync(_ => sync.OpenAsync(computer, project));
+        else if (projectList.ContainerFromItem(item) is { ContextFlyout: FAMenuFlyout menu } row)
+            menu.ShowAt(row, showAtPointer: row.IsPointerOver);
     }
 
     private async Task OpenHostedRepositoryAsync(RecentProjectItem item)
@@ -265,6 +279,12 @@ public partial class ProjectListView : UserControl
         if (sender is not FAMenuFlyout { Target.DataContext: RecentProjectItem item } menu
             || DataContext is not ProjectListViewModel viewModel)
         {
+            return;
+        }
+
+        if (!ProjectSyncMenu.Update(menu, menu.Items.OfType<FAMenuFlyoutItem>().First(), item, viewModel.Sync))
+        {
+            (e as CancelEventArgs)?.Cancel = true;
             return;
         }
 
@@ -289,7 +309,9 @@ public partial class ProjectListView : UserControl
         if (sender is not Control { DataContext: RecentProjectItem item } || DataContext is not ProjectListViewModel viewModel)
             return;
 
-        if (item.IsRemoteOnly)
+        if (item is { Computer: { } computer, Project: { } project } && viewModel.Sync is { } sync)
+            await RunAsync(_ => sync.OpenAsync(computer, project));
+        else if (item.IsRemoteOnly)
             await OpenHostedRepositoryAsync(item);
         else
             viewModel.Open(item);
@@ -377,6 +399,24 @@ public partial class ProjectListView : UserControl
         // scroll. At either end the list would select the focused entry, so the key is taken there too.
         if (panel.GetControl(direction, from, projectList.WrapSelection) is not Control next)
             return;
+
+        // Over the headings.
+        direction = direction switch
+        {
+            NavigationDirection.First => NavigationDirection.Down,
+            NavigationDirection.Last => NavigationDirection.Up,
+            _ => direction,
+        };
+        while (!next.IsEnabled)
+        {
+            if (panel.GetControl(direction, next, projectList.WrapSelection) is not Control beyond || ReferenceEquals(beyond, next))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            next = beyond;
+        }
 
         e.Handled = true;
         if (!ReferenceEquals(next, from))
