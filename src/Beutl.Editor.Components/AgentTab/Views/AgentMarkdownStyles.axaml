@@ -52,6 +52,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="LayoutMode" Value="Auto" />
         <Setter Property="Margin" Value="0" />
     </Style>
     <!-- The space around a table is inside its scroll viewer, so a wide table's scroll bar stays at the foot
@@ -63,6 +64,18 @@
          cells of the row. -->
     <Style Selector="md|MarkdownRenderer md|MarkdownTableCell">
         <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <!-- Stacked table header labels are plain TextBlocks; match the cell text's font and line height so each
+         label lines up with the first line of its value, and separate stacked records with a divider. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownTableCell:stacked /template/ TextBlock#PART_HeaderLabel">
+        <Setter Property="FontFamily" Value="{DynamicResource BeutlUIFontFamily}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="LineHeight" Value="23" />
+    </Style>
+    <Style Selector="md|MarkdownRenderer md|MarkdownTableCell:stacked:first-column:not(:first-data-row)">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="Padding" Value="0,7,0,3" />
     </Style>
     <!-- The bullets of the first four levels; LiveMarkdown's are smaller. A style here wins over its control
          theme, which also gives an ordered item's marker its number, so these are for bullets only. -->

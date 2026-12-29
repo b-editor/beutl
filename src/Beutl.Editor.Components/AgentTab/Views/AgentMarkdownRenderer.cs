@@ -54,6 +54,7 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     {
         UpdateProducer = new MarkdownUpdateProducer { Pipeline = s_pipeline };
         AddHandler(CodeBlock.CopyingToClipboardEvent, OnCopyCode);
+        AddHandler(CodeBlock.SyntaxHighlightRequestedEvent, OnSyntaxHighlightRequested);
         LinkClick += OnLinkClick;
         ActualThemeVariantChanged += (_, _) => UpdateCodeTheme();
         NodeHooks.Register<ListBlockNode>(afterUpdate: UpdateListItems);
@@ -260,6 +261,29 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private static void DefaultLaunchUrl(string url)
         => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
+
+    private static void OnSyntaxHighlightRequested(object? sender, SyntaxHighlightRequestedEventArgs e)
+    {
+        if (e.Handled || e.IsWarm)
+            return;
+
+        e.Handled = true;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                e.Prepare();
+                e.Complete();
+            }
+            catch (OperationCanceledException) when (e.CancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "Could not prepare syntax highlighting for '{Language}'.", e.Language);
+            }
+        }, e.CancellationToken);
+    }
 
     private static async void OnCopyCode(object? sender, RoutedEventArgs e)
     {
