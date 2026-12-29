@@ -4,6 +4,7 @@ using System.Text.Json;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.ProjectSync;
@@ -80,6 +81,12 @@ internal sealed class OtherProjects : IAsyncDisposable
         }
     }
 
+    // A project of a linked computer, to be used from here.
+    public OtherProjectSession CreateSession(OtherComputer computer, RemoteProject project) => new(_host, computer.Key, computer.Name, project);
+
+    // Where this computer keeps what it knows of another one. It goes with the link.
+    public string GetFolder(RemotePublicKey key) => Path.Combine(_directory, key.Fingerprint[..16]);
+
     private void OnLinksChanged(object? sender, EventArgs e) => FollowLinks();
 
     private void FollowLinks()
@@ -93,7 +100,7 @@ internal sealed class OtherProjects : IAsyncDisposable
             {
                 if (!RemotePublicKey.TryParse(device.Key, out RemotePublicKey? key) || _computers.ContainsKey(key)) continue;
 
-                string folder = Path.Combine(_directory, key.Fingerprint[..16]);
+                string folder = GetFolder(key);
                 var computer = new Computer(key, folder, Read(folder));
                 _computers[key] = computer;
                 computer.Ask.Set();

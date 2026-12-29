@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>このプロジェクトの別のコピーが、すでに同期されています。</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>「{0}」を読み込めません。</value></data>
   <data name="Arriving" xml:space="preserve"><value>{0} を受信中 {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>タイムラインは表示のみです。</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>この PC で編集</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>{0} に再接続しています…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} はオフラインです。最後の内容を表示しています。</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} で切断されました。</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>もう一度開く</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>プロジェクトが {0} にありません。</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} を開いています</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>承認待ち</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>エージェントが作業中</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} が接続しています</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>{0} を開いています。</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>切断</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>{0} のプロジェクトを開くには、{0} の Beutl を {1} に更新してください。</value>
+  </data>
 </root>

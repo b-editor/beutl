@@ -403,17 +403,18 @@ public sealed class ProjectSyncWindowTests
         await OpenAsync(Laptop.Drive.Get("projects/trip/trip.bep"));
 
         FAMenuFlyout menu = (await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Choose(menu, SyncStrings.CopyHere);
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", $"game: {ExportStrings.Preparing}");
         held.SetResult();
 
         await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The project did not open.");
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", $"game: {s_same}", "trip", $"# {StudioName} *", "game");
-        // It is here now, so it opens like any other.
-        Assert.That(ReadMenu((await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!), Is.EqualTo(new[] { Strings.Open }));
+        // It is here now, so nothing is copied.
         await OpenAsync(Laptop.Drive.Get("projects/trip/trip.bep"));
-        SyncedWindow.List.SelectedItem.Value = SyncedWindow.GetItem("game", isElsewhere: true);
+        menu = (await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!;
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.EditHere }));
+        Choose(menu, SyncStrings.EditHere);
         await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The copy did not open.");
         await SyncedWindow.UntilAsync(() => SyncedWindow.List.SelectedItem.Value == SyncedWindow.GetItem("game"), "The copy is what is shown.");
     }
@@ -466,7 +467,7 @@ public sealed class ProjectSyncWindowTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task A_click_on_a_project_of_another_computer_opens_its_menu(bool isStartScreen)
+    public async Task A_click_on_a_project_of_another_computer_copies_nothing(bool isStartScreen)
     {
         _window = await SyncedWindow.OpenAsync();
         string trip = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
@@ -482,16 +483,14 @@ public sealed class ProjectSyncWindowTests
         HeadlessTestHelpers.Render(5);
         ListBoxItem row = list.GetRealizedContainers().OfType<ListBoxItem>().Single(IsGame);
 
+        var menu = (FAMenuFlyout)row.ContextFlyout!;
         HeadlessTestHelpers.Click(row, move: true);
         HeadlessTestHelpers.Render();
 
-        var menu = (FAMenuFlyout)row.ContextFlyout!;
-        Assert.That(menu.IsOpen, Is.True);
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        await SyncedWindow.UntilAsync(() => TestShell.MainViewModel.OtherProject.Value is not null, "It does not open.");
+        Assert.That(menu.IsOpen, Is.False);
         Assert.That(Studio.Answered, Does.Not.Contain(RemoteComputerProjectMethods.Join));
-        if (!isStartScreen) Assert.That(SyncedWindow.List.SelectedItem.Value, Is.SameAs(SyncedWindow.GetItem("trip")), "This is still what is shown.");
-        Choose(menu, SyncStrings.CopyHere);
-        await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The project did not open.");
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
 
         static bool IsGame(ListBoxItem row) => row.DataContext is RecentProjectItem { Name: "game", Computer: not null };
     }
@@ -802,18 +801,18 @@ public sealed class ProjectSyncWindowTests
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RecentProjectItem item = await ListSlowProjectAsync(held.Task);
         FAMenuFlyout menu = (await _window!.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Choose(menu, SyncStrings.CopyHere);
         await SyncedWindow.UntilAsync(() => item.Sync.Value == ProjectSyncText.Preparing, "Nobody gets it ready.");
 
         menu = (await _window.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Cancel }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, Strings.Cancel }));
         Choose(menu, Strings.Cancel);
 
         await SyncedWindow.UntilAsync(() => item.Sync.Value is null, "It goes on.");
         held.SetResult();
         menu = (await _window.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Does.EndWith("trip.bep"));
     }
 

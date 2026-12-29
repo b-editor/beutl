@@ -15,8 +15,18 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal interface IAgentWorkspaceHost
 {
-    AgentRuntimeManager Runtime { get; }
+    IAgentRuntime Runtime { get; }
     AgentThreadSessionHub ThreadSessions { get; }
+
+    // The other computer that has the project and its agents, or null for this one. What needs the files or the scene here is not offered then.
+    string? ComputerName => null;
+
+    // The agents can be asked for something now.
+    bool IsReachable => true;
+
+    // The folder that the agents of a project work in. Null when it is on another computer: the paths in its threads name nothing here.
+    string? GetWorkingDirectory(string projectPath) => AgentRuntimeManager.GetWorkingDirectory(projectPath);
+
     IProperty<bool> FollowLiveMcpEdits { get; }
     string DefaultProviderId { get; }
     AgentPermissionMode DefaultPermissionMode { get; }

@@ -26,7 +26,7 @@ internal sealed partial class AgentComposerView
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         bool hasFiles = e.DataTransfer.Contains(DataFormat.File);
-        bool canDrop = hasFiles && _viewModel is { CanManage: true, ShowComposer: true }
+        bool canDrop = hasFiles && _viewModel is { IsHere: true, CanManage: true, ShowComposer: true }
             && SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()).Length > 0;
         ComposerCard.Classes.Set("dragover", canDrop);
         if (hasFiles)
@@ -45,7 +45,7 @@ internal sealed partial class AgentComposerView
             return;
         e.Handled = true;
         e.DragEffects = DragDropEffects.None;
-        if (_viewModel is not { CanManage: true, ShowComposer: true } model
+        if (_viewModel is not { IsHere: true, CanManage: true, ShowComposer: true } model
             || SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is not { Length: > 0 } paths)
             return;
 
@@ -56,7 +56,7 @@ internal sealed partial class AgentComposerView
     private async void OnPromptPasting(object? sender, RoutedEventArgs e)
     {
         if (e is not PastingFromClipboardEventArgs { Clipboard: { } clipboard }
-            || _viewModel is not { CanManage: true, ShowComposer: true } model)
+            || _viewModel is not { IsHere: true, CanManage: true, ShowComposer: true } model)
             return;
 
         e.Handled = true;

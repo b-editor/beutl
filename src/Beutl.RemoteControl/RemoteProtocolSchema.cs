@@ -95,6 +95,8 @@ public static class RemoteProtocolSchema
         typeof(RemoteFrameRectangle),
         typeof(RemoteFrameAttachment),
         typeof(RemoteThreadSent),
+        typeof(RemoteThreadEditParams),
+        typeof(RemoteProjectEnded),
         typeof(RemotePermissionResponseParams),
         typeof(RemoteQuestionAnswerParams),
         typeof(RemoteSurfaceResponseParams),

@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>此项目的另一个副本已在同步。</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>无法读取“{0}”。</value></data>
   <data name="Arriving" xml:space="preserve"><value>正在接收 {0}：{1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>时间轴仅供查看。</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>在此电脑上编辑</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>正在重新连接 {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} 处于离线状态。显示的是最后的内容。</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} 已断开连接。</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>重新打开</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>项目已不在 {0} 上。</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>正在打开 {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>等待批准</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>代理正在工作</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} 已连接</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>打开的项目：{0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>断开连接</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>要打开 {0} 上的项目，请将该电脑上的 Beutl 更新到 {1}。</value>
+  </data>
 </root>

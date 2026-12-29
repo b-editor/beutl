@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>Bu projenin başka bir kopyası zaten eşitleniyor.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>“{0}” okunamıyor.</value></data>
   <data name="Arriving" xml:space="preserve"><value>{0} alınıyor: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Zaman çizelgesi yalnızca görüntülenebilir.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Bu bilgisayarda düzenle</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Yeniden bağlanılıyor: {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} çevrimdışı. Bilinen son durum gösteriliyor.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>Bağlantı şu bilgisayarda sonlandırıldı: {0}.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Yeniden aç</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Proje artık şu bilgisayarda yok: {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Açılıyor: {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Onay bekliyor</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Ajan çalışıyor</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} bağlı</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Açık proje: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Bağlantıyı kes</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Şu bilgisayardaki projeleri açmak için oradaki Beutl’u {1} sürümüne güncelleyin: {0}.</value>
+  </data>
 </root>

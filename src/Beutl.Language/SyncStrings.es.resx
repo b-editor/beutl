@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>Ya se sincroniza otra copia de este proyecto.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>No se puede leer «{0}».</value></data>
   <data name="Arriving" xml:space="preserve"><value>Recibiendo {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>La línea de tiempo es de solo lectura.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Editar en este equipo</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconectando con {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} no tiene conexión. Se muestra el último estado conocido.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} cerró la conexión.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Abrir de nuevo</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>El proyecto ya no está en {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Abriendo {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Esperando aprobación</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>El agente está trabajando</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} está conectado</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Proyecto abierto: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Para abrir proyectos de {0}, actualiza Beutl en ese equipo a {1}.</value>
+  </data>
 </root>

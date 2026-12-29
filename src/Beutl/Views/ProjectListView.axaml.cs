@@ -249,23 +249,8 @@ public partial class ProjectListView : UserControl
         UpdateResizeGrip();
     }
 
-    // Selecting a hosted repository opens it the way the start screen does: cloning it first. A project of another computer opens when
-    // there is a copy here. Making one can take a while and fill the drive, so that is an item of the menu, which opens then.
-    private async void OnRemoteItemSelected(RecentProjectItem item)
-    {
-        if (item is not { Computer: { } computer, Project: { } project })
-        {
-            await OpenHostedRepositoryAsync(item);
-            return;
-        }
-
-        if (_viewModel?.Sync is not { } sync) return;
-
-        if (sync.Overview.FindCopy(computer, project.Id) is not null)
-            await RunAsync(_ => sync.OpenAsync(computer, project));
-        else if (projectList.ContainerFromItem(item) is { ContextFlyout: FAMenuFlyout menu } row)
-            menu.ShowAt(row, showAtPointer: row.IsPointerOver);
-    }
+    // Selecting a hosted repository opens it the way the start screen does: cloning it first.
+    private async void OnRemoteItemSelected(RecentProjectItem item) => await OpenHostedRepositoryAsync(item);
 
     private async Task OpenHostedRepositoryAsync(RecentProjectItem item)
     {
@@ -293,7 +278,7 @@ public partial class ProjectListView : UserControl
         {
             menuItem.IsVisible = menuItem.Tag switch
             {
-                // Closing keeps the entry, so it is only for a project that is loaded.
+                // Closing keeps the entry, so it is only for a project that is loaded, or one of another computer that shows.
                 "close" => loaded,
                 // Not where no window can open, as in the previewer.
                 "newWindow" => viewModel.CanOpenInNewWindow(item),
@@ -309,9 +294,7 @@ public partial class ProjectListView : UserControl
         if (sender is not Control { DataContext: RecentProjectItem item } || DataContext is not ProjectListViewModel viewModel)
             return;
 
-        if (item is { Computer: { } computer, Project: { } project } && viewModel.Sync is { } sync)
-            await RunAsync(_ => sync.OpenAsync(computer, project));
-        else if (item.IsRemoteOnly)
+        if (item.UnclonedRepositoryId is not null)
             await OpenHostedRepositoryAsync(item);
         else
             viewModel.Open(item);

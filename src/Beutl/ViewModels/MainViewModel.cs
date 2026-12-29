@@ -128,6 +128,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             _editorService.AgentWorkspaceHost?.ThreadSessions.StopTurnsOfProjectsNotLoaded(
                 file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft));
 
+        OtherProjects = new OtherProjectSlot(_projectService, Services);
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         // What the user picks of a scene in a window of its own brings that window to the front.
         Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
@@ -141,7 +142,10 @@ public sealed partial class MainViewModel : BasePageViewModel
         NameOfOpenProject = _projectService.CurrentProject.Select(v =>
                 v is { Uri.LocalPath: { } path } ? Path.GetFileName(path) : null)
             .ToReadOnlyReactivePropertySlim();
-        WindowTitle = NameOfOpenProject.Select(v => string.IsNullOrWhiteSpace(v) ? "Beutl" : $"Beutl - {v}")
+        IObservable<string?> otherProjectName = OtherProjects.Current.Select(static project
+            => project?.FileName.Select(string? (name) => $"{name} ({project.ComputerName})") ?? Observable.Return<string?>(null)).Switch();
+        WindowTitle = NameOfOpenProject.CombineLatest(otherProjectName, static (own, other) => own ?? other)
+            .Select(v => string.IsNullOrWhiteSpace(v) ? "Beutl" : $"Beutl - {v}")
             .ToReadOnlyReactivePropertySlim("Beutl");
         TitleBreadcrumbBar = new TitleBreadcrumbBarViewModel(this, _editorService);
         TitleBarBranch = new TitleBarBranchViewModel(notifications,
@@ -230,6 +234,21 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     // What the user does with projects on other computers. Null when this Beutl has nothing to do with others.
     internal ProjectSyncCommands? ProjectSync { get; private set; }
+
+    internal OtherProjectSlot OtherProjects { get; }
+
+    // The project of another computer that the window shows in place of an editor.
+    internal IReadOnlyReactiveProperty<OtherProjectViewModel?> OtherProject => OtherProjects.Current;
+
+    // What a click on a project of another computer does: it is used over there. While that computer is away, the copy here opens, if there
+    // is one.
+    internal async Task OpenElsewhereAsync(RecentProjectItem item)
+    {
+        if (item is not { Computer: { } computer, Project: { } project } || ProjectSync is not { } commands) return;
+
+        if (!item.IsAway.Value) await OtherProjects.ShowAsync(computer, project, commands);
+        else if (commands.Overview.FindCopy(computer, project.Id) is not null) await commands.OpenAsync(computer, project);
+    }
 
     // Both are those of the app, unless a test gives others.
     internal void BindProjectSync(ProjectSynchronizer? synchronizer, ProjectSyncOverview? overview)

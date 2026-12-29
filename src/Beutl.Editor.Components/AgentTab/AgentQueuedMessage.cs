@@ -41,8 +41,12 @@ internal sealed class AgentQueuedMessage(
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
     public bool IsContinuation { get; private init; }
 
-    public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider)
-        => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true };
+    // The ID that its turn has, when somebody else has chosen it: another computer that sends it, or the one that has started the turn
+    // (IAgentRuntime.TurnStartedElsewhere).
+    public Guid? TurnId { get; init; }
+
+    public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider, Guid? turnId = null)
+        => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true, TurnId = turnId };
 
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
     {

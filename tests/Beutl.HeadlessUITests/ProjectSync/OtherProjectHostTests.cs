@@ -1,0 +1,317 @@
+﻿using Avalonia.Headless.NUnit;
+using Beutl.Agents;
+using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
+using Beutl.RemoteControl.Tests;
+using Beutl.Services;
+using Beutl.Services.OtherComputers;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Moq;
+
+namespace Beutl.HeadlessUITests.ProjectSync;
+
+// A project of another computer with the real host on that computer: its window, its agents with a script in place of a model, and what it
+// tells of them. The other side is the Agent tab of the computer that uses the project.
+[TestFixture, NonParallelizable]
+public sealed class OtherProjectHostTests
+{
+    private string _directory = null!;
+    private Harness _computers = null!;
+
+    // The tab in the window of the studio, and the one on the laptop.
+    private AgentTabViewModel There => _computers.There;
+
+    private AgentTabViewModel Here => _computers.Here;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _directory = Path.Combine(Path.GetTempPath(), "beutl-other-project", Guid.NewGuid().ToString("N"));
+        _computers = await Harness.StartAsync(_directory);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _computers.DisposeAsync();
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    // What the user reads in a conversation. The text of an answer comes in pieces, and a tool call changes while it runs.
+    private static string[] Read(AgentTabViewModel tab) =>
+    [
+        .. tab.Timeline.Select(item => item switch
+        {
+            AgentUserItem user => $"> {user.Text}",
+            AgentAssistantItem answer => answer.Text,
+            AgentToolItem tool => $"[{tool.ToolName}: {tool.Output}]",
+            AgentPermissionItem permission => $"({permission.ResolutionText})",
+            AgentQuestionItem question => $"({question.ResolutionText})",
+            _ => "",
+        }).Where(text => text.Length > 0),
+    ];
+
+    private async Task UntilSameAsync()
+    {
+        try
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Here.IsRunning && !There.IsRunning && Read(Here).SequenceEqual(Read(There)), TestLimits.Hang);
+        }
+        catch (TimeoutException)
+        {
+            Assert.That(Read(Here), Is.EqualTo(Read(There)));
+            Assert.That((Here.IsRunning, There.IsRunning), Is.EqualTo((false, false)));
+        }
+    }
+
+    private static Task UntilAsync(Func<bool> condition, string message) => HeadlessTestHelpers.WaitUntilAsync(condition, TestLimits.Hang, message);
+
+    // Selects the thread that the other tab shows.
+    private static async Task FollowAsync(AgentTabViewModel tab, Guid thread)
+    {
+        await tab.RefreshThreadsAsync();
+        await tab.SelectThreadAsync(tab.Threads.Single(known => known.Id == thread));
+    }
+
+    private void Answer(AgentTurnRequest request, params string[] pieces)
+    {
+        (Guid thread, Guid turn, _, _) = request;
+        foreach (string piece in pieces) _computers.Bridge.Emit(new AgentAssistantTextDelta(thread, turn, DateTimeOffset.UtcNow, piece, "answer"));
+        _computers.Bridge.Emit(new AgentAssistantMessageCompleted(thread, turn, DateTimeOffset.UtcNow, string.Concat(pieces), "answer"));
+    }
+
+    [AvaloniaTest]
+    public async Task A_message_from_here_runs_over_there_and_both_read_the_same()
+    {
+        AgentPermissionDecision? decision = null;
+        IReadOnlyDictionary<string, string[]>? answers = null;
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            (Guid thread, Guid turn, _, _) = request;
+            _computers.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "1", "read_scene", "beutl"));
+            _computers.Bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, "1", AgentToolStatus.Completed, [new AgentToolOutput("text", "One title")]));
+            decision = await _computers.Bridge.AskPermissionAsync(request, "Write a file", null, cancellationToken);
+            answers = await _computers.Bridge.AskQuestionAsync(request, [new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")])], cancellationToken);
+            Answer(request, "The title ", "is ", "red.");
+        };
+
+        Here.Prompt = "Make the title red";
+        Task sending = Here.SendAsync();
+        await UntilAsync(() => Here.HasActivePermission, "Nobody here is asked for the permission.");
+        await FollowAsync(There, Here.SelectedThreadId!.Value);
+        await UntilAsync(() => There.HasActivePermission, "Nobody there is asked for the permission.");
+        Here.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+        await UntilAsync(() => Here.HasActiveQuestion && There.HasActiveQuestion, "Nobody is asked the question.");
+        AgentQuestionItem question = Here.ActiveQuestion!;
+        question.Questions[0].SelectedIndex = 1;
+        question.Advance();
+        await sending.WaitAsync(TestLimits.Hang);
+
+        await UntilSameAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(Here)[^1], Is.EqualTo("The title is red."));
+            Assert.That(Read(Here)[0], Is.EqualTo("> Make the title red"));
+            Assert.That(decision, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+            Assert.That(answers!["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(Here.ThreadTitle, Is.EqualTo(There.ThreadTitle));
+        });
+
+        // It is also the same when both read it again. What was answered is not kept.
+        Guid thread = Here.SelectedThreadId!.Value;
+        foreach (AgentTabViewModel tab in new[] { Here, There })
+        {
+            await tab.NewThreadAsync();
+            await FollowAsync(tab, thread);
+        }
+
+        await UntilSameAsync();
+        Assert.That(Read(Here), Has.Length.EqualTo(5));
+    }
+
+    [AvaloniaTest]
+    public async Task A_turn_that_begins_over_there_is_followed_answered_and_stopped_from_here()
+    {
+        var asked = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            if (request.Text == "First")
+            {
+                Answer(request, "Done.");
+                return;
+            }
+
+            _computers.Bridge.Emit(new AgentAssistantTextDelta(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "I begin. ", "1"));
+            asked.SetResult(await _computers.Bridge.AskPermissionAsync(request, "Write a file", null, cancellationToken));
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        };
+        There.Prompt = "First";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+        await FollowAsync(Here, There.SelectedThreadId!.Value);
+        await UntilSameAsync();
+
+        // While the thread shows here.
+        There.Prompt = "Second";
+        Task sending = There.SendAsync();
+        await UntilAsync(() => Here.IsRunning && Here.HasActivePermission, "The turn does not show here.");
+        Here.ActivePermission!.Respond(AgentPermissionDecision.RejectOnce);
+        Assert.That(await asked.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(AgentPermissionDecision.RejectOnce));
+        await UntilAsync(() => !There.HasActivePermission, "The question stays there.");
+
+        // And when it is opened in the middle of a turn.
+        Guid thread = Here.SelectedThreadId!.Value;
+        await Here.NewThreadAsync();
+        await FollowAsync(Here, thread);
+        await UntilAsync(() => Here.IsRunning, "The turn does not show here.");
+        await Here.StopAsync();
+        await sending.WaitAsync(TestLimits.Hang);
+        await UntilSameAsync();
+        Assert.That(Read(Here), Does.Contain("I begin. "));
+    }
+
+    // One answer has fifty of them.
+    [AvaloniaTest]
+    public async Task A_long_conversation_comes_in_order()
+    {
+        _computers.Bridge.Script = (request, _) =>
+        {
+            Answer(request, $"Answer to {request.Text}");
+            return Task.CompletedTask;
+        };
+        for (int i = 0; i < 120; i++)
+        {
+            There.Prompt = $"{i}";
+            await There.SendAsync().WaitAsync(TestLimits.Hang);
+        }
+
+        await FollowAsync(Here, There.SelectedThreadId!.Value);
+        await UntilSameAsync();
+        Assert.That(Read(Here).Where(text => text.StartsWith("> ", StringComparison.Ordinal)), Is.EqualTo(Enumerable.Range(0, 120).Select(i => $"> {i}")));
+    }
+
+    [AvaloniaTest]
+    public async Task The_timeline_follows_the_scene()
+    {
+        Assert.That(_computers.Session.Timeline!.Tracks, Is.Empty);
+        var element = new Element { Name = { Value = "Title" } };
+        element.Start.Value = MediaTime.FromSeconds(1);
+        element.Length.Value = MediaTime.FromSeconds(2);
+        element.ZIndex.Value = 3;
+        _computers.Editor.Scene.Children.Add(element);
+        await UntilAsync(() => _computers.Session.Timeline is { Tracks: [{ Index: 3, Elements: [{ Name: "Title", Start: 1, Length: 2 }] }] }, "The element does not show.");
+    }
+
+    [AvaloniaTest]
+    public async Task Disconnect_over_there_ends_it()
+    {
+        using var notices = new NotificationCapture(TestShell.Notifications);
+        await _computers.Session.DisposeAsync();
+        await _computers.OpenAsync();
+        Notification notice = notices.All.Single(notice => notice.Title == string.Format(Language.SyncStrings.Visit_Title, "MacBook Air"));
+        notice.Actions!.Single().Callback();
+        await UntilAsync(() => _computers.Session.State == OtherProjectState.Ended, "It goes on.");
+
+        _computers.Session.Open();
+        await UntilAsync(() => _computers.Session.State == OtherProjectState.Open, "It does not open again.");
+    }
+
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly List<Func<Task>> _ending = [];
+        private readonly FakeRelay _relay = new();
+        private string _directory = "";
+        private AgentEditorTestWorkspace _agents = null!;
+        private RemoteControlService _studio = null!;
+        private RemoteDesktopHost _laptop = null!;
+        private RemoteProject _project = null!;
+        private OtherProjectAgentHost _host = null!;
+
+        public AgentTabTestBridge Bridge => _agents.Bridge;
+
+        // The scene that the window of the studio shows.
+        public EditViewModel Editor { get; private set; } = null!;
+
+        public AgentTabViewModel There { get; private set; } = null!;
+
+        public OtherProjectSession Session { get; private set; } = null!;
+
+        public AgentTabViewModel Here { get; private set; } = null!;
+
+        public static async Task<Harness> StartAsync(string directory)
+        {
+            var all = new Harness { _directory = directory };
+            (Project project, _, all.Editor) = await TestShell.OpenNewSceneAsync("trip");
+            string file = project.Uri!.LocalPath;
+            ViewConfig view = TestShell.Configuration.ViewConfig;
+            view.RecentProjects.Insert(0, file);
+            all._ending.Add(() =>
+            {
+                view.RecentProjects.Remove(file);
+                return Task.CompletedTask;
+            });
+            all._agents = new AgentEditorTestWorkspace("other-project");
+            all._ending.Add(async () => await all._agents.DisposeAsync());
+            all.There = all._agents.Host.CreateWorkspace(all.Editor)!;
+            await all.There.InitializeAsync();
+
+            var api = RemoteTestPhone.CreateApi();
+            all._ending.Add(async () => await api.DisposeAsync());
+            var sources = new AppRemoteProjectSources(
+                BeutlApplication.Current, view, all._agents.Host.Runtime, TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(),
+                TestShell.Configuration.EditorConfig, api, TestShell.Configuration);
+            all._studio = new RemoteControlService(
+                api, TestShell.Notifications, Path.Combine(directory, "studio"), sources,
+                connectRelay: (key, _) => all._relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "Studio PC", "Test OS"));
+            all._ending.Add(async () => await all._studio.DisposeAsync());
+            var store = new RemoteDeviceStore(Path.Combine(directory, "laptop"));
+            all._laptop = new RemoteDesktopHost(store, new RemoteDesktopHostOptions
+            {
+                ConnectRelay = (key, _) => all._relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "MacBook Air", "Test OS"),
+                Info = new RemotePeerInfo("Beutl", "test"),
+                Capabilities = [],
+                SessionInitialized = _ => { },
+                PeerTimeout = TestLimits.Hang,
+            });
+            all._ending.Add(async () => await all._laptop.DisposeAsync());
+            await all._studio.UpdateCompletion;
+            all._laptop.Start(allowControl: false);
+            all._studio.Host.Start();
+            await UntilAsync(() => all._laptop.Status == RemoteRelayStatus.Online && all._studio.Host.Status == RemoteRelayStatus.Online, "The computers are not online.");
+            all._studio.Store.Link(new RemoteTrustedDevice(all._laptop.PublicKey!.Value, "MacBook Air", "macOS", DateTimeOffset.UtcNow));
+            await all._studio.UpdateCompletion;
+            // A change of the store stops a host whose user is signed out.
+            all._studio.Host.Start();
+            store.Link(new RemoteTrustedDevice(all._studio.Host.PublicKey!.Value, "Studio PC", "Windows", DateTimeOffset.UtcNow));
+            await UntilAsync(() => all._laptop.OnlinePeers.Any(peer => peer.Key == all._studio.Host.PublicKey!.Value), "The laptop does not see the studio.");
+            all._project = (await all._studio.Projects!.ListAsync(CancellationToken.None)).Projects.Single(listed => listed.Path == file);
+            await all.OpenAsync();
+            return all;
+        }
+
+        public async Task OpenAsync()
+        {
+            Session = new OtherProjectSession(_laptop, _studio.Host.PublicKey!, "Studio PC", _project);
+            Session.Open();
+            await UntilAsync(() => Session.State == OtherProjectState.Open, $"The project does not open: {Session.Failure}");
+            string path = Path.Combine(_directory, "here", "project.bep");
+            var runtime = new OtherProjectAgentRuntime(Session, path);
+            _host = new OtherProjectAgentHost(runtime, "Studio PC", new AiAgentConfig(), Path.Combine(_directory, "here"), soundPlayer: null, notifications: null);
+            await runtime.LoadProvidersAsync(CancellationToken.None);
+            Here = new AgentTabViewModel(_host, Mock.Of<Extensibility.IEditorContext>(), path);
+            await Here.InitializeAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Here.Dispose();
+            await _host.DisposeAsync();
+            await Session.DisposeAsync();
+            There.Dispose();
+            foreach (Func<Task> end in Enumerable.Reverse(_ending)) await end();
+            await _relay.DisposeAsync();
+        }
+    }
+}

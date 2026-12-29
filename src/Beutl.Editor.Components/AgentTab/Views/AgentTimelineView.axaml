@@ -85,14 +85,26 @@
                             ToolTip.Tip="{x:Static lang:AgentStrings.CopyMessage}" AutomationProperties.Name="{x:Static lang:AgentStrings.CopyMessage}">
                         <icons:FluentIcon Icon="Copy" FontSize="13" />
                     </Button>
-                    <Button x:Name="EditUserMessage" Classes="agent-message-action" Click="OnEditMessage" IsVisible="{Binding HasTurn}"
+                    <Button x:Name="EditUserMessage" Classes="agent-message-action" Click="OnEditMessage"
                             IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                             ToolTip.Tip="{x:Static lang:AgentStrings.EditFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.EditFromHere}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasTurn" />
+                                <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <icons:FluentIcon Icon="Edit" FontSize="13" />
                     </Button>
-                    <Button x:Name="ForkUserMessage" Classes="agent-message-action" Click="OnForkMessage" IsVisible="{Binding HasTurn}"
+                    <Button x:Name="ForkUserMessage" Classes="agent-message-action" Click="OnForkMessage"
                             IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                             ToolTip.Tip="{x:Static lang:AgentStrings.ForkFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.ForkFromHere}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasTurn" />
+                                <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <icons:FluentIcon Icon="BranchFork" FontSize="13" />
                     </Button>
                 </StackPanel>
@@ -135,14 +147,26 @@
                                     ToolTip.Tip="{x:Static lang:AgentStrings.CopyResponse}" AutomationProperties.Name="{x:Static lang:AgentStrings.CopyResponse}">
                                 <icons:FluentIcon Icon="Copy" FontSize="13" />
                             </Button>
-                            <Button x:Name="RetryAssistantMessage" Classes="agent-message-action" Click="OnRetryMessage" IsVisible="{Binding CanRetry}"
+                            <Button x:Name="RetryAssistantMessage" Classes="agent-message-action" Click="OnRetryMessage"
                                     IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                                     ToolTip.Tip="{x:Static lang:AgentStrings.RetryTurn}" AutomationProperties.Name="{x:Static lang:AgentStrings.RetryTurn}">
+                                <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="CanRetry" />
+                                        <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                                    </MultiBinding>
+                                </Button.IsVisible>
                                 <icons:FluentIcon Icon="ArrowSync" FontSize="13" />
                             </Button>
-                            <Button x:Name="ForkAssistantMessage" Classes="agent-message-action" Click="OnForkMessage" IsVisible="{Binding HasTurn}"
+                            <Button x:Name="ForkAssistantMessage" Classes="agent-message-action" Click="OnForkMessage"
                                     IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                                     ToolTip.Tip="{x:Static lang:AgentStrings.ForkFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.ForkFromHere}">
+                                <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="HasTurn" />
+                                        <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                                    </MultiBinding>
+                                </Button.IsVisible>
                                 <icons:FluentIcon Icon="BranchFork" FontSize="13" />
                             </Button>
                         </StackPanel>

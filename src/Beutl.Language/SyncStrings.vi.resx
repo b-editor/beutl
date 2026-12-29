@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>Một bản sao khác của dự án này đã được đồng bộ.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>Không thể đọc “{0}”.</value></data>
   <data name="Arriving" xml:space="preserve"><value>Đang nhận {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Timeline chỉ để xem.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Chỉnh sửa trên máy tính này</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Đang kết nối lại với {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} đang ngoại tuyến. Đây là trạng thái gần nhất.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} đã ngắt kết nối.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Mở lại</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Dự án không còn trên {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Đang mở {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Đang chờ phê duyệt</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Tác nhân đang làm việc</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} đã kết nối</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Dự án đang mở: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Ngắt kết nối</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Để mở dự án trên {0}, hãy cập nhật Beutl trên đó lên {1}.</value>
+  </data>
 </root>

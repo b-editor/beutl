@@ -1149,4 +1149,7 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Cette carte a été créée par une version plus récente ou indisponible de Beutl.</value>
   </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} sur {0}</value>
+  </data>
 </root>

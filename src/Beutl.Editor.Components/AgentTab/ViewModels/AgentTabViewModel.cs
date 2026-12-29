@@ -97,12 +97,15 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public IReadOnlyList<AgentPermissionChoiceItem> PermissionModes { get; } = AgentPermissionChoiceItem.CreateAll();
 
-    public IReadOnlyList<AgentStarterPrompt> StarterPrompts { get; } =
+    private readonly AgentStarterPrompt[] _starterPrompts =
     [
         new(AgentStrings.StarterReviewFrame, AgentStrings.StarterReviewFramePrompt, Icon.Image),
         new(AgentStrings.StarterSuggestCuts, AgentStrings.StarterSuggestCutsPrompt, Icon.Cut),
         new(AgentStrings.StarterRefineTitle, AgentStrings.StarterRefineTitlePrompt, Icon.TextEditStyle)
     ];
+
+    // For another computer, no frame is the current one.
+    public IReadOnlyList<AgentStarterPrompt> StarterPrompts => IsHere ? _starterPrompts : _starterPrompts[1..];
 
     public AgentThreadMetadata? SelectedThread => _selectedThread;
     public Guid? SelectedThreadId => _selectedThread?.Id;
@@ -150,7 +153,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
     public string ProviderStatusLabel => SelectedProvider is { } provider
-        ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
+        ? $"{(_host.ComputerName is { } computer ? string.Format(AgentStrings.ProviderElsewhere, computer, provider.Name) : provider.Name)} · {provider.Availability}"
+        : AgentStrings.NoProvider;
 
     public AgentPermissionChoiceItem SelectedPermissionMode => _permissionMode;
 
@@ -160,10 +164,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         set => _host.FollowLiveMcpEdits.Value = value;
     }
 
+    // The project and its agents are on this computer (IAgentWorkspaceHost.ComputerName).
+    public bool IsHere => _host.ComputerName is null;
+
+    // False while the computer with the agents is away. The conversation can still be read then.
+    public bool IsReachable => _host.IsReachable;
+
     internal AgentThreadController? Controller => _controller;
     public bool IsRunning => _controller?.IsRunning == true;
     public bool ShowEmptyState => !IsRunning && _timeline.Count == 0;
-    public bool CanManage => !_disposed && _managementCompletion is null && !_sessions.Lifetime.IsCancellationRequested;
+    public bool CanManage => !_disposed && _host.IsReachable && _managementCompletion is null && !_sessions.Lifetime.IsCancellationRequested;
     public bool CanManageSelected => CanManage && _selectedThread is not null;
     public bool CanDeleteSelected => CanManageSelected && _controller?.CanConfigure == true;
     public bool CanConfigure => CanManage && (_controller?.CanConfigure ?? true);
@@ -330,6 +340,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(ThreadArchiveLabel));
         NotifyAvailability();
     }
+
+    internal void OnReachabilityChanged() => NotifyAvailability();
 
     internal Task RenameThreadAsync(AgentThreadMetadata thread, string name, bool isAutomatic = false) => ManageAsync(async ct =>
     {
@@ -533,6 +545,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         if (_escapeStopTurn.HasValue && (!CanStop || _escapeStopTurn != _controller?.ActiveTurnId))
             ClearEscapeStopHint();
         Notify(
+            nameof(IsReachable),
             nameof(CanManage),
             nameof(CanManageSelected),
             nameof(CanRegenerateTitle),

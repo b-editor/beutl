@@ -2857,6 +2857,14 @@
           "description": "The provider uses this model when none is chosen.",
           "type": "boolean",
           "default": false
+        },
+        "shortName": {
+          "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2914,6 +2922,14 @@
                 "description": "The provider uses this model when none is chosen.",
                 "type": "boolean",
                 "default": false
+              },
+              "shortName": {
+                "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -2922,6 +2938,22 @@
               "reasoningEfforts"
             ]
           }
+        },
+        "brand": {
+          "description": "Whose mark stands for it, such as \"ClaudeCode\" or \"Codex\"; absent when nobody's does.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "version": {
+          "description": "The version of its CLI, when that is known.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2986,6 +3018,14 @@
                       "description": "The provider uses this model when none is chosen.",
                       "type": "boolean",
                       "default": false
+                    },
+                    "shortName": {
+                      "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -2994,6 +3034,22 @@
                     "reasoningEfforts"
                   ]
                 }
+              },
+              "brand": {
+                "description": "Whose mark stands for it, such as \"ClaudeCode\" or \"Codex\"; absent when nobody's does.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "version": {
+                "description": "The version of its CLI, when that is known.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -6003,6 +6059,19 @@
         "project"
       ]
     },
+    "RemoteProjectEnded": {
+      "description": "The parameters of projects/ended: the host's user has ended what the client does with a project. The host has closed it for the client, which does not open it again by itself.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
     "RemoteProjectList": {
       "description": "The result of projects/list: the host's recent projects, most recent first.",
       "type": "object",
@@ -6205,6 +6274,25 @@
                 ],
                 "format": "date-time",
                 "default": null
+              },
+              "reasoningEffort": {
+                "description": "The reasoning effort, when one was chosen.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "permissionMode": {
+                "description": "What the agent may do without asking.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RemotePermissionMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -6794,6 +6882,92 @@
         "threadId"
       ]
     },
+    "RemoteThreadEditParams": {
+      "description": "The parameters of threads/edit. What is absent stays as it is.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The thread's title.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "isPinned": {
+          "description": "Whether the thread is pinned to the top of the list.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "isArchived": {
+          "description": "Whether the thread is archived.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "model": {
+          "description": "The agent and the model. ThreadBusy while a turn runs.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "providerId": {
+              "description": "The provider's ID from agents/providers.",
+              "type": "string"
+            },
+            "model": {
+              "description": "The model's ID; the provider's default when absent.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "reasoningEffort": {
+              "description": "The reasoning effort; the model's default when absent.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "providerId"
+          ],
+          "default": null
+        },
+        "permissionMode": {
+          "description": "What the agent may do without asking. ThreadBusy while a turn runs.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId"
+      ]
+    },
     "RemoteThreadEvents": {
       "description": "The parameters of threads/event: events of a subscribed thread, oldest first. Text deltas arriving close together are joined into one.",
       "type": "object",
@@ -7019,6 +7193,25 @@
                 ],
                 "format": "date-time",
                 "default": null
+              },
+              "reasoningEffort": {
+                "description": "The reasoning effort, when one was chosen.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "permissionMode": {
+                "description": "What the agent may do without asking.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RemotePermissionMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -7168,6 +7361,14 @@
             ]
           },
           "default": null
+        },
+        "turnId": {
+          "description": "The ID that the turn of the message gets, a GUID that the thread does not have yet. The host chooses one when it is absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -7269,6 +7470,25 @@
           ],
           "format": "date-time",
           "default": null
+        },
+        "reasoningEffort": {
+          "description": "The reasoning effort, when one was chosen.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "permissionMode": {
+          "description": "What the agent may do without asking.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

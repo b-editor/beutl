@@ -16,7 +16,8 @@ public sealed partial class ElementViewModel
 
     private void InitializeArrival()
         => Arrival = (Timeline.EditorContext.GetService<MediaArrivals>()?.Elements
-                ?? Observable.Return<IReadOnlyDictionary<Element, MediaArrival>>(new Dictionary<Element, MediaArrival>()))
+                // One that has ended would leave out the name as well.
+                ?? Observable.Never<IReadOnlyDictionary<Element, MediaArrival>>().StartWith(new Dictionary<Element, MediaArrival>()))
             .Select(elements => elements.GetValueOrDefault(Model))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);

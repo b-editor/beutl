@@ -929,4 +929,7 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>이 카드는 더 새로운 버전 또는 사용할 수 없는 버전의 Beutl에서 만들어졌습니다.</value>
   </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0}의 {1}</value>
+  </data>
 </root>

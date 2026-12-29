@@ -155,6 +155,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | The state of something, in a word | `StatusLabel` |
 | Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
+| A project that stays on another computer | `OtherProjectView`, in the place of the editor and with its parts: the same tabs, Agent tab, and timeline. What needs the project here is left out and not disabled. A bar above the picture says what can be done, and in the color of a warning when that computer is away. What was there last stays, dimmed, until it is back |
 
 ## Popups
 
@@ -239,7 +240,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
 - The menu of a thing lists only what can be done with it as it is now, such as the analyses that a sound has, and leaves out the rest. A menu that shows what cannot be used is too long to find anything in.
-- What takes long or fills the drive, such as getting a project from another computer, does not begin with a click on its row. The click opens the menu, whose item says what happens.
+- What takes long or fills the drive, such as getting a project from another computer, does not begin with a click on its row. A click opens the project where it is, and the item of the menu that copies it says so.
 - An item in the menu of a selected element that gives a value, such as a color or a lock, gives it to every element that is selected with it, in one step of the history. Those that cannot take it stay as they are, as a locked element keeps its color but can be unlocked. The check of such an item shows the state of the element that was clicked, or of the first of the others while that one cannot take the value. A click gives the other state to all of them, so they are the same afterwards, and a second click turns them back.
 - What a menu is opened for most often is the nearest to the pointer (`NearestFirstMenuFlyout`). The groups of the menu are in the opposite order when it opens above the pointer.
 - Every item of a menu has its name, also Copy and Delete. A row of icons without names saves room, but one has to find out what they stand for.

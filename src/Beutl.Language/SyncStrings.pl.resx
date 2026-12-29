@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>Inna kopia tego projektu jest już synchronizowana.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>Nie można odczytać pliku „{0}”.</value></data>
   <data name="Arriving" xml:space="preserve"><value>Odbieranie {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Oś czasu jest tylko do podglądu.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Edytuj na tym komputerze</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Ponowne łączenie z komputerem {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>Komputer {0} jest offline. Wyświetlany jest ostatni znany stan.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>Komputer {0} zakończył połączenie.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Otwórz ponownie</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Projektu nie ma już na komputerze {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Otwieranie: {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Oczekuje na zatwierdzenie</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Agent pracuje</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>Komputer {0} jest połączony</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Otwarty projekt: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Rozłącz</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Aby otwierać projekty z komputera {0}, zaktualizuj na nim Beutl do wersji {1}.</value>
+  </data>
 </root>

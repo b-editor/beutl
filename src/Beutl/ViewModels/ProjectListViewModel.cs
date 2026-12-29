@@ -36,6 +36,7 @@ public sealed class ProjectListViewModel : IDisposable
     private readonly HashSet<string> _loadedCanonicalFiles = new(StringComparer.Ordinal);
     private readonly Dictionary<RecentProjectItem, IDisposable> _watchedItems = [];
     private bool _reconcileQueued;
+    private bool _otherRowsQueued;
     private bool _syncingSelection;
     // The newest selection made in the list, and whether its request is still under way. While it is, the list keeps
     // showing what was clicked instead of what is active, so a second click does not flicker back.
@@ -101,7 +102,9 @@ public sealed class ProjectListViewModel : IDisposable
             projectService.TransitionEnded -= OnTransitionEnded;
         }));
         ShowsStartScreen = projectService.Sessions.ActiveSession
-            .CombineLatest(awaitingActivation, (active, awaiting) => active is null && !awaiting)
+            .CombineLatest(
+                awaitingActivation, owner?.OtherProject ?? Observable.Return<OtherProjectViewModel?>(null),
+                (active, awaiting, other) => active is null && !awaiting && other is null)
             .ToReadOnlyReactivePropertySlim(projectService.Sessions.ActiveSession.Value is null)
             .AddTo(_subscriptions);
 
@@ -166,6 +169,16 @@ public sealed class ProjectListViewModel : IDisposable
                     SyncSelection();
             })
             .AddTo(_subscriptions);
+        owner?.OtherProject
+            .Subscribe(_ =>
+            {
+                ShowOtherLoaded();
+                if (!_latestRequestPending)
+                    SyncSelection();
+            })
+            .AddTo(_subscriptions);
+        ((INotifyCollectionChanged)Rows).CollectionChanged += OnRowsChanged;
+        _subscriptions.Add(Disposable.Create(() => ((INotifyCollectionChanged)Rows).CollectionChanged -= OnRowsChanged));
 
         viewConfig.RecentProjects.CollectionChanged += OnRecentProjectsChanged;
         _subscriptions.Add(Disposable.Create(() => viewConfig.RecentProjects.CollectionChanged -= OnRecentProjectsChanged));
@@ -191,8 +204,7 @@ public sealed class ProjectListViewModel : IDisposable
     // What the user does with projects on other computers.
     internal ProjectSyncCommands? Sync => _owner?.ProjectSync;
 
-    // Raised when something is selected that is no project here yet: a hosted repository, which the view opens as the start
-    // screen does, or a project of another computer.
+    // Raised when a hosted repository is selected that is no project here yet, which the view opens as the start screen does.
     internal event Action<RecentProjectItem>? RemoteItemSelected;
 
     internal RecentProjectsFeed Feed => _feed;
@@ -300,9 +312,13 @@ public sealed class ProjectListViewModel : IDisposable
 
     internal Task OpenProjectAsync() => _menuBar.OpenProject.ExecuteAsync();
 
-    // Whether the project of the entry is loaded now; a hosted repository not cloned yet never is.
+    // Whether the project of the entry is loaded now; a hosted repository not cloned yet never is, and a project of another
+    // computer is while this window shows it.
     internal bool IsLoaded(RecentProjectItem item)
-        => !item.IsRemoteOnly && _projectService.Sessions.Find(item.FullName) is not null;
+        => item.IsRemoteOnly ? IsShownOther(item) : _projectService.Sessions.Find(item.FullName) is not null;
+
+    private bool IsShownOther(RecentProjectItem item)
+        => item is { Computer: { } computer, Project: { } project } && _owner?.OtherProject.Value?.IsProject(computer, project.Id) == true;
 
     // Shows the project of the entry, as selecting it does.
     internal void Open(RecentProjectItem item)
@@ -347,6 +363,12 @@ public sealed class ProjectListViewModel : IDisposable
     private async Task<bool> CloseAsync(RecentProjectItem item, ProjectService.ProjectCloseIntent closeIntent)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (!_disposed && IsShownOther(item))
+        {
+            await _owner!.OtherProjects.CloseAsync();
+            return true;
+        }
+
         if (_disposed || item.IsRemoteOnly || _projectService.Sessions.Find(item.FullName) is not { } session)
             return false;
 
@@ -474,6 +496,16 @@ public sealed class ProjectListViewModel : IDisposable
         if (_syncingSelection || _disposed)
             return;
 
+        if (item?.Computer is not null && _owner is { } owner)
+        {
+            _ = ShowAsync(null, async () =>
+            {
+                await owner.OpenElsewhereAsync(item);
+                return IsShownOther(item);
+            });
+            return;
+        }
+
         if (item is null || item.IsRemoteOnly)
         {
             // The list cannot show "nothing" on its own while a project is active, and a hosted repository becomes
@@ -489,7 +521,7 @@ public sealed class ProjectListViewModel : IDisposable
             return;
         }
 
-        _ = ShowAsync(item.FullName);
+        _ = ShowAsync(item.FullName, async () => await _projectService.EnsureSessionAsync(item.FullName) is not null);
     }
 
     // Puts the pane as the project that became active had it. Opened from the list, the pane is open by definition
@@ -522,11 +554,11 @@ public sealed class ProjectListViewModel : IDisposable
             ProjectViewState.SaveProjectListExpanded(file, true);
     }
 
-    // Shows the project at file. The service serializes the request with every other project change and lets the newest
-    // request win, so clicking several entries quickly activates only the last one. The project of another window is
-    // shown over there, and a project whose file is gone is reported; either way the selection goes back to the one
-    // this window shows.
-    private async Task ShowAsync(string file)
+    // Shows the project at file, or one of another computer, when show does. The service serializes the request with every
+    // other project change and lets the newest request win, so clicking several entries quickly activates only the last one.
+    // The project of another window is shown over there, and a project whose file is gone is reported; either way the
+    // selection goes back to the one this window shows.
+    private async Task ShowAsync(string? file, Func<Task<bool>> show)
     {
         long request = ++_latestRequest;
         _latestRequestPending = true;
@@ -534,8 +566,7 @@ public sealed class ProjectListViewModel : IDisposable
         bool showedProject = false;
         try
         {
-            if (await _projectService.EnsureSessionAsync(file) is not null)
-                showedProject = true;
+            showedProject = await show();
         }
         catch (Exception ex)
         {
@@ -601,6 +632,29 @@ public sealed class ProjectListViewModel : IDisposable
                                  && (_loadedFiles.Contains(item.FullName)
                                      || item.CanonicalFile.Value is { } canonical && _loadedCanonicalFiles.Contains(canonical));
 
+    // The entries of other computers can come and go, and the one that shows can be another entry then.
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_owner?.OtherProject.Value is null || _otherRowsQueued)
+            return;
+
+        // The list takes the selection only once it has finished the change.
+        _otherRowsQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _otherRowsQueued = false;
+            ShowOtherLoaded();
+            if (!_latestRequestPending)
+                SyncSelection();
+        });
+    }
+
+    private void ShowOtherLoaded()
+    {
+        foreach (RecentProjectItem item in Rows.OfType<RecentProjectItem>().Where(item => item.Computer is not null))
+            item.IsLoaded.Value = IsShownOther(item);
+    }
+
     private void UpdateLoaded()
     {
         if (_disposed)
@@ -626,7 +680,7 @@ public sealed class ProjectListViewModel : IDisposable
         // Another entry can reach the same project by another path, and may come before the project's own.
         ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
         RecentProjectItem? item = active is null
-            ? null
+            ? _owner?.OtherProject.Value is null ? null : Rows.OfType<RecentProjectItem>().FirstOrDefault(IsShownOther)
             : _items.FirstOrDefault(i => !i.IsRemoteOnly && i.FullName == active.FilePath)
               ?? _items.FirstOrDefault(i => !i.IsRemoteOnly && i.CanonicalFile.Value == active.CanonicalFile);
         if (ReferenceEquals(SelectedItem.Value, item))

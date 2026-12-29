@@ -1257,6 +1257,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public AgentRuntimeManager Runtime { get; }
+    IAgentRuntime IAgentWorkspaceHost.Runtime => Runtime;
     public AgentThreadSessionHub ThreadSessions { get; }
     public AgentTabTestBridge Bridge { get; } = new();
     public IEditorContext Editor { get; init; } = Mock.Of<IEditorContext>();

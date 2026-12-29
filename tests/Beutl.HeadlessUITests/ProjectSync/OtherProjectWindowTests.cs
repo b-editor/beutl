@@ -1,0 +1,497 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Language;
+using Beutl.RemoteControl;
+using Beutl.Services;
+using Beutl.Services.OtherComputers;
+using Beutl.Services.ProjectSync;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.Views;
+using FluentAvalonia.UI.Controls;
+
+namespace Beutl.HeadlessUITests.ProjectSync;
+
+// A project of another computer in the window of this one.
+[TestFixture, NonParallelizable]
+public sealed class OtherProjectWindowTests
+{
+    private const string StudioName = "Studio PC";
+    private const string Trip = "Summer trip";
+    private SyncedWindow _window = null!;
+
+    private SyncedComputer Studio => _window.Studio;
+
+    private OperatedProject Operated => _window.Studio.Operated;
+
+    private static MainViewModel Main => TestShell.MainViewModel;
+
+    private static OtherProjectViewModel? Shown => Main.OtherProject.Value;
+
+    private static AgentTabViewModel Agents => Shown!.Agents.Value!;
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        if (_window is not null) await _window.DisposeAsync();
+        _window = null!;
+    }
+
+    private static RemoteTimelineElement Element(string name, double start, double length)
+        => new(Guid.NewGuid().ToString("D"), name, start, length, RemoteTimelineElementKind.Video, "#77D383", IsEnabled: true);
+
+    private static RemoteTimelineOverview Timeline(string id, params RemoteTimelineElement[] elements)
+        => new(id, "/Users/user/Videos/Summer trip/Main.scene", 12, "30", [new RemoteTimelineTrack(0, "", elements)], elements.Length, IsTruncated: false);
+
+    // The studio has a project that can be used from here, and the lists of this computer know of it.
+    private async Task<RecentProjectItem> ListAsync(TimeSpan? peerTimeout = null)
+    {
+        _window = await SyncedWindow.OpenAsync(StudioName, peerTimeout: peerTimeout);
+        var project = new RemoteProject(
+            "id-trip", Trip, "C:\\Videos\\Summer trip\\Summer trip.bep", false, 0, 0, RemoteAgentState.Idle, false, DateTime.Today.AddHours(-1),
+            new RemoteSceneSummary(1920, 1080, "30", 12));
+        Studio.Listed.Add((project, []));
+        Operated.Set(project, () => Studio.Listed.Single(listed => listed.Project.Id == project.Id).Project, Timeline(project.Id, Element("Clip 1", 0, 12), Element("Title", 2, 3)));
+        Operated.Providers = new RemoteAgentProviders(
+            [new RemoteAgentProvider("claude-code", "Claude Code", true, [new RemoteAgentModel("opus", "Claude Opus", [], IsDefault: true)], "ClaudeCode", "2.1.358")], "claude-code");
+        Studio.Tell();
+        await SyncedWindow.UntilAsync(() => SyncedWindow.List.Rows.OfType<RecentProjectItem>().Any(item => item.Name == Trip), "The project is not listed.");
+        return SyncedWindow.GetItem(Trip, isElsewhere: true);
+    }
+
+    private static async Task UntilOpenAsync()
+    {
+        await SyncedWindow.UntilAsync(() => Shown is { State.Value: OtherProjectState.Open, Agents.Value: not null }, "The project does not open.");
+        HeadlessTestHelpers.Render(2);
+    }
+
+    private async Task OpenAsync(TimeSpan? peerTimeout = null)
+    {
+        SyncedWindow.List.Open(await ListAsync(peerTimeout));
+        await UntilOpenAsync();
+    }
+
+    private static string[] ReadTexts() =>
+    [
+        .. Agents.DisplayTimeline.Select(item => item switch
+        {
+            AgentUserItem user => $"> {user.Text}",
+            AgentAssistantItem assistant => assistant.Text,
+            _ => "",
+        }).Where(text => text.Length > 0),
+    ];
+
+    private static Task UntilTextsAsync(params string[] texts)
+        => SyncedWindow.UntilAsync(() => ReadTexts().SequenceEqual(texts), $"The conversation is not {string.Join(" | ", texts)}.");
+
+    // A click in the list.
+    [AvaloniaTest]
+    public async Task A_project_opens_over_there_and_the_one_here_stays_loaded()
+    {
+        RecentProjectItem item = await ListAsync();
+        string own = _window.CreateProject("Interview");
+        await TestShell.Project.OpenProject(own);
+        await SyncedWindow.UntilAsync(() => SyncedWindow.List.SelectedItem.Value?.Name == "Interview", "The own project is not selected.");
+        HeadlessTestHelpers.Render(2);
+
+        _window.ListBox.SelectedItem = item;
+        await UntilOpenAsync();
+        TextBlock[] title = [.. _window.Window.GetVisualDescendants().OfType<TitleBreadcrumbBar>().Single().GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(TestShell.Project.Sessions.ActiveSession.Value, Is.Null);
+            Assert.That(TestShell.Project.Sessions.Find(own), Is.Not.Null, "It stays loaded with its edits.");
+            Assert.That(SyncedWindow.List.ShowsStartScreen.Value, Is.False);
+            Assert.That(SyncedWindow.List.SelectedItem.Value, Is.SameAs(item));
+            Assert.That(item.IsLoaded.Value, Is.True);
+            Assert.That(title.Select(text => text.Text), Is.EqualTo(new[] { StudioName, "Summer trip.bep" }));
+            Assert.That(Main.WindowTitle.Value, Is.EqualTo("Beutl - Summer trip.bep (Studio PC)"));
+            Assert.That(Operated.OpenCount, Is.EqualTo(1));
+        });
+
+        SyncedWindow.List.Open(SyncedWindow.GetItem("Interview"));
+        await SyncedWindow.UntilAsync(() => TestShell.Project.Sessions.ActiveSession.Value?.FilePath == own, "The own project does not come back.");
+        await SyncedWindow.UntilAsync(() => Operated.OpenCount == 0, "The studio still has the project open for this computer.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown, Is.Null);
+            Assert.That(SyncedWindow.List.SelectedItem.Value?.Name, Is.EqualTo("Interview"));
+            Assert.That(item.IsLoaded.Value, Is.False);
+            Assert.That(Main.WindowTitle.Value, Is.EqualTo("Beutl - Interview.bep"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_it_leads_to_the_start_screen([Values] bool byMenu)
+    {
+        await OpenAsync();
+        if (byMenu)
+        {
+            Assert.That(Main.MenuBar.CloseProject.CanExecute(), Is.True);
+            await Main.MenuBar.CloseProject.ExecuteAsync();
+        }
+        else
+        {
+            FAMenuFlyout menu = (await _window.OpenMenuAsync(SyncedWindow.GetItem(Trip, isElsewhere: true)))!;
+            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.IsVisible && item.Text == Strings.ProjectList_CloseProject)
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+        }
+
+        await SyncedWindow.UntilAsync(() => Shown is null && Operated.OpenCount == 0, "It is still open.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(SyncedWindow.List.ShowsStartScreen.Value, Is.True);
+            Assert.That(SyncedWindow.List.SelectedItem.Value, Is.Null);
+            Assert.That(Main.MenuBar.CloseProject.CanExecute(), Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Another_one_takes_its_place()
+    {
+        await OpenAsync();
+        OtherProjectViewModel first = Shown!;
+        RemoteProject other = Studio.Listed[0].Project with { Id = "id-other", Name = "Gameplay" };
+        Studio.Listed.Add((other, []));
+        Studio.Tell();
+        await SyncedWindow.UntilAsync(() => SyncedWindow.List.Rows.OfType<RecentProjectItem>().Any(item => item.Name == "Gameplay"), "The other one is not listed.");
+        SyncedWindow.List.Open(SyncedWindow.GetItem("Gameplay", isElsewhere: true));
+        await SyncedWindow.UntilAsync(() => Shown is { HasFailed.Value: true }, "Nothing tells that it cannot be opened.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown, Is.Not.SameAs(first));
+            Assert.That(Shown!.Notice.Value!.Text, Is.EqualTo(string.Format(SyncStrings.There_Gone, StudioName)));
+            Assert.That(Shown.Notice.Value.ActionText, Is.EqualTo(SyncStrings.OpenAgain));
+            Assert.That(SyncedWindow.List.SelectedItem.Value?.Name, Is.EqualTo("Gameplay"));
+        });
+
+        // It is there again.
+        Operated.Set(other, () => other, Timeline(other.Id));
+        Shown!.Notice.Value!.Action!();
+        await UntilOpenAsync();
+    }
+
+    [AvaloniaTest]
+    public async Task An_older_Beutl_over_there_has_to_be_updated()
+    {
+        await ListAsync(TimeSpan.FromSeconds(1));
+        await Studio.StopAsync();
+        Operated.IsOld = true;
+        await Studio.StartAsync();
+        await SyncedWindow.UntilAsync(() => !SyncedWindow.GetItem(Trip, isElsewhere: true).IsAway.Value, "The studio is not there.");
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await SyncedWindow.UntilAsync(() => Shown is { HasFailed.Value: true }, "Nothing tells that it cannot be opened.");
+        Assert.That(Shown!.Notice.Value!.Text, Is.EqualTo(string.Format(SyncStrings.There_TooOldToOpen, StudioName, BeutlApplication.Version)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_timeline_shows_the_elements_and_cannot_be_changed()
+    {
+        await OpenAsync();
+        TimelineTabView view = _window.Window.GetVisualDescendants().OfType<TimelineTabView>().Single();
+        string?[] ReadNames() =>
+        [
+            .. view.GetVisualDescendants().OfType<ElementView>().OrderBy(element => element.Bounds.X)
+                .Select(element => element.FindControl<TextBlock>("textBlock")!.Text).Order(StringComparer.Ordinal),
+        ];
+        Assert.That(ReadNames(), Is.EqualTo(new[] { "Clip 1", "Title" }));
+
+        Operated.Show(Timeline(Operated.Id, [.. Operated.Timeline.Tracks[0].Elements.Skip(1), Element("Caption", 6, 2)]));
+        await SyncedWindow.UntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return ReadNames().SequenceEqual(["Caption", "Title"]);
+        }, "The timeline does not show what has changed.");
+
+        ElementView title = view.GetVisualDescendants().OfType<ElementView>().Single(element => element.FindControl<TextBlock>("textBlock")!.Text == "Title");
+        Border body = title.FindControl<Border>("border")!;
+        Point middle = body.TranslatePoint(new Point(body.Bounds.Width / 2, body.Bounds.Height / 2), _window.Window)!.Value;
+        _window.Window.MouseDown(middle, MouseButton.Left);
+        _window.Window.MouseMove(middle + new Vector(40, 0));
+        _window.Window.MouseUp(middle + new Vector(40, 0), MouseButton.Left);
+        _window.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadNames(), Is.EqualTo(new[] { "Caption", "Title" }));
+            Assert.That(Shown!.Timeline.SelectedElements, Is.Empty);
+            Assert.That(Shown.Timeline.Scene.Children.Single(element => element.Name.Value == "Title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_message_goes_to_the_agent_over_there()
+    {
+        await OpenAsync();
+        Assert.That(Agents.ProviderStatusLabel, Is.EqualTo($"{string.Format(AgentStrings.ProviderElsewhere, StudioName, "Claude Code")} · v2.1.358"));
+        Agents.Prompt = "Shorten the title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        RemoteThreadSendParams sent = Operated.Asked.OfType<RemoteThreadSendParams>().Single();
+        Guid thread = Guid.Parse(sent.ThreadId);
+        await UntilTextsAsync("> Shorten the title");
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.Text, Is.EqualTo("Shorten the title"));
+            Assert.That(Agents.IsRunning, Is.True);
+            Assert.That(Agents.SelectedThreadId, Is.EqualTo(thread));
+        });
+
+        Operated.Finish(thread, "It is shorter now.");
+        await sending;
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+        await UntilTextsAsync("> Shorten the title", "It is shorter now.");
+        Assert.That(Agents.CanSend, Is.False, "There is nothing to send.");
+    }
+
+    // One that the user answers here, and one that somebody answers over there.
+    [AvaloniaTest]
+    public async Task An_agent_asks_here([Values] bool isAnsweredHere)
+    {
+        Guid thread = Guid.Empty;
+        await OpenAsync();
+        Agents.Prompt = "Convert the clip";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentPermissionRequest request = Operated.AskPermission(thread, "Bash", "ffmpeg -i clip.mov clip.mp4");
+        await SyncedWindow.UntilAsync(() => Agents.HasActivePermission, "Nobody is asked.");
+
+        if (isAnsweredHere)
+        {
+            Agents.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+            await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemotePermissionResponseParams>().Any(), "The answer does not arrive.");
+            RemotePermissionResponseParams answer = Operated.Asked.OfType<RemotePermissionResponseParams>().Single();
+            Assert.That((answer.RequestId, answer.Decision), Is.EqualTo((request.RequestId, RemotePermissionDecision.AllowOnce)));
+        }
+        else
+        {
+            Operated.SetState(thread, RemoteAgentState.Working);
+            Operated.Tell(new AgentPermissionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, AgentPermissionDecision.RejectOnce, WasPresented: true));
+        }
+
+        await SyncedWindow.UntilAsync(() => !Agents.HasActivePermission, "The question stays.");
+        Operated.Finish(thread, "Done.");
+        await sending;
+        Assert.That(Operated.Asked.OfType<RemotePermissionResponseParams>().Count(), Is.EqualTo(isAnsweredHere ? 1 : 0));
+    }
+
+    [AvaloniaTest]
+    public async Task What_happens_over_there_shows_here()
+    {
+        await ListAsync();
+        Guid first = Guid.NewGuid();
+        Guid thread = Operated.AddThread("Titles", "claude-code",
+            id => new AgentUserMessage(id, first, DateTimeOffset.UtcNow, "Make a title"),
+            id => new AgentTurnStarted(id, first, DateTimeOffset.UtcNow),
+            id => new AgentAssistantMessageCompleted(id, first, DateTimeOffset.UtcNow, "There is one.", "1"),
+            id => new AgentTurnCompleted(id, first, DateTimeOffset.UtcNow));
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        await UntilTextsAsync("> Make a title", "There is one.");
+
+        // Its user goes on with it.
+        Operated.Begin(thread, Guid.NewGuid(), "Make it red");
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning, "The turn does not show.");
+        await UntilTextsAsync("> Make a title", "There is one.", "> Make it red");
+        Operated.Finish(thread, "It is red.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+        await UntilTextsAsync("> Make a title", "There is one.", "> Make it red", "It is red.");
+        Assert.That(Operated.Asked.OfType<RemoteThreadSendParams>(), Is.Empty);
+
+        // And takes it back.
+        Operated.Rewind(thread, Operated.GetTurn(thread));
+        await SyncedWindow.UntilAsync(() => Shown is { Agents.Value: not null } && ReadTexts().Length == 2, "What was taken back still shows.");
+        await UntilTextsAsync("> Make a title", "There is one.");
+        Assert.That(Agents.SelectedThreadId, Is.EqualTo(thread));
+    }
+
+    // The same paths can be other files on this computer, such as one of a share that takes the password of whoever asks for it.
+    [AvaloniaTest]
+    public async Task The_files_that_a_thread_names_are_not_looked_for_here()
+    {
+        await ListAsync();
+        string picture = _window.Laptop.Drive.WriteImage("pictures/photo.png", SkiaSharp.SKColors.Red);
+        Assert.That(AgentImagePreview.FromFile(picture, "photo.png"), Is.Not.Null, "It could be shown.");
+        Guid turn = Guid.NewGuid();
+        Guid thread = Operated.AddThread("Pictures", "claude-code",
+            id => new AgentUserMessage(id, turn, DateTimeOffset.UtcNow, "Look at this", [new AgentUserAttachment(picture, "photo.png", "image/png", null, IsImage: true)],
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 1, "Here", ImagePath: picture)]),
+            id => new AgentTurnStarted(id, turn, DateTimeOffset.UtcNow),
+            id => new AgentToolCallStarted(id, turn, DateTimeOffset.UtcNow, "1", "render", "beutl"),
+            id => new AgentToolCallCompleted(id, turn, DateTimeOffset.UtcNow, "1", AgentToolStatus.Completed, [new AgentToolOutput("image", Uri: new Uri(picture).AbsoluteUri)]),
+            id => new AgentAssistantMessageCompleted(id, turn, DateTimeOffset.UtcNow, $"![photo]({picture})", "1"),
+            id => new AgentTurnCompleted(id, turn, DateTimeOffset.UtcNow));
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        await SyncedWindow.UntilAsync(() => Agents.Timeline.OfType<AgentAssistantItem>().Any(), "The answer does not show.");
+        AgentUserItem message = Agents.Timeline.OfType<AgentUserItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.Attachments.Select(attachment => (attachment.Label, attachment.Preview)), Is.EqualTo(new[] { ("photo.png", (AgentImagePreview?)null) }));
+            Assert.That(message.Notes.Select(note => (note.Text, note.Picture)), Is.EqualTo(new[] { ("Here", (AgentImagePreview?)null) }));
+            Assert.That(Agents.Timeline.OfType<AgentToolItem>().Single().Images, Is.Empty);
+            Assert.That(Agents.Timeline.OfType<AgentAssistantItem>().Single().Images, Is.Empty);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_turn_goes_on_when_the_project_is_left_and_stops_when_the_user_stops_it()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Cut the clips";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning && Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing runs.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+
+        await Main.OtherProjects.CloseAsync();
+        await sending.WaitAsync(TestLimits.Hang);
+        Assert.That(Operated.GetThread(thread).State, Is.EqualTo(RemoteAgentState.Working));
+
+        // It is still at it when the project is opened again.
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning, "The turn does not show.");
+        await UntilTextsAsync("> Cut the clips");
+        await Agents.StopAsync();
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not stop.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Operated.GetThread(thread).State, Is.EqualTo(RemoteAgentState.Idle));
+            Assert.That(_window.Notifications.All.Where(notice => notice.Title.StartsWith("Cut", StringComparison.Ordinal)), Is.Empty, "Nobody is told of what the user has done.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Threads_are_named_pinned_and_deleted_over_there()
+    {
+        await ListAsync();
+        Guid thread = Operated.AddThread("Titles"), other = Operated.AddThread("Cuts");
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        AgentThreadMetadata Find(Guid id) => Agents.Threads.Single(known => known.Id == id);
+        await Agents.RenameThreadAsync(Find(thread), "Captions");
+        await Agents.SetPinnedAsync(Find(thread));
+        Assert.Multiple(() =>
+        {
+            Assert.That((Operated.GetThread(thread).Title, Operated.GetThread(thread).IsPinned), Is.EqualTo(("Captions", true)));
+            Assert.That((Find(thread).Title, Find(thread).IsPinned), Is.EqualTo(("Captions", true)));
+        });
+
+        await Agents.DeleteThreadAsync(Find(other));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Operated.Asked.OfType<RemoteThreadParams>().Select(asked => asked.ThreadId), Is.EqualTo(new[] { other.ToString("D") }));
+            Assert.That(Agents.Threads.Select(known => known.Id), Is.EqualTo(new[] { thread }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task It_stays_while_the_other_computer_is_away_and_goes_on_once_it_is_back()
+    {
+        await OpenAsync(TimeSpan.FromSeconds(1));
+        Agents.Prompt = "Make a title";
+        _ = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        await UntilTextsAsync("> Make a title");
+
+        await Studio.StopAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Offline, "Nothing tells that the computer is away.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown!.Notice.Value, Is.EqualTo(new OtherProjectNotice(
+                string.Format(SyncStrings.Offline_Last, StudioName), FluentIcons.Common.Icon.PlugDisconnected, IsCaution: true)));
+            Assert.That(Shown.HasFailed.Value, Is.False);
+            Assert.That(ReadTexts(), Is.EqualTo(new[] { "> Make a title" }));
+            Assert.That(Agents.IsReachable, Is.False);
+            Assert.That(Agents.CanStop, Is.False);
+            Assert.That(Agents.CanManage, Is.False);
+            Assert.That(Shown.Timeline.Scene.Children, Has.Count.EqualTo(2));
+        });
+
+        Agents.Prompt = "Make it red";
+        Operated.Finish(thread, "There is one.");
+        await Studio.StartAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Open && ReadTexts().Length == 2, "It does not go on.");
+        await UntilTextsAsync("> Make a title", "There is one.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Agents.SelectedThreadId, Is.EqualTo(thread));
+            Assert.That(Agents.IsRunning, Is.False);
+            Assert.That(Agents.Prompt, Is.EqualTo("Make it red"), "What was written meanwhile is kept.");
+            Assert.That(Agents.CanSend, Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Its_user_can_end_it()
+    {
+        await OpenAsync();
+        Operated.End();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Ended, "Nothing tells that it was ended.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown!.Notice.Value!.Text, Is.EqualTo(string.Format(SyncStrings.Ended, StudioName)));
+            Assert.That(Operated.OpenCount, Is.Zero, "It does not open again by itself.");
+        });
+
+        Shown!.Notice.Value!.Action!();
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.Notice.Value!.Text == SyncStrings.ViewOnly, "It is not open again.");
+        Assert.That(Operated.OpenCount, Is.EqualTo(1));
+    }
+
+    // From the bar above the picture.
+    [AvaloniaTest]
+    public async Task It_can_be_edited_here()
+    {
+        await ListAsync();
+        string there = await Studio.CreateProjectAsync("Trip", SyncedFolder.CreateText("Summer"));
+        RemoteProject project = Studio.Listed[0].Project with { Id = ProjectReader.ReadId(there)!.Value.ToString(), Path = there };
+        Studio.Listed[0] = (project, []);
+        Operated.Set(project, () => project, Timeline(project.Id));
+        Studio.Tell("id-trip");
+        await SyncedWindow.UntilAsync(() => SyncedWindow.List.Rows.OfType<RecentProjectItem>().Any(item => item.Project?.Id == project.Id), "The project is not listed.");
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+
+        Button button = _window.Window.GetVisualDescendants().OfType<OtherProjectPreview>().Single().FindControl<Button>("NoticeButton")!;
+        Assert.That(button.Content, Is.EqualTo(SyncStrings.EditHere));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await SyncedWindow.UntilAsync(() => TestShell.Project.Sessions.ActiveSession.Value is not null, "The copy does not open.");
+        await SyncedWindow.UntilAsync(() => Operated.OpenCount == 0, "The studio still has the project open for this computer.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown, Is.Null);
+            Assert.That(_window.Laptop.Sync.Find(TestShell.Project.Sessions.ActiveSession.Value!.FilePath), Is.Not.Null, "It is kept the same with the one over there.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_row_tells_what_the_agents_do()
+    {
+        RecentProjectItem item = await ListAsync();
+        foreach ((RemoteAgentState state, string? text) in new[]
+                 {
+                     (RemoteAgentState.Working, SyncStrings.Agent_Working), (RemoteAgentState.NeedsApproval, SyncStrings.Agent_Waiting), (RemoteAgentState.Idle, null),
+                 })
+        {
+            Studio.Listed[0] = (Studio.Listed[0].Project with { AgentState = state }, []);
+            Studio.Tell();
+            await SyncedWindow.UntilAsync(() => item.Sync.Value?.Text == text, $"The row does not say {text}.");
+        }
+    }
+}

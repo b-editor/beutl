@@ -438,6 +438,29 @@ public sealed partial class ProjectService : IDisposable
             cancellationToken);
     }
 
+    // Stops showing the active project, which stays loaded with its edits, for something else that the window shows in its place: show
+    // runs before a project can be opened. False when the project stays, and when another one was asked for meanwhile.
+    internal async Task<bool> PutAsideAsync(Action show, CancellationToken cancellationToken = default)
+    {
+        long asked = GetLastOpenRequest();
+        await using ProjectTransitionScope transition = await BeginTransitionAsync(
+            ProjectTransitionPurpose.Normal, this, cancellationToken, cancelOpenAttemptsThrough: asked);
+        if (GetLastOpenRequest() != asked) return false;
+
+        try
+        {
+            if (Sessions.ActiveSession.Value is { } active) await DeactivateSessionCoreAsync(active, transition.Context);
+        }
+        catch (ProjectCloseAbortedException ex)
+        {
+            _logger.LogInformation(ex, "The project that is shown was not put aside.");
+            return false;
+        }
+
+        show();
+        return true;
+    }
+
     // The session a close still targets once it holds the transition: the one it captured, the session the same
     // project was reopened as, or the project the creation it canceled brought up.
     private ProjectSession? ResolveCloseTarget(

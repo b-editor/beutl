@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>Другая копия этого проекта уже синхронизируется.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>Не удаётся прочитать «{0}».</value></data>
   <data name="Arriving" xml:space="preserve"><value>Получение {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Таймлайн доступен только для просмотра.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Редактировать на этом компьютере</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Повторное подключение к «{0}»…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>«{0}» не в сети. Показано последнее известное состояние.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>Соединение завершено на «{0}».</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Открыть снова</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Проекта больше нет на «{0}».</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Открытие: {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Ожидает подтверждения</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Агент работает</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>Подключён компьютер «{0}»</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Открыт проект «{0}».</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Отключить</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Чтобы открывать проекты на «{0}», обновите там Beutl до {1}.</value>
+  </data>
 </root>

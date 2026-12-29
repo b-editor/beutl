@@ -23,10 +23,10 @@ internal static class AgentThreadRemoteControl
 
     // Sends text as a tab's composer does: it starts a turn, or waits in the thread's queue while one runs. The turn works
     // in the newest open Agent tab of the project, else in editor, else with no editor. Returns the started turn's ID,
-    // null when the message was queued.
+    // null when the message was queued. turnId is the ID that the turn gets, when the sender has chosen one.
     public static async Task<Guid?> SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread,
         AgentProviderDescriptor provider, string text, IEditorContext? editor, CancellationToken cancellationToken,
-        IReadOnlyList<AgentUserAttachment>? attachments = null)
+        IReadOnlyList<AgentUserAttachment>? attachments = null, Guid? turnId = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
@@ -34,6 +34,9 @@ internal static class AgentThreadRemoteControl
         try
         {
             await controller.LoadAsync(thread, cancellationToken);
+            // The sender asks once more when it has not heard the answer.
+            if (turnId is { } chosen && controller.HasTurn(chosen))
+                return controller.ActiveTurnId == chosen ? chosen : null;
             if (thread.HasPlaceholderTitle && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
                 project.PublishMetadata(await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken, isAutomatic: true));
             // A turn the runtime runs for someone other than the tabs, such as a compaction, cannot take a queued message.
@@ -43,7 +46,10 @@ internal static class AgentThreadRemoteControl
 
             bool queued = controller.IsRunning;
             var message = new AgentQueuedMessage(project.NewestEditor ?? editor, provider, text, includeSceneContext: true,
-                attachments ?? [], [], null);
+                attachments ?? [], [], null)
+            {
+                TurnId = turnId,
+            };
             // Starts the run at once; the task ends with the run, which reports its own failures in the thread.
             _ = controller.SubmitAsync(message);
             if (attachments is { Count: > 0 })
@@ -53,6 +59,74 @@ internal static class AgentThreadRemoteControl
         finally
         {
             project.ReleaseIfIdle(thread.Id);
+        }
+    }
+
+    // Changes what the user can change of a thread in a tab. Null leaves something as it is. Throws an InvalidOperationException for what
+    // cannot change while a turn runs.
+    public static async Task<AgentThreadMetadata> EditAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread, string? title,
+        bool? isPinned, bool? isArchived, (AgentProviderDescriptor Provider, string? Model, string? Effort)? model, AgentPermissionMode? mode,
+        CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
+        if (model is not null || mode is not null)
+        {
+            AgentThreadController controller = project.GetOrCreate(host, thread.Id);
+            try
+            {
+                await controller.LoadAsync(thread, cancellationToken);
+                if (!controller.TryBeginConfiguration())
+                    throw new InvalidOperationException(AgentStrings.ThreadBusy);
+                try
+                {
+                    if (model is { } chosen)
+                    {
+                        if (chosen.Provider.Id != thread.ProviderId)
+                            thread = await controller.SetProviderAsync(chosen.Provider, chosen.Model, cancellationToken);
+                        if ((thread.Model, thread.ReasoningEffort) != (chosen.Model, chosen.Effort))
+                            thread = await controller.SetModelAsync(chosen.Model, chosen.Effort, cancellationToken);
+                    }
+                    if (mode is { } permissions)
+                        thread = await host.Runtime.SetPermissionModeAsync(projectPath, thread.Id, permissions, cancellationToken);
+                }
+                finally
+                {
+                    controller.EndConfiguration();
+                }
+            }
+            finally
+            {
+                project.ReleaseIfIdle(thread.Id);
+            }
+        }
+
+        if (title is not null)
+            thread = await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken);
+        if (isPinned is { } pinned)
+            thread = await host.Runtime.SetPinnedAsync(projectPath, thread.Id, pinned, cancellationToken);
+        if (isArchived is { } archived)
+            thread = await host.Runtime.SetArchivedAsync(projectPath, thread.Id, archived, cancellationToken);
+        project.PublishMetadata(thread);
+        return thread;
+    }
+
+    // Throws an InvalidOperationException while a turn runs.
+    public static async Task DeleteAsync(IAgentWorkspaceHost host, string projectPath, Guid threadId, CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
+        AgentThreadController controller = project.GetOrCreate(host, threadId);
+        if (!controller.TryBeginConfiguration())
+            throw new InvalidOperationException(AgentStrings.ThreadBusy);
+        try
+        {
+            await host.Runtime.DeleteThreadAsync(projectPath, threadId, cancellationToken);
+            await project.RemoveAsync(threadId);
+        }
+        finally
+        {
+            controller.EndConfiguration();
         }
     }
 

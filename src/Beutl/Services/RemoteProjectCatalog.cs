@@ -134,6 +134,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
         => Guid.TryParse(threadId, out Guid id) ? id
             : throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "threadId is not a thread ID.");
 
+    internal static RemoteThreadSummary Describe(AgentThreadMetadata thread, RemoteAgentState state) => new(
+        thread.Id.ToString("D"), thread.Title, thread.ProviderId, thread.IsPinned, thread.IsArchived, thread.IsUnread, state,
+        thread.UpdatedAt, thread.Model, thread.LastActivityAt, thread.ReasoningEffort, RemoteThreadActions.ToRemote(thread.PermissionMode));
+
     // The thread of a listed project; throws ThreadNotFound when the project does not have it.
     internal async Task<(string File, AgentThreadMetadata Thread)> FindThreadAsync(string projectId, string threadId,
         CancellationToken cancellationToken)
@@ -285,8 +289,10 @@ internal sealed class RemoteProjectCatalog : IDisposable
         return (open, activity);
     }
 
-    private static RemoteAgentState StateOf(IEnumerable<AgentThreadActivity> threads)
-        => threads.Any(thread => thread.IsWaitingForUser) ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working;
+    // threads are those that something goes on in.
+    internal static RemoteAgentState StateOf(IEnumerable<AgentThreadActivity> threads)
+        => threads.Aggregate(RemoteAgentState.Idle, static (state, thread)
+            => thread.IsWaitingForUser || state == RemoteAgentState.NeedsApproval ? RemoteAgentState.NeedsApproval : RemoteAgentState.Working);
 
     private async Task<RemoteProject> DescribeAsync(string file, HashSet<string> open,
         Dictionary<string, RemoteAgentState> activity, CancellationToken cancellationToken)
@@ -335,9 +341,7 @@ internal sealed class RemoteProjectCatalog : IDisposable
             if (!includeArchived && thread.IsArchived) continue;
             if (page.Count == limit) return new RemoteThreadList(page, page[^1].Id);
 
-            var summary = new RemoteThreadSummary(thread.Id.ToString("D"), thread.Title, thread.ProviderId,
-                thread.IsPinned, thread.IsArchived, thread.IsUnread, active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle),
-                thread.UpdatedAt, thread.Model, thread.LastActivityAt);
+            RemoteThreadSummary summary = Describe(thread, active.GetValueOrDefault(thread.Id, RemoteAgentState.Idle));
             if (!boundBytes)
             {
                 page.Add(summary);

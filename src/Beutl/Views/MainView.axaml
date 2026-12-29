@@ -177,6 +177,22 @@
                               IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
 
+        <!-- A project of another computer, in place of an editor. -->
+        <ContentControl x:Name="OtherProject"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Content="{Binding OtherProject.Value}"
+                        IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}"
+                        IsVisible="{Binding OtherProject.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="vm:OtherProjectViewModel">
+                    <views:OtherProjectView />
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+
         <views:EditorHostFallback Grid.Row="2"
                                   Grid.Column="1"
                                   IsEnabled="{Binding !#ProjectLifecycleOverlay.IsVisible}"

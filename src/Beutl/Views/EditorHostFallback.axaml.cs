@@ -251,7 +251,7 @@ public partial class EditorHostFallback : UserControl
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item })
         {
-            await OpenRecentProjectAsync(item, isAsked: true);
+            await OpenRecentProjectAsync(item);
         }
     }
 
@@ -328,27 +328,17 @@ public partial class EditorHostFallback : UserControl
         }
     }
 
-    // isAsked is set when the user has read what is going to happen.
-    private async Task OpenRecentProjectAsync(RecentProjectItem item, bool isAsked = false)
+    private async Task OpenRecentProjectAsync(RecentProjectItem item)
     {
         if (OpeningFile != null)
         {
             return;
         }
 
-        // Making a copy of a project of another computer can take a while and fill the drive, so that is an item of the menu.
-        if (!isAsked && item is { Computer: { } elsewhere, Project: { } other }
-            && (DataContext as MainViewModel)?.ProjectSync?.Overview.FindCopy(elsewhere, other.Id) is null)
+        // It takes the place of the start screen right away, and tells how it goes there.
+        if (item.Computer is not null)
         {
-            if (recentList.ContainerFromItem(item) is { ContextFlyout: FAMenuFlyout menu } row)
-                menu.ShowAt(row, showAtPointer: row.IsPointerOver);
-            return;
-        }
-
-        // The row tells how it goes, and meanwhile the user can open another project.
-        if (item is { Computer: { } computer, Project: { } project })
-        {
-            await ExecuteMainViewModelCommandAsync(viewModel => viewModel.ProjectSync?.OpenAsync(computer, project) ?? Task.CompletedTask);
+            await ExecuteMainViewModelCommandAsync(viewModel => viewModel.OpenElsewhereAsync(item));
             return;
         }
 
