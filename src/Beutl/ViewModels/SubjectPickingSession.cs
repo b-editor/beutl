@@ -50,7 +50,6 @@ internal sealed class SubjectPickingSession : IDisposable
     private readonly HistoryManager _history;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _ended = new();
-    private readonly BackgroundRemovalPicks _picksAtStart;
     // The masks of the clicks of the project on the picture that is shown, by those clicks.
     private readonly Dictionary<string, BackgroundMatte?> _masks = new(StringComparer.Ordinal);
     // Of what is asked for besides, as while the pointer moves, only the last is kept: a click by itself, and with the subject that
@@ -106,7 +105,6 @@ internal sealed class SubjectPickingSession : IDisposable
         _logger = logger;
         Effect = effect;
         Element = element;
-        _picksAtStart = effect.Picks.Value;
     }
 
     public BackgroundRemoval Effect { get; }
@@ -276,9 +274,10 @@ internal sealed class SubjectPickingSession : IDisposable
             foreach (PendingClick click in _pending)
                 click.IsTakenBack = true;
             _pending.Clear();
-            if (!Effect.Picks.Value.Equals(_picksAtStart))
+            // Before the first click of this picking, which comes after those that the one before it still waited for.
+            if (_clicks is [var first, ..] && !Effect.Picks.Value.Equals(first.Before))
             {
-                Effect.Picks.Value = _picksAtStart;
+                Effect.Picks.Value = first.Before;
                 isTakenBack = true;
             }
         }
@@ -632,14 +631,12 @@ internal sealed class SubjectPickingSession : IDisposable
         if (SubjectPickMath.SubjectAt(_picked, x, y) == null)
         {
             hovered = await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)], Kept.Alone);
-            if (hovered != null && SubjectPickMath.FindTouched(_picked, hovered) is { } touched)
+            if (hovered != null && SubjectPickMath.FindTouched(_picked, hovered) is { } touched
+                && SubjectPickMath.Click(Effect.Picks.Value, shown.Frame, x, y, takesAway: false, _picked, hovered) is { } clicked)
             {
-                BackgroundRemovalPick[] joined =
-                [
-                    .. Effect.Picks.Value.Where(pick => pick.Frame == shown.Frame && pick.Subject == touched),
-                    new(shown.Frame, x, y, true, touched),
-                ];
-                if (joined.Length > 1 && joined.Any(pick => pick.Adds)) hovered = await SelectAsync(shown, joined, Kept.Joined);
+                // The subject as the click would leave it.
+                BackgroundRemovalPick[] joined = [.. clicked.Where(pick => pick.Frame == shown.Frame && pick.Subject == touched)];
+                if (joined.Length > 1) hovered = await SelectAsync(shown, joined, Kept.Joined);
             }
         }
 

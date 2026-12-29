@@ -123,6 +123,28 @@ public sealed class SubjectPickMathTests
         }));
     }
 
+    // As a saucer that is added to its cup on a later frame. Without the cup's clicks the frame would keep the saucer alone.
+    [Test]
+    public void What_is_added_on_a_new_frame_comes_with_what_the_frame_shows_already()
+    {
+        BackgroundRemovalPicks picks = Picks(
+            new BackgroundRemovalPick(0, 0.2f, 0.2f, true, 0), new BackgroundRemovalPick(0, 0.9f, 0.9f, true, 0));
+        (int, BackgroundMatte)[] picked = [(0, Square(10, 10))];
+        BackgroundRemovalPicks added = SubjectPickMath.Click(picks, 30, 0.4f, 0.2f, false, picked, Square(31, 10))!;
+        BackgroundRemovalPicks again = SubjectPickMath.Click(added, 30, 0.4f, 0.3f, false, picked, Square(31, 10))!;
+        BackgroundRemovalPicks other = SubjectPickMath.Click(picks, 30, 0.8f, 0.8f, false, picked, Square(50, 50))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added.Skip(2), Is.EqualTo(new BackgroundRemovalPick[]
+            {
+                new(30, 0.2f, 0.2f, true, 0), new(30, 0.4f, 0.2f, true, 0),
+            }));
+            Assert.That(again.Skip(4), Is.EqualTo(new BackgroundRemovalPick[] { new(30, 0.4f, 0.3f, true, 0) }), "Only the first.");
+            Assert.That(other.Skip(2), Is.EqualTo(new BackgroundRemovalPick[] { new(30, 0.8f, 0.8f, true, 1) }), "Another subject.");
+        });
+    }
+
     [Test]
     public void Nothing_is_added_past_the_clicks_that_are_kept()
     {

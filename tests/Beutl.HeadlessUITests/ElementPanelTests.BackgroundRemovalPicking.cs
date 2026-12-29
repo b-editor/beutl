@@ -202,6 +202,57 @@ public sealed partial class ElementPanelTests
         Assert.That((dots, left, picking.Effect.Picks.Value.Count), Is.EqualTo((2, 1, 1)));
     }
 
+    // The tint under the pointer is what the click leaves: what the frame shows already, and what is added.
+    [AvaloniaTest]
+    public async Task What_is_added_on_another_frame_keeps_what_was_followed_there()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        await picking.AnalysedAsync();
+        picking.Seek(1);
+        await picking.UntilAsync(() => picking.Overlay.Scene is { Picked.Count: 1, Dots.Count: 0 });
+        byte[] followed = [.. picking.Overlay.Scene!.Picked[0].Mask.Values];
+
+        picking.Hover(0.36f, 0.5f);
+        await picking.UntilAsync(() => picking.Overlay.Scene?.Hovered != null);
+        byte[] hovered = [.. picking.Overlay.Scene!.Hovered!.Values];
+        await picking.ClickAsync(0.36f, 0.5f, picks: 3);
+        byte[] picked = [.. picking.Overlay.Scene!.Picked.Single().Mask.Values];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(followed.Zip(picked).Count(pair => pair.First > 127 && pair.Second <= 127), Is.Zero, "Nothing of it is lost.");
+            Assert.That(picked.Count(value => value > 127), Is.GreaterThan(followed.Count(value => value > 127)));
+            Assert.That(hovered, Is.EqualTo(picked));
+        });
+        picking.Editor.HistoryManager.Undo();
+        Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1), "One click, one step.");
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_leaves_a_click_that_the_picking_before_still_waited_for()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        picking.Click(s_disc.X, s_disc.Y);
+        picking.Key(Key.Enter, PhysicalKey.Enter);
+        picking.PressButton();
+        Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Not.Null);
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.UntilAsync(() => picking.Effect.Picks.Value.Count == 1);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_box.X, s_box.Y, picks: 2);
+
+        picking.Key(Key.Escape, PhysicalKey.Escape);
+
+        Assert.That(picking.Effect.Picks.Value.Select(pick => pick.X), Is.EqualTo(new[] { s_disc.X }).Within(0.01));
+        Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
+    }
+
     // By the shortcut and the menu, which the bar has no part in.
     [AvaloniaTest]
     public async Task Undo_takes_back_the_click_that_still_waits_and_not_the_one_before_it()

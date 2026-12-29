@@ -148,23 +148,28 @@ internal static class SubjectPickMath
             if (under is not { } subject)
                 return null;
 
-            var click = new BackgroundRemovalPick(frame, x, y, false, subject);
-            // A frame whose clicks only take away defines nothing, so its set starts with adding clicks of its own.
-            BackgroundRemovalPick[] added = picks.Any(pick => pick.Adds && pick.Frame == frame && pick.Subject == subject)
-                ? [click]
-                : [.. CarryOver(picks, picked.First(item => item.Subject == subject).Mask, click), click];
-            return Append(picks, added);
+            return AppendToSet(picks, picked, new BackgroundRemovalPick(frame, x, y, false, subject));
         }
 
         int number = (alone == null ? null : FindTouched(picked, alone)) ?? NextSubject(picks);
-        return Append(picks, [new BackgroundRemovalPick(frame, x, y, true, number)]);
+        return AppendToSet(picks, picked, new BackgroundRemovalPick(frame, x, y, true, number));
+    }
+
+    // The clicks of a frame define its subjects from there on, whatever the frames before it say. So the first one on a frame that shows
+    // the subject already comes with adding clicks for what is shown, or a correction would keep only what it adds.
+    private static BackgroundRemovalPicks? AppendToSet(
+        BackgroundRemovalPicks picks, IReadOnlyList<(int Subject, BackgroundMatte Mask)> picked, BackgroundRemovalPick click)
+    {
+        bool hasSet = picks.Any(pick => pick.Adds && pick.Frame == click.Frame && pick.Subject == click.Subject);
+        BackgroundMatte? shown = hasSet ? null : picked.FirstOrDefault(item => item.Subject == click.Subject).Mask;
+        return Append(picks, shown == null ? [click] : [.. CarryOver(picks, shown, click), click]);
     }
 
     private static BackgroundRemovalPicks? Append(BackgroundRemovalPicks picks, BackgroundRemovalPick[] added)
         => picks.Count + added.Length > BackgroundRemovalPicks.MaxCount ? null : new BackgroundRemovalPicks(picks.Concat(added));
 
     // The adding clicks of the subject that rule the frame, as far as they are still on what it shows of it and away from the click that
-    // takes away: they are the ones that picked it, and one point made up in their place may pick a small part of it alone. Where none
+    // comes after them: they are the ones that picked it, and one point made up in their place may pick a small part of it alone. Where none
     // is left, one point well inside what it shows.
     private static IEnumerable<BackgroundRemovalPick> CarryOver(
         BackgroundRemovalPicks picks, BackgroundMatte mask, BackgroundRemovalPick click)
