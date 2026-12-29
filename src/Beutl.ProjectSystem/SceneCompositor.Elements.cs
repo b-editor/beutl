@@ -39,25 +39,54 @@ public sealed partial class SceneCompositor
         return ReferenceEquals(boundary.Outgoing, element) ? boundary.GetOutgoingTime(time) : boundary.GetIncomingTime(time);
     }
 
-    /// <summary>The elements that the frame at time draws something of, both sides of a transition that is under way among them.</summary>
+    /// <summary>
+    /// The elements that the frame at time draws something of, both sides of a transition that is under way among them, and those that lend
+    /// a track matte to one of them, which can be hidden.
+    /// </summary>
     internal void GetDrawnElements(MediaTime time, ICollection<Element> elements)
     {
+        var added = new HashSet<Element>(ReferenceEqualityComparer.Instance);
+        var layers = new HashSet<int>();
+        var sources = new Queue<int>();
         using var shown = new PooledList<Element>();
         SortLayers(time, shown, CompositionTarget.Graphics);
         foreach (Element element in shown)
+            AddSides(element, isSource: false);
+
+        // As GetMatteSource collects them.
+        while (sources.TryDequeue(out int zIndex))
+        {
+            shown.Clear();
+            SortLayers(time, shown, CompositionTarget.Graphics, ignoreSolo: true);
+            foreach (Element element in shown)
+            {
+                if (element.ZIndex.Value == zIndex)
+                    AddSides(element, isSource: true);
+            }
+        }
+
+        void AddSides(Element element, bool isSource)
         {
             if (GetTransitionParticipants().Contains(element)
                 && ElementTransitions.TryGetActive(element, time, out TransitionBoundary boundary))
             {
-                if (boundary.Outgoing is { } outgoing)
-                    elements.Add(outgoing);
-                if (boundary.Incoming is { } incoming)
-                    elements.Add(incoming);
+                Add(boundary.Outgoing, isSource);
+                Add(boundary.Incoming, isSource);
             }
             else
             {
-                elements.Add(element);
+                Add(element, isSource);
             }
+        }
+
+        void Add(Element? element, bool isSource)
+        {
+            if (element == null || !(isSource || element.IsVisibleInOutput.Value) || !added.Add(element))
+                return;
+
+            elements.Add(element);
+            if (element.HasTrackMatte && element.GetMatteSourceZIndex(Scene, time) is { } zIndex && layers.Add(zIndex))
+                sources.Enqueue(zIndex);
         }
     }
 

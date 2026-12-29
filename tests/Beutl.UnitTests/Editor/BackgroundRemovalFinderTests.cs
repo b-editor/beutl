@@ -220,22 +220,14 @@ public sealed class BackgroundRemovalFinderTests
     [Test]
     public async Task An_export_wants_what_both_sides_of_a_transition_draw()
     {
-        SourceVideo first = CreateVideo();
-        SourceVideo second = CreateVideo();
+        Element outgoing = CreateElement(CreateSteadyVideo(offset: 0), length: 1);
         // Its frames are other ones than those of the first.
-        second.OffsetPosition.Value = MediaTime.FromSeconds(1.5);
-        foreach (SourceVideo video in new[] { first, second })
-            ((BackgroundRemoval)video.FilterEffect.Value!).ReduceFlicker.Value = false;
-        Element outgoing = CreateElement(first, length: 1);
-        Element incoming = CreateElement(second, start: 1, length: 1);
+        Element incoming = CreateElement(CreateSteadyVideo(offset: 1.5), start: 1, length: 1);
         outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
         incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
         Scene scene = CreateScene(outgoing, incoming);
-        var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2));
 
-        IReadOnlyList<BackgroundRemovalNeed> needs = await BackgroundRemovalPreparation.CollectAsync(
-            scene, range, s_rate, new SceneRenderServices(Decoders: CreateDecoders(new Recorder())), CancellationToken.None);
-        int[] wanted = [.. needs.SelectMany(need => need.Wanted.Frames.Enumerate()).Distinct().Order()];
+        int[] wanted = await CollectAsync(scene, MediaTime.FromSeconds(2));
         int[] drawn = [.. Run(scene, [.. Enumerable.Range(0, 60)]).Drawn.Distinct().Order()];
         TimeRange[] ranges = RenderThread.Dispatcher.Invoke(() =>
         {
@@ -250,6 +242,73 @@ public sealed class BackgroundRemovalFinderTests
             Assert.That(ranges[0].End, Is.EqualTo(MediaTime.FromSeconds(1.5)));
             Assert.That(ranges[1].Start, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         });
+    }
+
+    // The first element is on the layer 0, and lends its picture to the one on the layer 1 where that has a track matte.
+    [TestCase(false, true, 30, 75)]
+    [TestCase(false, false, 30, 60, 75)]
+    [TestCase(true, true, 30, 60, 75)]
+    [TestCase(true, false, 30, 60, 75)]
+    public async Task An_export_wants_what_is_hidden_only_where_it_is_a_matte(bool isMatte, bool isHidden, params int[] starts)
+    {
+        Scene scene = CreateScene(
+            CreateElement(CreateSteadyVideo(offset: 2), length: 0.1), CreateElement(CreateSteadyVideo(offset: 1), length: 0.1),
+            CreateElement(CreateSteadyVideo(offset: 2.5), length: 0.1));
+        for (int i = 0; i < 3; i++)
+            scene.Children[i].ZIndex.Value = i;
+        scene.Children[0].IsVisibleInOutput.Value = !isHidden;
+        if (isMatte)
+        {
+            scene.Children[1].MatteMode.Value = MatteMode.Alpha;
+            scene.Children[1].MatteSourceKind.Value = MatteSourceKind.Layer;
+            scene.Children[1].MatteSourceZIndex.Value = 0;
+        }
+
+        int[] wanted = await CollectAsync(scene, MediaTime.FromSeconds(0.1));
+
+        Assert.That(wanted, Is.EqualTo(starts.SelectMany(start => Enumerable.Range(start, 3))));
+    }
+
+    // The renderer takes a matte from a layer that solo leaves out.
+    [Test]
+    public async Task An_export_wants_the_matte_of_a_layer_that_is_solo()
+    {
+        Scene scene = CreateScene(
+            CreateElement(CreateSteadyVideo(offset: 2), length: 0.1), CreateElement(CreateSteadyVideo(offset: 1), length: 0.1),
+            CreateElement(CreateSteadyVideo(offset: 2.5), length: 0.1));
+        for (int i = 0; i < 3; i++)
+            scene.Children[i].ZIndex.Value = i;
+        scene.Children[1].MatteMode.Value = MatteMode.Alpha;
+        scene.Children[1].MatteSourceKind.Value = MatteSourceKind.Layer;
+        scene.Children[1].MatteSourceZIndex.Value = 0;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsSolo = { Value = true } });
+
+        Assert.That(await CollectAsync(scene, MediaTime.FromSeconds(0.1)), Is.EqualTo(new[] { 30, 31, 32, 60, 61, 62 }));
+    }
+
+    [Test]
+    public void A_scene_that_is_shown_has_its_transitions_and_track_mattes_looked_through()
+    {
+        Element outgoing = CreateElement(CreateSteadyVideo(offset: 0), length: 1);
+        Element incoming = CreateElement(CreateSteadyVideo(offset: 1), start: 1, length: 1);
+        outgoing.ExitTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        incoming.EnterTransition.Value = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(0.5) } };
+        Element matte = CreateElement(CreateSteadyVideo(offset: 2), length: 2);
+        Element masked = CreateElement(CreateSteadyVideo(offset: 0.5), length: 2);
+        (matte.ZIndex.Value, masked.ZIndex.Value) = (1, 2);
+        matte.IsVisibleInOutput.Value = false;
+        masked.MatteMode.Value = MatteMode.Alpha;
+        masked.MatteSourceKind.Value = MatteSourceKind.Layer;
+        masked.MatteSourceZIndex.Value = 1;
+        var shown = new SceneDrawable();
+        Scene outer = CreateScene(CreateElement(shown, length: 2));
+        shown.ReferencedScene.Value = CreateScene(outgoing, incoming, matte, masked);
+
+        // In the middle of the first half of the transition: the end of the one side is not reached, and the other is held at its start.
+        (int[] found, int[] drawn) = Run(outer, [24]);
+
+        Assert.That(found.Order(), Is.EqualTo(new[] { 24, 30, 39, 84 }));
+        Assert.That(drawn.Distinct().Order(), Is.EqualTo(found.Order()));
     }
 
     // The scene is named, and no child of what shows it.
@@ -330,6 +389,23 @@ public sealed class BackgroundRemovalFinderTests
             Source = { Value = source },
             FilterEffect = { Value = new BackgroundRemoval() },
         };
+    }
+
+    // Without the frames around a frame, so that what is wanted is what is shown.
+    private static SourceVideo CreateSteadyVideo(double offset)
+    {
+        SourceVideo video = CreateVideo();
+        video.OffsetPosition.Value = MediaTime.FromSeconds(offset);
+        ((BackgroundRemoval)video.FilterEffect.Value!).ReduceFlicker.Value = false;
+        return video;
+    }
+
+    private static async Task<int[]> CollectAsync(Scene scene, MediaTime duration)
+    {
+        IReadOnlyList<BackgroundRemovalNeed> needs = await BackgroundRemovalPreparation.CollectAsync(
+            scene, new TimeRange(MediaTime.Zero, duration), s_rate, new SceneRenderServices(Decoders: CreateDecoders(new Recorder())),
+            CancellationToken.None);
+        return [.. needs.SelectMany(need => need.Wanted.Frames.Enumerate()).Distinct().Order()];
     }
 
     private static Element CreateElement(Drawable drawable, double start = 0, double length = 1)

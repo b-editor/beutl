@@ -147,7 +147,15 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         public MatteModelDownload GetDownload(string name)
             => new(State, 62L << 20, 134L << 20, State == MatteModelDownloadState.Failed ? Failure : null);
 
-        public MatteModelDownload Download(string name, bool isAskedFor) => GetDownload(name);
+        // What the user's asking makes of a download that failed.
+        public MatteModelDownloadState AfterRetry { get; set; } = MatteModelDownloadState.Failed;
+
+        public MatteModelDownload Download(string name, bool isAskedFor)
+        {
+            if (isAskedFor && State == MatteModelDownloadState.Failed)
+                State = AfterRetry;
+            return GetDownload(name);
+        }
 
         public void CancelDownload(string name) => State = MatteModelDownloadState.Missing;
 

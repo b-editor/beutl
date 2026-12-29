@@ -168,6 +168,9 @@ internal sealed class MatteModels(
     {
         lock (_downloadLock)
         {
+            // The settings can have started one of them as well.
+            _needsRuntime |= runtime.InstalledDirectory == null;
+            _needsModel |= model.InstalledFile == null;
             long done = 0;
             long total = 0;
             if (_needsRuntime)

@@ -21,6 +21,8 @@ internal sealed partial class ExportPanelViewModel
 
     private IReadOnlyList<BackgroundRemovalNeed> _needs = [];
     private BackgroundRemovalPending? _pending;
+    // The check that these two are from.
+    private int _analysisVersion;
     private DispatcherTimer? _analysisTimer;
 
     // What the export has to analyze first: the elements, and how long that takes where it can be told.
@@ -29,25 +31,37 @@ internal sealed partial class ExportPanelViewModel
     private IBackgroundMatteAnalyzer? Analyzer
         => _editor.GetService<DecoderRegistry>()?.BackgroundMattes as IBackgroundMatteAnalyzer;
 
-    // Called with the other checks, which walk the scene.
-    private async Task FindAnalysisAsync(OutputViewModel draft, TimeRange range)
+    // Called with the other checks, which walk the scene. Null as well when a newer check has started meanwhile.
+    private async Task<BackgroundRemovalPending?> FindAnalysisAsync(OutputViewModel draft, TimeRange range, int version)
     {
-        _needs = [];
-        _pending = null;
+        IReadOnlyList<BackgroundRemovalNeed> needs = [];
+        BackgroundRemovalPending? pending = null;
         if (_computer is null && draft.Controller.Value is { IsVideoEnabled: true } controller && Analyzer is not null)
         {
-            _needs = await BackgroundRemovalPreparation.CollectAsync(
+            needs = await BackgroundRemovalPreparation.CollectAsync(
                 Scene, range, controller.VideoSettings.FrameRate.Value,
                 new SceneRenderServices(
                     _editor.GetRequiredService<Beutl.Media.FontManager>(), _editor.GetRequiredService<DecoderRegistry>()),
                 CancellationToken.None);
-            _pending = await FindPendingAsync();
+            pending = await FindPendingAsync(needs);
         }
 
+        if (version != _checkVersion || _isDisposed)
+            return null;
+
+        SetAnalysis(needs, pending, version);
+        return pending;
+    }
+
+    private void SetAnalysis(IReadOnlyList<BackgroundRemovalNeed> needs, BackgroundRemovalPending? pending, int version)
+    {
+        _needs = needs;
+        _pending = pending;
+        _analysisVersion = version;
         UpdateAnalysisTimer();
     }
 
-    private async Task<BackgroundRemovalPending?> FindPendingAsync()
+    private async Task<BackgroundRemovalPending?> FindPendingAsync(IReadOnlyList<BackgroundRemovalNeed> needs)
     {
         if (Analyzer is not { } analyzer)
             return null;
@@ -55,7 +69,7 @@ internal sealed partial class ExportPanelViewModel
         var names = new List<string>();
         var total = TimeSpan.Zero;
         bool isTimed = true;
-        foreach (BackgroundRemovalNeed need in _needs)
+        foreach (BackgroundRemovalNeed need in needs)
         {
             BackgroundMatteEstimate estimate = await analyzer.EstimateAsync([need.Wanted], CancellationToken.None);
             if (estimate.MissingFrames == 0)
@@ -107,8 +121,9 @@ internal sealed partial class ExportPanelViewModel
         try
         {
             int version = _checkVersion;
-            BackgroundRemovalPending? pending = await FindPendingAsync();
-            if (version != _checkVersion || _isDisposed)
+            IReadOnlyList<BackgroundRemovalNeed> needs = _needs;
+            BackgroundRemovalPending? pending = await FindPendingAsync(needs);
+            if (version != _checkVersion || _isDisposed || !ReferenceEquals(needs, _needs) || needs.Count == 0)
                 return;
 
             _pending = pending;

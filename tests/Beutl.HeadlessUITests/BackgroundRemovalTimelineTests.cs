@@ -105,6 +105,45 @@ public sealed class BackgroundRemovalTimelineTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task A_scene_that_an_element_shows_twice_is_analyzed_for_both()
+    {
+        using var host = new BackgroundRemovalTestHost();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-twice");
+        SourceVideo video = host.CreateVideoObject("cat");
+        ((FilterEffectGroup)video.FilterEffect.Value!).Children.Add(new BackgroundRemoval { ReduceFlicker = { Value = false } });
+        var inside = new Element { Length = { Value = MediaTime.FromSeconds(4) } };
+        inside.AddObject(video);
+        // It is no scene of the project, whose own editor would want all of it.
+        var nested = new Scene(320, 240, "nested")
+        {
+            Duration = { Value = MediaTime.FromSeconds(4) },
+            Children = { inside },
+        };
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+            {
+                var group = new DrawableGroup();
+                foreach (double offset in new[] { 0.0, 2.0 })
+                {
+                    group.Children.Add(new SceneDrawable
+                    {
+                        ReferencedScene = { Value = nested },
+                        OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
+                    });
+                }
+
+                return group;
+            },
+            MediaTime.Zero, MediaTime.FromSeconds(1));
+        var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+
+        await WaitAsync(() => session.IsSettled && session.GetActivities().Count > 0);
+
+        Assert.That(session.GetActivities().Single().Status.WantedFrames, Is.EqualTo(60));
+    }
+
     private static async Task<Element> AddVideoAsync(
         EditViewModel editor, Scene scene, BackgroundRemovalTestHost host, string name, int layer, double seconds)
     {
