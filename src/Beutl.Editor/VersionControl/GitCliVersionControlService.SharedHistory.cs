@@ -640,7 +640,8 @@ internal sealed partial class GitCliVersionControlService
         // Both computers can do this at the same time without a user. Then they have to come to the same commit. The project is the same on
         // both, and the clocks of the computers need not be.
         bool isOwn = join.IsTaken == false, isOther = join.IsTaken == true;
-        if (join.IsTaken is null)
+        // When both have joined the same two versions already, they have not come to the same answer.
+        if (join.IsTaken is null && !(ReadParents(raw[own]) is { Count: > 1 } joined && joined.SetEquals(ReadParents(raw[other]))))
         {
             isOwn = await HasDocumentsOfAsync(repository, runner, own, cancellationToken).ConfigureAwait(false);
             isOther = await HasDocumentsOfAsync(repository, runner, other, cancellationToken).ConfigureAwait(false);
@@ -667,11 +668,17 @@ internal sealed partial class GitCliVersionControlService
         return id;
     }
 
-    // Whether the documents of the version are what is in the folder now.
+    private static HashSet<string> ReadParents(byte[] commit)
+        => [.. Encoding.UTF8.GetString(commit).Split('\n').TakeWhile(static line => line.Length > 0).Where(static line => line.StartsWith("parent ", StringComparison.Ordinal))];
+
+    // Whether the scenes of the version and their elements are what is in the folder now. The other documents can have another name on
+    // another computer, or something in them that every computer writes by itself.
     private static async Task<bool> HasDocumentsOfAsync(RepositoryInfo repository, IGitCliRunner runner, string commit, CancellationToken cancellationToken)
     {
         SharedHistoryFiles? files = ReadSharedFiles(repository);
-        return (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false)).Where(static file => IsSharedDocument(file.Key))
+        return (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false))
+            .Where(static file => Path.GetExtension(file.Key).TrimStart('.') is var type && (type.Equals(EditorConstants.SceneFileExtension, StringComparison.OrdinalIgnoreCase)
+                || type.Equals(EditorConstants.ElementFileExtension, StringComparison.OrdinalIgnoreCase)))
             .All(file => TryReadWorktreeFile(repository, file.Key) is { } text
                 && HashGitObject("blob", files?.ToHistory(file.Key, text) ?? text, IsSha256Id(file.Value.Id)) == file.Value.Id);
     }
@@ -722,25 +729,20 @@ internal sealed partial class GitCliVersionControlService
             ? [.. (await ListFilesAsync(repository, runner, after, cancellationToken).ConfigureAwait(false)).Keys.Select(static path => new FileChange(path, FileChangeStatus.Added))]
             : ParseCommitFiles((await runner.RunAsync(
                 repository, ["diff", "--name-status", "--no-renames", "-z", before, after], s_unbounded, cancellationToken).ConfigureAwait(false)).Stdout);
-        var written = new List<string>();
-        foreach (FileChange change in changes)
-        {
-            if (join.IsOwn(change.Path) || join.Changed?.Contains(change.Path) == true || ProjectPathRules.IsReserved(change.Path)) continue;
-
-            string file = GetWorktreePath(repository, change.Path);
-            if (change.Status == FileChangeStatus.Deleted)
-            {
-                if (join.Changed is not null) File.Delete(file);
-            }
-            // The other computer can have had it no longer. And what is here and in no version is the user's, whatever it is.
-            else if (!join.Deleted.Contains(change.Path) && !((change.Status == FileChangeStatus.Added || join.Changed is null) && IsTaken(repository, change.Path)))
-            {
-                written.Add(change.Path);
-            }
-        }
+        ILookup<bool, FileChange> others = changes
+            .Where(change => !join.IsOwn(change.Path) && join.Changed?.Contains(change.Path) != true && !ProjectPathRules.IsReserved(change.Path))
+            .ToLookup(static change => change.Status == FileChangeStatus.Deleted);
+        // They go first, as something else can take the place of one, or of its folder.
+        foreach (FileChange change in join.Changed is null ? [] : others[true]) DeleteWithFolders(repository, change.Path);
+        // The other computer can have had a file no longer. And what is here and in no version is the user's, whatever it is.
+        string[] written =
+        [
+            .. others[false].Where(change => !join.Deleted.Contains(change.Path)
+                && !((change.Status == FileChangeStatus.Added || join.Changed is null) && IsTaken(repository, change.Path))).Select(static change => change.Path),
+        ];
 
         var missing = new Dictionary<string, SharedHistoryMedia>(StringComparer.Ordinal);
-        if (written.Count > 0)
+        if (written.Length > 0)
         {
             Dictionary<string, (string Mode, string Id)> files = await ListFilesAsync(repository, runner, after, cancellationToken).ConfigureAwait(false);
             string folder = await GetLfsObjectStorageAsync(repository, runner, cancellationToken).ConfigureAwait(false);
@@ -753,6 +755,22 @@ internal sealed partial class GitCliVersionControlService
 
         await CheckOutAsync(repository, runner, [.. written.Where(path => !missing.ContainsKey(path))], cancellationToken).ConfigureAwait(false);
         return missing;
+    }
+
+    // As Git does, together with the folders that have nothing else in them.
+    private static void DeleteWithFolders(RepositoryInfo repository, string path)
+    {
+        string file = GetWorktreePath(repository, path);
+        if (!Directory.Exists(Path.GetDirectoryName(file))) return;
+
+        File.Delete(file);
+        for (int end = path.LastIndexOf('/'); end > 0; end = path.LastIndexOf('/', end - 1))
+        {
+            string folder = GetWorktreePath(repository, path[..end]);
+            if (Directory.EnumerateFileSystemEntries(folder).Any()) return;
+
+            Directory.Delete(folder);
+        }
     }
 
     // Whether there is something at the place, or a file where a folder of it would have to be.

@@ -1986,6 +1986,7 @@ public class VersionControlTabViewModelTests
             }));
             Assert.That(viewModel.Commits.Take(2).Select(commit => commit.KindText), Is.All.EqualTo(Strings.VersionControl_SnapshotSync));
             Assert.That(viewModel.Commits.Select(commit => commit.ComputerSeparator + commit.Commit.Computer), Is.EqualTo(new[] { " · Studio PC", "", " · Studio PC", "" }));
+            Assert.That(viewModel.Commits[2].OriginToolTip, Is.EqualTo($"{viewModel.Commits[2].AbsoluteLocalDate} · Studio PC"));
         });
     }
 

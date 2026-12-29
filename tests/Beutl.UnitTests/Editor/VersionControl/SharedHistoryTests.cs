@@ -144,6 +144,26 @@ public class SharedHistoryTests : RealGitTestRepository
         string current = Name(isThere ? "c.mp4" : "b.mp4");
         Write(Root, Document, current);
         Write(_studio, Document, current);
+        await JoinBothAsync();
+
+        Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
+        Assert.That((await _there.GetStatusAsync(default)).IsClean, Is.True);
+    }
+
+    // Each Beutl writes its own version into the project file, which does not make it another project.
+    [Test]
+    public async Task Different_versions_of_Beutl_come_to_the_same_history()
+    {
+        await ShareAsync(("movie.bep", "first"), (Document, Name("a.mp4")));
+        await CommitFileAsync("movie.bep", "written by one", "on the laptop");
+        await CommitThereAsync("movie.bep", "written by the other", "in the studio");
+
+        await JoinBothAsync();
+    }
+
+    // Both do it at the same time, without a user.
+    private async Task JoinBothAsync()
+    {
         string toStudio = Path.Combine(CreateTemporaryDirectory(), "bundle"), toLaptop = toStudio + "2";
         SharedHistory here = (await _here.ExportHistoryAsync(toStudio, await _there.GetSharedCommitsAsync(default), default))!;
         SharedHistory there = (await _there.ExportHistoryAsync(toLaptop, await _here.GetSharedCommitsAsync(default), default))!;
@@ -151,12 +171,25 @@ public class SharedHistoryTests : RealGitTestRepository
         SharedHistoryJoined? studio = await TakeAsync(_there, here, toStudio, Laptop, Studio, isTaken: null, isChosen: false);
         SharedHistoryJoined? laptop = await TakeAsync(_here, there, toLaptop, Studio, Laptop, isTaken: null, isChosen: false);
 
-        Assert.Multiple(async () =>
-        {
-            Assert.That(studio!.Commit, Is.EqualTo(laptop!.Commit));
-            Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
-            Assert.That((await _there.GetStatusAsync(default)).IsClean, Is.True);
-        });
+        Assert.That(studio!.Commit, Is.EqualTo(laptop!.Commit));
+    }
+
+    // Whatever it was that the two did not agree about, it is over the next time.
+    [Test]
+    public async Task Two_computers_do_not_go_on_joining_the_same_versions()
+    {
+        await ShareAsync(("movie.bep", "first"), (Document, Name("a.mp4")));
+        await CommitFileAsync(Document, Name("b.mp4"), "on the laptop");
+        await CommitThereAsync(Document, Name("c.mp4"), "in the studio");
+        string toStudio = Path.Combine(CreateTemporaryDirectory(), "bundle"), toLaptop = toStudio + "2";
+        SharedHistory here = (await _here.ExportHistoryAsync(toStudio, await _there.GetSharedCommitsAsync(default), default))!;
+        SharedHistory there = (await _there.ExportHistoryAsync(toLaptop, await _here.GetSharedCommitsAsync(default), default))!;
+
+        SharedHistoryJoined? studio = await TakeAsync(_there, here, toStudio, Laptop, Studio, isTaken: null, isChosen: false);
+        SharedHistoryJoined? laptop = await TakeAsync(_here, there, toLaptop, Studio, Laptop, isTaken: null, isChosen: false);
+        Assert.That(studio!.Commit, Is.Not.EqualTo(laptop!.Commit), "Each of them takes its own version for the one that the project is like.");
+
+        await JoinBothAsync();
     }
 
     [Test]
@@ -523,6 +556,22 @@ public class SharedHistoryTests : RealGitTestRepository
             => arguments.Contains(command) ? throw new GitOperationException(1, "error: unable to unlink old 'notes.txt'") : runner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
 
         public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) => runner.GetRecoverableRepositoryLock(repository);
+    }
+
+    [TestCase("notes/b/a.txt", "notes")]
+    [TestCase("notes", "notes/b/a.txt")]
+    public async Task A_file_can_take_the_place_of_a_folder(string before, string after)
+    {
+        await ShareAsync(("movie.bep", "first"), (before, "a"));
+        string folder = Path.Combine(_studio, "notes");
+        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        else File.Delete(folder);
+        await CommitThereAsync(after, "b", "in the studio");
+
+        await SendAsync(_there, _here, Studio, Laptop, isTaken: true);
+
+        Assert.That(await File.ReadAllTextAsync(Path.Combine(Root, after)), Is.EqualTo("b"));
+        Assert.That((await _here.GetStatusAsync(default)).IsClean, Is.True);
     }
 
     // Git would clear its way otherwise.

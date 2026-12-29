@@ -147,7 +147,7 @@
                                                        FontSize="12"
                                                        MaxLines="1"
                                                        TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding AbsoluteLocalDate}">
+                                                       ToolTip.Tip="{Binding OriginToolTip}">
                                                 <!--  In one line, as a space between runs is a space in the text.  -->
                                                 <Run Text="{Binding AuthorAndRelativeDate}" /><Run Text="{Binding ComputerSeparator}" /><Run Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Commit.Computer}" />
                                             </TextBlock>

@@ -58,6 +58,9 @@ internal sealed class VersionControlCommitViewModel : IDisposable
 
     public string AbsoluteLocalDate { get; }
 
+    // A narrow panel has no room for all of it.
+    public string OriginToolTip => AbsoluteLocalDate + ComputerSeparator + Commit.Computer;
+
     public ReadOnlyReactivePropertySlim<bool> IsHostedGitRemote => _owner.IsHostedGitRemote;
 
     public AsyncReactiveCommand OpenOnWebCommand { get; }
