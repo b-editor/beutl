@@ -452,7 +452,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<string> ProxyIndicatorTooltip { get; }
 
-    internal event Action<IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)>>? ThumbnailBatchReady;
+    internal event Action<IReadOnlyList<(int Index, Avalonia.Media.Imaging.Bitmap? Thumbnail)>>? ThumbnailBatchReady;
 
     public event Action? ThumbnailsClear;
 

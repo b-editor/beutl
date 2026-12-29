@@ -31,8 +31,8 @@ using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.Threading;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using Point = Avalonia.Point;
-using WriteableBitmap = Avalonia.Media.Imaging.WriteableBitmap;
 
 namespace Beutl.HeadlessUITests;
 
@@ -339,7 +339,7 @@ public class TimelineEditModeThumbnailPreviewTests
         await view.DragAsync(press, release, RawInputModifiers.Alt, async () =>
         {
             pause.Release();
-            WriteableBitmap? thumbnail = null;
+            AvaBitmap? thumbnail = null;
             await HeadlessTestHelpers.WaitUntilAsync(() => strip.TryGetThumbnail(baseCount, out thumbnail) && thumbnail != null);
             Assert.Multiple(() =>
             {

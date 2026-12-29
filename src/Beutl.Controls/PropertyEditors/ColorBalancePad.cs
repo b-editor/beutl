@@ -223,7 +223,7 @@ public partial class ColorBalancePad : Control
         StopDrag();
     }
 
-    private WriteableBitmap? GetDisk(double side, double scaling, Color center)
+    private unsafe Bitmap? GetDisk(double side, double scaling, Color center)
     {
         int pixels = (int)Math.Ceiling(side * scaling);
         if (pixels < 2)
@@ -238,13 +238,14 @@ public partial class ColorBalancePad : Control
         {
             // At 96 DPI the bitmap's size is its pixel size, which DrawImage maps whole onto the disk; a scaled DPI
             // would shrink the source rectangle to a corner of it.
-            var bitmap = new WriteableBitmap(new PixelSize(pixels, pixels), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-            using (ILockedFramebuffer buffer = bitmap.Lock())
+            var buffer = new uint[checked(pixels * pixels)];
+            fixed (uint* ptr = buffer)
             {
-                FillDisk(buffer, pixels, center, scaling);
+                FillDisk(ptr, pixels, center, scaling);
+                var bitmap = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, (nint)ptr,
+                    new PixelSize(pixels, pixels), new Vector(96, 96), pixels * 4);
+                s_disks[key] = disk = new SharedDisk(bitmap);
             }
-
-            s_disks[key] = disk = new SharedDisk(bitmap);
         }
 
         disk.Users++;
@@ -267,13 +268,13 @@ public partial class ColorBalancePad : Control
     }
 
     // The rim shows each hue in full; inside, a faint tint of it grows from the neutral middle.
-    private static unsafe void FillDisk(ILockedFramebuffer buffer, int pixels, Color center, double scaling)
+    private static unsafe void FillDisk(uint* buffer, int pixels, Color center, double scaling)
     {
         double half = pixels / 2.0;
         double rim = Math.Max(2.5 * scaling, pixels * 0.025);
         for (int y = 0; y < pixels; y++)
         {
-            uint* row = (uint*)(buffer.Address + (y * buffer.RowBytes));
+            uint* row = buffer + y * pixels;
             double ny = (half - (y + 0.5)) / half;
             for (int x = 0; x < pixels; x++)
             {
@@ -316,9 +317,9 @@ public partial class ColorBalancePad : Control
 
     private readonly record struct DiskKey(int Pixels, Color Center, double Scaling);
 
-    private sealed class SharedDisk(WriteableBitmap bitmap)
+    private sealed class SharedDisk(Bitmap bitmap)
     {
-        public WriteableBitmap Bitmap { get; } = bitmap;
+        public Bitmap Bitmap { get; } = bitmap;
 
         public int Users { get; set; }
     }

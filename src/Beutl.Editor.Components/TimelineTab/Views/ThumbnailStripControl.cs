@@ -7,7 +7,7 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 
 public sealed partial class ThumbnailStripControl : TimelineMediaControl
 {
-    private readonly TimelineMediaSlots<WriteableBitmap?> _thumbnails = new(static bitmap => bitmap?.Dispose());
+    private readonly TimelineMediaSlots<Bitmap?> _thumbnails = new(static bitmap => bitmap?.Dispose());
 
     static ThumbnailStripControl()
     {
@@ -17,7 +17,7 @@ public sealed partial class ThumbnailStripControl : TimelineMediaControl
     [GeneratedStyledProperty]
     public partial int ThumbnailCount { get; set; }
 
-    internal void SetThumbnails(IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)> thumbnails)
+    internal void SetThumbnails(IReadOnlyList<(int Index, Bitmap? Thumbnail)> thumbnails)
     {
         foreach (var (index, thumbnail) in thumbnails)
             _thumbnails.Set(index, thumbnail, IsPreviewActive);
@@ -73,7 +73,7 @@ public sealed partial class ThumbnailStripControl : TimelineMediaControl
 
     public List<int> GetMissingIndices(int start, int end) => _thumbnails.GetMissingIndices(start, end);
 
-    internal bool TryGetThumbnail(int index, out WriteableBitmap? thumbnail)
+    internal bool TryGetThumbnail(int index, out Bitmap? thumbnail)
         => _thumbnails.TryGetValue(index, out thumbnail);
 
     public override void Render(DrawingContext context)

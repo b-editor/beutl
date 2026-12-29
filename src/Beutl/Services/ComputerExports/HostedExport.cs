@@ -349,7 +349,7 @@ internal sealed class HostedExport : IRunningOutput
             }).ConfigureAwait(false);
             Dispatcher.UIThread.Post(() =>
             {
-                using (picture) _picture.Value = picture.ToAvaWriteableBitmap();
+                using (picture) _picture.Value = picture.ToAvaBitmap();
             });
         }
         catch (Exception ex)
