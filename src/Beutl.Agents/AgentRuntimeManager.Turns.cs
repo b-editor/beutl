@@ -230,11 +230,12 @@ public sealed partial class AgentRuntimeManager
         catch
         {
             // The provider may have reported its status before session creation failed.
-            await FlushTimelineAsync().ConfigureAwait(false);
-            SetAuthState(session, AgentAuthState.Unknown);
+            await InTimelineOrderAsync(() => EndFailedOpen(session)).ConfigureAwait(false);
             throw;
         }
         session.ProviderOpen = true;
+        if (session.IsAuthStateOfFailedOpen)
+            await InTimelineOrderAsync(() => EndOpen(session, info.IsNewSession)).ConfigureAwait(false);
         if (info.IsNewSession)
             ForgetBackgroundWork(session, thread.Id);
         Volatile.Write(ref session.LastUsed, Interlocked.Increment(ref _lastUsedSequence));

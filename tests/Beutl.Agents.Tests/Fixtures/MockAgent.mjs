@@ -51,6 +51,8 @@ function acp(frame) {
     assert.equal(frame.jsonrpc, "2.0");
     const { method, id, params, result } = frame;
     const auth = process.env.BEUTL_MOCK_ACP_AUTH;
+    // Signed out until the user signs in with the provider, which a file stands for. Meanwhile it starts no session.
+    const signedOut = auth === "signed-out" && !existsSync("mock-signed-in");
     const snapshot = state => ({ state, accounts: [{ name: "Alice", email: "alice@example.com", organization: "Acme" }] });
     const update = value => message("session/update", { sessionId, update: value });
     const text = (text, messageId) =>
@@ -131,10 +133,16 @@ function acp(frame) {
             else if (auth === "race") {
                 message("auth/status_update", snapshot("authenticated"));
                 reply(id, snapshot("unauthenticated"));
-            } else if (auth !== "timeout") reply(id, snapshot(auth));
+            } else if (auth === "signed-out") reply(id, snapshot(signedOut ? "unauthenticated" : "authenticated"));
+            else if (auth !== "timeout") reply(id, snapshot(auth));
             break;
         case "session/new":
         case "session/load": {
+            if (signedOut) {
+                mark(method + " refused");
+                send({ jsonrpc: "2.0", id, error: { code: -32000, message: "Authentication required" } });
+                break;
+            }
             if (discovering || answer) assert.deepEqual(params.mcpServers, []);
             else assertMcp(params.mcpServers);
             mark(method);

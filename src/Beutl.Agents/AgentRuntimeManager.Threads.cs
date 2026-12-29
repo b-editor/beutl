@@ -64,6 +64,8 @@ public sealed partial class AgentRuntimeManager
             if (current.ProviderId != providerId)
             {
                 await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
+                // Also what a failed open left, which closing keeps, for it is of the provider that the thread leaves.
+                SetAuthState(session, AgentAuthState.Unknown);
                 session.PredictedMessage = null;
             }
             return await InTimelineAsync(async () =>
@@ -92,7 +94,9 @@ public sealed partial class AgentRuntimeManager
         await _bridge.CloseSessionAsync(threadId, cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = false;
         await FlushTimelineAsync().ConfigureAwait(false);
-        SetAuthState(session, AgentAuthState.Unknown);
+        // What a session that could not be opened said is of none that can be closed, and waits for the next open.
+        if (!session.IsAuthStateOfFailedOpen)
+            SetAuthState(session, AgentAuthState.Unknown);
         ForgetBackgroundWork(session, threadId);
         session.RememberedDecisions.Clear();
     }
@@ -153,6 +157,8 @@ public sealed partial class AgentRuntimeManager
             bool deleted = await _store.DeleteAsync(projectPath, threadId, ct).ConfigureAwait(false);
             if (deleted)
             {
+                // What a failed open left goes with the thread, and is told so while the session is still counted.
+                SetAuthState(session, AgentAuthState.Unknown);
                 lock (_gate)
                     _sessions.TryRemove(new KeyValuePair<Guid, Session>(threadId, session));
             }

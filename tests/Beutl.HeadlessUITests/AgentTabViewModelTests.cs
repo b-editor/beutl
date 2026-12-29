@@ -1449,6 +1449,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 {
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
+    public event Action? ConnectionLost { add { } remove { } }
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
     public event Action? NodeStatusChanged;

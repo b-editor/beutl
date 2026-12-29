@@ -48,6 +48,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         _locator = locator ?? new AgentBinaryLocator();
         _logger = logger ?? NullLogger.Instance;
         _bridge.TimelineEventReceived += EnqueueEvent;
+        _bridge.ConnectionLost += OnConnectionLost;
         _bridge.PermissionHandler = DecidePermissionAsync;
         _bridge.QuestionHandler = AnswerQuestionAsync;
         _timelineReader = ReadTimelineAsync();
@@ -285,12 +286,12 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         finally
         {
             _bridge.TimelineEventReceived -= EnqueueEvent;
+            _bridge.ConnectionLost -= OnConnectionLost;
             _bridge.PermissionHandler = null;
             _bridge.QuestionHandler = null;
             _timeline.Writer.TryComplete();
             await _timelineReader.ConfigureAwait(false);
-            foreach (var session in _sessions.Values)
-                SetAuthState(session, AgentAuthState.Unknown);
+            ForgetAuthStates();
             _lifetime.Dispose();
         }
     }
@@ -343,6 +344,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         // The provider that the session was last opened with.
         public volatile string? ProviderId;
         public AgentAuthState AuthState;
+        // Whether AuthState is what a session that could not be opened said, and is kept (EndFailedOpen).
+        public bool IsAuthStateOfFailedOpen;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
         // What the project's instructions were as it was last opened (AgentProjectInstructions.GetVersion).
         public volatile string? InstructionsVersion;

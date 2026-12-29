@@ -7,11 +7,11 @@ namespace Beutl.Agents.Tests;
 
 public sealed class AgentRuntimeManagerTests
 {
-    [TestCase("failed-open")]
-    [TestCase("dispose")]
-    [TestCase("delete")]
-    [TestCase("switch")]
-    public async Task AuthStatusEndsWithTheSession(string disconnect)
+    [TestCase("failed-open", AgentAuthState.Authenticated)]
+    [TestCase("dispose", AgentAuthState.Unauthenticated)]
+    [TestCase("delete", AgentAuthState.Unauthenticated)]
+    [TestCase("switch", AgentAuthState.Unauthenticated)]
+    public async Task AuthStatusEndsWithTheSession(string disconnect, AgentAuthState reported)
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-auth-");
         try
@@ -25,7 +25,7 @@ public sealed class AgentRuntimeManagerTests
             runtime.AuthStatusChanged += id => changes.Enqueue(runtime.GetAuthState(id));
             bridge.OnOpen = request =>
             {
-                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, AgentAuthState.Unauthenticated));
+                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, reported));
                 if (disconnect == "failed-open")
                     throw new InvalidOperationException("Session creation failed.");
                 return null;
@@ -49,7 +49,145 @@ public sealed class AgentRuntimeManagerTests
                     break;
             }
             Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(AgentAuthState.Unknown));
-            Assert.That(changes, Is.EqualTo(new[] { AgentAuthState.Unauthenticated, AgentAuthState.Unknown }));
+            Assert.That(changes, Is.EqualTo(new[] { reported, AgentAuthState.Unknown }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // An agent that is signed out starts no session, so what it said stays after the open that failed. A new open is a case of
+    // TheSignInStateAfterAnOpenDependsOnThatOpenAlone.
+    [TestCase("nothing", AgentAuthState.Unauthenticated)]
+    [TestCase("close", AgentAuthState.Unauthenticated)]
+    [TestCase("clear-context", AgentAuthState.Unauthenticated)]
+    [TestCase("sign-in-elsewhere", AgentAuthState.Authenticated)]
+    [TestCase("delete", AgentAuthState.Unknown)]
+    [TestCase("switch", AgentAuthState.Unknown)]
+    [TestCase("connection-lost", AgentAuthState.Unknown)]
+    [TestCase("dispose", AgentAuthState.Unknown)]
+    public async Task AFailedOpenKeepsASignOutUntilSomethingReplacesIt(string then, AgentAuthState expected)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-auth-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+            var changes = new ConcurrentQueue<AgentAuthState>();
+            var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            runtime.AuthStatusChanged += id =>
+            {
+                changes.Enqueue(runtime.GetAuthState(id));
+                if (runtime.GetAuthState(id) == AgentAuthState.Unknown)
+                    lost.TrySetResult();
+            };
+            // The thread has had a session, which leaves something to close.
+            await RunTurnAsync(runtime, project, thread.Id, provider, "First", []);
+            bridge.OnOpen = request =>
+            {
+                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, AgentAuthState.Unauthenticated));
+                throw new InvalidOperationException("Authentication required");
+            };
+            await Assert.ThatAsync(async () => await RunTurnAsync(runtime, project, thread.Id, provider, "Second", []),
+                Throws.TypeOf<InvalidOperationException>());
+            Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(AgentAuthState.Unauthenticated));
+
+            switch (then)
+            {
+                case "close":
+                    await runtime.CloseSessionsAsync(project);
+                    break;
+                case "clear-context":
+                    await runtime.ClearContextAsync(project, thread.Id);
+                    break;
+                case "sign-in-elsewhere":
+                    bridge.OnOpen = request =>
+                    {
+                        bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, AgentAuthState.Authenticated));
+                        return null;
+                    };
+                    var other = await runtime.CreateThreadAsync(project, provider, "Other", AgentPermissionMode.FullAccess);
+                    await RunTurnAsync(runtime, project, other.Id, provider, "Signed in", []);
+                    break;
+                case "delete":
+                    await runtime.DeleteThreadAsync(project, thread.Id);
+                    break;
+                case "switch":
+                    await runtime.SetProviderAsync(project, thread.Id, "other", null, null);
+                    break;
+                case "connection-lost":
+                    bridge.LoseConnection();
+                    await lost.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                    break;
+                case "dispose":
+                    await runtime.DisposeAsync();
+                    break;
+            }
+            Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected));
+            Assert.That(changes, Is.EqualTo(expected == AgentAuthState.Unauthenticated
+                ? [AgentAuthState.Unauthenticated] : new[] { AgentAuthState.Unauthenticated, expected }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // Every open of a new process has the whole say: what its agent reported, and whether the session could be opened.
+    [Test]
+    public async Task TheSignInStateAfterAnOpenDependsOnThatOpenAlone()
+    {
+        AgentAuthState?[] reports = [null, AgentAuthState.Unknown, AgentAuthState.Authenticated,
+            AgentAuthState.Unauthenticated, AgentAuthState.NotRequired];
+        (AgentAuthState? Report, bool Opened)[] opens =
+            [.. reports.SelectMany(report => new[] { (report, true), (report, false) })];
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-auth-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            int number = 0;
+            foreach (var first in opens)
+            {
+                foreach (var second in opens)
+                {
+                    // Its own provider, so that no other thread has a say in what this one shows.
+                    var provider = new AgentProviderDescriptor($"acp-{number++}", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
+                    var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+                    bool live = false;
+                    foreach (var (report, opened) in new[] { first, second })
+                    {
+                        bridge.OnOpen = request =>
+                        {
+                            // As the worker does, a session that gives way closes before the next one starts.
+                            if (live)
+                            {
+                                bridge.Emit(new AgentSessionStateChanged(
+                                    request.ThreadId, null, DateTimeOffset.UtcNow, AgentSessionState.Closed));
+                            }
+                            if (report is { } state)
+                                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, state));
+                            live = opened;
+                            return opened ? new AgentSessionInfo(request.ExternalSessionId, IsNewSession: true)
+                                : throw new InvalidOperationException("Session creation failed.");
+                        };
+                        var run = RunTurnAsync(runtime, project, thread.Id, provider, "Test", []);
+                        if (opened)
+                            await run;
+                        else
+                            await Assert.ThatAsync(async () => await run, Throws.TypeOf<InvalidOperationException>());
+                        var expected = opened ? report ?? AgentAuthState.Unknown
+                            : report == AgentAuthState.Unauthenticated ? AgentAuthState.Unauthenticated : AgentAuthState.Unknown;
+                        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected),
+                            $"{first}, then {second}: after ({report}, opened: {opened})");
+                    }
+                }
+            }
         }
         finally
         {
@@ -1960,6 +2098,10 @@ public sealed class AgentRuntimeManagerTests
         public int Opened { get; private set; }
 
         public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
+
+        public event Action? ConnectionLost;
+
+        public void LoseConnection() => ConnectionLost?.Invoke();
 
         public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         {
