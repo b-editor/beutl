@@ -1753,6 +1753,60 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task AcpPlansOfOtherSessionsLeaveTheThreadsPlansAlone()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+
+        // Every kind of plan from a child, a child of a child, a session that a call only refers to and a stranger, while they
+        // work and after their work has ended. The named ones take the ID of the thread's own plan.
+        static JsonArray Entries(string content) =>
+            new(new JsonObject { ["content"] = content, ["priority"] = "medium", ["status"] = "pending" });
+        static JsonObject Named(string type, string key, JsonNode value) => new()
+        {
+            ["sessionUpdate"] = "plan_update",
+            ["plan"] = new JsonObject { ["type"] = type, ["planId"] = "shared", [key] = value }
+        };
+        static JsonObject Removal() => new() { ["sessionUpdate"] = "plan_removed", ["planId"] = "shared" };
+        static IEnumerable<object?[]> Plans(string sender) =>
+        [
+            [sender, new JsonObject { ["sessionUpdate"] = "plan", ["entries"] = Entries(sender) }],
+            [sender, Named("items", "entries", Entries(sender))],
+            [sender, Named("markdown", "content", sender)],
+            [sender, Removal()]
+        ];
+        var steps = new List<object?[]>
+        {
+            new object?[] { null, Subagent("a", "running") },
+            new object?[] { null, ToolCall("spawn", "a") },
+            new object?[] { null, ToolCall("look", "referred") },
+            new object?[] { null, Named("items", "entries", Entries("Root step")) },
+            new object?[] { "a", Subagent("g", "running") }
+        };
+        foreach (string sender in new[] { "a", "g", "referred", "stranger" })
+            steps.AddRange(Plans(sender));
+        steps.Add(["a", Subagent("g", "idle")]);
+        steps.Add([null, Subagent("a", "idle")]);
+        foreach (string sender in new[] { "a", "g" })
+            steps.AddRange(Plans(sender));
+        // The thread's own removal still arrives.
+        steps.Add([null, Removal()]);
+
+        var result = await bridge.RunTurnAsync(ScriptedTurn(session, steps), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.OfType<AgentToolCallStarted>().Select(row => row.ToolCallId),
+                Does.Contain("subagent:a").And.Contain("subagent:g"));
+            Assert.That(timeline.OfType<AgentPlanUpdated>().Select(plan => (plan.PlanId, plan.Markdown, plan.Steps.SingleOrDefault()?.Text)),
+                Is.EqualTo(new (string?, string?, string?)[] { ("shared", null, "Root step") }));
+            Assert.That(timeline.OfType<AgentPlanRemoved>().Select(plan => plan.PlanId), Is.EqualTo(new[] { "shared" }));
+        });
+    }
+
+    [Test]
     public async Task AcpPreservesToolMetadataAndPublishesCommandUpdates()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
