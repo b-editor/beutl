@@ -27,6 +27,7 @@ internal sealed class FilePage : UserControl
     private FileSystemItemViewModel? _anchor;
     // Pressed while it was selected with others, which stay selected for a drag and not for a click.
     private FileSystemItemViewModel? _pressedInSelection;
+    private bool _settingSelection;
 
     public FilePage()
     {
@@ -142,7 +143,11 @@ internal sealed class FilePage : UserControl
         }
     }
 
-    private void OnSelectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateSelection();
+    private void OnSelectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_settingSelection)
+            UpdateSelection();
+    }
 
     private void UpdateSelection()
     {
@@ -236,9 +241,20 @@ internal sealed class FilePage : UserControl
     {
         if (_browser is not { } browser || browser.SelectedItems.SequenceEqual(items)) return;
 
-        browser.SelectedItems.Clear();
-        foreach (FileSystemItemViewModel item in items)
-            browser.SelectedItems.Add(item);
+        // Shown once at the end, as a folder of single frames can have tens of thousands.
+        _settingSelection = true;
+        try
+        {
+            browser.SelectedItems.Clear();
+            foreach (FileSystemItemViewModel item in items)
+                browser.SelectedItems.Add(item);
+        }
+        finally
+        {
+            _settingSelection = false;
+        }
+
+        UpdateSelection();
     }
 
     // The arrows select what they go to, as in the file managers of the systems.

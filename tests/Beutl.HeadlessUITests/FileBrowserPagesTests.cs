@@ -20,6 +20,7 @@ using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Language;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -137,6 +138,22 @@ public sealed class FileBrowserPagesTests
         Image("a.png");
         await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.MediaFileItems.Count == 1);
         HeadlessTestHelpers.Render(3);
+        // A decoder that comes later has the media looked for again.
+        var decoder = new Mock<IDecoderInfo>();
+        decoder.Setup(x => x.VideoExtensions()).Returns([]);
+        decoder.Setup(x => x.AudioExtensions()).Returns([]);
+        TestShell.Decoders.Register(decoder.Object);
+        try
+        {
+            HeadlessTestHelpers.Render(3);
+            await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.MediaFileItems.Count == 1 && !scope.Browser.IsLoadingMediaFiles.Value);
+            HeadlessTestHelpers.Render(3);
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder.Object);
+        }
+
         Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places), "The page does not change while it is looked at.");
 
         using (var reopened = new FileBrowserTabViewModel(CreateContext().Object))
@@ -160,6 +177,14 @@ public sealed class FileBrowserPagesTests
             Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
             Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
         });
+
+        // Also while the media are still looked for.
+        using var early = new FileBrowserTabViewModel(CreateContext().Object);
+        Assert.That(early.IsLoadingMediaFiles.Value, Is.True);
+        early.ShowProject(null);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !early.IsLoadingMediaFiles.Value);
+        HeadlessTestHelpers.Settle();
+        Assert.That(early.Page.Value, Is.EqualTo(FileBrowserPage.Project));
     }
 
     [Test]

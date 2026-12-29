@@ -61,7 +61,7 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
                         return;
 
                     // A watcher rescan keeps displayed results and selection while it runs.
-                    FileSystemEnumerator.RefreshCollection(thumbnails, Items, results);
+                    FileSystemEnumerator.RefreshCollection(thumbnails, Items, results, includeChildren: false);
                     IsLimited.Value = results.Count >= maxCount;
                     IsSearching.Value = false;
                 });
@@ -103,8 +103,9 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
                 // Hidden export files must not reach thumbnail or metadata decoders.
                 if (!FileSystemEnumerator.IsVisible(entry)) continue;
 
+                // A found folder is a row without what is in it.
                 if (matches(entry))
-                    results.Add(FileEntry.From(entry));
+                    results.Add(FileEntry.From(entry) with { IsPlace = entry is DirectoryInfo });
                 if (entry is DirectoryInfo folder && !LeadsBack(folder, followed))
                     folders.Add(folder);
             }

@@ -259,7 +259,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                     // no thumbnail; rebuilding the items would just read those back.
                     _thumbnails.ClearCache();
                     // What did not count as media before may do so now.
-                    _choosesPage |= _choseDevice;
+                    _choosesPage |= _choseDevice && MediaFileItems.Count == 0;
                     Refresh();
                 }
             },
@@ -445,6 +445,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     {
         if (!string.IsNullOrEmpty(RootPath.Value))
             _lastFolder = RootPath.Value;
+        _choosesPage = false;
         ShowLocalFiles();
         ShowsPlaces.Value = false;
         IsHomeView.Value = true;
