@@ -202,6 +202,29 @@ public sealed partial class ElementPanelTests
         Assert.That((dots, left, picking.Effect.Picks.Value.Count), Is.EqualTo((2, 1, 1)));
     }
 
+    // By the shortcut and the menu, which the bar has no part in.
+    [AvaloniaTest]
+    public async Task Undo_takes_back_the_click_that_still_waits_and_not_the_one_before_it()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        BackgroundRemovalPicks first = picking.Effect.Picks.Value;
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        picking.Click(s_box.X, s_box.Y);
+
+        await picking.Editor.UndoAsync();
+        BackgroundRemovalPicks left = picking.Effect.Picks.Value;
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.SettledAsync();
+        BackgroundRemovalPicks settled = picking.Effect.Picks.Value;
+        await picking.Editor.UndoAsync();
+
+        Assert.That((left, settled), Is.EqualTo((first, first)));
+        Assert.That(picking.Effect.Picks.Value, Is.Empty);
+    }
+
     [AvaloniaTest]
     public async Task Resetting_the_effect_keeps_every_subject_again_in_one_step()
     {

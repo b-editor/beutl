@@ -229,18 +229,21 @@ internal sealed class SubjectPickingSession : IDisposable
         }));
     }
 
+    // Takes back the last click that the model has yet to answer, which is in no history yet. False where none waits.
+    public bool TakeBackWaitingClick()
+    {
+        if (_isOver || _pending is not [.., var waiting]) return false;
+
+        waiting.IsTakenBack = true;
+        _pending.Remove(waiting);
+        Publish();
+        return true;
+    }
+
     // Takes back the last click of this picking, and nothing that was there before it.
     public void UndoClick()
     {
-        if (_isOver) return;
-
-        if (_pending is [.., var waiting])
-        {
-            waiting.IsTakenBack = true;
-            _pending.Remove(waiting);
-            Publish();
-            return;
-        }
+        if (_isOver || TakeBackWaitingClick()) return;
 
         int last = FindLastClick();
         if (last < 0) return;
