@@ -178,6 +178,9 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
         await paused.Task.WaitAsync(TestLimits.Hang);
     }
 
+    // Whether there are so many projects here, and none of them is still being written: one gets into the list right before that is over.
+    public bool HasProjects(int count) => Drive.Services.Projects is var projects && projects.Count == count && projects.All(file => Sync.Find(file)?.Writing is null);
+
     public SyncedStatus? GetStatus(string file) => Sync.GetStatuses(file) is [var status] ? status : null;
 
     public Task UntilAsync(string file, SyncedState state) => UntilAsync(() => GetStatus(file)?.State == state, () => $"{Name}: {GetStatus(file)} instead of {state}");

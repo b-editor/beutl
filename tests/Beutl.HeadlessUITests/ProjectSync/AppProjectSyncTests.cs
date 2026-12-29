@@ -77,7 +77,7 @@ public sealed class AppProjectSyncTests
         await TestShell.WaitForAutoSavesAsync(editor);
         string here = FileOf(project);
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+        await UntilAsync(() => Studio.HasProjects(1), "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same }, "The two are not the same.");
         return (here, there);

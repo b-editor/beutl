@@ -84,7 +84,28 @@ internal sealed class SyncedFolder : IDisposable
 
     public static TextBlock GetText(Scene scene) => scene.Children.OrderBy(element => element.ZIndex.Value).SelectMany(element => element.Objects).OfType<TextBlock>().First();
 
-    public static string ReadText(string file) => GetText((Scene)CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file)).Items[0]).Text.Value!;
+    public static string ReadText(string file) => GetText(ReadScene(file)).Text.Value!;
+
+    private static Scene ReadScene(string file) => (Scene)Read(() => CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file))).Items[0];
+
+    public static byte[] ReadBytes(string file) => Read(() => File.ReadAllBytes(file));
+
+    // For whoever does not know whether the file is just being written. On Windows it cannot be opened in the moment in which another one
+    // takes its place.
+    private static T Read<T>(Func<T> read)
+    {
+        for (int left = 100; ; left--)
+        {
+            try
+            {
+                return read();
+            }
+            catch (Exception ex) when (left > 0 && ((ex as AggregateException)?.InnerException ?? ex) is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
 
     public static SourceImage CreateImage(string path) => new() { Source = { Value = ImageSource.Open(path) } };
 
@@ -99,7 +120,7 @@ internal sealed class SyncedFolder : IDisposable
 
     // The files of the sources of the first scene, in the order of the elements.
     public static string[] ReadImages(string file)
-        => [.. ((Scene)CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file)).Items[0]).Children.OrderBy(element => element.ZIndex.Value)
+        => [.. ReadScene(file).Children.OrderBy(element => element.ZIndex.Value)
             .SelectMany(element => element.Objects).OfType<SourceImage>().Select(image => image.Source.Value!.Uri.LocalPath)];
 
     public Task<ProjectReading> ReadAsync(string file, SyncedFiles? known = null) => ProjectReader.ReadAsync(file, known ?? SyncedFiles.None, Services, CancellationToken.None);
