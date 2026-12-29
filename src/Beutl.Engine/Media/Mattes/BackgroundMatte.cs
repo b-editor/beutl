@@ -12,6 +12,9 @@ public sealed class BackgroundMatte
     private readonly byte[] _values;
     private readonly Lazy<SKImage> _image;
 
+    /// <param name="width">The pixels of a row.</param>
+    /// <param name="height">The number of rows.</param>
+    /// <param name="values">See <see cref="Values"/>. The array is not copied, so nothing may write to it afterwards.</param>
     public BackgroundMatte(int width, int height, byte[] values)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);

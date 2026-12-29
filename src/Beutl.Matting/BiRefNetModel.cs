@@ -44,9 +44,11 @@ internal sealed class BiRefNetModel : IMatteModel
         {
             // Out of video memory for example, which other programs use as well.
             s_logger.LogWarning(ex, "The graphics card failed; the processor goes on");
-            _session.Dispose();
+            InferenceSession failed = _session;
+            // First, as a session that is disposed ends the process when it is run, and the next one may not come about.
+            (_session, _isOnGpu) = (null, false);
+            failed.Dispose();
             _session = OnnxRuntimeLibrary.CreateSession(_path, onGpu: false);
-            _isOnGpu = false;
             return Run(_session);
         }
     }

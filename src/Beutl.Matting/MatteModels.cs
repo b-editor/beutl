@@ -4,10 +4,9 @@ using Beutl.RuntimeComponents;
 namespace Beutl.Matting;
 
 // The model of macOS, and the one that is downloaded for everything else.
-internal sealed class MatteModels(RuntimeComponentManager components, string cacheFolder) : IMatteModelSource
+internal sealed class MatteModels(
+    RuntimeComponentManager components, string cacheFolder, OnnxRuntimeComponent runtime, BackgroundModelComponent model) : IMatteModelSource
 {
-    private readonly OnnxRuntimeComponent _runtime = new();
-    private readonly BackgroundModelComponent _model = new();
     private RuntimeComponentInstaller? _runtimeInstaller;
     private RuntimeComponentInstaller? _modelInstaller;
     private VisionModel? _vision;
@@ -23,10 +22,10 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     // They are listed in the settings from the start, where they can also be installed ahead.
     public void Register()
     {
-        if (!_runtime.IsAvailable)
+        if (!runtime.IsAvailable)
             return;
-        _runtimeInstaller = components.Register(_runtime);
-        _modelInstaller = components.Register(_model);
+        _runtimeInstaller = components.Register(runtime);
+        _modelInstaller = components.Register(model);
         Observe(_runtimeInstaller);
         Observe(_modelInstaller);
     }
@@ -44,8 +43,8 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     {
         if (name == MatteModelNames.Vision)
             return _vision ??= new VisionModel();
-        if (TryOpen() is { } model)
-            return model;
+        if (TryOpen() is { } opened)
+            return opened;
 
         Start(isAskedFor: false);
         return null;
@@ -57,7 +56,11 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
             return there;
 
         foreach (RuntimeComponentInstaller? installer in (RuntimeComponentInstaller?[])[_runtimeInstaller, _modelInstaller])
-            installer?.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult();
+        {
+            if (installer?.EnsureInstalledAsync(cancellationToken).GetAwaiter().GetResult().Failure is { } failure)
+                throw new BackgroundMatteException($"{installer.Component.DisplayName} could not be installed. {failure.Message}");
+        }
+
         return TryOpen() ?? throw new BackgroundMatteException("The model that finds the subjects could not be installed.");
     }
 
@@ -68,12 +71,12 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
         if (_runtimeInstaller == null || _modelInstaller == null)
             return new MatteModelDownload(MatteModelDownloadState.Missing);
 
-        RuntimeComponentStatus runtime = _runtimeInstaller.Status;
-        RuntimeComponentStatus model = _modelInstaller.Status;
+        RuntimeComponentStatus runtimeStatus = _runtimeInstaller.Status;
+        RuntimeComponentStatus modelStatus = _modelInstaller.Status;
         (long done, long total) = MeasureDownload();
-        if (runtime.IsBusy || model.IsBusy)
+        if (runtimeStatus.IsBusy || modelStatus.IsBusy)
             return new MatteModelDownload(MatteModelDownloadState.Downloading, done, total);
-        if ((runtime.Failure ?? model.Failure) is { } failure)
+        if ((runtimeStatus.Failure ?? modelStatus.Failure) is { } failure)
             return new MatteModelDownload(MatteModelDownloadState.Failed, done, total, failure);
         return new MatteModelDownload(MatteModelDownloadState.Missing, done, total);
     }
@@ -85,12 +88,12 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
         if (_runtimeInstaller == null || _modelInstaller == null)
             return new MatteModelDownload(MatteModelDownloadState.Missing);
 
-        (RuntimeComponentResult runtime, RuntimeComponentResult model) = Start(isAskedFor);
+        (RuntimeComponentResult runtimeResult, RuntimeComponentResult modelResult) = Start(isAskedFor);
         (long done, long total) = MeasureDownload();
-        if (runtime.IsInstalling || model.IsInstalling)
+        if (runtimeResult.IsInstalling || modelResult.IsInstalling)
             return new MatteModelDownload(MatteModelDownloadState.Downloading, done, total);
         // One that the user canceled is declined, which is no failure.
-        RuntimeComponentFailure? failure = new[] { runtime.Failure, model.Failure }
+        RuntimeComponentFailure? failure = new[] { runtimeResult.Failure, modelResult.Failure }
             .FirstOrDefault(failure => failure is { Kind: not RuntimeComponentFailureKind.Declined });
         return failure != null
             ? new MatteModelDownload(MatteModelDownloadState.Failed, done, total, failure)
@@ -111,15 +114,15 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
         _biRefNet?.Dispose();
     }
 
-    private bool IsInstalled => _runtime.InstalledDirectory != null && _model.InstalledFile != null;
+    private bool IsInstalled => runtime.InstalledDirectory != null && model.InstalledFile != null;
 
     // One after the other would show the second download only once the first is done.
     private (RuntimeComponentResult Runtime, RuntimeComponentResult Model) Start(bool isAskedFor)
     {
         lock (_downloadLock)
         {
-            _needsRuntime |= _runtime.InstalledDirectory == null;
-            _needsModel |= _model.InstalledFile == null;
+            _needsRuntime |= runtime.InstalledDirectory == null;
+            _needsModel |= model.InstalledFile == null;
         }
 
         return (Start(_runtimeInstaller, isAskedFor), Start(_modelInstaller, isAskedFor));
@@ -168,9 +171,9 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
             long done = 0;
             long total = 0;
             if (_needsRuntime)
-                Add(_runtimeInstaller!, _runtime.DownloadSize, _runtime.InstalledDirectory != null);
+                Add(_runtimeInstaller!, runtime.DownloadSize, runtime.InstalledDirectory != null);
             if (_needsModel)
-                Add(_modelInstaller!, BackgroundModelComponent.DownloadSize, _model.InstalledFile != null);
+                Add(_modelInstaller!, BackgroundModelComponent.DownloadSize, model.InstalledFile != null);
             return (done, total);
 
             void Add(RuntimeComponentInstaller installer, long size, bool isInstalled)
@@ -185,11 +188,11 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     {
         if (_biRefNet != null)
             return _biRefNet;
-        if (_runtime.InstalledDirectory is not { } directory || _model.InstalledFile is not { } file)
+        if (runtime.InstalledDirectory is not { } directory || model.InstalledFile is not { } file)
             return null;
 
         OnnxRuntimeLibrary.Load(directory);
-        _runtime.MarkUsed();
+        runtime.MarkUsed();
         return _biRefNet = new BiRefNetModel(file, new MatteDeviceChoice(Path.Combine(cacheFolder, "device.txt")));
     }
 }

@@ -41,21 +41,25 @@ internal sealed class BackgroundModelComponent : RuntimeComponent
 
     public override RuntimeComponentRefresh Refresh => RuntimeComponentRefresh.Frames;
 
+    private static string? OverrideFolder
+        => Environment.GetEnvironmentVariable(OverrideVariable) is { Length: > 0 } folder ? folder : null;
+
     private string Folder => Path.Combine(_root, Version);
 
     public string? InstalledFile
     {
         get
         {
-            string file = Environment.GetEnvironmentVariable(OverrideVariable) is { Length: > 0 } folder
-                ? Path.Combine(folder, FileName)
-                : Path.Combine(Folder, FileName);
+            string file = Path.Combine(OverrideFolder ?? Folder, FileName);
             return File.Exists(file) ? file : null;
         }
     }
 
     public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
-        => Task.FromResult(InstalledFile is { } file ? new RuntimeComponentInfo(Version, Path.GetDirectoryName(file)) : null);
+        => Task.FromResult(
+            InstalledFile == null ? null
+            : OverrideFolder is { } folder ? new RuntimeComponentInfo(null, folder, RuntimeComponentOrigin.External) { CanInstall = false }
+            : new RuntimeComponentInfo(Version, Folder));
 
     public override Task<RuntimeComponentRelease?> FindReleaseAsync(
         RuntimeComponentInfo? installed, HttpClient httpClient, CancellationToken cancellationToken)

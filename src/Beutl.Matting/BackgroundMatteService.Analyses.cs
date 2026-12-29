@@ -50,6 +50,10 @@ public sealed partial class BackgroundMatteService
         // Where the mattes of the file are, chosen as the frames that are drawn choose them.
         public MatteSources? Sources { get; set; }
 
+        // The frames that could not be read. The analysis goes on without them until the user or an output asks again: the last frames that a
+        // file tells of are not there in every file.
+        public HashSet<int> Unreadable { get; } = [];
+
         // The frames whose mattes another computer's model made. They count while this computer has made none for the file.
         public HashSet<int> ForeignFrames { get; } = [];
 
@@ -160,7 +164,14 @@ public sealed partial class BackgroundMatteService
                     if (FindSources(item.Subject) is not { } sources)
                         continue;
 
-                    int count = sources.FindMissing(item.Frames.Enumerate(), []).Count;
+                    List<int> frames = sources.FindMissing(item.Frames.Enumerate(), []);
+                    lock (_lock)
+                    {
+                        if (_bySubject.TryGetValue(item.Subject, out Analysis? analysis))
+                            frames.RemoveAll(analysis.Unreadable.Contains);
+                    }
+
+                    int count = frames.Count;
                     missing += count;
                     if (count > 0 && GetFrameTime(sources.Model) is { } each)
                         seconds += each * count;
@@ -383,6 +394,9 @@ public sealed partial class BackgroundMatteService
             if (!afterFailure)
                 analysis.IsStopped = false;
             analysis.Failure = null;
+            analysis.Missing.UnionWith(analysis.Unreadable.Where(analysis.Known.Contains));
+            analysis.Unreadable.Clear();
+            analysis.MissingSet = null;
             // What a preview gave up on is tried again as well.
             if (analysis.Sources is { } sources)
             {
@@ -550,6 +564,7 @@ public sealed partial class BackgroundMatteService
             analysis.Sources = sources;
             analysis.Missing.Clear();
             analysis.Missing.UnionWith(missing);
+            analysis.Missing.ExceptWith(analysis.Unreadable);
             analysis.ForeignFrames.Clear();
             analysis.ForeignFrames.UnionWith(foreign);
             analysis.Known = wanted;
@@ -565,8 +580,11 @@ public sealed partial class BackgroundMatteService
             // The mattes that are there now and were not looked into.
             foreach (int frame in wanted.Enumerate())
             {
-                if (!analysis.Missing.Contains(frame) && (!known.Contains(frame) || wasMissing.Contains(frame)))
+                if (!analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame)
+                    && (!known.Contains(frame) || wasMissing.Contains(frame)))
+                {
                     analysis.Unexamined.Enqueue(frame);
+                }
             }
         }
 
@@ -836,8 +854,12 @@ public sealed partial class BackgroundMatteService
                     analysis.ForeignFrames.Clear();
                     analysis.HasSubject = analysis.HasMatte = false;
                     analysis.Unexamined.Clear();
-                    foreach (int frame in analysis.Known.Enumerate().Where(frame => !analysis.Missing.Contains(frame) && frame != (int)key))
-                        analysis.Unexamined.Enqueue(frame);
+                    foreach (int frame in analysis.Known.Enumerate())
+                    {
+                        if (frame != (int)key && !analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame))
+                            analysis.Unexamined.Enqueue(frame);
+                    }
+
                     changed = true;
                 }
 
@@ -863,6 +885,19 @@ public sealed partial class BackgroundMatteService
             Conclude(analysis);
         if (affected.Count > 0)
             Changed();
+    }
+
+    private void Skip(Analysis analysis, int frame)
+    {
+        lock (_lock)
+        {
+            analysis.Unreadable.Add(frame);
+            analysis.Missing.Remove(frame);
+            analysis.MissingSet = null;
+        }
+
+        Conclude(analysis);
+        Changed();
     }
 
     private void FailAnalysis(Analysis analysis, string message)

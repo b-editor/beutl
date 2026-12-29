@@ -59,6 +59,7 @@
                     <Button x:Name="linkButton"
                             Margin="0,0,6,0"
                             Padding="6,4"
+                            VerticalContentAlignment="Center"
                             Classes="rowAction"
                             Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 </Panel>

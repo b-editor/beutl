@@ -19,10 +19,12 @@ public sealed class BackgroundMatteAnalysisTests
 {
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
     private string _folder = null!;
+    private NumberedDecoder _decoder = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _decoder = new NumberedDecoder();
         _folder = Directory.CreateTempSubdirectory("beutl_analysis_").FullName;
         File.WriteAllText(VideoPath, "a video");
     }
@@ -470,6 +472,33 @@ public sealed class BackgroundMatteAnalysisTests
         Assert.That(thrown!.Message, Is.EqualTo("The model fails."));
     }
 
+    // As the last frames of a file that has fewer than it tells of.
+    [Test]
+    public async Task Frames_that_cannot_be_read_do_not_keep_an_analysis_or_an_export_from_ending()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        _decoder.Unreadable = [8, 9];
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        var wanted = new BackgroundMatteWanted(Subject(), MatteFrameSet.Range(0, 10));
+
+        analysis.Want(wanted.Frames);
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        BackgroundMatteEstimate estimate = await service.EstimateAsync([wanted], CancellationToken.None);
+        (await service.PrepareAsync([wanted], null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+        int[] seen = [.. models.Seen];
+        // They were not taken for frames without a subject, and the next export asks for them again.
+        _decoder.Unreadable = [];
+        (await service.PrepareAsync([wanted], null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(estimate.MissingFrames, Is.Zero);
+            Assert.That(seen, Is.EqualTo(Enumerable.Range(0, 8)));
+            Assert.That(models.Seen, Is.EqualTo(Enumerable.Range(0, 10)));
+        });
+    }
+
     [Test]
     public async Task An_estimate_counts_the_frames_that_have_no_matte()
     {
@@ -533,7 +562,7 @@ public sealed class BackgroundMatteAnalysisTests
     private BackgroundMatteService Create(Models models)
     {
         var decoders = new DecoderRegistry(new());
-        decoders.Register(new NumberedDecoder());
+        decoders.Register(_decoder);
         return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"));
     }
 
@@ -653,8 +682,10 @@ public sealed class BackgroundMatteAnalysisTests
     {
         public string Name => "Numbered";
 
+        public int[] Unreadable { get; set; } = [];
+
         public MediaReader? Open(string file, MediaOptions options) => IsSupported(file)
-            ? new NumberedReader(File.ReadAllText(file).Contains("brighter") ? 1 : 0)
+            ? new NumberedReader(this, File.ReadAllText(file).Contains("brighter") ? 1 : 0)
             : null;
 
         public bool IsSupported(string file) => Path.GetExtension(file) == ".numbered";
@@ -664,7 +695,7 @@ public sealed class BackgroundMatteAnalysisTests
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class NumberedReader(int step) : MediaReader
+    private sealed class NumberedReader(NumberedDecoder decoder, int step) : MediaReader
     {
         private const int FrameCount = 30;
 
@@ -679,7 +710,9 @@ public sealed class BackgroundMatteAnalysisTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            image = frame is >= 0 and < FrameCount ? Ref<Bitmap>.Create(Gray(frame + step)) : null;
+            image = frame is >= 0 and < FrameCount && !decoder.Unreadable.Contains(frame)
+                ? Ref<Bitmap>.Create(Gray(frame + step))
+                : null;
             return image != null;
         }
 

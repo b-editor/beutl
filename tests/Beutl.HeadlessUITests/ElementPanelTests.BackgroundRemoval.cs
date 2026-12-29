@@ -50,6 +50,7 @@ public sealed partial class ElementPanelTests
         Click(panel, "stopButton");
         BackgroundRemovalRow stopped = await RowAsync(panel, row => row.Action == BackgroundRemovalAction.Resume);
         await CaptureAsync(panel, "stopped");
+        (double text, double link) = (Middle(panel, "text"), Middle(panel, "linkButton"));
         Click(panel, "linkButton");
         host.Models.Open();
         await HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -62,6 +63,7 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(stopped.Text, Is.EqualTo("解析を停止中"));
+            Assert.That(link, Is.EqualTo(text).Within(0.5), "The words of the button are on the line of the text.");
             Assert.That(stopped.Mark, Is.EqualTo(BackgroundRemovalMark.Stopped));
             Assert.That(stopped.Detail, Does.EndWith("%"));
             Assert.That(View(panel).GetVisualDescendants().OfType<ProgressBar>().Single().IsEffectivelyVisible, Is.False);
@@ -262,6 +264,15 @@ public sealed partial class ElementPanelTests
         Button target = View(panel).GetVisualDescendants().OfType<Button>().Single(item => item.Name == button);
         target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(2);
+    }
+
+    // How far down the words of a control of the row are. The text block can be higher than its line, which is drawn at its top.
+    private static double Middle(Panel_ panel, string name)
+    {
+        BackgroundRemovalPropertiesEditor view = View(panel);
+        Control control = view.GetVisualDescendants().OfType<Control>().Single(item => item.Name == name);
+        TextBlock words = control as TextBlock ?? control.GetVisualDescendants().OfType<TextBlock>().Single();
+        return Avalonia.VisualExtensions.TranslatePoint(words, new Avalonia.Point(0, words.TextLayout.Height / 2), view)!.Value.Y;
     }
 
     private static string[] ShownNames(Panel_ panel)

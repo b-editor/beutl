@@ -14,7 +14,7 @@ public static class MattingHost
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(decoders);
         string cacheFolder = HomeLayout.GetPath(HomeLayout.Mattes);
-        var models = new MatteModels(components, cacheFolder);
+        var models = new MatteModels(components, cacheFolder, new OnnxRuntimeComponent(), new BackgroundModelComponent());
         models.Register();
         return new BackgroundMatteService(models, decoders, cacheFolder);
     }
