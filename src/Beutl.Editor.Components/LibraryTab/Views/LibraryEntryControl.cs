@@ -5,14 +5,19 @@ using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
+using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
+using FluentIcons.Common;
 
 namespace Beutl.Editor.Components.LibraryTab.Views;
 
 // An entry of the library: a tile, a row, or a cell of the easings' table, as its theme says. It plays its picture under
-// the pointer, is dragged to where it goes, and is added by its button, a double click or Enter. Its other button pins it.
+// the pointer, is dragged to where it goes, and is added by its button, a double click or Enter. Its other button pins it. A menu
+// does both, for the keyboard too.
 [TemplatePart("PART_AddButton", typeof(Button))]
 [TemplatePart("PART_PinButton", typeof(Button))]
 [PseudoClasses(":pinned")]
@@ -28,6 +33,11 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
     static LibraryEntryControl()
     {
         FocusableProperty.OverrideDefaultValue<LibraryEntryControl>(true);
+    }
+
+    public LibraryEntryControl()
+    {
+        ContextRequested += OnContextRequested;
     }
 
     // Set by the theme, under the pointer and while the keyboard is on the entry.
@@ -103,6 +113,30 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
             ToolTip.SetTip(pin, text);
             AutomationProperties.SetName(pin, text);
         }
+    }
+
+    // The menu key asks without a pointer, so its menu opens at the entry.
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (Entry is not { } entry || Library is not { } library) return;
+
+        e.Handled = true;
+        var menu = new FAMenuFlyout();
+        if (library.FindAddTarget(entry) is { CanAdd: true } target)
+        {
+            var add = new FAMenuFlyoutItem { Text = target.Text, IconSource = new FluentIconSource { Icon = Icon.Add } };
+            add.Click += async (_, _) => await library.AddAsync(entry);
+            menu.Items.Add(add);
+        }
+
+        var pinned = new FAToggleMenuFlyoutItem { Text = Strings.NewToolTab_Pinned, IsChecked = entry.IsPinned.Value };
+        pinned.Click += (_, _) => library.SetPinned(entry, !entry.IsPinned.Value);
+        menu.Items.Add(pinned);
+
+        // A menu that closes gives the focus back without the ring of the keyboard.
+        if (Classes.Contains(":focus-visible"))
+            menu.Closed += (_, _) => PseudoClasses.Set(":focus-visible", IsFocused);
+        menu.ShowAt(this, showAtPointer: e.TryGetPosition(this, out _));
     }
 
     private async void OnAddClick(object? sender, RoutedEventArgs e)
