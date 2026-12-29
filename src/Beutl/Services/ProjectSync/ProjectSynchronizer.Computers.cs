@@ -494,8 +494,8 @@ internal sealed partial class ProjectSynchronizer
                 {
                     await GetVersionAsync(lease.Connection, entry, partner.Key, cancellationToken).ConfigureAwait(false);
                 }
-                // The others can go on. The user hears of the one that they have asked for.
-                catch (Exception ex) when (!isAsked && ex is RemoteRpcException or InvalidDataException or RemoteComputerException { Error: RemoteComputerError.ContentsChanged })
+                // The others can go on. The user hears of the one that they have asked for, unless something newer has taken its place there.
+                catch (Exception ex) when (ex is RemoteComputerException { Error: RemoteComputerError.ContentsChanged } || (!isAsked && ex is RemoteRpcException or InvalidDataException))
                 {
                     _logger.LogWarning(ex, "Could not get the version of a project that another computer has.");
                 }

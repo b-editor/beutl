@@ -459,6 +459,8 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
             (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
+            // Whoever hears that it is here finds it, and Beutl does it again when it ends before that.
+            if (info.File is null || info.Writing is not null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Change(entry, project =>
             {
                 // Whoever gets the files has one of its own as soon as it knows of them.
@@ -481,7 +483,6 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                 }).With(from, partner => partner with { Arrived = null });
             });
             CleanStore(file, before?.Version, files);
-            if (info.File is null || info.Writing is not null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Tell(entry);
             foreach (string partner in entry.Info.Partners.Keys)
             {

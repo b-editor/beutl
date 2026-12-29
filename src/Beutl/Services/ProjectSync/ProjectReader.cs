@@ -88,7 +88,7 @@ internal sealed class ProjectReader
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllBytes(projectFile)) is JsonObject json && json[nameof(CoreObject.Id)]?.GetValue<string>() is { } id
+            return JsonNode.Parse(ReadBytes(projectFile)) is JsonObject json && json[nameof(CoreObject.Id)]?.GetValue<string>() is { } id
                 && Guid.TryParse(id, out Guid parsed) && parsed != Guid.Empty ? parsed : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException or ArgumentException)
@@ -265,13 +265,22 @@ internal sealed class ProjectReader
         FileStamp stamp = FileStamp.Of(file);
         try
         {
-            byte[] text = File.ReadAllBytes(file);
+            byte[] text = ReadBytes(file);
             return new Document(path, file, text.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? text[Encoding.UTF8.Preamble.Length..] : text, stamp);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new ProjectNotSyncableException(file, ProjectNotSyncableReason.Unreadable, ex);
         }
+    }
+
+    // A window can save the document meanwhile.
+    private static byte[] ReadBytes(string file)
+    {
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        byte[] bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
 
     private static JsonObject Parse(Document document)

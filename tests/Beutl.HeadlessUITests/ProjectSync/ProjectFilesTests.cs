@@ -190,6 +190,20 @@ public sealed class ProjectFilesTests
         Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
     }
 
+    // Windows keeps others from a file unless everybody who has it open agrees.
+    [AvaloniaTest]
+    public async Task A_project_is_read_while_a_window_saves_it()
+    {
+        string project = _laptop.CreateProject("trip", SyncedFolder.CreateText("One"));
+        ProjectReading before = await _laptop.ReadAsync(project);
+        using FileStream document = Open("projects/trip/trip.bep"), element = Open("projects/trip/Main/0.belm");
+
+        Assert.That((await _laptop.ReadAsync(project)).Contents, Is.EqualTo(before.Contents));
+        Assert.That(ProjectReader.ReadId(project), Is.Not.Null);
+
+        FileStream Open(string path) => new(_laptop.Get(path), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+    }
+
     // Windows and macOS would keep only one of the two.
     [AvaloniaTest]
     [Platform("Linux")]

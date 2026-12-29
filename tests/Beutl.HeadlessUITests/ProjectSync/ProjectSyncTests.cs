@@ -29,7 +29,7 @@ public sealed class ProjectSyncTests
         string photo = Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red);
         string file = await Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText(text), SyncedFolder.CreateImage(photo));
         await Laptop.Sync.SendAsync(file, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         await Laptop.UntilAsync(file, SyncedState.Same);
         await Studio.UntilAsync(there, SyncedState.Same);
@@ -139,7 +139,7 @@ public sealed class ProjectSyncTests
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0], picture = SyncedFolder.ReadImages(there).Single(), store = Studio.Drive.Get("projects/trip/.beutl/sync");
         await Studio.OpenAsync(there);
         // The last one is saved between the two times that the project is read for this.
@@ -167,7 +167,7 @@ public sealed class ProjectSyncTests
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0], picture = SyncedFolder.ReadImages(there).Single();
         await Studio.OpenAsync(there);
         Studio.Drive.Write("projects/trip/resources/photo.png/taken.txt");
@@ -312,7 +312,7 @@ public sealed class ProjectSyncTests
         SyncedFolder.SetText(here, "Two");
         Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Blue);
         Laptop.Close(here);
-        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two" && !File.ReadAllBytes(photo).SequenceEqual(before), () => "The change did not arrive.");
+        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two" && !SyncedFolder.ReadBytes(photo).SequenceEqual(before), () => "The change did not arrive.");
         await Laptop.UntilAsync(here, SyncedState.Same);
         await Studio.OpenAsync(there);
         using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
@@ -503,7 +503,7 @@ public sealed class ProjectSyncTests
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         string secret = NameSecret(Laptop.Drive.Get("projects/trip/Main/1.belm"));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         await Laptop.OpenAsync(here);
         await Studio.OpenAsync(there);
@@ -517,7 +517,7 @@ public sealed class ProjectSyncTests
 
         await Studio.Sync.SendAsync(kept, Laptop.Key, CancellationToken.None);
 
-        await SyncedComputer.UntilAsync(() => Laptop.Drive.Services.Projects.Count == 2, () => "The kept version did not arrive.");
+        await SyncedComputer.UntilAsync(() => Laptop.HasProjects(2), () => "The kept version did not arrive.");
         string arrived = Laptop.Drive.Services.Projects[1];
         await Studio.UntilAsync(kept, SyncedState.Same);
         Assert.That(SyncedFolder.ReadText(arrived), Is.EqualTo("Studio"));
@@ -603,7 +603,7 @@ public sealed class ProjectSyncTests
         Studio.Sync.Changed += _ => wasUnknown |= Studio.Sync.Projects.Count == 0;
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
 
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not come again.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not come again.");
         Assert.That(wasUnknown, Is.False);
         await Laptop.UntilAsync(here, SyncedState.Same);
         await SyncedComputer.UntilAsync(() => SyncedFolder.ReadImages(there).All(File.Exists), () => "The picture did not come.");
@@ -637,7 +637,7 @@ public sealed class ProjectSyncTests
         held.SetResult();
         await sending;
 
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, () => "The second project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(2), () => "The second project did not arrive.");
         await Laptop.UntilAsync(second, SyncedState.Same);
     }
 
@@ -694,7 +694,7 @@ public sealed class ProjectSyncTests
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         Guid id = Studio.Sync.Find(there)!.Id;
         // The user of the studio keeps what has come.
@@ -720,13 +720,13 @@ public sealed class ProjectSyncTests
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         (int count, long size) = await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
         Assert.That((count, size), Is.EqualTo((1, new FileInfo(Laptop.Drive.Get("pictures/photo.png")).Length)));
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
 
         await Laptop.Sync.LeaveAsync(Laptop.Sync.Find(here)!.Id, Studio.Key);
         held.SetResult();
 
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 0, () => "A part of the project stays there.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(0), () => "A part of the project stays there.");
         Assert.That(Path.GetDirectoryName(there), Does.Not.Exist);
         Assert.That(Studio.Sync.Projects, Is.Empty);
         Assert.That(Laptop.Sync.GetStatuses(here), Is.Empty);
@@ -741,7 +741,7 @@ public sealed class ProjectSyncTests
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0], picture = SyncedFolder.ReadImages(there).Single();
         await Studio.OpenAsync(there);
         Assert.That(Studio.Sync.IsArriving(picture), Is.True);
@@ -786,7 +786,7 @@ public sealed class ProjectSyncTests
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         var deleting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -830,7 +830,7 @@ public sealed class ProjectSyncTests
         Assert.That(Studio.Drive.Services.Projects, Is.Empty);
         // They are in one network now.
         await SetRouteAsync(true);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1), () => "The project did not arrive.");
         await SyncedComputer.UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same, ProblemThere: null }, () => $"The laptop hears {Laptop.GetStatus(here)}.");
     }
 
@@ -943,7 +943,7 @@ public sealed class ProjectSyncTests
         await Laptop.Sync.SendAsync(first, Studio.Key, CancellationToken.None);
         await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
 
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, () => "They did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(2), () => "They did not arrive.");
         Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip 2.bep") }));
         Assert.That(Studio.Drive.Services.Projects.Select(SyncedFolder.ReadText), Is.EquivalentTo(new[] { "One", "Two" }));
     }
@@ -969,10 +969,10 @@ public sealed class ProjectSyncTests
         await Laptop.EditAsync(here, "Four");
         await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Four", () => "The change did not come.");
         await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, () => "The other project has to wait.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(2), () => "The other project has to wait.");
 
         goesOn.Set();
-        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 3, () => "The first project did not arrive.");
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(3), () => "The first project did not arrive.");
     }
 
     // Nobody knows of it, so that no version has it.
@@ -1000,7 +1000,7 @@ public sealed class ProjectSyncTests
         bool IsThere(string file)
         {
             string arrived = Studio.Drive.Get($"projects/trip/resources/{Path.GetFileName(file)}");
-            return File.Exists(arrived) && File.ReadAllBytes(arrived).SequenceEqual(File.ReadAllBytes(file));
+            return File.Exists(arrived) && SyncedFolder.ReadBytes(arrived).SequenceEqual(File.ReadAllBytes(file));
         }
     }
 
@@ -1113,7 +1113,7 @@ public sealed class ProjectSyncTests
         await Assert.CatchAsync<OperationCanceledException>(() => copying);
         goesOn.Set();
         await SyncedComputer.UntilAsync(() => Laptop.Sync.Projects.Count == 0 && Studio.Sync.Projects.Single().Partners.Count == 0, () => "They go on.");
-        await SyncedComputer.UntilAsync(() => Laptop.Drive.Services.Projects.Count == 0, () => "It is still in the list.");
+        await SyncedComputer.UntilAsync(() => Laptop.HasProjects(0), () => "It is still in the list.");
         Assert.That(Path.GetDirectoryName(Laptop.Drive.Get("projects/trip/trip.bep")), Does.Not.Exist);
     }
 
