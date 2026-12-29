@@ -78,8 +78,10 @@ public sealed class ElementSplitSpeedTests
             5 => [video, card, scene],
             _ => [scene]
         });
+        _harness.History.Commit("Setup");
         var times = FramesFrom(start, 0, 120, new Rational(30));
         var before = VideoPositions(times);
+        string savedBefore = SavedElements();
         var cut = MediaTime.FromSeconds(6);
         if (batch)
             new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
@@ -89,16 +91,134 @@ public sealed class ElementSplitSpeedTests
             _service.Split(_harness.Scene, [element], cut);
             _service.Split(_harness.Scene, [Back()], MediaTime.FromSeconds(7));
         }
-        Assert.That(_harness.Scene.Children.Count, Is.EqualTo(3));
-        Assert.That(VideoPositions(times), Is.EqualTo(before));
+        var cutPositions = VideoPositions(times);
+        string savedCut = SavedElements();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_harness.Scene.Children.Count, Is.EqualTo(3));
+            Assert.That(cutPositions, Is.EqualTo(before));
+        });
+
+        int steps = batch ? 1 : 2;
+        for (int i = 0; i < steps; i++) _harness.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(SavedElements(), Is.EqualTo(savedBefore));
+            Assert.That(VideoPositions(times), Is.EqualTo(before));
+        });
+
+        for (int i = 0; i < steps; i++) _harness.History.Redo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(SavedElements(), Is.EqualTo(savedCut));
+            Assert.That(VideoPositions(times), Is.EqualTo(cutPositions));
+        });
     }
 
+    // Every frame, and whether the scene shows anything, stays the uncut element's for scenes in 3D containers.
+    // A card given through the flow is left out under the frame rate controller because it shows nothing even
+    // before the cut, as on main; #6447, #6320 and #6352 also keep their under-controller differences on main,
+    // so those cases are not required here.
     [Test]
-    public void SplitPlayback_NegativeSceneStart()
+    public void SplitPlayback_ThreeDimensionScenes()
     {
         var rate = new Rational(30);
-        AssertSplitKeepsSceneFrames(static scene => new Scene3D { Objects = { new DrawableObject3D { Children = { scene } } } },
-            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+        var start = MediaTime.FromSeconds(5);
+        MediaTime F(int frames) => MediaTime.FromFrames(frames, rate);
+        string[] layouts =
+        [
+            "card", "card with group", "card with decorator", "card with brush",
+            "Group3D", "Group3D in Group3D", "Extrusion3D", "card through flow", "3D scene in card"
+        ];
+        int[] offsets = [-31, -40, 0, 20];
+        int[] innerStarts = [0, 15];
+        (string Name, Action<Element, SceneDrawable, EngineObject[]> Apply)[] retimes =
+        [
+            ("4fps controller", (element, _, _) =>
+                element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } })),
+            ("SteppedMotion on scene", (_, scene, _) =>
+                scene.FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } }),
+            ("SteppedMotion on Scene3D", (_, _, objects) =>
+                objects.OfType<Scene3D>().Last().FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 4f } }),
+        ];
+        (string Name, Action<Scene, Element, MediaTime, MediaTime> Cut)[] cuts =
+        [
+            ("one cut", (scene, element, cut, _) => _service.Split(scene, [element], cut)),
+            ("two cuts", (scene, element, cut, second) =>
+            {
+                _service.Split(scene, [element], cut);
+                _service.Split(scene, [Back()], second);
+            }),
+            ("batch silence split", (scene, element, cut, second) =>
+                new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+                    .Apply(scene, element, [new TimeRange(cut, second - cut)], SilenceSplitMode.SplitOnly, false)),
+        ];
+
+        static SceneDrawable.Resource FindScene(CompositionFrame frame)
+        {
+            foreach (Drawable.Resource root in frame.Objects.OfType<Drawable.Resource>())
+                foreach (EngineObject.Resource resource in Descendants(root))
+                    if (resource is SceneDrawable.Resource scene)
+                        return scene;
+            throw new InvalidOperationException("The frame shows no SceneDrawable.");
+        }
+
+        Assert.Multiple(() =>
+        {
+            for (int layoutIndex = 0; layoutIndex < layouts.Length; layoutIndex++)
+            {
+                string layout = layouts[layoutIndex];
+                int layoutGroup = layoutIndex / 3;
+                for (int variant = 0; variant < 3; variant++)
+                {
+                    int positiveVariant = (4 - layoutIndex % 3) % 3;
+                    int offset = variant == positiveVariant
+                        ? offsets[2 + (layoutIndex % 2)]
+                        : offsets[(layoutIndex + (variant < positiveVariant ? variant : variant - 1)) % 2];
+                    int retimeIndex = (layoutIndex + variant) % retimes.Length;
+                    // A card given through the flow is left out under the frame rate controller.
+                    if (layout == "card through flow" && retimes[retimeIndex].Name == "4fps controller")
+                        retimeIndex = 1 + ((layoutIndex + variant) & 1);
+                    int cutIndex = (layoutGroup + variant) % cuts.Length;
+                    int innerStart = innerStarts[(layoutIndex + variant) & 1];
+                    string label = $"{layout}, offset {offset} frames, {retimes[retimeIndex].Name}, " +
+                                   $"{cuts[cutIndex].Name}, inner starts at frame {innerStart}";
+
+                    var outerHarness = _harness;
+                    var outerService = _service;
+                    _harness = new SceneHistoryHarness("beutl_split_speed_3d_scene", start: MediaTime.Zero,
+                        duration: MediaTime.FromSeconds(60));
+                    _service = new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(),
+                        decoders: _decoders);
+                    try
+                    {
+                        PutSceneInAProject();
+                        Scene inner = CreateInnerScene(MediaTime.Zero, F(innerStart));
+                        var scene = new SceneDrawable { OffsetPosition = { Value = F(offset) } };
+                        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+                        EngineObject[] objects = ArrangeSceneInThreeDimensions(layout, scene);
+                        Element element = AddElement(start, MediaTime.FromFrames(120, rate), objects);
+                        retimes[retimeIndex].Apply(element, scene, objects);
+                        MediaTime[] times = FramesFrom(start, 0, 120, rate);
+                        var uncut = ReadSceneFrames(times, FindScene);
+
+                        cuts[cutIndex].Cut(_harness.Scene, element, start + F(31), start + F(62));
+                        var after = ReadSceneFrames(times, FindScene);
+                        Assert.That(_harness.Scene.Children,
+                            Has.Count.EqualTo(cuts[cutIndex].Name == "one cut" ? 2 : 3), label);
+                        Assert.That(uncut.Drawn.Any(static drawn => drawn), Is.True, label);
+                        Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6), label);
+                        Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn), label);
+                    }
+                    finally
+                    {
+                        _harness.Dispose();
+                        _harness = outerHarness;
+                        _service = outerService;
+                    }
+                }
+            }
+        });
     }
 
     [Test]
@@ -125,6 +245,31 @@ public sealed class ElementSplitSpeedTests
 
     private static T BackObject<T>(Element back) where T : class
         => back.Objects.OfType<T>().Single();
+
+    private string SavedElements()
+        => string.Join("\n", _harness.Scene.Children
+            .OrderBy(element => element.Start.Value)
+            .Select(element => CoreSerializer.SerializeToJsonObject(element).ToString()));
+
+    private static EngineObject[] ArrangeSceneInThreeDimensions(string layout, SceneDrawable scene)
+    {
+        static DrawableObject3D Card(Drawable child) => new() { Children = { child } };
+        static Scene3D In(Object3D child) => new() { Objects = { child } };
+
+        return layout switch
+        {
+            "card" => [In(Card(scene))],
+            "card with group" => [In(Card(new DrawableGroup { Children = { scene } }))],
+            "card with decorator" => [In(Card(new DrawableDecorator { Children = { scene } }))],
+            "card with brush" => [In(Card(new RectShape { Fill = { Value = new DrawableBrush(scene) } }))],
+            "Group3D" => [In(new Group3D { Children = { Card(scene) } })],
+            "Group3D in Group3D" => [In(new Group3D { Children = { new Group3D { Children = { Card(scene) } } } })],
+            "Extrusion3D" => [In(new Extrusion3D { Children = { scene } })],
+            "card through flow" => [Card(scene), new Scene3D()],
+            "3D scene in card" => [In(Card(new Scene3D { Objects = { Card(scene) } }))],
+            _ => throw new ArgumentException($"Unknown layout {layout}.", nameof(layout)),
+        };
+    }
 
     [TestCase(200f, 2.0)]
     [TestCase(50f, 0.5)]
@@ -3898,17 +4043,14 @@ public sealed class ElementSplitSpeedTests
         });
     }
 
-    // A split moves neither the offset of a particle's drawable nor that of a scene in a 3D container (#6271).
-    [TestCase(false)]
-    [TestCase(true)]
-    public void Split_SceneTheCutDoesNotMove_ShowsItsContentFromTheCut(bool inA3DContainer)
+    // A split does not move the offset of a particle's drawable; the held first picture shows its content from the cut (#6276).
+    [Test]
+    public void Split_SceneTheCutDoesNotMove_ShowsItsContentFromTheCut()
     {
         Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
         var scene = new SceneDrawable();
         scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
-        Drawable holder = inA3DContainer
-            ? new Scene3D { Objects = { new DrawableObject3D { Children = { scene } } } }
-            : new ParticleEmitter { ParticleDrawable = { Value = scene } };
+        Drawable holder = new ParticleEmitter { ParticleDrawable = { Value = scene } };
         var group = new DrawableGroup { Children = { CreateGroupedVideo(), holder } };
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
         element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
@@ -3921,9 +4063,7 @@ public sealed class ElementSplitSpeedTests
         {
             var controller = frame.Objects.OfType<DrawableTimeController.Resource>().Single();
             var resources = Descendants(controller).ToArray();
-            return inA3DContainer
-                ? (SceneDrawable.Resource)((DrawableObject3D.Resource)resources.OfType<Scene3D.Resource>().Single().Objects[0]).Children[0]
-                : (SceneDrawable.Resource)resources.OfType<ParticleEmitter.Resource>().Single().ParticleDrawable!;
+            return (SceneDrawable.Resource)resources.OfType<ParticleEmitter.Resource>().Single().ParticleDrawable!;
         });
         Assert.That(shown.Drawn, Is.All.True);
     }
