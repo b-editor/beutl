@@ -22,6 +22,7 @@ internal sealed class MediaArrivals : IDisposable
     private readonly Func<IReadOnlyList<MediaReference>> _getReferences;
     private readonly ReactivePropertySlim<IReadOnlyDictionary<Element, MediaArrival>> _elements = new(s_none);
     private readonly IDisposable _subscription;
+    private IReadOnlyDictionary<string, double> _files = new Dictionary<string, double>();
 
     // files has everything that is to come, also for other projects, by its full path. getReferences gives the media that the scene uses.
     public MediaArrivals(IObservable<IReadOnlyDictionary<string, double>> files, Func<IReadOnlyList<MediaReference>> getReferences)
@@ -32,8 +33,12 @@ internal sealed class MediaArrivals : IDisposable
 
     public IReadOnlyReactiveProperty<IReadOnlyDictionary<Element, MediaArrival>> Elements => _elements;
 
+    // The scene uses other media now.
+    public void Refresh() => Update(_files);
+
     private void Update(IReadOnlyDictionary<string, double> files)
     {
+        _files = files;
         if (files.Count == 0)
         {
             _elements.Value = s_none;

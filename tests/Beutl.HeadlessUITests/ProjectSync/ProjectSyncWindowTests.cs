@@ -699,29 +699,86 @@ public sealed class ProjectSyncWindowTests
         Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Does.EndWith("trip.bep"));
     }
 
-    // The documents come first, so that the user can begin.
+    // There, the folder of a project was copied, so that two projects have the same ID.
     [AvaloniaTest]
-    public async Task The_timeline_and_the_preview_say_which_media_are_still_to_come()
+    public async Task A_copy_belongs_to_the_one_that_was_copied()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        string there = await Studio.CreateProjectAsync("game", SyncedFolder.CreateText("Two"));
+        Studio.ListedFiles["other"] = there;
+        Studio.Listed.Add((Listed("game", "other"), []));
+        Studio.Listed.Add((Listed("game before", ProjectReader.ReadId(there)!.Value.ToString()), []));
+        Studio.Tell();
+        await UntilRowsAsync($"# {StudioName} *", "game", "game before");
+
+        string here = await Laptop.Sync.CopyHereAsync(Studio.Key, "other", CancellationToken.None);
+
+        ProjectSyncOverview overview = TestShell.MainViewModel.ProjectSync!.Overview;
+        await SyncedWindow.UntilAsync(() => overview.FindCopy(Studio.Key, "other") == here, "Nobody knows of the copy.");
+        Assert.That(overview.FindCopy(Studio.Key, ProjectReader.ReadId(there)!.Value.ToString()), Is.Null);
+    }
+
+    // The preview says it as well, in the tag that is returned. The documents come first, so that the user can begin.
+    private async Task<(ElementViewModel Picture, ElementViewModel Text, Border Tag)> ShowArrivingAsync(Task held)
     {
         _window = await SyncedWindow.OpenAsync();
         string photo = Studio.Drive.WriteImage("pictures/photo.png", SKColors.Red);
         string game = await Studio.CreateProjectAsync("game", SyncedFolder.CreateText("Game"), SyncedFolder.CreateImage(photo));
-        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int asked = 0;
-        Studio.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held : Task.CompletedTask;
         string here = await Laptop.Sync.CopyHereAsync(Studio.Key, ProjectReader.ReadId(game)!.Value.ToString(), CancellationToken.None);
         await OpenAsync(here);
         TimelineTabViewModel timeline = ShownEditor.FindToolTab<TimelineTabViewModel>()!;
         await SyncedWindow.UntilAsync(() => timeline.RealizedElements.Count() == 2, "The timeline does not show the elements.");
         ElementViewModel picture = timeline.RealizedElements.Single(element => element.Model.ZIndex.Value == 1), text = timeline.RealizedElements.Single(element => element.Model.ZIndex.Value == 0);
-
         await SyncedWindow.UntilAsync(() => picture.Arrival.Value is { Ratio: 0 }, "The timeline does not say it.");
+        Border tag = _window.Window.GetVisualDescendants().OfType<PlayerView>().Single().FindControl<Border>("arrivalTag")!;
+        await SyncedWindow.UntilAsync(() => tag.IsVisible, "The preview does not say it.");
+        return (picture, text, tag);
+    }
+
+    [AvaloniaTest]
+    public async Task Media_that_took_the_place_of_those_to_come_are_there()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        (ElementViewModel picture, _, Border tag) = await ShowArrivingAsync(held.Task);
+
+        ((Graphics.SourceImage)picture.Model.Objects[0]).Source.Value = SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/other.png", SKColors.Blue)).Source.Value;
+        ShownEditor.HistoryManager.Commit();
+
+        Assert.That(picture.Arrival.Value, Is.Null, "Nobody waits for it any more.");
+        await SyncedWindow.UntilAsync(() => !tag.IsVisible, "The preview still says it.");
+        held.SetResult();
+    }
+
+    [AvaloniaTest]
+    public async Task The_preview_says_nothing_of_media_that_it_does_not_show()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        (ElementViewModel picture, _, Border tag) = await ShowArrivingAsync(held.Task);
+
+        picture.Model.IsEnabled.Value = false;
+        ShownEditor.HistoryManager.Commit();
+        await SyncedWindow.UntilAsync(() => !tag.IsVisible, "The element is switched off.");
+        picture.Model.IsEnabled.Value = true;
+        ShownEditor.HistoryManager.Commit();
+        await SyncedWindow.UntilAsync(() => tag.IsVisible, "The element is shown again.");
+        picture.Model.Start.Value = MediaTime.FromSeconds(5);
+        ShownEditor.HistoryManager.Commit();
+        await SyncedWindow.UntilAsync(() => !tag.IsVisible, "The element is somewhere else.");
+
+        Assert.That(picture.Arrival.Value, Is.Not.Null);
+        held.SetResult();
+    }
+
+    [AvaloniaTest]
+    public async Task The_timeline_and_the_preview_say_which_media_are_still_to_come()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        (ElementViewModel picture, ElementViewModel text, Border tag) = await ShowArrivingAsync(held.Task);
         Assert.That(picture.ShownName.Value, Does.EndWith(string.Format(ExportStrings.Receiving, ExportFormat.Percent(0))));
         Assert.That(text.Arrival.Value, Is.Null);
-        PlayerView player = _window.Window.GetVisualDescendants().OfType<PlayerView>().Single();
-        Border tag = player.FindControl<Border>("arrivalTag")!;
-        await SyncedWindow.UntilAsync(() => tag.IsVisible, "The preview does not say it.");
-        Assert.That(player.FindControl<TextBlock>("arrivalText")!.Text, Is.EqualTo(string.Format(SyncStrings.Arriving, "photo.png", ExportFormat.Percent(0))));
+        Assert.That(tag.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "arrivalText").Text, Is.EqualTo(string.Format(SyncStrings.Arriving, "photo.png", ExportFormat.Percent(0))));
         await ShownEditor.WaitForMissingMediaAsync();
         Assert.That(Told.Where(bar => bar.Severity == FAInfoBarSeverity.Warning), Is.Empty, "It is not lost.");
 

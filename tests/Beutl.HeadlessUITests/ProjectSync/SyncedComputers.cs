@@ -67,6 +67,9 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
     // Those that this one lists for others, with their pictures.
     public List<(RemoteProject Project, byte[] Picture)> Listed { get; } = [];
 
+    // The files of those that it lists by something else than their ID, as when two of them have the same one.
+    public Dictionary<string, string> ListedFiles { get; } = [];
+
     public RemotePublicKey Key { get; private set; } = null!;
 
     public bool IsRunning { get; private set; }
@@ -136,7 +139,8 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
             Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability], (key, method, parameters) => Others.Hear(key, method, parameters));
         Others = new OtherProjects(Host, Store, _connections, GetComputers, Path.Combine(Drive.Path, "home", "elsewhere"));
         Sync = new ProjectSynchronizer(Host, Store, _connections, Path.Combine(Drive.Path, "home", "projects"), Services ?? Drive.Services);
-        Sync.Register(methods, (id, _) => Task.FromResult(Drive.Services.Projects.First(file => ProjectReader.ReadId(file)?.ToString() == id)));
+        Sync.Register(methods, (id, _) => Task.FromResult(
+            ListedFiles.TryGetValue(id, out string? listed) ? listed : Drive.Services.Projects.First(file => ProjectReader.ReadId(file)?.ToString() == id)));
         Host.Start(allowControl: false);
         Assert.That(await TestLimits.UntilAsync(() => Host.Status == RemoteRelayStatus.Online), Is.True, "The computer did not get online.");
         Key = Host.PublicKey!;

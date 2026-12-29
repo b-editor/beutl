@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
+using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings.Extensions;
@@ -17,15 +18,20 @@ public partial class PlayerView
     {
         MediaArrivals arrivals = viewModel.EditViewModel.GetRequiredService<MediaArrivals>();
         IEditorClock clock = viewModel.EditViewModel.GetRequiredService<IEditorClock>();
-        arrivals.Elements.CombineLatest(clock.CurrentTime, viewModel.IsFrameOnlyView, (elements, time, isFrameOnly) => isFrameOnly || elements.Count == 0
-                ? null
-                : elements.Where(element => element.Key.Range.Contains(time)).OrderBy(element => element.Key.ZIndex.Value).Select(element => element.Value).FirstOrDefault())
-            .DistinctUntilChanged()
+        arrivals.Elements.Select(_ => 0)
+            .Merge(clock.CurrentTime.Select(_ => 0))
+            .Merge(viewModel.IsFrameOnlyView.Select(_ => 0))
+            // Also when an element is moved away or switched off.
+            .Merge(viewModel.AfterRendered.Select(_ => 0))
             .ObserveOnUIDispatcher()
-            .Subscribe(ShowArrival)
+            .Subscribe(_ => ShowArrival(viewModel.IsFrameOnlyView.Value ? null : FindArrival(arrivals.Elements.Value, clock.CurrentTime.Value)))
             .DisposeWith(_disposables);
         Disposable.Create(() => ShowArrival(null)).DisposeWith(_disposables);
     }
+
+    private static MediaArrival? FindArrival(IReadOnlyDictionary<Element, MediaArrival> elements, MediaTime time)
+        => elements.Count == 0 ? null
+            : elements.Where(element => element.Key.IsEnabled.Value && element.Key.Range.Contains(time)).OrderBy(element => element.Key.ZIndex.Value).Select(element => element.Value).FirstOrDefault();
 
     private void ShowArrival(MediaArrival? arrival)
     {

@@ -50,7 +50,7 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
 
     // The project file here of a project that another computer lists, or null when the two do not share it.
     public string? FindCopy(RemotePublicKey computer, string id)
-        => _statuses.FirstOrDefault(project => project.Value.Any(status => status.Computer.Equals(computer) && status.Id.ToString() == id)).Key;
+        => _statuses.FirstOrDefault(project => project.Value.Any(status => status.Computer.Equals(computer) && status.ListedId == id)).Key;
 
     // How much there is of each file that a project here waits for, from 0 to 1, by its path.
     public IReadOnlyDictionary<string, double> Arrivals { get; private set; } = new Dictionary<string, double>();
