@@ -8,8 +8,9 @@ using Beutl.UnitTests.Core.RuntimeComponents;
 
 namespace Beutl.UnitTests.Matting;
 
-// What is downloaded for the models, and what happens until it is there.
+// What is downloaded for the models, and what happens until it is there. The variable that names a folder for the model is the process's.
 [TestFixture]
+[NonParallelizable]
 public sealed class MattingComponentTests
 {
     private const string LibraryUrl = "https://example.com/library.zip";
@@ -19,10 +20,14 @@ public sealed class MattingComponentTests
     private CancellationTokenSource _timeout = null!;
     private byte[] _library = null!;
     private byte[] _plugin = null!;
+    private string? _override;
 
     [SetUp]
     public void SetUp()
     {
+        // Who works on the model has it set.
+        _override = Environment.GetEnvironmentVariable(BackgroundModelComponent.OverrideVariable);
+        Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, null);
         _home = Directory.CreateTempSubdirectory("beutl_matting_").FullName;
         _timeout = new CancellationTokenSource(TestLimits.Hang);
         _library = CreateArchive(("package/lib/the-library", "the library"), ("package/LICENSE", "the license"), ("package/README.md", "a readme"));
@@ -32,6 +37,7 @@ public sealed class MattingComponentTests
     [TearDown]
     public void TearDown()
     {
+        Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, _override);
         foreach (RuntimeComponentManager manager in _managers)
             manager.Dispose();
         _managers.Clear();
@@ -235,24 +241,16 @@ public sealed class MattingComponentTests
 
     // Nothing that Beutl installs would change which one is used then.
     [Test]
-    [NonParallelizable]
     public async Task A_model_in_a_folder_that_the_user_names_is_not_ours_to_install()
     {
         string folder = Directory.CreateDirectory(Path.Combine(_home, "own")).FullName;
         File.WriteAllText(Path.Combine(folder, BackgroundModelComponent.FileName), "x");
-        string? before = Environment.GetEnvironmentVariable(BackgroundModelComponent.OverrideVariable);
         Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, folder);
-        try
-        {
-            RuntimeComponentInfo? found = await new BackgroundModelComponent(_home).FindInstalledAsync(_timeout.Token);
 
-            Assert.That((found?.Origin, found?.CanInstall, found?.Directory),
-                Is.EqualTo(((RuntimeComponentOrigin?)RuntimeComponentOrigin.External, (bool?)false, folder)));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(BackgroundModelComponent.OverrideVariable, before);
-        }
+        RuntimeComponentInfo? found = await new BackgroundModelComponent(_home).FindInstalledAsync(_timeout.Token);
+
+        Assert.That((found?.Origin, found?.CanInstall, found?.Directory),
+            Is.EqualTo(((RuntimeComponentOrigin?)RuntimeComponentOrigin.External, (bool?)false, folder)));
     }
 
     private string RuntimeFolder => HomeLayout.GetPath(_home, HomeLayout.OnnxRuntime);
