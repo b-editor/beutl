@@ -136,9 +136,16 @@ public sealed class OtherProjectsTests
         Assert.That(Path.GetDirectoryName(first), Is.EqualTo(Directory.GetDirectories(Laptop.Drive.Get("home/elsewhere")).Single()));
         Assert.That(File.ReadAllBytes(first!), Is.EqualTo(new byte[] { 1, 2, 3 }));
         Assert.That(again, Is.EqualTo(first));
-        string? next = await Laptop.Others.GetThumbnailAsync(Studio.Key, Project("a", "2", id), CancellationToken.None);
+        RemoteProject before = Seen.Projects[0];
+        Studio.Listed[0] = (Project("a", "2", id), [9]);
+        Studio.Tell();
+        await SyncedComputer.UntilAsync(() => Seen.Projects[0].ThumbnailVersion == "2", () => "The laptop does not hear of the new picture.");
+        string? next = await Laptop.Others.GetThumbnailAsync(Studio.Key, Seen.Projects[0], CancellationToken.None);
         Assert.That(File.ReadAllBytes(next!), Is.EqualTo(new byte[] { 9 }));
         Assert.That(first, Does.Not.Exist);
+        // Somebody has asked for the one before a moment ago.
+        Assert.That(await Laptop.Others.GetThumbnailAsync(Studio.Key, before, CancellationToken.None), Is.EqualTo(next));
+        Assert.That(next, Does.Exist);
         await Studio.StopAsync();
         await SyncedComputer.UntilAsync(() => !Laptop.Sees(Studio), () => "The computer is still there.");
         Assert.That(await Laptop.Others.GetThumbnailAsync(Studio.Key, Project("a", "3", id), CancellationToken.None), Is.EqualTo(next));

@@ -18,6 +18,8 @@ internal sealed class ProjectSyncNotices : IDisposable
     private readonly Dictionary<Subject, CancellationTokenSource> _shown = [];
     // What the user has read, for as long as the project is open.
     private readonly HashSet<Subject> _read = [];
+    // The notices that offer to go back, by project, with the version that they lead to. They stay among the earlier ones for a while.
+    private readonly Dictionary<string, (PreviousVersion Version, CancellationTokenSource Shown)> _undo = [];
     private string? _file;
     // The overview has not been made since the project was opened.
     private bool _isOpening;
@@ -71,6 +73,14 @@ internal sealed class ProjectSyncNotices : IDisposable
 
     private void Update()
     {
+        foreach ((string changed, (PreviousVersion version, CancellationTokenSource shown)) in _undo.ToArray())
+        {
+            if (_synchronizer.Find(changed)?.Previous == version) continue;
+
+            _undo.Remove(changed);
+            shown.Cancel();
+        }
+
         if (_file is not { } file) return;
 
         IReadOnlyList<SyncedStatus> statuses = _overview.GetStatuses(file);
@@ -103,14 +113,14 @@ internal sealed class ProjectSyncNotices : IDisposable
                 NotificationType.Warning,
                 Actions:
                 [
-                    new NotificationAction(string.Format(SyncStrings.UseOther, name), () => Run(file, project => _synchronizer.ChooseAsync(project.Id, subject.Computer, isOther: true))),
-                    new NotificationAction(SyncStrings.UseThis, () => Run(file, project => _synchronizer.ChooseAsync(project.Id, subject.Computer, isOther: false))),
+                    new NotificationAction(string.Format(SyncStrings.UseOther, name), () => Run(subject, () => _commands.ChooseAsync(file, subject.Computer, isOther: true))),
+                    new NotificationAction(SyncStrings.UseThis, () => Run(subject, () => _commands.ChooseAsync(file, subject.Computer, isOther: false))),
                 ]),
             Kind.New => new Notification(
                 string.Format(SyncStrings.New_Title, name), SyncStrings.New_Message,
                 Actions:
                 [
-                    new NotificationAction(SyncStrings.TakeIn, () => _ = _commands.SynchronizeAsync(file, subject.Computer)) { IsPrimary = true },
+                    new NotificationAction(SyncStrings.TakeIn, () => Run(subject, () => _commands.SynchronizeAsync(file, subject.Computer))) { IsPrimary = true },
                     new NotificationAction(SyncStrings.NotNow, () => _read.Add(subject)),
                 ]),
             _ => new Notification(
@@ -131,21 +141,54 @@ internal sealed class ProjectSyncNotices : IDisposable
         shown.Dispose();
     }
 
-    private void ShowTakenIn(string file, RemotePublicKey computer) => _notifications.ShowInformation(
-        string.Format(SyncStrings.TakenIn, _overview.GetName(computer)), SyncStrings.TakenIn_Message, TimeSpan.FromSeconds(10),
-        actions: [new NotificationAction(Strings.Undo, () => Run(file, project => _synchronizer.UndoAsync(project.Id)))]);
+    private void ShowTakenIn(string file, RemotePublicKey computer)
+    {
+        if (_undo.Remove(file, out var before)) before.Shown.Cancel();
+        if (_synchronizer.Find(file)?.Previous is not { } version) return;
 
-    private async void Run(string file, Func<SyncedProject, Task> action)
+        var shown = new CancellationTokenSource();
+        _undo[file] = (version, shown);
+        _notifications.Show(new Notification(
+            string.Format(SyncStrings.TakenIn, _overview.GetName(computer)), SyncStrings.TakenIn_Message, Expiration: TimeSpan.FromSeconds(10),
+            Actions: [new NotificationAction(Strings.Undo, () => Undo(file, computer, version))])
+        {
+            CancellationToken = shown.Token,
+        });
+    }
+
+    private async void Undo(string file, RemotePublicKey computer, PreviousVersion version)
     {
         try
         {
-            if (_synchronizer.Find(file) is { } project) await action(project);
+            // Something else would be taken back otherwise.
+            if (_synchronizer.Find(file)?.Previous == version && !await _commands.UndoAsync(file, computer)) ShowTakenIn(file, computer);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not change the version of a project that another computer shares.");
-            _notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
+            Report(ex);
         }
+    }
+
+    // The notice comes back when nothing came of it.
+    private async void Run(Subject subject, Func<Task<bool>> action)
+    {
+        try
+        {
+            if (await action() || !_shown.ContainsKey(subject)) return;
+
+            Dismiss(subject);
+            Update();
+        }
+        catch (Exception ex)
+        {
+            Report(ex);
+        }
+    }
+
+    private void Report(Exception exception)
+    {
+        _logger.LogError(exception, "Could not change the version of a project that another computer shares.");
+        _notifications.ShowError(string.Empty, MessageStrings.OperationFailed);
     }
 
     public void Dispose()

@@ -20,6 +20,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Common;
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests.ProjectSync;
@@ -355,6 +356,8 @@ public sealed class ProjectSyncWindowTests
 
         FAInfoBar problem = await UntilToldAsync(string.Format(SyncStrings.CannotSend, StudioName));
         Assert.That(problem.Message, Is.EqualTo(string.Format(ExportStrings.Computer_NoSpace, StudioName)));
+        Assert.That(SyncedWindow.GetItem("trip").Sync.Value, Is.EqualTo(
+            new ProjectSyncLine(string.Format(SyncStrings.Unsent, StudioName), Icon.Warning, IsCaution: true, Detail: problem.Message, Computer: StudioName)));
         Assert.That(Told, Is.EqualTo(new[] { problem }), "It takes the place of the notice that it is being sent.");
         int refreshed = 0;
         ProjectSyncOverview overview = SyncedWindow.Commands.Overview;
@@ -579,6 +582,79 @@ public sealed class ProjectSyncWindowTests
     }
 
     [AvaloniaTest]
+    public async Task While_an_export_uses_the_project_nothing_is_chosen_and_the_question_stays()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        (_, string there) = await ShareAsync();
+        await Studio.OpenAsync(there);
+        await SetTextAsync("Laptop");
+        SyncedFolder.SetText(there, "Studio");
+        Studio.Close(there);
+        FAInfoBar both = await UntilToldAsync(SyncStrings.Both_Title);
+        string useOther = string.Format(SyncStrings.UseOther, StudioName);
+        using (TestShell.Editor.ActiveWorkspace.Value.TryBeginOutputOperation())
+        {
+            Press(both, useOther);
+            FAInfoBar refused = await UntilToldAsync(string.Format(SyncStrings.CannotSynchronize, StudioName));
+            Assert.That(refused.Message, Is.EqualTo(MessageStrings.ProjectBusyCannotRename));
+            both = await UntilToldAsync(SyncStrings.Both_Title, bar => bar != both);
+        }
+
+        Press(both, useOther);
+
+        await SyncedWindow.UntilAsync(() => ShownText == "Studio", "The choice came to nothing.");
+    }
+
+    // The notice about the first one is among the earlier ones by then.
+    [AvaloniaTest]
+    public async Task Only_what_has_come_last_can_be_taken_back()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        (string here, string there) = await ShareAsync(isOpen: false);
+        string title = string.Format(SyncStrings.TakenIn, StudioName);
+        await Studio.EditAsync(there, "Two");
+        await SyncedWindow.UntilAsync(() => SyncedFolder.ReadText(here) == "Two", "The change did not come.");
+        await OpenAsync(here);
+        FAInfoBar first = await UntilToldAsync(title);
+        await TestShell.Project.CloseProjectAsync();
+        await Studio.EditAsync(there, "Three");
+        await SyncedWindow.UntilAsync(() => SyncedFolder.ReadText(here) == "Three", "The change did not come.");
+
+        await SyncedWindow.UntilAsync(() => first.Parent is null, "The user could still take back something else.");
+        await OpenAsync(here);
+        Press(await UntilToldAsync(title), Strings.Undo);
+
+        await SyncedWindow.UntilAsync(() => ShownText == "Two", "It was not taken back.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_version_that_is_chosen_has_what_the_window_shows()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        (string here, string there) = await ShareAsync();
+        await Studio.OpenAsync(there);
+        await SetTextAsync("Laptop");
+        SyncedFolder.SetText(there, "Studio");
+        Studio.Close(there);
+        FAInfoBar both = await UntilToldAsync(SyncStrings.Both_Title);
+        EditViewModel.IsAutoSaveSuppressedForTesting = true;
+        try
+        {
+            SyncedFolder.GetText(ShownScene).Text.Value = "Not saved";
+            ShownEditor.HistoryManager.Commit();
+            Assert.That(SyncedFolder.ReadText(here), Is.EqualTo("Laptop"));
+
+            Press(both, SyncStrings.UseThis);
+
+            await SyncedWindow.UntilAsync(() => SyncedFolder.ReadText(there) == "Not saved", "The choice did not arrive.");
+        }
+        finally
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = false;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_project_that_is_open_on_the_other_computer_opens_with_a_warning()
     {
         _window = await SyncedWindow.OpenAsync();
@@ -593,6 +669,34 @@ public sealed class ProjectSyncWindowTests
         Assert.That(GetButtons(open), Is.EqualTo(new[] { SyncStrings.GoOnHere }));
         Studio.Close(there);
         await SyncedWindow.UntilAsync(() => Told.Length == 0, "It is closed there now.");
+    }
+
+    [AvaloniaTest]
+    public async Task Copying_a_project_here_can_be_cancelled_while_the_other_computer_gets_it_ready()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        await OpenAsync(_window.CreateProject("trip", SyncedFolder.CreateText("One")));
+        string there = await Studio.CreateProjectAsync("game", SyncedFolder.CreateText("Two"));
+        Studio.Listed.Add((Listed("game", ProjectReader.ReadId(there)!.ToString()), []));
+        Studio.Tell();
+        await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", "game");
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Join ? held.Task : Task.CompletedTask;
+        RecentProjectItem item = SyncedWindow.GetItem("game", isElsewhere: true);
+        FAMenuFlyout menu = (await _window.OpenMenuAsync(item))!;
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Choose(menu, SyncStrings.CopyHere);
+        await SyncedWindow.UntilAsync(() => item.Sync.Value == ProjectSyncText.Preparing, "Nobody gets it ready.");
+
+        menu = (await _window.OpenMenuAsync(item))!;
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Cancel }));
+        Choose(menu, Strings.Cancel);
+
+        await SyncedWindow.UntilAsync(() => item.Sync.Value is null, "It goes on.");
+        held.SetResult();
+        menu = (await _window.OpenMenuAsync(item))!;
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Does.EndWith("trip.bep"));
     }
 
     // The documents come first, so that the user can begin.

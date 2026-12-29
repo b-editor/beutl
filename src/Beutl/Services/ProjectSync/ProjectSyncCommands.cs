@@ -121,7 +121,7 @@ internal sealed class ProjectSyncCommands : IDisposable
             // Nobody can tell what of it is there while the other computer is away.
             if (!status.IsOnline) continue;
 
-            if (status.Version.Length > 0 && status.State != SyncedState.Sending && status.ProblemThere is null)
+            if (status.Version.Length > 0 && status.State is not (SyncedState.Sending or SyncedState.Receiving) && status.ProblemThere is null)
             {
                 End(sending);
                 _notifications.ShowSuccess(string.Format(SyncStrings.Sent, name), SyncStrings.Sent_Message, TimeSpan.FromSeconds(5));
@@ -177,18 +177,36 @@ internal sealed class ProjectSyncCommands : IDisposable
         if (!_closing.IsCancellationRequested) await _projects.EnsureSessionAsync(file);
     }
 
-    // Sends what is new here and takes in what is new there, now.
-    public async Task SynchronizeAsync(string file, RemotePublicKey computer)
+    // Sends what is new here and takes in what is new there, now. This and the next ones return false when nothing came of it, which the
+    // user has been told then.
+    public Task<bool> SynchronizeAsync(string file, RemotePublicKey computer)
+        => ChangeAsync(file, computer, project => _synchronizer.SynchronizeAsync(project, computer, _closing.Token));
+
+    // For a project that both computers have changed.
+    public Task<bool> ChooseAsync(string file, RemotePublicKey computer, bool isOther)
+        => ChangeAsync(file, computer, project => _synchronizer.ChooseAsync(project, computer, isOther));
+
+    // Takes back what has come from the computer.
+    public Task<bool> UndoAsync(string file, RemotePublicKey computer) => ChangeAsync(file, computer, _synchronizer.UndoAsync);
+
+    private async Task<bool> ChangeAsync(string file, RemotePublicKey computer, Func<Guid, Task<bool>> change)
     {
-        string name = Overview.GetName(computer);
+        string name = Overview.GetName(computer), title = string.Format(SyncStrings.CannotSynchronize, name);
         try
         {
-            if (await SaveAsync(file) && _synchronizer.Find(file) is { } project) await _synchronizer.SynchronizeAsync(project.Id, computer, _closing.Token);
+            if (!await SaveAsync(file)) return false;
+            if (_synchronizer.Find(file) is not { } project || await change(project.Id)) return true;
+
+            ProjectSyncProblem? problem = _synchronizer.GetStatuses(file).FirstOrDefault(status => status.Computer.Equals(computer))?.Problem;
+            _notifications.ShowError(
+                title, problem is { } known ? ProjectSyncText.Explain(known, name, isThere: false) : MessageStrings.ProjectBusyCannotRename, TimeSpan.FromSeconds(10));
         }
         catch (Exception ex)
         {
-            Report(ex, string.Format(SyncStrings.CannotSynchronize, name), name, _closing.Token);
+            Report(ex, title, name, _closing.Token);
         }
+
+        return false;
     }
 
     public void SetAutomatic(string file, RemotePublicKey computer, bool isAutomatic)
@@ -205,9 +223,11 @@ internal sealed class ProjectSyncCommands : IDisposable
     // What the user sees is what goes to the other computer. When it cannot be saved, the user is told so, and nothing goes.
     private async Task<bool> SaveAsync(string file)
     {
-        if (_projects.Sessions.Find(file) is not { } session) return true;
+        // Another window can have it.
+        if (_projects.Sessions.Ledger.FindWindow(file) is not { } window || window.Find(file) is not { } session
+            || window.Services.FirstOrDefault() is not { Editors: { } editors }) return true;
 
-        EditorWorkspace workspace = _editors.WorkspaceFor(session);
+        EditorWorkspace workspace = editors.WorkspaceFor(session);
         return !workspace.HasUnsavedChanges || await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems);
     }
 

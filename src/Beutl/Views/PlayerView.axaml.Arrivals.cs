@@ -33,7 +33,10 @@ public partial class PlayerView
         if (arrival is null) return;
 
         arrivalText.Text = arrival.Text;
-        // What agents have changed stands in the same corner.
-        arrivalTag.Margin = new Thickness(ArrivalInset, ArrivalInset, ArrivalInset, ArrivalInset + (agentMarkOverlay.Chips.Count * AgentChipStep));
+        PlaceArrival();
     }
+
+    // What agents have changed stands in the same corner.
+    private void PlaceArrival()
+        => arrivalTag.Margin = new Thickness(ArrivalInset, ArrivalInset, ArrivalInset, ArrivalInset + (agentMarkOverlay.Chips.Count * AgentChipStep));
 }

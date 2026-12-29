@@ -20,11 +20,21 @@ internal static class ProjectSyncMenu
         FAMenuFlyoutSeparator line = menu.Items.OfType<FAMenuFlyoutSeparator>().Last();
         // Nothing of the rest is for a project that is not here.
         line.IsVisible = item.Computer is null;
+        if (item.Computer is not null && commands?.Overview.IsPreparing(item.OpeningKey) == true)
+        {
+            FAMenuFlyoutItem cancel = CreateItem(Strings.Cancel, () => commands.Overview.CancelPreparing(item.OpeningKey));
+            cancel.Tag = s_mark;
+            menu.Items.Insert(menu.Items.IndexOf(openItem) + 1, cancel);
+            openItem.IsVisible = false;
+            return true;
+        }
+
+        openItem.IsVisible = true;
         if (item is { Computer: { } computer, Project: { } project })
         {
             bool isHere = commands?.Overview.FindCopy(computer, project.Id) is not null;
             openItem.Text = isHere ? Strings.Open : SyncStrings.CopyHere;
-            return isHere || (commands is not null && !item.IsAway.Value && !commands.Overview.IsPreparing(item.OpeningKey));
+            return isHere || (commands is not null && !item.IsAway.Value);
         }
 
         Control[] items = item.IsRemoteOnly || item.IsMissing.Value || commands is null ? [] : [.. Create(item, commands)];

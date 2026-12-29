@@ -17,10 +17,12 @@ internal static class ProjectSyncText
 
         SyncedStatus status = statuses.MinBy(GetRank)!;
         string name = getName(status.Computer);
-        string? problem = (status.State is SyncedState.Unsent ? status.ProblemThere : status.State is SyncedState.New ? status.Problem : null) is { } known
-            ? Explain(known, name, isThere: status.State == SyncedState.Unsent) : null;
+        // What keeps the other computer from getting something, or this one.
+        bool isThere = status.State is SyncedState.Unsent or SyncedState.Sending;
+        string? problem = (isThere ? status.ProblemThere : status.Problem) is { } known ? Explain(known, name, isThere) : null;
         return status.State switch
         {
+            SyncedState.Sending when problem is not null => Tell(SyncStrings.Unsent, name, Icon.Warning, problem) with { IsCaution = true },
             SyncedState.Sending => new ProjectSyncLine(string.Format(ExportStrings.Sending, ExportFormat.Part(status.Done, status.Total)), Progress: GetRatio(status)),
             SyncedState.Receiving => new ProjectSyncLine(string.Format(ExportStrings.Receiving, ExportFormat.Part(status.Done, status.Total)), Progress: GetRatio(status)),
             SyncedState.Both => new ProjectSyncLine(SyncStrings.Both, Icon.Warning, IsCaution: true, Detail: SyncStrings.Both_Tip),
@@ -31,6 +33,7 @@ internal static class ProjectSyncText
                 SyncStrings.Unsent, name,
                 detail: !status.IsAutomatic ? null : status.IsOnline ? SyncStrings.Unsent_Tip : string.Format(SyncStrings.Unsent_Offline_Tip, name)),
             _ when !status.IsOnline => Tell(SyncStrings.Offline, name, Icon.PlugDisconnected),
+            _ when problem is not null => Tell(SyncStrings.CannotSynchronize, name, Icon.Warning, problem) with { IsCaution = true },
             _ => Tell(SyncStrings.Same, string.Join(ExportFormat.Separator, statuses.Where(other => other.IsOnline).Select(other => getName(other.Computer)))),
         };
     }
@@ -45,7 +48,7 @@ internal static class ProjectSyncText
         SyncedState.Sending => 2,
         SyncedState.New => 3,
         SyncedState.Unsent => status.ProblemThere is null ? 5 : 4,
-        _ => status.IsOnline ? 6 : 7,
+        _ => status.IsOnline ? status.Problem is null ? 6 : 4 : 7,
     };
 
     private static double GetRatio(SyncedStatus status) => status.Total > 0 ? Math.Clamp((double)status.Done / status.Total, 0, 1) : 0;

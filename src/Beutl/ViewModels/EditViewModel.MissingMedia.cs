@@ -83,10 +83,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
                     MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
+                missing = LeaveOutArriving(await PullMissingSharedMediaFoldersAsync(LeaveOutArriving(missing), MediaRepairCancellationToken));
+
                 // Those that are on their way are not lost, and the timeline says how far they are.
-                if (arriving is { Count: > 0 })
-                    missing = [.. missing.Where(media => media.ExpectedUri is not { IsFile: true } uri || !arriving.ContainsKey(Path.GetFullPath(uri.LocalPath)))];
-                missing = await PullMissingSharedMediaFoldersAsync(missing, MediaRepairCancellationToken);
+                IReadOnlyList<MissingMedia> LeaveOutArriving(IReadOnlyList<MissingMedia> media) => arriving is not { Count: > 0 } ? media
+                    : [.. media.Where(item => item.ExpectedUri is not { IsFile: true } uri || !arriving.ContainsKey(Path.GetFullPath(uri.LocalPath)))];
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
                 EditorService.ClosePresentSharedMediaFolderNotices();

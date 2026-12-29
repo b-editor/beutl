@@ -272,6 +272,17 @@ internal sealed class OtherProjects : IAsyncDisposable
                 RemoteProjectMethods.Capability, RemoteProjectMethods.Thumbnail, new RemoteThumbnailParams(project.Id, ThumbnailSize), cancellationToken).ConfigureAwait(false);
             if (picture.Jpeg is not { } jpeg) return null;
 
+            // Somebody else can have asked for a newer one meanwhile, and that one stays.
+            bool isLinked, isLast;
+            lock (_gate)
+            {
+                isLinked = _computers.GetValueOrDefault(key) == computer;
+                isLast = computer.Projects.Any(known => known.Id == project.Id && known.ThumbnailVersion == version);
+            }
+
+            if (!isLinked) return null;
+            if (!isLast && FindEarlier() is { } newer) return newer;
+
             Directory.CreateDirectory(computer.Folder);
             string temporary = $"{file}.{Guid.NewGuid():N}.tmp";
             await File.WriteAllBytesAsync(temporary, Convert.FromBase64String(jpeg), cancellationToken).ConfigureAwait(false);
