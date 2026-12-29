@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Collections.Concurrent;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless.NUnit;
@@ -10,9 +11,11 @@ using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Logging;
 using Beutl.Testing.Headless;
 using LiveMarkdown.Avalonia;
 using Markdig;
+using Microsoft.Extensions.Logging;
 using TextMateSharp.Grammars;
 using CodeBlock = LiveMarkdown.Avalonia.CodeBlock;
 
@@ -258,11 +261,23 @@ public sealed class AgentMarkdownTableAndHighlightTests
         Assert.That(SyntaxHighlighting.IsWarm(cancelLanguage, ThemeName.DarkPlus), Is.False,
             "The cancellation test requires a cold language.");
 
-        // 1. Detach renderer and close window before background highlighting finishes.
+        // 1. Detach renderer and close window while the background highlighting work is held.
         var detachTasks = new List<Task>();
+        var detachStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var detachRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var detachRenderer = new AgentMarkdownRenderer
         {
-            HighlightTaskScheduled = detachTasks.Add,
+            HighlightTaskScheduled = (guard, prepare) =>
+            {
+                Task task = Task.Run(async () =>
+                {
+                    detachStarted.TrySetResult();
+                    await detachRelease.Task;
+                    await guard(prepare);
+                });
+                detachTasks.Add(task);
+                return task;
+            },
         };
         var detachEvents = new List<(bool IsWarm, bool Handled)>();
         detachRenderer.AddHandler(
@@ -280,7 +295,9 @@ public sealed class AgentMarkdownTableAndHighlightTests
             detachRenderer.StaticMarkdown = "```ruby\ndef greet(name)\n  puts \"hello #{name}\"\nend\n```";
             Assert.That(detachEvents, Has.Count.EqualTo(1));
             Assert.That(detachEvents[0], Is.EqualTo((false, true)));
-            Assert.That(detachTasks, Has.Count.EqualTo(1));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => detachStarted.Task.IsCompleted,
+                message: "The detached block's background work should start before detachment.");
 
             CodeBlock detachBlock = detachRenderer.GetVisualDescendants().OfType<CodeBlock>().Single();
             Assert.That(HasColoredFormattedRuns(detachBlock), Is.False);
@@ -289,28 +306,58 @@ public sealed class AgentMarkdownTableAndHighlightTests
             detachWindow.Close();
             Assert.That(detachBlock.IsAttachedToVisualTree(), Is.False);
 
-            Task detachTask = detachTasks[0];
-            await detachTask.WaitAsync(TestLimits.Hang);
-            Assert.That(detachTask.IsFaulted, Is.False);
-            Assert.That(detachTask.IsCompletedSuccessfully, Is.True);
-            Assert.That(SyntaxHighlighting.IsWarm(detachLanguage, ThemeName.DarkPlus), Is.True);
+            // Detaching the renderer resets its theme variant, which can request highlighting again
+            // for the detached block. Release and await every task scheduled before the release.
+            Task[] tasks = [.. detachTasks];
+            try
+            {
+                Assert.That(tasks, Is.Not.Empty);
+            }
+            finally
+            {
+                detachRelease.TrySetResult();
+            }
+
+            await Task.WhenAll(tasks).WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                foreach (Task task in tasks)
+                {
+                    Assert.That(task.IsFaulted, Is.False, () => $"Detached highlight task faulted: {task.Exception}");
+                    Assert.That(task.IsCompletedSuccessfully, Is.True, () => $"Detached highlight task status: {task.Status}");
+                }
+            });
 
             // Drain the UI callback posted by e.Complete() and confirm it ran cleanly on the detached block.
             HeadlessTestHelpers.Settle(4);
             Assert.That(HasColoredFormattedRuns(detachBlock), Is.True);
+            Assert.That(SyntaxHighlighting.IsWarm(detachLanguage, detachBlock.ColorTheme), Is.True);
         }
         finally
         {
+            detachRelease.TrySetResult();
             if (detachWindow.IsVisible)
                 detachWindow.Close();
             HeadlessTestHelpers.Settle();
         }
 
-        // 2. Clear and replace content immediately so the pending highlight CancellationToken is cancelled in flight.
+        // 2. Hold the background work after it has started, clear the block, then release it.
         var cancelTasks = new List<Task>();
+        var cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelRenderer = new AgentMarkdownRenderer
         {
-            HighlightTaskScheduled = cancelTasks.Add,
+            HighlightTaskScheduled = (guard, prepare) =>
+            {
+                Task task = Task.Run(async () =>
+                {
+                    cancelStarted.TrySetResult();
+                    await cancelRelease.Task;
+                    await guard(prepare);
+                });
+                cancelTasks.Add(task);
+                return task;
+            },
         };
         var cancelEvents = new List<(bool IsWarm, bool Handled, CancellationToken Token)>();
         cancelRenderer.AddHandler(
@@ -328,18 +375,32 @@ public sealed class AgentMarkdownTableAndHighlightTests
             cancelRenderer.StaticMarkdown = "```rust\nfn main() {\n    println!(\"hello\");\n}\n```";
             Assert.That(cancelEvents, Has.Count.EqualTo(1));
             Assert.That((cancelEvents[0].IsWarm, cancelEvents[0].Handled), Is.EqualTo((false, true)));
-            Assert.That(cancelTasks, Has.Count.EqualTo(1));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => cancelStarted.Task.IsCompleted,
+                message: "The cancellation test needs the background work to have started.");
 
+            Assert.That(cancelTasks, Has.Count.EqualTo(1));
             CodeBlock cancelBlock = cancelRenderer.GetVisualDescendants().OfType<CodeBlock>().Single();
-            cancelBlock.Code = null;
-            cancelRenderer.StaticMarkdown = "Plain text replacement.";
-            Assert.That(cancelEvents[0].Token.IsCancellationRequested, Is.True);
+            try
+            {
+                cancelBlock.Code = null;
+                cancelRenderer.StaticMarkdown = "Plain text replacement.";
+                Assert.That(cancelEvents[0].Token.IsCancellationRequested, Is.True);
+            }
+            finally
+            {
+                cancelRelease.TrySetResult();
+            }
 
             Task cancelTask = cancelTasks[0];
-            await cancelTask.ContinueWith(_ => { }, TaskScheduler.Default).WaitAsync(TestLimits.Hang);
-            Assert.That(cancelTask.IsFaulted, Is.False,
-                () => $"Cancelled highlight task faulted: {cancelTask.Exception}");
-            Assert.That(cancelTask.Status, Is.AnyOf(TaskStatus.RanToCompletion, TaskStatus.Canceled));
+            await cancelTask.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cancelTask.IsFaulted, Is.False,
+                    () => $"Cancelled highlight task faulted: {cancelTask.Exception}");
+                Assert.That(cancelTask.IsCompletedSuccessfully, Is.True,
+                    () => $"The started highlight task should finish cleanly after cancellation, but was {cancelTask.Status}.");
+            });
 
             // Drain any UI callbacks queued before cancellation and confirm the cleared block was untouched.
             HeadlessTestHelpers.Render(4);
@@ -348,7 +409,65 @@ public sealed class AgentMarkdownTableAndHighlightTests
         }
         finally
         {
+            cancelRelease.TrySetResult();
             cancelWindow.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task FailedBackgroundPreparationIsLoggedAndDoesNotFaultTheTask()
+    {
+        const string language = "go";
+        Assert.That(SyntaxHighlighting.IsWarm(language, ThemeName.DarkPlus), Is.False,
+            "The failure test requires a cold language.");
+
+        if (!Log.IsLoggerFactoryConfigured)
+            Log.LoggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning));
+        using var logs = new WarningLogProvider();
+        Log.LoggerFactory.AddProvider(logs);
+
+        var tasks = new List<Task>();
+        var renderer = new AgentMarkdownRenderer
+        {
+            HighlightTaskScheduled = (guard, _) =>
+            {
+                Task task = Task.Run(
+                    () => guard(() => throw new InvalidOperationException("The grammar could not be loaded.")));
+                tasks.Add(task);
+                return task;
+            },
+        };
+        var window = CreateAgentMarkdownWindow(renderer, 420, 400);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+
+            renderer.StaticMarkdown = "```go\npackage main\n\nfunc main() {}\n```";
+            Assert.That(tasks, Has.Count.EqualTo(1));
+            Task task = tasks[0];
+            await task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(task.IsFaulted, Is.False, () => $"Failed preparation faulted the task: {task.Exception}");
+                Assert.That(task.IsCompletedSuccessfully, Is.True, () => $"Task status: {task.Status}");
+            });
+
+            (LogLevel Level, string Message, Exception? Exception) entry = logs.Entries.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
+                Assert.That(entry.Message, Does.Contain("Could not prepare syntax highlighting for 'go'."));
+                Assert.That(entry.Exception, Is.TypeOf<InvalidOperationException>());
+            });
+
+            CodeBlock block = renderer.GetVisualDescendants().OfType<CodeBlock>().Single();
+            Assert.That(HasColoredFormattedRuns(block), Is.False);
+        }
+        finally
+        {
+            window.Close();
             HeadlessTestHelpers.Settle();
         }
     }
@@ -434,5 +553,30 @@ public sealed class AgentMarkdownTableAndHighlightTests
             observer.OnNext(_update);
             return System.Reactive.Disposables.Disposable.Empty;
         }
+    }
+
+    private sealed class WarningLogProvider : ILoggerProvider, ILogger
+    {
+        private bool _disposed;
+
+        public ConcurrentQueue<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = new();
+
+        public ILogger CreateLogger(string categoryName)
+            => categoryName == typeof(AgentMarkdownRenderer).FullName
+                ? this
+                : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => !_disposed && logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+                Entries.Enqueue((logLevel, formatter(state, exception), exception));
+        }
+
+        public void Dispose() => _disposed = true;
     }
 }

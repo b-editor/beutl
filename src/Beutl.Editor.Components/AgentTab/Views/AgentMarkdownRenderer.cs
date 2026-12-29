@@ -50,7 +50,13 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     internal static Action<string> LaunchUrl { get; set; } = DefaultLaunchUrl;
 
-    internal Action<Task>? HighlightTaskScheduled { get; set; }
+    // Test seam. Schedules the background highlight work and returns its task. The guard runs a
+    // preparation with the non-fatal failure handling; the preparation defaults to Prepare and
+    // Complete. Null in production, where Task.Run schedules the default preparation with
+    // e.CancellationToken.
+    internal delegate Task HighlightTaskScheduler(Func<Func<Task>, Task> guard, Func<Task> prepare);
+
+    internal HighlightTaskScheduler? HighlightTaskScheduled { get; set; }
 
     public AgentMarkdownRenderer()
     {
@@ -266,26 +272,32 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     private void OnSyntaxHighlightRequested(object? sender, SyntaxHighlightRequestedEventArgs e)
     {
-        if (e.Handled || e.IsWarm)
+        if (e.IsWarm)
             return;
 
         e.Handled = true;
-        Task task = Task.Run(() =>
+        Func<Func<Task>, Task> guard = prepare => RunHighlightAsync(e, prepare);
+        Func<Task> prepare = () =>
         {
-            try
-            {
-                e.Prepare();
-                e.Complete();
-            }
-            catch (OperationCanceledException) when (e.CancellationToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
-            {
-                s_logger.LogWarning(ex, "Could not prepare syntax highlighting for '{Language}'.", e.Language);
-            }
-        }, e.CancellationToken);
-        HighlightTaskScheduled?.Invoke(task);
+            e.Prepare();
+            e.Complete();
+            return Task.CompletedTask;
+        };
+        _ = HighlightTaskScheduled is { } schedule
+            ? schedule(guard, prepare)
+            : Task.Run(() => guard(prepare), e.CancellationToken);
+    }
+
+    private static async Task RunHighlightAsync(SyntaxHighlightRequestedEventArgs e, Func<Task> prepare)
+    {
+        try
+        {
+            await prepare();
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            Log.CreateLogger<AgentMarkdownRenderer>().LogWarning(ex, "Could not prepare syntax highlighting for '{Language}'.", e.Language);
+        }
     }
 
     private static async void OnCopyCode(object? sender, RoutedEventArgs e)
