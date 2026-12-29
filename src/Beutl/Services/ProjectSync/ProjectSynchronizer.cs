@@ -142,6 +142,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
         public AsyncSignal FilesAgain { get; } = new();
 
+        // Looks at what nobody has read since the start.
+        public Task Looking { get; set; } = Task.CompletedTask;
+
         // Guarded by _gate. The computer may know of projects already that this one is only about to know.
         public int Joining { get; set; }
 
@@ -563,7 +566,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
     // What is in the project now becomes another project, as the user has decided against it. Its history has it otherwise.
     private async Task KeepAsync(string file, ProjectReading before, IReadOnlyCollection<string> foreign)
     {
-        if (await _services.IsInHistoryAsync(file).ConfigureAwait(false)) return;
+        if (await _services.IsInHistoryAsync(file, _closing.Token).ConfigureAwait(false)) return;
 
         string parent = Path.GetDirectoryName(Path.GetDirectoryName(file)) ?? await _services.GetProjectsFolderAsync().ConfigureAwait(false);
         string copy = Reserve(parent, $"{Path.GetFileNameWithoutExtension(file)} ({PortableFileName.RemoveInvalidCharacters(_services.ComputerName)})");
@@ -633,15 +636,17 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             string start = Path.Combine(Path.GetDirectoryName(place)!, Path.GetFileNameWithoutExtension(place)), type = Path.GetExtension(place);
             try
             {
-                int number = 1;
-                while (Path.Exists($"{start}_{number}{type}")) number++;
-                File.Move(place, $"{start}_{number}{type}");
+                string free = $"{start}_1{type}";
+                for (int number = 2; Path.Exists(free) || IsAwaited(free); number++) free = $"{start}_{number.ToString(CultureInfo.InvariantCulture)}{type}";
+                File.Move(place, free);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "A file that is in the place of one of a project could not be moved.");
             }
         }
+
+        bool IsAwaited(string path) => files.Awaited.Keys.Any(place => SyncedFiles.PathComparer.Equals(place, path) || SharedMediaFolders.IsBelow(path, place));
     }
 
     // Puts those that a version needs into their places, and returns what is still to come.

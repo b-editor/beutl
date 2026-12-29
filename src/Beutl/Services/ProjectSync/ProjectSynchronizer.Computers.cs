@@ -391,7 +391,7 @@ internal sealed partial class ProjectSynchronizer
                         failures = 0;
                         // Reading and writing one of them does not hold up what there is to say about the others.
                         foreach (Entry entry in shared) Track(Task.Run(() => TakeInAsync(entry)));
-                        foreach (Entry entry in shared.Where(entry => entry.Here is null)) await LookForChangesAsync(entry).ConfigureAwait(false);
+                        if (partner.Looking.IsCompleted) Track(partner.Looking = Task.Run(() => LookForChangesAsync(shared)));
                         await partner.News.WaitAsync(closing).ConfigureAwait(false);
                     }
                 }
@@ -411,11 +411,15 @@ internal sealed partial class ProjectSynchronizer
         }
     }
 
-    // What was changed while Beutl did not run, or in the last moments before it ended, is news as well.
-    private async Task LookForChangesAsync(Entry entry)
+    // What was changed while Beutl did not run, or in the last moments before it ended, is news as well. One after the other, as reading a
+    // project for the first time takes long.
+    private async Task LookForChangesAsync(IReadOnlyList<Entry> projects)
     {
-        IReadOnlyDictionary<string, long> before = entry.Info.Changes;
-        if (await RefreshAsync(entry, _closing.Token).ConfigureAwait(false) && entry.Info.Changes != before) Tell(entry);
+        foreach (Entry entry in projects.Where(entry => entry.Here is null))
+        {
+            IReadOnlyDictionary<string, long> before = entry.Info.Changes;
+            if (await RefreshAsync(entry, _closing.Token).ConfigureAwait(false) && entry.Info.Changes != before) Tell(entry);
+        }
     }
 
     private static bool IsForLater(Exception exception)
@@ -480,7 +484,8 @@ internal sealed partial class ProjectSynchronizer
                             new RemoteComputerProjectParams(state.Id), cancellationToken).ConfigureAwait(false);
                 }
 
-                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) await ForgetAsync(entry, partner.Key, isTold: true).ConfigureAwait(false);
+                // Nobody waits for that: a window that is about to open the project does not let go of it before this is over.
+                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) Track(ForgetAsync(entry, partner.Key, isTold: true));
             }
 
             foreach (Entry entry in projects.Where(entry => IsBehind(entry, partner.Key, isAsked)))
@@ -691,7 +696,8 @@ internal sealed partial class ProjectSynchronizer
                 foreach (RemoteContent content in some)
                 {
                     var place = new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256));
-                    if (!await TryCopyAsync(known[content.Sha256], place, closing).ConfigureAwait(false)) coming.Add(place);
+                    // What has come in part goes on, and needs no room for another copy.
+                    if (File.Exists(place.PartPath) || !await TryCopyAsync(known[content.Sha256], place, closing).ConfigureAwait(false)) coming.Add(place);
                 }
 
                 Show(0, coming);

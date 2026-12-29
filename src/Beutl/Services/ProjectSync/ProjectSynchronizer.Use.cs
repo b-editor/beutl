@@ -255,40 +255,42 @@ internal sealed partial class ProjectSynchronizer
         if (isAutomatic) GetPartner(computer).Wake();
     }
 
-    // Makes the project the same on both computers now, also while a window shows it. Throws what the opening of a connection does.
-    public async Task SynchronizeAsync(Guid id, RemotePublicKey computer, CancellationToken cancellationToken)
+    // Makes the project the same on both computers now, also while a window shows it. Throws what the opening of a connection does. False
+    // when something new cannot be taken in, as while an export uses the project.
+    public async Task<bool> SynchronizeAsync(Guid id, RemotePublicKey computer, CancellationToken cancellationToken)
     {
-        if (FindEntry(id) is not { } entry) return;
+        if (FindEntry(id) is not { } entry) return true;
 
         ThrowIfOffline(computer);
         SetProblem(entry, null);
         await RefreshAsync(entry, cancellationToken).ConfigureAwait(false);
         await ExchangeAsync(GetPartner(computer), [entry], isAsked: true, cancellationToken).ConfigureAwait(false);
-        await TakeInNowAsync(entry).ConfigureAwait(false);
+        bool isDone = await TakeInNowAsync(entry).ConfigureAwait(false);
         GetPartner(computer).TryAgain();
+        return isDone;
     }
 
     // Takes in what is here already, also while a window shows the project.
     public async Task<bool> TakeInNowAsync(Guid id) => FindEntry(id) is { } entry && await TakeInNowAsync(entry).ConfigureAwait(false);
 
     private async Task<bool> TakeInNowAsync(Entry entry)
-        => FindNew(entry, isAsked: true) is { } from && await ReplaceAsync(entry, () => WriteAsync(entry, from, isChosen: false)).ConfigureAwait(false);
+        => FindNew(entry, isAsked: true) is not { } from || await ReplaceAsync(entry, () => WriteAsync(entry, from, isChosen: false)).ConfigureAwait(false);
 
     // For a project that both computers have changed. Either one takes the version of the other one, or stays with its own, which the
-    // other one takes. The version that nobody uses stays in the history of its project, or as a project of its own.
-    public async Task ChooseAsync(Guid id, RemotePublicKey computer, bool isOther)
+    // other one takes. The version that nobody uses stays in the history of its project, or as a project of its own. False when it cannot
+    // be done now.
+    public async Task<bool> ChooseAsync(Guid id, RemotePublicKey computer, bool isOther)
     {
-        if (FindEntry(id) is not { } entry) return;
+        if (FindEntry(id) is not { } entry) return true;
 
         if (isOther)
         {
             // It is news when it was told and could not come.
             if (IsBehind(entry, computer, isAsked: true)) await ExchangeAsync(GetPartner(computer), [entry], isAsked: true, _closing.Token).ConfigureAwait(false);
-            await ReplaceAsync(entry, () => WriteAsync(entry, computer.Value, isChosen: true)).ConfigureAwait(false);
-            return;
+            return await ReplaceAsync(entry, () => WriteAsync(entry, computer.Value, isChosen: true)).ConfigureAwait(false);
         }
 
-        if (!await RefreshAsync(entry, _closing.Token).ConfigureAwait(false)) return;
+        if (!await RefreshAsync(entry, _closing.Token).ConfigureAwait(false)) return false;
 
         Change(entry, project => project.Partners.GetValueOrDefault(computer.Value)?.State is { } state
             ? (project with
@@ -298,13 +300,13 @@ internal sealed partial class ProjectSynchronizer
             }).With(computer.Value, partner => partner with { Arrived = null })
             : project);
         GetPartner(computer).News.Set();
+        return true;
     }
 
-    // Puts back what was in the project before a version of another computer took its place. The other computers get that, too.
-    public async Task UndoAsync(Guid id)
-    {
-        if (FindEntry(id) is { Info.Previous: not null } entry) await ReplaceAsync(entry, () => WriteBackAsync(entry)).ConfigureAwait(false);
-    }
+    // Puts back what was in the project before a version of another computer took its place. The other computers get that, too. False
+    // when it cannot be done now.
+    public async Task<bool> UndoAsync(Guid id)
+        => FindEntry(id) is not { Info.Previous: not null } entry || await ReplaceAsync(entry, () => WriteBackAsync(entry)).ConfigureAwait(false);
 
     // The window that has the project opens it again, and must not wait for the computers then.
     private async Task<bool> ReplaceAsync(Entry entry, Func<Task<bool>> write)

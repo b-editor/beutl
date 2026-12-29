@@ -9,7 +9,8 @@ internal static class FileCopies
     // For a user who goes on with both of them.
     public static void Copy(string source, string file)
     {
-        if (new FileInfo(source).Length > MaxCopied) Link(source, file);
+        // macOS copies the contents only once one of the two changes.
+        if (!OperatingSystem.IsMacOS() && new FileInfo(source).Length > MaxCopied) Link(source, file);
         else File.Copy(source, file);
     }
 

@@ -115,7 +115,7 @@ internal sealed class SyncedFolder : IDisposable
 
     public static JsonObject ReadJson(string file) => (JsonObject)JsonNode.Parse(File.ReadAllText(file))!;
 
-    public void Dispose() => Directory.Delete(Path, recursive: true);
+    public void Dispose() => TestFolders.Delete(Path);
 }
 
 // A computer whose windows are only names of files.
@@ -224,5 +224,5 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         lock (_gate) Arrived.AddRange(files);
     }
 
-    public override Task<bool> IsInHistoryAsync(string file) => Task.FromResult(HasHistory);
+    public override Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken) => Task.FromResult(HasHistory);
 }

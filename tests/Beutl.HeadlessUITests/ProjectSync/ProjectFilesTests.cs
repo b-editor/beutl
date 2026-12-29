@@ -190,6 +190,23 @@ public sealed class ProjectFilesTests
         Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
     }
 
+    // Windows and macOS would keep only one of the two.
+    [AvaloniaTest]
+    [Platform("Linux")]
+    public async Task Documents_whose_names_differ_only_in_case_keep_the_project_here()
+    {
+        string project = _laptop.CreateProject("trip", SyncedFolder.CreateText("One"));
+        SyncedFolder.Edit(project, scene =>
+        {
+            SyncedFolder.AddElement(scene, "a.belm", SyncedFolder.CreateText("Two"), 1);
+            SyncedFolder.AddElement(scene, "A.belm", SyncedFolder.CreateText("Three"), 2);
+        });
+
+        ProjectNotSyncableException error = (await Assert.CatchAsync<ProjectNotSyncableException>(() => _laptop.ReadAsync(project)))!;
+
+        Assert.That(error.Reason, Is.EqualTo(ProjectNotSyncableReason.Name));
+    }
+
     [AvaloniaTest]
     public async Task A_page_elsewhere_comes_with_its_folder()
     {
@@ -277,6 +294,21 @@ public sealed class ProjectFilesTests
             // The material that was made of the model reads the texture itself, too.
             new[] { "resources/triangle/tree/triangle.obj", "resources/triangle/tree/surface.mtl", "resources/triangle/textures/red.png", "resources/red.png" }));
         Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
+    }
+
+    // The model itself stays as it is.
+    [AvaloniaTest]
+    public async Task Another_texture_of_a_material_comes_with_the_model()
+    {
+        string project = CreateModelProject();
+        ProjectReading before = await _laptop.ReadAsync(project);
+        _laptop.Write("models/tree/surface.mtl", "newmtl surface\nmap_Kd ../textures/other.png\n");
+
+        ProjectReading after = await _laptop.ReadAsync(project, SyncedFiles.None with { Sources = before.Sources });
+
+        string model = before.Sources.Single(source => source.Value.Path.EndsWith("triangle.obj", StringComparison.Ordinal)).Key;
+        Assert.That(after.Version.Sources.Single(source => source.Id == model).Files.Select(file => file.Path),
+            Is.EquivalentTo(new[] { "tree/triangle.obj", "tree/surface.mtl", "textures/other.png" }));
     }
 
     [AvaloniaTest]
