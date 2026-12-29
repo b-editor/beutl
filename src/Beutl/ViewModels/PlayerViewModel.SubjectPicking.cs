@@ -33,7 +33,8 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         ArgumentNullException.ThrowIfNull(effect);
         if (_isDisposing || IsFrameOnlyView.Value || !BackgroundRemovalFinder.IsOn(effect)
             || EditViewModel.GetService(typeof(BackgroundRemovalSession)) is not BackgroundRemovalSession mattes
-            || effect.FindHierarchicalParent<Element>() is not { } element)
+            || effect.FindHierarchicalParent<Element>() is not { } element
+            || effect.FindHierarchicalParent<Drawable>() is not { } drawable)
         {
             return;
         }
@@ -80,15 +81,23 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             .DisposeWith(subscriptions);
         IsFrameOnlyView.Where(static frameOnly => frameOnly).Subscribe(_ => FinishPickingSubjects()).DisposeWith(subscriptions);
         CurrentFrame.Skip(1).Subscribe(_ => session.Refresh()).DisposeWith(subscriptions);
-        AfterRendered.Subscribe(_ => Dispatcher.UIThread.Post(session.Refresh)).DisposeWith(subscriptions);
+        // On the render thread, where the frame has just been drawn: while mattes are added, the renderer soon forgets it again.
+        AfterRendered
+            .Subscribe(_ =>
+            {
+                Matrix? placement = MeasureSubjectPlacement(drawable, EditViewModel.Renderer.Value);
+                Dispatcher.UIThread.Post(() => session.Place(placement));
+            })
+            .DisposeWith(subscriptions);
 
-        EventHandler changed = (_, _) => CheckPickedEffect(session);
-        element.Edited += changed;
-        mattes.Changed += changed;
+        EventHandler edited = (_, _) => CheckPickedEffect(session, session.Refresh);
+        EventHandler analyzed = (_, _) => CheckPickedEffect(session, session.RefreshTracks);
+        element.Edited += edited;
+        mattes.Changed += analyzed;
         Disposable.Create(() =>
         {
-            element.Edited -= changed;
-            mattes.Changed -= changed;
+            element.Edited -= edited;
+            mattes.Changed -= analyzed;
         }).DisposeWith(subscriptions);
         session.Refresh();
     }
@@ -109,11 +118,12 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
     // Ends picking and takes back the clicks that it added.
     internal void CancelPickingSubjects() => EndPickingSubjects(SubjectPickEnd.TakesBack);
 
-    private void CheckPickedEffect(SubjectPickingSession session)
+    // Ends picking where the effect can no longer take a click, and else has the session look again at what may have changed.
+    private void CheckPickedEffect(SubjectPickingSession session, Action refresh)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => CheckPickedEffect(session));
+            Dispatcher.UIThread.Post(() => CheckPickedEffect(session, refresh));
             return;
         }
 
@@ -134,34 +144,36 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             return;
         }
 
-        session.Refresh();
+        refresh();
     }
 
     private static Element? FindElement(object? selected)
         => selected as Element ?? (selected as IHierarchical)?.FindHierarchicalParent<Element>();
 
     // Where the preview has the picture that effect gets, from the pixels that it is drawn by to those of the frame, or null while the
-    // frame shows none.
+    // frame shows none, or while the renderer has yet to draw it again.
     internal async Task<Matrix?> FindSubjectPlacementAsync(BackgroundRemoval effect)
     {
-        if (effect.FindHierarchicalParent<Drawable>() is not { } drawable || Scene is not { } scene) return null;
+        if (effect.FindHierarchicalParent<Drawable>() is not { } drawable) return null;
 
         SceneRenderer renderer = EditViewModel.Renderer.Value;
-        Size frame = scene.FrameSize.Value.ToSize(1);
-        return await RenderThread.Dispatcher.InvokeAsync<Matrix?>(() =>
+        return await RenderThread.Dispatcher.InvokeAsync(() => MeasureSubjectPlacement(drawable, renderer));
+    }
+
+    // On the render thread.
+    private static Matrix? MeasureSubjectPlacement(Drawable drawable, SceneRenderer renderer)
+    {
+        if (renderer.IsDisposed) return null;
+
+        (FrameFit Fit, PixelSize Size)? source = renderer.TryGetRenderedDrawableResource(drawable) switch
         {
-            if (renderer.IsDisposed) return null;
+            SourceVideo.Resource { Source: { } video } resource => (resource.FrameFit, video.LogicalFrameSize),
+            SourceImage.Resource { Source: { } image } resource => (resource.FrameFit, image.FrameSize),
+            _ => null,
+        };
+        if (source is not { } picture || renderer.GetLocalBoundary(drawable) is not var (_, transform)) return null;
 
-            (FrameFit Fit, PixelSize Size)? source = renderer.TryGetRenderedDrawableResource(drawable) switch
-            {
-                SourceVideo.Resource { Source: { } video } resource => (resource.FrameFit, video.LogicalFrameSize),
-                SourceImage.Resource { Source: { } image } resource => (resource.FrameFit, image.FrameSize),
-                _ => null,
-            };
-            if (source is not { } picture || renderer.GetLocalBoundary(drawable) is not var (_, transform)) return null;
-
-            float scale = picture.Fit.CalculateScale(frame, picture.Size.ToSize(1));
-            return Matrix.CreateScale(scale, scale) * transform;
-        });
+        float scale = picture.Fit.CalculateScale(renderer.FrameSize.ToSize(1), picture.Size.ToSize(1));
+        return Matrix.CreateScale(scale, scale) * transform;
     }
 }

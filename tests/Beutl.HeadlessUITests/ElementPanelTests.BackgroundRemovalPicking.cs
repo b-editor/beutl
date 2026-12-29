@@ -173,6 +173,24 @@ public sealed partial class ElementPanelTests
         Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
     }
 
+    // As each time that the analysis has added mattes, after which the preview is drawn anew.
+    [AvaloniaTest]
+    public async Task The_picture_stays_and_takes_clicks_while_the_renderer_has_yet_to_draw_it_again()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+
+        picking.Editor.Renderer.Value.ClearAllCaches();
+        bool isForgotten = await picking.Editor.Player.FindSubjectPlacementAsync(picking.Effect) == null;
+        session.Refresh();
+        await session.Settled;
+
+        Assert.That((isForgotten, session.Scene != null), Is.EqualTo((true, true)));
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+    }
+
     [AvaloniaTest]
     public async Task A_click_that_the_model_has_yet_to_answer_is_kept_by_Enter_and_dropped_by_Escape()
     {
@@ -210,7 +228,8 @@ public sealed partial class ElementPanelTests
         Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
     }
 
-    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
+    // In no language of its own: the first test that shows a field for a file gives the words of its theme to all that follow.
+    [AvaloniaTest]
     public async Task A_click_is_read_through_the_flip_the_turn_the_scale_and_the_crop_of_the_video()
     {
         using var theme = new DarkBorderTheme();

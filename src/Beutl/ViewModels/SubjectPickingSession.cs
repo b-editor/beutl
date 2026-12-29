@@ -72,6 +72,8 @@ internal sealed class SubjectPickingSession : IDisposable
     private Task _line = Task.CompletedTask;
     private bool _isStale;
     private bool _isRefreshing;
+    // A look at the tracks waits in line, which covers all that has changed until it is its turn.
+    private bool _areTracksStale;
     // Picking is over, though a click that was made before may still be on its way.
     private bool _isOver;
     // The pictures that are no longer shown, which are freed once what is drawn has let go of them.
@@ -131,13 +133,52 @@ internal sealed class SubjectPickingSession : IDisposable
     // Completes once the picture is up to date and every click and pointer so far has been answered, for tests.
     internal Task Settled { get; private set; } = Task.CompletedTask;
 
-    // Looks at the frame at the playhead again, after it moved, the project was edited or the preview was drawn.
+    // Looks at the frame at the playhead again, after it moved or the project was edited.
     public void Refresh()
     {
         if (_isOver) return;
 
         _isStale = true;
         if (!_isRefreshing) Track(RefreshAsync());
+    }
+
+    // Takes where the picture is once the preview was drawn, or null where that did not draw it. The analysis has the preview drawn
+    // several times a second.
+    public void Place(Matrix? placement)
+    {
+        if (_isOver) return;
+
+        if (_shown == null)
+        {
+            Refresh();
+        }
+        else if (placement != null && placement != _placement)
+        {
+            _placement = placement;
+            Publish();
+        }
+    }
+
+    // Looks again at how far the subjects have been followed, after the analysis went on. Only those without clicks on the frame come
+    // from there. Nothing waits for it, as an analysis goes on all the time.
+    public void RefreshTracks()
+    {
+        if (_isOver) return;
+
+        if (_shown is not { } shown)
+        {
+            Refresh();
+            return;
+        }
+
+        if (_areTracksStale || Effect.Picks.Value.All(pick => pick.Frame == shown.Frame)) return;
+
+        _areTracksStale = true;
+        _ = InLine(() =>
+        {
+            _areTracksStale = false;
+            return UpdatePickedAsync();
+        });
     }
 
     public void Hover((float X, float Y)? point)
@@ -362,7 +403,8 @@ internal sealed class SubjectPickingSession : IDisposable
             {
                 _isStale = false;
                 await FindPictureAsync();
-                _placement = await _player.FindSubjectPlacementAsync(Effect);
+                // Until the renderer has drawn the picture again, it is where it was.
+                _placement = await _player.FindSubjectPlacementAsync(Effect) ?? _placement;
                 if (_isOver) return;
 
                 Publish();
