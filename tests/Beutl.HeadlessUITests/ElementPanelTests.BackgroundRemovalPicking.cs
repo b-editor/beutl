@@ -173,6 +173,44 @@ public sealed partial class ElementPanelTests
         Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
     }
 
+    [AvaloniaTest]
+    public async Task Resetting_the_effect_keeps_every_subject_again_in_one_step()
+    {
+        using var picking = await Picking.OpenAsync();
+        picking.Effect.Picks.Value = new BackgroundRemovalPicks([new BackgroundRemovalPick(0, 0.25f, 0.5f, true, 0)]);
+        picking.Effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+        picking.Effect.Feather.Value = 5;
+        picking.Editor.HistoryManager.Commit(CommandNames.PickSubject);
+        HeadlessTestHelpers.Render();
+
+        View(picking.Panel).GetVisualAncestors().OfType<Control>()
+            .Select(control => control.DataContext).OfType<IObjectRowViewModel>().First().ResetProperties();
+        (BackgroundRemovalSubjects, float) reset = (picking.Effect.Subjects.Value, picking.Effect.Feather.Value);
+        picking.Editor.HistoryManager.Undo();
+
+        Assert.That(reset, Is.EqualTo((BackgroundRemovalSubjects.All, 1f)));
+        Assert.That(
+            (picking.Effect.Subjects.Value, picking.Effect.Feather.Value), Is.EqualTo((BackgroundRemovalSubjects.Picked, 5f)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_click_that_still_waits_is_let_go_of_when_the_editor_closes()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+        BackgroundRemoval effect = picking.Effect;
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        picking.Click(s_disc.X, s_disc.Y);
+        picking.Key(Key.Enter, PhysicalKey.Enter);
+        bool waits = !session.IsDisposed;
+
+        await TestReset.ResetShellAsync();
+
+        Assert.That((waits, session.IsDisposed, effect.Picks.Value.Count), Is.EqualTo((true, true, 0)));
+    }
+
     // As each time that the analysis has added mattes, after which the preview is drawn anew.
     [AvaloniaTest]
     public async Task The_picture_stays_and_takes_clicks_while_the_renderer_has_yet_to_draw_it_again()

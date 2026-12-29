@@ -124,6 +124,16 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     public void WriteToJson(JsonObject json)
         => NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
 
+    // The field of the subjects stands apart from the others, and goes back with them. The clicks stay for when it is taken again, as
+    // they do when the user chooses to keep all.
+    void ISharedEditorViewModel.Reset()
+    {
+        foreach (PropertyEditorViewModel editor in Properties.OfType<PropertyEditorViewModel>())
+            editor.Reset();
+
+        _effect?.Subjects.Value = _effect.Subjects.DefaultValue;
+    }
+
     // The user chose a word of the switch: picking starts with the picked subjects, and ends with all of them.
     internal void ChooseSubjects(BackgroundRemovalSubjects chosen, bool wasChosen)
     {

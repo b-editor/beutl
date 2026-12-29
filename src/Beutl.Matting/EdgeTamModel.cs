@@ -133,6 +133,8 @@ internal sealed class EdgeTamModel : ITrackerModel
         if (!usesGpu)
         {
             using var processor = new OnnxGraph(_encoder.Path);
+            // The first run also loads the graph, as it does on the graphics card.
+            processor.Run(false, inputs, static _ => 0);
             long processorStart = Stopwatch.GetTimestamp();
             processor.Run(false, inputs, static _ => 0);
             TimeSpan processorTime = Stopwatch.GetElapsedTime(processorStart);

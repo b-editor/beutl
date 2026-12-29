@@ -51,6 +51,7 @@ public partial class PlayerView
             ShowTextEdit();
             PlaceInputOverlay();
             PlaceAgentMarks();
+            PlaceSubjectOverlay();
         };
     }
 

@@ -30,8 +30,12 @@ public sealed partial class BackgroundRemoval : FilterEffect
     [Browsable(false)]
     public IProperty<BackgroundRemovalSubjects> Subjects { get; } = Property.CreateValue(BackgroundRemovalSubjects.All);
 
+    // A file can say null, which is no click as well.
     [Browsable(false)]
-    public IProperty<BackgroundRemovalPicks> Picks { get; } = Property.CreateValue(BackgroundRemovalPicks.Empty);
+    public IProperty<BackgroundRemovalPicks> Picks { get; } = new ValueOnlyProperty<BackgroundRemovalPicks>(BackgroundRemovalPicks.Empty)
+    {
+        Coerce = static (_, value) => value ?? BackgroundRemovalPicks.Empty,
+    };
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Accuracy), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<BackgroundRemovalAccuracy> Accuracy { get; } = Property.CreateExpression(BackgroundRemovalAccuracy.Standard);

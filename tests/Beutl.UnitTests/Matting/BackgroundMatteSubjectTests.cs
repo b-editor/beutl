@@ -496,6 +496,10 @@ public sealed class BackgroundMatteSubjectTests
         Assert.Multiple(() =>
         {
             Assert.That(shown, Is.Not.Null);
+            // A render that writes its output says so, rather than leave the background there.
+            Assert.That(
+                () => here.FindForFile(new MediaFrame(VideoPath, 4), Request(picks, waits: true)),
+                Throws.TypeOf<BackgroundMatteException>());
             Assert.That(without.Tracker.Followed, Is.Empty);
             Assert.That(here.CanPickSubjects, Is.False);
         });
@@ -544,6 +548,57 @@ public sealed class BackgroundMatteSubjectTests
             Assert.That(loaded.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
             Assert.That(loaded.Picks.Value, Is.EqualTo(effect.Picks.Value));
         });
+    }
+
+    [Test]
+    public void No_clicks_at_all_are_never_null()
+    {
+        var effect = new BackgroundRemoval();
+        effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+        effect.Picks.Value = Picks((4, 0));
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(effect);
+        saved["Picks"] = null;
+
+        var loaded = (BackgroundRemoval)CoreSerializer.DeserializeFromJsonObject(saved, typeof(BackgroundRemoval));
+        effect.Picks.Value = null!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(loaded.Picks.Value, Is.Empty);
+            Assert.That(effect.Picks.Value, Is.Empty);
+            Assert.That(() => CoreSerializer.SerializeToJsonObject(loaded), Throws.Nothing);
+        });
+    }
+
+    // Vision comes with macOS, so an analysis with it keeps no download of the tracker going.
+    [TestCase("vision1", "vision1+edgetam1", false)]
+    [TestCase("birefnet1", "birefnet1s+edgetam1", true)]
+    [TestCase("vision1+edgetam1", "birefnet1+edgetam1", true)]
+    [TestCase("birefnet1", "vision1+edgetam1", false)]
+    public void Downloads_are_shared_by_what_is_downloaded(string one, string other, bool shares)
+        => Assert.That(MatteModelNames.ShareDownload(one, other), Is.EqualTo(shares));
+
+    [Test]
+    public void Closing_does_not_wait_for_the_download_of_the_tracker()
+    {
+        using var asked = new ManualResetEventSlim();
+        using var models = new Models
+        {
+            Getting = token =>
+            {
+                asked.Set();
+                token.WaitHandle.WaitOne();
+                throw new OperationCanceledException(token);
+            },
+        };
+        BackgroundMatteService service = Create(models);
+        Task render = Task.Run(() => service.FindForFile(new MediaFrame(VideoPath, 0), Request(Picks((0, 0)), waits: true)));
+        Assert.That(asked.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        Task closing = Task.Run(service.Dispose);
+
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(() => render.Wait(TimeSpan.FromSeconds(30)), Throws.InstanceOf<AggregateException>());
     }
 
     [Test]
@@ -831,7 +886,10 @@ public sealed class BackgroundMatteSubjectTests
 
         public ITrackerModel? TryGetTracker() => Tracker;
 
-        public ITrackerModel GetTracker(CancellationToken cancellationToken) => Tracker;
+        // What waits for the tracker, where a test holds it back.
+        public Func<CancellationToken, ITrackerModel>? Getting { get; init; }
+
+        public ITrackerModel GetTracker(CancellationToken cancellationToken) => Getting?.Invoke(cancellationToken) ?? Tracker;
 
         public void Dispose()
         {

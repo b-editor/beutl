@@ -20,6 +20,8 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
     private readonly ReactivePropertySlim<BackgroundRemoval?> _pickingSubjects = new();
     private readonly ReactivePropertySlim<BackgroundRemoval?> _pickingFailed = new();
     private CompositeDisposable? _pickingSubscriptions;
+    // Those that are over, but still wait for the model to answer their last clicks.
+    private readonly List<SubjectPickingSession> _answeringPickings = [];
 
     // The picking that goes on, or null.
     internal ReactivePropertySlim<SubjectPickingSession?> SubjectPicking { get; } = new();
@@ -113,6 +115,17 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         SubjectPicking.Value = null;
         _pickingSubjects.Value = null;
         session.End(how, isWithinChange);
+        _answeringPickings.RemoveAll(static other => other.IsDisposed);
+        if (!session.IsDisposed) _answeringPickings.Add(session);
+    }
+
+    // When the editor closes, nothing more is written to the project.
+    private void LeavePickingSubjects()
+    {
+        EndPickingSubjects(SubjectPickEnd.Leaves);
+        foreach (SubjectPickingSession session in _answeringPickings)
+            session.Dispose();
+        _answeringPickings.Clear();
     }
 
     // Ends picking and takes back the clicks that it added.

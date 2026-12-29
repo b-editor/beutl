@@ -111,6 +111,8 @@ internal sealed class SubjectPickingSession : IDisposable
 
     public BackgroundRemoval Effect { get; }
 
+    public bool IsDisposed => _ended.IsCancellationRequested;
+
     public Element Element { get; }
 
     // Null until the picture of the frame is there, and where the element shows none at the playhead.

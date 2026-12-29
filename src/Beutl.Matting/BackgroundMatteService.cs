@@ -137,7 +137,13 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
 
         // The frame itself comes first, and has none where the video has no such frame, or none that can be read.
         if (!file.TryGet((UInt128)index, out BackgroundMatte? own))
-            return request.Waits ? null : FindForeign(request, source, (UInt128)index, anchors);
+        {
+            if (!request.Waits)
+                return FindForeign(request, source, (UInt128)index, anchors);
+            // Without the tracker, as on a Mac with an Intel processor, only what was followed elsewhere is there.
+            return chosen.Model == null ? throw new BackgroundMatteException("This computer cannot follow picked subjects.") : null;
+        }
+
         if (own == null || !usesNeighbors || mattes.Count < 3)
             return own;
 
@@ -603,7 +609,18 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     // where the matte is not there yet, or cannot be made.
     private bool Follow(Job job, TrackPlan plan, IMatteModel model)
     {
-        ITrackerModel? tracker = job.Done != null ? _models.GetTracker(job.CancellationToken) : _models.TryGetTracker();
+        ITrackerModel? tracker;
+        if (job.Done == null)
+        {
+            tracker = _models.TryGetTracker();
+        }
+        else
+        {
+            // Closing Beutl does not wait for the download.
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, _disposed.Token);
+            tracker = _models.GetTracker(either.Token);
+        }
+
         if (tracker == null)
             return false;
 

@@ -36,7 +36,8 @@ internal static class MatteModelNames
 
     public static bool NeedsTracker(string name) => name.Split('+').Contains(Tracker);
 
-    // Whether the downloads of the two have a part in common. The runtime that several of them need is looked after where they are made.
+    // Whether the downloads of the two have a part in common. Vision comes with macOS, and the runtime that several of them need is
+    // looked after where they are made.
     public static bool ShareDownload(string one, string other)
-        => one.Split('+').Any(part => other.Split('+').Any(with => part == with || (IsBiRefNet(part) && IsBiRefNet(with))));
+        => one.Split('+').Any(part => part != Vision && other.Split('+').Any(with => part == with || (IsBiRefNet(part) && IsBiRefNet(with))));
 }

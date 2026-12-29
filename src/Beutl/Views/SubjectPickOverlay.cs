@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
+using Beutl.Controls;
 using Beutl.Media.Mattes;
 using Beutl.ViewModels;
 using AvaMatrix = Avalonia.Matrix;
@@ -35,7 +36,7 @@ public sealed class SubjectPickOverlay : Control
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        ActualThemeVariantChanged += (_, _) => HdrOverlay.InvalidateVisual(this);
     }
 
     // What is drawn, and where the dots are, for tests.
@@ -54,7 +55,7 @@ public sealed class SubjectPickOverlay : Control
     {
         _scene = scene;
         _toOverlay = toOverlay;
-        InvalidateVisual();
+        HdrOverlay.InvalidateVisual(this);
     }
 
     public override void Render(DrawingContext context)
