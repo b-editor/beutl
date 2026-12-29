@@ -14,7 +14,7 @@ namespace Beutl.Matting;
 /// Gives the effect that removes backgrounds its mattes: those of the project, and the ones that are missing, which it has a model make on a
 /// thread of its own. What was asked for last comes first, as that is what the user looks at.
 /// </summary>
-public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposable
+public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, IBackgroundMattePreparer, IBackgroundMatteAnalyzer, IDisposable
 {
     // The folder of a project in which its mattes are. Git leaves .beutl out, and so do the versions of the project.
     internal const string FolderName = "mattes";
@@ -50,6 +50,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         _models = models;
         _decoders = decoders;
         _cacheFolder = cacheFolder;
+        _models.DownloadChanged += OnDownloadChanged;
     }
 
     public event EventHandler? MatteAdded;
@@ -63,6 +64,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         public MediaFrame? Frame => frame;
         public SKBitmap? Picture => picture;
         public TaskCompletionSource? Done => done;
+        // The analysis that the frame is made for, where it is not the preview or a render that asked.
+        public Analysis? Analysis { get; init; }
     }
 
     public BackgroundMatte? FindForFile(MediaFrame frame, in BackgroundMatteRequest request)
@@ -71,6 +74,12 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return null;
 
         int index = frame.Index ?? 0;
+        (bool isHeldBack, bool foundNoSubject) = LookUp(
+            new BackgroundMatteSubject(frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy));
+        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it.
+        if (foundNoSubject)
+            return null;
+
         (string Name, MatteFile File)? made = FindMade(request, source, (UInt128)index);
         string? name = made?.Name ?? _models.GetName(request.Accuracy);
         if (name == null)
@@ -87,7 +96,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                     Wait(new Job(file, (UInt128)number, name, frame with { Index = frame.Index is null ? null : number }, null, new()), request);
                 mattes = Collect(file, index, usesNeighbors, out _);
             }
-            else
+            else if (!isHeldBack && MayAsk(name))
             {
                 Ask(file, (UInt128)index, missing.Select(number =>
                     new Job(file, (UInt128)number, name, frame with { Index = frame.Index is null ? null : number }, null, null)));
@@ -123,7 +132,10 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         MatteFile file = GetFile(request.Folder, DrawnPictures, name);
         if (!request.Waits)
         {
-            Ask(file, key, [new Job(file, key, name, null, copy, null)]);
+            if (MayAsk(name))
+                Ask(file, key, [new Job(file, key, name, null, copy, null)]);
+            else
+                copy.Dispose();
             return null;
         }
 
@@ -149,6 +161,10 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
 
         _signal.Release();
         _thread?.Join();
+        _models.DownloadChanged -= OnDownloadChanged;
+        // What waits for an analysis learns that there is none any more.
+        AnalysesChanged?.Invoke(this, EventArgs.Empty);
+        _notifyTimer?.Dispose();
         _reader?.Dispose();
         _models.Dispose();
         foreach (MatteFile file in _files.Values)
@@ -169,13 +185,16 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
     }
 
+    private static string[] NamesFor(BackgroundRemovalAccuracy accuracy)
+        => accuracy == BackgroundRemovalAccuracy.High ? [MatteModelNames.BiRefNet] : [MatteModelNames.Vision, MatteModelNames.BiRefNet];
+
+    // A download that failed is not started again by a preview that draws.
+    private bool MayAsk(string name) => _models.GetDownload(name).State != MatteModelDownloadState.Failed;
+
     // What another computer made counts as well, so that the picture is the same there and here.
     private (string Name, MatteFile File)? FindMade(in BackgroundMatteRequest request, string source, UInt128 key)
     {
-        ReadOnlySpan<string> names = request.Accuracy == BackgroundRemovalAccuracy.High
-            ? [MatteModelNames.BiRefNet]
-            : [MatteModelNames.Vision, MatteModelNames.BiRefNet];
-        foreach (string name in names)
+        foreach (string name in NamesFor(request.Accuracy))
         {
             MatteFile file = GetFile(request.Folder, source, name);
             if (file.Contains(key))
@@ -317,10 +336,30 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         while (true)
         {
             _signal.Wait();
-            while (Take() is { } job)
-                Do(job);
+            while (!_disposed.IsCancellationRequested)
+            {
+                // What the preview and the renders ask for goes before the analyses, one frame of which is made at a time.
+                if (Take() is { } job)
+                    Do(job);
+                else if (!TryStep())
+                    break;
+            }
+
             if (_disposed.IsCancellationRequested)
                 return;
+        }
+    }
+
+    private bool TryStep()
+    {
+        try
+        {
+            return Step();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "The analysis of backgrounds could not go on");
+            return false;
         }
     }
 
@@ -346,7 +385,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
     }
 
-    private void Do(Job job)
+    // True where the matte is there afterwards.
+    private bool Do(Job job)
     {
         try
         {
@@ -355,14 +395,21 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                 IMatteModel? model = job.Done != null ? _models.Get(job.Model, _disposed.Token) : _models.TryGet(job.Model);
                 // It is being installed. The frame is asked for again when that is done, as the preview draws again then.
                 if (model == null)
-                    return;
+                    return false;
 
-                job.File.Add(job.Key, Find(job, model));
+                BackgroundMatte? matte = Find(job, model);
+                job.File.Add(job.Key, matte);
+                OnAdded(job.File, job.Key, matte);
+            }
+            else if (job.Analysis != null && job.File.TryGet(job.Key, out BackgroundMatte? known))
+            {
+                OnAdded(job.File, job.Key, known);
             }
 
             job.Done?.TrySetResult();
             if (job.Done == null)
                 NotifyAdded(job);
+            return true;
         }
         catch (Exception ex)
         {
@@ -373,8 +420,11 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                     _failed.Add((job.File, job.Key));
             }
 
+            if (job.Analysis is { } analysis)
+                FailAnalysis(analysis, ex.Message);
             job.Done?.TrySetException(
                 ex as BackgroundMatteException ?? new BackgroundMatteException("The background could not be removed.", ex));
+            return false;
         }
         finally
         {

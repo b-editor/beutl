@@ -1,0 +1,99 @@
+﻿using Beutl.Media.Mattes;
+using Beutl.RuntimeComponents;
+
+namespace Beutl.Matting;
+
+/// <summary>Where the analysis of a video or an image stands.</summary>
+public enum BackgroundMatteAnalysisState
+{
+    /// <summary>Another analysis comes first.</summary>
+    Waiting,
+
+    /// <summary>The model is downloaded and installed.</summary>
+    Installing,
+
+    Running,
+
+    /// <summary>The user stopped it. What was made is kept.</summary>
+    Stopped,
+
+    /// <summary>It cannot go on, and <see cref="BackgroundMatteAnalysisStatus.Failure"/> says why. Nothing starts it again by itself.</summary>
+    Failed,
+
+    /// <summary>Every wanted frame has its matte.</summary>
+    Done,
+}
+
+/// <summary>Why an analysis cannot go on.</summary>
+/// <param name="Download">What failed where the model could not be downloaded, and <see langword="null"/> where looking did.</param>
+/// <param name="Message">What happened, for the log and for agents.</param>
+public sealed record BackgroundMatteFailure(RuntimeComponentFailure? Download, string Message);
+
+/// <summary>What an analysis is like now.</summary>
+/// <param name="State">What it is doing.</param>
+/// <param name="WantedFrames">The frames that are wanted.</param>
+/// <param name="Missing">The wanted frames that have no matte yet.</param>
+/// <param name="Remaining">How long the missing ones take, or <see langword="null"/> before that can be told.</param>
+/// <param name="DownloadedBytes">What has arrived of the model, while it is installed.</param>
+/// <param name="DownloadSize">The size of that download, or <see langword="null"/> while nothing is installed.</param>
+/// <param name="Failure">Why it failed.</param>
+/// <param name="FoundNoSubject">
+/// Every wanted frame has its matte, and none of them keeps anything. The pictures are then drawn as they are.
+/// </param>
+public sealed record BackgroundMatteAnalysisStatus(
+    BackgroundMatteAnalysisState State,
+    int WantedFrames,
+    MatteFrameSet Missing,
+    TimeSpan? Remaining = null,
+    long DownloadedBytes = 0,
+    long? DownloadSize = null,
+    BackgroundMatteFailure? Failure = null,
+    bool FoundNoSubject = false)
+{
+    /// <summary>The wanted frames that have their matte.</summary>
+    public int MadeFrames => WantedFrames - Missing.Count;
+}
+
+/// <summary>How much a render would have to analyse first.</summary>
+/// <param name="MissingFrames">The wanted frames that have no matte.</param>
+/// <param name="Time">How long they take, or <see langword="null"/> before that can be told.</param>
+public readonly record struct BackgroundMatteEstimate(int MissingFrames, TimeSpan? Time);
+
+/// <summary>
+/// Makes the mattes that a project needs ahead of the preview. It works through one analysis at a time, from the frame at the playhead on.
+/// </summary>
+public interface IBackgroundMatteAnalyzer
+{
+    /// <summary>Raised on any thread when something about an analysis changed, at most about ten times a second.</summary>
+    event EventHandler? AnalysesChanged;
+
+    /// <summary>Gets the analysis of a file for a new owner, who then says which of its frames are wanted.</summary>
+    IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject);
+
+    /// <summary>Tells how much of <paramref name="wanted"/> still has to be analysed.</summary>
+    Task<BackgroundMatteEstimate> EstimateAsync(IReadOnlyList<BackgroundMatteWanted> wanted, CancellationToken cancellationToken);
+}
+
+/// <summary>One owner's view of the analysis of a file. Owners of the same file share the analysis.</summary>
+/// <remarks>Disposing it takes back what the owner wants. An analysis without an owner stops, and its mattes stay.</remarks>
+public interface IBackgroundMatteAnalysis : IDisposable
+{
+    BackgroundMatteSubject Subject { get; }
+
+    BackgroundMatteAnalysisStatus Status { get; }
+
+    /// <summary>Takes the place of the frames that this owner wants.</summary>
+    void Want(MatteFrameSet frames);
+
+    /// <summary>Says which frame of the file the preview shows, so that the analysis goes on from there.</summary>
+    void SetPlayhead(int? frame);
+
+    /// <summary>Stops the analysis, for every owner, until <see cref="Resume"/>.</summary>
+    void Stop();
+
+    /// <summary>Goes on after <see cref="Stop"/>.</summary>
+    void Resume();
+
+    /// <summary>Tries again after a failure.</summary>
+    void Retry();
+}

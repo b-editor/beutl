@@ -1,0 +1,839 @@
+﻿using System.Diagnostics;
+using Beutl.Media;
+using Beutl.Media.Mattes;
+using Beutl.RuntimeComponents;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Matting;
+
+// The analyses: the frames that the owners want, made one after the other on the thread that also serves the preview, between whose
+// requests they are.
+public sealed partial class BackgroundMatteService
+{
+    // How much of the newest frame goes into the time that a frame takes.
+    private const double TimeWeight = 0.2;
+    // The mattes that are looked into for whether anything is in them, between two other jobs.
+    private const int ExaminedAtOnce = 8;
+    // A matte that keeps nothing more than this belongs to a picture without a subject.
+    private const byte Nothing = 127;
+    private static readonly TimeSpan s_notifyInterval = TimeSpan.FromMilliseconds(100);
+
+    private readonly List<Analysis> _analyses = [];
+    private readonly Dictionary<BackgroundMatteSubject, Analysis> _bySubject = [];
+    // The seconds that a frame takes with each model, and how many frames that was measured on.
+    private readonly Dictionary<string, (double Seconds, int Count)> _frameTimes = new(StringComparer.Ordinal);
+    private readonly Lock _notifyLock = new();
+    private Timer? _notifyTimer;
+    private bool _notifyPending;
+    private long _lastNotified = long.MinValue / 2;
+    // The one that runs, and the first of those that wait for a download.
+    private Analysis? _current;
+    private Analysis? _installing;
+
+    public event EventHandler? AnalysesChanged;
+
+    private sealed class Analysis(BackgroundMatteSubject subject)
+    {
+        public BackgroundMatteSubject Subject => subject;
+
+        public List<Handle> Handles { get; } = [];
+
+        // What the owners want, and as much of it as has been looked up in the files.
+        public MatteFrameSet Wanted { get; set; } = MatteFrameSet.Empty;
+
+        public MatteFrameSet Known { get; set; } = MatteFrameSet.Empty;
+
+        public SortedSet<int> Missing { get; } = [];
+
+        // The mattes that are there and have not been looked into for whether anything is in them.
+        public Queue<int> Unexamined { get; } = new();
+
+        // Where the mattes that count are: those of the model that runs, and of another one that serves as well.
+        public List<MatteFile> Files { get; } = [];
+
+        public string? Model { get; set; }
+
+        public bool HasSubject { get; set; }
+
+        public bool HasMatte { get; set; }
+
+        public bool FoundNoSubject { get; set; }
+
+        public bool IsStopped { get; set; }
+
+        public bool AskedForModel { get; set; }
+
+        public BackgroundMatteFailure? Failure { get; set; }
+
+        // The missing frames as the status gives them, until they change.
+        public MatteFrameSet? MissingSet { get; set; }
+
+        public bool IsPrepared => Files.Count > 0 && Known.Equals(Wanted);
+
+        // A render that writes its output waits for some of the missing frames, whether the user stopped the analysis or not.
+        public bool IsUrgent => Handles.Any(handle => handle.IsUrgent && Missing.Any(handle.Frames.Contains));
+    }
+
+    private sealed class Handle(BackgroundMatteService owner, Analysis analysis, bool isUrgent) : IBackgroundMatteAnalysis
+    {
+        public Analysis Analysis => analysis;
+
+        public bool IsUrgent => isUrgent;
+
+        public MatteFrameSet Frames { get; set; } = MatteFrameSet.Empty;
+
+        public int? Playhead { get; set; }
+
+        public BackgroundMatteSubject Subject => analysis.Subject;
+
+        public BackgroundMatteAnalysisStatus Status => owner.GetStatus(analysis);
+
+        public void Want(MatteFrameSet frames) => owner.Want(this, frames);
+
+        public void SetPlayhead(int? frame) => owner.SetPlayhead(this, frame);
+
+        public void Stop() => owner.Stop(analysis);
+
+        public void Resume() => owner.GoOn(analysis, afterFailure: false);
+
+        public void Retry() => owner.GoOn(analysis, afterFailure: true);
+
+        public void Dispose() => owner.Close(this);
+    }
+
+    public IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject) => Open(subject, isUrgent: false);
+
+    public Task<BackgroundMatteEstimate> EstimateAsync(
+        IReadOnlyList<BackgroundMatteWanted> wanted, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(wanted);
+        return Task.Run(
+            () =>
+            {
+                int missing = 0;
+                double seconds = 0;
+                bool isKnown = true;
+                foreach (BackgroundMatteWanted item in wanted)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (FindFiles(item.Subject) is not var (model, files))
+                        continue;
+
+                    int count = item.Frames.Enumerate().Count(frame => !files.Any(file => file.Contains((UInt128)frame)));
+                    missing += count;
+                    if (count > 0 && GetFrameTime(model) is { } each)
+                        seconds += each * count;
+                    else if (count > 0)
+                        isKnown = false;
+                }
+
+                return new BackgroundMatteEstimate(missing, isKnown ? TimeSpan.FromSeconds(seconds) : null);
+            },
+            cancellationToken);
+    }
+
+    public async Task<IDisposable> PrepareAsync(
+        IReadOnlyList<BackgroundMatteWanted> wanted,
+        IProgress<BackgroundMattePreparationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(wanted);
+        var handles = new List<Handle>();
+        var changed = new SemaphoreSlim(0);
+        EventHandler onChanged = (_, _) => changed.Release();
+        AnalysesChanged += onChanged;
+        try
+        {
+            foreach (BackgroundMatteWanted item in wanted)
+            {
+                Handle handle = Open(item.Subject, isUrgent: true);
+                handles.Add(handle);
+                Want(handle, item.Frames);
+                // An export is the user's asking, which also tries again what failed.
+                GoOn(handle.Analysis, afterFailure: true);
+            }
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ObjectDisposedException.ThrowIf(_disposed.IsCancellationRequested, this);
+                while (changed.Wait(0, CancellationToken.None))
+                {
+                }
+
+                if (Report(handles, progress))
+                    return new Releaser(handles);
+
+                await changed.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            foreach (Handle handle in handles)
+                handle.Dispose();
+            throw;
+        }
+        finally
+        {
+            AnalysesChanged -= onChanged;
+        }
+    }
+
+    private bool Report(List<Handle> handles, IProgress<BackgroundMattePreparationProgress>? progress)
+    {
+        int made = 0;
+        int total = 0;
+        double seconds = 0;
+        bool isTimed = true;
+        bool isDone = true;
+        BackgroundMattePreparationProgress download = default;
+        foreach (Handle handle in handles)
+        {
+            BackgroundMatteAnalysisStatus status = handle.Status;
+            if (status.Failure is { } failure)
+                throw new BackgroundMatteException(failure.Message);
+
+            int missing = handle.Frames.Enumerate().Count(status.Missing.Contains);
+            made += handle.Frames.Count - missing;
+            total += handle.Frames.Count;
+            if (status.Remaining is { } remaining && status.Missing.Count > 0)
+                seconds += remaining.TotalSeconds * missing / status.Missing.Count;
+            else if (missing > 0)
+                isTimed = false;
+            if (status.DownloadSize is { } size)
+                download = new BackgroundMattePreparationProgress(0, 0, null, status.DownloadedBytes, size);
+
+            lock (_lock)
+            {
+                Analysis analysis = handle.Analysis;
+                // What is in the mattes decides how the pictures are drawn, so it is known before the render draws.
+                isDone &= missing == 0 && analysis.IsPrepared && (analysis.Missing.Count > 0 || analysis.Unexamined.Count == 0);
+            }
+        }
+
+        progress?.Report(download with
+        {
+            MadeFrames = made,
+            WantedFrames = total,
+            Remaining = isTimed ? TimeSpan.FromSeconds(seconds) : null,
+        });
+        return isDone;
+    }
+
+    private sealed class Releaser(List<Handle> handles) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (Handle handle in handles)
+                handle.Dispose();
+        }
+    }
+
+    private Handle Open(BackgroundMatteSubject subject, bool isUrgent)
+    {
+        Handle handle;
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed.IsCancellationRequested, this);
+            if (!_bySubject.TryGetValue(subject, out Analysis? analysis))
+            {
+                _bySubject[subject] = analysis = new Analysis(subject);
+                _analyses.Add(analysis);
+            }
+
+            handle = new Handle(this, analysis, isUrgent);
+            analysis.Handles.Add(handle);
+        }
+
+        Changed();
+        return handle;
+    }
+
+    private void Want(Handle handle, MatteFrameSet frames)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        lock (_lock)
+        {
+            if (handle.Frames.Equals(frames) || !handle.Analysis.Handles.Contains(handle))
+                return;
+            handle.Frames = frames;
+            UpdateWanted(handle.Analysis);
+        }
+
+        Wake();
+        Changed();
+    }
+
+    private void SetPlayhead(Handle handle, int? frame)
+    {
+        lock (_lock)
+        {
+            if (handle.Playhead == frame)
+                return;
+            handle.Playhead = frame;
+        }
+
+        Wake();
+    }
+
+    private void Close(Handle handle)
+    {
+        lock (_lock)
+        {
+            Analysis analysis = handle.Analysis;
+            if (!analysis.Handles.Remove(handle))
+                return;
+
+            if (analysis.Handles.Count > 0)
+            {
+                UpdateWanted(analysis);
+            }
+            else
+            {
+                _analyses.Remove(analysis);
+                _bySubject.Remove(analysis.Subject);
+                if (_current == analysis)
+                    _current = null;
+                if (_installing == analysis)
+                    _installing = null;
+            }
+        }
+
+        if (!_disposed.IsCancellationRequested)
+            Wake();
+        Changed();
+    }
+
+    // Under _lock.
+    private static void UpdateWanted(Analysis analysis)
+        => analysis.Wanted = analysis.Handles.Aggregate(MatteFrameSet.Empty, (frames, handle) => frames.Union(handle.Frames));
+
+    private void Stop(Analysis analysis)
+    {
+        string? unneeded = null;
+        lock (_lock)
+        {
+            analysis.IsStopped = true;
+            if (_current == analysis)
+                _current = null;
+            if (_installing == analysis)
+                _installing = null;
+            // Another one that goes on keeps the download going.
+            if (analysis.Model is { } model
+                && !_analyses.Any(other => other != analysis && other.Model == model && !other.IsStopped && other.Missing.Count > 0))
+            {
+                unneeded = model;
+            }
+        }
+
+        if (unneeded != null && _models.GetDownload(unneeded).State == MatteModelDownloadState.Downloading)
+            _models.CancelDownload(unneeded);
+        Wake();
+        Changed();
+    }
+
+    private void GoOn(Analysis analysis, bool afterFailure)
+    {
+        string? model;
+        lock (_lock)
+        {
+            // An export's asking does not take back that the user stopped the analysis.
+            if (!afterFailure)
+                analysis.IsStopped = false;
+            analysis.Failure = null;
+            analysis.AskedForModel = false;
+            // What a preview gave up on is tried again as well.
+            _failed.RemoveWhere(entry => analysis.Files.Contains(entry.File));
+            model = analysis.Model ?? _models.GetName(analysis.Subject.Accuracy);
+        }
+
+        if (model != null && _models.GetDownload(model).State != MatteModelDownloadState.Ready)
+        {
+            MatteModelDownload download = _models.Download(model, isAskedFor: true);
+            lock (_lock)
+            {
+                analysis.AskedForModel = download.State != MatteModelDownloadState.Ready;
+                if (download.State == MatteModelDownloadState.Failed)
+                    Fail(analysis, download);
+            }
+        }
+
+        Wake();
+        Changed();
+    }
+
+    // Under _lock.
+    private static void Fail(Analysis analysis, in MatteModelDownload download)
+        => analysis.Failure = new BackgroundMatteFailure(
+            download.Failure, download.Failure?.Message ?? "The model that finds the subjects could not be installed.");
+
+    private void OnDownloadChanged()
+    {
+        if (_disposed.IsCancellationRequested)
+            return;
+
+        lock (_lock)
+        {
+            // What the user installs or retries elsewhere, as in the settings, lets the analyses that failed for want of it go on.
+            foreach (Analysis analysis in _analyses)
+            {
+                if (analysis is { Failure.Download: not null, Model: { } model }
+                    && _models.GetDownload(model).State is MatteModelDownloadState.Ready or MatteModelDownloadState.Downloading)
+                {
+                    analysis.Failure = null;
+                }
+            }
+        }
+
+        Wake();
+        Changed();
+    }
+
+    private BackgroundMatteAnalysisStatus GetStatus(Analysis analysis)
+    {
+        lock (_lock)
+        {
+            MatteFrameSet missing = analysis.IsPrepared
+                ? analysis.MissingSet ??= MatteFrameSet.Of(analysis.Missing)
+                : analysis.Wanted;
+            int count = missing.Count;
+            TimeSpan? remaining = analysis.Model is { } model && GetFrameTime(model) is { } each
+                ? TimeSpan.FromSeconds(each * count)
+                : null;
+            BackgroundMatteAnalysisState state = analysis switch
+            {
+                { Failure: not null } => BackgroundMatteAnalysisState.Failed,
+                { IsPrepared: true } when count == 0 && analysis.Unexamined.Count == 0 => BackgroundMatteAnalysisState.Done,
+                { IsStopped: true } when !analysis.IsUrgent => BackgroundMatteAnalysisState.Stopped,
+                _ when analysis == _installing => BackgroundMatteAnalysisState.Installing,
+                _ when analysis == _current => BackgroundMatteAnalysisState.Running,
+                _ => BackgroundMatteAnalysisState.Waiting,
+            };
+            MatteModelDownload download = state == BackgroundMatteAnalysisState.Installing && analysis.Model is { } installing
+                ? _models.GetDownload(installing)
+                : MatteModelDownload.Ready;
+            return new BackgroundMatteAnalysisStatus(
+                state,
+                analysis.Wanted.Count,
+                missing,
+                remaining,
+                download.BytesDone,
+                download.BytesTotal > 0 ? download.BytesTotal : null,
+                analysis.Failure,
+                analysis.FoundNoSubject);
+        }
+    }
+
+    private double? GetFrameTime(string model)
+    {
+        lock (_lock)
+            return _frameTimes.TryGetValue(model, out (double Seconds, int Count) time) ? time.Seconds : null;
+    }
+
+    // A preview asks for nothing that the user stopped or that failed, and draws what has no subject anywhere as it is.
+    private (bool IsHeldBack, bool FoundNoSubject) LookUp(BackgroundMatteSubject subject)
+    {
+        lock (_lock)
+        {
+            return _bySubject.TryGetValue(subject, out Analysis? analysis)
+                ? (analysis.Failure != null || (analysis.IsStopped && !analysis.IsUrgent), analysis.FoundNoSubject)
+                : default;
+        }
+    }
+
+    // One step of the analyses, after which the requests of the preview are looked at again. False where nothing is left to do.
+    private bool Step() => Prepare() || Examine() || Analyze();
+
+    // Looks up in the files which of the frames that are newly wanted have their mattes.
+    private bool Prepare()
+    {
+        Analysis? analysis;
+        MatteFrameSet wanted;
+        MatteFrameSet known;
+        lock (_lock)
+        {
+            analysis = _analyses.FirstOrDefault(item => item.Failure == null && !item.Wanted.IsEmpty && !item.IsPrepared);
+            if (analysis == null)
+                return false;
+            wanted = analysis.Wanted;
+            known = analysis.Files.Count > 0 ? analysis.Known : MatteFrameSet.Empty;
+        }
+
+        (string Model, List<MatteFile> Files)? found;
+        try
+        {
+            found = FindFiles(analysis.Subject);
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Could not look for the mattes of a file");
+            found = null;
+        }
+
+        if (found is not var (model, files))
+        {
+            lock (_lock)
+                analysis.Failure = new BackgroundMatteFailure(null, "The subjects of a file cannot be looked for.");
+            Changed();
+            return true;
+        }
+
+        var made = new List<int>();
+        var missing = new List<int>();
+        foreach (int frame in wanted.Enumerate())
+        {
+            if (!known.Contains(frame))
+                (files.Any(file => file.Contains((UInt128)frame)) ? made : missing).Add(frame);
+        }
+
+        bool hasDropped = known.Enumerate().Any(frame => !wanted.Contains(frame));
+        lock (_lock)
+        {
+            if (!analysis.Wanted.Equals(wanted))
+                return true;
+
+            analysis.Model = model;
+            analysis.Files.Clear();
+            analysis.Files.AddRange(files);
+            analysis.Missing.RemoveWhere(frame => !wanted.Contains(frame));
+            analysis.Missing.UnionWith(missing);
+            analysis.Known = wanted;
+            analysis.MissingSet = null;
+            if (hasDropped)
+            {
+                // The frames with the subject may be among those that are gone.
+                analysis.HasSubject = analysis.HasMatte = false;
+                analysis.Unexamined.Clear();
+                foreach (int frame in wanted.Enumerate().Where(frame => !analysis.Missing.Contains(frame)))
+                    analysis.Unexamined.Enqueue(frame);
+            }
+            else
+            {
+                foreach (int frame in made)
+                    analysis.Unexamined.Enqueue(frame);
+            }
+        }
+
+        Conclude(analysis);
+        Changed();
+        return true;
+    }
+
+    // Where the mattes of a subject are looked for, and with which model the missing ones are made. Null where none can.
+    private (string Model, List<MatteFile> Files)? FindFiles(BackgroundMatteSubject subject)
+    {
+        var frame = new MediaFrame(subject.Path, subject.IsStill ? null : 0, subject.Deinterlace);
+        var request = new BackgroundMatteRequest(subject.Folder, subject.Accuracy, false, false, CancellationToken.None);
+        if (!TryGetSource(frame, request, out string? source) || _models.GetName(subject.Accuracy) is not { } model)
+            return null;
+
+        List<MatteFile> files = [GetFile(subject.Folder, source, model)];
+        // What another computer made counts as well, as when the mattes are looked up for a picture.
+        foreach (string name in NamesFor(subject.Accuracy))
+        {
+            if (name != model)
+                files.Add(GetFile(subject.Folder, source, name));
+        }
+
+        return (model, files);
+    }
+
+    // Looks into a few mattes for whether anything is in them.
+    private bool Examine()
+    {
+        Analysis? analysis;
+        var frames = new List<int>(ExaminedAtOnce);
+        MatteFile[] files;
+        lock (_lock)
+        {
+            analysis = _analyses.FirstOrDefault(item => item.Unexamined.Count > 0 && item.Failure == null);
+            if (analysis == null)
+                return false;
+            // One that keeps something answers for all of them.
+            if (analysis.HasSubject)
+                analysis.Unexamined.Clear();
+            while (frames.Count < ExaminedAtOnce && analysis.Unexamined.TryDequeue(out int frame))
+            {
+                if (analysis.Wanted.Contains(frame))
+                    frames.Add(frame);
+            }
+
+            files = [.. analysis.Files];
+        }
+
+        bool hasMatte = false;
+        bool hasSubject = false;
+        foreach (int frame in frames)
+        {
+            MatteFile? file = files.FirstOrDefault(file => file.Contains((UInt128)frame));
+            // A matte that is damaged is as if it were not there.
+            if (file == null || !file.TryGet((UInt128)frame, out BackgroundMatte? matte))
+            {
+                lock (_lock)
+                {
+                    analysis.Missing.Add(frame);
+                    analysis.MissingSet = null;
+                }
+
+                continue;
+            }
+
+            if (matte == null)
+                continue;
+            hasMatte = true;
+            if (KeepsSomething(matte))
+            {
+                hasSubject = true;
+                break;
+            }
+        }
+
+        lock (_lock)
+        {
+            analysis.HasMatte |= hasMatte;
+            analysis.HasSubject |= hasSubject;
+            if (analysis.HasSubject)
+                analysis.Unexamined.Clear();
+        }
+
+        if (Conclude(analysis) || frames.Count > 0)
+            Changed();
+        return true;
+    }
+
+    // Whether no subject was found anywhere changes how the pictures are drawn, so the preview draws again.
+    private bool Conclude(Analysis analysis)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            bool isNone = analysis.FoundNoSubject;
+            if (analysis.HasSubject)
+                isNone = false;
+            else if (analysis.IsPrepared && analysis.Missing.Count == 0 && analysis.Unexamined.Count == 0)
+                isNone = analysis.HasMatte;
+
+            if (isNone != analysis.FoundNoSubject)
+            {
+                analysis.FoundNoSubject = isNone;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            MatteAdded?.Invoke(this, EventArgs.Empty);
+            Changed();
+        }
+
+        return changed;
+    }
+
+    private static bool KeepsSomething(BackgroundMatte matte) => matte.Values.IndexOfAnyExceptInRange((byte)0, Nothing) >= 0;
+
+    // Makes one frame of the analysis that comes first, once its model is there.
+    private bool Analyze()
+    {
+        List<Analysis> candidates;
+        lock (_lock)
+        {
+            candidates =
+            [
+                .. _analyses
+                    .Where(item => item is { IsPrepared: true, Failure: null, Missing.Count: > 0 } && (!item.IsStopped || item.IsUrgent))
+                    // A render that waits, then what the playhead is on, then the one that already runs, then by age.
+                    .OrderByDescending(item => item.IsUrgent)
+                    .ThenByDescending(item => item.Handles.Any(handle => handle.Playhead is { } at && item.Missing.Contains(at)))
+                    .ThenByDescending(item => item == _current),
+            ];
+        }
+
+        Analysis? chosen = null;
+        Analysis? installing = null;
+        bool changed = false;
+        foreach (Analysis candidate in candidates)
+        {
+            if (IsReady(candidate, ref installing, ref changed))
+            {
+                chosen = candidate;
+                break;
+            }
+        }
+
+        Job? job = null;
+        lock (_lock)
+        {
+            changed |= _current != chosen || _installing != installing;
+            _current = chosen;
+            _installing = installing;
+            if (chosen is { Missing.Count: > 0, Model: { } model })
+            {
+                int frame = NextFrame(chosen);
+                BackgroundMatteSubject subject = chosen.Subject;
+                job = new Job(
+                    chosen.Files[0], (UInt128)frame, model,
+                    new MediaFrame(subject.Path, subject.IsStill ? null : frame, subject.Deinterlace), null, null)
+                {
+                    Analysis = chosen,
+                };
+            }
+        }
+
+        if (changed)
+            Changed();
+        if (job == null)
+            return false;
+
+        long start = Stopwatch.GetTimestamp();
+        bool isMade = !job.File.Contains(job.Key);
+        if (Do(job) && isMade)
+            Measure(job.Model, Stopwatch.GetElapsedTime(start).TotalSeconds);
+        return true;
+    }
+
+    private bool IsReady(Analysis analysis, ref Analysis? installing, ref bool changed)
+    {
+        if (analysis.Model is not { } model)
+            return false;
+
+        MatteModelDownload download = _models.GetDownload(model);
+        if (download.State == MatteModelDownloadState.Missing && !analysis.AskedForModel)
+        {
+            download = _models.Download(model, isAskedFor: analysis.IsUrgent);
+            analysis.AskedForModel = true;
+        }
+
+        switch (download.State)
+        {
+            case MatteModelDownloadState.Ready:
+                analysis.AskedForModel = false;
+                return true;
+
+            case MatteModelDownloadState.Downloading:
+                installing ??= analysis;
+                return false;
+
+            case MatteModelDownloadState.Failed:
+                lock (_lock)
+                    Fail(analysis, download);
+                changed = true;
+                return false;
+
+            default:
+                // The user canceled the download. A render that waits for it fails, and an analysis waits to be resumed.
+                lock (_lock)
+                {
+                    if (analysis.IsUrgent)
+                        Fail(analysis, download);
+                    else
+                        analysis.IsStopped = true;
+                }
+
+                changed = true;
+                return false;
+        }
+    }
+
+    // From the frame at the playhead to the end, and then from the start to it. Under _lock.
+    private static int NextFrame(Analysis analysis)
+    {
+        SortedSet<int> missing = analysis.Missing;
+        if (analysis.IsUrgent)
+        {
+            Handle[] urgent = [.. analysis.Handles.Where(handle => handle.IsUrgent)];
+            missing = [.. missing.Where(frame => urgent.Any(handle => handle.Frames.Contains(frame)))];
+        }
+
+        foreach (Handle handle in analysis.Handles)
+        {
+            if (handle.Playhead is { } at && missing.GetViewBetween(at, int.MaxValue) is { Count: > 0 } after)
+                return after.Min;
+        }
+
+        return missing.Min;
+    }
+
+    private void Measure(string model, double seconds)
+    {
+        lock (_lock)
+        {
+            (double average, int count) = _frameTimes.GetValueOrDefault(model);
+            // The first frame also loads the model, which the others do not.
+            average = count < 2 ? seconds : average + ((seconds - average) * TimeWeight);
+            _frameTimes[model] = (average, count + 1);
+        }
+    }
+
+    // A matte that was made, or found, is no longer missing anywhere.
+    private void OnAdded(MatteFile file, UInt128 key, BackgroundMatte? matte)
+    {
+        List<Analysis> affected = [];
+        lock (_lock)
+        {
+            foreach (Analysis analysis in _analyses)
+            {
+                if (!analysis.Files.Contains(file) || key > int.MaxValue || !analysis.Missing.Remove((int)key))
+                    continue;
+
+                analysis.MissingSet = null;
+                affected.Add(analysis);
+                if (matte != null)
+                {
+                    analysis.HasMatte = true;
+                    analysis.HasSubject |= KeepsSomething(matte);
+                }
+            }
+        }
+
+        foreach (Analysis analysis in affected)
+            Conclude(analysis);
+        if (affected.Count > 0)
+            Changed();
+    }
+
+    private void FailAnalysis(Analysis analysis, string message)
+    {
+        lock (_lock)
+        {
+            analysis.Failure = new BackgroundMatteFailure(null, message);
+            if (_current == analysis)
+                _current = null;
+        }
+
+        Changed();
+    }
+
+    // Raises AnalysesChanged at once, or a moment later where it was raised just now.
+    private void Changed()
+    {
+        lock (_notifyLock)
+        {
+            if (_notifyPending)
+                return;
+
+            long wait = _lastNotified + (long)s_notifyInterval.TotalMilliseconds - Environment.TickCount64;
+            if (wait > 0 && !_disposed.IsCancellationRequested)
+            {
+                _notifyPending = true;
+                _notifyTimer ??= new Timer(_ => RaiseDeferred());
+                _notifyTimer.Change(wait, Timeout.Infinite);
+                return;
+            }
+
+            _lastNotified = Environment.TickCount64;
+        }
+
+        AnalysesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RaiseDeferred()
+    {
+        lock (_notifyLock)
+        {
+            _notifyPending = false;
+            _lastNotified = Environment.TickCount64;
+        }
+
+        AnalysesChanged?.Invoke(this, EventArgs.Empty);
+    }
+}

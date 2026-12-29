@@ -152,6 +152,9 @@ public sealed partial class BackgroundRemoval : FilterEffect
             return folder;
         }
 
+        // The folder that the mattes are kept with.
+        internal string? ProjectFolder => _folder;
+
         public override FilterEffectRenderNode CreateRenderNode() => new BackgroundRemovalRenderNode(this);
 
         internal void SetPicture(BackgroundRemovalRenderNode.Picture? picture, RenderIntent intent)
