@@ -28,7 +28,7 @@ public sealed class ProjectSyncCommandsTests
 
         await commands.SendAsync(trip, all.Studio.Key);
 
-        await SyncedComputer.UntilAsync(() => all.Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        await SyncedComputer.UntilAsync(() => all.Studio.HasProjects(1), () => "The project did not arrive.");
         Assert.That(SyncedFolder.ReadText(all.Studio.Drive.Services.Projects[0]), Is.EqualTo("Two"));
     }
 }

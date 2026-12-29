@@ -123,7 +123,7 @@ public sealed class ProjectSyncWindowTests
         string here = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
         if (isOpen) await OpenAsync(here);
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
-        await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+        await SyncedWindow.UntilAsync(() => Studio.HasProjects(1), "The project did not arrive.");
         string there = Studio.Drive.Services.Projects[0];
         await SyncedWindow.UntilAsync(() => Laptop.GetStatus(here)?.State == SyncedState.Same, "The two are not the same.");
         return (here, there);
@@ -296,7 +296,7 @@ public sealed class ProjectSyncWindowTests
             await UntilAsync(() => Told.Any(bar => bar.Message == MessageStrings.FileSaveException), () => $"The user hears: {string.Join(" / ", Told.Select(bar => bar.Title))}");
             Assert.That(Laptop.Sync.Projects, Is.Empty);
             await SyncedWindow.Commands.SendAsync(trip, Studio.Key);
-            await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+            await SyncedWindow.UntilAsync(() => Studio.HasProjects(1), "The project did not arrive.");
             Assert.That(SyncedFolder.ReadText(Studio.Drive.Services.Projects[0]), Is.EqualTo("Two"));
         }
         finally
@@ -334,13 +334,13 @@ public sealed class ProjectSyncWindowTests
         int asked = 0;
         Laptop.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
         await SyncedWindow.Commands.SendAsync(trip, Studio.Key);
-        await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+        await SyncedWindow.UntilAsync(() => Studio.HasProjects(1), "The project did not arrive.");
 
         Press(await UntilToldAsync(string.Format(SyncStrings.Sending, StudioName)), Strings.Cancel);
 
         await SyncedWindow.UntilAsync(() => SyncedWindow.GetItem("trip").Sync.Value is null, "The row still says something about the other computer.");
         held.SetResult();
-        await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 0, "A part of the project stays there.");
+        await SyncedWindow.UntilAsync(() => Studio.HasProjects(0), "A part of the project stays there.");
         Assert.That(Told.Select(bar => bar.Title), Is.Empty);
     }
 
@@ -578,7 +578,7 @@ public sealed class ProjectSyncWindowTests
         Assert.That(Told.Where(bar => bar.Title == SyncStrings.Both_Title), Is.Empty);
         // The other version is a project of its own on the computer that had it.
         if (isOther) Assert.That(TestShell.Configuration.ViewConfig.RecentProjects.Count(file => file != here), Is.EqualTo(1));
-        else await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 2, "The version of the other computer is gone.");
+        else await SyncedWindow.UntilAsync(() => Studio.HasProjects(2), "The version of the other computer is gone.");
     }
 
     [AvaloniaTest]
