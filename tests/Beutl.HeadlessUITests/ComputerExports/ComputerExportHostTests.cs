@@ -627,6 +627,69 @@ public sealed class ComputerExportHostTests
                 Capability, RemoteComputerExportMethods.Check, asked).WaitAsync(TestLimits.Hang)).Problems;
     }
 
+    [AvaloniaTest]
+    public async Task FFmpeg_is_installed_for_the_other_computer()
+    {
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync();
+        await using LinkedComputers computers = all;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ffmpeg = new ExportPanelNoticesTests.MissingFFmpeg(release.Task);
+        studio.Components.Register(ffmpeg);
+        var wanted = new RemoteComputerExportInstallParams(ComputerExportServices.FFmpegId);
+
+        // The one that asked for it leaves, and the installation goes on. Another request waits for the same one.
+        await using (RemoteComputerConnection connection = await laptop.ConnectAsync(studio))
+        {
+            _ = InstallAsync(connection, wanted);
+            await UntilAsync(() => ffmpeg.Installations == 1);
+        }
+
+        await using RemoteComputerConnection next = await laptop.ConnectAsync(studio);
+        Task<RemoteComputerExportInstallResult> again = InstallAsync(next, wanted);
+        release.SetResult();
+
+        Assert.That((await again).State, Is.EqualTo(RemoteComputerExportInstallState.Installed));
+        Assert.That((await InstallAsync(next, wanted)).State, Is.EqualTo(RemoteComputerExportInstallState.Installed));
+        Assert.That(ffmpeg.Installations, Is.EqualTo(1));
+        Assert.That((await InstallAsync(next, new("something"))).State, Is.EqualTo(RemoteComputerExportInstallState.Failed));
+    }
+
+    [AvaloniaTest]
+    public async Task An_extension_is_installed_from_the_package_that_was_sent()
+    {
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync();
+        await using LinkedComputers computers = all;
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        byte[]? package = null;
+        studio.InstallExtension = async file =>
+        {
+            package = await File.ReadAllBytesAsync(file);
+            return new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.OtherVersion, "1.1.0");
+        };
+        string sent = Path.Combine(_folder, "karaoke.nupkg");
+        await File.WriteAllBytesAsync(sent, [1, 2, 3]);
+        RemoteContent content = await ContentHashes.ComputeAsync(sent, CancellationToken.None);
+
+        // Not before it is there.
+        RemoteRpcException? error = await Assert.ThrowsAsync<RemoteRpcException>(() => InstallAsync(connection, new(Extension: content)));
+        Assert.That((error!.Code, package), Is.EqualTo((RemoteErrorCodes.ContentsChanged, (byte[]?)null)));
+
+        await connection.SendAsync([new RemoteContentFile(content, sent)]).WaitAsync(TestLimits.Hang);
+        RemoteComputerExportInstallResult result = await InstallAsync(connection, new(Extension: content));
+        Assert.That(result, Is.EqualTo(new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.OtherVersion, "1.1.0")));
+        Assert.That(package, Is.EqualTo(new byte[] { 1, 2, 3 }));
+
+        foreach (var wrong in new RemoteComputerExportInstallParams[] { new(), new("ffmpeg", content) })
+        {
+            error = await Assert.ThrowsAsync<RemoteRpcException>(() => InstallAsync(connection, wrong));
+            Assert.That(error!.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        }
+    }
+
+    private static Task<RemoteComputerExportInstallResult> InstallAsync(RemoteComputerConnection connection, RemoteComputerExportInstallParams wanted)
+        => connection.RequestAsync<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(
+            Capability, RemoteComputerExportMethods.Install, wanted).WaitAsync(TestLimits.Hang);
+
     // A phone that controls the desktop does not get to these methods.
     [Test]
     public void Only_a_linked_computer_may_ask()

@@ -9,14 +9,20 @@ using Beutl.Media.Decoding;
 using Beutl.RemoteControl;
 using Beutl.RuntimeComponents;
 using Beutl.Serialization;
+using NuGet.Packaging.Core;
+using NuGet.Versioning;
 
 namespace Beutl.Services.ComputerExports;
 
+// An extension of this computer. File is the package that it was installed from, and null when it was not.
+internal sealed record PackagedExtension(string Name, string Version, string? File);
+
 // What the exports for other computers and those on them need of the app. showOutput lists a running export in every window until
-// the result is disposed.
+// the result is disposed, and installExtension installs the package of an extension.
 internal sealed class ComputerExportServices(
     ExtensionProvider extensions, FontManager fonts, DecoderRegistry decoders, RuntimeComponentManager? components,
-    Func<IRunningOutput, IDisposable> showOutput, PackageManager? packages = null)
+    Func<IRunningOutput, IDisposable> showOutput, PackageManager? packages = null,
+    Func<string, Task<RemoteComputerExportInstallResult>>? installExtension = null)
 {
     public const string FFmpegId = "ffmpeg";
 
@@ -26,17 +32,25 @@ internal sealed class ComputerExportServices(
 
     public IDisposable ShowOutput(IRunningOutput output) => showOutput(output);
 
-    // The name of the extension that brings a type, or null for a type of Beutl.
-    public Func<string, string?> FindPackage { get => field ?? (type => TypeFormat.ToType(type) is { } found ? FindPackageOf(found) : null); init; }
-
-    private string? FindPackageOf(Type type)
+    // The extension that brings a type, or null for a type of Beutl.
+    public Func<string, PackagedExtension?> FindExtension
     {
-        if (type.GetGenericArguments().Select(FindPackageOf).FirstOrDefault(name => name is not null) is { } inner) return inner;
+        get => field ?? (type => TypeFormat.ToType(type) is { } found ? FindExtensionOf(found) : null);
+        init;
+    }
+
+    private PackagedExtension? FindExtensionOf(Type type)
+    {
+        if (type.GetGenericArguments().Select(FindExtensionOf).FirstOrDefault(extension => extension is not null) is { } inner) return inner;
 
         AssemblyLoadContext? context = AssemblyLoadContext.GetLoadContext(type.Assembly);
         LocalPackage? package = packages?.LoadedPackage.FirstOrDefault(package => packages.GetLoadContext(package) is { } own && own == context);
-        return package is null ? null : string.IsNullOrEmpty(package.DisplayName) ? package.Name : package.DisplayName;
+        return package is null ? null : new PackagedExtension(PackageDisplayNames.Default.GetName(package), package.Version, FindFile(package));
     }
+
+    private static string? FindFile(LocalPackage package) => package.SideLoad
+        ? null
+        : Helper.PackagePathResolver.GetInstalledPackageFilePath(new PackageIdentity(package.Name, NuGetVersion.Parse(package.Version)));
 
     // Everything that can be told before the project and its files are here.
     public async Task<IReadOnlyList<RemoteComputerExportProblem>> FindProblemsAsync(RemoteComputerExportNeeds needs, CancellationToken cancellationToken)
@@ -56,6 +70,20 @@ internal sealed class ComputerExportServices(
         if (needsFFmpeg) problems.Add(new RemoteComputerExportProblem(RemoteComputerExportProblemKind.Component, [FFmpegId]));
         return problems;
     }
+
+    // ---- what is missing here. It goes on when nobody waits for it any more.
+
+    public async Task<RemoteComputerExportInstallResult> InstallComponentAsync(string id)
+    {
+        bool isInstalled = components?.Find(id) is { } installer
+            && (await installer.InstallAsync(reinstall: false, CancellationToken.None).ConfigureAwait(false)).IsInstalled;
+        return new RemoteComputerExportInstallResult(
+            isInstalled ? RemoteComputerExportInstallState.Installed : RemoteComputerExportInstallState.Failed);
+    }
+
+    public Task<RemoteComputerExportInstallResult> InstallExtensionAsync(string package) => installExtension is null
+        ? Task.FromResult(new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.Failed))
+        : installExtension(package);
 
     private bool CanDecodeWithoutFFmpeg(string file) => decoders.GuessDecoder(file).Any(decoder => decoder is not FFmpegDecoderInfo);
 

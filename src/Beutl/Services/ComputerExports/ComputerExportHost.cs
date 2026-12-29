@@ -47,6 +47,8 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         methods.AddForComputers<RemoteComputerExportNeeds, RemoteComputerExportProblems>(capability, RemoteComputerExportMethods.Check,
             async (_, needs, cancellationToken) => new RemoteComputerExportProblems(
                 await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false)));
+        methods.AddForComputers<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(capability, RemoteComputerExportMethods.Install,
+            (_, parameters, cancellationToken) => InstallAsync(parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
             (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Status,
@@ -59,6 +61,20 @@ internal sealed class ComputerExportHost : IAsyncDisposable
                     await RemoveAsync(export).WaitAsync(cancellationToken).ConfigureAwait(false);
                 return null;
             });
+    }
+
+    private Task<RemoteComputerExportInstallResult> InstallAsync(RemoteComputerExportInstallParams parameters)
+    {
+        switch (parameters)
+        {
+            case { Component: { } component, Extension: null }:
+                return _services.InstallComponentAsync(component);
+            case { Component: null, Extension: { } package }:
+                if (!package.IsValid || !_contents.Contains(package)) throw HostedExport.Missing([package]);
+                return _services.InstallExtensionAsync(_contents.GetPath(package));
+            default:
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "Name either a component or the package of an extension.");
+        }
     }
 
     private HostedExport? Find(RemotePublicKey computer, Guid id)

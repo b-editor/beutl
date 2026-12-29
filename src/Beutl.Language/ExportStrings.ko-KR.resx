@@ -304,6 +304,21 @@
   <data name="Computer_NoExtension_Detail" xml:space="preserve">
     <value>이 컴퓨터와 같은 버전을 상대 컴퓨터에 설치하세요.</value>
   </data>
+  <data name="Computer_NoExtension_Install" xml:space="preserve">
+    <value>이 컴퓨터와 같은 버전을 상대 컴퓨터에 설치합니다.</value>
+  </data>
+  <data name="Computer_ExtensionNotInstalled" xml:space="preserve">
+    <value>{0}에 확장 기능 "{1}"을(를) 설치하지 못했습니다.</value>
+  </data>
+  <data name="Computer_OtherVersion" xml:space="preserve">
+    <value>{0}의 확장 기능 "{1}"은(는) 이 컴퓨터와 버전이 다릅니다.</value>
+  </data>
+  <data name="Computer_OtherVersion_Detail" xml:space="preserve">
+    <value>{0}은(는) {1}, 이 컴퓨터는 {2}입니다. 두 컴퓨터를 같은 버전으로 맞추세요.</value>
+  </data>
+  <data name="Computer_RestartForExtension" xml:space="preserve">
+    <value>확장 기능 "{1}"을(를) 사용하려면 {0}의 Beutl을 다시 시작하세요.</value>
+  </data>
   <data name="Computer_Names" xml:space="preserve">
     <value>", "</value>
   </data>
@@ -312,6 +327,12 @@
   </data>
   <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
     <value>상대 컴퓨터의 Beutl 설정에서 설치하세요.</value>
+  </data>
+  <data name="Computer_FFmpegNotInstalled" xml:space="preserve">
+    <value>{0}에 FFmpeg를 설치하지 못했습니다.</value>
+  </data>
+  <data name="Computer_AsksForPassword" xml:space="preserve">
+    <value>{0}의 화면에서 관리자 암호를 요청할 수 있습니다.</value>
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0}에서는 이 형식으로 내보낼 수 없습니다.</value>

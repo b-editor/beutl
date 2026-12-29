@@ -30,6 +30,8 @@ public sealed class ExportPanelComputersTests
 {
     private const string StudioName = "Studio PC";
     private const string File = "song.mp3";
+    private static readonly RemoteComputerExportProblem s_noKaraoke = new(RemoteComputerExportProblemKind.Types, ["[Karaoke]Karaoke:Caption"]);
+    private static readonly string s_noKaraokeText = string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.KaraokeName);
 
     [AvaloniaTest]
     public async Task The_field_is_there_while_the_account_has_another_computer()
@@ -256,20 +258,125 @@ public sealed class ExportPanelComputersTests
             string.Format(ExportStrings.Computer_Update, StudioName, FileFormat.Floor));
         await AssertAsync(new(RemoteComputerExportProblemKind.Types, ["[Beutl.Engine]Beutl.Graphics.Shapes:RectShape"]), ExportStrings.Computer_CannotOpen, newer);
         await AssertAsync(new(RemoteComputerExportProblemKind.Types, ["[Karaoke]Karaoke:Caption", "[Karaoke]Karaoke:Ruby"]),
-            string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.KaraokePackage), ExportStrings.Computer_NoExtension_Detail);
-        await AssertAsync(new(RemoteComputerExportProblemKind.Component, ["ffmpeg"]), ExportStrings.Computer_NoFFmpeg, ExportStrings.Computer_NoFFmpeg_Detail);
+            string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.KaraokeName), ExportStrings.Computer_NoExtension_Install, ExportStrings.Install);
+        // One without a package cannot be sent.
+        await AssertAsync(new(RemoteComputerExportProblemKind.Types, ["[Karaoke]Karaoke:Caption", "[Sketch]Sketch:Pen"]),
+            string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.KaraokeName + ExportStrings.Computer_Names + AppWithComputers.SketchName),
+            ExportStrings.Computer_NoExtension_Detail);
+        await AssertAsync(new(RemoteComputerExportProblemKind.Component, ["ffmpeg"]), ExportStrings.Computer_NoFFmpeg, null, ExportStrings.Install);
         await AssertAsync(new(RemoteComputerExportProblemKind.Format), ExportStrings.Computer_NoFormat, null);
 
         stage.Studio.Problems = null;
         await stage.ReopenAsync();
         Assert.That((stage.Harness.Notices, stage.Panel.CanExport.Value), Is.EqualTo((Array.Empty<string>(), true)));
 
-        async Task AssertAsync(RemoteComputerExportProblem problem, string text, string? detail)
+        async Task AssertAsync(RemoteComputerExportProblem problem, string text, string? detail, string? action = null)
         {
             stage.Studio.Problems = [problem];
             await stage.SelectAsync(StudioName);
             Assert.That(stage.Harness.Notices, Is.EqualTo(new[] { string.Format(text, StudioName) }));
-            Assert.That((stage.Notice.Detail, stage.Notice.IsWarning, stage.Panel.CanExport.Value), Is.EqualTo((detail, true, false)));
+            Assert.That((stage.Notice.Detail, stage.Notice.Action, stage.Notice.IsWarning, stage.Panel.CanExport.Value), Is.EqualTo((detail, action, true, false)));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_missing_extension_is_installed_there_at_a_click()
+    {
+        await using var stage = await Stage.StartAsync("computers-extension");
+        byte[] package = [1, 2, 3];
+        await System.IO.File.WriteAllBytesAsync(stage.App.KaraokePackage, package);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var received = new List<byte[]>();
+        stage.Studio.Problems = [s_noKaraoke];
+        stage.Studio.InstallExtension = async file =>
+        {
+            received.Add(await System.IO.File.ReadAllBytesAsync(file));
+            await release.Task;
+            stage.Studio.Problems = null;
+            return new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.Installed);
+        };
+        await stage.SelectAsync(StudioName);
+
+        stage.Notice.Act();
+        await stage.UntilAsync(() => stage.Panel.Notices is [{ } notice] && notice.Action == ExportStrings.Installing);
+        stage.Notice.Act();
+        Assert.That((stage.Has(s_noKaraokeText, ExportStrings.Computer_NoExtension_Install), stage.Panel.CanExport.Value), Is.EqualTo((true, false)));
+
+        // It goes on while the panel is closed and another computer is chosen.
+        await stage.SelectAsync(ExportStrings.ThisComputer);
+        Assert.That(stage.Panel.CanExport.Value, Is.True);
+        await stage.SelectAsync(StudioName);
+        await stage.ReopenAsync();
+        Assert.That(stage.Notice.Action, Is.EqualTo(ExportStrings.Installing));
+
+        release.SetResult();
+        await stage.UntilAsync(() => stage.Panel.CanExport.Value);
+        Assert.That(stage.Harness.Notices, Is.Empty);
+        Assert.That(received, Is.EqualTo(new[] { package }));
+    }
+
+    [AvaloniaTest]
+    [TestCase("Windows 10.0.26100.0", false)]
+    [TestCase("macOS 27.2.0", true)]
+    public async Task FFmpeg_is_installed_there_at_a_click(string platform, bool asksForPassword)
+    {
+        await using var stage = await Stage.StartAsync("computers-install", platform: platform);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ffmpeg = new ExportPanelNoticesTests.MissingFFmpeg(release.Task);
+        stage.Studio.Components.Register(ffmpeg);
+        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Component, ["ffmpeg"])];
+        await stage.SelectAsync(StudioName);
+
+        stage.Notice.Act();
+        await stage.UntilAsync(() => ffmpeg.Installations == 1 && stage.Notice.Action == ExportStrings.Installing);
+        Assert.That(stage.Notice.Text, Is.EqualTo(string.Format(ExportStrings.Computer_NoFFmpeg, StudioName)));
+        // Somebody has to be at the other computer then.
+        Assert.That(stage.Notice.Detail, Is.EqualTo(asksForPassword ? string.Format(ExportStrings.Computer_AsksForPassword, StudioName) : null));
+
+        stage.Studio.Problems = null;
+        release.SetResult();
+        await stage.UntilAsync(() => stage.Panel.CanExport.Value);
+        Assert.That(stage.Harness.Notices, Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task What_could_not_be_installed_there_says_why()
+    {
+        await using var stage = await Stage.StartAsync("computers-not-installed");
+        await System.IO.File.WriteAllBytesAsync(stage.App.KaraokePackage, [1]);
+        var ffmpeg = new ExportPanelNoticesTests.MissingFFmpeg(Task.FromException(new IOException("The server does not answer.")));
+        stage.Studio.Components.Register(ffmpeg);
+        RemoteComputerExportInstallResult result = new(RemoteComputerExportInstallState.Failed);
+        stage.Studio.InstallExtension = _ => Task.FromResult(result);
+        stage.Studio.Problems = [s_noKaraoke];
+        await stage.SelectAsync(StudioName);
+
+        await AssertAsync(ExportStrings.Computer_ExtensionNotInstalled, ExportStrings.Computer_NoExtension_Detail, ExportStrings.Retry);
+        result = new(RemoteComputerExportInstallState.Outdated);
+        await AssertAsync(ExportStrings.Computer_ExtensionNotInstalled,
+            string.Format(ExportStrings.Computer_Update, StudioName, BeutlApplication.Version), ExportStrings.Retry);
+        result = new(RemoteComputerExportInstallState.OtherVersion, "1.1.0");
+        await AssertAsync(ExportStrings.Computer_OtherVersion,
+            string.Format(ExportStrings.Computer_OtherVersion_Detail, StudioName, "1.1.0", AppWithComputers.KaraokeVersion), ExportStrings.Retry);
+        result = new(RemoteComputerExportInstallState.OtherVersion);
+        await AssertAsync(ExportStrings.Computer_OtherVersion, null, ExportStrings.Retry);
+        result = new(RemoteComputerExportInstallState.Restart);
+        await AssertAsync(ExportStrings.Computer_RestartForExtension, null, null);
+
+        // It is there when that computer comes back, and is asked again.
+        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Component, ["ffmpeg"])];
+        await stage.Studio.StopAsync();
+        await stage.UntilAsync(() => stage.Has(ExportStrings.Computer_Offline));
+        await stage.Studio.StartAsync();
+        await stage.UntilAsync(() => stage.Has(ExportStrings.Computer_NoFFmpeg));
+        await AssertAsync(ExportStrings.Computer_FFmpegNotInstalled, ExportStrings.Computer_NoFFmpeg_Detail, ExportStrings.Retry);
+
+        async Task AssertAsync(string text, string? detail, string? action)
+        {
+            stage.Notice.Act();
+            // There is a notice all the time.
+            await stage.UntilAsync(() => stage.Notice.Text == string.Format(text, StudioName, AppWithComputers.KaraokeName) && stage.Notice.Detail == detail);
+            Assert.That((stage.Notice.Action, stage.Panel.CanExport.Value), Is.EqualTo((action, false)));
         }
     }
 
@@ -590,10 +697,11 @@ public sealed class ExportPanelComputersTests
         public (string Name, string? Detail, bool IsSelected)[] Menu
             => [.. Panel.GetComputers().Select(computer => (computer.Name, computer.Detail, computer.IsSelected))];
 
-        public static async Task<Stage> StartAsync(string name, bool withStudio = true, bool isLinked = true, Func<RemoteContentRoute>? route = null)
+        public static async Task<Stage> StartAsync(
+            string name, bool withStudio = true, bool isLinked = true, Func<RemoteContentRoute>? route = null, string platform = "Windows 10.0.26100.0")
         {
             var stage = new Stage { App = await AppWithComputers.StartAsync(route?.Invoke()) };
-            if (withStudio) stage.Studio = await stage.App.AddAsync(StudioName, stage.StudioEncoder, isLinked, route?.Invoke());
+            if (withStudio) stage.Studio = await stage.App.AddAsync(StudioName, stage.StudioEncoder, isLinked, route?.Invoke(), platform);
             TestShell.EnsureDecoder<WaveDecoderInfo>();
             (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync(name, duration: MediaTime.FromSeconds(1));
             stage.ProjectFile = project.Uri!.LocalPath;

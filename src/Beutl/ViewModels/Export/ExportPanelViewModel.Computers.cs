@@ -113,6 +113,7 @@ internal sealed partial class ExportPanelViewModel
     {
         _forecast = null;
         _answer = null;
+        _notInstalledThere.Clear();
     }
 
     // A computer comes or goes, or its user has answered.
@@ -205,15 +206,15 @@ internal sealed partial class ExportPanelViewModel
     private ExportNoticeViewModel DescribeProblem(RemoteComputer computer, RemoteComputerExportProblem problem, string minAppVersion)
     {
         ComputerExportServices services = SentExports!.Services;
-        return new ExportNoticeViewModel(ComputerExportText.Describe(problem, computer.Name, services.FindPackage))
+        if (problem.Kind == RemoteComputerExportProblemKind.Component) return DescribeFFmpeg(computer);
+        if (ComputerExportText.FindExtensions(problem, services.FindExtension) is { Length: > 0 } extensions) return DescribeExtensions(computer, extensions);
+
+        return new ExportNoticeViewModel(ComputerExportText.Describe(problem, computer.Name, services.FindExtension))
         {
             Detail = problem.Kind switch
             {
                 RemoteComputerExportProblemKind.Outdated => string.Format(ExportStrings.Computer_Update, computer.Name, minAppVersion),
-                RemoteComputerExportProblemKind.Types when ComputerExportText.FindExtensions(problem.Names ?? [], services.FindPackage).Length > 0
-                    => ExportStrings.Computer_NoExtension_Detail,
                 RemoteComputerExportProblemKind.Types => string.Format(ExportStrings.Computer_Update, computer.Name, BeutlApplication.Version),
-                RemoteComputerExportProblemKind.Component => ExportStrings.Computer_NoFFmpeg_Detail,
                 _ => null,
             },
         };

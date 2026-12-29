@@ -208,6 +208,23 @@ internal sealed class SentExports : IAsyncDisposable
             problems.Problems, package.Files.Count > 0, unknown + needs.Missing.Sum(missing => missing ?? 0), needs.FreeSpace, speed);
     }
 
+    // Has the other computer install the extension of a package, which it gets from here, or FFmpeg when there is none. Throws a
+    // RemoteComputerException when it cannot be asked.
+    public async Task<RemoteComputerExportInstallResult> InstallAsync(RemotePublicKey computer, string? package, CancellationToken cancellationToken)
+    {
+        using ComputerConnections.Lease lease = await Connections.OpenAsync(computer, cancellationToken).ConfigureAwait(false);
+        RemoteContent? content = null;
+        if (package is not null)
+        {
+            content = await Hashes.GetAsync(package, cancellationToken).ConfigureAwait(false);
+            await lease.Connection.SendAsync([new RemoteContentFile(content, package)], cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        return await lease.Connection.RequestAsync<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(
+            RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Install,
+            new RemoteComputerExportInstallParams(package is null ? ComputerExportServices.FFmpegId : null, content), cancellationToken).ConfigureAwait(false);
+    }
+
     // The contents that have been read before, and the size of the other files. Reading those takes as long as sending them.
     private (RemoteContent[] Known, long Unknown) FindContents(IEnumerable<PackedFile> files)
     {

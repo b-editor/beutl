@@ -173,7 +173,7 @@ internal sealed class HostedExport : IRunningOutput
         }
     }
 
-    private static RemoteRpcException Missing(IReadOnlyList<RemoteContent> contents) => new(
+    internal static RemoteRpcException Missing(IReadOnlyList<RemoteContent> contents) => new(
         RemoteErrorCodes.ContentsChanged, "The host does not have all the files of the export.",
         RemoteJson.ToElement(new RemoteContentsChanged([.. contents.Take(RemoteContentList.MaxCount).Select(content => content.Sha256)])));
 

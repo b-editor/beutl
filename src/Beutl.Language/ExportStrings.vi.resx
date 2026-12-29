@@ -304,6 +304,21 @@
   <data name="Computer_NoExtension_Detail" xml:space="preserve">
     <value>Hãy cài đặt cùng phiên bản với máy tính này trên máy đó.</value>
   </data>
+  <data name="Computer_NoExtension_Install" xml:space="preserve">
+    <value>Cùng phiên bản với máy tính này sẽ được cài đặt trên máy đó.</value>
+  </data>
+  <data name="Computer_ExtensionNotInstalled" xml:space="preserve">
+    <value>Không thể cài đặt tiện ích mở rộng “{1}” trên {0}.</value>
+  </data>
+  <data name="Computer_OtherVersion" xml:space="preserve">
+    <value>{0} có phiên bản khác của tiện ích mở rộng “{1}”.</value>
+  </data>
+  <data name="Computer_OtherVersion_Detail" xml:space="preserve">
+    <value>{0} có {1}, còn máy tính này có {2}. Cả hai cần cùng một phiên bản.</value>
+  </data>
+  <data name="Computer_RestartForExtension" xml:space="preserve">
+    <value>Hãy khởi động lại Beutl trên {0} để dùng tiện ích mở rộng “{1}”.</value>
+  </data>
   <data name="Computer_Names" xml:space="preserve">
     <value>”, “</value>
   </data>
@@ -312,6 +327,12 @@
   </data>
   <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
     <value>Hãy cài đặt trong phần cài đặt của Beutl trên máy đó.</value>
+  </data>
+  <data name="Computer_FFmpegNotInstalled" xml:space="preserve">
+    <value>Không thể cài đặt FFmpeg trên {0}.</value>
+  </data>
+  <data name="Computer_AsksForPassword" xml:space="preserve">
+    <value>{0} có thể yêu cầu mật khẩu quản trị viên trên màn hình của máy đó.</value>
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} không thể xuất ở định dạng này.</value>
