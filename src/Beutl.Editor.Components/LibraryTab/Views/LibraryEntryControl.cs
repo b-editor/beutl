@@ -125,12 +125,19 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
         if (library.FindAddTarget(entry) is { CanAdd: true } target)
         {
             var add = new FAMenuFlyoutItem { Text = target.Text, IconSource = new FluentIconSource { Icon = Icon.Add } };
-            add.Click += async (_, _) => await library.AddAsync(entry);
+            // Once the menu has closed, the buttons show again, and the one that adds can say why it could not.
+            add.Click += (_, _) => Dispatcher.UIThread.Post(async () => await AddAsync());
             menu.Items.Add(add);
         }
 
-        var pinned = new FAToggleMenuFlyoutItem { Text = Strings.NewToolTab_Pinned, IsChecked = entry.IsPinned.Value };
-        pinned.Click += (_, _) => library.SetPinned(entry, !entry.IsPinned.Value);
+        // A picker can change the pin while the menu is open, which then does what it shows.
+        bool wasPinned = entry.IsPinned.Value;
+        var pinned = new FAToggleMenuFlyoutItem { Text = Strings.NewToolTab_Pinned, IsChecked = wasPinned };
+        pinned.Click += (_, _) =>
+        {
+            library.SetPinned(entry, !wasPinned);
+            UpdateButtons();
+        };
         menu.Items.Add(pinned);
 
         // A menu that closes gives the focus back without the ring of the keyboard.
