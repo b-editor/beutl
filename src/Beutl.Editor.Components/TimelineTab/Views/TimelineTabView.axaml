@@ -10,7 +10,6 @@
              xmlns:local="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:p="using:Beutl.Services.PrimitiveImpls"
-             xmlns:sty="using:FluentAvalonia.Styling"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
@@ -124,17 +123,9 @@
         <controls:ToolTabBar x:Name="ToolBar" BorderThickness="0">
             <controls:ToolTabBar.Resources>
                 <ResourceDictionary>
-                    <ResourceDictionary.ThemeDictionaries>
-                        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
-                            <!-- The base theme uses the indeterminate palette for checked toolbar buttons. -->
-                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminate" Color="{DynamicResource SystemColorHighlightColor}" />
-                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePointerOver" Color="{DynamicResource SystemColorHighlightColor}" />
-                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePressed" Color="{DynamicResource SystemColorHighlightColor}" />
-                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminate" Color="{DynamicResource SystemColorHighlightTextColor}" />
-                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminatePointerOver" Color="{DynamicResource SystemColorHighlightTextColor}" />
-                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminatePressed" Color="{DynamicResource SystemColorHighlightTextColor}" />
-                        </ResourceDictionary>
-                    </ResourceDictionary.ThemeDictionaries>
+                    <ResourceDictionary.MergedDictionaries>
+                        <ResourceInclude Source="/Helpers/ToolTabBarToggleResources.axaml" />
+                    </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
             </controls:ToolTabBar.Resources>
             <controls:ToolTabBarPanel>
