@@ -91,7 +91,7 @@ public sealed partial class FileBrowserTabViewModel
         FileSystemEnumerator.RefreshCollection(
             _thumbnails, SharedFolders, present.Select(folder => FileEntry.Place(folder.Location)), includeChildren: false);
         for (int i = 0; i < present.Length; i++)
-            SharedFolders[i].Name.Value = present[i].Name;
+            SharedFolders[i].Name.Value = FolderNames.OfSharedFolder(present[i].Name, present[i].Location);
 
         (string Name, string? Remote)[] missing =
         [

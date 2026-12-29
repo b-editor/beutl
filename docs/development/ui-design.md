@@ -238,6 +238,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
 - A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
 - A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.
+- The folders for materials and templates in the Beutl home, and those of a package, are shown with a name for people in place of the one on the disk (`FolderNames`).
 - The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.

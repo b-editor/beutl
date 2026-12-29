@@ -800,6 +800,31 @@ public sealed class FileBrowserPagesTests
     }
 
     [AvaloniaTest]
+    public async Task The_folder_for_materials_has_its_name_in_the_language_of_the_user()
+    {
+        string materials = Directory.CreateDirectory(BeutlEnvironment.GetMaterialsDirectoryPath()).FullName;
+        var config = new EditorConfig();
+        config.SharedMediaFolders[Path.GetFileName(materials)] = materials;
+        config.SharedMediaFolders["my own name"] = materials;
+        config.SharedMediaFolders["root"] = _root;
+        using var folders = new SharedMediaFolderService(config);
+        using Scope scope = await OpenAsync(context => context.Setup(x => x.GetService(typeof(ISharedMediaFolderHost))).Returns(folders));
+        scope.Browser.ShowPlaces();
+        Assert.That(
+            scope.Browser.SharedFolders.Select(folder => folder.Name.Value), Is.EquivalentTo(new[] { Strings.Materials, "my own name", "root" }));
+
+        scope.Browser.RootPath.Value = materials;
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Browser.BreadcrumbItems[^1].Name, Is.EqualTo(Strings.Materials));
+            Assert.That(scope.Browser.Header.Value, Is.EqualTo(Strings.Materials));
+        });
+
+        scope.Browser.RootPath.Value = Path.GetDirectoryName(materials)!;
+        Assert.That(scope.Browser.Items.Single(item => item.FullPath == materials).Name.Value, Is.EqualTo(Strings.Materials));
+    }
+
+    [AvaloniaTest]
     public async Task The_source_of_a_shared_folder_is_said_before_it_is_downloaded()
     {
         using var folders = new SharedMediaFolderService(new EditorConfig());

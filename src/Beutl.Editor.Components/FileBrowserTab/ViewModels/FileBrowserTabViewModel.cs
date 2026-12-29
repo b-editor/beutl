@@ -14,7 +14,6 @@ using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 using PackageDisplayNames = Beutl.Api.Services.PackageDisplayNames;
-using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -235,7 +234,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             return rootPath;
 
         // The tab names the directory the way its row and breadcrumb do.
-        return PackageInstaller.FindDataPackageDisplayName(trimmed) ?? name;
+        return FolderNames.Find(trimmed) ?? name;
     }
 
     // Each item classifies itself once, when it is built. Decoding extensions register on a
@@ -422,7 +421,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         {
             accumulated = Path.Combine(accumulated, segment);
             BreadcrumbItems.Add(new BreadcrumbPathItem(
-                PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated));
+                FolderNames.Find(accumulated) ?? segment, accumulated));
         }
     }
 
@@ -432,7 +431,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         for (int i = 1; i < BreadcrumbItems.Count; i++)
         {
             BreadcrumbPathItem item = BreadcrumbItems[i];
-            string name = PackageInstaller.FindDataPackageDisplayName(item.FullPath) ?? Path.GetFileName(item.FullPath);
+            string name = FolderNames.Find(item.FullPath) ?? Path.GetFileName(item.FullPath);
             if (name != item.Name)
                 BreadcrumbItems[i] = new BreadcrumbPathItem(name, item.FullPath);
         }

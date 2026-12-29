@@ -1,7 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Services;
-using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -26,13 +25,13 @@ internal static class FileSystemEnumerator
         }
     }
 
-    // Ordered by the name each row shows, which for a directory a package installed is the package's name in the store.
+    // Ordered by the name each row shows, which for a directory a package installed is the package's name in the store (FolderNames).
     private static IEnumerable<FileEntry> EnumerateEntries(string path)
         => new DirectoryInfo(path).EnumerateFileSystemInfos().Where(IsVisible)
             .OrderByDescending(entry => entry is DirectoryInfo)
             .ThenBy(
                 entry => entry is DirectoryInfo
-                    ? PackageInstaller.FindDataPackageDisplayName(entry.FullName) ?? entry.Name
+                    ? FolderNames.Find(entry.FullName) ?? entry.Name
                     : entry.Name,
                 StringComparer.OrdinalIgnoreCase)
             .Select(FileEntry.From);

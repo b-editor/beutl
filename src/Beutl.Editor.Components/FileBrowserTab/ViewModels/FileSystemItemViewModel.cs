@@ -12,7 +12,6 @@ using Beutl.ProjectSystem;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using Icon = FluentIcons.Common.Icon;
-using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -51,7 +50,7 @@ public class FileSystemItemViewModel : IDisposable
             FileName = fullPath; // Root directory
         }
 
-        _packageDisplayName = isDirectory ? PackageInstaller.FindDataPackageDisplayName(fullPath) : null;
+        _packageDisplayName = isDirectory ? FolderNames.Find(fullPath) : null;
         Name = new ReactiveProperty<string>(_packageDisplayName ?? FileName);
 
         Extension = isDirectory ? string.Empty : Path.GetExtension(fullPath).ToLowerInvariant();
@@ -367,7 +366,7 @@ public class FileSystemItemViewModel : IDisposable
         }
 
         // The package's name arrives from the store, and can change, while the directory keeps its path.
-        string? packageDisplayName = PackageInstaller.FindDataPackageDisplayName(FullPath);
+        string? packageDisplayName = FolderNames.Find(FullPath);
         if (packageDisplayName != _packageDisplayName)
         {
             _packageDisplayName = packageDisplayName;
