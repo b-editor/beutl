@@ -162,6 +162,7 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
 
             DocumentRenameHelpers.UpdateRecentPathsForProjectRename(
                 ViewConfig, target.ProjectFile, newProjectFile, target.IsFolder);
+            projectService.Synchronizer?.OnMoved(target.ProjectFile, newProjectFile);
             // The windows of its scenes wait for them under their new paths.
             editorService.MoveDetachedScenes(
                 DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder));

@@ -375,6 +375,24 @@ public partial class Scene
             .Select(path => Path.GetFullPath(path, directoryName))];
     }
 
+    // The same for a scene that is not loaded. scene is what its file says. A load refuses a file outside the folder of the scene,
+    // and here it is none of them.
+    internal static string[] FindElementFiles(string sceneFile, JsonObject scene)
+    {
+        if (scene["Elements"] is not JsonObject elements) return [];
+
+        string directoryName = Path.GetDirectoryName(sceneFile)!;
+        IEnumerable<string> includes = elements["Include"] is { } include ? ReadElementPatterns(include) : [];
+        IEnumerable<string> excludes = elements["Exclude"] is { } exclude ? ReadElementPatterns(exclude) : [];
+        FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+        string root = Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(directoryName));
+        return
+        [
+            .. MatchElementFiles(directoryName, includes, excludes).Select(path => Path.GetFullPath(path, directoryName))
+                .Where(path => paths.IsSameOrDescendantOfCanonicalRoot(root, path, out _)),
+        ];
+    }
+
     private static string[] MatchElementFiles(
         string directoryName, IEnumerable<string> includes, IEnumerable<string> excludes)
     {

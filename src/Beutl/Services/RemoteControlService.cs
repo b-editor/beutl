@@ -7,6 +7,7 @@ using Beutl.Language;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.ProjectSync;
 using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
@@ -33,18 +34,21 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private string? _runningFor;
     private bool _disposed;
     private readonly IRemoteProjectSources? _projectSources;
+    // For the projects that are kept the same with other computers.
+    private readonly ComputerConnections? _projectConnections;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
         : this(api, notifications, projects, null)
     {
     }
 
-    // exports is what exports for other computers are made with; without it, this computer makes none.
+    // exports is what exports for other computers are made with; without it, this computer makes none. projectSync is the same for
+    // projects that are kept the same on other computers, and gets the hashes of the files here.
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
-        IRemoteFileOfferSource? files, ComputerExportServices? exports = null)
+        IRemoteFileOfferSource? files, ComputerExportServices? exports = null, Func<ContentHashes, ProjectSyncServices>? projectSync = null)
         : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files,
             contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents), exports: exports,
-            hashFile: HomeLayout.GetPath(HomeLayout.ContentHashes))
+            hashFile: HomeLayout.GetPath(HomeLayout.ContentHashes), projectSync: projectSync)
     {
     }
 
@@ -53,7 +57,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
         IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
         Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null,
-        ComputerExportServices? exports = null, string? hashFile = null, Action<RemoteDesktopHostOptions>? configureHost = null)
+        ComputerExportServices? exports = null, string? hashFile = null, Action<RemoteDesktopHostOptions>? configureHost = null,
+        Func<ContentHashes, ProjectSyncServices>? projectSync = null)
     {
         _api = api;
         _notifications = notifications;
@@ -198,14 +203,20 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Host = new RemoteDesktopHost(Store, options);
         Host.ApprovalRequested += OnApprovalRequested;
         Computers = new RemoteComputers(_api, Host, Store, _notifications);
+        var hashes = new ContentHashes(hashFile ?? Path.Combine(directory, "content-hashes.json"));
         if (exports is not null)
         {
             ComputerExportHost = new ComputerExportHost(Host, Store, contents, Path.Combine(directory, "computer-exports"), exports, Computers.GetName,
                 (computer, export) => Methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
                     session => session.Peer.Equals(computer)));
             ComputerExportHost.Register(Methods);
-            SentExports = new SentExports(Host, Store, Path.Combine(directory, "sent-exports"),
-                new ContentHashes(hashFile ?? Path.Combine(directory, "content-hashes.json")), exports, _notifications);
+            SentExports = new SentExports(Host, Store, Path.Combine(directory, "sent-exports"), hashes, exports, _notifications);
+        }
+        if (projectSync is not null && Projects is { } catalog)
+        {
+            _projectConnections = new ComputerConnections(Host, ProjectSynchronizer.ConnectionCapabilities);
+            Synchronizer = new ProjectSynchronizer(Host, Store, _projectConnections, Path.Combine(directory, "projects"), projectSync(hashes));
+            Synchronizer.Register(Methods, catalog.GetFileAsync);
         }
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
@@ -246,6 +257,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     // Those that others make for this one.
     internal SentExports? SentExports { get; }
+
+    // Keeps projects the same with other computers.
+    internal ProjectSynchronizer? Synchronizer { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -458,6 +472,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Computers.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        if (Synchronizer is not null) await Synchronizer.DisposeAsync().ConfigureAwait(false);
+        if (_projectConnections is not null) await _projectConnections.DisposeAsync().ConfigureAwait(false);
         if (SentExports is not null) await SentExports.DisposeAsync().ConfigureAwait(false);
         if (ComputerExportHost is not null) await ComputerExportHost.DisposeAsync().ConfigureAwait(false);
         await Host.DisposeAsync().ConfigureAwait(false);

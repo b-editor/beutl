@@ -55,6 +55,9 @@ internal sealed partial class LoadedProjects
     // The loaded projects of every window, those of the current one last.
     public IEnumerable<ProjectSession> Sessions => _registries.SelectMany(static registry => registry.Sessions);
 
+    // The window that has loaded the project of the file, or null.
+    internal ProjectSessionRegistry? FindWindow(string file) => _registries.Find(registry => registry.Find(file) is not null);
+
     // The files of the projects that the windows show, one for each window that shows one, in the order the windows were
     // current, the current one last.
     internal IEnumerable<string> ShownProjectFiles

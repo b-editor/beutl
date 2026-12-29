@@ -1,0 +1,20 @@
+﻿namespace Beutl.Services;
+
+// Files that are to be in another place as well.
+internal static class FileCopies
+{
+    // A link takes no room and no time, and either of the two stays when the other one is deleted. It is no way for a file that is
+    // changed in place.
+    public static void Link(string source, string file)
+    {
+        try
+        {
+            File.CreateHardLink(file, source);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // Not over another file, which can be a link to something else.
+            File.Copy(source, file);
+        }
+    }
+}

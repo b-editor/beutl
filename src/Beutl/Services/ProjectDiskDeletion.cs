@@ -131,6 +131,10 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
                 {
                     Notifications.ShowError(Strings.DeleteFromDisk, MessageStrings.OperationFailed);
                 }
+                else
+                {
+                    projectService.Synchronizer?.OnDeleted(projectFile);
+                }
             });
         }
         finally
@@ -281,9 +285,15 @@ internal sealed class ProjectDiskDeletion(ProjectService projectService, EditorS
             // A link is deleted as a link. A linked folder would keep the files the confirmation
             // names, and a linked project file would leave its project behind while the rest of
             // the folder went; the scan below skips links, so it would not see that file either.
-            if (DocumentRenameHelpers.IsLink(folder)
-                || DocumentRenameHelpers.IsLink(projectFile)
-                || protectedFolders.Any(path => FilePathComparison.IsSameOrDescendant(folder, path)))
+            if (DocumentRenameHelpers.IsLink(folder) || DocumentRenameHelpers.IsLink(projectFile))
+            {
+                return false;
+            }
+
+            // One context for all of them: each one lists every folder above the project on Windows.
+            FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+            string root = Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(folder));
+            if (protectedFolders.Any(path => paths.IsSameOrDescendantOfCanonicalRoot(root, path, out _)))
             {
                 return false;
             }

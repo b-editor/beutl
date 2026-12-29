@@ -1,0 +1,223 @@
+﻿using Avalonia.Headless.NUnit;
+using Beutl.Composition;
+using Beutl.Graphics;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
+using Beutl.Services;
+using Beutl.Services.ComputerExports;
+using Beutl.Services.ProjectSync;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using SkiaSharp;
+
+namespace Beutl.HeadlessUITests.ProjectSync;
+
+// The windows of Beutl on one computer, and another one that shares its projects.
+[TestFixture, NonParallelizable]
+public sealed class AppProjectSyncTests
+{
+    private SyncedComputers _all = null!;
+    private string _folder = null!;
+
+    private SyncedComputer Laptop => _all.Laptop;
+
+    private SyncedComputer Studio => _all.Studio;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        await TestReset.ResetShellAsync();
+        _folder = Directory.CreateTempSubdirectory("beutl-app-project-sync-").FullName;
+        TestShell.Configuration.EditorConfig.DefaultProjectDirectory.Value = _folder;
+        _all = await SyncedComputers.StartAsync(new AppProjectSyncServices(
+            LoadedProjects.Of(BeutlApplication.Current), TestShell.Configuration, sharedMediaFolders: null, TestShell.FontManager, new ContentHashes(null)));
+        TestShell.Project.Synchronizer = Laptop.Sync;
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        TestShell.Project.Synchronizer = null;
+        await TestReset.ResetShellAsync();
+        await _all.DisposeAsync();
+        TestShell.Configuration.EditorConfig.DefaultProjectDirectory.Value = null;
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    private static Task UntilAsync(Func<bool> condition, string message) => HeadlessTestHelpers.WaitUntilAsync(condition, TestLimits.Hang, message);
+
+    private static string FileOf(Project project) => project.Uri!.LocalPath;
+
+    private static EditViewModel ShownEditor => (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+
+    // The windows save by themselves what is changed.
+    private static async Task SetTextAsync(EditViewModel editor, string text)
+    {
+        SyncedFolder.GetText(editor.Scene).Text.Value = text;
+        editor.HistoryManager.Commit();
+        await TestShell.WaitForAutoSavesAsync(editor);
+    }
+
+    private static PixelSize Measure(ImageSource.Resource shown, ImageSource image)
+    {
+        bool isChanged = false;
+        shown.Reconcile(image, new CompositionContext(MediaTime.Zero), ref isChanged);
+        return shown.FrameSize;
+    }
+
+    // A project that the user has made in the window, and that the studio has too. The window shows it.
+    private async Task<(string Here, string There)> ShareAsync()
+    {
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("trip", 96, 54, reset: false);
+        await TestShell.AddElementAsync(editor, () => SyncedFolder.CreateText("One"), MediaTime.Zero, MediaTime.FromSeconds(1));
+        await TestShell.WaitForAutoSavesAsync(editor);
+        string here = FileOf(project);
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+        string there = Studio.Drive.Services.Projects[0];
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same }, "The two are not the same.");
+        return (here, there);
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_a_project_sends_what_was_changed_in_it()
+    {
+        (_, string there) = await ShareAsync();
+        await SetTextAsync(ShownEditor, "Two");
+        Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("One"));
+
+        await TestShell.Project.CloseProjectAsync();
+
+        await UntilAsync(() => SyncedFolder.ReadText(there) == "Two", "The change did not arrive.");
+    }
+
+    // The window keeps the one before loaded.
+    [AvaloniaTest]
+    public async Task Going_to_another_project_sends_it_too_and_what_comes_back_is_there_on_the_return()
+    {
+        (string here, string there) = await ShareAsync();
+        await SetTextAsync(ShownEditor, "Two");
+        await TestShell.CreateProjectAsync($"other-{Guid.NewGuid():N}");
+        Assert.That(TestShell.Sessions.Find(here), Is.Not.Null);
+        await UntilAsync(() => SyncedFolder.ReadText(there) == "Two", "The change did not arrive.");
+
+        await Studio.EditAsync(there, "Three");
+        // Nobody looks at it, so it goes from memory and is taken in at once.
+        await UntilAsync(() => SyncedFolder.ReadText(here) == "Three", "The change did not come back.");
+        Assert.That(TestShell.Sessions.Find(here), Is.Null);
+        await TestShell.Project.OpenProject(here);
+
+        Assert.That(SyncedFolder.GetText((Scene)TestShell.Project.CurrentProject.Value!.Items[0]).Text.Value, Is.EqualTo("Three"));
+    }
+
+    [AvaloniaTest]
+    public async Task Opening_a_project_takes_in_what_the_other_computer_has_open()
+    {
+        (string here, string there) = await ShareAsync();
+        await TestShell.Project.CloseProjectAsync();
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same }, "The two are not the same.");
+        await Studio.OpenAsync(there);
+        SyncedFolder.SetText(there, "Two");
+
+        await TestShell.Project.OpenProject(here);
+
+        Assert.That(SyncedFolder.GetText((Scene)TestShell.Project.CurrentProject.Value!.Items[0]).Text.Value, Is.EqualTo("Two"));
+        Assert.That(Laptop.GetStatus(here)!.IsOpenThere, Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_that_is_open_is_opened_again_when_the_user_takes_the_other_version()
+    {
+        (string here, string there) = await ShareAsync();
+        await Studio.OpenAsync(there);
+        await SetTextAsync(ShownEditor, "Laptop");
+        SyncedFolder.SetText(there, "Studio");
+        Studio.Close(there);
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Both } && Laptop.Sync.Find(here)!.Partners.Values.Single().Arrived is not null, "The version did not come.");
+        Project before = TestShell.Project.CurrentProject.Value!;
+        Assert.That(SyncedFolder.GetText((Scene)before.Items[0]).Text.Value, Is.EqualTo("Laptop"));
+
+        await Laptop.Sync.ChooseAsync(before.Id.Value, Studio.Key, isOther: true);
+
+        Project after = TestShell.Project.CurrentProject.Value!;
+        Assert.That(after, Is.Not.SameAs(before));
+        Assert.That(SyncedFolder.GetText((Scene)after.Items[0]).Text.Value, Is.EqualTo("Studio"));
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same }, "The two are not the same.");
+        string kept = TestShell.Configuration.ViewConfig.RecentProjects.Single(file => file != here && Path.GetFileName(file).StartsWith("trip", StringComparison.Ordinal));
+        Assert.That(SyncedFolder.ReadText(kept), Is.EqualTo("Laptop"));
+        await Laptop.Sync.UndoAsync(before.Id.Value);
+        Assert.That(SyncedFolder.GetText((Scene)TestShell.Project.CurrentProject.Value!.Items[0]).Text.Value, Is.EqualTo("Laptop"));
+    }
+
+    [AvaloniaTest]
+    public async Task A_picture_that_comes_later_shows_in_the_open_project()
+    {
+        string photo = Studio.Drive.WriteImage("pictures/photo.png", SKColors.Red);
+        string there = await Studio.CreateProjectAsync("holiday", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(photo));
+        // Until the window is there, nothing but the documents comes.
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string picture = Path.Combine(_folder, "holiday", "resources", "photo.png");
+        int asked = 0;
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        string here = await Laptop.Sync.CopyHereAsync(Studio.Key, ProjectReader.ReadId(there)!.Value.ToString(), CancellationToken.None);
+        await TestShell.Project.OpenProject(here);
+        TestShell.Editor.ActivateTabItem((Scene)TestShell.Project.CurrentProject.Value!.Items[0]);
+        ImageSource image = ShownEditor.Scene.Children.SelectMany(element => element.Objects).OfType<SourceImage>().Single().Source.Value!;
+        // As the preview has it for as long as the project is open.
+        using ImageSource.Resource shown = image.ToResource(new CompositionContext(MediaTime.Zero));
+        Assert.That(here, Is.EqualTo(Path.Combine(_folder, "holiday", "holiday.bep")));
+        Assert.That(TestShell.Configuration.ViewConfig.RecentProjects, Does.Contain(here));
+        Assert.That(picture, Does.Not.Exist);
+        Assert.That(shown.IsOffline, Is.True);
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Receiving, Done: 0, Total: > 0 }, "The user does not hear that something is to come.");
+
+        held.SetResult();
+
+        await UntilAsync(() => Measure(shown, image) == new PixelSize(4, 4), "The picture does not show.");
+        Assert.That(ShownEditor.HistoryManager.CanUndo, Is.False);
+        await UntilAsync(() => Laptop.GetStatus(here) is { State: SyncedState.Same }, "The two are not the same.");
+        Assert.That(TestShell.Project.CurrentProject.Value!.Items[0], Is.SameAs(ShownEditor.Scene));
+    }
+
+    [AvaloniaTest]
+    public async Task A_renamed_project_goes_on()
+    {
+        (string here, string there) = await ShareAsync();
+        TestShell.MainViewModel.ProjectDiskRename.PromptNewNameAsync = _ => Task.FromResult<string?>("holiday");
+        string? moved;
+        try
+        {
+            moved = await TestShell.MainViewModel.ProjectDiskRename.RenameAsync(here);
+        }
+        finally
+        {
+            TestShell.MainViewModel.ProjectDiskRename.PromptNewNameAsync = null;
+        }
+
+        Assert.That(moved, Is.Not.Null.And.Not.EqualTo(here));
+        TestShell.Editor.ActivateTabItem((Scene)TestShell.Project.CurrentProject.Value!.Items[0]);
+        await SetTextAsync(ShownEditor, "Two");
+        await TestShell.Project.CloseProjectAsync();
+        await UntilAsync(() => SyncedFolder.ReadText(there) == "Two", "The change did not arrive.");
+        Assert.That(Laptop.Sync.Find(moved!), Is.Not.Null);
+    }
+
+    // The next start could be on the other computer.
+    [AvaloniaTest]
+    public async Task Beutl_waits_with_its_end_until_the_other_computer_has_the_change()
+    {
+        (string here, string there) = await ShareAsync();
+        await SetTextAsync(ShownEditor, "Two");
+        Studio.Drive.Services.Loaded.Add(there);
+        await TestShell.Project.CloseProjectAsync();
+
+        await Laptop.Sync.FinishAsync(TestLimits.Hang);
+        await Laptop.StopAsync();
+
+        Studio.Close(there);
+        await UntilAsync(() => SyncedFolder.ReadText(there) == "Two", "The change did not arrive.");
+        Assert.That(here, Does.Exist);
+    }
+}

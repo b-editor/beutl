@@ -1,0 +1,215 @@
+﻿using System.Text.Json.Nodes;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
+using Beutl.Media.Source;
+using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
+using Beutl.Serialization;
+using Beutl.Services.ComputerExports;
+using Beutl.Services.ProjectSync;
+using SkiaSharp;
+
+namespace Beutl.HeadlessUITests.ProjectSync;
+
+// The drive of a computer in a test, with projects as Beutl saves them.
+internal sealed class SyncedFolder : IDisposable
+{
+    public SyncedFolder()
+    {
+        Services = new TestSyncServices(this);
+    }
+
+    public string Path { get; } = Directory.CreateTempSubdirectory("beutl-project-sync-").FullName;
+
+    public TestSyncServices Services { get; }
+
+    public string Get(string path) => System.IO.Path.GetFullPath(System.IO.Path.Combine([Path, .. path.Split('/')]));
+
+    public string Write(string path, string text = "")
+    {
+        string file = Get(path);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
+        return file;
+    }
+
+    public string WriteImage(string path, SKColor color)
+    {
+        string file = Get(path);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+        using var bitmap = new SKBitmap(4, 4);
+        bitmap.Erase(color);
+        using FileStream stream = File.Create(file);
+        bitmap.Encode(stream, SKEncodedImageFormat.Png, 100);
+        return file;
+    }
+
+    // A project in a folder of its own, with a scene that has an element for each of the objects.
+    public string CreateProject(string name, params EngineObject[] objects)
+    {
+        string file = Get($"projects/{name}/{name}.bep");
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+        var scene = new Scene(96, 54, "Main") { Uri = UriHelper.CreateFromPath(Get($"projects/{name}/Main/Main.scene")) };
+        for (int i = 0; i < objects.Length; i++) AddElement(scene, $"{i}.belm", objects[i], i);
+        var project = new Project { Uri = UriHelper.CreateFromPath(file) };
+        project.Items.Add(scene);
+        CoreSerializer.StoreToUri(project, project.Uri);
+        return file;
+    }
+
+    public static Element AddElement(Scene scene, string file, EngineObject obj, int layer)
+    {
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = layer },
+            Uri = UriHelper.CreateFromPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(scene.Uri!.LocalPath)!, file)),
+        };
+        element.Objects.Add(obj);
+        scene.Children.Add(element);
+        return element;
+    }
+
+    // Loads the project, lets change do something to it, and saves it.
+    public static void Edit(string file, Action<Scene> change)
+    {
+        Project project = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
+        change((Scene)project.Items[0]);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+    }
+
+    public static void SetText(string file, string text) => Edit(file, scene => GetText(scene).Text.Value = text);
+
+    public static TextBlock GetText(Scene scene) => scene.Children.OrderBy(element => element.ZIndex.Value).SelectMany(element => element.Objects).OfType<TextBlock>().First();
+
+    public static string ReadText(string file) => GetText((Scene)CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file)).Items[0]).Text.Value!;
+
+    public static SourceImage CreateImage(string path) => new() { Source = { Value = ImageSource.Open(path) } };
+
+    // Has the image of an element come from somewhere else, as when a document was made on another computer.
+    public static void NameImage(string element, string reference)
+    {
+        string before = ReadJson(element)["Objects"]![0]!["Source"]!.GetValue<string>();
+        File.WriteAllText(element, File.ReadAllText(element).Replace(before, reference, StringComparison.Ordinal));
+    }
+
+    public static TextBlock CreateText(string text) => new() { Text = { Value = text } };
+
+    // The files of the sources of the first scene, in the order of the elements.
+    public static string[] ReadImages(string file)
+        => [.. ((Scene)CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file)).Items[0]).Children.OrderBy(element => element.ZIndex.Value)
+            .SelectMany(element => element.Objects).OfType<SourceImage>().Select(image => image.Source.Value!.Uri.LocalPath)];
+
+    public Task<ProjectReading> ReadAsync(string file, SyncedFiles? known = null) => ProjectReader.ReadAsync(file, known ?? SyncedFiles.None, Services, CancellationToken.None);
+
+    // Every file of the project but those that belong to this computer, with its text.
+    public static Dictionary<string, string> ReadAll(string file)
+    {
+        string folder = System.IO.Path.GetDirectoryName(file)!;
+        return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(path => (Path: System.IO.Path.GetRelativePath(folder, path).Replace(System.IO.Path.DirectorySeparatorChar, '/'), File: path))
+            .Where(path => !path.Path.Split('/').Contains(".beutl")).ToDictionary(path => path.Path, path => File.ReadAllText(path.File));
+    }
+
+    public static JsonObject ReadJson(string file) => (JsonObject)JsonNode.Parse(File.ReadAllText(file))!;
+
+    public void Dispose() => Directory.Delete(Path, recursive: true);
+}
+
+// A computer whose windows are only names of files.
+internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncServices(TestShell.FontManager, new ContentHashes(null))
+{
+    private readonly object _gate = new();
+    private readonly List<string> _projects = [];
+
+    public Dictionary<string, string> SharedFolders { get; } = [];
+
+    public override SharedMediaFolders SharedMediaFolders => new(SharedFolders, folder.Get("shared"));
+
+    public override string ComputerName => "Test PC";
+
+    // The projects that a window has loaded.
+    public HashSet<string> Loaded { get; } = [];
+
+    // Those that a window has closed and opened again.
+    public List<string> Reopened { get; } = [];
+
+    public List<string> Arrived { get; } = [];
+
+    // What happens whenever a project is read, after its documents and before the rest.
+    public Action? Reading { get; set; }
+
+    public override IReadOnlyCollection<string> ProtectedFolders
+    {
+        get
+        {
+            Reading?.Invoke();
+            return base.ProtectedFolders;
+        }
+    }
+
+    public bool HasHistory { get; set; }
+
+    // What the windows are busy with before a project can be changed.
+    public Func<Task>? Busy { get; set; }
+
+    public long? FreeSpace { get; set; }
+
+    public override long? GetFreeSpace(string folder) => FreeSpace ?? base.GetFreeSpace(folder);
+
+    public IReadOnlyList<string> Projects { get { lock (_gate) return [.. _projects]; } }
+
+    public override Task<string> GetProjectsFolderAsync() => Task.FromResult(folder.Get("projects"));
+
+    public override Task<IReadOnlyList<string>> GetProjectsAsync() => Task.FromResult(Projects);
+
+    public override Task AddProjectAsync(string file)
+    {
+        lock (_gate) _projects.Add(file);
+        return Task.CompletedTask;
+    }
+
+    public override Task RemoveProjectAsync(string file)
+    {
+        lock (_gate) _projects.Remove(file);
+        return Task.CompletedTask;
+    }
+
+    public override Task LookAtWindowsAsync(string file, Action<bool> tell)
+    {
+        lock (_gate) tell(Loaded.Contains(file));
+        return Task.CompletedTask;
+    }
+
+    public override async Task<bool> TryChangeAsync(string file, Func<Task> change)
+    {
+        if (Busy is { } busy) await busy();
+        lock (_gate)
+        {
+            if (Loaded.Contains(file)) return false;
+        }
+
+        await change();
+        return true;
+    }
+
+    public override async Task<bool> ReplaceAsync(string file, Func<Task> change)
+    {
+        await change();
+        lock (_gate)
+        {
+            if (Loaded.Contains(file)) Reopened.Add(file);
+        }
+
+        return true;
+    }
+
+    public override void OnFilesArrived(string file, IReadOnlyList<string> files)
+    {
+        lock (_gate) Arrived.AddRange(files);
+    }
+
+    public override Task<bool> IsInHistoryAsync(string file) => Task.FromResult(HasHistory);
+}

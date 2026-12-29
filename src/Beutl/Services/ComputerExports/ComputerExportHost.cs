@@ -77,6 +77,8 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         }
     }
 
+    private IDisposable Offer(RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files) => _host.OfferContents(computer, files);
+
     private HostedExport? Find(RemotePublicKey computer, Guid id)
     {
         lock (_gate) return _exports.GetValueOrDefault((computer.Value, id));
@@ -91,7 +93,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             try
             {
                 // One whose day is over goes at once.
-                if (HostedExport.Read(_services, _host.OfferContents, folder) is { } export) Add(export);
+                if (HostedExport.Read(_services, Offer, folder) is { } export) Add(export);
                 else Directory.Delete(folder, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -129,7 +131,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
 
             // Of its own: what is left of an earlier export with the ID can still be on its way out.
             string folder = Path.Combine(_directory, Guid.NewGuid().ToString("N"));
-            var export = new HostedExport(_services, _host.OfferContents, folder, computer, _nameOf(computer), parameters.Id, parameters.Job)
+            var export = new HostedExport(_services, Offer, folder, computer, _nameOf(computer), parameters.Id, parameters.Job)
             {
                 StoppedWithItsQueue = StopAll,
             };
