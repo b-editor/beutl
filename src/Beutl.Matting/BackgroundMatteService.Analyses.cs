@@ -28,6 +28,8 @@ public sealed partial class BackgroundMatteService
     // The one that runs, and the first of those that wait for a download.
     private Analysis? _current;
     private Analysis? _installing;
+    // The download that the user stopped has not ended yet.
+    private bool _isCancelingDownload;
 
     public event EventHandler? AnalysesChanged;
 
@@ -68,6 +70,13 @@ public sealed partial class BackgroundMatteService
         public bool IsStopped { get; set; }
 
         public bool AskedForModel { get; set; }
+
+        // The user, or an export, has asked to go on, which also tries a download again that failed or was canceled. Only where a matte is
+        // missing is there anything to download for.
+        public bool AsksAgain { get; set; }
+
+        // The content of the file as whoever draws it or exports it has seen it last.
+        public string? SeenSource { get; set; }
 
         public BackgroundMatteFailure? Failure { get; set; }
 
@@ -368,12 +377,14 @@ public sealed partial class BackgroundMatteService
         lock (_lock)
         {
             analysis.IsStopped = true;
+            analysis.AsksAgain = false;
             if (_current == analysis)
                 _current = null;
             if (_installing == analysis)
                 _installing = null;
-            // Another one that goes on keeps the download going, for either accuracy.
-            if ((analysis.Model ?? _models.GetName(analysis.Subject.Accuracy)) is { } model
+            // An export that waits for it keeps the download going, and another one that goes on, for either accuracy.
+            if (!analysis.Handles.Any(handle => handle.IsUrgent)
+                && (analysis.Model ?? _models.GetName(analysis.Subject.Accuracy)) is { } model
                 && !_analyses.Any(other => other != analysis && (!other.IsStopped || other.IsUrgent)
                     // One that has not been looked at yet may need it.
                     && (other.IsPrepared ? other.Missing.Count > 0 : !other.Wanted.IsEmpty)
@@ -385,15 +396,18 @@ public sealed partial class BackgroundMatteService
         }
 
         if (unneeded != null && _models.GetDownload(unneeded).State == MatteModelDownloadState.Downloading)
+        {
+            lock (_lock)
+                _isCancelingDownload = true;
             _models.CancelDownload(unneeded);
+        }
+
         Wake();
         Changed();
     }
 
     private void GoOn(Analysis analysis, bool keepsStop)
     {
-        string? model;
-        bool needsModel;
         lock (_lock)
         {
             if (!keepsStop)
@@ -409,20 +423,7 @@ public sealed partial class BackgroundMatteService
                     _failed.Remove(entry);
             }
 
-            model = analysis.Model ?? _models.GetName(analysis.Subject.Accuracy);
-            needsModel = model != null && _models.GetDownload(model).State != MatteModelDownloadState.Ready;
-            // Claimed before the download is asked for, so that the thread that analyses does not ask as well.
-            analysis.AskedForModel = needsModel;
-        }
-
-        if (needsModel)
-        {
-            MatteModelDownload download = _models.Download(model!, isAskedFor: true);
-            if (download.State == MatteModelDownloadState.Failed)
-            {
-                lock (_lock)
-                    Fail(analysis, download);
-            }
+            analysis.AsksAgain = true;
         }
 
         Wake();
@@ -537,6 +538,7 @@ public sealed partial class BackgroundMatteService
     {
         lock (_lock)
         {
+            analysis.SeenSource = source;
             if (analysis.Sources is not { } sources || sources.Source == source)
                 return;
 
@@ -564,12 +566,14 @@ public sealed partial class BackgroundMatteService
     {
         Analysis? analysis;
         MatteFrameSet wanted;
+        string? seen;
         lock (_lock)
         {
             analysis = _analyses.FirstOrDefault(item => item.Failure == null && !item.Wanted.IsEmpty && !item.IsPrepared);
             if (analysis == null)
                 return false;
             wanted = analysis.Wanted;
+            seen = analysis.SeenSource;
         }
 
         MatteSources? sources;
@@ -595,7 +599,8 @@ public sealed partial class BackgroundMatteService
         List<int> missing = sources.FindMissing(wanted.Enumerate(), foreign);
         lock (_lock)
         {
-            if (!analysis.Wanted.Equals(wanted))
+            // More is wanted, or another file took the place of this one, while it was looked through.
+            if (!analysis.Wanted.Equals(wanted) || (analysis.SeenSource != seen && analysis.SeenSource != sources.Source))
                 return true;
 
             MatteFrameSet known = analysis.Sources == null ? MatteFrameSet.Empty : analysis.Known;
@@ -817,10 +822,31 @@ public sealed partial class BackgroundMatteService
             return false;
 
         MatteModelDownload download = _models.GetDownload(model);
-        if (download.State == MatteModelDownloadState.Missing && !analysis.AskedForModel)
+        bool asks;
+        lock (_lock)
         {
-            download = _models.Download(model, isAskedFor: analysis.IsUrgent);
-            analysis.AskedForModel = true;
+            // Who asks while the download that was stopped is still ending wants the next one.
+            bool isEnding = _isCancelingDownload && download.State == MatteModelDownloadState.Downloading;
+            if (!isEnding)
+            {
+                _isCancelingDownload = false;
+                if (download.State is MatteModelDownloadState.Ready or MatteModelDownloadState.Downloading)
+                    analysis.AsksAgain = false;
+            }
+
+            asks = analysis.AsksAgain && !isEnding;
+        }
+
+        if (asks || (download.State == MatteModelDownloadState.Missing && !analysis.AskedForModel))
+        {
+            // Claimed first, as the download can end before it returns.
+            lock (_lock)
+            {
+                analysis.AsksAgain = false;
+                analysis.AskedForModel = true;
+            }
+
+            download = _models.Download(model, isAskedFor: asks || analysis.IsUrgent);
         }
 
         switch (download.State)

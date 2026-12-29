@@ -42,13 +42,15 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     // Called on a worker once everything is encoded, and before the files are put in place.
     public Action? Publishing { get; init; }
 
-    // How long the last run prepared before it rendered, which is no measure of how fast it renders.
+    // How long the last run prepared before it rendered, with every time that it had to encode again, which is no measure of how fast it
+    // renders.
     public TimeSpan Preparation { get; private set; }
 
     // The files that it wrote, the first one being the one that was asked for, and the size of all of them.
     public async Task<(IReadOnlyList<string> Files, long Bytes)> RunAsync(
         FontManager fonts, DecoderRegistry decoders, OutputProgressTracker progress, CancellationToken cancellationToken)
     {
+        Preparation = TimeSpan.Zero;
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -105,8 +107,16 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
         };
         return Task.Run(async () =>
         {
-            ExportJobResult done = await job.RunAsync(encoder, destinationFile, cancellationToken).ConfigureAwait(false);
-            Preparation = done.PreparationTime;
+            ExportJobResult done;
+            try
+            {
+                done = await job.RunAsync(encoder, destinationFile, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                Preparation += job.PreparationTime;
+            }
+
             // An encoder that writes several files may not write the file that was named.
             IReadOnlyList<string> files = done.PublishedFiles.Count > 0 ? done.PublishedFiles : [Path.GetFullPath(destinationFile)];
             return (files, files.Sum(GetFileSize));

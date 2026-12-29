@@ -4,6 +4,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.Media.Mattes;
 using Beutl.Media.Source;
@@ -149,6 +150,17 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
 
             case DrawableTimeController.Resource controller:
                 Find(controller.Target, shots);
+                break;
+
+            // A scene that is shown draws its transitions and track mattes with these.
+            case ClipTransitionPresenter.Resource transition:
+                foreach (Drawable.Resource child in transition.From.Concat(transition.To))
+                    Find(child, shots);
+                break;
+
+            case TrackMattePresenter.Resource masked:
+                foreach (Drawable.Resource child in masked.Content.Drawables.Concat(masked.Matte?.Drawables ?? []))
+                    Find(child, shots);
                 break;
 
             case SceneDrawable.Resource { Frame: { } frame }:

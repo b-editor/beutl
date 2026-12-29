@@ -39,6 +39,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     /// </summary>
     public Func<EncodingController, CancellationToken, ValueTask>? PrepareAsync { get; init; }
 
+    /// <summary>How long the mattes of removed backgrounds took, also where the export fails after them.</summary>
+    public TimeSpan PreparationTime { get; private set; }
+
     /// <summary>Told how far the subjects of the pictures whose backgrounds are removed are, before anything renders.</summary>
     public IProgress<BackgroundMattePreparationProgress>? PreparationProgress { get; init; }
 
@@ -68,7 +71,6 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         bool audioEnabled = controller.IsAudioEnabled;
         // What keeps the mattes counted as wanted while the export draws.
         IDisposable? mattes = null;
-        var preparation = TimeSpan.Zero;
         if (videoEnabled)
         {
             // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
@@ -81,7 +83,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
                 Scene, ExportRange.From(Scene), FrameRate, new SceneRenderServices(fonts, decoders), PreparationProgress, cancellationToken)
                 .ConfigureAwait(false);
             if (mattes != null)
-                preparation = Stopwatch.GetElapsedTime(start);
+                PreparationTime = Stopwatch.GetElapsedTime(start);
         }
 
         using IDisposable? wanted = mattes;
@@ -123,7 +125,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             providers.FrameProvider.FrameCount,
             providers.SampleProvider.SampleCount)
         {
-            PreparationTime = preparation,
+            PreparationTime = PreparationTime,
         };
     }
 }

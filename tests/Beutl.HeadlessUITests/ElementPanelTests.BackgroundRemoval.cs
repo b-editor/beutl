@@ -94,8 +94,11 @@ public sealed partial class ElementPanelTests
             Assert.That(failed.ToolTip, Does.Contain("github.com"));
         });
 
-        host.Models.State = MatteModelDownloadState.Ready;
+        // Nothing but the user's asking lets it go on.
+        host.Models.AfterRetry = MatteModelDownloadState.Ready;
         host.Models.Open();
+        HeadlessTestHelpers.Render(4);
+        Assert.That(Model(panel).Row.Value?.Action, Is.EqualTo(BackgroundRemovalAction.Retry));
         Click(panel, "linkButton");
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {

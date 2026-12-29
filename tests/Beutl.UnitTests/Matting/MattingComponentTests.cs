@@ -230,6 +230,78 @@ public sealed class MattingComponentTests
     }
 
     [Test]
+    public async Task The_two_downloads_are_told_as_one_until_the_last_is_done()
+    {
+        var goOn = new TaskCompletionSource();
+        var server = new FakeServer(request => FakeServer.Ok(new HeldStream(
+            request.RequestUri!.AbsoluteUri == LibraryUrl ? _library
+            : request.RequestUri.AbsoluteUri == PluginUrl ? _plugin
+            : "something else"u8.ToArray(), goOn.Task)));
+        using MatteModels models = Models(server);
+        long runtimeSize = _library.Length + _plugin.Length;
+        MatteModelDownload before = models.GetDownload(MatteModelNames.BiRefNet);
+
+        MatteModelDownload started = models.Download(MatteModelNames.BiRefNet, isAskedFor: false);
+        goOn.SetResult();
+        // What the server has for the model is not the published one.
+        MatteModelDownload failed = await WaitForAsync(models, download => download.State == MatteModelDownloadState.Failed);
+        int requests = server.Requests.Length;
+        MatteModelDownload again = models.Download(MatteModelNames.BiRefNet, isAskedFor: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before.State, Is.EqualTo(MatteModelDownloadState.Missing));
+            Assert.That(started.State, Is.EqualTo(MatteModelDownloadState.Downloading));
+            Assert.That(started.BytesTotal, Is.EqualTo(runtimeSize + BackgroundModelComponent.DownloadSize));
+            Assert.That((failed.BytesDone, failed.BytesTotal), Is.EqualTo((runtimeSize, started.BytesTotal)).Using<(long Done, long Total)>(
+                (actual, expected) => actual.Done >= expected.Done && actual.Total == expected.Total), "What is installed counts as done.");
+            Assert.That(failed.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
+            Assert.That(again.State, Is.EqualTo(MatteModelDownloadState.Failed));
+            Assert.That(server.Requests, Has.Length.EqualTo(requests), "Only the user tries again.");
+        });
+
+        models.Download(MatteModelNames.BiRefNet, isAskedFor: true);
+        await WaitForAsync(models, download => download.State == MatteModelDownloadState.Failed && server.Requests.Length > requests);
+    }
+
+    [Test]
+    public async Task A_download_that_the_user_canceled_waits_to_be_asked_for()
+    {
+        var never = new TaskCompletionSource();
+        var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(_library, never.Task)));
+        using MatteModels models = Models(server);
+        models.Download(MatteModelNames.BiRefNet, isAskedFor: false);
+
+        models.CancelDownload(MatteModelNames.BiRefNet);
+        await WaitForAsync(models, download => download.State == MatteModelDownloadState.Missing);
+        MatteModelDownload byItself = models.Download(MatteModelNames.BiRefNet, isAskedFor: false);
+        MatteModelDownload asked = models.Download(MatteModelNames.BiRefNet, isAskedFor: true);
+
+        Assert.That((byItself.State, asked.State), Is.EqualTo((MatteModelDownloadState.Missing, MatteModelDownloadState.Downloading)));
+
+        models.CancelDownload(MatteModelNames.BiRefNet);
+        await WaitForAsync(models, download => download.State == MatteModelDownloadState.Missing);
+    }
+
+    [Test]
+    public async Task What_is_installed_has_nothing_to_download()
+    {
+        FakeServer server = Server();
+        PutOld(ModelFolder, "1", BackgroundModelComponent.FileName, days: 0);
+        using MatteModels models = Models(server);
+
+        models.Download(MatteModelNames.BiRefNet, isAskedFor: true);
+        await WaitForAsync(models, download => download.State == MatteModelDownloadState.Ready);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(server.Requests, Is.EqualTo(new[] { LibraryUrl, PluginUrl }), "The model was there.");
+            Assert.That(models.Download(MatteModelNames.BiRefNet, isAskedFor: true), Is.EqualTo(MatteModelDownload.Ready));
+            Assert.That(models.GetDownload(MatteModelNames.Vision), Is.EqualTo(MatteModelDownload.Ready));
+        });
+    }
+
+    [Test]
     public void A_render_is_told_when_the_model_cannot_be_installed()
     {
         var server = new FakeServer(_ => FakeServer.Ok("something else"u8.ToArray()));
@@ -272,6 +344,34 @@ public sealed class MattingComponentTests
         var manager = new RuntimeComponentManager(_home, () => server);
         _managers.Add(manager);
         return manager;
+    }
+
+    private MatteModels Models(FakeServer server)
+    {
+        var models = new MatteModels(Manager(server), _home, Runtime(), new BackgroundModelComponent(_home));
+        models.Register();
+        return models;
+    }
+
+    private async Task<MatteModelDownload> WaitForAsync(MatteModels models, Func<MatteModelDownload, bool> condition)
+    {
+        using var changed = new SemaphoreSlim(0);
+        Action release = () => changed.Release();
+        models.DownloadChanged += release;
+        try
+        {
+            while (true)
+            {
+                MatteModelDownload now = models.GetDownload(MatteModelNames.BiRefNet);
+                if (condition(now))
+                    return now;
+                await changed.WaitAsync(_timeout.Token);
+            }
+        }
+        finally
+        {
+            models.DownloadChanged -= release;
+        }
     }
 
     private static string PutOld(string parent, string version, string marker, int days)

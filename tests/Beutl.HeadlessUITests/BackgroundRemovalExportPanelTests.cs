@@ -6,6 +6,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels.Export;
 using Beutl.Views.Export;
 
 namespace Beutl.HeadlessUITests;
@@ -38,7 +39,8 @@ public sealed class BackgroundRemovalExportPanelTests
         // A few frames, which tell how long one takes.
         host.Models.Allow(10);
         await harness.OpenPanelAsync();
-        await WaitAsync(harness, () => harness.Panel.TimeText.Value.Contains("解析 約"));
+        // 52 of the 62 frames at 6.4 s each, written as the panel writes the time of an export.
+        await WaitAsync(harness, () => harness.Panel.TimeText.Value == "解析 約5分33秒");
 
         var view = new ExportPanelView { DataContext = harness.Panel };
         var window = new Window { Content = view, Width = 440, Height = 700 };
@@ -52,10 +54,16 @@ public sealed class BackgroundRemovalExportPanelTests
             {
                 Assert.That(harness.Notices, Does.Contain("「猫とコーヒー」の背景除去の解析が残っています。書き出しの前に解析します。"));
                 Assert.That(harness.Panel.Notices.Single(notice => notice.IsPending).IsWarning, Is.False);
-                // 52 of the 62 frames at 6.4 s each, written as the panel writes the time of an export.
-                Assert.That(harness.Panel.TimeText.Value, Is.EqualTo("解析 約5分33秒"));
                 Assert.That(harness.Panel.CanExport.Value, Is.True, "the analysis does not keep the export from starting");
             });
+
+            // A sound has no background, also when the analysis is looked at again.
+            await harness.SelectAsync(ExportPurpose.Audio);
+            await harness.Panel.RefreshAnalysisAsync();
+            Assert.That(harness.Panel.Notices.Any(notice => notice.IsPending), Is.False);
+            Assert.That(harness.Panel.TimeText.Value, Does.Not.Contain("解析"));
+            await harness.SelectAsync(ExportPurpose.Mp4);
+            await WaitAsync(harness, () => harness.Panel.Notices.Any(notice => notice.IsPending));
 
             host.Models.Open();
             await WaitAsync(harness, () => harness.Panel.Notices.All(notice => !notice.IsPending));

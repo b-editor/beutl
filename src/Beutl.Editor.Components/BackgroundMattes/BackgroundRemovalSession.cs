@@ -481,7 +481,8 @@ internal sealed class BackgroundRemovalSession : IDisposable
             return null;
 
         int count = (int)Math.Min(end - first, int.MaxValue / 2);
-        var tracks = new Dictionary<(BackgroundMatteSubject, BackgroundRemoval, bool), int[]>();
+        // The last part tells apart what is shown several times at once, as of a scene that an element shows twice.
+        var tracks = new Dictionary<(BackgroundMatteSubject, BackgroundRemoval, bool, int), int[]>();
         var shots = new List<BackgroundRemovalShot>();
         for (int batch = 0; batch < count; batch += BatchSize)
         {
@@ -496,11 +497,18 @@ internal sealed class BackgroundRemovalSession : IDisposable
                         _finder.Find(element, MediaTime.FromFrames(first + i, rate), shots, token);
                         foreach (BackgroundRemovalShot shot in shots)
                         {
-                            (BackgroundMatteSubject, BackgroundRemoval, bool) key = (shot.Subject, shot.Effect, shot.ReducesFlicker);
-                            if (!tracks.TryGetValue(key, out int[]? frames))
+                            int[]? frames;
+                            for (int occurrence = 0; ; occurrence++)
                             {
-                                tracks[key] = frames = new int[count];
-                                Array.Fill(frames, -1);
+                                var key = (shot.Subject, shot.Effect, shot.ReducesFlicker, occurrence);
+                                if (!tracks.TryGetValue(key, out frames))
+                                {
+                                    tracks[key] = frames = new int[count];
+                                    Array.Fill(frames, -1);
+                                }
+
+                                if (frames[i] < 0)
+                                    break;
                             }
 
                             frames[i] = shot.Frame;

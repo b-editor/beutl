@@ -195,6 +195,66 @@ public sealed class BackgroundMatteAnalysisTests
         });
     }
 
+    // The project can come from a computer that has made every matte, and this one can be offline.
+    [Test]
+    public async Task An_export_that_has_every_matte_downloads_nothing()
+    {
+        BackgroundMatteWanted[] wanted = [new(Subject(), MatteFrameSet.Range(0, 5))];
+        using (var there = new Models())
+        using (BackgroundMatteService service = Create(there))
+            (await service.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        using var models = new Models { State = MatteModelDownloadState.Missing, AfterAsking = MatteModelDownloadState.Failed };
+        using BackgroundMatteService again = Create(models);
+        (await again.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        Assert.That(models.Asked, Is.Empty);
+    }
+
+    [Test]
+    public async Task Stopping_in_the_editor_leaves_the_download_to_the_export_that_waits_for_it()
+    {
+        using var models = new Models { State = MatteModelDownloadState.Missing, AfterAsking = MatteModelDownloadState.Downloading };
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        Task<IDisposable> preparing = service.PrepareAsync([new(Subject(), MatteFrameSet.Range(0, 3))], null, CancellationToken.None);
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+
+        analysis.Stop();
+        int canceled = models.Canceled;
+        models.Change(MatteModelDownloadState.Ready);
+        (await preparing.WaitAsync(s_limit)).Dispose();
+
+        Assert.That((canceled, models.Seen.Count), Is.EqualTo((0, 3)));
+    }
+
+    // The files that were being written are put away first.
+    [Test]
+    public void Going_on_while_the_stopped_download_still_ends_starts_the_next_one()
+    {
+        using var models = new Models
+        {
+            State = MatteModelDownloadState.Missing,
+            AfterAsking = MatteModelDownloadState.Downloading,
+            EndsLater = true,
+        };
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+
+        analysis.Stop();
+        analysis.Resume();
+        // The worker has looked at the analysis once it has made this one.
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        models.AfterAsking = MatteModelDownloadState.Ready;
+        models.Change(MatteModelDownloadState.Missing);
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.That(models.Asked, Is.EqualTo(new[] { false, true }));
+    }
+
     // Both accuracies need the same files.
     [Test]
     public void Stopping_keeps_the_download_that_an_analysis_with_the_other_accuracy_needs()
@@ -719,6 +779,9 @@ public sealed class BackgroundMatteAnalysisTests
 
         public int Canceled { get; private set; }
 
+        // Whether a download that is canceled goes on until the test ends it.
+        public bool EndsLater { get; init; }
+
         public event Action? DownloadChanged;
 
         public void CountCall() => Interlocked.Increment(ref _calls);
@@ -753,7 +816,8 @@ public sealed class BackgroundMatteAnalysisTests
         public void CancelDownload(string name)
         {
             Canceled++;
-            Change(MatteModelDownloadState.Missing);
+            if (!EndsLater)
+                Change(MatteModelDownloadState.Missing);
         }
 
         public void Dispose()
