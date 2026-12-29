@@ -151,8 +151,10 @@
                                                   Header="{x:Static lang:SettingsStrings.ProxyStoreMaxTotalGiB}"
                                                   local:SettingsSyncRow.Keys="ProxyStore.MaxTotalBytes">
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <TextBox MinWidth="250"
+                                <TextBox x:Name="ProxyStoreMaxTotalGiBBox"
+                                         MinWidth="250"
                                          VerticalAlignment="Center"
+                                         LostFocus="OnProxyStoreMaxTotalGiBLostFocus"
                                          Text="{Binding ProxyStoreMaxTotalGiB.Value}">
                                     <TextBox.InnerRightContent>
                                         <TextBlock Margin="8,0"
