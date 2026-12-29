@@ -83,7 +83,8 @@ internal sealed partial class ProjectSynchronizer
         methods.AddForComputers<RemoteComputerProjectParams, object?>(capability, RemoteComputerProjectMethods.Leave,
             (session, parameters, _) =>
             {
-                if (FindEntry(parameters.Id) is { } entry) Track(ForgetAsync(entry, session.Peer, isCalledBack: true));
+                // While the project is being sent there again, this is still about what was before.
+                if (FindEntry(parameters.Id) is { } entry && !IsBeingSent(entry, session.Peer)) Track(ForgetAsync(entry, session.Peer, isCalledBack: true));
                 return Task.FromResult<object?>(null);
             });
     }
@@ -116,11 +117,12 @@ internal sealed partial class ProjectSynchronizer
             left.Count > 0 ? left : null);
     }
 
-    private RemoteComputerProjectState Describe(Entry entry, RemotePublicKey computer)
+    // project is how it was at a moment, instead of how it is now.
+    private RemoteComputerProjectState Describe(Entry entry, RemotePublicKey computer, SyncedProject? project = null)
     {
         lock (_gate)
         {
-            SyncedProject info = entry.Info;
+            SyncedProject info = project ?? entry.Info;
             long missing = GetWanted(entry, computer).Sum(content => content.Size);
             return new RemoteComputerProjectState(info.Id, info.Name, info.Changes, info.ChangedAt, info.Contents, entry.IsShown, missing > 0 ? missing : null, entry.Problem switch
             {
@@ -198,6 +200,11 @@ internal sealed partial class ProjectSynchronizer
         if (entry.Info.File is not null) await RefreshAsync(entry, _closing.Token).ConfigureAwait(false);
         Hear(computer, state);
         GetPartner(computer).Wake();
+    }
+
+    private bool IsBeingSent(Entry entry, RemotePublicKey computer)
+    {
+        lock (_gate) return entry.SendingTo.Contains(computer);
     }
 
     private static string CreateCopyId() => Guid.NewGuid().ToString("N")[..12];
@@ -320,7 +327,8 @@ internal sealed partial class ProjectSynchronizer
             }
 
             before?.Dispose();
-            return new RemoteComputerProjectOffer(Describe(entry, computer), version);
+            // The user can have chosen a version meanwhile, and what is replaced by that is not in the offered one.
+            return new RemoteComputerProjectOffer(Describe(entry, computer, info), version);
         }
         catch (ProjectNotSyncableException ex)
         {
