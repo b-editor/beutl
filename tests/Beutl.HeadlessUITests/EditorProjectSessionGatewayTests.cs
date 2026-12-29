@@ -126,6 +126,51 @@ public class EditorProjectSessionGatewayTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task OpenProject_refuses_a_newer_project_in_an_empty_window_without_blocking_a_phone()
+    {
+        await TestReset.ResetShellAsync();
+        string newer = TwoMainWindows.WriteProject("gateway-newer-empty");
+        RemoteProjectOpenTests.SetMinAppVersion(newer, "99.0.0");
+        string valid = TwoMainWindows.WriteProject("gateway-phone");
+        var recent = TestShell.Configuration.ViewConfig.RecentProjects;
+        await using var phone = await RemoteProjectOpenTests.Harness.StartAsync(TestShell.NewWorkspace("gateway-remote"));
+        recent.Insert(0, valid);
+        Window window = RemoteProjectOpenTests.ShowDialogWindow();
+        try
+        {
+            string id = (await phone.ListAsync()).Single(project => project.Path == valid).Id;
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            Task<ProjectSessionResult> opening = CreateGateway().OpenProjectAsync(newer).AsTask();
+            var second = phone.OpenAsync(id, TimeSpan.FromMinutes(1));
+            await RemoteProjectOpenTests.WaitWithoutDialogAsync(opening, window);
+
+            ReconcileException? refused = await Assert.ThrowsAsync<ReconcileException>(() => opening);
+            var opened = await second;
+            Assert.Multiple(() =>
+            {
+                Assert.That(refused!.Error.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+                Assert.That(refused.Error.Target, Is.EqualTo(newer));
+                Assert.That(refused.Error.Message, Does.Contain("requires Beutl 99.0.0 or later"));
+                Assert.That(refused.Error.Hint, Is.EqualTo("Open it with Beutl 99.0.0 or later."));
+                Assert.That(RemoteProjectOpenTests.VersionNotices(notifications), Is.EqualTo(new[]
+                {
+                    (NotificationType.Error, string.Format(MessageStrings.ProjectVersionMismatch_Content, "99.0.0")),
+                }));
+                Assert.That(TestShell.Project.Sessions.Find(newer), Is.Null);
+                Assert.That(opened.Project.Path, Is.EqualTo(valid));
+                Assert.That(TestShell.Project.Sessions.Find(valid), Is.Not.Null);
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+            });
+        }
+        finally
+        {
+            RemoteProjectOpenTests.CloseDialogWindow(window);
+            recent.Remove(valid);
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     // #6245: the load in the background shows no dialog, which would hold it, and every other project of the window,
     // until somebody closed it. The agent gets the reason at once, without the text the file records.
     [AvaloniaTest]

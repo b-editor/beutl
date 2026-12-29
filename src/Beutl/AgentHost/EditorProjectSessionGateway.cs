@@ -41,7 +41,7 @@ public sealed class EditorProjectSessionGateway(
 
             UnsupportedFileVersionException? unsupported = null;
             ProjectSession? session = showsNothing
-                ? await projectService.EnsureSessionAsync(fullPath)
+                ? await projectService.EnsureSessionAsync(fullPath, ex => unsupported = ex)
                 : await projectService.LoadSessionInBackgroundAsync(fullPath, ex => unsupported = ex, cancellationToken);
             if (session is null)
             {

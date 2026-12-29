@@ -257,7 +257,8 @@ public sealed partial class ProjectService : IDisposable
     // request was superseded or failed; a newer request for another file takes the activation, and this one
     // then only loads its project. It is null too when another window has the project, or is opening it: that window is
     // shown then (LoadedProjects.RequestedElsewhere), and nothing changes in this one.
-    internal async Task<ProjectSession?> EnsureSessionAsync(string file)
+    internal async Task<ProjectSession?> EnsureSessionAsync(string file,
+        Action<UnsupportedFileVersionException>? onUnsupportedVersion = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         // The file belongs to this window from the request on. The read of it takes a while, and another window that
@@ -312,7 +313,8 @@ public sealed partial class ProjectService : IDisposable
                     file,
                     transition.Context,
                     activate: IsNewestOpenAttempt(attempt),
-                    showsOpening: true);
+                    showsOpening: true,
+                    onUnsupportedVersion: onUnsupportedVersion);
                 RecordOpenOutcome(attempt, session);
                 failed = session is null;
                 return session;
@@ -638,8 +640,8 @@ public sealed partial class ProjectService : IDisposable
     // deactivates the active session instead of closing it. On failure the previous session is active again, with
     // the very model, tabs and history it had, and a project read here is unloaded again. showsOpening covers the
     // editor area while a project is read to become active; an operation that shows its own activity, as a
-    // version-control reopen does, leaves it unset. A project that needs a newer Beutl is explained in a dialog when
-    // activate is set. Otherwise a notification says so instead, and onUnsupportedVersion gets the refusal.
+    // version-control reopen does, leaves it unset. Only an interactive activation shows a version mismatch dialog.
+    // Agent and background loads report it through a notification and the optional callback.
     private async Task<ProjectSession?> OpenProjectCoreAsync(
         string file,
         ProjectTransitionContext transition,
@@ -767,7 +769,7 @@ public sealed partial class ProjectService : IDisposable
             if (unsupported is not null)
             {
                 string content = string.Format(MessageStrings.ProjectVersionMismatch_Content, unsupported.RequiredVersion);
-                if (activate)
+                if (activate && onUnsupportedVersion is null)
                 {
                     var dialog = new FAContentDialog
                     {
@@ -780,8 +782,7 @@ public sealed partial class ProjectService : IDisposable
                 }
                 else
                 {
-                    // This load shows nothing, and a dialog would keep its transition, and with it every other project of the
-                    // window, until somebody answered.
+                    // A dialog would block every other project in the window until somebody answered.
                     _notifications.ShowError(MessageStrings.ProjectVersionMismatch_Title, content);
                     onUnsupportedVersion?.Invoke(unsupported);
                 }
