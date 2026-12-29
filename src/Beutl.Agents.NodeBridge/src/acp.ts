@@ -3,7 +3,8 @@ import {
     type CancelNotification, type ClientContext, type CloseSessionRequest, type DeleteSessionRequest, type InitializeRequest,
     type LoadSessionRequest, type NewSessionRequest, type PromptRequest, type SetSessionConfigOptionRequest, type SetSessionModeRequest,
     type McpServer, type PermissionOptionKind, type RequestPermissionRequest, type RequestPermissionResponse,
-    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState, type ToolCallStatus, type ToolCallUpdate,
+    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState,
+    type StateUpdate, type SubagentUpdate, type ToolCallStatus, type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { ProviderProcess } from "./process.js";
@@ -31,6 +32,30 @@ function values(option?: ConfigSelect): SessionConfigSelectOption[] {
     return option?.options.flatMap(item => "options" in item ? item.options : [item]) ?? [];
 }
 
+interface MessageBuffer {
+    message: string;
+    messageId?: string;
+}
+
+interface ChildSession extends MessageBuffer {
+    rowId: string;
+    started: boolean;
+    parentToolCallId?: string;
+    // Preserve explicit clears as empty strings on the timeline. Only undefined allows metadata fallback.
+    title?: string;
+    description?: string;
+    state?: StateUpdate;
+}
+
+function childRowId(id: string): string {
+    return "subagent:" + id;
+}
+
+function sessionReferences(tool: ToolCallUpdate): string[] {
+    return tool.content?.flatMap(item => item.type === "session" && typeof item.sessionId === "string" && item.sessionId.length
+        ? [item.sessionId] : []) ?? [];
+}
+
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
     private connection?: ClientContext;
@@ -45,8 +70,9 @@ export class AcpAdapter implements Adapter {
     private canCloseSession = false;
     private canDeleteSession = false;
     private active?: Turn;
-    private message = "";
-    private messageId?: string;
+    private readonly root: MessageBuffer = { message: "" };
+    private readonly children = new Map<string, ChildSession>();
+    private readonly childParents = new Map<string, string>();
     private readonly tools = new Map<string, ToolCallUpdate>();
     private suggestions?: ComposerSuggestion[];
     private earlySuggestions?: { sessionId: string; suggestions: ComposerSuggestion[] };
@@ -66,7 +92,7 @@ export class AcpAdapter implements Adapter {
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
             clientInfo: CLIENT_INFO,
-            clientCapabilities: {},
+            clientCapabilities: { subagents: {} },
         };
         const initialized = await Promise.race([
             connection.request(methods.agent.initialize, initialize),
@@ -174,6 +200,8 @@ export class AcpAdapter implements Adapter {
         if (!this.connection || !this.sessionId) throw new Error("ACP session is closed.");
         this.active = turn;
         this.tools.clear();
+        this.children.clear();
+        this.childParents.clear();
         try {
             const request: PromptRequest = {
                 sessionId: this.sessionId,
@@ -193,7 +221,8 @@ export class AcpAdapter implements Adapter {
             }
             return { status: result.stopReason === "cancelled" ? "cancelled" : "completed" };
         } finally {
-            this.completeMessage();
+            this.completeMessage(turn, this.root);
+            for (const child of this.children.values()) this.completeMessage(turn, child, child.rowId);
             this.active = undefined;
         }
     }
@@ -291,7 +320,19 @@ export class AcpAdapter implements Adapter {
             else if (this.sessionId === undefined) this.earlySuggestions = { sessionId, suggestions };
             return;
         }
-        if (sessionId !== this.sessionId) return;
+        if (sessionId !== this.sessionId) {
+            if (!this.active || (!this.children.has(sessionId) && !this.childParents.has(sessionId))) return;
+            switch (update.sessionUpdate) {
+                case "agent_message_chunk":
+                case "agent_thought_chunk":
+                case "tool_call":
+                case "tool_call_update":
+                case "subagent_update":
+                    const child = this.children.get(sessionId) ?? this.updateChild(this.active, { sessionId });
+                    this.stream(this.active, update, child);
+            }
+            return;
+        }
         if (update.sessionUpdate === "config_option_update") {
             this.configOptions = update.configOptions;
             return;
@@ -308,32 +349,6 @@ export class AcpAdapter implements Adapter {
             case "usage_update":
                 turn.reportContextUsage({ usedTokens: update.used, contextWindowTokens: update.size });
                 break;
-            case "agent_message_chunk":
-                if (update.content.type !== "text") break;
-                if (this.messageId !== (update.messageId ?? undefined)) this.completeMessage();
-                this.messageId = update.messageId ?? undefined;
-                this.message += update.content.text;
-                turn.emit({ type: "assistantTextDelta", text: update.content.text, messageId: this.messageId });
-                break;
-            case "agent_thought_chunk":
-                if (update.content.type === "text")
-                    turn.emit({ type: "reasoningDelta", text: update.content.text });
-                break;
-            case "tool_call": {
-                this.completeMessage();
-                this.tools.set(update.toolCallId, update);
-                this.startTool(turn, update);
-                this.updateTool(turn, update, update.status);
-                break;
-            }
-            case "tool_call_update": {
-                const previous = this.tools.get(update.toolCallId);
-                const tool = { ...previous, ...update, _meta: { ...previous?._meta, ...update._meta } };
-                this.tools.set(update.toolCallId, tool);
-                if (isBackground(tool) && (!previous || !isBackground(previous))) this.startTool(turn, tool);
-                this.updateTool(turn, tool, tool.status);
-                break;
-            }
             case "plan":
                 turn.emit({ type: "planUpdated", steps: update.entries.map(entry => ({ text: entry.content, status: planStatus(entry.status) })) });
                 break;
@@ -341,36 +356,122 @@ export class AcpAdapter implements Adapter {
                 if (update.severity === "error" || update.severity === "warning")
                     turn.emit({ type: "errorNotice", message: [update.title, update.description].filter(Boolean).join("\n") });
                 break;
+            default:
+                this.stream(turn, update);
         }
     }
 
-    private startTool(turn: Turn, tool: ToolCallUpdate): void {
+    private stream(turn: Turn, update: SessionNotification["update"], child?: ChildSession): void {
+        const buffer = child ?? this.root;
+        const parentToolCallId = child?.rowId;
+        switch (update.sessionUpdate) {
+            case "subagent_update":
+                this.updateChild(turn, update, parentToolCallId);
+                break;
+            case "agent_message_chunk":
+                if (update.content.type !== "text") break;
+                if (buffer.messageId !== (update.messageId ?? undefined)) this.completeMessage(turn, buffer, parentToolCallId);
+                buffer.messageId = update.messageId ?? undefined;
+                buffer.message += update.content.text;
+                turn.emit({ type: "assistantTextDelta", text: update.content.text, messageId: buffer.messageId, parentToolCallId });
+                break;
+            case "agent_thought_chunk":
+                if (update.content.type === "text")
+                    turn.emit({ type: "reasoningDelta", text: update.content.text, parentToolCallId });
+                break;
+            case "tool_call":
+            case "tool_call_update": {
+                const start = update.sessionUpdate === "tool_call";
+                if (start || child) this.completeMessage(turn, buffer, parentToolCallId);
+                const toolCallId = child ? "child-tool:" + JSON.stringify([child.rowId, update.toolCallId]) : update.toolCallId;
+                const previous = this.tools.get(toolCallId);
+                const patch = Object.fromEntries(Object.entries(update).filter(([, value]) => value !== undefined));
+                const tool: ToolCallUpdate = start ? { ...update, toolCallId }
+                    : { ...previous, ...patch, toolCallId, _meta: { ...previous?._meta, ...update._meta } };
+                this.tools.set(toolCallId, tool);
+                const references = sessionReferences(update);
+                const parent = parentToolCallId ?? parentOf(tool);
+                const delegates = sessionReferences(tool).length > 0;
+                if (start || (delegates && (!previous || !sessionReferences(previous).length || previous.title !== tool.title))
+                    || (isBackground(tool) && (!previous || !isBackground(previous))))
+                    this.startTool(turn, tool, parent, delegates);
+                for (const sessionId of references) {
+                    this.childParents.set(sessionId, toolCallId);
+                    if (this.children.has(sessionId)) this.updateChild(turn, { sessionId });
+                }
+                this.updateTool(turn, tool, tool.status, parent);
+                break;
+            }
+        }
+    }
+
+    private updateChild(turn: Turn, update: SubagentUpdate, enclosingRow?: string): ChildSession {
+        const id = update.sessionId;
+        let child = this.children.get(id);
+        if (!child) {
+            child = { rowId: childRowId(id), started: false, message: "" };
+            this.children.set(id, child);
+        }
+        const { rowId: toolCallId, title, description, state } = child;
+        const parentToolCallId = this.childParents.get(id) ?? parentOf(update) ?? child.parentToolCallId ?? enclosingRow;
+        if (update.title !== undefined) child.title = update.title?.trim() ? update.title : "";
+        if (child.title === undefined) {
+            const fallback = update._meta?.title ?? update._meta?.backgroundTitle;
+            if (typeof fallback === "string" && fallback.trim()) child.title = fallback;
+        }
+        if (update.description !== undefined) child.description = update.description?.trim() ? update.description : "";
+        if (!child.started || child.parentToolCallId !== parentToolCallId || title !== child.title || description !== child.description) {
+            child.started = true;
+            child.parentToolCallId = parentToolCallId;
+            turn.emit({ type: "toolCallStarted", toolCallId, parentToolCallId, toolName: "Subagent", isBackground: true,
+                backgroundTitle: child.title, subagent: { description: child.title, role: child.description } });
+        }
+
+        if (update.state === undefined) return child;
+        child.state = update.state ?? undefined;
+        if (!child.state && state?.state !== "running") return child;
+        if (child.state?.state !== "idle") {
+            turn.emit({ type: "toolCallUpdated", toolCallId, parentToolCallId,
+                status: child.state?.state === "running" ? "running" : "pending" });
+            return child;
+        }
+
+        this.completeMessage(turn, child, toolCallId);
+        const reason = child.state.stopReason;
+        const status = reason === "cancelled" ? "cancelled" : reason === "error" || reason === "refusal" ? "failed" : "completed";
+        const message = reason === "error" && "error" in child.state ? record(child.state.error)?.message : undefined;
+        turn.emit({ type: "toolCallCompleted", toolCallId, parentToolCallId, status,
+            outputs: typeof message === "string" && message ? [{ type: "text", text: message }] : undefined });
+        return child;
+    }
+
+    private startTool(turn: Turn, tool: ToolCallUpdate, parentToolCallId: string | undefined, delegates: boolean): void {
         const { toolCallId, name, title, rawInput } = tool;
         const background = isBackground(tool);
         const command = record(rawInput)?.command;
         turn.emit({ type: "toolCallStarted", toolCallId, toolName: name ?? title ?? "ACP tool", input: rawInput,
-            mcpServerName: findMcpServerName(this.host.options.mcpServers, name), parentToolCallId: parentOf(tool), isBackground: background,
-            backgroundTitle: background ? (typeof command === "string" ? command : title ?? undefined) : undefined });
+            mcpServerName: findMcpServerName(this.host.options.mcpServers, name), parentToolCallId, isBackground: background,
+            backgroundTitle: delegates ? title ?? name ?? undefined : background ? (typeof command === "string" ? command : title ?? undefined) : undefined });
     }
 
-    private updateTool(turn: Turn, tool: ToolCallUpdate, status: ToolCallStatus | "cancelled" | null | undefined): void {
+    private updateTool(turn: Turn, tool: ToolCallUpdate, status: ToolCallStatus | "cancelled" | null | undefined,
+        parentToolCallId?: string): void {
         const { toolCallId, title, content, rawOutput } = tool;
-        const parentToolCallId = parentOf(tool);
         if (status === "completed" || status === "failed" || status === "cancelled")
             turn.emit({ type: "toolCallCompleted", toolCallId, status, outputs: contentOutputs(content ?? rawOutput), parentToolCallId });
         else
             turn.emit({ type: "toolCallUpdated", toolCallId, status: status === "pending" ? status : "running", message: title ?? undefined, parentToolCallId });
     }
 
-    private completeMessage(): void {
-        if (this.message)
-            this.active?.emit({ type: "assistantMessageCompleted", text: this.message, messageId: this.messageId });
-        this.message = "";
-        this.messageId = undefined;
+    private completeMessage(turn: Turn, buffer: MessageBuffer, parentToolCallId?: string): void {
+        if (buffer.message)
+            turn.emit({ type: "assistantMessageCompleted", text: buffer.message, messageId: buffer.messageId, parentToolCallId });
+        buffer.message = "";
+        buffer.messageId = undefined;
     }
 }
 
-function parentOf(tool: ToolCallUpdate): string | undefined {
+function parentOf(tool: Pick<ToolCallUpdate, "_meta">): string | undefined {
     const parent = tool._meta?.parentToolCallId ?? tool._meta?.parent_tool_call_id;
     return typeof parent === "string" ? parent : undefined;
 }

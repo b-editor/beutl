@@ -1413,6 +1413,64 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task AcpNestedSessionsScopeToolsMessagesAndStatePatches()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        int permissions = 0;
+        bridge.PermissionHandler = (_, _) =>
+        {
+            Interlocked.Increment(ref permissions);
+            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+        };
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "nested"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.That(ReadMockLog(), Does.Contain("subagents enabled"));
+        Assert.That(permissions, Is.Zero);
+        const string a = "subagent:child-a", b = "subagent:child-b";
+        var starts = timeline.OfType<AgentToolCallStarted>().ToArray();
+        var first = starts.Where(row => row.ToolCallId == a).ToArray();
+        Assert.That(first.Select(row => row.ParentToolCallId), Is.EqualTo(new string?[] { null, "same", "same" }));
+        Assert.That(first.Select(row => row.BackgroundTitle), Is.EqualTo(new[] { "Timing", "Timing", "" }));
+        Assert.That(first.Last().Subagent?.Description, Is.Empty);
+        var second = starts.Single(row => row.ToolCallId == b);
+        Assert.That(second.IsBackground, Is.True);
+        Assert.That(second.ParentToolCallId, Is.EqualTo("same"));
+        Assert.That(second.BackgroundTitle, Is.EqualTo("Layout"));
+        Assert.That(second.Subagent?.Role, Is.EqualTo("Layers"));
+        Assert.That(starts.Any(row => row.ToolCallId == "same" && row.BackgroundTitle == "Review" && !row.IsBackground), Is.True);
+        var completed = timeline.OfType<AgentToolCallCompleted>().ToArray();
+        var nested = completed.Single(row => row.ToolCallId == "subagent:nested");
+        Assert.That(starts.Where(row => row.ToolCallId == nested.ToolCallId).Select(row => row.ParentToolCallId),
+            Is.EqualTo(new[] { a, nested.ParentToolCallId }));
+        Assert.That(nested.Status, Is.EqualTo(AgentToolStatus.Failed));
+        Assert.That(nested.Outputs!.Single().Text, Is.EqualTo("Read failed"));
+        Assert.That(nested.ParentToolCallId, Is.EqualTo(starts.Single(row => row.ParentToolCallId == a && row.ToolName == "Read").ToolCallId));
+        Assert.That(completed.Single(row => row.ToolCallId == a).Status, Is.EqualTo(AgentToolStatus.Completed));
+        Assert.That(completed.Single(row => row.ToolCallId == b).Status, Is.EqualTo(AgentToolStatus.Cancelled));
+        Assert.That(timeline.OfType<AgentToolCallUpdated>().Where(row => row.ToolCallId == a).Select(row => row.Status),
+            Is.EqualTo(new[] { AgentToolStatus.Running, AgentToolStatus.Running, AgentToolStatus.Pending,
+                AgentToolStatus.Pending, AgentToolStatus.Running, AgentToolStatus.Pending }));
+        Assert.That(timeline.OfType<AgentPlanUpdated>(), Is.Empty);
+        Assert.That(timeline.OfType<AgentAssistantTextDelta>().Select(row => (row.ParentToolCallId, row.Text)),
+            Is.EqualTo(new (string?, string)[] { (null, "Parent "), (a, "A"), (b, "B"), (a, "Done"), (null, "answer") }));
+        var messages = timeline.OfType<AgentAssistantMessageCompleted>();
+        Assert.That(messages.Single(row => row.ParentToolCallId == null).Text, Is.EqualTo("Parent answer"));
+        Assert.That(messages.Where(row => row.ParentToolCallId == a).Select(row => row.Text), Is.EqualTo(new[] { "A", "Done" }));
+        Assert.That(messages.Single(row => row.ParentToolCallId == b).Text, Is.EqualTo("B"));
+        foreach (string id in new[] { a, b })
+        {
+            var tool = starts.Single(row => row.ParentToolCallId == id && row.ToolName == "Read");
+            Assert.That(tool.ToolCallId, Is.Not.EqualTo("same"));
+            Assert.That(completed.Single(row => row.ToolCallId == tool.ToolCallId).ParentToolCallId, Is.EqualTo(id));
+            Assert.That(timeline.OfType<AgentReasoningDelta>().Single(row => row.ParentToolCallId == id).Text,
+                Is.EqualTo("Think " + id["subagent:".Length..]));
+        }
+    }
+
+    [Test]
     public async Task AcpPreservesToolMetadataAndPublishesCommandUpdates()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();

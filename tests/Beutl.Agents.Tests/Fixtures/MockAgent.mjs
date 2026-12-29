@@ -60,6 +60,11 @@ function acp(frame) {
             options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Reject", kind: "reject_once" }],
         }, "acp-read");
     };
+    if (id === "child-permission") {
+        assert.deepEqual(result, { outcome: { outcome: "cancelled" } });
+        reply(active.id, { stopReason: "end_turn" });
+        return;
+    }
     if (id === "acp-read") {
         mark(`read ${active.reads.shift()}=${result.outcome.optionId}`);
         readNext();
@@ -67,6 +72,10 @@ function acp(frame) {
     }
     if (id === "acp-permission" && answer) {
         assert.deepEqual(result, { outcome: { outcome: "selected", optionId: "denied" } });
+        update({ sessionUpdate: "subagent_update", sessionId: "helper", title: "Helper" });
+        message("session/update", { sessionId: "helper", update: {
+            sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Private answer" },
+        } });
         text(answer);
         reply(active.id, { stopReason: "end_turn" });
         return;
@@ -88,6 +97,7 @@ function acp(frame) {
         case "initialize":
             assert.equal(params.protocolVersion, 1);
             assert.equal(params.clientInfo.name, "beutl");
+            if (JSON.stringify(params.clientCapabilities?.subagents) === "{}") mark("subagents enabled");
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
@@ -164,6 +174,48 @@ function acp(frame) {
             if (prompt.startsWith("open ")) {
                 active.reads = prompt.split("\n")[0].slice(5).split(" ");
                 readNext();
+                break;
+            }
+            if (prompt === "nested") {
+                const child = (sessionId, update) => message("session/update", { sessionId, update });
+                const patch = (sessionId, fields) => update({ sessionUpdate: "subagent_update", sessionId, ...fields });
+                const reference = sessionId => ({ type: "session", sessionId });
+                const running = { state: "running" };
+                const idle = stopReason => ({ state: "idle", stopReason });
+                const chunk = text => ({ sessionUpdate: "agent_message_chunk", messageId: "shared", content: { type: "text", text } });
+                const a = "child-a", b = "child-b";
+                patch(a, { title: "Timing", state: running });
+                patch(a, { title: "Timing", state: running });
+                update({ sessionUpdate: "tool_call", toolCallId: "same", title: "Review", content: [reference(b)] });
+                update({ sessionUpdate: "tool_call_update", toolCallId: "same", content: [reference(a), reference(b)] });
+                patch(b, { description: "Layers", _meta: { title: "Layout" }, state: running });
+                text("Parent ", "shared");
+                child(a, chunk("A"));
+                child(b, chunk("B"));
+                child(a, { sessionUpdate: "subagent_update", sessionId: "nested", title: "Read layers" });
+                for (const session of [a, b]) {
+                    child(session, { ...chunk("Think " + session), sessionUpdate: "agent_thought_chunk" });
+                    child(session, { sessionUpdate: "tool_call", toolCallId: "same", title: "Read",
+                        content: session === a ? [reference("nested")] : [] });
+                    child(session, { sessionUpdate: "tool_call_update", toolCallId: "same", status: "completed" });
+                }
+                child(a, { sessionUpdate: "subagent_update", sessionId: "nested",
+                    state: { ...idle("error"), error: { code: -32603, message: "Read failed" } } });
+                child(b, { sessionUpdate: "plan", entries: [] });
+                update({ sessionUpdate: "session_message", messageId: "mail", content: [chunk("Mail").content] });
+                update({ ...chunk("Mail"), sessionUpdate: "session_message_chunk" });
+                patch(a, { state: { state: "requires_action" } });
+                patch(a, { state: { state: "unknown" } });
+                patch(a, { state: running });
+                patch(a, { state: null });
+                child(a, chunk("Done"));
+                patch(a, { state: idle("end_turn") });
+                patch(a, { title: null });
+                patch(a, { _meta: { backgroundTitle: "Timing" } });
+                patch(b, { state: idle("cancelled") });
+                text("answer", "shared");
+                message("session/request_permission", { sessionId: a, toolCall: { toolCallId: "same" },
+                    options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }] }, "child-permission");
                 break;
             }
             if (prompt === "metadata") {
