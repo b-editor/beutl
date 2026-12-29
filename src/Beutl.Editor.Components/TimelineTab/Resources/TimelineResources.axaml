@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:pe="using:Beutl.Controls.PropertyEditors">
+                    xmlns:pe="using:Beutl.Controls.PropertyEditors"
+                    xmlns:sty="using:FluentAvalonia.Styling">
     <!--
         Timeline elements sit edge to edge, so the shell's ControlCornerRadius
         reads as too round on them. This is a deliberate exception, not a spot that fell out of sync.
@@ -15,6 +16,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="TimelineGroupLayerForeground" Color="#C79BEA" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <StaticResource x:Key="TimelineGroupLayerForeground" ResourceKey="TextFillColorPrimaryBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
