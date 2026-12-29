@@ -21,7 +21,7 @@
     <value>需要登录</value>
   </data>
   <data name="ProviderSignInHintTooltip" xml:space="preserve">
-    <value>请登录 {0} 以使用此提供商。</value>
+    <value>请登录 {0} 以使用此提供方。</value>
   </data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>不可用</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>权限</value></data>

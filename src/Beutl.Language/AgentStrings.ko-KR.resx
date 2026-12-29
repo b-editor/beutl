@@ -21,7 +21,7 @@
     <value>로그인 필요</value>
   </data>
   <data name="ProviderSignInHintTooltip" xml:space="preserve">
-    <value>이 공급자를 사용하려면 {0}에 로그인하세요.</value>
+    <value>이 제공자를 사용하려면 {0}에 로그인하세요.</value>
   </data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>사용 불가</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>권한</value></data>

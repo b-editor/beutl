@@ -47,7 +47,7 @@
     <value>Требуется вход</value>
   </data>
   <data name="ProviderSignInHintTooltip" xml:space="preserve">
-    <value>Войдите в {0}, чтобы использовать этого поставщика.</value>
+    <value>Войдите в {0}, чтобы использовать этого провайдера.</value>
   </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Недоступен</value>
