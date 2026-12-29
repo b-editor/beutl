@@ -1,10 +1,13 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -43,7 +46,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
             Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Not.Null);
-            Assert.That(Button(picking.Panel, "pickButton").IsEffectivelyVisible, Is.True);
+            Assert.That(PickButton(picking.Panel).IsEffectivelyVisible, Is.True);
             Assert.That(picking.Hint, Is.EqualTo(string.Format(
                 GraphicsStrings.BackgroundRemoval_PickHint, OperatingSystem.IsMacOS() ? "⌥" : "Alt")));
         });
@@ -172,8 +175,8 @@ public sealed partial class ElementPanelTests
         Matrix transform = Matrix.CreateScale(-0.6f, 0.6f) * Matrix.CreateRotation(Turn);
         using var picking = await Picking.OpenAsync(video =>
         {
-            video.FrameFit.CurrentValue = FrameFit.Fill;
-            video.Transform.CurrentValue = new MatrixTransform(transform);
+            video.FrameFit.Value = FrameFit.Fill;
+            video.Transform.Value = new MatrixTransform(transform);
         });
         picking.PressSwitch(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
@@ -309,9 +312,17 @@ public sealed partial class ElementPanelTests
         using var theme = new DarkBorderTheme();
         using var host = new BackgroundRemovalTestHost(canPick: true);
         host.Models.Open();
-        using Panel_ group = await OpenRemovalAsync(
-            () => new DrawableGroup { Children = { host.CreatePeopleObject("grouped") } });
-        Assert.That(Model(group).ShowsSubjects.Value, Is.False);
+        // On a group the effect has the picture that the group draws, where a click has nothing to pick on.
+        DrawableGroup group = WithRemoval(new DrawableGroup { Children = { host.CreatePeopleObject("grouped") } });
+        SourceVideo inGroup = WithRemoval(host.CreatePeopleObject("member"));
+        group.Children.Add(inGroup);
+        BackgroundRemoval RemovalOf(Drawable drawable)
+            => ((FilterEffectGroup)drawable.FilterEffect.Value!).Children.OfType<BackgroundRemoval>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackgroundRemovalFinder.CanPick(RemovalOf(group)), Is.False);
+            Assert.That(BackgroundRemovalFinder.CanPick(RemovalOf(inGroup)), Is.True);
+        });
 
         using Panel_ behind = await OpenRemovalAsync(() =>
         {
@@ -319,14 +330,21 @@ public sealed partial class ElementPanelTests
             ((FilterEffectGroup)video.FilterEffect.Value!).Children.Add(new Blur());
             return video;
         });
+        // The removal is the second effect there.
+        ((FilterEffectEditorViewModel)behind.EffectRows[1].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
         Assert.That(Model(behind).ShowsSubjects.Value, Is.False);
     }
+
+    private static Button PickButton(Panel_ panel)
+        => View(panel).GetVisualDescendants().OfType<Button>().Single(button => button.Name == "pickButton");
 
     // The panel, and the preview beside it in a window of its own.
     private sealed class Picking : IDisposable
     {
         private readonly PlayerView _view;
         private readonly Window _window;
+        private int _presses;
 
         private Picking(BackgroundRemovalTestHost host, Panel_ panel)
         {
@@ -365,12 +383,14 @@ public sealed partial class ElementPanelTests
         }
 
         public AvaPoint AtFrame(double x, double y)
-            => _view.image.TranslatePoint(_view.ViewportTransform!.ToPreview(new AvaPoint(x, y)), _window)!.Value;
+            => Avalonia.VisualExtensions.TranslatePoint(
+                _view.image, _view.ViewportTransform!.ToPreview(new AvaPoint(x, y)), _window)!.Value;
 
         // The video fills the width of the frame and is 60 pixels down.
         private AvaPoint At(float x, float y) => AtFrame(x * 640, 60 + (y * 360));
 
-        public AvaPoint InWindow(AvaPoint inOverlay) => Overlay.TranslatePoint(inOverlay, _window)!.Value;
+        public AvaPoint InWindow(AvaPoint inOverlay)
+            => Avalonia.VisualExtensions.TranslatePoint(Overlay, inOverlay, _window)!.Value;
 
         public void ClickAt(AvaPoint at, RawInputModifiers modifiers = RawInputModifiers.None)
         {
@@ -413,7 +433,10 @@ public sealed partial class ElementPanelTests
             BackgroundRemovalSubjectsEditor editor = View(Panel).GetVisualDescendants()
                 .OfType<BackgroundRemovalSubjectsEditor>().Single();
             TabStripItem item = editor.GetVisualDescendants().OfType<TabStripItem>().Single(item => word.Equals(item.Tag));
-            AvaPoint at = item.TranslatePoint(new AvaPoint(item.Bounds.Width / 2, item.Bounds.Height / 2), Panel.Window)!.Value;
+            // Not at the place of the press before, which would make two quick ones a double click.
+            double aside = _presses++ % 2 == 0 ? -8 : 8;
+            AvaPoint at = Avalonia.VisualExtensions.TranslatePoint(
+                item, new AvaPoint((item.Bounds.Width / 2) + aside, item.Bounds.Height / 2), Panel.Window)!.Value;
             Panel.Window.MouseDown(at, MouseButton.Left);
             Panel.Window.MouseUp(at, MouseButton.Left);
             HeadlessTestHelpers.Render(4);

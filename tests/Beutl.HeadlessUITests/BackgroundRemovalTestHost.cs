@@ -92,7 +92,7 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
         var source = new VideoSource();
         source.ReadFrom(new Uri(path));
         var video = new SourceVideo { Source = { Value = source } };
-        video.FrameFit.CurrentValue = FrameFit.Fit;
+        video.FrameFit.Value = FrameFit.Fit;
         return video;
     }
 
