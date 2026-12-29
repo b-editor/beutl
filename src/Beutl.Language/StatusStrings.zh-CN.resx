@@ -21,6 +21,15 @@
   <data name="FrameCacheUsage" xml:space="preserve"><value>{0}（每个场景上限 {1}）</value></data>
   <data name="Disabled" xml:space="preserve"><value>已禁用</value></data>
   <data name="BackgroundTasks" xml:space="preserve"><value>后台任务</value></data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>背景移除：{0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>排队中</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve"><value>启动任务</value></data>
   <data name="Running" xml:space="preserve"><value>正在运行</value></data>
   <data name="Done" xml:space="preserve"><value>已完成</value></data>

@@ -14,7 +14,7 @@ namespace Beutl.Matting;
 /// Gives the effect that removes backgrounds its mattes: those of the project, and the ones that are missing, which it has a model make on a
 /// thread of its own. What was asked for last comes first, as that is what the user looks at.
 /// </summary>
-public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposable
+public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, IBackgroundMattePreparer, IBackgroundMatteAnalyzer, IDisposable
 {
     // The folder of a project in which its mattes are. Git leaves .beutl out, and so do the versions of the project.
     internal const string FolderName = "mattes";
@@ -55,6 +55,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         _models = models;
         _decoders = decoders;
         _cacheFolder = cacheFolder;
+        _models.DownloadChanged += OnDownloadChanged;
     }
 
     public event EventHandler? MatteAdded;
@@ -71,6 +72,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         public string? Source => source;
         public SKBitmap? Picture => picture;
         public TaskCompletionSource? Done => done;
+        // The analysis that the frame is made for, where it is not the preview or a render that asked.
+        public Analysis? Analysis { get; init; }
     }
 
     public BackgroundMatte? FindForFile(MediaFrame frame, in BackgroundMatteRequest request)
@@ -79,6 +82,12 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return null;
 
         int index = frame.Index ?? 0;
+        (bool isHeldBack, bool foundNoSubject) = LookUp(
+            new BackgroundMatteSubject(frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy), source);
+        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it.
+        if (foundNoSubject)
+            return null;
+
         bool usesNeighbors = request.ReducesFlicker && frame.Index != null;
         if (Choose(request, source, (UInt128)index, usesNeighbors) is not { } chosen)
             return request.Waits ? throw new BackgroundMatteException("No model finds subjects on this computer.") : null;
@@ -93,7 +102,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                     Wait(CreateJob(number, new()), request);
                 mattes = Collect(file, index, usesNeighbors, out missing);
             }
-            else
+            else if (!isHeldBack && MayAsk(model))
             {
                 Ask(file, (UInt128)index, missing.Select(number => CreateJob(number, null)));
             }
@@ -134,7 +143,10 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         string model = chosen.Model!;
         if (!request.Waits)
         {
-            Ask(chosen.File, key, [new Job(chosen.File, key, model, null, null, copy, null)]);
+            if (MayAsk(model))
+                Ask(chosen.File, key, [new Job(chosen.File, key, model, null, null, copy, null)]);
+            else
+                copy.Dispose();
             return null;
         }
 
@@ -160,6 +172,10 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
 
         _signal.Release();
         _thread?.Join();
+        _models.DownloadChanged -= OnDownloadChanged;
+        // What waits for an analysis learns that there is none any more.
+        AnalysesChanged?.Invoke(this, EventArgs.Empty);
+        _notifyTimer?.Dispose();
         _reader?.Dispose();
         _models.Dispose();
         foreach (MatteFile file in _files.Values)
@@ -180,6 +196,9 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
     }
 
+    // A download that failed is not started again by a preview that draws.
+    private bool MayAsk(string name) => _models.GetDownload(name).State != MatteModelDownloadState.Failed;
+
     // Where the matte is, or is to be made, and the model that makes the missing ones there: null where this computer has none for it.
     //
     // The models do not agree on every hair, so one video has the mattes of one of them. What another computer made with a model of its own
@@ -195,15 +214,16 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return (ownFile, own);
 
         // The same model makes the same mattes for the other accuracy.
+        MatteFile? twinFile = null;
         if (own != null && MatteModelNames.IsBiRefNet(own))
         {
             string twin = own == MatteModelNames.BiRefNet ? MatteModelNames.BiRefNetForStandard : MatteModelNames.BiRefNet;
-            MatteFile twinFile = GetFile(request.Folder, source, twin);
+            twinFile = GetFile(request.Folder, source, twin);
             if (twinFile.TryGet(key, out _))
                 return (twinFile, twin);
         }
 
-        if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
+        if (ownFile?.IsEmpty != false && twinFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
         {
             // The frames around it are missing where they were not asked for there.
             List<int> missing = [];
@@ -362,10 +382,30 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         while (true)
         {
             _signal.Wait();
-            while (Take() is { } job)
-                Do(job);
+            while (!_disposed.IsCancellationRequested)
+            {
+                // What the preview and the renders ask for goes before the analyses, one frame of which is made at a time.
+                if (Take() is { } job)
+                    Do(job);
+                else if (!TryStep())
+                    break;
+            }
+
             if (_disposed.IsCancellationRequested)
                 return;
+        }
+    }
+
+    private bool TryStep()
+    {
+        try
+        {
+            return Step();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "The analysis of backgrounds could not go on");
+            return false;
         }
     }
 
@@ -391,7 +431,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
     }
 
-    private void Do(Job job)
+    // True where the matte is there afterwards.
+    private bool Do(Job job)
     {
         try
         {
@@ -400,29 +441,40 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
                 IMatteModel? model = job.Done != null ? _models.Get(job.Model, _disposed.Token) : _models.TryGet(job.Model);
                 // It is being installed. The frame is asked for again when that is done, as the preview draws again then.
                 if (model == null)
-                    return;
+                    return false;
 
                 if (!TryFind(job, model, out BackgroundMatte? matte))
                 {
                     // It is not kept, so that it is tried again. The render that waits has no picture of such a frame either.
                     s_logger.LogWarning("A frame could not be read to look for its subjects");
                     MarkFailed(job);
+                    if (job.Analysis is { } skipped)
+                        Skip(skipped, job.File, (int)job.Key);
                     job.Done?.TrySetResult();
-                    return;
+                    return false;
                 }
 
                 job.File.Add(job.Key, matte);
+                OnAdded(job.File, job.Key, matte);
+            }
+            else if (job.Analysis != null && job.File.TryGet(job.Key, out BackgroundMatte? known))
+            {
+                OnAdded(job.File, job.Key, known);
             }
 
             job.Done?.TrySetResult();
             NotifyAdded(job);
+            return true;
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not look for the subjects of a picture");
             MarkFailed(job);
+            if (job.Analysis is { } analysis)
+                FailAnalysis(analysis, job.File, ex.Message);
             job.Done?.TrySetException(
                 ex as BackgroundMatteException ?? new BackgroundMatteException("The background could not be removed.", ex));
+            return false;
         }
         finally
         {

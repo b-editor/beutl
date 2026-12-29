@@ -277,6 +277,7 @@ public sealed partial class ElementViewModel : IDisposable
         InitializeTrackMatte();
         InitializeThumbnails();
         InitializeProxyIndicator();
+        InitializeBackgroundRemovalLine();
         InitializeUndisplayableDataIndicator();
         InitializeAnimationMarks();
     }

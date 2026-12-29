@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Beutl.Animation.Easings;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
+using Beutl.Media.Mattes;
 using Beutl.Testing.Headless;
 using FluentAvalonia.Styling;
 using FluentIcons.Avalonia.Fluent;
@@ -126,6 +127,30 @@ public sealed class PropertyFieldTests
         Assert.That((box.Opacity, IsMixedShown()), Is.EqualTo((1d, false)));
 
         bool IsMixedShown() => editor.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Mixed" && text.IsVisible);
+    }
+
+    // The value of the field is that of the first one, which the others may not have.
+    [AvaloniaTest]
+    public void A_switch_gives_things_that_differ_the_value_of_the_first_one_too()
+    {
+        var editor = new BackgroundRemovalAccuracyEditor { Header = "Accuracy", Value = BackgroundRemovalAccuracy.Standard };
+        PropertyFieldPanel.SetMixedText(editor, "Mixed");
+        var chosen = new List<BackgroundRemovalAccuracy>();
+        editor.ValueConfirmed += (_, e) =>
+        {
+            chosen.Add(((PropertyEditorValueChangedEventArgs<BackgroundRemovalAccuracy>)e).NewValue);
+            PropertyFieldPanel.SetMixedText(editor, null);
+        };
+        using var host = new FieldHost(editor, 300);
+        TabStrip words = editor.GetVisualDescendants().OfType<TabStrip>().Single();
+        int before = words.SelectedIndex;
+
+        words.SelectedIndex = 0;
+        words.SelectedIndex = 1;
+        words.SelectedIndex = 1;
+
+        Assert.That(before, Is.EqualTo(-1));
+        Assert.That(chosen, Is.EqualTo(new[] { BackgroundRemovalAccuracy.Standard, BackgroundRemovalAccuracy.High }));
     }
 
     [AvaloniaTest]

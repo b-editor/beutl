@@ -29,6 +29,8 @@ internal sealed class BackgroundModelComponent : RuntimeComponent
         _root = Path.Combine(HomeLayout.GetPath(homeDirectory, HomeLayout.MattingModels), "birefnet");
     }
 
+    public static long DownloadSize => Size;
+
     public override string Id => "birefnet";
 
     public override string DisplayName => "BiRefNet";

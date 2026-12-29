@@ -40,6 +40,7 @@ public sealed partial class TitleBarActivityIndicator : Control
         TitleBarActivities.Output,
         TitleBarActivities.Update,
         TitleBarActivities.Install,
+        TitleBarActivities.Analysis,
         TitleBarActivities.Agent,
         TitleBarActivities.Startup,
     ];
@@ -61,6 +62,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     private double? _outputProgress;
     private double? _updateProgress;
     private double? _installProgress;
+    private double? _analysisProgress;
     private bool _isUpdateInstalling;
     private Pen? _ringPen;
     private Pen? _trackPen;
@@ -106,6 +108,10 @@ public sealed partial class TitleBarActivityIndicator : Control
     // From 0 to 1 while software that Beutl needs downloads, and null otherwise.
     [GeneratedStyledProperty]
     public partial double? InstallProgress { get; set; }
+
+    // From 0 to 1 while backgrounds are analyzed, and null where that cannot be told.
+    [GeneratedStyledProperty]
+    public partial double? AnalysisProgress { get; set; }
 
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
     public partial IBrush? Foreground { get; set; }
@@ -155,6 +161,9 @@ public sealed partial class TitleBarActivityIndicator : Control
         if (Activities.HasFlag(TitleBarActivities.Install))
             _installProgress = InstallProgress;
 
+        if (Activities.HasFlag(TitleBarActivities.Analysis))
+            _analysisProgress = AnalysisProgress;
+
         TitleBarActivities next = ChooseShown(time);
         if (next != _shown)
         {
@@ -191,7 +200,8 @@ public sealed partial class TitleBarActivityIndicator : Control
             || change.Property == OutputProgressProperty
             || change.Property == UpdateProgressProperty
             || change.Property == IsUpdateInstallingProperty
-            || change.Property == InstallProgressProperty)
+            || change.Property == InstallProgressProperty
+            || change.Property == AnalysisProgressProperty)
         {
             // The hand-over happens on the next frame, which knows the time.
             RequestFrame();
@@ -356,6 +366,9 @@ public sealed partial class TitleBarActivityIndicator : Control
                 case TitleBarActivities.Install:
                     DrawDownload(context, foreground, accent, _installProgress, installing: false, s_package);
                     break;
+                case TitleBarActivities.Analysis:
+                    DrawDownload(context, foreground, accent, _analysisProgress, installing: false, glyph: null);
+                    break;
             }
         }
     }
@@ -430,9 +443,9 @@ public sealed partial class TitleBarActivityIndicator : Control
 
     // A ring around a glyph: it fills with the download's progress where that is known and spins where it is not,
     // and the glyph turns into a spinning gear while the update installs. The update's glyph is a download arrow, and
-    // that of the software that Beutl installs is a package.
+    // that of the software that Beutl installs is a package. The analysis of backgrounds is the ring alone.
     private void DrawDownload(
-        DrawingContext context, IBrush foreground, IBrush accent, double? downloadProgress, bool installing, Geometry glyph)
+        DrawingContext context, IBrush foreground, IBrush accent, double? downloadProgress, bool installing, Geometry? glyph)
     {
         const double radius = 7.8;
         var center = new Point(9, 9);
@@ -461,7 +474,8 @@ public sealed partial class TitleBarActivityIndicator : Control
             DrawSpinningArc(context, center, radius, _time, _ringPen);
         }
 
-        context.DrawGeometry(null, _glyphPen, glyph);
+        if (glyph is not null)
+            context.DrawGeometry(null, _glyphPen, glyph);
     }
 
     // The progress ring's spin: the head runs ahead, then the tail catches up, while the whole arc turns.

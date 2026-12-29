@@ -195,6 +195,52 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <ItemsControl x:Name="BackgroundRemovalRows"
+                                          Margin="0,4,0,8"
+                                          IsVisible="{Binding HasBackgroundRemovals.Value}"
+                                          ItemsSource="{Binding BackgroundRemovals}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="12" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:BackgroundRemovalRowViewModel">
+                                        <Grid ColumnDefinitions="*,Auto,Auto"
+                                              ColumnSpacing="8"
+                                              RowDefinitions="Auto,Auto"
+                                              RowSpacing="4">
+                                            <TextBlock VerticalAlignment="Center"
+                                                       Text="{Binding Title.Value}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Title.Value}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Classes="status"
+                                                       VerticalAlignment="Center"
+                                                       Text="{Binding Status.Value}" />
+                                            <Button Grid.Column="2"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    AutomationProperties.Name="{x:Static lang:GraphicsStrings.BackgroundRemoval_StopAnalysis}"
+                                                    Command="{Binding Stop}"
+                                                    Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                                    ToolTip.Tip="{x:Static lang:GraphicsStrings.BackgroundRemoval_StopAnalysis}">
+                                                <icons:FluentIcon FontSize="12" Icon="Dismiss" />
+                                            </Button>
+                                            <ProgressBar Grid.Row="1"
+                                                         Grid.ColumnSpan="3"
+                                                         Height="4"
+                                                         MinWidth="0"
+                                                         AutomationProperties.Name="{Binding Title.Value}"
+                                                         IsIndeterminate="{Binding IsIndeterminate.Value}"
+                                                         IsVisible="{Binding ShowsProgress.Value}"
+                                                         Maximum="1"
+                                                         Value="{Binding Ratio.Value}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
                                   RowDefinitions="Auto,Auto,Auto">
@@ -328,6 +374,7 @@
                                          AccentLine="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                          Activities="{Binding Activities.Value}"
                                          IsUpdateInstalling="{Binding IsUpdateInstalling.Value}"
+                                         AnalysisProgress="{Binding BackgroundRemovalProgress.Value}"
                                          InstallProgress="{Binding InstallProgress.Value}"
                                          OutputProgress="{Binding OutputProgress.Value}"
                                          UpdateProgress="{Binding UpdateProgress.Value}" />

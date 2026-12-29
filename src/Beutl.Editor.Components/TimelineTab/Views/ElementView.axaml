@@ -584,6 +584,14 @@
                          IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
             </Panel>
 
+            <!--  Which parts of a removed background are analyzed, along the bottom edge below the keyframe marks, which make room
+                  for it. It is there only while something is missing.  -->
+            <v:ElementAnalysisLine x:Name="analysisLine"
+                                   Margin="{Binding AnalysisLineMargin.Value}"
+                                   VerticalAlignment="Bottom"
+                                   IsVisible="{Binding AnalyzedParts.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Parts="{Binding AnalyzedParts.Value}" />
+
             <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers, over a tag
                   that has the whole height. It spans the border too, so a time maps to the same x as on the clip and a key at its
                   end is not cut off.  -->

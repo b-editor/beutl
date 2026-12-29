@@ -21,6 +21,15 @@
   <data name="FrameCacheUsage" xml:space="preserve"><value>{0} (장면당 한도 {1})</value></data>
   <data name="Disabled" xml:space="preserve"><value>사용 안 함</value></data>
   <data name="BackgroundTasks" xml:space="preserve"><value>백그라운드 작업</value></data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>배경 제거: {0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>대기 중</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve"><value>시작 작업</value></data>
   <data name="Running" xml:space="preserve"><value>실행 중</value></data>
   <data name="Done" xml:space="preserve"><value>완료</value></data>

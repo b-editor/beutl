@@ -43,6 +43,8 @@ internal sealed class OnnxRuntimeComponent : RuntimeComponent
 
     public bool IsAvailable => _distribution != null;
 
+    public long DownloadSize => _distribution?.Files.Sum(file => file.Size) ?? 0;
+
     public void MarkUsed() => RuntimeComponentFiles.MarkUsed(Path.Combine(InstalledDirectory!, MarkerName));
 
     public override RuntimeComponentFailure? FindObstacle()
@@ -66,7 +68,7 @@ internal sealed class OnnxRuntimeComponent : RuntimeComponent
         string work = context.CreateWorkDirectory(_root);
         string finished = Path.Combine(work, "onnxruntime");
         Directory.CreateDirectory(finished);
-        context.TotalDownloadSize = distribution.Files.Sum(file => file.Size);
+        context.TotalDownloadSize = DownloadSize;
         for (int i = 0; i < distribution.Files.Count; i++)
         {
             OnnxRuntimeFile file = distribution.Files[i];

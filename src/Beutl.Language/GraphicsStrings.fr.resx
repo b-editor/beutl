@@ -281,6 +281,45 @@
   <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
     <value>Réduire le scintillement</value>
   </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>Analyse en cours</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>Analyse en cours {0} %</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>Environ {0} s restantes</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>Environ {0} min restantes</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>Téléchargement du modèle</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>En attente d’une autre analyse</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>Analyse arrêtée</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>Arrêter l’analyse</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>Impossible de télécharger le modèle</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>Analyse impossible</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>Une erreur s’est produite pendant l’analyse. Consultez le journal pour plus de détails.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>Aucun sujet détecté</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Incrustation luma</value>
   </data>

@@ -27,4 +27,6 @@ internal static class MatteModelNames
     public const string BiRefNetForStandard = "birefnet1s";
 
     public static bool IsBiRefNet(string name) => name is BiRefNet or BiRefNetForStandard;
+
+    public static bool ShareDownload(string one, string other) => one == other || (IsBiRefNet(one) && IsBiRefNet(other));
 }

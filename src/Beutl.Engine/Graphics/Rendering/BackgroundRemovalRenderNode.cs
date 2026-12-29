@@ -60,6 +60,11 @@ internal sealed class BackgroundRemovalRenderNode(BackgroundRemoval.Resource eff
                     current = only;
                     break;
 
+                // An effect that is switched off in front of this one passes the picture through as it is.
+                case FilterEffectRenderNode { Children: [var passed], FilterEffect.Resource.IsEnabled: false }:
+                    current = passed;
+                    break;
+
                 default:
                     return null;
             }

@@ -281,6 +281,45 @@
   <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
     <value>减少闪烁</value>
   </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>正在分析</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>正在分析 {0}%</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>约剩 {0} 秒</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>约剩 {0} 分钟</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>正在下载模型</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>正在等待其他分析</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>分析已停止</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>停止分析</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>无法下载模型</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>无法分析</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>分析过程中发生错误。详情请查看日志。</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>未找到主体</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>亮度键</value>
   </data>

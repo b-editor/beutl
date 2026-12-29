@@ -6,6 +6,8 @@ internal enum OutputStage
 {
     // It has to wait for its turn.
     Waiting,
+    // The subjects of the pictures whose backgrounds are removed are looked for before anything renders.
+    Analyzing,
     Running,
     // Everything is encoded, and the files are put in place, which takes a while for a long image sequence.
     Publishing,

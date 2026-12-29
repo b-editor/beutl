@@ -10,6 +10,8 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.Media.Mattes;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -223,6 +225,30 @@ public class LibraryThumbnailTests
         {
             LibraryThumbnailRecipes.Unregister<LibraryThumbnailTestEffect>();
         }
+    }
+
+    // The removal of backgrounds is shown by a key on the screen of its sample, whatever the project has, so drawing the
+    // library needs no model and hands it no picture.
+    [Test]
+    public async Task The_removal_of_backgrounds_is_shown_on_its_sample_without_a_model()
+    {
+        TestGpu.RequireAnyDevice();
+        var mattes = new CountingMattes();
+        var decoders = new DecoderRegistry(new()) { BackgroundMattes = mattes };
+        // An element of the project, which another effect of the library would be shown on.
+        Element element = AddElement(CreateScene(), CreateRect(400, 200, Colors.Red), 0, 4, 1);
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, element, MediaTime.FromSeconds(1));
+        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(
+            TestFonts.RenderServices with { Decoders = decoders }, typeof(BackgroundRemoval), subject))!;
+        using Bitmap first = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(0));
+        using Bitmap still = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(sheet.Layout.StillIndex));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CountScreenGreen(first), Is.EqualTo(CornerSize * CornerSize), "The background is there at first.");
+            Assert.That(CountScreenGreen(still), Is.Zero, "By the still it is gone.");
+            Assert.That(mattes.Asked, Is.Zero);
+        });
     }
 
     // A recipe moves the effect from nothing at the start to the most at the frame shown at rest.
@@ -750,6 +776,29 @@ public class LibraryThumbnailTests
         {
             Sizes.Add(allocation.DeviceSize);
             return RenderTarget.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
+        }
+    }
+
+    private sealed class CountingMattes : IBackgroundMatteProvider
+    {
+        public int Asked;
+
+        public event EventHandler? MatteAdded
+        {
+            add { }
+            remove { }
+        }
+
+        public BackgroundMatte? FindForFile(MediaFrame frame, in BackgroundMatteRequest request)
+        {
+            Interlocked.Increment(ref Asked);
+            return null;
+        }
+
+        public BackgroundMatte? FindForPicture(Bitmap picture, in BackgroundMatteRequest request)
+        {
+            Interlocked.Increment(ref Asked);
+            return null;
         }
     }
 

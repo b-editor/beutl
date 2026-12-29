@@ -277,6 +277,45 @@
   <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
     <value>ちらつき軽減</value>
   </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>解析中</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>解析中 {0}%</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>残り約{0}秒</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>残り約{0}分</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>モデルをダウンロード中</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>ほかの解析を待っています</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>解析を停止中</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>再開</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>解析を停止</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>モデルをダウンロードできません</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>解析できません</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>解析中にエラーが起きました。詳細はログを確認してください。</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>被写体が見つかりません</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>輝度キー</value>
   </data>

@@ -281,6 +281,45 @@
   <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
     <value>깜박임 줄이기</value>
   </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>분석 중</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>분석 중 {0}%</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>약 {0}초 남음</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>약 {0}분 남음</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>모델 다운로드 중</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>다른 분석을 기다리는 중</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>분석 중지됨</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>재개</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>분석 중지</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>모델을 다운로드할 수 없습니다</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>분석할 수 없습니다</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>분석 중 오류가 발생했습니다. 자세한 내용은 로그를 확인하세요.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>피사체를 찾을 수 없습니다</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>루마 키</value>
   </data>

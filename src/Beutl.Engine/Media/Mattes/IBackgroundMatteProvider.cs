@@ -17,7 +17,10 @@ public interface IBackgroundMatteProvider
     event EventHandler? MatteAdded;
 
     /// <summary>Gets the matte of a frame of a file.</summary>
-    /// <returns>The matte, or <see langword="null"/> while there is none, which never happens to a request that waits.</returns>
+    /// <returns>
+    /// The matte, or <see langword="null"/> while there is none, which never happens to a request that waits. It is also
+    /// <see langword="null"/> where no subject is found anywhere in the file, so that its pictures are drawn as they are.
+    /// </returns>
     /// <exception cref="BackgroundMatteException">The request waits, and the subjects cannot be looked for.</exception>
     BackgroundMatte? FindForFile(MediaFrame frame, in BackgroundMatteRequest request);
 

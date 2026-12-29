@@ -1,6 +1,7 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AudioVisualizerTab;
+using Beutl.Editor.Components.BackgroundRemovalProperties;
 using Beutl.Editor.Components.ChannelMapProperties;
 using Beutl.Editor.Components.ColorGradingProperties;
 using Beutl.Editor.Components.ColorGradingTab;
@@ -71,6 +72,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         EqualizerPropertiesExtension.Instance,
         CompressorPropertiesExtension.Instance,
         DelayAnimationPropertiesExtension.Instance,
+        BackgroundRemovalPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
         HtmlClipPropertiesExtension.Instance,
