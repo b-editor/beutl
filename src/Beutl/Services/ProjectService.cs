@@ -110,11 +110,15 @@ public sealed partial class ProjectService : IDisposable
         Dispatcher.UIThread.VerifyAccess();
         if (_sharedMediaFoldersDisposed || !Sessions.Sessions.Contains(session)) return;
 
-        var arrived = files.Select(Path.GetFullPath).ToHashSet(StringComparer.Ordinal);
+        var arrived = files.Select(Path.GetFullPath).ToHashSet(StringComparer.FromComparison(PathBoundary.Comparison));
         session.ProjectFonts.RefreshOwn();
         UpdateLoadedMedia(
-            session, history => SharedMediaFolderRelocation.ReadAgain(session.Project, path => arrived.Contains(Path.GetFullPath(path)), history),
+            session, history => SharedMediaFolderRelocation.ReadAgain(session.Project, HasArrived, history),
             "Could not read the files again that have arrived for the project at {File}.");
+
+        // A page or a model can have been there before the files that it needs around it.
+        bool HasArrived(string path) => arrived.Contains(Path.GetFullPath(path))
+            || ((WebPageFiles.IsPage(path) || ProjectAssetService.IsModel(path)) && arrived.Any(file => Beutl.Serialization.SharedMediaFolders.IsBelow(Path.GetDirectoryName(path)!, file)));
     }
 
     // Runs update with the history of the project's open editors, which then read their media again.

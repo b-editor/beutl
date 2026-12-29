@@ -126,7 +126,17 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
 
     public Dictionary<string, string> SharedFolders { get; } = [];
 
-    public override SharedMediaFolders SharedMediaFolders => new(SharedFolders, folder.Get("shared"));
+    // What happens before a version is written for which everything has a place.
+    public Action? Preparing { get; set; }
+
+    public override SharedMediaFolders SharedMediaFolders
+    {
+        get
+        {
+            Preparing?.Invoke();
+            return new SharedMediaFolders(SharedFolders, folder.Get("shared"));
+        }
+    }
 
     public override string ComputerName => "Test PC";
 
@@ -155,9 +165,12 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
     // What the windows are busy with before a project can be changed.
     public Func<Task>? Busy { get; set; }
 
+    // In every folder, or only in one.
     public long? FreeSpace { get; set; }
 
-    public override long? GetFreeSpace(string folder) => FreeSpace ?? base.GetFreeSpace(folder);
+    public string? FullFolder { get; set; }
+
+    public override long? GetFreeSpace(string folder) => FullFolder is null || FullFolder == folder ? FreeSpace ?? base.GetFreeSpace(folder) : base.GetFreeSpace(folder);
 
     public IReadOnlyList<string> Projects { get { lock (_gate) return [.. _projects]; } }
 

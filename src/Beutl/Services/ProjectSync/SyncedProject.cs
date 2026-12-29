@@ -128,7 +128,7 @@ internal sealed class SyncedProjectStore(string directory)
             try
             {
                 // Nobody gets what an earlier run of Beutl has offered, or was writing when it ended.
-                foreach (string left in Directory.GetFiles(folder, "*" + OfferSuffix).Concat(Directory.GetFiles(folder, "*.tmp"))) File.Delete(left);
+                foreach (string left in new[] { "*" + OfferSuffix, "*.tmp", "*.part" }.SelectMany(pattern => Directory.GetFiles(folder, pattern))) File.Delete(left);
                 string file = Path.Combine(folder, FileName);
                 if (File.Exists(file) && JsonSerializer.Deserialize<SyncedProject>(File.ReadAllBytes(file), s_options) is { } project)
                     projects.Add(Translate(project, static (path, root) => path.StartsWith(InFolder, StringComparison.Ordinal) ? Path.GetFullPath(path[InFolder.Length..], root) : path));

@@ -20,7 +20,9 @@ internal sealed class ProjectWriter
     private readonly ProjectSyncServices _services;
     private readonly Dictionary<string, SyncedSource> _sources;
     private readonly Dictionary<string, RemoteContent> _awaited = new(SyncedFiles.PathComparer);
-    private readonly HashSet<string> _taken;
+    // Places that something has already, and the folders above them.
+    private readonly HashSet<string> _taken = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _takenFolders = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _foreign;
     private string[] _previous = [];
     private (string File, byte[] Text)[] _documents = [];
@@ -33,7 +35,14 @@ internal sealed class ProjectWriter
         _services = services;
         _sources = new Dictionary<string, SyncedSource>(known.Sources, StringComparer.Ordinal);
         _foreign = new HashSet<string>(known.Foreign, SyncedFiles.PathComparer);
-        _taken = version.Files.Concat(version.Extras).Select(file => GetFullPath(file.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (RemoteComputerProjectFile file in version.Files.Concat(version.Extras)) Take(GetFullPath(file.Path));
+    }
+
+    private void Take(string place)
+    {
+        _taken.Add(place);
+        for (string? folder = Path.GetDirectoryName(place); folder is not null && SharedMediaFolders.IsBelow(_folder, folder) && _takenFolders.Add(folder);)
+            folder = Path.GetDirectoryName(folder);
     }
 
     // Contents of a project that are on their way, or that something else has taken the place of, by hash. Git leaves the folder out.
@@ -108,6 +117,7 @@ internal sealed class ProjectWriter
         }
 
         ILookup<string, RemoteComputerProjectSource> sources = _version.Sources.ToLookup(source => source.Id);
+        var added = new List<(string Id, string Name, RemoteComputerProjectSource? Source)>();
         foreach ((string id, string name) in used)
         {
             RemoteComputerProjectSource? source = sources[id].FirstOrDefault();
@@ -115,10 +125,14 @@ internal sealed class ProjectWriter
             if (source is not null && source.Files[0].Path != name) throw new InvalidDataException("A document names a file that the version does not have.");
             if (_sources.TryGetValue(id, out SyncedSource? known) && known.Name == name
                 && (SharedMediaFolders.IsBelow(_folder, known.Path) || source is null || await IsSameAsync(known, source, cancellationToken).ConfigureAwait(false)))
-                continue;
-
-            _sources[id] = await FindPlaceAsync(name, source, cancellationToken).ConfigureAwait(false);
+                // It stays there, also when the file is still to come.
+                Take(IsGroup(name, source) ? known.Root : known.Path);
+            else
+                added.Add((id, name, source));
         }
+
+        foreach ((string id, string name, RemoteComputerProjectSource? source) in added)
+            _sources[id] = await FindPlaceAsync(name, source, cancellationToken).ConfigureAwait(false);
     }
 
     // Also for one that is away with its drive.
@@ -148,22 +162,25 @@ internal sealed class ProjectWriter
         }
     }
 
-    // A file goes next to those that the user has collected for the project, and one that needs others, or can come to need them, into a
-    // folder with them.
+    // It needs other files, or can come to need them.
+    private static bool IsGroup(string name, RemoteComputerProjectSource? source)
+        => name.Contains('/') || source?.Files.Count > 1 || WebPageFiles.IsPage(name) || ProjectAssetService.IsModel(name);
+
+    // A file goes next to those that the user has collected for the project, and a group into a folder of its own.
     private async Task<SyncedSource> FindPlaceAsync(string name, RemoteComputerProjectSource? source, CancellationToken cancellationToken)
     {
         string resources = Path.Combine(_folder, ResourcesFolder), fileName = MakePortable(name[(name.LastIndexOf('/') + 1)..]);
         string stem = Path.GetFileNameWithoutExtension(fileName), type = Path.GetExtension(fileName);
-        bool isGroup = name.Contains('/') || source?.Files.Count > 1 || WebPageFiles.IsPage(name) || ProjectAssetService.IsModel(name);
+        bool isGroup = IsGroup(name, source);
         for (int number = 0; ; number++)
         {
             string suffix = number == 0 ? "" : $"_{number.ToString(CultureInfo.InvariantCulture)}";
             string place = isGroup ? Path.Combine(resources, stem + suffix) : Path.Combine(resources, stem + suffix + type);
-            if (_taken.Contains(place)) continue;
+            if (_taken.Contains(place) || _takenFolders.Contains(place)) continue;
             // The same file can be there from before, as when the project was brought along.
             if (Path.Exists(place) && (isGroup || source is null || !await HasAsync(place, source.Files[0].Content, cancellationToken).ConfigureAwait(false))) continue;
 
-            _taken.Add(place);
+            Take(place);
             return new SyncedSource(isGroup ? GetPartPath(place, name) : place, name);
         }
     }
@@ -202,7 +219,15 @@ internal sealed class ProjectWriter
 
         // Earlier versions of Beutl look at the project file first, whether they can read the others.
         Write(_documents[0], isGate: true);
-        transaction.WriteInBatch(() => Parallel.ForEach(_documents.Skip(1), document => Write(document, isGate: false)));
+        try
+        {
+            transaction.WriteInBatch(() => Parallel.ForEach(_documents.Skip(1), document => Write(document, isGate: false)));
+        }
+        // Of those that are written at the same time.
+        catch (AggregateException ex) when (ex.Flatten().InnerExceptions is [var first, ..])
+        {
+            throw first;
+        }
 
         // A scene takes in every file of an element in its folder, such as one that was removed here some time ago.
         foreach ((string file, byte[] text) in _documents.Where(document => Path.GetExtension(document.File).Equals(".scene", StringComparison.OrdinalIgnoreCase)))
