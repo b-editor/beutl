@@ -597,6 +597,91 @@ public sealed class AgentTabViewModelTests
         }
     }
 
+    // The worker ends what a session that closes leaves in progress, so those rows read the same live and read again.
+    [AvaloniaTest]
+    public async Task RowsAnAcpSessionLeftInProgressReadTheSameAfterItEnds([Values("stop", "clear")] string how)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        Action? endRows = null;
+        bool secondTurn = false;
+        bridge.Script = (request, ct) =>
+        {
+            var (thread, turn, _, _) = request;
+            var now = DateTimeOffset.UtcNow;
+            if (endRows is not null)
+            {
+                secondTurn = true;
+                // Stopping a turn closes the session, as ACP has no other way to stop it.
+                ct.Register(endRows);
+                return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+
+            AgentToolCallStarted Row(string id, string? parent)
+                => new(thread, turn, now, id, "Subagent", ParentToolCallId: parent, Subagent: new(null, id), IsBackground: true);
+            bridge.Emit(new AgentToolCallStarted(thread, turn, now, "spawn", "Spawn", BackgroundTitle: "Spawn"));
+            bridge.Emit(Row("child", "spawn"));
+            bridge.Emit(new AgentReasoningDelta(thread, turn, now, "thinking", "child"));
+            bridge.Emit(Row("grandchild", "child"));
+            bridge.Emit(new AgentToolCallUpdated(thread, turn, now, "grandchild", AgentToolStatus.Pending, ParentToolCallId: "child"));
+            bridge.Emit(new AgentToolCallStarted(thread, turn, now, "call", "Read", ParentToolCallId: "child"));
+            bridge.Emit(Row("done", "spawn"));
+            bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "done", AgentToolStatus.Completed, ParentToolCallId: "spawn"));
+            bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "spawn", AgentToolStatus.Completed));
+            endRows = () =>
+            {
+                foreach (var (id, parent) in new[] { ("child", "spawn"), ("grandchild", "child"), ("call", "child") })
+                {
+                    bridge.Emit(new AgentToolCallCompleted(thread, turn, DateTimeOffset.UtcNow, id, AgentToolStatus.Cancelled,
+                        ParentToolCallId: parent));
+                }
+            };
+            return Task.CompletedTask;
+        };
+        model.Prompt = "Render it";
+        await model.SendAsync();
+        if (how == "stop")
+        {
+            model.Prompt = "And now?";
+            Task run = model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => secondTurn);
+            await model.StopAsync();
+            await run;
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentNoticeItem>().Any());
+        }
+        else
+        {
+            bridge.Closing = endRows;
+            await model.ClearContextAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentTimelineDividerItem>().Any());
+        }
+
+        // A second view of the workspace would share the live rows, so the thread is read again from what was stored.
+        var stored = new AgentThreadTimeline();
+        stored.Restore(await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id));
+
+        (string, string)[] expected =
+        [
+            ("spawn", AgentStrings.Completed), ("child", AgentStrings.Stopped), ("grandchild", AgentStrings.Stopped),
+            ("call", AgentStrings.Stopped), ("done", AgentStrings.Completed)
+        ];
+        Assert.Multiple(() =>
+        {
+            Assert.That(Rows(model.Timeline), Is.EquivalentTo(expected), "live");
+            Assert.That(Rows(stored.Items), Is.EquivalentTo(expected), "read again");
+        });
+
+        static IEnumerable<(string, string)> Rows(IEnumerable<AgentTimelineItemViewModel> items)
+            => items.SelectMany(item => item switch
+            {
+                AgentToolItem tool => Rows(tool.Children).Prepend((tool.ToolCallId, tool.Status)),
+                AgentToolGroupItem group => Rows(group.Items),
+                _ => []
+            });
+    }
+
     [AvaloniaTest]
     public async Task SubagentTimelineScopesStreamsAndReparentsLateChildrenAfterReload()
     {
@@ -1716,10 +1801,13 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public List<Guid> ClosedSessions { get; } = [];
+    // What the worker still sends while it closes a session.
+    public Action? Closing { get; set; }
     public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
     {
         lock (ClosedSessions)
             ClosedSessions.Add(threadId);
+        Closing?.Invoke();
         return Task.CompletedTask;
     }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

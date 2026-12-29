@@ -28,6 +28,7 @@ interface LegacyModels {
 }
 
 type ConfigSelect = Extract<SessionConfigOption, { type: "select" }>;
+type RowEvent = Extract<TimelineEvent, { toolCallId: string }>;
 
 function values(option?: ConfigSelect): SessionConfigSelectOption[] {
     return option?.options.flatMap(item => "options" in item ? item.options : [item]) ?? [];
@@ -101,6 +102,10 @@ export class AcpAdapter implements Adapter {
     // By child, the first call of each session to refer to it in the turn, since the child last went idle.
     private readonly references = new Map<string, Map<string, { turnId: string; toolCallId: string }>>();
     private readonly tools = new Map<string, ToolCallUpdate>();
+    // The rows of children and of their calls, by turn and ID: what to end one by, or null once it has ended.
+    private readonly childRows = new Map<string, { turnId: string; toolCallId: string; parentToolCallId?: string } | null>();
+    // The session has closed or its agent is gone, after which nothing more of the children is taken.
+    private sessionOver = false;
     private suggestions?: ComposerSuggestion[];
     private earlySuggestions?: { sessionId: string; suggestions: ComposerSuggestion[] };
     private readonly commandsReceived = Promise.withResolvers<void>();
@@ -131,13 +136,19 @@ export class AcpAdapter implements Adapter {
     private async initialize(): Promise<ClientContext> {
         const options = this.host.options;
         const child = this.process = new ProviderProcess(this.host, options.executablePath, options.arguments ?? []);
-        void child.closed.then(message => this.host.disconnected(message));
+        // The children's rows end once the agent is gone, before its turn fails, which would end them as failed.
+        void child.closed.then(message => {
+            this.endChildren();
+            this.host.disconnected(message);
+        });
         const stream = ndJsonStream(Writable.toWeb(child.child.stdin), Readable.toWeb(child.child.stdout) as ReadableStream<Uint8Array>);
         const clientConnection = client({ name: CLIENT_INFO.name })
             .onRequest(methods.client.session.requestPermission, ({ params }) => this.permission(params))
             .onNotification(methods.client.session.update, ({ params }) => this.update(params))
             .connect(stream);
         this.connectionSignal = clientConnection.signal;
+        // The connection can close before the process is seen to exit, which fails the turn just the same.
+        this.connectionSignal.addEventListener("abort", () => this.endChildren(), { once: true });
         const connection = this.connection = clientConnection.agent;
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
@@ -265,12 +276,15 @@ export class AcpAdapter implements Adapter {
         for (const child of this.children.values()) {
             if (child.ended) child.tools.clear();
         }
+        // A turn that fails or is cancelled ends its rows on the screen, which leaves none of them to the session's end.
+        let endsItsRows = true;
         try {
             const request: PromptRequest = {
                 sessionId: this.sessionId,
                 prompt: [{ type: "text", text: turn.prompt }],
             };
             const result = await this.connection.request(methods.agent.session.prompt, request);
+            endsItsRows = result.stopReason === "cancelled";
             const { usage } = result as { usage?: AcpUsage | null };
             if (result.stopReason !== "cancelled") {
                 turn.reportUsage({
@@ -284,6 +298,7 @@ export class AcpAdapter implements Adapter {
             }
             return { status: result.stopReason === "cancelled" ? "cancelled" : "completed" };
         } finally {
+            if (endsItsRows) this.forgetRows(turn.request.turnId);
             this.completeMessage(turn.request.turnId, this.root);
             // A child that goes on after the turn can still add to its message.
             for (const child of this.children.values()) {
@@ -344,6 +359,8 @@ export class AcpAdapter implements Adapter {
         } catch { /* The process is stopped even if the agent cannot close the session. */ }
         finally {
             await this.process?.stop();
+            // What the agent told as it closed has been taken. What still works ends with the session.
+            this.endChildren();
             // Nothing of the children outlasts the session.
             this.children.clear();
             this.references.clear();
@@ -397,7 +414,7 @@ export class AcpAdapter implements Adapter {
             return;
         }
         if (sessionId !== this.sessionId) {
-            if (!this.children.has(sessionId) && !this.references.has(sessionId)) return;
+            if (this.sessionOver || (!this.children.has(sessionId) && !this.references.has(sessionId))) return;
             switch (update.sessionUpdate) {
                 case "agent_message_chunk":
                 case "agent_thought_chunk":
@@ -425,7 +442,7 @@ export class AcpAdapter implements Adapter {
             this.modes.currentModeId = update.currentModeId;
         // A child's labels and state change between turns too.
         if (update.sessionUpdate === "subagent_update") {
-            this.updateChild(update, sessionId);
+            if (!this.sessionOver) this.updateChild(update, sessionId);
             return;
         }
         const turn = this.active;
@@ -491,9 +508,9 @@ export class AcpAdapter implements Adapter {
                 const delegates = sessionReferences(tool).length > 0;
                 if (start || (delegates && (!previous || !sessionReferences(previous).length || previous.title !== tool.title))
                     || (isBackground(tool) && (!previous || !isBackground(previous))))
-                    this.startTool(turnId, tool, parent, delegates);
+                    this.startTool(turnId, tool, parent, delegates, child !== undefined);
                 for (const id of sessionReferences(update)) this.refer(id, child?.id ?? this.sessionId!, turnId, toolCallId);
-                this.updateTool(turnId, tool, tool.status, parent);
+                this.updateTool(turnId, tool, tool.status, parent, child !== undefined);
                 break;
             }
         }
@@ -529,7 +546,7 @@ export class AcpAdapter implements Adapter {
         if (update.state === undefined) return;
         if (!child.state && previous?.state !== "running") return;
         if (child.state?.state !== "idle") {
-            this.emitTo(child.turnId, { type: "toolCallUpdated", toolCallId: child.rowId,
+            this.emitRow(child.turnId, { type: "toolCallUpdated", toolCallId: child.rowId,
                 parentToolCallId: child.shown?.parentToolCallId,
                 status: child.state?.state === "running" ? "running" : "pending" });
             return;
@@ -562,7 +579,7 @@ export class AcpAdapter implements Adapter {
         if (shown && shown.parentToolCallId === parentToolCallId && shown.title === title && shown.description === description)
             return;
         child.shown = { parentToolCallId, title, description };
-        this.emitTo(child.turnId, { type: "toolCallStarted", toolCallId: child.rowId, parentToolCallId, toolName: "Subagent",
+        this.emitRow(child.turnId, { type: "toolCallStarted", toolCallId: child.rowId, parentToolCallId, toolName: "Subagent",
             isBackground: true, backgroundTitle: title, subagent: { description: title, role: description } });
         // A new row for a child that has no work left says so.
         if (!shown && child.ended) this.finishChild(child);
@@ -603,27 +620,60 @@ export class AcpAdapter implements Adapter {
         const reason = state?.stopReason;
         const status = reason === "cancelled" ? "cancelled" : reason === "error" || reason === "refusal" ? "failed" : "completed";
         const message = reason === "error" && state && "error" in state ? record(state.error)?.message : undefined;
-        this.emitTo(child.turnId, { type: "toolCallCompleted", toolCallId: child.rowId,
+        this.emitRow(child.turnId, { type: "toolCallCompleted", toolCallId: child.rowId,
             parentToolCallId: child.shown?.parentToolCallId, status,
             outputs: typeof message === "string" && message ? [{ type: "text", text: message }] : undefined });
     }
 
-    private startTool(turnId: string, tool: ToolCallUpdate, parentToolCallId: string | undefined, delegates: boolean): void {
+    private startTool(turnId: string, tool: ToolCallUpdate, parentToolCallId: string | undefined, delegates: boolean,
+        ofChild: boolean): void {
         const { toolCallId, name, title, rawInput } = tool;
         const background = isBackground(tool);
         const command = record(rawInput)?.command;
-        this.emitTo(turnId, { type: "toolCallStarted", toolCallId, toolName: name ?? title ?? "ACP tool", input: rawInput,
+        this.emitRow(turnId, { type: "toolCallStarted", toolCallId, toolName: name ?? title ?? "ACP tool", input: rawInput,
             mcpServerName: findMcpServerName(this.host.options.mcpServers, name), parentToolCallId, isBackground: background,
-            backgroundTitle: delegates ? title ?? name ?? undefined : background ? (typeof command === "string" ? command : title ?? undefined) : undefined });
+            backgroundTitle: delegates ? title ?? name ?? undefined : background ? (typeof command === "string" ? command : title ?? undefined) : undefined },
+            ofChild);
     }
 
     private updateTool(turnId: string, tool: ToolCallUpdate, status: ToolCallStatus | "cancelled" | null | undefined,
-        parentToolCallId?: string): void {
+        parentToolCallId: string | undefined, ofChild: boolean): void {
         const { toolCallId, title, content, rawOutput } = tool;
         if (status === "completed" || status === "failed" || status === "cancelled")
-            this.emitTo(turnId, { type: "toolCallCompleted", toolCallId, status, outputs: contentOutputs(content ?? rawOutput), parentToolCallId });
+            this.emitRow(turnId, { type: "toolCallCompleted", toolCallId, status, outputs: contentOutputs(content ?? rawOutput), parentToolCallId }, ofChild);
         else
-            this.emitTo(turnId, { type: "toolCallUpdated", toolCallId, status: status === "pending" ? status : "running", message: title ?? undefined, parentToolCallId });
+            this.emitRow(turnId, { type: "toolCallUpdated", toolCallId, status: status === "pending" ? status : "running", message: title ?? undefined, parentToolCallId }, ofChild);
+    }
+
+    // Tells of a row. One of a child or of its call is kept while it is in progress, for the session's end to cancel it.
+    private emitRow(turnId: string | undefined, event: RowEvent, ofChild = true): void {
+        if (ofChild && turnId !== undefined) {
+            const { toolCallId, parentToolCallId } = event;
+            const key = JSON.stringify([turnId, toolCallId]);
+            // A start leaves a row that has ended as it was. Only an update takes it up again.
+            if (event.type === "toolCallCompleted") this.childRows.set(key, null);
+            else if (event.type === "toolCallUpdated" || this.childRows.get(key) !== null)
+                this.childRows.set(key, { turnId, toolCallId, parentToolCallId });
+        }
+        this.emitTo(turnId, event);
+    }
+
+    private forgetRows(turnId: string): void {
+        for (const [key, row] of this.childRows) {
+            if (row?.turnId === turnId) this.childRows.set(key, null);
+        }
+    }
+
+    // Ends what the agent no longer can, as it is gone or its session closing: what a child was writing is complete, and
+    // the rows still in progress are cancelled.
+    private endChildren(): void {
+        this.sessionOver = true;
+        for (const child of this.children.values()) this.completeMessage(child.turnId, child, child.rowId);
+        for (const row of this.childRows.values()) {
+            if (!row) continue;
+            const { turnId, ...ids } = row;
+            this.emitRow(turnId, { type: "toolCallCompleted", ...ids, status: "cancelled" });
+        }
     }
 
     private completeMessage(turnId: string | undefined, buffer: MessageBuffer, parentToolCallId?: string): void {

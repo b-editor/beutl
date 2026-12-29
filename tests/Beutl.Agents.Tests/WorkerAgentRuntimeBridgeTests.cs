@@ -1806,6 +1806,187 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    // However a session ends, no row of a child or of its calls stays in progress on the screen, and none that had ended
+    // changes, whatever was last told of it.
+    [Test]
+    public async Task AcpSessionEndsTheRowsOfChildrenStillInProgressAndNoOthers()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+
+        // What a child tells of itself after it is announced, the last of which is what its rows are left in.
+        (string Name, string?[] States)[] states =
+        [
+            ("running", ["running"]), ("requires_action", ["requires_action"]), ("unknown", ["unknown"]),
+            ("null", ["running", null]), ("no state", []), ("unknown after idle", ["running", "end_turn", "unknown"]),
+            ("completed", ["running", "end_turn"]), ("failed", ["running", "error"]), ("cancelled", ["running", "cancelled"])
+        ];
+        // A child with a call of every status and a message that it is still writing.
+        static IEnumerable<object?[]> Work(string? announcer, string child, params string?[] states) =>
+        [
+            [announcer, Subagent(child, title: child)],
+            .. new string?[] { null, "pending", "in_progress", "completed", "failed" }
+                .Select(status => (object?[])[child, Call(status)]),
+            .. states.Select(state => (object?[])[announcer, State(child, state)]),
+            [child, Says("half " + child, child)]
+        ];
+        object?[][] first =
+        [
+            [null, Subagent("host", "running")],
+            .. states.SelectMany(state => Work(null, state.Name, state.States)),
+            .. states.SelectMany(state => Work("host", "nested " + state.Name, state.States)),
+            // Given more work in the next turn, these leave rows behind in this one.
+            .. Work(null, "moved", "running", "end_turn", "unknown"),
+            .. Work(null, "resumed", "running", "end_turn")
+        ];
+        object?[][] second = [[null, State("moved", "running")], [null, State("resumed", "running")], ["moved", Says("more", "more")]];
+        // A turn that fails, or that the agent cancels, ends its rows itself.
+        object?[][] third = [.. Work(null, "failing", "running"), ["$fail", null]];
+        object?[][] fourth = [.. Work(null, "cancelling", "running"), ["$reply", "cancelled"]];
+
+        var wrong = new List<string>();
+        foreach (string way in new[] { "closed", "stopped", "gone in a turn", "gone between turns", "gone, its output held open" })
+        {
+            var session = Session(AgentProviderKind.Acp, "acp");
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.TimelineEventReceived += entry =>
+            {
+                if (entry is AgentSessionStateChanged { State: AgentSessionState.Closed } && entry.ThreadId == session.ThreadId)
+                    closed.TrySetResult();
+            };
+            await bridge.OpenSessionAsync(session, _timeout.Token);
+            var turns = new List<AgentTurnRequest>();
+            Task<AgentTurnSummary> Run(object?[][] steps)
+            {
+                turns.Add(ScriptedTurn(session, steps));
+                return bridge.RunTurnAsync(turns[^1], _timeout.Token);
+            }
+            AgentTimelineEvent[] Events() => [.. timeline.Where(entry => entry.ThreadId == session.ThreadId)];
+
+            var statuses = new List<AgentTurnStatus>();
+            foreach (var steps in new[] { first, second, third, fourth })
+                statuses.Add((await Run(steps)).Status);
+            Assert.That(statuses, Is.EqualTo(new[]
+                { AgentTurnStatus.Completed, AgentTurnStatus.Completed, AgentTurnStatus.Failed, AgentTurnStatus.Cancelled }));
+
+            // The last turn is the one that is stopped or that the agent goes in, unless the session ends between turns.
+            string gone = $"gone-{session.ThreadId:N}";
+            object?[][] last = [.. Work(null, "last", "running")];
+            Task<AgentTurnSummary>? running = null;
+            if (way == "gone between turns")
+                await Run([.. last, ["$exit", gone]]);
+            else if (way != "closed")
+            {
+                var ready = WaitForDelta(bridge, "ready");
+                object?[][] exit = way switch { "gone in a turn" => [["$exit", gone]], "stopped" => [], _ => [["$leave", gone]] };
+                running = Run([.. last, .. exit, [null, Says("ready", "ready")], ["$hold", null]]);
+                await ready.WaitAsync(_timeout.Token);
+            }
+
+            // What the screen shows before the session starts to end.
+            int ending = Events().Length;
+            if (way == "closed")
+                await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
+            else if (way == "stopped")
+                await bridge.CancelTurnAsync(session.ThreadId, turns[^1].TurnId, _timeout.Token);
+            else
+                File.WriteAllText(Path.Combine(_directory.FullName, gone), "");
+            if (running is not null)
+                await running;
+            await closed.Task.WaitAsync(_timeout.Token);
+            if (way == "gone, its output held open")
+            {
+                using var keeper = ReadProcess("keeper");
+                File.WriteAllText(Path.Combine(_directory.FullName, "keeper-stop"), "");
+                await keeper.WaitForExitAsync(_timeout.Token);
+            }
+
+            var events = Events();
+            int closedAt = Array.FindIndex(events, entry => entry is AgentSessionStateChanged { State: AgentSessionState.Closed });
+            var before = Screen(events[..ending]);
+            Assert.That(before.Keys.Select(row => row.Id), Is.SupersetOf(states.SelectMany(state =>
+                new[] { "subagent:" + state.Name, "subagent:nested " + state.Name })));
+            foreach (var (row, status) in Screen(events))
+            {
+                var ends = Enumerable.Range(ending, events.Length - ending).Where(index => events[index] switch
+                {
+                    AgentToolCallUpdated update => (update.TurnId, update.ToolCallId) == row,
+                    AgentToolCallCompleted completion => (completion.TurnId, completion.ToolCallId) == row,
+                    _ => false
+                }).ToArray();
+                bool ended = before.TryGetValue(row, out var was) && was is not (AgentToolStatus.Running or AgentToolStatus.Pending);
+                // One still in progress is cancelled once, before the failure of its turn would end it as failed, and before
+                // the session says that it is closed.
+                int failedAt = Array.FindIndex(events, ending, entry => entry is AgentTurnFailed && entry.TurnId == row.Turn);
+                bool right = ended ? status == was && ends.Length == 0
+                    : status == AgentToolStatus.Cancelled && ends.Length <= 1
+                        && ends.All(index => index < closedAt && (failedAt < 0 || index < failedAt));
+                if (!right)
+                {
+                    wrong.Add($"{way}: turn {turns.FindIndex(turn => turn.TurnId == row.Turn) + 1}, {row.Id}: "
+                        + $"{was} became {status} with {ends.Length} more");
+                }
+            }
+
+            // Every word of a child is in a completed message of its turn before the session says that it is closed.
+            var written = events.OfType<AgentAssistantTextDelta>().Where(delta => delta.ParentToolCallId is not null)
+                .ToLookup(delta => (delta.TurnId, delta.ParentToolCallId), delta => delta.Text);
+            var completed = events[..closedAt].OfType<AgentAssistantMessageCompleted>()
+                .ToLookup(message => (message.TurnId, message.ParentToolCallId), message => message.Text);
+            wrong.AddRange(written.Where(said => string.Concat(said) != string.Concat(completed[said.Key]))
+                .Select(said => $"{way}: {said.Key.ParentToolCallId} lost text"));
+        }
+
+        Assert.That(wrong, Is.Empty, string.Join(Environment.NewLine, wrong.Take(40)));
+
+        static JsonObject State(string child, string? state)
+        {
+            var update = Subagent(child);
+            update["state"] = state switch
+            {
+                null => null,
+                "end_turn" or "error" or "cancelled" => new JsonObject { ["state"] = "idle", ["stopReason"] = state },
+                _ => new JsonObject { ["state"] = state }
+            };
+            return update;
+        }
+
+        static JsonObject Call(string? status)
+        {
+            var call = ToolCall(status ?? "no status");
+            if (status is not null)
+                call["status"] = status;
+            return call;
+        }
+
+        // What the screen shows of each row, as AgentThreadTimeline does: a turn that fails or is cancelled ends its rows.
+        static Dictionary<(Guid? Turn, string Id), AgentToolStatus> Screen(IEnumerable<AgentTimelineEvent> events)
+        {
+            var rows = new Dictionary<(Guid? Turn, string Id), AgentToolStatus>();
+            foreach (var entry in events)
+            {
+                switch (entry)
+                {
+                    case AgentToolCallStarted row:
+                        rows.TryAdd((row.TurnId, row.ToolCallId), AgentToolStatus.Running);
+                        break;
+                    case AgentToolCallUpdated row:
+                        rows[(row.TurnId, row.ToolCallId)] = row.Status;
+                        break;
+                    case AgentToolCallCompleted row:
+                        rows[(row.TurnId, row.ToolCallId)] = row.Status;
+                        break;
+                    case AgentTurnFailed or AgentTurnCancelled:
+                        foreach (var key in rows.Where(row => row.Key.Turn == entry.TurnId
+                                     && row.Value is AgentToolStatus.Running or AgentToolStatus.Pending).Select(row => row.Key).ToArray())
+                            rows[key] = entry is AgentTurnFailed ? AgentToolStatus.Failed : AgentToolStatus.Cancelled;
+                        break;
+                }
+            }
+            return rows;
+        }
+    }
+
     [Test]
     public async Task AcpPreservesToolMetadataAndPublishesCommandUpdates()
     {

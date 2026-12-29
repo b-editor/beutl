@@ -72,15 +72,32 @@ function acp(frame) {
         if (!next) reply(active.id, { stopReason: "end_turn" });
         else ask(...next, "child-ask");
     };
-    // A script's steps are [session, update] pairs, null for the root session. "$reply" ends the turn there, and "$ask" has a
-    // session ask for permission.
+    // Goes once a test has seen what it waits for. It can leave its output open, held by a process of its own that runs
+    // until the test stops it.
+    const leave = keepOutput => {
+        if (keepOutput) {
+            const keeper = spawn(process.execPath,
+                ["-e", "setInterval(() => require('node:fs').existsSync('keeper-stop') && process.exit(), 20)"],
+                { stdio: ["ignore", "inherit", "ignore"], detached: true, windowsHide: true });
+            mark("keeper=" + keeper.pid);
+        }
+        process.exit(1);
+    };
+    // A script's steps are [session, update] pairs, null for the root session. "$reply" ends the turn there, "$fail" fails
+    // it, "$hold" leaves it running, and "$ask" has a session ask for permission. "$exit" and "$leave" have the agent go once
+    // the file that they name exists, "$leave" with its output held open.
     const play = steps => {
         let replied = false;
         for (const [session, value] of steps) {
             if (session === "$reply") {
-                reply(active.id, { stopReason: "end_turn" });
+                reply(active.id, { stopReason: value ?? "end_turn" });
                 replied = true;
-            } else if (session === "$ask") ask(value, "ask", "script-ask:" + value);
+            } else if (session === "$fail") {
+                send({ jsonrpc: "2.0", id: active.id, error: { code: -32603, message: "Prompt failed" } });
+                replied = true;
+            } else if (session === "$hold") replied = true;
+            else if (session === "$exit" || session === "$leave") whenFileExists(value, () => leave(session === "$leave"));
+            else if (session === "$ask") ask(value, "ask", "script-ask:" + value);
             else child(session ?? sessionId, value);
         }
         if (!replied) reply(active.id, { stopReason: "end_turn" });
