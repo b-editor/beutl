@@ -62,7 +62,11 @@ internal static class KeyFrameEditing
     private static TimelineTabViewModel? FindOrOpenTimeline(IEditorContext editorContext)
     {
         if (editorContext.FindToolTab<TimelineTabViewModel>() is { } timeline)
+        {
+            // It can be behind another tab, such as the graph editor, which opens in the same dock.
+            editorContext.OpenToolTab(timeline);
             return timeline;
+        }
 
         var created = new TimelineTabViewModel(editorContext);
         if (editorContext.OpenToolTab(created))

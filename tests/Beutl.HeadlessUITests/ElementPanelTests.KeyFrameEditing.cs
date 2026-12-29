@@ -67,13 +67,21 @@ public sealed partial class ElementPanelTests
         width.Expression = Expression.Create<float>("Value * 2");
         HeadlessTestHelpers.Render(3);
 
+        TimelineTabViewModel timeline = panel.EditorContext.FindToolTab<TimelineTabViewModel>()!;
         LoopView window = OpenLoop(panel, width);
         ClickNamed(window, "graphEditorButton");
+        var graph = panel.EditorContext.FindToolTab<GraphEditorTabViewModel>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph?.SelectedItem.Value?.Object, Is.SameAs(animation));
+            Assert.That(panel.EditorContext.DockHost.FindFrontTool(timeline), Is.SameAs(graph), "The two share a dock.");
+        });
+
         ClickNamed(window, "inlineViewButton");
         Assert.Multiple(() =>
         {
-            Assert.That(panel.EditorContext.FindToolTab<GraphEditorTabViewModel>()?.SelectedItem.Value?.Object, Is.SameAs(animation));
-            Assert.That(panel.EditorContext.FindToolTab<TimelineTabViewModel>()!.Inlines, Has.Count.EqualTo(1));
+            Assert.That(timeline.Inlines, Has.Count.EqualTo(1));
+            Assert.That(panel.EditorContext.DockHost.FindFrontTool(timeline), Is.SameAs(timeline));
             Assert.That(Shown<LoopView>(panel), Is.SameAs(window));
         });
     }
