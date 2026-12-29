@@ -6,6 +6,7 @@ using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
+using Beutl.Services.ProjectSync;
 
 namespace Beutl.Services.ComputerExports;
 
@@ -35,20 +36,32 @@ internal abstract class HostedExportSource(HostedExportSettings settings)
 internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.SceneCapture capture, RemoteComputerExportRange? range)
     : HostedExportSource(settings)
 {
-    // Stands for the export, so that it is not made again for another request as long as the scene is the same.
-    public static RemoteContent Identify(RemoteComputerExportSceneParams parameters, SceneSnapshot.SceneCapture capture)
+    // Stands for the export, so that it is not made again for another request as long as the scene and the files that it reads are
+    // the same. Looks at the drive, so not on the thread of the window.
+    public static RemoteContent Identify(RemoteComputerExportSceneParams parameters, SceneSnapshot.SceneCapture capture, IEnumerable<string> files)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = 0;
-        Add(JsonSerializer.SerializeToUtf8Bytes(parameters with { Request = default }, RemoteJson.Options));
-        Add(JsonSerializer.SerializeToUtf8Bytes(capture.Scene));
-        foreach (SceneSnapshot.CapturedObject reference in capture.References) Add(JsonSerializer.SerializeToUtf8Bytes(reference.Json));
+        Add(parameters with { Request = default });
+        Add(capture.Scene);
+        foreach (SceneSnapshot.CapturedObject reference in capture.References) Add(reference.Json);
+        // Expressions can read these.
+        Add(capture.Project.Name.Value);
+        Add(capture.Project.Variables.Value);
+        // The scene stays the same when a page is edited, or a sound is made anew under its name.
+        foreach (string file in files.SelectMany(file => ProjectReader.FindNeighbours(file).Append(file)).Distinct().Order(StringComparer.Ordinal))
+        {
+            Add(file);
+            Add(FileStamp.Of(file));
+        }
+
         return new RemoteContent(Convert.ToHexStringLower(hash.GetHashAndReset()), size);
 
-        void Add(byte[] part)
+        void Add<T>(T part)
         {
-            hash.AppendData(part);
-            size += part.Length;
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(part, RemoteJson.Options);
+            hash.AppendData(json);
+            size += json.Length;
         }
     }
 

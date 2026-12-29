@@ -809,6 +809,32 @@ public sealed class ComputerExportHostTests
         Assert.That(encoder.Started, Is.EqualTo(3));
     }
 
+    // As when an agent makes the voice anew. The scene names the same file.
+    [AvaloniaTest]
+    public async Task A_scene_of_its_own_is_exported_anew_when_one_of_its_files_has_changed()
+    {
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        Scene scene = await OpenSoundSceneAsync("own-file");
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene), scene, encoder, ".samples");
+        await ExportAsync();
+        await ExportAsync();
+        Assert.That(encoder.Started, Is.EqualTo(1));
+
+        WriteSound(Path.Combine(_folder, "sound.wav"), seconds: 2);
+        await ExportAsync();
+        Assert.That(encoder.Started, Is.EqualTo(2));
+
+        async Task ExportAsync()
+        {
+            await StartAsync(connection, start with { Request = Guid.NewGuid() });
+            RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+            Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        }
+    }
+
     [AvaloniaTest]
     public async Task What_a_scene_of_its_own_lacks_is_named()
     {

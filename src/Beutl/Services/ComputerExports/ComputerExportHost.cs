@@ -157,8 +157,11 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         // Only the answer was lost, and the scene can be gone by now.
         if (Find(computer, parameters.Id) is { } known && known.Request == parameters.Request) return known.State;
 
-        SceneSnapshot.SceneCapture capture = await scenes.ReadAsync(parameters.Scene, SceneSnapshot.Capture, _stop.Token).ConfigureAwait(false);
-        RemoteContent job = OwnScene.Identify(parameters, capture);
+        (SceneSnapshot.SceneCapture capture, string[] files) = await scenes.ReadAsync(parameters.Scene, scene => (
+            SceneSnapshot.Capture(scene),
+            HostedExport.FindSources(scene, OwnScene.GetRange(scene, parameters.Scene.Range), parameters.Format)
+                .Select(source => source.Uri.LocalPath).Distinct().ToArray()), _stop.Token).ConfigureAwait(false);
+        RemoteContent job = await Task.Run(() => OwnScene.Identify(parameters, capture, files)).ConfigureAwait(false);
         var settings = new HostedExportSettings(
             parameters.FileName, parameters.Format, parameters.VideoSettings, parameters.AudioSettings, parameters.FrameFit, parameters.Supersampling,
             parameters.SizeLimit);
