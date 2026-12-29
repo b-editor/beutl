@@ -707,6 +707,53 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task A_switched_off_effect_keeps_the_field_and_picks_nothing()
+    {
+        using var picking = await Picking.OpenAsync();
+        PlayerViewModel player = picking.Editor.Player;
+        var drawable = (Drawable)picking.Panel.Element.Objects[0];
+        var group = (FilterEffectGroup)drawable.FilterEffect.Value!;
+
+        async Task SwitchAsync(FilterEffect effect, bool isOn)
+        {
+            effect.IsEnabled.Value = isOn;
+            picking.Editor.HistoryManager.Commit(CommandNames.ChangeSceneSettings);
+            await picking.UntilAsync(() => Model(picking.Panel).CanStartPicking.Value
+                == (effect.IsEnabled.Value && picking.Effect.IsEnabled.Value && group.IsEnabled.Value));
+        }
+
+        // The effect itself, and the group of effects around it.
+        foreach (FilterEffect off in new FilterEffect[] { picking.Effect, group })
+        {
+            await SwitchAsync(off, false);
+            await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Model(picking.Panel).ShowsSubjects.Value, Is.True);
+                Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
+                Assert.That(player.SubjectPicking.Value, Is.Null);
+                Assert.That(PickButton(picking.Panel).IsEffectivelyEnabled, Is.False);
+            });
+
+            await SwitchAsync(off, true);
+            picking.PressButton();
+            await picking.ShownAsync();
+            int picked = picking.Effect.Picks.Value.Count;
+            await picking.ClickAsync(off == group ? s_box.X : s_disc.X, s_disc.Y, picks: picked + 1);
+
+            await SwitchAsync(off, false);
+            await picking.UntilAsync(() => player.SubjectPicking.Value == null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(picked + 1));
+                Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
+            });
+            await SwitchAsync(off, true);
+            await picking.PressSwitchAsync(BackgroundRemovalSubjects.All);
+        }
+    }
+
     private static Button PickButton(Panel_ panel)
         => View(panel).GetVisualDescendants().OfType<Button>().Single(button => button.Name == "pickButton");
 

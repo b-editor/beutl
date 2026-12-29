@@ -72,6 +72,7 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
 
         _subscriptions.Add(viewModel.ShowsSubjects.Subscribe(shows => subjects.IsVisible = shows));
         _subscriptions.Add(viewModel.ShowsPickButton.Subscribe(shows => pickButton.IsVisible = shows));
+        _subscriptions.Add(viewModel.CanStartPicking.Subscribe(can => pickButton.IsEnabled = can));
         _subscriptions.Add(viewModel.Row.Subscribe(Show));
     }
 

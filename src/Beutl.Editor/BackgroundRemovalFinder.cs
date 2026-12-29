@@ -239,13 +239,28 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
         return ReferenceEquals(First(chain, effect), effect);
     }
 
+    // Whether effect is switched on, and every group of effects around it.
+    public static bool IsOn(BackgroundRemoval effect)
+    {
+        for (IHierarchical? item = effect; item is FilterEffect filter; item = item.HierarchicalParent)
+        {
+            if (!filter.IsEnabled.Value)
+                return false;
+        }
+
+        return true;
+    }
+
+    // The first effect of the chain that changes the picture, where sought and the groups around it count as switched on.
     private static FilterEffect? First(FilterEffect? chain, BackgroundRemoval sought)
     {
-        if (chain == null || (!ReferenceEquals(chain, sought) && !chain.IsEnabled.Value))
-            return null;
-        return chain is FilterEffectGroup group
-            ? group.Children.Select(child => First(child, sought)).FirstOrDefault(static child => child != null)
-            : chain;
+        if (chain is FilterEffectGroup group)
+        {
+            FilterEffect? first = group.Children.Select(child => First(child, sought)).FirstOrDefault(static child => child != null);
+            return group.IsEnabled.Value || ReferenceEquals(first, sought) ? first : null;
+        }
+
+        return ReferenceEquals(chain, sought) || chain?.IsEnabled.Value == true ? chain : null;
     }
 
     // The removal that the picture of the file reaches before any other effect changes it, or null where there is none.

@@ -31,7 +31,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
     public void StartPickingSubjects(BackgroundRemoval effect)
     {
         ArgumentNullException.ThrowIfNull(effect);
-        if (_isDisposing || IsFrameOnlyView.Value
+        if (_isDisposing || IsFrameOnlyView.Value || !BackgroundRemovalFinder.IsOn(effect)
             || EditViewModel.GetService(typeof(BackgroundRemovalSession)) is not BackgroundRemovalSession mattes
             || effect.FindHierarchicalParent<Element>() is not { } element)
         {
@@ -126,8 +126,9 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             return;
         }
 
-        // With every subject kept again, or with the effect behind another one, a click would do nothing.
-        if (session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked || !BackgroundRemovalFinder.CanPick(session.Effect))
+        // With every subject kept again, or with the effect switched off or behind another one, a click would do nothing.
+        if (session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked || !BackgroundRemovalFinder.CanPick(session.Effect)
+            || !BackgroundRemovalFinder.IsOn(session.Effect))
         {
             EndPickingSubjects(SubjectPickEnd.Keeps, isWithinChange: true);
             return;

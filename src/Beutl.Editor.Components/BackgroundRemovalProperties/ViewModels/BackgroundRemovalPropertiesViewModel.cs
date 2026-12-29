@@ -57,6 +57,7 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     private readonly ReactivePropertySlim<BackgroundRemovalRow?> _row = new();
     private readonly ReactivePropertySlim<bool> _showsSubjects = new();
     private readonly ReactivePropertySlim<bool> _showsPickButton = new();
+    private readonly ReactivePropertySlim<bool> _canStartPicking = new();
     private IDisposable? _picking;
     private IPreviewSubjectPicker? _picker;
     private IServiceProvider? _parentServices;
@@ -82,6 +83,9 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
 
     // Whether the button that starts picking on the preview is there, below the field.
     internal IReadOnlyReactiveProperty<bool> ShowsPickButton => _showsPickButton;
+
+    // Not while the effect is switched off, when a click would do nothing.
+    internal IReadOnlyReactiveProperty<bool> CanStartPicking => _canStartPicking;
 
     // Null while there is nothing to tell, as when every frame has its matte.
     internal IReadOnlyReactiveProperty<BackgroundRemovalRow?> Row => _row;
@@ -125,7 +129,8 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     {
         if (_effect is null || _picker is null) return;
 
-        if (chosen == BackgroundRemovalSubjects.Picked && !(wasChosen && IsPicking))
+        // While the effect is off, the word is only taken.
+        if (chosen == BackgroundRemovalSubjects.Picked && !(wasChosen && IsPicking) && BackgroundRemovalFinder.IsOn(_effect))
             _picker.StartPickingSubjects(_effect);
         else if (IsPicking)
             _picker.FinishPickingSubjects();
@@ -187,6 +192,7 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         _row.Dispose();
         _showsSubjects.Dispose();
         _showsPickButton.Dispose();
+        _canStartPicking.Dispose();
     }
 
     private void Observe()
@@ -251,6 +257,7 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
             && Subjects is not PropertyEditorViewModel { EditsSeveralElements: true };
         bool isPicked = _effect.Subjects.Value == BackgroundRemovalSubjects.Picked;
         _showsPickButton.Value = _showsSubjects.Value && isPicked;
+        _canStartPicking.Value = BackgroundRemovalFinder.IsOn(_effect);
         _row.Value = DescribeRow(isPicked);
     }
 
