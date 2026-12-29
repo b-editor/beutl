@@ -52,7 +52,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
             (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Status,
-            (session, parameters, _) => Task.FromResult(Find(session.Peer, parameters.Id)?.State ?? throw NotFound(session.Peer)));
+            (session, parameters, _) => Task.FromResult(GetState(session.Peer, parameters.Id)));
         methods.AddForComputers<RemoteComputerExportParams, object?>(capability, RemoteComputerExportMethods.Remove,
             async (session, parameters, cancellationToken) =>
             {
@@ -81,10 +81,17 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         lock (_gate) return _exports.GetValueOrDefault((computer.Value, id));
     }
 
-    // The exports of a computer go with its link, and a session of it can still ask for a moment.
-    private RemoteRpcException NotFound(RemotePublicKey computer) => _store.IsLinked(computer)
-        ? new RemoteRpcException(RemoteErrorCodes.ExportNotFound, "There is no such export.")
-        : new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated, "This computer is not linked any more.");
+    // The exports of a computer go with its link, and a session of it can still ask for a moment. Its link ends before they
+    // stop, so a state that is read before the link is looked at never says that one stopped with it.
+    private RemoteComputerExport GetState(RemotePublicKey computer, Guid id)
+    {
+        RemoteComputerExport? state = Find(computer, id)?.State;
+        if (!_store.IsLinked(computer)) throw NotLinked();
+        return state ?? throw new RemoteRpcException(RemoteErrorCodes.ExportNotFound, "There is no such export.");
+    }
+
+    private static RemoteRpcException NotLinked()
+        => new(RemoteErrorCodes.CapabilityNotNegotiated, "This computer is not linked any more.");
 
     // What earlier runs of Beutl have left: exports that had ended are still offered, and one that had not is lost.
     private void ReadFolders()
@@ -137,17 +144,22 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             {
                 StoppedWithItsQueue = StopAll,
             };
-            // That it stops with the link is no news: the end of the link is what the other computer has to show.
+            // That it stops with the link is no news: the end of the link is what the other computer has to show. In this
+            // order as in GetState.
             export.Changed += changed =>
             {
-                if (_store.IsLinked(computer)) _tell(computer, changed.State);
+                RemoteComputerExport state = changed.State;
+                if (_store.IsLinked(computer)) _tell(computer, state);
             };
             // Reads the drive.
             await Task.Run(() => export.Prepare(_contents)).ConfigureAwait(false);
             Add(export);
+            RemoteComputerExport started = export.State;
+            if (_store.IsLinked(computer)) return started;
+
             // The link has ended meanwhile.
-            if (!_store.IsLinked(computer)) _ = RemoveAsync(export);
-            return export.State;
+            _ = RemoveAsync(export);
+            throw NotLinked();
         }
         finally { _starting.Release(); }
     }
