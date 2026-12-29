@@ -204,6 +204,31 @@ public sealed class AppProjectSyncTests
         Assert.That(Laptop.Sync.Find(moved!), Is.Not.Null);
     }
 
+    // Of a project that is in the history, no version is kept as another project.
+    [AvaloniaTest]
+    public async Task Only_a_project_that_is_committed_as_it_is_is_in_the_history()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync();
+        string project = Laptop.Drive.CreateProject("trip", SyncedFolder.CreateText("One")), folder = Path.GetDirectoryName(project)!;
+        async Task CommitAsync(string repository)
+        {
+            await GitTestSupport.RunGitAsync(git.GitPath, repository, "init");
+            await GitTestSupport.RunGitAsync(git.GitPath, repository, "add", "-A");
+            await GitTestSupport.RunGitAsync(
+                git.GitPath, repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "A version");
+        }
+
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+        // This one says that nothing has changed.
+        Laptop.Drive.Write(".gitignore", "projects/");
+        await CommitAsync(Laptop.Drive.Path);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+        await CommitAsync(folder);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.True);
+        SyncedFolder.SetText(project, "Two");
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+    }
+
     // The next start could be on the other computer.
     [AvaloniaTest]
     public async Task Beutl_waits_with_its_end_until_the_other_computer_has_the_change()

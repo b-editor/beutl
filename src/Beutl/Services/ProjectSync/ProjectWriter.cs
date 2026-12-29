@@ -114,16 +114,26 @@ internal sealed class ProjectWriter
             // What comes is what the version says that it is.
             if (source is not null && source.Files[0].Path != name) throw new InvalidDataException("A document names a file that the version does not have.");
             if (_sources.TryGetValue(id, out SyncedSource? known) && known.Name == name
-                && (SharedMediaFolders.IsBelow(_folder, known.Path) || source is null || await IsSameAsync(known.Path, source.Files[0].Content, cancellationToken).ConfigureAwait(false)))
+                && (SharedMediaFolders.IsBelow(_folder, known.Path) || source is null || await IsSameAsync(known, source, cancellationToken).ConfigureAwait(false)))
                 continue;
 
             _sources[id] = await FindPlaceAsync(name, source, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    // Also for a file that is away with its drive.
-    private async Task<bool> IsSameAsync(string file, RemoteContent content, CancellationToken cancellationToken)
-        => !File.Exists(file) || await HasAsync(file, content, cancellationToken).ConfigureAwait(false);
+    // Also for one that is away with its drive.
+    private async Task<bool> IsSameAsync(SyncedSource known, RemoteComputerProjectSource source, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(known.Path)) return true;
+        if (!await HasAsync(known.Path, source.Files[0].Content, cancellationToken).ConfigureAwait(false)) return false;
+
+        foreach (RemoteComputerProjectFile part in source.Files.Skip(1))
+        {
+            if (!await HasAsync(GetPartPath(known.Root, part.Path), part.Content, cancellationToken).ConfigureAwait(false)) return false;
+        }
+
+        return true;
+    }
 
     private async Task<bool> HasAsync(string file, RemoteContent content, CancellationToken cancellationToken)
     {
@@ -138,12 +148,13 @@ internal sealed class ProjectWriter
         }
     }
 
-    // A file goes next to those that the user has collected for the project, and one that needs others into a folder with them.
+    // A file goes next to those that the user has collected for the project, and one that needs others, or can come to need them, into a
+    // folder with them.
     private async Task<SyncedSource> FindPlaceAsync(string name, RemoteComputerProjectSource? source, CancellationToken cancellationToken)
     {
         string resources = Path.Combine(_folder, ResourcesFolder), fileName = MakePortable(name[(name.LastIndexOf('/') + 1)..]);
         string stem = Path.GetFileNameWithoutExtension(fileName), type = Path.GetExtension(fileName);
-        bool isGroup = name.Contains('/') || source?.Files.Count > 1;
+        bool isGroup = name.Contains('/') || source?.Files.Count > 1 || WebPageFiles.IsPage(name) || ProjectAssetService.IsModel(name);
         for (int number = 0; ; number++)
         {
             string suffix = number == 0 ? "" : $"_{number.ToString(CultureInfo.InvariantCulture)}";
@@ -157,8 +168,9 @@ internal sealed class ProjectWriter
         }
     }
 
+    // Other files find this one by its name, so it keeps the name wherever the system allows it.
     private static string GetPartPath(string root, string name)
-        => Path.GetFullPath(Path.Combine([root, .. name.Split('/').Select(MakePortable)]));
+        => Path.GetFullPath(Path.Combine([root, .. name.Split('/').Select(part => OperatingSystem.IsWindows() ? MakePortable(part) : part)]));
 
     public static string MakePortable(string name)
     {

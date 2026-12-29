@@ -314,11 +314,8 @@ internal sealed class ProjectReader
                 if (_foreign.Contains(file) || (!isInFolder && IsForeign(file, document))) return null;
 
                 bool isHere = _awaited.ContainsKey(file) || Exists(file);
-                if (isInFolder && IsPortable(GetRelativePath(_folder, file)))
-                {
-                    if (isHere && !IsReserved(GetRelativePath(_folder, file))) AddOwn(file);
+                if (isInFolder && IsPortable(GetRelativePath(_folder, file)) && (!isHere || IsReserved(GetRelativePath(_folder, file)) || TryAddOwn(file)))
                     return isAbsolute ? GetReference(file, document) : null;
-                }
 
                 // Nobody has it, and it can as well be a text that looks like the name of a file.
                 if (!isHere) return null;
@@ -399,16 +396,22 @@ internal sealed class ProjectReader
         => path.Split('/').All(part => part.Length > 0 && !part.Any(PortableFileName.IsInvalidCharacter) && part[^1] is not (' ' or '.')
             && !PortableFileName.IsWindowsReservedName(part));
 
-    private void AddOwn(string file)
+    // False when it needs a file that not every system can have in the same place.
+    private bool TryAddOwn(string file)
     {
-        if (!_files.TryAdd(GetRelativePath(_folder, file), file)) return;
+        if (_files.ContainsKey(GetRelativePath(_folder, file))) return true;
 
-        foreach (string part in FindNeighbours(file))
-        {
-            // A page in the folder of the project itself is not all that is in it.
-            if (SharedMediaFolders.IsBelow(_folder, part) && !IsDocument(part) && !IsReserved(GetRelativePath(_folder, part)))
-                _files.TryAdd(GetRelativePath(_folder, part), part);
-        }
+        // A page in the folder of the project itself is not all that is in it.
+        (string Path, string File)[] parts =
+        [
+            .. FindNeighbours(file).Where(part => SharedMediaFolders.IsBelow(_folder, part) && !IsDocument(part))
+                .Select(part => (GetRelativePath(_folder, part), part)).Where(part => !IsReserved(part.Item1)),
+        ];
+        if (!parts.All(part => IsPortable(part.Path))) return false;
+
+        _files[GetRelativePath(_folder, file)] = file;
+        foreach ((string path, string part) in parts) _files.TryAdd(path, part);
+        return true;
     }
 
     public static bool IsDocument(string file)

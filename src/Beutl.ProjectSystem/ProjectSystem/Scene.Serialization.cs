@@ -333,6 +333,20 @@ public partial class Scene
         activity?.SetTag("childrenCount", Children.Count);
     }
 
+    // The folder of a scene, to tell what is inside it. Below a folder that cannot be listed nothing tells how it is really spelled,
+    // and the path as it is given is the best there is.
+    private static string ResolveDirectory(FilePathComparison.ResolutionContext paths, string directory)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(directory));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        }
+    }
+
     private void UpdateInclude(IReadOnlySet<string>? pendingFiles = null)
     {
         string dirPath = Path.GetDirectoryName(Uri!.LocalPath)!;
@@ -385,7 +399,7 @@ public partial class Scene
         IEnumerable<string> includes = elements["Include"] is { } include ? ReadElementPatterns(include) : [];
         IEnumerable<string> excludes = elements["Exclude"] is { } exclude ? ReadElementPatterns(exclude) : [];
         FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
-        string root = Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(directoryName));
+        string root = ResolveDirectory(paths, directoryName);
         return
         [
             .. MatchElementFiles(directoryName, includes, excludes).Select(path => Path.GetFullPath(path, directoryName))

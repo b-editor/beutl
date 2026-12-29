@@ -175,8 +175,41 @@ public sealed class ProjectFilesTests
         Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
     }
 
+    // The page finds the file by its name.
     [AvaloniaTest]
-    public async Task A_model_elsewhere_comes_with_its_textures()
+    [Platform(Exclude = "Win")]
+    [TestCase("page")]
+    [TestCase("projects/trip/resources/site")]
+    public async Task What_a_page_needs_keeps_a_name_that_Windows_does_not_allow(string folder)
+    {
+        string page = _laptop.Write($"{folder}/index.html", "<img src=\"a:b.svg\">");
+        _laptop.Write($"{folder}/a:b.svg", "<svg/>");
+        string project = _laptop.CreateProject("trip", new HtmlClip { Source = { Value = HtmlSource.Open(page) } });
+
+        (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
+
+        Assert.That(SyncedFolder.ReadAll(file).Keys.Where(path => path.StartsWith("resources/", StringComparison.Ordinal)),
+            Is.EquivalentTo(new[] { "resources/index/index.html", "resources/index/a:b.svg" }));
+        Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
+    }
+
+    [AvaloniaTest]
+    public async Task What_a_page_elsewhere_comes_to_need_stays_apart_from_the_files_of_the_project()
+    {
+        string page = _laptop.Write("page/index.html", "<p>Hello</p>");
+        string project = _laptop.CreateProject("trip", new HtmlClip { Source = { Value = HtmlSource.Open(page) } });
+        (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
+        _studio.Write("projects/copy/resources/style.css", "own");
+        _laptop.Write("page/style.css", "p {}");
+
+        SyncedFiles next = await WriteAsync(
+            file, (await _laptop.ReadAsync(project, SyncedFiles.None with { Sources = sent.Sources })).Version, files, _studio);
+
+        Assert.That(next.Awaited.Keys, Is.EqualTo(new[] { _studio.Get("projects/copy/resources/index/style.css") }));
+    }
+
+    // A project with a model that has a material, which has a texture.
+    private string CreateModelProject()
     {
         string model = _laptop.Write("models/tree/triangle.obj", "mtllib surface.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl surface\nf 1 2 3\n");
         _laptop.Write("models/tree/surface.mtl", "newmtl surface\nmap_Kd ../textures/red.png\n");
@@ -186,7 +219,13 @@ public sealed class ProjectFilesTests
         source.ReadFrom(new Uri(model));
         var scene = new Scene3D();
         scene.Objects.Add(new Model3D { Source = { Value = source } });
-        string project = _laptop.CreateProject("trip", scene);
+        return _laptop.CreateProject("trip", scene);
+    }
+
+    [AvaloniaTest]
+    public async Task A_model_elsewhere_comes_with_its_textures()
+    {
+        string project = CreateModelProject();
 
         (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
 
@@ -293,6 +332,24 @@ public sealed class ProjectFilesTests
         Assert.That(own.Awaited.Keys, Is.EqualTo(new[] { _laptop.Get("projects/trip/resources/photo.png") }));
         Assert.That(File.ReadAllBytes(photo), Is.EqualTo(before));
         Assert.That(SyncedFolder.ReadImages(project), Is.EqualTo(new[] { _laptop.Get("projects/trip/resources/photo.png") }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_changed_texture_does_not_take_the_place_of_one_elsewhere_either()
+    {
+        string project = CreateModelProject();
+        (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
+        SyncedFiles known = SyncedFiles.None with { Sources = sent.Sources };
+        SyncedFiles same = await WriteAsync(project, (await _studio.ReadAsync(file, files)).Version, known, _laptop);
+        Assert.That(same.Awaited, Is.Empty);
+        _studio.WriteImage("projects/copy/resources/triangle/textures/red.png", SKColors.Blue);
+        byte[] before = File.ReadAllBytes(_laptop.Get("models/textures/red.png"));
+
+        SyncedFiles own = await WriteAsync(project, (await _studio.ReadAsync(file, files)).Version, known, _laptop);
+
+        Assert.That(own.Awaited.Keys, Is.EquivalentTo(new[] { "tree/triangle.obj", "tree/surface.mtl", "textures/red.png" }
+            .Select(path => _laptop.Get($"projects/trip/resources/triangle/{path}"))));
+        Assert.That(File.ReadAllBytes(_laptop.Get("models/textures/red.png")), Is.EqualTo(before));
     }
 
     [AvaloniaTest]

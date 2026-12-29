@@ -600,6 +600,22 @@ internal sealed partial class GitCliVersionControlService :
         }
     }
 
+    /// <summary>
+    /// Reports whether HEAD has the project as it is now, with each of
+    /// <paramref name="projectRelativePaths"/>. Ignore rules keep a file out of every commit, and the
+    /// status says nothing about it.
+    /// </summary>
+    public Task<bool> HasCommittedAsync(
+        IReadOnlyCollection<string> projectRelativePaths,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(projectRelativePaths);
+        return RunSerializedAsync(
+            () => HasCommittedCoreAsync(projectRelativePaths, cancellationToken),
+            cancellationToken);
+    }
+
     public Task<IReadOnlyList<string>> GetTrackedReservedPathsAsync(
         CancellationToken cancellationToken)
     {

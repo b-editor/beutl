@@ -168,14 +168,31 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         lock (_gate) return entry?.Info;
     }
 
+    // Windows ask for this on the UI thread. Looking at the drive takes a while, and very long for a folder in a network that does not
+    // answer, so it is only done for a file of the same name in another place, which can be the same one by a link.
     private Entry? FindEntry(string file)
     {
+        string path = Path.GetFullPath(file);
+        (Entry Entry, string File)[] alike;
         lock (_gate)
-            return _projects.Values.FirstOrDefault(entry => entry.Info.File is { } own && IsSameFile(own, file));
+        {
+            alike =
+            [
+                .. _projects.Values.Where(entry => entry.Info.File is { } own && IsSameName(Path.GetFileName(own), Path.GetFileName(path)))
+                    .Select(entry => (entry, entry.Info.File!)),
+            ];
+        }
+
+        return Array.Find(alike, other => SyncedFiles.PathComparer.Equals(other.File, path)) is { Entry: { } entry }
+            ? entry : Array.Find(alike, other => IsSameFile(other.File, path)).Entry;
     }
 
+    private static bool IsSameName(string first, string second)
+        => string.Equals(first.Normalize(), second.Normalize(), StringComparison.OrdinalIgnoreCase);
+
     private static bool IsSameFile(string first, string second)
-        => SyncedFiles.PathComparer.Equals(Path.GetFullPath(first), Path.GetFullPath(second)) || FilePathComparison.AreSameCanonicalPath(first, second);
+        => SyncedFiles.PathComparer.Equals(Path.GetFullPath(first), Path.GetFullPath(second))
+           || string.Equals(ProjectSession.Canonicalize(first), ProjectSession.Canonicalize(second), StringComparison.Ordinal);
 
     private Entry? FindEntry(Guid id)
     {
@@ -233,11 +250,12 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         return info;
     }
 
-    private void SetProblem(Entry entry, ProjectSyncProblem? problem)
+    // isDue is asked at the moment when the problem is set.
+    private void SetProblem(Entry entry, ProjectSyncProblem? problem, Func<bool>? isDue = null)
     {
         lock (_gate)
         {
-            if (entry.Problem == problem) return;
+            if (entry.Problem == problem || isDue?.Invoke() == false) return;
 
             entry.Problem = problem;
         }
@@ -433,6 +451,8 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(entry, file, files, arrived.Contents).ConfigureAwait(false);
             Change(entry, project =>
             {
+                // Whoever gets the files has one of its own as soon as it knows of them.
+                entry.Problem = null;
                 Dictionary<string, long> changes = ProjectChanges.Merge(project.Changes, arrived.Changes);
                 return (project with
                 {
@@ -450,7 +470,6 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
                     Unseen = before is null ? project.Unseen : from,
                 }).With(from, partner => partner with { Arrived = null });
             });
-            SetProblem(entry, null);
             CleanStore(file, before?.Version, files);
             if (info.File is null) await _services.AddProjectAsync(file).ConfigureAwait(false);
             Tell(entry);
@@ -538,7 +557,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
             if (!before.Paths.TryGetValue(content.Sha256, out string? source)) continue;
 
             Directory.CreateDirectory(Path.GetDirectoryName(place)!);
-            FileCopies.Link(source, place);
+            FileCopies.Copy(source, place);
             _services.Hashes.Remember(place, content);
         }
 

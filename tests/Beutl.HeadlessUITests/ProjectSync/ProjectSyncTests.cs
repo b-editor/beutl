@@ -161,14 +161,8 @@ public sealed class ProjectSyncTests
     public async Task A_file_whose_place_is_taken_waits_until_the_window_lets_go_of_the_project()
     {
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int asked = 0;
         Laptop.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
-        Studio.Sync.GetPause = _ =>
-        {
-            paused.TrySetResult();
-            return TestLimits.Hang * 10;
-        };
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
@@ -177,9 +171,10 @@ public sealed class ProjectSyncTests
         await Studio.OpenAsync(there);
         Studio.Drive.Write("projects/trip/resources/photo.png/taken.txt");
 
-        held.SetResult();
         // It does not try again and again.
-        await paused.Task.WaitAsync(TestLimits.Hang);
+        Task paused = Studio.PauseAsync();
+        held.SetResult();
+        await paused;
         Directory.Delete(picture, recursive: true);
         Studio.Close(there);
 
@@ -264,6 +259,9 @@ public sealed class ProjectSyncTests
         await Laptop.EditAsync(here, "And again");
         await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "And again", () => "The change did not arrive.");
         Assert.That(Studio.Drive.Services.Projects, Has.Count.EqualTo(2));
+        // Some programs write into the file that is there.
+        File.AppendAllText(SyncedFolder.ReadImages(there)[0], "changed");
+        Assert.That(File.ReadAllBytes(SyncedFolder.ReadImages(kept)[0]), Is.EqualTo(File.ReadAllBytes(SyncedFolder.ReadImages(here)[0])));
     }
 
     [AvaloniaTest]
@@ -838,8 +836,7 @@ public sealed class ProjectSyncTests
     public async Task Files_that_have_no_room_go_on_when_the_one_who_sends_asks_for_it()
     {
         Studio.Drive.Services.FreeSpace = 10;
-        // Nothing but the user's wish goes on with it.
-        Studio.Sync.GetPause = _ => TestLimits.Hang * 10;
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
         string here = await Laptop.CreateProjectAsync(
             "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
         await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
@@ -848,6 +845,7 @@ public sealed class ProjectSyncTests
         Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("One"));
         Assert.That(picture, Does.Not.Exist);
 
+        await Studio.PauseAsync();
         Studio.Drive.Services.FreeSpace = null;
         await Laptop.Sync.SynchronizeAsync(Laptop.Sync.Find(here)!.Id, Studio.Key, CancellationToken.None);
 
@@ -895,6 +893,38 @@ public sealed class ProjectSyncTests
         await SyncedComputer.UntilAsync(() => Studio.Sync.Find(there)!.Writing is null, () => "Nobody has gone on with it.");
         Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("Two"));
         await Studio.UntilAsync(there, SyncedState.Same);
+    }
+
+    // A window asks for each project that it opens. On Linux, a folder that cannot be listed does not tell how a file in it is spelled.
+    [AvaloniaTest]
+    [Platform(Exclude = "Win")]
+    public async Task A_project_is_found_by_a_link_to_its_folder_and_below_a_folder_that_cannot_be_listed()
+    {
+        (string here, _) = await ShareAsync();
+        if (OperatingSystem.IsWindows()) return;
+
+        string folder = Path.GetDirectoryName(here)!;
+        string link = Path.Combine(Path.GetDirectoryName(folder)!, "link");
+        Directory.CreateSymbolicLink(link, folder);
+        string other = Laptop.Drive.Get("elsewhere/trip.bep");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "{}");
+        Guid id = Laptop.Sync.Projects.Single().Id;
+
+        Assert.That(Laptop.Sync.Find(Path.Combine(link, "trip.bep"))?.Id, Is.EqualTo(id));
+        Assert.That(Laptop.Sync.Find(other), Is.Null);
+
+        UnixFileMode mode = File.GetUnixFileMode(folder);
+        File.SetUnixFileMode(folder, UnixFileMode.UserExecute);
+        try
+        {
+            Assert.That(Laptop.Sync.Find(other), Is.Null);
+            Assert.That(Laptop.Sync.Find(here)?.Id, Is.EqualTo(id));
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, mode);
+        }
     }
 
     [AvaloniaTest]

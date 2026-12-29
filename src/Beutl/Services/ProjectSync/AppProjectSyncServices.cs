@@ -43,7 +43,8 @@ internal sealed class AppProjectSyncServices(
         });
 
     public override async Task LookAtWindowsAsync(string file, Action<bool> tell)
-        => await Dispatcher.UIThread.InvokeAsync(() => tell(ledger.ShownProjectFiles.Any(shown => FilePathComparison.AreSameCanonicalPath(shown, file))));
+        => await Dispatcher.UIThread.InvokeAsync(
+            () => tell(ledger.FindWindow(file) is { } window && ReferenceEquals(window.Find(file), window.ActiveSession.Value)));
 
     // The window that has the project, or else the one that the user is in.
     private Window? FindWindow(string file)
@@ -146,17 +147,18 @@ internal sealed class AppProjectSyncServices(
 
     public override async Task<bool> IsInHistoryAsync(string file)
     {
+        string folder = Path.GetDirectoryName(file)!;
         try
         {
             var installation = new GitInstallationLocator(configuration.VersionControlConfig);
             using var discovery = new GitCliVersionControlService(installation, repository: null, watcher: null, static git => new GitCliRunner(git));
             if ((await discovery.GetAvailabilityAsync(CancellationToken.None).ConfigureAwait(false)).State != GitAvailabilityState.Installed
-                || await discovery.DiscoverRepositoryAsync(Path.GetDirectoryName(file)!, CancellationToken.None).ConfigureAwait(false) is not { } repository)
+                || await discovery.DiscoverRepositoryAsync(folder, CancellationToken.None).ConfigureAwait(false) is not { } repository)
                 return false;
 
             using var versions = new GitCliVersionControlService(installation, repository, watcher: null, static git => new GitCliRunner(git));
-            WorkspaceStatus status = await versions.GetStatusAsync(CancellationToken.None).ConfigureAwait(false);
-            return status is { IsClean: true, HeadCommit: not null };
+            string[] documents = [.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(folder, document))];
+            return await versions.HasCommittedAsync(documents, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {

@@ -450,8 +450,8 @@ internal sealed partial class ProjectSynchronizer
         };
         if (problem is null) return;
 
-        foreach (Entry entry in GetEntries(partner.Key).Where(entry => GetWanted(entry, partner.Key).Count > 0 || IsBehind(entry, partner.Key)))
-            SetProblem(entry, problem);
+        foreach (Entry entry in GetEntries(partner.Key))
+            SetProblem(entry, problem, () => GetWanted(entry, partner.Key).Count > 0 || IsBehind(entry, partner.Key));
     }
 
     // Tells how the projects are here, hears how they are there, and gets the documents of those that have something new. isAsked is set

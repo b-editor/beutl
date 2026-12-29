@@ -164,6 +164,20 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
         Sync.OnLeft(file);
     }
 
+    // Waits until something has failed here once more. From then on it is tried again when somebody asks for it, and not by itself.
+    public async Task PauseAsync()
+    {
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Func<int, TimeSpan> usual = Sync.GetPause;
+        Sync.GetPause = _ =>
+        {
+            Sync.GetPause = usual;
+            paused.TrySetResult();
+            return TestLimits.Hang * 10;
+        };
+        await paused.Task.WaitAsync(TestLimits.Hang);
+    }
+
     public SyncedStatus? GetStatus(string file) => Sync.GetStatuses(file) is [var status] ? status : null;
 
     public Task UntilAsync(string file, SyncedState state) => UntilAsync(() => GetStatus(file)?.State == state, () => $"{Name}: {GetStatus(file)} instead of {state}");
