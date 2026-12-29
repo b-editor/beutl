@@ -208,6 +208,8 @@ public sealed class OtherProjectHostTests
         await Here.SendAsync().WaitAsync(TestLimits.Hang);
         Guid thread = Here.SelectedThreadId!.Value;
         await FollowAsync(There, thread);
+        // Until both have done with the turn, as neither takes a change before that.
+        await UntilSameAsync();
 
         await Here.SetPermissionModeAsync(Here.PermissionModes.Single(choice => choice.Mode == AgentPermissionMode.Supervised));
         await _computers.Runtime.SetModelAsync("", thread, "another", "high");
@@ -374,8 +376,10 @@ public sealed class OtherProjectHostTests
         public Task<RemoteComputerConnection> ConnectAsync(params string[] capabilities)
             => _laptop.ConnectAsync(_studio.Host.PublicKey!, capabilities, null).WaitAsync(TestLimits.Hang);
 
+        // Also after its session has ended.
         public async Task OpenAsync()
         {
+            await CloseHereAsync();
             Session = new OtherProjectSession(_laptop, _studio.Host.PublicKey!, "Studio PC", _project);
             Session.Open();
             await UntilAsync(() => Session.State == OtherProjectState.Open, $"The project does not open: {Session.Failure}");
@@ -387,10 +391,15 @@ public sealed class OtherProjectHostTests
             await Here.InitializeAsync();
         }
 
+        private async Task CloseHereAsync()
+        {
+            Here?.Dispose();
+            if (_host is not null) await _host.DisposeAsync();
+        }
+
         public async ValueTask DisposeAsync()
         {
-            Here.Dispose();
-            await _host.DisposeAsync();
+            await CloseHereAsync();
             await Session.DisposeAsync();
             There.Dispose();
             foreach (Func<Task> end in Enumerable.Reverse(_ending)) await end();
