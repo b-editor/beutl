@@ -14,7 +14,8 @@ public sealed partial class BackgroundMatteService
     private const int MaxTracks = 8;
     // Frames read at once while following backwards, as reading one before the last costs a seek.
     private const int BackwardChunk = 16;
-    private const int MaxPictures = BackwardChunk + 4;
+    // Two runs, as subjects on one side and the other of the frame take turns.
+    private const int MaxPictures = (2 * BackwardChunk) + 4;
     // Each takes some 16 MB, and the subjects on one frame share it.
     private const int MaxEncoded = 2;
 
@@ -59,16 +60,47 @@ public sealed partial class BackgroundMatteService
         TrackPlan plan, int target, IMatteModel model, ITrackerModel tracker, Func<int, bool> isWanted, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // The one that is farthest from the frame goes first, so that the subjects come to each frame together: it is looked at once, and
+        // its matte is made on the way.
+        SubjectAnchor? behind = null;
+        int farthest = -1;
         foreach (SubjectAnchor anchor in plan.Anchors.Ruling(target))
         {
-            TrackFile file = GetTrackFile(plan, anchor);
-            if (file.Contains(target))
+            if (GetTrackFile(plan, anchor).Contains(target))
                 continue;
 
-            return Step(plan, anchor, file, target, model, tracker, isWanted);
+            int distance = Math.Abs(target - GetReached(plan, anchor, target));
+            if (distance > farthest)
+                (behind, farthest) = (anchor, distance);
         }
 
+        if (behind != null)
+            return Step(plan, behind, GetTrackFile(plan, behind), target, model, tracker, isWanted);
         return TryCompose(plan, target, model) ? TrackStep.Made : TrackStep.Unreachable;
+    }
+
+    // The frame that the track of an anchor has got to on the way to the target, and one before the anchor where it has not started.
+    private int GetReached(TrackPlan plan, SubjectAnchor anchor, int target)
+    {
+        int direction = target >= anchor.Frame ? 1 : -1;
+        string path = GetTrackPath(plan, anchor);
+        foreach (TrackState state in _tracks)
+        {
+            if (state.Path == path && state.Direction == direction)
+                return state.Last;
+        }
+
+        TrackFile file = GetTrackFile(plan, anchor);
+        return file.Contains(anchor.Frame) ? FindLast(file, anchor.Frame, direction) : anchor.Frame - direction;
+    }
+
+    // The last frame of those that follow the anchor without a gap in the file.
+    private static int FindLast(TrackFile file, int anchor, int direction)
+    {
+        int last = anchor;
+        while (last + direction >= 0 && file.Contains(last + direction))
+            last += direction;
+        return last;
     }
 
     private TrackStep Step(
@@ -123,9 +155,7 @@ public sealed partial class BackgroundMatteService
             }
         }
 
-        int last = anchor.Frame;
-        while (last + direction >= 0 && file.Contains(last + direction))
-            last += direction;
+        int last = FindLast(file, anchor.Frame, direction);
 
         if (!file.TryGet(anchor.Frame, out TrackEntry? picked)
             || TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? pickedFrame) != FrameRead.Read)

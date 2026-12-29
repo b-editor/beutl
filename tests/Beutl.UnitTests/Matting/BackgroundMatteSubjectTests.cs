@@ -158,6 +158,29 @@ public sealed class BackgroundMatteSubjectTests
     }
 
     [Test]
+    public void Subjects_on_one_video_are_followed_together_and_each_frame_is_looked_at_once()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        var picks = new BackgroundRemovalPicks(
+        [
+            new BackgroundRemovalPick(0, 0.25f, 0.5f, true, 0),
+            new BackgroundRemovalPick(0, 0.75f, 0.5f, true, 1),
+        ]);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+
+        analysis.Want(MatteFrameSet.Range(0, 4));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Followed, Is.EqualTo(new[] { 1, 1, 2, 2, 3, 3 }));
+            Assert.That(models.Tracker.Encoded, Is.EqualTo(4));
+            Assert.That(models.Found, Is.EqualTo(new[] { 0, 0, 1, 1, 2, 2, 3, 3 }), "each matte as soon as both are on its frame");
+        });
+    }
+
+    [Test]
     public void Frames_without_the_subject_are_transparent_and_named()
     {
         using var models = new Models();
@@ -252,6 +275,36 @@ public sealed class BackgroundMatteSubjectTests
             Assert.That(later.Tracker.Followed, Is.EqualTo(new[] { 6, 7, 8, 9 }));
             Assert.That(later.Tracker.Memories.First(), Is.EqualTo(new[] { 0, 0, 1, 2, 3, 4, 5 }));
             Assert.That(later.Tracker.Pointers.First(), Is.EqualTo(Enumerable.Repeat(0, 11).Concat([1, 2, 3, 4, 5])));
+        });
+    }
+
+    // As for every subject, an export of a video that another computer's model cut out in part cuts out all of it with this one's.
+    [Test]
+    public async Task A_preparation_uses_one_model_for_every_frame_and_follows_only_what_is_new()
+    {
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (var mac = new Models { Standard = MatteModelNames.Vision })
+        using (BackgroundMatteService service = Create(mac))
+        {
+            using IDisposable first = await service.PrepareAsync(
+                [new BackgroundMatteWanted(Subject(picks), MatteFrameSet.Range(0, 3))], null, CancellationToken.None)
+                .WaitAsync(s_limit);
+        }
+
+        using var models = new Models();
+        using BackgroundMatteService here = Create(models);
+        using IDisposable prepared = await here.PrepareAsync(
+            [new BackgroundMatteWanted(Subject(picks), MatteFrameSet.Range(0, 6))], null, CancellationToken.None)
+            .WaitAsync(s_limit);
+        int[] madeBeforeTheRender = [.. models.Found];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(madeBeforeTheRender, Is.EquivalentTo(Enumerable.Range(0, 6)));
+            Assert.That(models.Tracker.Followed, Is.EqualTo(new[] { 3, 4, 5 }));
+            for (int i = 0; i < 6; i++)
+                Assert.That(here.FindForFile(new MediaFrame(VideoPath, i), Request(picks, waits: true)), Is.Not.Null);
+            Assert.That(models.Found, Has.Count.EqualTo(6), "the render made nothing of its own");
         });
     }
 
@@ -606,6 +659,8 @@ public sealed class BackgroundMatteSubjectTests
     {
         public Tracker Tracker { get; } = new();
 
+        public string Standard { get; init; } = MatteModelNames.BiRefNetForStandard;
+
         public string High { get; set; } = MatteModelNames.BiRefNet;
 
         // The frames that the matte model looked at.
@@ -614,7 +669,7 @@ public sealed class BackgroundMatteSubjectTests
         public bool HasTracker { get; init; } = true;
 
         public string? GetName(BackgroundRemovalAccuracy accuracy)
-            => accuracy == BackgroundRemovalAccuracy.High ? High : MatteModelNames.BiRefNetForStandard;
+            => accuracy == BackgroundRemovalAccuracy.High ? High : Standard;
 
         public IMatteModel? TryGet(string name) => new Model(this);
 

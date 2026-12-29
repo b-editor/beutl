@@ -4,8 +4,10 @@
 // that is taken up from the file goes on as one that never stopped.
 internal sealed class TrackEntry
 {
-    // The logits are kept in quarters, between about -32 and 32. Beyond that the mask is as sure as it gets.
+    // The logits are kept in quarters between -8 and 8, beyond which the mask is as sure as it gets (99.97 %). Kept further, the noise far
+    // from the subject makes a frame many times as large.
     private const float Step = 4;
+    private const float Limit = 8;
 
     public TrackEntry(float presence, Half[] pointer, sbyte[] mask)
     {
@@ -41,7 +43,7 @@ internal sealed class TrackEntry
     {
         var values = new sbyte[ITrackerModel.MaskLength];
         for (int i = 0; i < values.Length; i++)
-            values[i] = (sbyte)Math.Clamp(MathF.Round(mask.Logits[i] * Step), -sbyte.MaxValue, sbyte.MaxValue);
+            values[i] = (sbyte)MathF.Round(Math.Clamp(mask.Logits[i], -Limit, Limit) * Step);
         return new TrackEntry(mask.Presence, [.. mask.Pointer.Select(static value => (Half)value)], values);
     }
 }
