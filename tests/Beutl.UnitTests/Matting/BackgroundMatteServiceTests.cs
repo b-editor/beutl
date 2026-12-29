@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Beutl.Audio;
+using Beutl.Graphics;
 using Beutl.Matting;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -391,6 +392,64 @@ public sealed class BackgroundMatteServiceTests
     }
 
     [Test]
+    public void The_file_of_an_image_is_one_picture()
+    {
+        string path = Path.Combine(_folder, "still.png");
+        using (Bitmap picture = Gray(7))
+            Assert.That(picture.Save(path, EncodedImageFormat.Png), Is.True);
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+
+        BackgroundMatte? matte = service.FindForFile(new MediaFrame(path, null), Request(waits: true));
+
+        Assert.That(matte?.Values[0], Is.EqualTo(Model.ValueOf(7)));
+        Assert.That(models.Seen, Is.EqualTo(new[] { 7 }));
+    }
+
+    [Test]
+    public void An_image_that_cannot_be_read_is_told_to_the_render_that_waits()
+    {
+        string path = Path.Combine(_folder, "still.png");
+        File.WriteAllText(path, "no image");
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+
+        Assert.That(() => service.FindForFile(new MediaFrame(path, null), Request(waits: true)), Throws.TypeOf<BackgroundMatteException>());
+    }
+
+    [Test]
+    public void Without_any_model_only_a_render_is_told()
+    {
+        using var models = new Models { Standard = null };
+        using BackgroundMatteService service = Create(models);
+        using Bitmap picture = Gray(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.FindForFile(Frame(4), Request()), Is.Null);
+            Assert.That(service.FindForPicture(picture, Request()), Is.Null);
+            Assert.That(() => service.FindForFile(Frame(4), Request(waits: true)), Throws.TypeOf<BackgroundMatteException>());
+            Assert.That(() => service.FindForPicture(picture, Request(waits: true)), Throws.TypeOf<BackgroundMatteException>());
+        });
+    }
+
+    [Test]
+    public void A_preview_is_told_when_the_matte_of_a_drawn_picture_is_there()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        using var added = new AutoResetEvent(false);
+        service.MatteAdded += (_, _) => added.Set();
+        using Bitmap picture = Gray(3);
+
+        BackgroundMatte? first = service.FindForPicture(picture, Request());
+        bool wasTold = added.WaitOne(s_limit);
+
+        Assert.That((first, wasTold, service.FindForPicture(picture, Request())?.Values[0]),
+            Is.EqualTo(((BackgroundMatte?)null, true, (byte?)Model.ValueOf(3))));
+    }
+
+    [Test]
     public void A_file_that_is_not_there_is_told_to_the_render_that_waits_and_not_to_the_preview()
     {
         using var models = new Models();
@@ -476,7 +535,7 @@ public sealed class BackgroundMatteServiceTests
 
     private sealed class Models : IMatteModelSource
     {
-        public string Standard { get; init; } = MatteModelNames.BiRefNetForStandard;
+        public string? Standard { get; init; } = MatteModelNames.BiRefNetForStandard;
 
         public string High { get; init; } = MatteModelNames.BiRefNet;
 

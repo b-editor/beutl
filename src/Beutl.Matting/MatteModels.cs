@@ -4,10 +4,9 @@ using Beutl.RuntimeComponents;
 namespace Beutl.Matting;
 
 // The model of macOS, and the one that is downloaded for everything else.
-internal sealed class MatteModels(RuntimeComponentManager components, string cacheFolder) : IMatteModelSource
+internal sealed class MatteModels(
+    RuntimeComponentManager components, string cacheFolder, OnnxRuntimeComponent runtime, BackgroundModelComponent model) : IMatteModelSource
 {
-    private readonly OnnxRuntimeComponent _runtime = new();
-    private readonly BackgroundModelComponent _model = new();
     private RuntimeComponentInstaller? _runtimeInstaller;
     private RuntimeComponentInstaller? _modelInstaller;
     private VisionModel? _vision;
@@ -16,10 +15,10 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     // They are listed in the settings from the start, where they can also be installed ahead.
     public void Register()
     {
-        if (!_runtime.IsAvailable)
+        if (!runtime.IsAvailable)
             return;
-        _runtimeInstaller = components.Register(_runtime);
-        _modelInstaller = components.Register(_model);
+        _runtimeInstaller = components.Register(runtime);
+        _modelInstaller = components.Register(model);
     }
 
     public string? GetName(BackgroundRemovalAccuracy accuracy)
@@ -35,8 +34,8 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     {
         if (name == MatteModelNames.Vision)
             return _vision ??= new VisionModel();
-        if (TryOpen() is { } model)
-            return model;
+        if (TryOpen() is { } opened)
+            return opened;
 
         // One after the other would show the second download only once the first is done.
         _runtimeInstaller?.Start();
@@ -64,11 +63,11 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     {
         if (_biRefNet != null)
             return _biRefNet;
-        if (_runtime.InstalledDirectory is not { } directory || _model.InstalledFile is not { } file)
+        if (runtime.InstalledDirectory is not { } directory || model.InstalledFile is not { } file)
             return null;
 
         OnnxRuntimeLibrary.Load(directory);
-        _runtime.MarkUsed();
+        runtime.MarkUsed();
         return _biRefNet = new BiRefNetModel(file, new MatteDeviceChoice(Path.Combine(cacheFolder, "device.txt")));
     }
 }

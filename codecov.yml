@@ -19,8 +19,9 @@ coverage:
 # the Windows-only loader for the FreeType font manager in Beutl's libSkiaSharp, the Windows-only DXGI and display
 # configuration queries for the HDR preview, the preview swapchain's Vulkan calls on a native window's surface, the
 # Windows-only XAudio2 playback sink, the Windows-only replacement of a saved sign-in that another process has open,
-# the macOS-only autorelease pools, nor the macOS-only Metal/MoltenVK interop that pairs Skia's Metal queue with the
-# engine's Vulkan one.
+# the macOS-only autorelease pools, the macOS-only Metal/MoltenVK interop that pairs Skia's Metal queue with the
+# engine's Vulkan one, nor what finds the subjects of a picture: ONNX Runtime and a model of 94 MB, which are downloaded
+# when they are first needed, and Vision of macOS.
 ignore:
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsBrowserDownloadHandler.cs"
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsReferrerNavigation.cs"
@@ -45,3 +46,6 @@ ignore:
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalVulkanTexture2D.cs"
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalVulkanTimeline.cs"
   - "src/Beutl.Threading/AutoreleasePool.cs"
+  - "src/Beutl.Matting/BiRefNetModel.cs"
+  - "src/Beutl.Matting/OnnxRuntimeLibrary.cs"
+  - "src/Beutl.Matting/VisionModel.cs"
