@@ -248,6 +248,27 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         }
 
+        if (thread is null)
+        {
+            await ShowThreadAsync(null, ct, sendingDraft, markRead);
+            return;
+        }
+
+        // An idle controller that no tab shows is released, and this tab shows it only once it is loaded. A turn that was started
+        // elsewhere can end meanwhile.
+        _sessions.ShowController(thread.Id);
+        try
+        {
+            await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+        }
+        finally
+        {
+            _sessions.HideController(thread.Id);
+        }
+    }
+
+    private async Task ShowThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft, bool markRead)
+    {
         if (!sendingDraft)
             await SaveDraftAsync();
         string? claimedNewThreadDraftKey = null;
