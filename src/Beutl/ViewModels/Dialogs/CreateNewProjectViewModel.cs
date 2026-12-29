@@ -284,6 +284,13 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             _layoutChosen = false;
         }
 
+        // A field shows a text that is no number until its value changes, which the template's need not do.
+        if (HasUnreadableText.Value)
+        {
+            Size.Value = default;
+            SampleRate.Value = 0;
+        }
+
         // The layout follows the size below unless it was picked.
         Width.Value = template.Width;
         Height.Value = template.Height;
