@@ -74,14 +74,7 @@ internal sealed partial class AgentTabViewModel
 
     private string RegisterMention(AgentContextMention mention, string baseToken)
     {
-        string token = baseToken;
-        int suffix = 2;
-        while (_acceptedMentions.TryGetValue(token, out var existing)
-            && (existing.Kind != mention.Kind || existing.TargetId != mention.TargetId || existing.Path != mention.Path
-                || existing.SceneId != mention.SceneId || existing.ElementId != mention.ElementId))
-        {
-            token = FormattableString.Invariant($"{baseToken}-{suffix++}");
-        }
+        string token = AgentMentionTokens.Unused(_acceptedMentions, mention, baseToken);
         _acceptedMentions[token] = mention with { Token = token };
         return token;
     }
@@ -93,19 +86,13 @@ internal sealed partial class AgentTabViewModel
 
         var mentions = new HashSet<AgentContextMention>();
         var ordered = new List<AgentContextMention>();
-        for (int index = 0; index < prompt.Length; index++)
+        foreach (var (start, end) in AgentMentionTokens.Find(prompt))
         {
-            if (prompt[index] != '@' || (index > 0 && !char.IsWhiteSpace(prompt[index - 1]))
-                || !AgentComposerToken.TryFind(prompt, index + 1, out var token))
-                continue;
-            string name = prompt[index..token.End];
-            if ((_acceptedMentions.TryGetValue(name, out var mention)
-                 || _acceptedMentions.TryGetValue(name.TrimEnd('.', ':'), out mention))
-                && mentions.Add(mention))
+            if (AgentMentionTokens.Match(_acceptedMentions, prompt[start..end]) is { } token
+                && mentions.Add(_acceptedMentions[token]))
             {
-                ordered.Add(mention);
+                ordered.Add(_acceptedMentions[token]);
             }
-            index = token.End - 1;
         }
         return ordered.Count == 0 ? null : ordered;
     }

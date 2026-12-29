@@ -15,6 +15,9 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     internal static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    // The hubs of every window, as a tab of any of them can show a draft that unsent messages go back into.
+    private static readonly List<AgentThreadSessionHub> s_hubs = [];
+
     private readonly FileStream? _attachmentLease = AgentAttachmentSweep.OpenLease(beutlHome);
     private readonly AgentDraftStore _drafts = new(beutlHome);
     private readonly CancellationTokenSource _lifetime = new();
@@ -42,9 +45,16 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         ObjectDisposedException.ThrowIf(_lifetime.IsCancellationRequested, this);
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
         if (!_projects.TryGetValue(path, out var project))
+        {
+            if (_projects.Count == 0)
+                s_hubs.Add(this);
             _projects.Add(path, project = new(path, _drafts, _lifetime.Token, soundPlayer, NotifyRunningChanged));
+        }
         return project;
     }
+
+    internal static AgentProjectThreadSessions[] ProjectsOfEveryWindow()
+        => [.. s_hubs.SelectMany(hub => hub._projects.Values)];
 
     public bool IsUsageNoticeClosed(string key) => _closedUsageNotices.Contains(key);
 
@@ -114,6 +124,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         }
         finally
         {
+            s_hubs.Remove(this);
             // The threads have stopped, or failed to; either way no session waits on them any more.
             _attachmentLease?.Dispose();
             EndProjectActivities();
@@ -148,6 +159,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
     private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
     private readonly Dictionary<string, Task> _lastDraftSave = [];
+    // How often unsent messages have gone back into each draft, for a tab that reads one meanwhile.
+    private readonly Dictionary<string, int> _recoveries = [];
     private Task _leaving = Task.CompletedTask;
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
@@ -494,10 +507,15 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public async Task<AgentDraftEntry> LoadDraftByKeyAsync(string draftKey, CancellationToken cancellationToken)
     {
         await _leaving.WaitAsync(cancellationToken);
-        await _draftWrites.WaitAsync(cancellationToken);
+        await DraftWritesOfEveryWindow().WaitAsync(cancellationToken);
         var entry = await drafts.LoadByKeyAsync(path, draftKey, cancellationToken);
         return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
     }
+
+    // What any window is still writing, such as the messages of a project that has just left it, or the last edit of a tab
+    // that has closed, is part of a draft.
+    private static Task DraftWritesOfEveryWindow()
+        => Task.WhenAll(AgentThreadSessionHub.ProjectsOfEveryWindow().Select(project => project._draftWrites));
 
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)
     {
@@ -505,38 +523,55 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         return _lastDraftSave[draftKey] = QueueDraftWrite(() => drafts.SaveByKeyAsync(path, draftKey, draft));
     }
 
+    public int RecoveriesOf(string draftKey) => _recoveries.GetValueOrDefault(draftKey);
+
+    // Puts messages that were never sent back into the draft of their thread, ahead of what it holds, and into the tabs
+    // that show it in any window. False when the draft could not be written, so the messages stay queued.
     internal async Task<bool> RecoverDraftAsync(Guid threadId, IReadOnlyList<AgentQueuedMessage> queue)
     {
         string key = AgentDraftStore.Key(threadId);
-        if (!_liveDrafts.TryGetValue(key, out var existing))
+        AgentDraft[] messages = [.. queue.Select(AgentDraftRecovery.ToDraft)];
+        // What the open tabs have not written yet belongs to the draft too.
+        FlushingDrafts?.Invoke();
+        Task earlier = DraftWritesOfEveryWindow();
+        AgentDraft? saved = null;
+        try
         {
-            await _draftWrites;
-            try
+            // Queued at once, so that no place reads the draft before the messages are in it. The file is read and written
+            // in one step, so that a draft that another window saved meanwhile stays.
+            await QueueDraftWrite(async () =>
             {
-                var entry = await drafts.LoadByKeyAsync(path, key);
-                existing = _liveDrafts.GetValueOrDefault(key, entry.Draft);
-            }
-            catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
-            {
-                // Keep the queue for another attempt instead of replacing an unreadable draft.
-                DraftWriteFailed = true;
-                s_logger.LogWarning(ex, "Could not load the agent draft for thread {ThreadId}.", threadId);
-                return false;
-            }
+                await earlier.ConfigureAwait(false);
+                saved = await drafts.UpdateByKeyAsync(path, key, stored => AgentDraftRecovery.Join(messages, stored))
+                    .ConfigureAwait(false);
+            });
+        }
+        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        {
+            s_logger.LogWarning(ex, "Could not put unsent messages into the draft of thread {ThreadId}.", threadId);
+            return false;
         }
 
-        var parts = queue.Select(message => new AgentDraft(message.Text, message.Attachments,
-            message.IncludeSceneContext, message.Mentions, message.Notes)).ToList();
-        if (existing is not null)
-            parts.Add(existing);
-        var mentions = parts.SelectMany(part => part.Mentions ?? []).ToArray();
-        var notes = parts.SelectMany(part => part.Notes ?? []).ToArray();
-        var draft = new AgentDraft(
-            string.Join("\n\n", parts.Select(part => part.Prompt).Where(text => !string.IsNullOrEmpty(text))),
-            parts.SelectMany(part => part.Attachments).ToArray(), parts.Any(part => part.IncludeSceneContext),
-            mentions.Length == 0 ? null : mentions, notes.Length == 0 ? null : notes);
-        _ = SaveDraftByKeyAsync(key, draft);
+        foreach (var project in AgentThreadSessionHub.ProjectsOfEveryWindow())
+            project.ShowRecovered(key, messages, saved);
         return true;
+    }
+
+    // saved is the draft that the file holds now. What a tab holds lacks the messages and would drop them when saved, and
+    // so would a write that is still to come, so they go ahead of it. Otherwise memory has only an older copy of the file.
+    private void ShowRecovered(string draftKey, IReadOnlyList<AgentDraft> messages, AgentDraft? saved)
+    {
+        _recoveries[draftKey] = RecoveriesOf(draftKey) + 1;
+        if (_liveDrafts.TryGetValue(draftKey, out var live)
+            && (_editors.Count > 0 || _lastDraftSave.GetValueOrDefault(draftKey) is { IsCompletedSuccessfully: false }))
+        {
+            _ = SaveDraftByKeyAsync(draftKey, AgentDraftRecovery.Join(messages, live));
+            return;
+        }
+
+        _liveDrafts.Remove(draftKey);
+        _lastDraftSave.Remove(draftKey);
+        DraftChanged?.Invoke(draftKey, saved, null);
     }
 
     public void RecordPrompt(Guid threadId, string prompt) =>

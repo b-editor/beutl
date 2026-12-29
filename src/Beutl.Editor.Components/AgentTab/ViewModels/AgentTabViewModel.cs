@@ -255,6 +255,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
         AgentThreadController? controller;
         AgentDraftEntry draft;
+        int recoveries = _sessions.RecoveriesOf(targetDraftKey);
+        // Held while it loads, as a controller that no tab shows yet is released once it has nothing left to do, such as
+        // after the queue of a project that left has gone into its drafts.
+        if (thread is not null)
+            _sessions.ShowController(thread.Id);
+        using var held = Disposable.Create(() =>
+        {
+            if (thread is not null)
+                _sessions.HideController(thread.Id);
+        });
         try
         {
             controller = thread is null ? null : _sessions.GetOrCreate(_host, thread.Id);
@@ -286,6 +296,12 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         if (Transcript.LimitedTurnId is not null)
             _ = RequestUsageLimitsAsync();
         await RestoreDraftAsync(draft.Draft, ct);
+        // Unsent messages that went back into the draft while it was read or restored are missing from what was restored.
+        while (_sessions.RecoveriesOf(targetDraftKey) != recoveries)
+        {
+            recoveries = _sessions.RecoveriesOf(targetDraftKey);
+            await RestoreDraftAsync((await _sessions.LoadDraftByKeyAsync(targetDraftKey, ct)).Draft, ct);
+        }
         if (thread is not null && (IsInSight || markRead))
             await _sessions.MarkReadAsync(_host.Runtime, thread.Id, ct);
     }

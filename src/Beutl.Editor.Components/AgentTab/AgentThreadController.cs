@@ -341,6 +341,10 @@ internal sealed partial class AgentThreadController : AgentBindable
             if (!IsRunning)
                 return _run = RunQueueAsync(message);
         }
+        else
+        {
+            message.EndsHold = _queueHeld;
+        }
 
         _queue.Add(message);
         UpdateQueue();
@@ -354,22 +358,35 @@ internal sealed partial class AgentThreadController : AgentBindable
             _run = RunQueueAsync(due);
     }
 
+    // Stops the running turn and puts the messages that the agent has not got back into the thread's draft: at once those
+    // it cannot get any more, as another place can open the project before the turn has ended, and after that the one that
+    // it was still being sent and did not take.
     internal async Task RecoverQueueAsync(string? reason)
     {
         CancelSchedule();
-        if (_active is not null)
-            await StopAsync(reason);
-        // An interrupted send may put its unpublished message back at the front.
+        AgentQueuedMessage? steered = _active?.SteeredMessage;
+        Task recovery = RecoverAsync([.. _queue.Where(message => message != steered)]);
+        await StopAsync(reason);
         if (_run is not null)
             await _run;
-        if (_queue.Count == 0)
+        await recovery;
+        // An interrupted send puts its unpublished message back at the front of the queue.
+        await RecoverAsync([.. _queue]);
+        _project.ReleaseIfIdle(ThreadId);
+    }
+
+    private async Task RecoverAsync(AgentQueuedMessage[] messages)
+    {
+        if (messages.Length == 0)
             return;
 
         _queueHeld = true;
-        if (!await _project.RecoverDraftAsync(ThreadId, _queue))
+        if (!await _project.RecoverDraftAsync(ThreadId, messages))
             return;
-        _queue.Clear();
-        MessageWithoutNode = null;
+        foreach (var message in messages)
+            _queue.Remove(message);
+        if (messages.Contains(MessageWithoutNode))
+            MessageWithoutNode = null;
         UpdateQueue();
     }
 
@@ -418,6 +435,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         turn.Steering = completion.Task;
+        turn.SteeredMessage = message;
         if (!_queue.Contains(message))
             _queue.Add(message);
         UpdateQueue();
@@ -451,6 +469,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         finally
         {
             turn.Steering = null;
+            turn.SteeredMessage = null;
             completion.TrySetResult();
             PublishState();
         }
@@ -528,6 +547,8 @@ internal sealed partial class AgentThreadController : AgentBindable
             MessageWithoutNode = null;
             if (!message.IsContinuation)
             {
+                if (message.EndsHold)
+                    _queueHeld = false;
                 _lastRun = (message.Provider, message.Scene);
                 _queue.Remove(message);
                 UpdateQueue();
@@ -608,10 +629,20 @@ internal sealed partial class AgentThreadController : AgentBindable
             UpdateQueue();
         }
 
-        // A background command can start another turn without a send from the user.
-        if (turn.StopRequested || failure is not null || outcome?.Status == AgentTurnStatus.Failed
-            || (!turn.PromptPublished && !turn.Message.IsContinuation))
+        // A background command can start another turn without a send from the user, so Stop and failures hold the queue.
+        // A message that gave way to a steered one was neither stopped nor refused.
+        bool refused = failure is not null || outcome?.Status == AgentTurnStatus.Failed
+            || (!turn.PromptPublished && !turn.Message.IsContinuation && turn.Promoted is null);
+        if (turn.StopRequested || refused)
+        {
             _queueHeld = _queue.Count > 0;
+            // They also outdate what the user scheduled before, except a failure of the agent's own turn.
+            if (turn.StopRequested || !turn.Message.IsContinuation)
+            {
+                foreach (var queued in _queue)
+                    queued.EndsHold = false;
+            }
+        }
 
         return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
             turn.Promoted ?? (!_queueHeld && outcome is { Status: AgentTurnStatus.Completed } && failure is null
@@ -803,6 +834,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         public bool StopRequested { get; set; }
         public string? StopReason { get; set; }
         public Task? Steering { get; set; }
+        public AgentQueuedMessage? SteeredMessage { get; set; }
         public AgentQueuedMessage? Promoted { get; set; }
     }
 }

@@ -36,6 +36,8 @@ internal sealed class AgentQueuedMessage(
     }
     // A little longer than that, as the provider's clock and this one differ.
     public bool IsKeptForLater => SendAt is { } time && DateTimeOffset.UtcNow < time.AddSeconds(30);
+    // The user scheduled it while Stop or a failure held the queue, which goes on once it goes out.
+    public bool EndsHold { get; set; }
     public string? SendAtLabel => SendAt is { } time
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time)) : null;
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.

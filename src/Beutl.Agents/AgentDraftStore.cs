@@ -40,6 +40,17 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
 
+    // Reads and writes the draft in one step, under the store's lock, so that what another window saved before is part of
+    // what update is given. Returns the draft that was written.
+    internal async Task<AgentDraft?> UpdateByKeyAsync(
+        string projectPath, string draftKey, Func<AgentDraft?, AgentDraft?> update, CancellationToken cancellationToken = default)
+    {
+        AgentDraft? updated = null;
+        await UpdateAsync(projectPath, draftKey, entry => entry with { Draft = updated = update(entry.Draft) }, cancellationToken)
+            .ConfigureAwait(false);
+        return updated;
+    }
+
     public Task RecordPromptAsync(
         string projectPath, Guid threadId, string prompt, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), entry => entry.History.LastOrDefault() == prompt
