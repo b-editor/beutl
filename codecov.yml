@@ -19,8 +19,9 @@ coverage:
 # the Windows-only loader for the FreeType font manager in Beutl's libSkiaSharp, the Windows-only DXGI and display
 # configuration queries for the HDR preview, the preview swapchain's Vulkan calls on a native window's surface, the
 # Windows-only XAudio2 playback sink, the Windows-only replacement of a saved sign-in that another process has open,
-# the macOS-only autorelease pools, nor the macOS-only Metal/MoltenVK interop that pairs Skia's Metal queue with the
-# engine's Vulkan one.
+# the Windows-only Media Foundation decoder and its media type color calls (mediafoundation-tests runs them without
+# coverage), the macOS-only autorelease pools, nor the macOS-only Metal/MoltenVK interop that pairs Skia's Metal queue
+# with the engine's Vulkan one.
 ignore:
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsBrowserDownloadHandler.cs"
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsReferrerNavigation.cs"
@@ -40,6 +41,8 @@ ignore:
   - "src/Beutl.Engine/Graphics/Backend/Vulkan/VulkanSwapchainRenderer.DeviceCalls.cs"
   - "src/Beutl/ViewModels/XAudio2AudioSink.cs"
   - "src/Beutl.Api/Services/PrivateDurableFile.Windows.cs"
+  - "src/Beutl.Extensions.MediaFoundation/Decoding/MFDecoder.cs"
+  - "src/Beutl.Extensions.MediaFoundation/MFColorTags.Windows.cs"
   - "src/Beutl.Engine/Graphics/Backend/Composite/CompositeContext.cs"
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalContext.cs"
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalVulkanTexture2D.cs"
