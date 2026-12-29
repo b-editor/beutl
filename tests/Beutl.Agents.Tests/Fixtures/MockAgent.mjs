@@ -53,7 +53,10 @@ function acp(frame) {
     const auth = process.env.BEUTL_MOCK_ACP_AUTH;
     // Signed out until the user signs in with the provider, which a file stands for. Meanwhile it starts no session.
     const signedOut = auth === "signed-out" && !existsSync("mock-signed-in");
-    const snapshot = state => ({ state, accounts: [{ name: "Alice", email: "alice@example.com", organization: "Acme" }] });
+    // ACP requires a label. The SDK drops an account without one, so that nothing after it would see any.
+    const snapshot = state => ({ state, accounts: [
+        { label: "Alice at Acme", name: "Alice", email: "alice@example.com", organization: "Acme" },
+    ] });
     const update = value => message("session/update", { sessionId, update: value });
     const text = (text, messageId) =>
         update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, messageId });

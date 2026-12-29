@@ -218,6 +218,47 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(changes, Is.EqualTo(new[] { AgentAuthState.Unauthenticated, AgentAuthState.Authenticated }));
     }
 
+    // The adapter reads the accounts along with the state and lets only the state out. The host drops what it does not know,
+    // so this listens to what the worker itself sends and writes.
+    [Test]
+    public async Task AcpSendsAndWritesNoAccountDetails()
+    {
+        var session = Session(AgentProviderKind.Acp, "acp");
+        session = session with
+        {
+            Environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ACP_AUTH"] = "unauthenticated" }
+        };
+        var ct = _timeout.Token;
+        using var worker = Process.Start(WorkerAgentRuntimeBridge.CreateStartInfo(AppContext.BaseDirectory))!;
+        var sent = new ConcurrentQueue<string>();
+        var rpc = new AgentJsonRpc(worker.StandardOutput, worker.StandardInput,
+            (_, _, _) => Task.FromResult<JsonElement?>(null), (_, frame) => sent.Enqueue(frame!.Value.GetRawText()));
+        var written = worker.StandardError.ReadToEndAsync(ct);
+        try
+        {
+            rpc.Start();
+            await rpc.RequestAsync("session/open", AgentJson.ToElement(session), ct);
+            // An update later on carries the accounts as the first answer does.
+            var turn = new AgentTurnRequest(session.ThreadId, Guid.NewGuid(), "auth authenticated");
+            await rpc.RequestAsync("turn/run", AgentJson.ToElement(turn), ct);
+            await rpc.RequestAsync("shutdown", null, ct);
+            worker.StandardInput.Close();
+            await worker.WaitForExitAsync(ct);
+        }
+        finally
+        {
+            if (!worker.HasExited)
+                worker.Kill(entireProcessTree: true);
+        }
+
+        string log = await written;
+        // Both reports came through, and the agent's own output is heard, so an account would have had its chance.
+        Assert.That(sent.Count(frame => frame.Contains("authStatusChanged")), Is.EqualTo(2));
+        Assert.That(log, Does.Contain("mock ACP initialized"));
+        Assert.That(string.Join('\n', sent.Append(log)),
+            Does.Not.Contain("Alice").And.Not.Contain("alice@example.com").And.Not.Contain("Acme"));
+    }
+
     // A worker that dies closes no session, so nothing else would take back what its sessions said.
     [Test]
     public async Task AcpAuthStatusEndsWithTheWorker()
