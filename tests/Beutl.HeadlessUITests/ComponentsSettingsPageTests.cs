@@ -187,7 +187,7 @@ public sealed class ComponentsSettingsPageTests
         finally
         {
             first.SetResult(installed ? null : info);
-            await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(pending).WaitAsync(TestLimits.Hang);
         }
 
         Assert.That(calls, Is.EqualTo(4));
@@ -195,9 +195,183 @@ public sealed class ComponentsSettingsPageTests
             Is.EquivalentTo(installed ? new[] { "tool", "TOOL" } : new[] { "TOOL" }));
     }
 
-    private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find) : RuntimeComponent
+    private enum Outcome { Present, Missing, Throw, ThrowAsync }
+
+    private sealed class Lookup(RuntimeComponent component, Func<Task> start, Outcome outcome, string directory)
     {
-        public override string Id => "tool";
+        public RuntimeComponent Component => component;
+        public string Id => component.Id;
+        public Outcome Result => outcome;
+        public string Directory => directory;
+        public Task? Running { get; private set; }
+        public TaskCompletionSource<RuntimeComponent> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<RuntimeComponentInfo?> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Start() => Running = start();
+
+        public Task<RuntimeComponentInfo?> Find(RuntimeComponent actual)
+        {
+            Entered.SetResult(actual);
+            return outcome == Outcome.Throw ? throw new IOException("Lookup failed.") : Answer.Task;
+        }
+    }
+
+    [Test]
+    public async Task Replacement_lookups_follow_event_order([Range(0, 29)] int seed)
+    {
+        var random = new Random(seed);
+        var owner = new NamedExtension("Tool");
+        ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
+        var scheduled = new Queue<Func<Task>>();
+        using var recorder = new ExtensionComponentRecorder(_components, _home) { Schedule = scheduled.Enqueue };
+        // Identify the event even when several callbacks consult the same component instance.
+        var active = new AsyncLocal<Lookup>();
+        var pending = new List<Lookup>();
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal);
+        int sequence = 0;
+        string[] ids = ["tool", "TOOL", "voice"];
+
+        // End the old registration while the replacement is waiting. A fresh install must
+        // still queue behind the replacement, even after the old callback has cleaned up.
+        Register("tool", Outcome.Missing);
+        await StartAsync(pending[0]);
+        _components.Unregister(pending[0].Component);
+        Register("tool", Outcome.Present);
+        await StartAsync(pending[1]);
+        await FinishAsync(pending[0]);
+        await InstallAsync("tool");
+        await StartAsync(pending[^1]);
+        Register("TOOL", Outcome.Present);
+        await StartAsync(pending[^1]);
+        await FinishAsync(pending[^1]);
+
+        for (int step = 0; step < 40; step++)
+        {
+            string id = ids[random.Next(ids.Length)];
+            RuntimeComponentInstaller? installer = _components.Find(id);
+            switch (random.Next(5))
+            {
+                case 0 when installer != null:
+                    _components.Unregister(installer.Component);
+                    CaptureRegistrations();
+                    if (random.Next(2) == 0)
+                        Register(id);
+                    break;
+                case 0 or 1 when installer == null:
+                    Register(id);
+                    break;
+                case 1:
+                    await InstallAsync(id);
+                    break;
+                default:
+                    if (pending.Count > 0)
+                        await AdvanceAsync();
+                    break;
+            }
+        }
+
+        while (pending.Count > 0)
+            await AdvanceAsync();
+
+        void Register(string id, Outcome? result = null)
+        {
+            ScriptedComponent component = null!;
+            component = new ScriptedComponent(() => active.Value!.Find(component), id);
+            _components.Register(component, owner);
+            CaptureRegistrations(result);
+        }
+
+        void CaptureRegistrations(Outcome? last = null)
+        {
+            foreach (RuntimeComponentInstaller installer in _components.Installers)
+                Capture(installer.Component, scheduled.Count == 1 ? last : null);
+            Assert.That(scheduled, Is.Empty);
+        }
+
+        async Task InstallAsync(string id)
+        {
+            RuntimeComponentInstaller installer = _components.Find(id)!;
+            await installer.InstallAsync(reinstall: true, CancellationToken.None);
+            Capture(installer.Component);
+            Assert.That(scheduled, Is.Empty);
+        }
+
+        void Capture(RuntimeComponent component, Outcome? result = null)
+        {
+            pending.Add(new Lookup(component, scheduled.Dequeue(), result ?? (Outcome)random.Next(4),
+                Path.Combine(_home, $"lookup-{sequence++}")));
+        }
+
+        async Task AdvanceAsync()
+        {
+            Lookup[] choices = pending.Where(item => item.Running == null || item.Entered.Task.IsCompleted).ToArray();
+            Lookup next = choices[random.Next(choices.Length)];
+            if (next.Running == null)
+                await StartAsync(next);
+            else
+                await FinishAsync(next);
+        }
+
+        async Task StartAsync(Lookup item)
+        {
+            active.Value = item;
+            item.Start();
+            if (pending.First(other => other.Id == item.Id) != item)
+                Assert.That(item.Entered.Task.IsCompleted, Is.False, $"Seed {seed}, {item.Directory} overtook its predecessor");
+            else
+                await CheckHeadAsync(item.Id);
+        }
+
+        async Task CheckHeadAsync(string id)
+        {
+            while (pending.FirstOrDefault(item => item.Id == id) is { Running: not null } head)
+            {
+                RuntimeComponent actual = await head.Entered.Task.WaitAsync(TestLimits.Hang);
+                Assert.That(actual, Is.SameAs(head.Component), $"Seed {seed}, {head.Directory}");
+                if (head.Result == Outcome.Throw)
+                {
+                    // A synchronous exception can already have released the next lookup.
+                    await VerifyAsync(head);
+                    continue;
+                }
+
+                Assert.That(pending.Any(other => other != head && other.Id == id && other.Entered.Task.IsCompleted),
+                    Is.False, $"Seed {seed}, overlapping lookups for {id}");
+                return;
+            }
+        }
+
+        async Task FinishAsync(Lookup item)
+        {
+            if (item.Result == Outcome.ThrowAsync)
+                item.Answer.SetException(new IOException("Lookup failed."));
+            else if (item.Result == Outcome.Present)
+            {
+                expected[item.Id] = item.Directory;
+                item.Answer.SetResult(new RuntimeComponentInfo("1.0", item.Directory));
+            }
+            else
+            {
+                expected.Remove(item.Id);
+                item.Answer.SetResult(null);
+            }
+
+            await VerifyAsync(item);
+            await CheckHeadAsync(item.Id);
+        }
+
+        async Task VerifyAsync(Lookup item)
+        {
+            await item.Running!.WaitAsync(TestLimits.Hang);
+            pending.Remove(item);
+            Assert.That(_components.Records.GetInstalled().Select(r => (r.Id, r.Directory)),
+                Is.EquivalentTo(expected.Select(pair => (pair.Key, pair.Value))), $"Seed {seed}, {item.Directory}, {item.Result}");
+        }
+    }
+
+    private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find, string id = "tool") : RuntimeComponent
+    {
+        public override string Id => id;
 
         public override string DisplayName => "Tool";
 
@@ -227,7 +401,7 @@ public sealed class ComponentsSettingsPageTests
 
         // Start every callback before waiting for any of them. The old registration starts last.
         work.Reverse();
-        await Task.WhenAll(work.Select(start => start())).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(work.Select(start => start())).WaitAsync(TestLimits.Hang);
 
         Assert.That(_components.Records.GetInstalled().Select(record => record.Directory),
             Is.EqualTo(installed ? new[] { current.Directory } : Array.Empty<string>()));
