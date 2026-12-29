@@ -8,7 +8,9 @@ using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
@@ -143,6 +145,69 @@ public sealed class BackgroundRemovalTimelineTests
 
         Assert.That(session.GetActivities().Single().Status.WantedFrames, Is.EqualTo(60));
     }
+
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
+    public async Task A_frame_with_clicks_has_a_mark_on_its_element_clear_of_the_line()
+    {
+        using var theme = new DarkBorderTheme();
+        await TestReset.ResetShellAsync();
+        using var host = new BackgroundRemovalTestHost(canPick: true);
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-marks");
+        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 4);
+        var removal = (BackgroundRemoval)((FilterEffectGroup)((SourceVideo)element.Objects[0]).FilterEffect.Value!).Children.Single();
+        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
+        try
+        {
+            window.Show();
+            var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+            await WaitAsync(() => session.IsSettled && View(window, element) != null);
+            // The first frame, the frame at one second, and the first one again for another subject.
+            removal.Subjects.Value = BackgroundRemovalSubjects.Picked;
+            removal.Picks.Value = new BackgroundRemovalPicks(
+            [
+                new BackgroundRemovalPick(0, 0.3f, 0.5f, true, 0),
+                new BackgroundRemovalPick(30, 0.3f, 0.5f, true, 0),
+                new BackgroundRemovalPick(0, 0.7f, 0.5f, true, 1),
+            ]);
+            editor.HistoryManager.Commit(CommandNames.PickSubject);
+            await WaitAsync(() => session.IsSettled && PickedAt(window, element) is { Count: 2 });
+            HeadlessTestHelpers.Render(10);
+            HeadlessCapture.SaveIfRequested(window, "BackgroundRemoval", "timeline-marks");
+
+            ElementView view = View(window, element)!;
+            ElementPickMarks dots = view.FindDescendantOfType<ElementPickMarks>()!;
+            ElementAnalysisLine line = view.FindDescendantOfType<ElementAnalysisLine>()!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(PickedAt(window, element), Is.EqualTo(new[] { 0.0, 0.25 }).Within(1e-6));
+                Assert.That(dots.IsEffectivelyVisible, Is.True);
+                Assert.That(line.IsEffectivelyVisible, Is.True);
+                Assert.That(dots.Bounds.Bottom, Is.LessThanOrEqualTo(line.Bounds.Top + 0.5), "The dots are above the line.");
+                // The one at the start is whole.
+                Assert.That(ElementPickMarks.CenterAt(0, dots.Bounds.Width), Is.GreaterThanOrEqualTo(ElementPickMarks.Diameter / 2));
+            });
+
+            // The dots stay where they are once the line is gone, and go with the clicks that pick.
+            host.Models.Open();
+            await WaitAsync(() => Parts(window, element) == null);
+            HeadlessTestHelpers.Render(10);
+            HeadlessCapture.SaveIfRequested(window, "BackgroundRemoval", "timeline-marks-done");
+            Assert.That(PickedAt(window, element), Has.Count.EqualTo(2));
+
+            removal.Subjects.Value = BackgroundRemovalSubjects.All;
+            editor.HistoryManager.Commit(CommandNames.PickSubject);
+            await WaitAsync(() => PickedAt(window, element) == null);
+            Assert.That(dots.IsEffectivelyVisible, Is.False);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static IReadOnlyList<double>? PickedAt(Window window, Element element)
+        => (View(window, element)?.DataContext as ElementViewModel)?.PickedAt.Value;
 
     private static async Task<Element> AddVideoAsync(
         EditViewModel editor, Scene scene, BackgroundRemovalTestHost host, string name, int layer, double seconds)
