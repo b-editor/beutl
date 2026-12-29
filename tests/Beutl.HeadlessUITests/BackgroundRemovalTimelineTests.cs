@@ -1,0 +1,104 @@
+﻿using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Editor.Components.BackgroundMattes;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Media;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.Views;
+
+namespace Beutl.HeadlessUITests;
+
+// The line along the bottom of an element whose removed background is being analyzed.
+[TestFixture]
+public sealed class BackgroundRemovalTimelineTests
+{
+    [AvaloniaTest]
+    public async Task The_line_fills_from_the_playhead_and_goes_when_the_analysis_is_done()
+    {
+        using var ui = new JapaneseUi();
+        await TestReset.ResetShellAsync();
+        using var host = new BackgroundRemovalTestHost();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-timeline");
+        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 4);
+        Element other = await AddVideoAsync(editor, scene, host, "logo", layer: 1, seconds: 2);
+        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
+        try
+        {
+            window.Show();
+            var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+            await WaitAsync(() => session.IsSettled && View(window, element) != null);
+            // 40 of the 122 frames of the first element.
+            host.Models.Allow(40);
+            await WaitAsync(() => Parts(window, element) is [{ End: > 0.3 }]);
+            HeadlessTestHelpers.Render(10);
+            HeadlessCapture.SaveIfRequested(window, "BackgroundRemoval", "timeline");
+
+            ElementView view = View(window, element)!;
+            ElementAnalysisLine line = view.FindDescendantOfType<ElementAnalysisLine>()!;
+            ElementKeyFrameMarks marks = view.FindDescendantOfType<ElementKeyFrameMarks>()!;
+            Assert.Multiple(() =>
+            {
+                (double start, double end) = Parts(window, element)![0];
+                Assert.That(start, Is.Zero);
+                Assert.That(end, Is.EqualTo(40 / 120.0).Within(0.03));
+                Assert.That(line.IsEffectivelyVisible, Is.True);
+                Assert.That(line.Bounds.Height, Is.EqualTo(3));
+                // The keyframes stay above the line.
+                Assert.That(marks.Bounds.Bottom, Is.LessThanOrEqualTo(line.Bounds.Top + 0.5));
+                // The one that waits shows a line with no more done than what the preview asked for at the playhead.
+                Assert.That(Parts(window, other)!.Sum(part => part.End - part.Start), Is.LessThan(0.1));
+            });
+
+            host.Models.Open();
+            await WaitAsync(() => Parts(window, element) == null && Parts(window, other) == null);
+            Assert.That(line.IsEffectivelyVisible, Is.False);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private static async Task<Element> AddVideoAsync(
+        EditViewModel editor, Scene scene, BackgroundRemovalTestHost host, string name, int layer, double seconds)
+    {
+        await TestShell.AddElementAsync(
+            editor,
+            () =>
+            {
+                var video = host.CreateVideoObject(name);
+                ((FilterEffectGroup)video.FilterEffect.Value!).Children.Add(new BackgroundRemoval());
+                var opacity = new KeyFrameAnimation<float>();
+                opacity.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
+                opacity.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50 } });
+                video.Opacity.SetKeyFrameAnimation(opacity);
+                return video;
+            },
+            MediaTime.Zero, MediaTime.FromSeconds(seconds), layer);
+        Element element = scene.Children.Single(item => item.ZIndex.Value == layer);
+        element.Name.Value = name;
+        return element;
+    }
+
+    private static ElementView? View(Window window, Element element)
+        => window.GetVisualDescendants().OfType<ElementView>()
+            .FirstOrDefault(view => view.DataContext is ElementViewModel model && model.Model == element);
+
+    private static IReadOnlyList<(double Start, double End)>? Parts(Window window, Element element)
+        => (View(window, element)?.DataContext as ElementViewModel)?.AnalyzedParts.Value;
+
+    private static Task WaitAsync(Func<bool> condition)
+        => HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return condition();
+        }, BackgroundRemovalTestHost.Limit);
+}

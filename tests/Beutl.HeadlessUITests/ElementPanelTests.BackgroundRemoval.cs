@@ -1,12 +1,8 @@
-﻿using System.Globalization;
-using Avalonia;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Controls.Styling.Themes;
 using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
 using Beutl.Editor.Components.BackgroundRemovalProperties.Views;
@@ -21,7 +17,6 @@ using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
-using FluentAvalonia.Styling;
 
 namespace Beutl.HeadlessUITests;
 
@@ -31,7 +26,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_video_shows_how_far_its_analysis_is_and_can_be_stopped_and_resumed()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
         // 27 of the 62 frames, the two seconds and the frames that steady the last ones.
@@ -76,7 +71,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task The_model_is_shown_as_it_is_downloaded_and_a_failure_can_be_tried_again()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost();
         host.Models.State = MatteModelDownloadState.Downloading;
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
@@ -110,7 +105,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_second_video_says_that_it_waits()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
         await RowAsync(panel, row => row.Action == BackgroundRemovalAction.Stop);
@@ -129,7 +124,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_video_without_a_subject_says_so()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost();
         host.Models.FindsNothing = true;
         host.Models.Open();
@@ -148,7 +143,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task An_image_has_neither_a_time_nor_a_button_and_no_flicker_to_reduce()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateImageObject("photo"));
 
@@ -170,7 +165,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task The_accuracy_is_a_switch_where_the_computer_has_two_models()
     {
-        using var ui = new JapaneseCulture();
+        using var ui = new JapaneseUi();
         using var host = new BackgroundRemovalTestHost(hasTwoModels: true);
         host.Models.Open();
         using Panel_ panel = await OpenRemovalAsync(() => host.CreateVideoObject("cat"));
@@ -281,30 +276,5 @@ public sealed partial class ElementPanelTests
             await panel.RestAsync();
         HeadlessTestHelpers.Render(4);
         HeadlessCapture.SaveIfRequested(panel.View, "BackgroundRemoval", name);
-    }
-
-    // The captures and the texts are those of the Japanese editor in the default theme, which is dark.
-    private sealed class JapaneseCulture : IDisposable
-    {
-        private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
-        private readonly CultureInfo _uiCulture = CultureInfo.CurrentUICulture;
-        private readonly ThemeVariant? _theme = Application.Current!.RequestedThemeVariant;
-        private readonly Avalonia.Media.Color? _accent
-            = Application.Current!.Styles.OfType<FluentAvaloniaTheme>().Single().CustomAccentColor;
-
-        public JapaneseCulture()
-        {
-            var japanese = CultureInfo.GetCultureInfo("ja-JP");
-            CultureInfo.CurrentCulture = japanese;
-            CultureInfo.CurrentUICulture = japanese;
-            ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        }
-
-        public void Dispose()
-        {
-            CultureInfo.CurrentCulture = _culture;
-            CultureInfo.CurrentUICulture = _uiCulture;
-            ThemeCaptureTests.UseCaptureTheme(_theme!, _accent);
-        }
     }
 }
