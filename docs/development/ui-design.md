@@ -135,7 +135,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
-| A value that is on or off | `BooleanEditor` with `EditorStyle="Field"`: the name, and a switch at the end of the field. A click anywhere on the field turns it |
+| A value that is on or off | `BooleanEditor` with `EditorStyle="Field"`: the name, and a check box at the end of the field. A click anywhere on the field turns it on or off. A row of the settings has a switch instead |
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
 | A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |

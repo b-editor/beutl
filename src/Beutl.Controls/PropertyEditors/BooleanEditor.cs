@@ -12,8 +12,8 @@ public partial class BooleanEditor : PropertyEditor, IValueEditorControl<bool>
     [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial bool Value { get; set; }
 
-    // The switch and what is behind it.
-    internal override double? SharedValueWidth => 44;
+    // The check box and what is behind it.
+    internal override double? SharedValueWidth => 28;
 
     public void Connect(IValueEditorContext<bool> context) => ConnectConfirmedValue(context, ValueProperty);
 
