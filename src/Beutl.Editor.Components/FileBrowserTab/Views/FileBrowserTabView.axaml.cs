@@ -96,12 +96,7 @@ public partial class FileBrowserTabView : UserControl
         if (Bounds.Width > 0)
             viewModel.IsWide.Value = Bounds.Width >= WideLayoutMinimumWidth;
 
-        // The tabs select their first one when they come, which is not a choice of the user.
-        _selectingTab = true;
-        PageTabs.ItemsSource = (string[])[Strings.Project, Strings.LocalFiles, .. viewModel.StorageProviders.Select(provider => provider.DisplayName)];
-        _selectingTab = false;
-        FitTabs();
-        CreateNavigation(viewModel);
+        viewModel.AvailableStorages.Subscribe(_ => ListPages(viewModel)).DisposeWith(_subscriptions);
         viewModel.ChooseConflictAsync = ChooseConflictAsync;
         Disposable.Create(() => viewModel.ChooseConflictAsync = null).DisposeWith(_subscriptions);
 
@@ -125,6 +120,17 @@ public partial class FileBrowserTabView : UserControl
                 Dispatcher.UIThread.Post(() => MarkCurrentPlace(viewModel), DispatcherPriority.Loaded);
             })
             .DisposeWith(_subscriptions);
+    }
+
+    private void ListPages(FileBrowserTabViewModel viewModel)
+    {
+        // The tabs select their first one when they come, which is not a choice of the user.
+        _selectingTab = true;
+        PageTabs.ItemsSource = (string[])[Strings.Project, Strings.LocalFiles, .. viewModel.AvailableStorages.Value.Select(provider => provider.DisplayName)];
+        _selectingTab = false;
+        FitTabs();
+        CreateNavigation(viewModel);
+        ShowPage(viewModel);
     }
 
     // The folders have another place for some users, which only the system knows.
@@ -171,7 +177,7 @@ public partial class FileBrowserTabView : UserControl
 
         AddRow(Strings.LocalFiles, Icon.Desktop, v => v.Page.Value == FileBrowserPage.Places, v => v.ShowPlaces()).Margin = new Thickness(0, 6, 0, 0);
         NavigationRows.Children.Add(new FilePlacesView { IsCompact = true });
-        foreach (IFileBrowserStorageProvider provider in viewModel.StorageProviders)
+        foreach (IFileBrowserStorageProvider provider in viewModel.AvailableStorages.Value)
         {
             AddRow(
                 provider.DisplayName, Icon.Cloud,
@@ -225,7 +231,7 @@ public partial class FileBrowserTabView : UserControl
         PageTabs.SelectedIndex = page switch
         {
             FileBrowserPage.Project => 0,
-            FileBrowserPage.Storage => 2 + viewModel.StorageProviders.ToList().IndexOf(viewModel.ActiveStorageProvider.Value!),
+            FileBrowserPage.Storage => 2 + viewModel.AvailableStorages.Value.ToList().IndexOf(viewModel.ActiveStorageProvider.Value!),
             FileBrowserPage.ProjectAssets => PageTabs.SelectedIndex,
             _ => 1,
         };
@@ -353,8 +359,8 @@ public partial class FileBrowserTabView : UserControl
                 // The folder that was open is still there when the user comes back from a storage.
                 viewModel.ShowDevice();
                 break;
-            case int index when index - 2 < viewModel.StorageProviders.Count && index >= 2:
-                viewModel.OpenStorage(viewModel.StorageProviders[index - 2]);
+            case int index when index - 2 < viewModel.AvailableStorages.Value.Count && index >= 2:
+                viewModel.OpenStorage(viewModel.AvailableStorages.Value[index - 2]);
                 break;
         }
 

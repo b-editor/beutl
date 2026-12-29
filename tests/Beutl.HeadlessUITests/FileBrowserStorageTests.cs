@@ -119,6 +119,44 @@ public sealed class FileBrowserStorageTests
     }
 
     [AvaloniaTest]
+    [TestCase(320)]
+    [TestCase(700)]
+    public async Task Beutl_storage_is_listed_only_while_the_user_is_signed_in(int width)
+    {
+        await using BeutlStorage storage = CreateBeutlStorage();
+        var (_, clients, vm) = storage;
+        SignIn(clients, null);
+        var view = new FileBrowserTabView { DataContext = vm };
+        var window = new Window { Content = view, Width = width, Height = 520 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            Assert.That(IsListed(), Is.False);
+
+            SignIn(clients, "a");
+            HeadlessTestHelpers.Render(3);
+            Assert.That(IsListed(), Is.True);
+            await storage.OpenAsync(Response());
+            HeadlessTestHelpers.Render(3);
+            Assert.That(vm.Page.Value, Is.EqualTo(FileBrowserPage.Storage));
+
+            SignIn(clients, null);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(IsListed(), Is.False);
+                Assert.That(vm.Page.Value, Is.Not.EqualTo(FileBrowserPage.Storage), "The page closes with its tab.");
+                Assert.That(vm.StorageBrowser.Value, Is.Null);
+            });
+        }
+        finally { window.Close(); }
+
+        bool IsListed() => view.GetVisualDescendants().OfType<TextBlock>()
+            .Any(text => text.Text == Strings.CloudStorage && text.IsEffectivelyVisible);
+    }
+
+    [AvaloniaTest]
     public void RecreatedViewsReuseTheBrowserWithoutCreatingAnotherConnection()
     {
         var provider = new TestProvider("test", "Test storage");

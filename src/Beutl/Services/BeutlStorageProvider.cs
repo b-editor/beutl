@@ -11,6 +11,7 @@ internal sealed class BeutlStorageProvider(INotificationService notifications,
 {
     public string Id => "beutl";
     public string DisplayName => Strings.CloudStorage;
+    public IObservable<bool> IsAvailable => clients.AuthenticatedUser.Select(user => user != null);
 
     public IFileBrowserStorageBrowser CreateBrowser() => new CloudStorageViewModel(notifications, clients, createSettings);
 }
