@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>Đã đồng bộ với {0}</value></data>
+  <data name="New" xml:space="preserve"><value>Có thay đổi mới trên {0}</value></data>
+  <data name="Unsent" xml:space="preserve"><value>Chưa gửi đến {0}</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>Sẽ được gửi khi bạn đóng dự án.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>Sẽ được gửi khi {0} trực tuyến.</value></data>
+  <data name="Both" xml:space="preserve"><value>Thay đổi xung đột</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>Mở dự án để chọn phiên bản cần dùng.</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} đang ngoại tuyến</value></data>
+  <data name="SendTo" xml:space="preserve"><value>Gửi đến {0}</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>Đồng bộ ngay với {0}</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Tự động đồng bộ</value></data>
+  <data name="Leave" xml:space="preserve"><value>Ngừng đồng bộ</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>Sao chép về máy tính này</value></data>
+  <data name="Sending" xml:space="preserve"><value>Đang gửi đến {0}</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>Các tệp phương tiện nằm ngoài dự án cũng được gửi: {0} ({1}).</value></data>
+  <data name="Sent" xml:space="preserve"><value>Đã gửi đến {0}</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>Bạn có thể tiếp tục trên cả hai máy tính.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>Không thể gửi đến {0}</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>Không thể sao chép từ {0}</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>Không thể đồng bộ với {0}</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>Đã nhận các thay đổi từ {0}</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>Dự án đã được cập nhật.</value></data>
+  <data name="New_Title" xml:space="preserve"><value>{0} có thay đổi mới</value></data>
+  <data name="New_Message" xml:space="preserve"><value>Khi nhận, dự án sẽ được mở lại.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>Nhận thay đổi</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Để sau</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>Dự án đã thay đổi trên cả hai máy tính</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>Kể từ lần đồng bộ gần nhất, dự án đã thay đổi trên máy tính này và trên {0}.</value></data>
+  <data name="Both_History" xml:space="preserve"><value>Phiên bản không dùng vẫn còn trong lịch sử phiên bản.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>Phiên bản không dùng được giữ lại thành một dự án khác.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>Dùng phiên bản trên {0}</value></data>
+  <data name="UseThis" xml:space="preserve"><value>Dùng phiên bản trên máy tính này</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>Cũng đang mở trên {0}</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>Nếu chỉnh sửa trên cả hai, sau đó bạn phải chọn một trong các phiên bản.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>Tiếp tục trên máy tính này</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>Sẽ tự động tiếp tục khi các máy tính được kết nối.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>Máy tính này không đủ dung lượng trống.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>Beutl trên máy tính này quá cũ nên không thể mở dự án này.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>Không thể lưu dự án trên máy tính này.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>Beutl trên {0} quá cũ nên không thể đồng bộ dự án.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>Không thể lưu dự án trên {0}.</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0} không thể đọc các tệp của dự án.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>Không thể đọc các tệp của dự án.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>“{0}” không nằm trong thư mục của dự án.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>Không phải máy tính nào cũng cho phép tệp có tên “{0}”.</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>Một bản sao khác của dự án này đã được đồng bộ.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>Không thể đọc “{0}”.</value></data>
+  <data name="Arriving" xml:space="preserve"><value>Đang nhận {0}: {1}</value></data>
+</root>

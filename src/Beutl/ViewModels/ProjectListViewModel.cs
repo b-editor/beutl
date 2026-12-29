@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Logging;
 using Beutl.Services;
+using Beutl.Services.ProjectSync;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -184,8 +185,15 @@ public sealed class ProjectListViewModel : IDisposable
 
     public ReadOnlyObservableCollection<RecentProjectItem> Items { get; }
 
-    // Raised when a hosted repository that is not cloned yet is selected; the view opens it as the start screen does.
-    internal event Action<RecentProjectItem>? HostedRepositorySelected;
+    // The items with those of other computers below, and headings between them.
+    internal ReadOnlyObservableCollection<object> Rows => _feed.Rows;
+
+    // What the user does with projects on other computers.
+    internal ProjectSyncCommands? Sync => _owner?.ProjectSync;
+
+    // Raised when something is selected that is no project here yet: a hosted repository, which the view opens as the start
+    // screen does, or a project of another computer.
+    internal event Action<RecentProjectItem>? RemoteItemSelected;
 
     internal RecentProjectsFeed Feed => _feed;
 
@@ -477,7 +485,7 @@ public sealed class ProjectListViewModel : IDisposable
                     SyncSelection();
             });
             if (item is not null)
-                HostedRepositorySelected?.Invoke(item);
+                RemoteItemSelected?.Invoke(item);
             return;
         }
 

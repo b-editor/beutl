@@ -41,6 +41,8 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Отрисовка HTML-клипов</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Чтение и запись видео и аудио</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Запуск ИИ-агентов</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Запускает модели, удаляющие фон</value></data>
+  <data name="BiRefNet_Purpose" xml:space="preserve"><value>Находит людей и предметы, чтобы удалить фон</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Установка</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Открыть дополнительные компоненты</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Идёт установка. Файл будет добавлен после её завершения.</value></data>

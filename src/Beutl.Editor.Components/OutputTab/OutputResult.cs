@@ -24,6 +24,9 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
     // The name of the computer that made it, or null for this one.
     public string? Computer { get; init; }
 
+    // How much of Took went into preparing what the render draws with, which says nothing of how fast it renders.
+    public TimeSpan Preparation { get; init; }
+
     // error is what to tell the user, or null for what the exception says. detail goes with it.
     public static OutputResult OfFailure(Exception failure, DateTimeOffset at, TimeSpan took, string? error, string? detail = null)
     {
@@ -50,6 +53,7 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
         if (Detail is not null) json[nameof(Detail)] = Detail;
         if (IsFolderAtFault) json[nameof(IsFolderAtFault)] = true;
         if (Computer is not null) json[nameof(Computer)] = Computer;
+        if (Preparation > TimeSpan.Zero) json[nameof(Preparation)] = Preparation.ToString("c", CultureInfo.InvariantCulture);
         return json;
     }
 
@@ -71,6 +75,9 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
                 Detail = json[nameof(Detail)]?.GetValue<string>(),
                 IsFolderAtFault = json[nameof(IsFolderAtFault)]?.GetValue<bool>() ?? false,
                 Computer = json[nameof(Computer)]?.GetValue<string>(),
+                Preparation = json[nameof(Preparation)]?.GetValue<string>() is { } preparation
+                    ? TimeSpan.ParseExact(preparation, "c", CultureInfo.InvariantCulture)
+                    : TimeSpan.Zero,
             };
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or NullReferenceException or OverflowException)
@@ -91,6 +98,9 @@ internal interface IOutputRunReport
 
     // What goes with it, or null for what the exception says when that is something else.
     string? DescribeDetail(Exception failure) => null;
+
+    // How long the last run prepared before it rendered.
+    TimeSpan Preparation => default;
 }
 
 // Failures that every output can run into, in the words of the user.

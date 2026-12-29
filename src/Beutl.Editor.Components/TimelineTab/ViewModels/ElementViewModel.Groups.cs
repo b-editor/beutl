@@ -63,6 +63,8 @@ public sealed partial class ElementViewModel
 
     internal ReadOnlyReactivePropertySlim<Thickness> KeyFrameMarksMargin { get; private set; } = null!;
 
+    internal ReadOnlyReactivePropertySlim<Thickness> AnalysisLineMargin { get; private set; } = null!;
+
     // What the element is called where there is no box to type a name in.
     internal string Label => ElementKind.GetLabel(Model);
 
@@ -81,7 +83,11 @@ public sealed partial class ElementViewModel
         ContentMargin = Group.CombineLatest(Fold, Timeline.LayerRowHeight, (group, fold, row) =>
                 new Thickness(group is null ? 0 : FoldButtonWidth, fold is null ? 0 : (row - 2 - ContentHeight) / 2, 0, 0))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        KeyFrameMarksMargin = Fold.Select(fold => new Thickness(-1, 0, -1, fold is null ? 0 : GetFoldedHeight(fold)))
+        // The marks move up while the line of the analysis of backgrounds is under them.
+        KeyFrameMarksMargin = Fold.CombineLatest(AnalyzedParts, (fold, analyzed) => new Thickness(
+                -1, 0, -1, (fold is null ? 0 : GetFoldedHeight(fold)) + (analyzed is null ? 0 : Views.ElementAnalysisLine.LineHeight)))
+            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        AnalysisLineMargin = Fold.Select(fold => new Thickness(0, 0, 0, fold is null ? 0 : GetFoldedHeight(fold)))
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         Fold.DisposeWith(_disposables);
         Tail.DisposeWith(_disposables);

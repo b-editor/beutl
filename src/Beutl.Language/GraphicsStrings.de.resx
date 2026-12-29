@@ -260,6 +260,66 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Spill-Unterdrückung</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Hintergrund entfernen</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Genauigkeit</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Kanten erweitern</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Weiche Kante</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Flimmern reduzieren</value>
+  </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>Analyse läuft</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>Analyse läuft {0} %</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>Noch etwa {0} s</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>Noch etwa {0} min</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>Modell wird heruntergeladen</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>Wartet auf eine andere Analyse</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>Analyse angehalten</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>Fortsetzen</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>Analyse anhalten</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>Modell konnte nicht heruntergeladen werden</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>Analyse nicht möglich</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>Bei der Analyse ist ein Fehler aufgetreten. Details stehen im Protokoll.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>Kein Motiv gefunden</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma-Key</value>
   </data>
@@ -3325,6 +3385,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Macht Pixel nahe einer gewählten Farbe transparent (Keying, Color-Key, Farbmatte / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Behält Personen und Objekte und macht den Hintergrund transparent, ohne Greenscreen (Freistellen, Matting, Rotoskopie / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Macht Teile des Bildes je nach Helligkeit transparent (Keying, Luma-Key, Luma-Matte / keying, luminance key, luma matte).</value>

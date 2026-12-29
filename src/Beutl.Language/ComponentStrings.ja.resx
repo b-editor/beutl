@@ -41,6 +41,8 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>HTML クリップの描画</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>動画と音声の読み込みと書き出し</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI エージェントの実行</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>背景を除去するモデルを動かします</value></data>
+  <data name="BiRefNet_Purpose" xml:space="preserve"><value>背景除去のために人物や物を見つけます</value></data>
   <data name="Status_Label" xml:space="preserve"><value>インストール</value></data>
   <data name="Status_Open" xml:space="preserve"><value>追加コンポーネントを開く</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>インストールしています。終わりしだい、ファイルを追加します。</value></data>

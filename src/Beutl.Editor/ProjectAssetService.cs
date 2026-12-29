@@ -267,7 +267,10 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         }
     }
 
-    private static IEnumerable<string> ReadModelFiles(Uri uri)
+    internal static bool IsModel(string file) => s_modelExtensions.Contains(Path.GetExtension(file));
+
+    // The files that a 3D model consists of.
+    internal static IEnumerable<string> ReadModelFiles(Uri uri)
     {
         var model = new ModelSource();
         try

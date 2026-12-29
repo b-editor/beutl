@@ -135,6 +135,7 @@ public partial class PlayerView
             || ViewportTransform is not { } viewport || image.TransformToVisual(agentMarkOverlay) is not { } toOverlay)
         {
             agentMarkOverlay.Show([], [], []);
+            PlaceArrival();
             return;
         }
 
@@ -181,6 +182,7 @@ public partial class PlayerView
         }
 
         agentMarkOverlay.Show(frames, tags, chips);
+        PlaceArrival();
 
         // Null for what the frame does not show.
         AvaPoint[]? FindFrame(Element element)

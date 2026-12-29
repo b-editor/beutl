@@ -6,6 +6,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
+using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 
@@ -41,10 +42,15 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     // Called on a worker once everything is encoded, and before the files are put in place.
     public Action? Publishing { get; init; }
 
+    // How long the last run prepared before it rendered, with every time that it had to encode again, which is no measure of how fast it
+    // renders.
+    public TimeSpan Preparation { get; private set; }
+
     // The files that it wrote, the first one being the one that was asked for, and the size of all of them.
     public async Task<(IReadOnlyList<string> Files, long Bytes)> RunAsync(
         FontManager fonts, DecoderRegistry decoders, OutputProgressTracker progress, CancellationToken cancellationToken)
     {
+        Preparation = TimeSpan.Zero;
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -63,7 +69,6 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     private Task<(IReadOnlyList<string> Files, long Bytes)> EncodeAsync(
         FontManager fonts, DecoderRegistry decoders, OutputProgressTracker progress, CancellationToken cancellationToken)
     {
-        var stopwatch = Stopwatch.StartNew();
         var job = new ExportJob(scene, fonts, decoders)
         {
             FrameRate = FrameRate,
@@ -81,7 +86,13 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
                 Prepared?.Invoke(controller);
                 return ValueTask.CompletedTask;
             },
-            ObserveProgress = (providers, controller) => WatchProgress(progress, providers, controller, stopwatch),
+            PreparationProgress = new PreparationReports(progress),
+            ObserveProgress = (providers, controller) =>
+            {
+                // What is reported of the render starts over, without the time that the preparation took.
+                progress.Start();
+                return WatchProgress(progress, providers, controller, Stopwatch.StartNew());
+            },
             AfterEncode = (_, stagedFile) =>
             {
                 // Before anything is published, so that a file above the limit never takes the place of an earlier one.
@@ -96,7 +107,16 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
         };
         return Task.Run(async () =>
         {
-            ExportJobResult done = await job.RunAsync(encoder, destinationFile, cancellationToken).ConfigureAwait(false);
+            ExportJobResult done;
+            try
+            {
+                done = await job.RunAsync(encoder, destinationFile, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                Preparation += job.PreparationTime;
+            }
+
             // An encoder that writes several files may not write the file that was named.
             IReadOnlyList<string> files = done.PublishedFiles.Count > 0 ? done.PublishedFiles : [Path.GetFullPath(destinationFile)];
             return (files, files.Sum(GetFileSize));
@@ -143,6 +163,16 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             s_logger.LogDebug(ex, "Failed to read the size of the output file.");
             return 0;
         }
+    }
+
+    // Shows the analysis of backgrounds as a stage of its own, with what it has made of what it has to.
+    private sealed class PreparationReports(OutputProgressTracker tracker) : IProgress<BackgroundMattePreparationProgress>
+    {
+        public void Report(BackgroundMattePreparationProgress value)
+            => tracker.Follow(new OutputProgress(
+                OutputStage.Analyzing,
+                value.WantedFrames > 0 ? (double)value.MadeFrames / value.WantedFrames : 0,
+                value.Remaining));
     }
 
     private sealed class TooLargeException(long bytes, string message) : Exception(message)

@@ -4,6 +4,7 @@
 [assembly: InternalsVisibleTo("Beutl.AgentToolkit")]
 [assembly: InternalsVisibleTo("Beutl.AgentToolkit.Tests")]
 [assembly: InternalsVisibleTo("Beutl.Editor")]
+[assembly: InternalsVisibleTo("Beutl.Matting")]
 [assembly: InternalsVisibleTo("Beutl.Editor.Components")]
 [assembly: InternalsVisibleTo("Beutl.Controls")]
 [assembly: InternalsVisibleTo("Beutl.ProjectSystem")]

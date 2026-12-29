@@ -13,12 +13,14 @@
     <EmbeddedResource Update="ComponentStrings.resx" PublicClass="false" />
     <EmbeddedResource Update="ExportStrings.resx" PublicClass="false" />
     <EmbeddedResource Update="ProjectAssetsStrings.resx" PublicClass="false" />
+    <EmbeddedResource Update="SyncStrings.resx" PublicClass="false" />
     <InternalsVisibleTo Include="Beutl" />
     <InternalsVisibleTo Include="Beutl.Agents" />
     <InternalsVisibleTo Include="Beutl.AgentToolkit" />
     <InternalsVisibleTo Include="Beutl.Editor.Components" />
     <InternalsVisibleTo Include="Beutl.Extensions.FFmpeg" />
     <InternalsVisibleTo Include="Beutl.Html" />
+    <InternalsVisibleTo Include="Beutl.Matting" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>
 

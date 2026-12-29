@@ -52,6 +52,7 @@
             <SolidColorBrush x:Key="SliderTrackBackground" Color="#1AFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <SolidColorBrush x:Key="BeutlSelectionIndicatorBrush" Color="{DynamicResource SystemColorHighlightColor}" />
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
             <SolidColorBrush x:Key="PropertyFieldBackground" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="Transparent" />

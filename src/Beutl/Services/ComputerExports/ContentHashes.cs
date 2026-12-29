@@ -43,6 +43,18 @@ internal sealed class ContentHashes(string? path)
         return content;
     }
 
+    // For a file that has just been made of these contents.
+    public void Remember(string file, RemoteContent content)
+    {
+        var info = new FileInfo(file);
+        if (info.Exists && info.Length == content.Size)
+            _entries.Value[info.FullName] = new Entry(content.Sha256, info.Length, info.LastWriteTimeUtc.Ticks, DateOnly.FromDateTime(DateTime.UtcNow).DayNumber);
+    }
+
+    // Files that have been read before and still have these contents, by hash.
+    public ILookup<string, string> FindFiles(IReadOnlySet<string> hashes)
+        => _entries.Value.Where(entry => hashes.Contains(entry.Value.Sha256) && Find(entry.Key) is not null).ToLookup(entry => entry.Value.Sha256, entry => entry.Key);
+
     // For a file whose size and time tell nothing of its contents.
     public void Forget(string file) => _entries.Value.TryRemove(Path.GetFullPath(file), out _);
 

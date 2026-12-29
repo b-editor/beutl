@@ -108,7 +108,7 @@ public sealed class ImageSource : MediaSource
                     }
                     catch
                     {
-                        _counter = new Counter<LoadedImage>(new LoadedImage(OfflineMediaPlaceholder.CreateBitmap()), null);
+                        _counter = new Counter<LoadedImage>(new LoadedImage(OfflineMediaPlaceholder.CreateBitmap(imageSource.Uri)), null);
                         IsOffline = true;
                         FrameSize = OfflineMediaPlaceholder.Size;
                         _loadedUri = imageSource.Uri;

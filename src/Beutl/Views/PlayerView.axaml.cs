@@ -417,6 +417,7 @@ public partial class PlayerView : UserControl
             SubscribeMotionPath(vm);
             SubscribeSceneInputs(vm);
             SubscribeAgentMarks(vm);
+            SubscribeArrivals(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);

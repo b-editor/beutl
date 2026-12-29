@@ -26,10 +26,14 @@ internal sealed class ControlFillResources : ResourceProvider
     {
         if (key is string name
             && theme != FluentAvaloniaTheme.HighContrastTheme
-            && s_brushes.TryGetValue(name, out string? brush)
             && Application.Current is { } app)
         {
-            return app.TryGetResource(brush, theme, out value);
+            // The accent brush can be replaced without changing the theme variant.
+            if (name == "BeutlSelectionIndicatorBrush")
+                return app.TryGetResource("AccentFillColorDefaultBrush", theme, out value);
+
+            if (s_brushes.TryGetValue(name, out string? brush))
+                return app.TryGetResource(brush, theme, out value);
         }
 
         value = null;

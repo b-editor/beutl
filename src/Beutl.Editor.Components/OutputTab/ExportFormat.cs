@@ -18,9 +18,14 @@ internal static class ExportFormat
     {
         { Elsewhere: { } step } => Step(step, progress.Remaining),
         { Stage: OutputStage.Waiting } => ExportStrings.Waiting,
+        { Stage: OutputStage.Analyzing } => progress.Remaining is { } left
+            ? string.Format(ExportStrings.PercentAndRemaining, Analyzing(progress.Ratio ?? 0), Time(left))
+            : Analyzing(progress.Ratio ?? 0),
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
         _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),
     };
+
+    private static string Analyzing(double ratio) => string.Format(ExportStrings.AnalyzingBackgrounds, Percent(ratio));
 
     private static string PercentAndRemaining(double ratio, TimeSpan? remaining)
         => remaining is { } time ? string.Format(ExportStrings.PercentAndRemaining, Percent(ratio), Time(time)) : Percent(ratio);
@@ -41,7 +46,7 @@ internal static class ExportFormat
     }
 
     // Both in the unit of the whole.
-    private static string Part(double done, double total) => total switch
+    public static string Part(double done, double total) => total switch
     {
         < 999_500 => $"{done / 1e3:0} / {total / 1e3:0} KB",
         < 9.995e8 => $"{done / 1e6:0} / {total / 1e6:0} MB",
@@ -65,6 +70,13 @@ internal static class ExportFormat
         return local.Date == DateTime.Today ? string.Format(ExportStrings.Today, time)
             : local.Date == DateTime.Today.AddDays(-1) ? string.Format(ExportStrings.Yesterday, time)
             : local.ToString("g", CultureInfo.CurrentCulture);
+    }
+
+    // The same where the time does not matter any more after a day or two.
+    public static string Day(DateTimeOffset at)
+    {
+        DateTime local = at.LocalDateTime;
+        return local.Date >= DateTime.Today.AddDays(-1) ? Moment(at) : local.ToString(local.Year == DateTime.Today.Year ? "M" : "d", CultureInfo.CurrentCulture);
     }
 
     // The length of a video, or a place in it. With tenths for a short one.

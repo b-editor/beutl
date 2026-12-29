@@ -22,6 +22,7 @@ public sealed class DecoderRegistry
 
     private IProxyResolver? _proxyResolver;
     private Html.IHtmlPageProvider? _htmlPages;
+    private Mattes.IBackgroundMatteProvider? _backgroundMattes;
 
     // Written from the UI thread (ProxyMediaServices construction / ReinitializeStore) and read
     // unsynchronized on background decode threads. Volatile access gives the store-root swap prompt
@@ -41,6 +42,16 @@ public sealed class DecoderRegistry
     {
         get => Volatile.Read(ref _htmlPages);
         set => Volatile.Write(ref _htmlPages, value);
+    }
+
+    /// <summary>
+    /// Finds the subjects of pictures for the effect that removes their background. Null where the host has no model for it; the effect
+    /// then leaves the pictures as they are.
+    /// </summary>
+    public Mattes.IBackgroundMatteProvider? BackgroundMattes
+    {
+        get => Volatile.Read(ref _backgroundMattes);
+        set => Volatile.Write(ref _backgroundMattes, value);
     }
 
     /// <summary>

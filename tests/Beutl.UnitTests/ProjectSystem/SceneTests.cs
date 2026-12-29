@@ -57,6 +57,41 @@ public class SceneTests
         Assert.That(File.ReadAllBytes(outside), Is.EqualTo(original));
     }
 
+    // Such as another user's home with mode 711.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public void SceneReload_FindsElementsBelowAFolderThatCannotBeListed()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string parent = Path.Combine(_tempDirectory, "parent");
+        var scene = new Scene { Uri = new Uri(Path.Combine(parent, "scene", "main.scene")) };
+        var element = new Element { Uri = new Uri(Path.Combine(parent, "scene", "child.belm")) };
+        scene.Children.Add(element);
+        CoreSerializer.StoreToUri(element, element.Uri);
+        CoreSerializer.StoreToUri(new Element(), new Uri(Path.Combine(parent, "private.belm")));
+        CoreSerializer.StoreToUri(scene, scene.Uri);
+        UnixFileMode mode = File.GetUnixFileMode(parent);
+        File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+        try
+        {
+            Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                "This user can list every folder.");
+
+            Scene restored = CoreSerializer.RestoreFromUri<Scene>(scene.Uri);
+            File.CreateSymbolicLink(Path.Combine(parent, "scene", "linked.belm"), Path.Combine(parent, "private.belm"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(restored.Children.Select(child => child.Id.Value), Is.EqualTo(new[] { element.Id.Value }));
+                Assert.Throws<System.Text.Json.JsonException>(() => CoreSerializer.RestoreFromUri<Scene>(scene.Uri));
+            });
+        }
+        finally
+        {
+            File.SetUnixFileMode(parent, mode);
+        }
+    }
+
     [TestCase("a#b.belm")]
     [TestCase("50%20off.belm")]
     public void SceneReload_PreservesLiteralElementFileNames(string fileName)

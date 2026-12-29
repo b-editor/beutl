@@ -4,12 +4,14 @@ using System.Reactive.Linq;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Observers;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
 using Beutl.Logging;
+using Beutl.Matting;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
@@ -38,6 +40,8 @@ public sealed partial class EditViewModel
     // Auto save cannot be turned off by users; tests suppress it to hold edits in memory.
     internal static bool IsAutoSaveSuppressedForTesting { get; set; }
     private readonly HistoryMutationPlaybackGuard _historyMutationPlaybackGuard = new();
+    // Null where the host has no model that removes backgrounds.
+    private readonly BackgroundRemovalSession? _backgroundRemoval;
 
     private readonly CompositeDisposable _disposables = [];
     private readonly Beutl.Media.FontManager _fonts;
@@ -218,6 +222,15 @@ public sealed partial class EditViewModel
                 .Select(_ => System.Reactive.Unit.Default));
         }
 
+        // While a video is looked at, a matte comes every moment, and each time everything that is cached is drawn anew.
+        if (decoders.BackgroundMattes is { } mattes)
+        {
+            drawAgain = drawAgain.Merge(Observable
+                .FromEventPattern(handler => mattes.MatteAdded += handler, handler => mattes.MatteAdded -= handler)
+                .Select(_ => System.Reactive.Unit.Default)
+                .Sample(TimeSpan.FromMilliseconds(250)));
+        }
+
         drawAgain
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>
@@ -256,6 +269,13 @@ public sealed partial class EditViewModel
         _unsavedElements = new EditedElements(Scene);
         observer.Operations.Subscribe(_unsavedElements.Add)
             .DisposeWith(_disposables);
+        // Analyses the videos and images whose backgrounds are removed, as they are added and edited.
+        if (decoders.BackgroundMattes is IBackgroundMatteAnalyzer analyzer)
+        {
+            _backgroundRemoval = new BackgroundRemovalSession(
+                    Scene, analyzer, this.GetRequiredService<SceneRenderServices>(), observer.Operations, _editorClock.CurrentTime)
+                .DisposeWith(_disposables);
+        }
         HistoryManager = new HistoryManager(sequenceGenerator);
         HistoryManager.Subscribe(observer)
             .DisposeWith(_disposables);
@@ -310,6 +330,7 @@ public sealed partial class EditViewModel
         CaptureSavedMediaUris();
         ScheduleMediaFingerprints();
         NotifyMissingMedia();
+        FollowArrivingFiles();
         NotifyRecoveryProtectedElements();
         StartHtmlCompositions();
 

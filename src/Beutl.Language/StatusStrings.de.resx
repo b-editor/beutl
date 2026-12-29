@@ -55,6 +55,15 @@
   <data name="BackgroundTasks" xml:space="preserve">
     <value>Hintergrundaufgaben</value>
   </data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>Hintergrund entfernen: {0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>In der Warteschlange</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve">
     <value>Start</value>
   </data>

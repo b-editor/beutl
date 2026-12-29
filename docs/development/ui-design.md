@@ -17,6 +17,7 @@ Values are given with the key or file that holds them. If the two differ, the co
 - Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
 - Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.
 - What another computer does starts with its name, such as **Studio PC · 43%**. While nothing is heard of it, that text has the color of a warning and not that of a failure, as the work goes on there.
+- Where a row has one line below its name, what the user may want to act on takes the place of what one can do without, such as **Conflicting changes** in place of the folder of a project (`ProjectSyncLine`). It has the accent color when there is something new, and that of a warning when the user has to decide.
 - A text that is cut off shows in full in its tooltip. On the timeline it shows in full in its place, while the pointer is on it.
 
 ## Spacing
@@ -151,6 +152,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A context menu with many items, a few of which are wanted most of the time | `NearestFirstMenuFlyout`, with the group of those items first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+| Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 
 ## Popups
@@ -165,6 +167,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
+- What an effect is still working out, such as the removal of a background, is a row above its fields (`BackgroundRemovalPropertiesView`): what happens, how far it is and about how long it takes, a thin bar, and the button that stops it, goes on, or tries again. There is no row once nothing is left to do.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
@@ -200,8 +203,10 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 ## The timeline
 
 - An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.
+- An element whose media are still on their way from another computer is dark as well, and how much of them is there stands after its name (`MediaArrivals`). The preview says it for what is at the present time, in its lower left corner.
 - The name stays at the left edge of the view while its element scrolls past it.
 - A keyframe is a filled diamond, and the outline of one is where a loop repeats a keyframe. In a graph, what a loop makes is dashed.
+- While something is still worked out for an element, such as the removal of its background, a thin line at its bottom shows which part of it is done (`ElementAnalysisLine`). The marks of keyframes move up to stand above it, and there is no line once all of it is done.
 - The name of a marker is on a tag in the ruler, below the times, and ends before the next marker. The tag is a handle: a drag on it moves the marker.
 - A tag that has no room for more than an ellipsis is left out, or is a plain mark for a marker.
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
@@ -228,6 +233,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
 - The menu of a thing lists only what can be done with it as it is now, such as the analyses that a sound has, and leaves out the rest. A menu that shows what cannot be used is too long to find anything in.
+- What takes long or fills the drive, such as getting a project from another computer, does not begin with a click on its row. The click opens the menu, whose item says what happens.
 - An item in the menu of a selected element that gives a value, such as a color or a lock, gives it to every element that is selected with it, in one step of the history. Those that cannot take it stay as they are, as a locked element keeps its color but can be unlocked. The check of such an item shows the state of the element that was clicked, or of the first of the others while that one cannot take the value. A click gives the other state to all of them, so they are the same afterwards, and a second click turns them back.
 - What a menu is opened for most often is the nearest to the pointer (`NearestFirstMenuFlyout`). The groups of the menu are in the opposite order when it opens above the pointer.
 - Every item of a menu has its name, also Copy and Delete. A row of icons without names saves room, but one has to find out what they stand for.

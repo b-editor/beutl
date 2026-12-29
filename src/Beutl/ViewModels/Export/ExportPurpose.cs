@@ -136,5 +136,10 @@ internal sealed class ExportNoticeViewModel(string text, string? action = null, 
 
     public bool IsWarning => isWarning;
 
+    // Something that the export does first, which takes a while.
+    public bool IsPending { get; init; }
+
+    public bool IsInfo => !isWarning && !IsPending;
+
     public void Act() => act?.Invoke();
 }

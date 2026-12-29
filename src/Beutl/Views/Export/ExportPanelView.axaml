@@ -375,7 +375,10 @@
                                                 <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                   Icon="Info"
                                                                   IconVariant="Filled"
-                                                                  IsVisible="{Binding !IsWarning}" />
+                                                                  IsVisible="{Binding IsInfo}" />
+                                                <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Icon="Clock"
+                                                                  IsVisible="{Binding IsPending}" />
                                             </Panel>
                                             <StackPanel Grid.Column="1" Spacing="2">
                                                 <TextBlock FontSize="13" Text="{Binding Text}" TextWrapping="Wrap" />

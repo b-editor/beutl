@@ -260,6 +260,66 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>溢色抑制</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>移除背景</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>精度</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>高</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>扩展边缘</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>羽化</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>减少闪烁</value>
+  </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>正在分析</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>正在分析 {0}%</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>约剩 {0} 秒</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>约剩 {0} 分钟</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>正在下载模型</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>正在等待其他分析</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>分析已停止</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>继续</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>停止分析</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>无法下载模型</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>无法分析</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>分析过程中发生错误。详情请查看日志。</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>未找到主体</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>亮度键</value>
   </data>
@@ -3325,6 +3385,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>将接近指定颜色的像素变为透明（抠像、颜色键、颜色遮罩 / keying, color key, color matte）。</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>无需绿幕即可保留人物和物体，并将背景变为透明（抠图、去背景、遮罩、动态遮罩 / cut out, remove background, matting, rotoscope）。</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>根据亮度将图像的一部分变为透明（抠像、亮度键、亮度遮罩 / keying, luminance key, luma matte）。</value>
