@@ -92,7 +92,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         menuBar.NewScene.Subscribe(async () =>
         {
             var dialog = new CreateNewScene();
-            dialog.DataContext = new CreateNewSceneViewModel(_main.ProjectService, _main.EditorService);
+            dialog.DataContext = new CreateNewSceneViewModel(
+                _main.ProjectService, _main.EditorService, (_commands.ShownTab.Value?.Context.Value as EditViewModel)?.Scene);
             await ShowDialogAsync(dialog);
         }).AddTo(_disposables);
 

@@ -33,6 +33,7 @@ using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dialogs;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Beutl.Views.Dialogs;
@@ -707,10 +708,12 @@ public sealed class WindowCommandsTests
     {
         await using ShownWindows windows = await ShownWindows.CreateAsync();
         Scene main = EditorOf(Main).Scene;
+        main.FrameSize.Value = new(480, 640);
 
         Task creation = RunAsync(Entry(windows.Second.Commands, Strings.Scene, Strings.CreateNewSceneMenu));
         CreateNewScene newScene = await DialogOnAsync<CreateNewScene>(windows.SecondWindow);
         Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        Assert.That(((CreateNewSceneViewModel)newScene.DataContext!).Size.Value, Is.EqualTo(new PixelSize(640, 480)));
         newScene.Hide();
         await creation;
 
