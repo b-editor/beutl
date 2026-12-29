@@ -26,7 +26,17 @@ internal static class MatteModelNames
     public const string BiRefNet = "birefnet1";
     public const string BiRefNetForStandard = "birefnet1s";
 
+    // EdgeTAM, which follows picked subjects. The mattes of picked subjects are of it and of one of the models above.
+    public const string Tracker = "edgetam1";
+
     public static bool IsBiRefNet(string name) => name is BiRefNet or BiRefNetForStandard;
 
-    public static bool ShareDownload(string one, string other) => one == other || (IsBiRefNet(one) && IsBiRefNet(other));
+    // What a download of the model has to bring for picked subjects as well.
+    public static string WithTracker(string model) => $"{model}+{Tracker}";
+
+    public static bool NeedsTracker(string name) => name.Split('+').Contains(Tracker);
+
+    // Whether the downloads of the two have a part in common. The runtime that several of them need is looked after where they are made.
+    public static bool ShareDownload(string one, string other)
+        => one.Split('+').Any(part => other.Split('+').Any(with => part == with || (IsBiRefNet(part) && IsBiRefNet(with))));
 }

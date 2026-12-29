@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Ejecuta los agentes de IA</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Ejecuta los modelos que eliminan fondos</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Encuentra personas y objetos para eliminar el fondo</value></data>
+  <data name="EdgeTam_Purpose" xml:space="preserve"><value>Sigue los sujetos que elige al eliminar el fondo</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Instalaciones</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Abrir componentes adicionales</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Se está instalando. El archivo se añadirá al terminar.</value></data>

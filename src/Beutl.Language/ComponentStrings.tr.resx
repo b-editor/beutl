@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Yapay zekâ ajanlarını çalıştırır</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Arka planı kaldıran modelleri çalıştırır</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Arka planı kaldırmak için kişileri ve nesneleri bulur</value></data>
+  <data name="EdgeTam_Purpose" xml:space="preserve"><value>Arka plan kaldırılırken seçtiğiniz nesneleri takip eder</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Kurulumlar</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Ek bileşenleri aç</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Kuruluyor. Bitince dosya eklenecek.</value></data>

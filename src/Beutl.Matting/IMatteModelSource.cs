@@ -31,6 +31,15 @@ internal interface IMatteModelSource : IDisposable
     // Waits for the download. Throws BackgroundMatteException where the model cannot be had.
     IMatteModel Get(string name, CancellationToken cancellationToken);
 
+    // Whether this computer can follow picked subjects.
+    bool HasTracker => false;
+
+    // Starts what has to be downloaded first, and gives null meanwhile.
+    ITrackerModel? TryGetTracker() => null;
+
+    ITrackerModel GetTracker(CancellationToken cancellationToken)
+        => throw new BackgroundMatteException("This computer cannot follow picked subjects.");
+
     // Raised on any thread when a download starts, goes on, ends or fails.
     event Action? DownloadChanged
     {
