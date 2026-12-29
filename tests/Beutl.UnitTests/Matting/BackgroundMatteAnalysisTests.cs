@@ -195,6 +195,37 @@ public sealed class BackgroundMatteAnalysisTests
         });
     }
 
+    // Nothing was found there, and this computer finds something in a frame that it makes for the other accuracy.
+    [Test]
+    public void What_this_computer_finds_takes_the_place_of_what_another_one_did_not_find()
+    {
+        using (var mac = new Models { Name = MatteModelNames.Vision, Lost = [0, 1, 2] })
+        using (BackgroundMatteService service = Create(mac))
+        {
+            for (int i = 0; i < 3; i++)
+                service.FindForFile(new MediaFrame(VideoPath, i), Request(waits: true, reducesFlicker: false));
+        }
+
+        using var models = new Models { HighName = MatteModelNames.BiRefNet, Lost = [0, 2] };
+        using BackgroundMatteService here = Create(models);
+        using IBackgroundMatteAnalysis analysis = here.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(here, () => analysis.Status.FoundNoSubject);
+        int seenBefore = models.Seen.Count;
+
+        here.FindForFile(
+            new MediaFrame(VideoPath, 1), Request(waits: true, reducesFlicker: false) with { Accuracy = BackgroundRemovalAccuracy.High });
+        WaitFor(here, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, FoundNoSubject: false });
+        BackgroundMatte? shown = here.FindForFile(new MediaFrame(VideoPath, 1), Request(reducesFlicker: false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(seenBefore, Is.Zero);
+            Assert.That(shown?.Values[0], Is.EqualTo(Model.ValueOf(1)));
+            Assert.That(models.Seen, Is.SupersetOf(new[] { 0, 1, 2 }), "All of it is made here.");
+        });
+    }
+
     // The project can come from a computer that has made every matte, and this one can be offline.
     [Test]
     public async Task An_export_that_has_every_matte_downloads_nothing()

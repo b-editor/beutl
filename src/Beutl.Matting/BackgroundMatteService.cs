@@ -214,15 +214,16 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
             return (ownFile, own);
 
         // The same model makes the same mattes for the other accuracy.
+        MatteFile? twinFile = null;
         if (own != null && MatteModelNames.IsBiRefNet(own))
         {
             string twin = own == MatteModelNames.BiRefNet ? MatteModelNames.BiRefNetForStandard : MatteModelNames.BiRefNet;
-            MatteFile twinFile = GetFile(request.Folder, source, twin);
+            twinFile = GetFile(request.Folder, source, twin);
             if (twinFile.TryGet(key, out _))
                 return (twinFile, twin);
         }
 
-        if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
+        if (ownFile?.IsEmpty != false && twinFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
         {
             // The frames around it are missing where they were not asked for there.
             List<int> missing = [];
