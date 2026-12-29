@@ -336,6 +336,36 @@ public sealed class BackgroundMatteSubjectTests
         });
     }
 
+    // As on a Mac with an Intel processor, which has no ONNX Runtime.
+    [Test]
+    public void Without_a_tracker_what_was_followed_elsewhere_is_shown_and_the_rest_fails()
+    {
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (var models = new Models())
+        using (BackgroundMatteService service = Create(models))
+        using (IBackgroundMatteAnalysis analysis = service.Open(Subject(picks)))
+        {
+            analysis.Want(MatteFrameSet.Range(0, 3));
+            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        using var without = new Models { HasTracker = false };
+        using BackgroundMatteService here = Create(without);
+        using IBackgroundMatteAnalysis reopened = here.Open(Subject(picks));
+        reopened.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(here, () => reopened.Status.State == BackgroundMatteAnalysisState.Done);
+        BackgroundMatte? shown = here.FindForFile(new MediaFrame(VideoPath, 2), Request(picks));
+        reopened.Want(MatteFrameSet.Range(0, 5));
+        WaitFor(here, () => reopened.Status.State == BackgroundMatteAnalysisState.Failed);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Is.Not.Null);
+            Assert.That(without.Tracker.Followed, Is.Empty);
+            Assert.That(here.CanPickSubjects, Is.False);
+        });
+    }
+
     [Test]
     public async Task The_picker_answers_each_click_with_one_more_look()
     {
@@ -581,7 +611,7 @@ public sealed class BackgroundMatteSubjectTests
         // The frames that the matte model looked at.
         public ConcurrentQueue<int> Found { get; } = new();
 
-        public bool HasTracker => true;
+        public bool HasTracker { get; init; } = true;
 
         public string? GetName(BackgroundRemovalAccuracy accuracy)
             => accuracy == BackgroundRemovalAccuracy.High ? High : MatteModelNames.BiRefNetForStandard;

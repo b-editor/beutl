@@ -720,8 +720,7 @@ public sealed partial class BackgroundMatteService
         if (!TryGetSource(frame, request, out string? source) || _models.GetName(subject.Accuracy) is not { } model)
             return null;
 
-        SubjectAnchors? anchors = GetAnchors(subject);
-        return anchors != null && !_models.HasTracker ? null : FindSources(subject, source, model, anchors);
+        return FindSources(subject, source, model, GetAnchors(subject));
     }
 
     // The files of a model, whether it is this computer's or the one of the other accuracy that serves a request.
@@ -932,6 +931,15 @@ public sealed partial class BackgroundMatteService
     {
         if (analysis.Needed is not { } model)
             return false;
+
+        // What is missing needs the tracker. What another computer followed already is there without it.
+        if (analysis.Sources!.Anchors != null && !_models.HasTracker)
+        {
+            lock (_lock)
+                analysis.Failure = new BackgroundMatteFailure(null, "This computer cannot follow picked subjects.");
+            changed = true;
+            return false;
+        }
 
         MatteModelDownload download = _models.GetDownload(model);
         bool asks;

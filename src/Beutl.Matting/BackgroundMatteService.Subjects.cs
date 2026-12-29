@@ -95,12 +95,16 @@ public sealed partial class BackgroundMatteService
         if (read == FrameRead.PastEnd)
             return TrackStep.PastEnd;
 
-        state.Last = next;
         // The track goes on past a frame that cannot be read, which is tried again when the track is taken up again.
         if (read != FrameRead.Read)
+        {
+            state.Last = next;
             return next == target ? TrackStep.Unreachable : TrackStep.Stepped;
+        }
 
+        // Only once it has been followed, so that a failure of the model has it tried again.
         file.Add(next, state.Tracker.Follow(frame!));
+        state.Last = next;
         MakeOnTheWay(plan, next, model, isWanted);
         return TrackStep.Stepped;
     }

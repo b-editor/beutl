@@ -90,11 +90,12 @@ internal static class SubjectMatte
             }
         }
 
-        return Filter(Filter(inside, Widening, static (a, b) => Math.Max(a, b)), Softening, null);
+        return Filter(Filter(inside, Widening, widens: true), Softening, widens: false);
     }
 
-    // A square filter over the matte, as two passes: the largest value within the radius, or their mean where combine is null.
-    private static byte[] Filter(byte[] values, int radius, Func<byte, byte, byte>? combine)
+    // A square filter over the matte, along the rows and then along the columns, whose window goes on by one at a time. Widening takes
+    // any value that is within the radius of one of the mask, which has only two values, and softening their mean.
+    private static byte[] Filter(byte[] values, int radius, bool widens)
     {
         var rows = new byte[values.Length];
         var result = new byte[values.Length];
@@ -106,19 +107,15 @@ internal static class SubjectMatte
         {
             for (int line = 0; line < Side; line++)
             {
+                int start = line * stride;
+                int sum = 0;
+                for (int k = -radius; k <= radius; k++)
+                    sum += from[start + (Math.Clamp(k, 0, Side - 1) * step)];
                 for (int i = 0; i < Side; i++)
                 {
-                    int sum = 0;
-                    byte largest = 0;
-                    for (int k = -radius; k <= radius; k++)
-                    {
-                        byte value = from[(line * stride) + (Math.Clamp(i + k, 0, Side - 1) * step)];
-                        sum += value;
-                        if (combine != null)
-                            largest = combine(largest, value);
-                    }
-
-                    to[(line * stride) + (i * step)] = combine != null ? largest : (byte)(sum / ((2 * radius) + 1));
+                    to[start + (i * step)] = widens ? (sum > 0 ? byte.MaxValue : (byte)0) : (byte)(sum / ((2 * radius) + 1));
+                    sum += from[start + (Math.Min(i + radius + 1, Side - 1) * step)];
+                    sum -= from[start + (Math.Max(i - radius, 0) * step)];
                 }
             }
         }
