@@ -137,6 +137,40 @@ public class ElementAttributeServiceTests
     }
 
     [Test]
+    public void EditsOfSeveralElements_JoinTheTransactionOfTheCaller()
+    {
+        Element on = AddElement();
+        Element off = AddElement(isEnabled: false);
+        _history.Commit("Set up");
+        Color initial = on.AccentColor.Value;
+        var color = Color.FromArgb(255, 10, 20, 30);
+        int before = _history.UndoCount;
+
+        _history.ExecuteInTransaction(() =>
+        {
+            foreach (Element element in new[] { on, off })
+            {
+                _service.SetEnabled(element, false);
+                _service.SetAccentColor(element, color);
+                _service.SetLocked(element, true);
+            }
+        }, "Several");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((on.IsEnabled.Value, on.AccentColor.Value, on.IsLocked.Value), Is.EqualTo((false, color, true)));
+            Assert.That((off.IsEnabled.Value, off.AccentColor.Value, off.IsLocked.Value), Is.EqualTo((false, color, true)));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+        Assert.That(_history.Undo(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That((on.IsEnabled.Value, on.AccentColor.Value, on.IsLocked.Value), Is.EqualTo((true, initial, false)));
+            Assert.That((off.IsEnabled.Value, off.AccentColor.Value, off.IsLocked.Value), Is.EqualTo((false, initial, false)));
+        });
+    }
+
+    [Test]
     public void SetLocked_NullElement_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => _service.SetLocked(null!, true));

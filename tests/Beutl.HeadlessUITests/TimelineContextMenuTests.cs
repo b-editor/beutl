@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Audio;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -112,6 +113,88 @@ public sealed class TimelineContextMenuTests
         Element group = host.Model.SelectedElements.Single().Model;
         menu = OpenMenu(host, group.ZIndex.Value, "group");
         Assert.That(ItemTexts(menu), Does.Contain(Strings.Group_Ungroup).And.Not.Contain(Strings.Group_Make));
+    }
+
+    // The clicked element is turned, and the others that are selected get the same state.
+    [AvaloniaTest]
+    public async Task Enabled_and_Lock_act_on_every_selected_element()
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 3);
+        Element[] elements = [.. host.Model.AllElements().Select(clip => clip.Model)];
+        elements[1].IsEnabled.Value = false;
+        var history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
+        history.Commit("Set up");
+        int before = history.UndoCount;
+        host.Model.SelectElement(host.Model.GetViewModelFor(elements[0])!);
+        host.Model.SelectElement(host.Model.GetViewModelFor(elements[1])!);
+        HeadlessTestHelpers.Render(3);
+
+        Choose(Strings.Element_Enabled, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { false, false, true }));
+        Assert.That(history.UndoCount, Is.EqualTo(before + 1));
+        history.Undo();
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, false, true }));
+
+        Choose(Strings.Lock, wasChecked: false);
+        Assert.That(elements.Select(element => element.IsLocked.Value), Is.EqualTo(new[] { true, true, false }));
+        FAMenuFlyout menu = OpenMenu(host, 0);
+        Assert.That(ItemTexts(menu), Does.Not.Contain(Strings.Element_Enabled).And.Not.Contain(Strings.ChangeColor));
+        menu.Hide();
+        Choose(Strings.Lock, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsLocked.Value), Is.All.False);
+
+        // A locked one keeps its state, so the check in its menu shows that of the other, which a second click turns back.
+        elements[0].IsLocked.Value = true;
+        HeadlessTestHelpers.Render(3);
+        Choose(Strings.Element_Enabled, wasChecked: false);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, true, true }));
+        Choose(Strings.Element_Enabled, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, false, true }));
+
+        void Choose(string text, bool wasChecked)
+        {
+            var item = (FAToggleMenuFlyoutItem)FindItem(OpenMenu(host, 0), text);
+            Assert.That(item.IsChecked, Is.EqualTo(wasChecked));
+            HeadlessTestHelpers.Click(item, move: true, ticks: 5);
+        }
+    }
+
+    // Also from the menu of one that is locked, which keeps its own color. The picker stays open while something else is selected.
+    [AvaloniaTest]
+    public async Task Change_color_colors_what_was_selected_when_the_picker_opened()
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 4);
+        Element[] elements = [.. host.Model.AllElements().Select(clip => clip.Model)];
+        elements[0].IsLocked.Value = true;
+        elements[0].AccentColor.Value = Beutl.Media.Colors.Red;
+        elements[1].AccentColor.Value = Beutl.Media.Colors.Teal;
+        elements[2].AccentColor.Value = Beutl.Media.Colors.Lime;
+        var history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
+        history.Commit("Set up");
+        int before = history.UndoCount;
+        Beutl.Media.Color[] colors = [.. elements.Select(element => element.AccentColor.Value)];
+        foreach (Element element in elements[..3])
+            host.Model.SelectElement(host.Model.GetViewModelFor(element)!);
+        HeadlessTestHelpers.Render(3);
+
+        HeadlessTestHelpers.Click(FindItem(OpenMenu(host, 0), Strings.ChangeColor), move: true, ticks: 5);
+        var presenter = (DraggablePickerFlyoutPresenter)host.Window.OpenedPopups.Single(popup => popup.Child is DraggablePickerFlyoutPresenter).Child!;
+        var picker = (SimpleColorPicker)presenter.Content!;
+        Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Colors.Teal));
+        host.Model.EditorContext.GetRequiredService<IEditorSelection>().Select(elements[3]);
+        picker.Color = Avalonia.Media.Colors.Orange;
+        presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(elements.Select(element => element.AccentColor.Value),
+                Is.EqualTo(new[] { colors[0], Beutl.Media.Colors.Orange, Beutl.Media.Colors.Orange, colors[3] }));
+            Assert.That(history.UndoCount, Is.EqualTo(before + 1));
+        });
+        history.Undo();
+        Assert.That(elements.Select(element => element.AccentColor.Value), Is.EqualTo(colors));
     }
 
     [AvaloniaTest]

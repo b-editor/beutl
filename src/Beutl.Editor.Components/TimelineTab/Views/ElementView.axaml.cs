@@ -50,6 +50,8 @@ public sealed partial class ElementView : UserControl
     private readonly TimelineSnapFeedback _snapFeedback = new();
     private IPointer? _interactionPointer;
     private int _keepRealized;
+    // What the color picker was opened for, which stays that when the selection changes meanwhile.
+    private Element[] _colorTargets = [];
 
     internal bool KeepRealized => _keepRealized > 0 || IsKeyboardFocusWithin
         || border.ContextFlyout?.IsOpen == true
@@ -169,15 +171,12 @@ public sealed partial class ElementView : UserControl
         PopulateFollowMenu(viewModel);
 
         rename.IsVisible = editable && !several;
-        changeColor.IsVisible = editable;
-        enableElement.IsVisible = editable;
-        enableElement.IsChecked = viewModel.IsEnabled.Value;
-        // With the layer locked, clearing the element flag has no visible effect
-        // (IsEditable stays false), so the toggle would read as broken. An element that recovery
-        // protects cannot be locked either (ElementAttributeService.SetLocked refuses it).
-        lockElement.IsVisible = viewModel.CanToggleLock.Value
-                                && viewModel.LayerHeader.Value?.IsLocked.Value != true;
-        lockElement.IsChecked = viewModel.IsLocked.Value;
+        Element[] editableTargets = viewModel.GetEditableSelectionOrSelf();
+        changeColor.IsVisible = enableElement.IsVisible = editableTargets.Length > 0;
+        enableElement.IsChecked = editableTargets.Length > 0 && viewModel.LeadOf(editableTargets).IsEnabled.Value;
+        Element[] lockableTargets = viewModel.GetLockableSelectionOrSelf();
+        lockElement.IsVisible = lockableTargets.Length > 0;
+        lockElement.IsChecked = lockableTargets.Length > 0 && viewModel.LeadOf(lockableTargets).IsLocked.Value;
         showThumbnails.IsVisible = TimelineTabViewModel.HasThumbnails(model);
         showThumbnails.IsChecked = !viewModel.IsThumbnailsDisabled.Value;
 
@@ -194,7 +193,7 @@ public sealed partial class ElementView : UserControl
     private void PopulateFollowMenu(ElementViewModel viewModel)
     {
         string[] names = viewModel.Scene.GetMarkerNamesInTimeOrder();
-        Element[] targets = viewModel.GetEditableFollowTargets();
+        Element[] targets = viewModel.GetEditableSelectionOrSelf();
         // Nearest beat needs no marker, and Stop following stays available after the followed marker is deleted.
         followMenu.IsVisible = targets.Length > 0;
         followMenu.Items.Clear();
@@ -377,10 +376,7 @@ public sealed partial class ElementView : UserControl
 
     private void LockElement_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel viewModel) return;
-        Element model = viewModel.Model;
-        viewModel.Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
-            .SetLocked(model, !model.IsLocked.Value);
+        if (DataContext is ElementViewModel viewModel) viewModel.ToggleLocked();
     }
 
     private void OnDataContextDetached(ElementViewModel obj)
@@ -535,11 +531,7 @@ public sealed partial class ElementView : UserControl
 
     private void EnableElementClick(object? sender, RoutedEventArgs e)
     {
-        if (!ViewModel.IsEditable.Value) return;
-
-        Element model = ViewModel.Model;
-        ViewModel.Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
-            .SetEnabled(model, !model.IsEnabled.Value);
+        if (DataContext is ElementViewModel viewModel) viewModel.ToggleEnabled();
     }
 
     private void OnTextBoxLostFocus(object? sender, RoutedEventArgs e)
@@ -591,7 +583,11 @@ public sealed partial class ElementView : UserControl
 
     private void ChangeColor_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel) return;
+        if (DataContext is not ElementViewModel viewModel
+            || viewModel.GetEditableSelectionOrSelf() is not { Length: > 0 } targets)
+        {
+            return;
+        }
 
         s_colorPickerFlyout ??= new SimpleColorPickerFlyout();
         // The picker stays open while another clip is chosen; closing it first lets its clip let go of it before
@@ -602,9 +598,10 @@ public sealed partial class ElementView : UserControl
         }
 
         s_colorPickerFlyout.ColorPicker.IsAlphaEnabled = false;
-        s_colorPickerFlyout.ColorPicker.Color = viewModel.Color.Value;
+        s_colorPickerFlyout.ColorPicker.Color = viewModel.GetAccentColor(targets);
         s_colorPickerFlyout.Placement = PlacementMode.Top;
 
+        _colorTargets = targets;
         s_colorPickerFlyout.Confirmed += OnColorPickerFlyoutConfirmed;
         s_colorPickerFlyout.Closed += OnColorPickerFlyoutClosed;
 
@@ -616,16 +613,13 @@ public sealed partial class ElementView : UserControl
     {
         s_colorPickerFlyout!.Confirmed -= OnColorPickerFlyoutConfirmed;
         s_colorPickerFlyout.Closed -= OnColorPickerFlyoutClosed;
+        _colorTargets = [];
     }
 
     private void OnColorPickerFlyoutConfirmed(DraggablePickerFlyout<SimpleColorPicker> sender, EventArgs args)
     {
-        // Re-check editability at confirm time: the clip or its layer may have been locked while the
-        // picker was open, and the open-time guard alone would let the confirm persist onto locked content.
-        if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
-        {
-            viewModel.Color.Value = sender.ColorPicker.Color;
-        }
+        if (DataContext is ElementViewModel viewModel)
+            viewModel.SetAccentColor(_colorTargets, sender.ColorPicker.Color);
     }
 
     // The clips moving along with this one leave where they are, so their edges do not count.

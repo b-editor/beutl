@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Runtime.InteropServices;
-using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -260,17 +259,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             element => SetFollowTarget(element, null, null, MediaTime.Zero));
 
     private static void EditFollowing(ElementViewModel viewModel, string name, Action<Element> edit)
-    {
-        Element[] targets = viewModel.GetEditableFollowTargets();
-        if (targets.Length == 0) return;
-
-        HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
-        history.ExecuteInTransaction(() =>
-        {
-            foreach (Element element in targets)
-                edit(element);
-        }, name);
-    }
+        => viewModel.EditAll(viewModel.GetEditableSelectionOrSelf(), edit, name);
 
     private static void SetFollowTarget(Element element, string? marker, double? beat, MediaTime offset)
     {

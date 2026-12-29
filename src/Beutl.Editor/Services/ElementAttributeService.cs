@@ -54,7 +54,7 @@ internal sealed class ElementAttributeService : IElementAttributeService
         if (element.IsEnabled.Value == isEnabled) return;
 
         element.IsEnabled.Value = isEnabled;
-        _historyManager.Commit(CommandNames.ChangeElementEnabled);
+        _historyManager.CommitUnlessJoined(CommandNames.ChangeElementEnabled);
     }
 
     public void SetAccentColor(Element element, Color color)
@@ -67,7 +67,7 @@ internal sealed class ElementAttributeService : IElementAttributeService
         if (element.AccentColor.Value == color) return;
 
         element.AccentColor.Value = color;
-        _historyManager.Commit(CommandNames.ChangeElementColor);
+        _historyManager.CommitUnlessJoined(CommandNames.ChangeElementColor);
     }
 
     public void SetLocked(Element element, bool isLocked)
@@ -79,7 +79,7 @@ internal sealed class ElementAttributeService : IElementAttributeService
         if (isLocked && element.IsRecoveryProtected) return;
 
         element.IsLocked.Value = isLocked;
-        _historyManager.Commit(CommandNames.ChangeElementLocked);
+        _historyManager.CommitUnlessJoined(CommandNames.ChangeElementLocked);
     }
 
     public void SetName(Element element, string name)
