@@ -546,11 +546,7 @@ public sealed class ColorGradingTabTests
         GradingColor expected = pad ? ColorBalance.WithoutChroma(initial + s_expressionOffset, GradingColor.Zero) : GradingColor.Zero;
         if (pad)
         {
-            AvaPoint center = host.PadCenter();
-            host.Window.MouseDown(center, MouseButton.Left);
-            host.Window.MouseUp(center, MouseButton.Left);
-            host.Window.MouseDown(center, MouseButton.Left);
-            host.Window.MouseUp(center, MouseButton.Left);
+            HeadlessTestHelpers.DoubleClick(host.Window, host.PadCenter());
         }
         else
         {
@@ -649,12 +645,7 @@ public sealed class ColorGradingTabTests
     {
         var start = new GradingColor(0.05f, 0f, -0.05f);
         using var host = new WheelHost(effect => effect.Lift, start);
-        AvaPoint center = host.PadCenter() + new Vector(10, 10);
-        host.Window.MouseDown(center, MouseButton.Left);
-        host.Window.MouseUp(center, MouseButton.Left);
-        host.Window.MouseDown(center, MouseButton.Left);
-        host.Window.MouseUp(center, MouseButton.Left);
-        HeadlessTestHelpers.Render();
+        HeadlessTestHelpers.DoubleClick(host.Window, host.PadCenter() + new Vector(10, 10));
         GradingColor value = host.Property.Value;
         float luma = ColorBalance.Luma(start);
         Assert.Multiple(() =>
@@ -678,21 +669,18 @@ public sealed class ColorGradingTabTests
         });
 
         AvaPoint quarter = host.PointAt(0.25);
-        host.Window.MouseDown(quarter, MouseButton.Left);
-        host.Window.MouseUp(quarter, MouseButton.Left);
-        HeadlessTestHelpers.Render();
-        Assert.Multiple(() =>
+        HeadlessTestHelpers.DoubleClick(host.Window, quarter, afterFirst: () =>
         {
-            Assert.That(host.Property.Value, Is.EqualTo(0.25f).Within(0.006));
-            Assert.That(host.Property.Value * 100, Is.EqualTo(MathF.Round(host.Property.Value * 100)).Within(1e-3),
-                "The slider moves in steps of the property's small change.");
-            Assert.That(host.History.UndoCount, Is.EqualTo(1));
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.Property.Value, Is.EqualTo(0.25f).Within(0.006));
+                Assert.That(host.Property.Value * 100, Is.EqualTo(MathF.Round(host.Property.Value * 100)).Within(1e-3),
+                    "The slider moves in steps of the property's small change.");
+                Assert.That(host.History.UndoCount, Is.EqualTo(1));
+            });
         });
 
-        // The press right after the last one at the same point is the second of a double click.
-        host.Window.MouseDown(quarter, MouseButton.Left);
-        host.Window.MouseUp(quarter, MouseButton.Left);
-        HeadlessTestHelpers.Render();
         Assert.Multiple(() =>
         {
             Assert.That(host.Property.Value, Is.EqualTo(0.5f));

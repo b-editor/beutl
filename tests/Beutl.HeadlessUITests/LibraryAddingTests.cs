@@ -305,15 +305,6 @@ public sealed class LibraryAddingTests
     private static void DoubleClick(Window window, LibraryEntryControl tile)
     {
         // Away from the buttons in the corners.
-        AvaPoint point = tile.TranslatePoint(new AvaPoint(20, 30), window)!.Value;
-        window.MouseMove(point);
-        HeadlessTestHelpers.Render();
-        for (int i = 0; i < 2; i++)
-        {
-            window.MouseDown(point, MouseButton.Left);
-            window.MouseUp(point, MouseButton.Left);
-        }
-
-        HeadlessTestHelpers.Render();
+        HeadlessTestHelpers.DoubleClick(window, tile.TranslatePoint(new AvaPoint(20, 30), window)!.Value);
     }
 }

@@ -667,7 +667,7 @@ public class ElementTransitionTimelineTests
             string name = incoming.Model.Name.Value;
 
             Point edge = border.TranslatePoint(new Point(3, border.Bounds.Height / 2), window)!.Value;
-            await DoubleClick(window, edge);
+            HeadlessTestHelpers.DoubleClick(window, edge);
 
             Assert.Multiple(() =>
             {
@@ -677,7 +677,7 @@ public class ElementTransitionTimelineTests
                 Assert.That(incoming.Model.Name.Value, Is.EqualTo(name));
             });
 
-            await DoubleClick(window, edge);
+            HeadlessTestHelpers.DoubleClick(window, edge);
             TransitionTabViewModel? tab = editor.FindToolTab<TransitionTabViewModel>();
             Assert.Multiple(() =>
             {
@@ -705,7 +705,7 @@ public class ElementTransitionTimelineTests
             Border border = element.FindControl<Border>("border")!;
 
             Point edge = border.TranslatePoint(new Point(border.Bounds.Width - 3, border.Bounds.Height / 2), window)!.Value;
-            await DoubleClick(window, edge);
+            HeadlessTestHelpers.DoubleClick(window, edge);
 
             Assert.Multiple(() =>
             {
@@ -728,24 +728,6 @@ public class ElementTransitionTimelineTests
         TransitionTabViewModel? tab = editor.FindToolTab<TransitionTabViewModel>();
         Assert.That(tab, Is.Not.Null);
         return tab!;
-    }
-
-    // Clicks once and lets the double-click window (500 ms by default) pass first. The first press on an
-    // element selects it, which on a cold run can take longer than that window, and after an earlier
-    // double-click the presses would count as a third and fourth click.
-    private static async Task DoubleClick(Window window, Point point)
-    {
-        window.MouseMove(point);
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        HeadlessTestHelpers.Settle(4);
-        await Task.Delay(1000);
-
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        HeadlessTestHelpers.Settle(4);
     }
 
     private static async Task<LibraryItemPickerFlyoutPresenter> OpenTypePicker(TransitionTabView view, Window window)

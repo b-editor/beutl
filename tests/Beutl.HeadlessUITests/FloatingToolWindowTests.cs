@@ -58,7 +58,7 @@ public sealed class FloatingToolWindowTests
         ToolTabHeaderPanel header = window.GetVisualDescendants().OfType<ToolTabHeaderPanel>().Single();
         Point free = header.TranslatePoint(new Point(header.Bounds.Width - FloatingWindowButtons.RoomWidth - 10, 14), window)!.Value;
 
-        DoubleClick(window, free);
+        HeadlessTestHelpers.DoubleClick(window, free);
         Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized));
 
         HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "MaximizeButton"));
@@ -83,7 +83,7 @@ public sealed class FloatingToolWindowTests
                 HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DockButton"));
                 break;
             case Way.DoubleClick:
-                DoubleClick(window, HeadlessTestHelpers.Center(TabOf(window, scene.Library), window));
+                HeadlessTestHelpers.DoubleClick(window, HeadlessTestHelpers.Center(TabOf(window, scene.Library), window));
                 break;
             default:
                 MenuItem item = OpenMenu(window, scene.Library).Single(item => (item.Header as string)?.Contains("Dock") == true);
@@ -561,17 +561,6 @@ public sealed class FloatingToolWindowTests
 
     private static ToolTabStripItem TabOf(Visual root, IDockable tool)
         => root.GetVisualDescendants().OfType<ToolTabStripItem>().Single(tab => ReferenceEquals(tab.DataContext, tool));
-
-    // The second press can close the window.
-    private static void DoubleClick(Window window, Point at)
-    {
-        window.MouseMove(at);
-        window.MouseDown(at, MouseButton.Left);
-        window.MouseUp(at, MouseButton.Left);
-        window.MouseDown(at, MouseButton.Left);
-        if (window.IsVisible) window.MouseUp(at, MouseButton.Left);
-        HeadlessTestHelpers.Render();
-    }
 
     // The entries that the menu of the tab shows.
     private static MenuItem[] OpenMenu(TopLevel topLevel, IDockable tool)

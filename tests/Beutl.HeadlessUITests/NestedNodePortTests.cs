@@ -228,11 +228,7 @@ public class NestedNodePortTests
             }
             else
             {
-                for (int i = 0; i < 2; i++)
-                {
-                    window.MouseDown(position, MouseButton.Left);
-                    window.MouseUp(position, MouseButton.Left);
-                }
+                HeadlessTestHelpers.DoubleClick(window, position);
             }
             HeadlessTestHelpers.Render(3);
             Assert.That(graph.AllConnections, Is.Empty);

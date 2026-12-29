@@ -56,13 +56,7 @@ public class NodeGraphFallbackDisplayTests
             var port = list ? points.Single(point => point.Tag is ConnectionViewModel link && link.Connection == connection)
                 : points.Single();
             Point position = HeadlessTestHelpers.Center(port, window);
-            window.MouseMove(position);
-            for (int click = 0; click < 2; click++)
-            {
-                window.MouseDown(position, MouseButton.Left);
-                window.MouseUp(position, MouseButton.Left);
-            }
-            HeadlessTestHelpers.Render(3);
+            HeadlessTestHelpers.DoubleClick(window, position, ticks: 3);
 
             Assert.That(graph.AllConnections, Is.EqualTo(surviving), "Double click must remove the intended model connection.");
             Assert.That(view.GetVisualDescendants().OfType<ConnectionLine>().Count(), Is.EqualTo(surviving.Length));
@@ -125,13 +119,7 @@ public class NodeGraphFallbackDisplayTests
                 ? point.Tag is null && point.DataContext is InputPortViewModel { Model: IListPort }
                 : point.DataContext is OutputPortViewModel output && output.Model == shared);
             Point position = HeadlessTestHelpers.Center(port, window);
-            window.MouseMove(position);
-            for (int click = 0; click < 2; click++)
-            {
-                window.MouseDown(position, MouseButton.Left);
-                window.MouseUp(position, MouseButton.Left);
-            }
-            HeadlessTestHelpers.Render(3);
+            HeadlessTestHelpers.DoubleClick(window, position, ticks: 3);
 
             Assert.That(graph.AllConnections, Is.Empty);
             Assert.That(history.UndoCount, Is.EqualTo(1));
