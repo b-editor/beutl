@@ -209,6 +209,35 @@ public sealed class LibraryEntryMenuTests
         });
     }
 
+    // A click gives an entry the focus too, but the list doesn't go after it from under the pointer.
+    [AvaloniaTest]
+    public void The_list_stays_in_place_when_the_pointer_unpins_the_last_entry()
+    {
+        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig, null);
+        library.SelectedKind.Value = LibraryKind.Effects;
+        LibraryEntryViewModel last = library.Kinds[(int)LibraryKind.Effects].Entries.Last();
+        library.SetPinned(last, true);
+        using var host = new ControlHost(new LibraryTabView { DataContext = library }, 380, 480);
+        HeadlessTestHelpers.Render(3);
+        LibraryEntryControl control = Entries(host).First();
+        ScrollViewer scroll = control.FindAncestorOfType<ScrollViewer>()!;
+
+        // The button shows under the pointer.
+        host.Window.MouseMove(HeadlessTestHelpers.Center(control, host.Window));
+        HeadlessTestHelpers.Render(3);
+        Avalonia.Point point = HeadlessTestHelpers.Center(Button(control, "PART_PinButton"), host.Window);
+        host.Window.MouseMove(point);
+        host.Window.MouseDown(point, MouseButton.Left);
+        host.Window.MouseUp(point, MouseButton.Left);
+        HeadlessTestHelpers.Render(5);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(last.IsPinned.Value, Is.False);
+            Assert.That(scroll.Offset.Y, Is.Zero);
+        });
+    }
+
     // A picker of the property panel changes the same pins.
     [AvaloniaTest]
     public void The_menu_does_what_it_shows_when_the_pin_changes_meanwhile([Values] bool wasPinned)

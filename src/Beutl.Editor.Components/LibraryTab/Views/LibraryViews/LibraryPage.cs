@@ -124,7 +124,7 @@ internal sealed class LibraryPage : UserControl
     {
         LibrarySectionView? anchor = Views.FirstOrDefault(view => _sections.Contains(view.Section!) && view.Bounds.Bottom > _scroll.Offset.Y);
         double before = anchor?.Bounds.Y ?? 0;
-        (LibrarySection Section, LibraryEntryViewModel Entry, bool HasRing)? focused = FindFocused();
+        (LibrarySection Section, LibraryEntryViewModel Entry)? focused = FindFocused();
 
         for (int i = _sectionsPanel.Children.Count - 1; i >= 0; i--)
         {
@@ -155,18 +155,21 @@ internal sealed class LibraryPage : UserControl
         }
 
         if (focused is { } lost && !_sections.Contains(lost.Section))
-            FocusNearest(lost.Section, lost.Entry, lost.HasRing);
+            FocusNearest(lost.Section, lost.Entry);
     }
 
-    private (LibrarySection Section, LibraryEntryViewModel Entry, bool HasRing)? FindFocused()
+    // The entry that the keyboard is on. One that was clicked has the focus too, but going after it would scroll away from what
+    // is under the pointer.
+    private (LibrarySection Section, LibraryEntryViewModel Entry)? FindFocused()
         => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is LibraryEntryControl { DataContext: LibraryEntryViewModel entry } control
+           && control.Classes.Contains(":focus-visible")
            && Views.FirstOrDefault(view => view.IsVisualAncestorOf(control))?.Section is { } section
-            ? (section, entry, control.Classes.Contains(":focus-visible"))
+            ? (section, entry)
             : null;
 
     // The pinned section is built again with each pin. The keyboard stays with the entry it was on there, goes to the next
     // one when that is unpinned, and to its category when it was the last.
-    private void FocusNearest(LibrarySection section, LibraryEntryViewModel entry, bool hasRing)
+    private void FocusNearest(LibrarySection section, LibraryEntryViewModel entry)
     {
         LibrarySectionView? view = Views.FirstOrDefault(view => view.Section!.IsPinned == section.IsPinned && view.Section.Key == section.Key);
         if (view is { Section.Items: { } items } && !items.Contains(entry))
@@ -175,7 +178,7 @@ internal sealed class LibraryPage : UserControl
 
         _scroll.UpdateLayout();
         view?.GetVisualDescendants().OfType<LibraryEntryControl>().FirstOrDefault(next => ReferenceEquals(next.DataContext, entry))
-            ?.Focus(hasRing ? NavigationMethod.Directional : NavigationMethod.Unspecified);
+            ?.Focus(NavigationMethod.Directional);
     }
 
     private LibrarySectionView CreateView(LibrarySection section)
