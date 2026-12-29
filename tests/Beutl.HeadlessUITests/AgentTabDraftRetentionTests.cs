@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia.Headless.NUnit;
@@ -90,6 +91,164 @@ public sealed class AgentTabDraftRetentionTests
         Assert.That((await project.LoadDraftByKeyAsync(key, default)).Draft?.Prompt, Is.EqualTo(newer));
         Assert.That(project.DraftsList(file.Path), Is.True);
     }
+
+    [AvaloniaTest]
+    [TestCase("scheduled")]
+    [TestCase("running")]
+    [TestCase("inFlight")]
+    [TestCase("blockedLeaving")]
+    public async Task AFailedSaveIsTheBaseOfTheRecovery(string hold)
+    {
+        await using var workspace = CombinationWorkspace();
+        using var stopped = new Gate();
+        AgentTabViewModel model;
+        Guid id;
+        Task run = Task.CompletedTask;
+        if (hold is "running" or "inFlight" or "blockedLeaving")
+        {
+            (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, hold == "inFlight");
+        }
+        else
+        {
+            model = workspace.CreateWorkspace(workspace.Editor);
+            await model.InitializeAsync();
+            model.Prompt = "begin";
+            await model.SendAsync();
+            id = model.SelectedThread!.Id;
+            await model.Controller!.SubmitAsync(Scheduled(Message(workspace, "queued")));
+        }
+        var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        model.Prompt = "old";
+        await SaveNow(model);
+        await PendingWrites(left);
+        Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo("old"), hold);
+        const string typed = "old, and what the user typed last";
+        if (hold == "blockedLeaving")
+        {
+            using (Block(DraftsFile(workspace)))
+            {
+                model.Prompt = typed;
+                model.Dispose();
+                workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
+                await PendingWrites(left);
+            }
+        }
+        else
+        {
+            using (Block(DraftsFile(workspace)))
+            {
+                model.Prompt = typed;
+                model.Dispose();
+                await PendingWrites(left);
+            }
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
+        }
+        stopped.Release();
+        await run.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving);
+        using var back = workspace.CreateWorkspace(workspace.Editor);
+        await back.InitializeAsync().WaitAsync(s_timeout);
+        string expected = (hold == "inFlight" ? "running\n\n" : "") + "queued\n\n" + typed;
+        Assert.That(back.Prompt, Is.EqualTo(expected), hold);
+    }
+
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AnOpenComposerKeepsItsFailedTextWhenRecoveryJoins(bool fails)
+    {
+        await using var workspace = CombinationWorkspace();
+        using var stopped = new Gate();
+        var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, true);
+        model.Dispose();
+        var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+        await using var second = workspace.OpenSecondWindow();
+        using var there = second.CreateWorkspace(workspace.Editor);
+        await there.InitializeAsync().WaitAsync(s_timeout);
+        Assert.That(there.Prompt, Is.EqualTo("queued"));
+        using (fails ? Block(DraftsFile(workspace)) : null)
+        {
+            there.Prompt = "queued, and what the user typed last";
+            await SaveNow(there);
+        }
+        stopped.Release();
+        await run.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving);
+        string expected = "running\n\nqueued, and what the user typed last";
+        Assert.That(there.Prompt, Is.EqualTo(expected), $"fails={fails}");
+        Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo(expected), $"fails={fails}");
+    }
+
+    [AvaloniaTest]
+    [TestCase("send")]
+    [TestCase("clear")]
+    public async Task AnEmptyFailedSaveStaysClearedDuringRecovery(string how)
+    {
+        await using var workspace = CombinationWorkspace();
+        using var stopped = new Gate();
+        var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, false);
+        var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        model.Prompt = "second";
+        await SaveNow(model);
+        await PendingWrites(left);
+        using (Block(DraftsFile(workspace)))
+        {
+            if (how == "send")
+                await model.SendAsync();
+            else
+                model.Prompt = null;
+            model.Dispose();
+            await PendingWrites(left);
+        }
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
+        stopped.Release();
+        await run.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving);
+        using var back = workspace.CreateWorkspace(workspace.Editor);
+        await back.InitializeAsync().WaitAsync(s_timeout);
+        string all = (back.Prompt ?? "") + string.Join(' ', back.QueuedMessages.Select(message => message.Text));
+        Assert.That(CountOf(all, "second"), Is.EqualTo(how == "send" ? 1 : 0), how);
+    }
+
+    [AvaloniaTest]
+    [TestCase("lock")]
+    [TestCase("file")]
+    public async Task ASaveThatFailsBeforeTheLockIsSuperseded(string where)
+    {
+        await using var workspace = CombinationWorkspace();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        Guid id = Guid.NewGuid();
+        string key = AgentDraftStore.Key(id);
+        await project.SaveDraftByKeyAsync(key, new("old", []));
+        string lockFile = Path.Combine(Path.GetDirectoryName(DraftsFile(workspace))!, ".lock");
+        if (where == "lock")
+        {
+            File.SetAttributes(lockFile, FileAttributes.ReadOnly);
+            try
+            {
+                await Assert.CatchAsync(() => project.SaveDraftByKeyAsync(key, new("unsaved", [])));
+            }
+            finally
+            {
+                File.SetAttributes(lockFile, FileAttributes.Normal);
+            }
+        }
+        else
+        {
+            using (Block(DraftsFile(workspace)))
+                await Assert.CatchAsync(() => project.SaveDraftByKeyAsync(key, new("unsaved", [])));
+        }
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+        await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+        await using (var second = workspace.OpenSecondWindow())
+            await second.ThreadSessions.ForProject(workspace.ProjectPath).SaveDraftByKeyAsync(key, new("newer", []));
+        Assert.That((await project.LoadDraftByKeyAsync(key, default)).Draft?.Prompt, Is.EqualTo("newer"), where);
+    }
+
+    [AvaloniaTest]
+    public async Task ARecoveryWaitsForItsSecondSaveBeforeQuit()
+        => await VerifyRecoveryWaitsForItsSecondSaveAsync();
 
     [AvaloniaTest]
     [TestCase("old", false, false, true)]
@@ -494,7 +653,199 @@ public sealed class AgentTabDraftRetentionTests
         ];
         foreach (var (position, accepted, quitBetween) in steers)
             await VerifySteerDuringDepartureAsync(position, accepted, quitBetween, "steer during departure");
+        // A failed save with nothing newer after it: what failed, where it failed, how it failed, and whether a later
+        // save elsewhere supersedes it, in pairs.
+        (string What, string Where, string How, bool Later)[] failedSaves =
+        [
+            ("text", "leaving", "file", false),
+            ("text", "destination", "lock", true),
+            ("clear", "leaving", "lock", false),
+            ("clear", "destination", "file", true),
+            ("sendClear", "leaving", "file", true),
+            ("sendClear", "destination", "lock", false),
+        ];
+        foreach (var (what, where, how, later) in failedSaves)
+            await VerifyFailedSaveGroupAsync(what, where, how, later, "failed save");
+        // An edit between the write of the messages and the end of the recovery, followed by a quit.
+        await VerifyRecoveryWaitsForItsSecondSaveAsync("edit during recovery before quit");
     }
+
+    private static async Task VerifyFailedSaveGroupAsync(
+        string what, string where, string how, bool laterSave, string? combination = null)
+    {
+        string label = $"what={what}, where={where}, how={how}, later={laterSave}"
+            + (combination is null ? "" : $", {combination}");
+        await using var workspace = CombinationWorkspace();
+        using var stopped = new Gate();
+        if (where == "leaving")
+        {
+            var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, false);
+            var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+            model.Prompt = "old";
+            await SaveNow(model);
+            await PendingWrites(left);
+            if (what == "sendClear")
+            {
+                model.Prompt = "second";
+                await SaveNow(model);
+                await PendingWrites(left);
+            }
+            string drafts = DraftsFile(workspace);
+            string lockFile = Path.Combine(Path.GetDirectoryName(drafts)!, ".lock");
+            await WithSaveFailureAsync(how, drafts, lockFile, async () =>
+            {
+                if (what == "text")
+                    model.Prompt = "old, and what the user typed last";
+                else if (what == "clear")
+                    model.Prompt = null;
+                else
+                    await model.SendAsync();
+                model.Dispose();
+                await PendingWrites(left);
+            });
+            if (laterSave)
+                await SaveNewerAsync(workspace, id);
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+            stopped.Release();
+            await run.WaitAsync(s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving, message: label);
+            string expected = laterSave ? what switch
+            {
+                "text" => "queued\n\nnewer",
+                "clear" => "queued\n\nnewer",
+                _ => "queued\n\nsecond\n\nnewer"
+            } : what switch
+            {
+                "text" => "queued\n\nold, and what the user typed last",
+                "clear" => "queued",
+                _ => "queued\n\nsecond"
+            };
+            using var back = workspace.CreateWorkspace(workspace.Editor);
+            await back.InitializeAsync().WaitAsync(s_timeout);
+            Assert.That(back.Prompt, Is.EqualTo(expected), label);
+            Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo(expected), label);
+        }
+        else
+        {
+            var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, true);
+            model.Dispose();
+            var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+            await using var second = workspace.OpenSecondWindow();
+            using var there = second.CreateWorkspace(workspace.Editor);
+            await there.InitializeAsync().WaitAsync(s_timeout);
+            Assert.That(there.Prompt, Is.EqualTo("queued"), label);
+            var secondProject = second.ThreadSessions.ForProject(workspace.ProjectPath);
+            if (what == "sendClear")
+            {
+                there.Prompt = "second";
+                await SaveNow(there);
+                await PendingWrites(secondProject);
+            }
+            string drafts = DraftsFile(workspace);
+            string lockFile = Path.Combine(Path.GetDirectoryName(drafts)!, ".lock");
+            await WithSaveFailureAsync(how, drafts, lockFile, async () =>
+            {
+                if (what == "text")
+                    there.Prompt = "queued, and what the user typed last";
+                else if (what == "clear")
+                    there.Prompt = null;
+                else
+                    await there.SendAsync();
+                await SaveNow(there);
+                await PendingWrites(secondProject);
+            });
+            if (laterSave)
+                await SaveNewerAsync(workspace, id);
+            stopped.Release();
+            await run.WaitAsync(s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving, message: label);
+            string expected = laterSave ? "running\n\nnewer" : what switch
+            {
+                "text" => "running\n\nqueued, and what the user typed last",
+                "clear" => "running",
+                _ => "running"
+            };
+            Assert.That(there.Prompt, Is.EqualTo(expected), label);
+            Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo(expected), label);
+            there.Dispose();
+            await second.ThreadSessions.DisposeAsync();
+        }
+    }
+
+    private static async Task VerifyRecoveryWaitsForItsSecondSaveAsync(string? combination = null)
+    {
+        const string label = "edit during recovery before quit";
+        await using var workspace = CombinationWorkspace();
+        await WriteProjectAsync(workspace.ProjectPath);
+        var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "begin";
+        await model.SendAsync();
+        Guid id = model.SelectedThread!.Id;
+        await model.PasteTextAsync("keep");
+        string attachment = model.Attachments.Single().Path;
+        model.Prompt = "queued";
+        await SubmitAsync(model, false, DateTimeOffset.UtcNow.AddDays(1));
+        model.Dispose();
+        var before = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await PendingWrites(before);
+        string renamed = workspace.ProjectPath + ".renamed";
+        File.Move(workspace.ProjectPath, renamed);
+        var there = new AgentTabViewModel(workspace, workspace.Editor, renamed);
+        await there.InitializeAsync().WaitAsync(s_timeout);
+        there.Prompt = "typed";
+        await SaveNow(there);
+        var after = workspace.ThreadSessions.ForProject(renamed);
+        string drafts = DraftsFile(workspace);
+        string lockFile = Path.Combine(Path.GetDirectoryName(drafts)!, ".lock");
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(loaded => loaded == renamed, "renamed");
+        Assert.That(SpinWait.SpinUntil(() => PendingWrites(before).IsCompleted, s_timeout), Is.True,
+            $"The messages were not written. {label} {combination}");
+        there.Prompt = "typed more";
+        there.Dispose();
+        Task quit = workspace.ThreadSessions.DisposeAsync().AsTask();
+        Assert.That(SpinWait.SpinUntil(() => PendingWrites(after).IsCompleted, s_timeout), Is.True,
+            $"The text of the new name was not written. {label} {combination}");
+        using (new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => !PendingWrites(after).IsCompleted,
+                message: $"The second save never began. {label} {combination}");
+            Assert.That(before.IsLeaving, Is.True, $"The leaving project must wait for the second save. {label} {combination}");
+            Assert.That(quit.IsCompleted, Is.False, $"The quit must wait for the second save. {label} {combination}");
+        }
+        await quit.WaitAsync(s_timeout);
+        await PendingWrites(after).WaitAsync(s_timeout);
+        var draft = await SavedDraftAsync(workspace, renamed, id);
+        Assert.That(draft?.Prompt, Is.EqualTo("queued\n\ntyped more"), label);
+        Assert.That(draft?.GetFilePaths().Contains(attachment, AgentThreadSessionHub.PathComparer), Is.True, label);
+        Assert.That(File.Exists(attachment), Is.True, label);
+    }
+
+    private static async Task WithSaveFailureAsync(string how, string drafts, string lockFile, Func<Task> action)
+    {
+        if (how == "lock")
+        {
+            File.SetAttributes(lockFile, FileAttributes.ReadOnly);
+            try
+            {
+                await action();
+            }
+            finally
+            {
+                File.SetAttributes(lockFile, FileAttributes.Normal);
+            }
+        }
+        else
+        {
+            using (Block(drafts))
+                await action();
+        }
+    }
+
+    private static Task SaveNewerAsync(AgentTabTestWorkspace workspace, Guid id)
+        => new AgentDraftStore(workspace.Root).SaveByKeyAsync(
+            workspace.ProjectPath, AgentDraftStore.Key(id), new("newer", []));
 
     private static async Task VerifyDepartureAsync(string hold, string departure, bool endsLate, string meanwhile, string payload)
     {
@@ -659,6 +1010,21 @@ public sealed class AgentTabDraftRetentionTests
     private static Task WriteProjectAsync(string path)
         => File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { Id = Guid.NewGuid() }));
 
+    private static string DraftsFile(AgentTabTestWorkspace workspace)
+        => Directory.GetFiles(workspace.Root, "drafts.json", SearchOption.AllDirectories).Single();
+
+    private static FileStream Block(string file) => File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    private static Task PendingWrites(AgentProjectThreadSessions project)
+        => (Task)typeof(AgentProjectThreadSessions).GetField("_draftWrites", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(project)!;
+
+    private static Task SaveNow(AgentTabViewModel tab)
+        => (Task)typeof(AgentTabViewModel).GetMethod("SaveDraftAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(tab, null)!;
+
+    private static Task SubmitAsync(AgentTabViewModel tab, bool steer, DateTimeOffset? sendAt)
+        => (Task)typeof(AgentTabViewModel).GetMethod("SubmitAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(tab, [steer, sendAt])!;
+
     private static string Rename(string path)
     {
         string renamed = path + ".renamed";
@@ -707,8 +1073,8 @@ public sealed class AgentTabDraftRetentionTests
     }
 
     private static AgentQueuedMessage Message(AgentTabTestWorkspace workspace, string text,
-        AgentContextMention[]? mentions = null, AgentReviewNote[]? notes = null)
-        => new(workspace.Editor, workspace.ProviderDescriptors[0], text, true, [], [], mentions, notes);
+        AgentContextMention[]? mentions = null, AgentReviewNote[]? notes = null, AgentUserAttachment[]? files = null)
+        => new(workspace.Editor, workspace.ProviderDescriptors[0], text, true, files ?? [], [], mentions, notes);
 
     private static AgentQueuedMessage Scheduled(AgentQueuedMessage message)
     {

@@ -28,6 +28,33 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public const string DefaultDraftKey = "draft";
     private readonly AgentThreadStore _threads = new(beutlHome);
 
+    // An edit carries the order in which it was made, and its save attempt is watched until another save supersedes it.
+    // The store keeps the newest failed attempt of each project directory and draft key, so the locked update can use it
+    // as the base instead of the older draft in the file, and a late failure cannot look newer than a later save.
+    internal sealed class SaveAttempt(long version, AgentDraft? draft)
+    {
+        public long Version { get; } = version;
+        public AgentDraft? Draft { get; } = draft;
+        public volatile bool Superseded;
+    }
+
+    private sealed class FailedEntry(string? directory, string projectPath, string key, WeakReference<SaveAttempt> attempt)
+    {
+        public string? Directory { get; } = directory;
+        public string ProjectPath { get; } = projectPath;
+        public string Key { get; } = key;
+        public WeakReference<SaveAttempt> Attempt { get; } = attempt;
+    }
+
+    private static long s_version;
+    private static readonly List<FailedEntry> s_failed = [];
+    private static readonly Dictionary<(string Directory, string Key), long> s_savedDirectory = [];
+    private static readonly Dictionary<(string Path, string Key), long> s_savedPath = [];
+    private static readonly StringComparer s_pathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    internal static long NextVersion() => Interlocked.Increment(ref s_version);
+
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
     {
@@ -37,29 +64,37 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         return entries.GetValueOrDefault(draftKey) ?? new(null, []);
     }
 
-    // A failed save is still useful in its window until another store saves this key, including a clear.
-    // Watch the project directory (stable across renames) under the same lock that orders the writes.
-    internal sealed class SaveAttempt
-    {
-        public volatile bool Superseded;
-    }
-
-    private static readonly List<(string Directory, string Key, WeakReference<SaveAttempt> Attempt)> s_failed = [];
-
-    internal Task SaveEditAsync(string projectPath, string key, AgentDraft? draft, SaveAttempt attempt)
-        => UpdateAsync(projectPath, key, entry => entry with { Draft = draft }, default, attempt: attempt);
+    internal Task SaveEditAsync(string projectPath, string key, SaveAttempt attempt)
+        => UpdateAsync(projectPath, key, entry => entry with { Draft = attempt.Draft }, default, attempt: attempt);
 
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
+    {
+        long version = NextVersion();
+        return UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken, version: version);
+    }
 
     // Reads and writes the draft in one step, under the store's lock, so that what another window saved before is part of
-    // what update is given. Returns the draft that was written.
+    // what update is given. The newest failed edit that no later save has superseded is the base, or else the file's
+    // draft. Returns the draft that was written.
     internal async Task<AgentDraft?> UpdateByKeyAsync(
         string projectPath, string draftKey, Func<AgentDraft?, AgentDraft?> update, CancellationToken cancellationToken = default)
     {
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
+        string canonical = CanonicalPath(projectPath);
         AgentDraft? updated = null;
-        await UpdateAsync(projectPath, draftKey, entry => entry with { Draft = updated = update(entry.Draft) }, cancellationToken)
-            .ConfigureAwait(false);
+        SaveAttempt? baseAttempt = null;
+        await using (var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false))
+        {
+            await WriteEntryAsync(Path.Combine(directory, "drafts.json"), draftKey, entry =>
+            {
+                baseAttempt = NewestFailed(directory, canonical, draftKey);
+                AgentDraft? baseDraft = baseAttempt is not null ? baseAttempt.Draft : entry.Draft;
+                updated = update(baseDraft);
+                return entry with { Draft = updated };
+            }, cancellationToken).ConfigureAwait(false);
+            if (baseAttempt is not null)
+                MarkSaved(directory, canonical, draftKey, baseAttempt.Version);
+        }
         return updated;
     }
 
@@ -74,40 +109,133 @@ public sealed class AgentDraftStore(string? beutlHome = null)
             ? entry : entry with { History = [.. history.TakeLast(HistoryLimit)] }, cancellationToken, historyOnly: true);
 
     public Task DeleteAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken);
+    {
+        long version = NextVersion();
+        return UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken, version: version);
+    }
 
     public static string Key(Guid? threadId) => threadId?.ToString("D") ?? DefaultDraftKey;
 
     private async Task UpdateAsync(
         string projectPath, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken,
-        bool historyOnly = false, SaveAttempt? attempt = null)
+        bool historyOnly = false, SaveAttempt? attempt = null, long? version = null)
     {
-        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
-        await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
+        string? directory = null;
+        long? editVersion = attempt?.Version ?? version;
         try
         {
+            directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
+            string canonical = CanonicalPath(projectPath);
+            await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
+            if (!historyOnly && editVersion is { } edit
+                && ((attempt?.Superseded ?? false) || edit < LatestSaved(directory, canonical, key)))
+            {
+                if (attempt is not null)
+                    attempt.Superseded = true;
+                return;
+            }
             await WriteEntryAsync(Path.Combine(directory, "drafts.json"), key, update, cancellationToken).ConfigureAwait(false);
+            if (!historyOnly && editVersion is { } written)
+                MarkSaved(directory, canonical, key, written);
         }
-        catch when (attempt != null)
+        catch (Exception) when (attempt != null)
         {
-            lock (s_failed)
-                s_failed.Add((directory, key, new(attempt)));
+            RegisterFailure(directory, projectPath, key, attempt);
             throw;
         }
-        if (!historyOnly)
+    }
+
+    private static string CanonicalPath(string projectPath)
+    {
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        return OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+    }
+
+    private static long LatestSavedLocked(string? directory, string canonicalPath, string key)
+    {
+        long latest = s_savedPath.GetValueOrDefault((canonicalPath, key));
+        if (directory is not null && s_savedDirectory.GetValueOrDefault((directory, key)) > latest)
+            latest = s_savedDirectory[(directory, key)];
+        return latest;
+    }
+
+    private static long LatestSaved(string directory, string canonicalPath, string key)
+    {
+        lock (s_failed)
+            return LatestSavedLocked(directory, canonicalPath, key);
+    }
+
+    private static bool IsSameKey(FailedEntry entry, string directory, string canonicalPath, string key)
+        => entry.Key == key && (entry.Directory is not null
+            ? s_pathComparer.Equals(entry.Directory, directory)
+            : s_pathComparer.Equals(entry.ProjectPath, canonicalPath));
+
+    private static SaveAttempt? NewestFailed(string directory, string canonicalPath, string key)
+    {
+        lock (s_failed)
         {
-            lock (s_failed)
+            long latest = LatestSavedLocked(directory, canonicalPath, key);
+            SaveAttempt? newest = null;
+            long newestVersion = -1;
+            s_failed.RemoveAll(entry =>
             {
-                s_failed.RemoveAll(item =>
-                {
-                    if (!item.Attempt.TryGetTarget(out var failed))
-                        return true;
-                    if (item.Directory != directory || item.Key != key)
-                        return false;
-                    failed.Superseded = true;
+                if (!entry.Attempt.TryGetTarget(out var attempt))
                     return true;
-                });
+                if (!IsSameKey(entry, directory, canonicalPath, key))
+                    return false;
+                if (attempt.Superseded || attempt.Version <= latest)
+                {
+                    attempt.Superseded = true;
+                    return true;
+                }
+                if (attempt.Version > newestVersion)
+                {
+                    newestVersion = attempt.Version;
+                    newest = attempt;
+                }
+                return false;
+            });
+            return newest;
+        }
+    }
+
+    private static void RegisterFailure(string? directory, string projectPath, string key, SaveAttempt attempt)
+    {
+        string canonical = CanonicalPath(projectPath);
+        lock (s_failed)
+        {
+            if (attempt.Superseded
+                || (directory is null ? s_savedPath.GetValueOrDefault((canonical, key)) : LatestSavedLocked(directory, canonical, key)) > attempt.Version)
+            {
+                attempt.Superseded = true;
+                return;
             }
+            s_failed.Add(new FailedEntry(directory, canonical, key, new WeakReference<SaveAttempt>(attempt)));
+        }
+    }
+
+    private static void MarkSaved(string directory, string canonicalPath, string key, long version)
+    {
+        lock (s_failed)
+        {
+            if (version > LatestSavedLocked(directory, canonicalPath, key))
+            {
+                s_savedPath[(canonicalPath, key)] = version;
+                s_savedDirectory[(directory, key)] = version;
+            }
+            s_failed.RemoveAll(entry =>
+            {
+                if (!entry.Attempt.TryGetTarget(out var attempt))
+                    return true;
+                if (!IsSameKey(entry, directory, canonicalPath, key))
+                    return false;
+                if (attempt.Version <= version)
+                {
+                    attempt.Superseded = true;
+                    return true;
+                }
+                return false;
+            });
         }
     }
 

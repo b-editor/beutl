@@ -154,10 +154,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
 
-    private sealed class Edit(AgentDraft? draft)
+    private sealed class Edit(AgentDraft? draft, long version)
     {
         public AgentDraft? Draft => draft;
-        public AgentDraftStore.SaveAttempt Attempt { get; } = new();
+        public AgentDraftStore.SaveAttempt Attempt { get; } = new(version, draft);
         public Task? Save { get; set; }
     }
 
@@ -501,7 +501,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         if (_liveDrafts.TryGetValue(draftKey, out var previous) && previous.Save is { IsFaulted: true })
             RememberUnwritten(draftKey, previous);
-        _liveDrafts[draftKey] = new(draft);
+        _liveDrafts[draftKey] = new(draft, AgentDraftStore.NextVersion());
         DraftChanged?.Invoke(draftKey, draft, source);
     }
 
@@ -527,7 +527,20 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         PublishDraft(draftKey, draft, source);
         var edit = _liveDrafts[draftKey];
-        return edit.Save = QueueDraftWrite(() => drafts.SaveEditAsync(path, draftKey, draft, edit.Attempt));
+        return edit.Save = QueueDraftWrite(() => drafts.SaveEditAsync(path, draftKey, edit.Attempt));
+    }
+
+    // A save that finished while another draft write was queued, such as the prompt history, does not outrun it.
+    internal async Task WaitForDraftWritesAsync()
+    {
+        Task pending = _draftWrites;
+        while (true)
+        {
+            await pending;
+            if (ReferenceEquals(pending, _draftWrites))
+                return;
+            pending = _draftWrites;
+        }
     }
 
     public int RecoveriesOf(string draftKey) => _recoveries.GetValueOrDefault(draftKey);
@@ -566,23 +579,30 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             return false;
         }
 
-        foreach (var project in AgentThreadSessionHub.ProjectsOfEveryWindow())
-            project.ShowRecovered(key, before.GetValueOrDefault(project), Merge, saved);
+        bool savedEverything = true;
+        var targets = projects.Concat(AgentThreadSessionHub.ProjectsOfEveryWindow()).Distinct().ToArray();
+        foreach (var project in targets)
+            savedEverything &= await project.ShowRecoveredAsync(key, before.GetValueOrDefault(project), Merge, saved);
+        if (!savedEverything)
+            DraftWriteFailed = true;
         return true;
     }
 
-    // The locked update already includes every successful save up to the snapshot. Only an edit published while
-    // that update was running can still replace it. The identity of an edit also distinguishes successive clears.
-    private void ShowRecovered(string draftKey, Edit? before, Func<AgentDraft?, AgentDraft> merge, AgentDraft? saved)
+    // The locked update already includes every successful save up to the snapshot and the newest failed edit as its base.
+    // Only an edit published while that update was running can still replace it. The identity of an edit also
+    // distinguishes successive clears. Its save is waited for, so a quit and the attachment sweep wait for it too.
+    private async Task<bool> ShowRecoveredAsync(string draftKey, Edit? before, Func<AgentDraft?, AgentDraft> merge, AgentDraft? saved)
     {
         _recoveries[draftKey] = RecoveriesOf(draftKey) + 1;
         if (_liveDrafts.TryGetValue(draftKey, out var edit) && edit != before)
         {
-            _ = SaveDraftByKeyAsync(draftKey, merge(edit.Draft));
-            return;
+            Task save = SaveDraftByKeyAsync(draftKey, merge(edit.Draft));
+            await _draftWrites;
+            return save is not { IsFaulted: true };
         }
         RetireEdit(draftKey);
         DraftChanged?.Invoke(draftKey, saved, null);
+        return true;
     }
 
     private void RetireEdit(string key)

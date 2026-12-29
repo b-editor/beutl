@@ -68,6 +68,7 @@ internal sealed partial class AgentTabViewModel
         try
         {
             await _sessions.SaveDraftByKeyAsync(draftKey, draft, this);
+            await _sessions.WaitForDraftWritesAsync();
         }
         catch (Exception ex)
         {
