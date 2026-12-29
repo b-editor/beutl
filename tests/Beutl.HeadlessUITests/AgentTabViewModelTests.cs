@@ -518,30 +518,33 @@ public sealed class AgentTabViewModelTests
         };
         model.Prompt = "Review the scene";
         await model.SendAsync();
-        Check(model);
-        using var restored = workspace.CreateWorkspace(workspace.Editor);
-        await restored.InitializeAsync();
-        Check(restored);
 
-        static void Check(AgentTabViewModel model)
+        // A second view of the workspace would share the live rows, so the thread is read again from what was stored.
+        var stored = new AgentThreadTimeline();
+        stored.Restore(await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id));
+        Check(model.Timeline, "live");
+        Check(stored.Items, "read again");
+
+        static void Check(IReadOnlyList<AgentTimelineItemViewModel> rows, string which)
         {
-            var parent = model.Timeline.OfType<AgentToolItem>().Single();
+            var parent = rows.OfType<AgentToolItem>().Single();
             var children = parent.Children.OfType<AgentToolItem>().ToArray();
-            Assert.That(parent.Title, Is.EqualTo("Review scene"));
+            Assert.That(parent.Title, Is.EqualTo("Review scene"), which);
             var read = children[0].Children.OfType<AgentToolItem>().ToArray();
             Assert.Multiple(() =>
             {
-                Assert.That(read.Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "read" }));
+                Assert.That(read.Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "read" }), which);
                 Assert.That(read.Single(tool => tool.ToolCallId == "read").Children.OfType<AgentToolItem>()
-                    .Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "nested" }));
-                Assert.That(children.Select(child => child.Title), Is.EqualTo(new[] { "Check timing", AgentStrings.Subagent }));
-                Assert.That(children[1].WorkKindLabel, Is.EqualTo(AgentStrings.Subagent));
+                    .Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "nested" }), which);
+                Assert.That(children.Select(child => child.Title),
+                    Is.EqualTo(new[] { "Check timing", AgentStrings.Subagent }), which);
+                Assert.That(children[1].WorkKindLabel, Is.EqualTo(AgentStrings.Subagent), which);
             });
-            Assert.That(children[1].IsSuccessful, Is.True);
-            Assert.That(children[0].Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Timing checked"));
-            Assert.That(children[1].Children.OfType<AgentReasoningItem>().Single().Text, Is.EqualTo("Checking layers"));
-            Assert.That(model.Timeline.OfType<AgentReasoningItem>(), Is.Empty);
-            Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Review in progress."));
+            Assert.That(children[1].IsSuccessful, Is.True, which);
+            Assert.That(children[0].Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Timing checked"), which);
+            Assert.That(children[1].Children.OfType<AgentReasoningItem>().Single().Text, Is.EqualTo("Checking layers"), which);
+            Assert.That(rows.OfType<AgentReasoningItem>(), Is.Empty, which);
+            Assert.That(rows.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Review in progress."), which);
         }
     }
 
@@ -618,26 +621,29 @@ public sealed class AgentTabViewModelTests
         await model.SendAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentToolItem>()
             .SelectMany(tool => tool.Children.OfType<AgentToolItem>()).Any(child => child.IsSuccessful));
-        Check(model);
-        using var restored = workspace.CreateWorkspace(workspace.Editor);
-        await restored.InitializeAsync();
-        Check(restored);
 
-        static void Check(AgentTabViewModel model)
+        // A second view of the workspace would share the live rows, so the thread is read again from what was stored.
+        var stored = new AgentThreadTimeline();
+        stored.Restore(await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, model.SelectedThread!.Id));
+        Check(model.Timeline, "live");
+        Check(stored.Items, "read again");
+
+        static void Check(IReadOnlyList<AgentTimelineItemViewModel> rows, string which)
         {
             // The call of the first turn is the only one at the top level: the child is under it, not in the second turn.
-            var spawn = model.Timeline.OfType<AgentToolItem>().Single();
+            var spawn = rows.OfType<AgentToolItem>().Single();
             var child = spawn.Children.OfType<AgentToolItem>().Single();
             Assert.Multiple(() =>
             {
                 Assert.That((child.Title, child.WorkKindLabel, child.IsSuccessful),
-                    Is.EqualTo(("Render check", "Reviewer", true)));
-                Assert.That(child.Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("All frames rendered."));
+                    Is.EqualTo(("Render check", "Reviewer", true)), which);
+                Assert.That(child.Children.OfType<AgentAssistantItem>().Single().Text,
+                    Is.EqualTo("All frames rendered."), which);
                 // Its thoughts end with its row, as the turn that would end them already has.
                 Assert.That(child.Children.OfType<AgentReasoningItem>().Select(thought => thought.IsFinished),
-                    Is.EqualTo(new[] { true, true }));
-                Assert.That(model.Timeline.OfType<AgentReasoningItem>(), Is.Empty);
-                Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Checked."));
+                    Is.EqualTo(new[] { true, true }), which);
+                Assert.That(rows.OfType<AgentReasoningItem>(), Is.Empty, which);
+                Assert.That(rows.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Checked."), which);
             });
         }
     }
