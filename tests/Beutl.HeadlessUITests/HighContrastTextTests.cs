@@ -3,6 +3,8 @@ using Avalonia.Animation;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless.NUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
@@ -10,7 +12,9 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.Views;
 using Beutl.Testing.Headless;
 using Beutl.Views;
 using Beutl.Views.Export;
@@ -232,9 +236,9 @@ public class HighContrastTextTests
                     .Single(text => text.Name == "PART_CurrentTimeTextBlock");
                 bool highContrast = theme == FluentAvaloniaTheme.HighContrastTheme;
                 Color accent = highContrast
-                    ? SystemColor("SystemColorHighlightColor")
+                    ? SystemColor(window, "SystemColorHighlightColor")
                     : ColorOf(Brush(window, "AccentFillColorDefaultBrush"));
-                Color onAccent = highContrast ? SystemColor("SystemColorHighlightTextColor") : Colors.White;
+                Color onAccent = highContrast ? SystemColor(window, "SystemColorHighlightTextColor") : Colors.White;
                 Assert.Multiple(() =>
                 {
                     Assert.That(ColorOf(button.Background), Is.EqualTo(accent), $"the button in {theme}");
@@ -243,7 +247,7 @@ public class HighContrastTextTests
                     Assert.That(ColorOf(time.Foreground), Is.EqualTo(accent), $"the time in {theme}");
                     if (highContrast)
                     {
-                        Color ground = SystemColor("SystemColorWindowColor");
+                        Color ground = SystemColor(window, "SystemColorWindowColor");
                         Assert.That(accent, Is.Not.EqualTo(ground), "the button and the time on the window");
                         Assert.That(onAccent, Is.Not.EqualTo(accent), "the text on the button");
                     }
@@ -273,12 +277,144 @@ public class HighContrastTextTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
 
-        Color SystemColor(string key)
+    [AvaloniaTest]
+    public async Task Dock_surfaces_and_selection_marks_follow_the_theme()
+    {
+        await TestReset.ResetShellAsync();
+        await TestShell.OpenNewSceneEditorAsync("high-contrast-dock");
+        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var window = new Window { Content = view, Width = 1200, Height = 720 };
+        try
         {
-            Assert.That(window.TryFindResource(key, window.ActualThemeVariant, out object? value), Is.True, key);
-            return (Color)value!;
+            window.Show();
+            foreach (ThemeVariant theme in (ThemeVariant[])[.. ThemePixels.Themes, ThemeVariant.Light])
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                HeadlessTestHelpers.Render(2);
+                // The selected pipes animate into place when the controls attach.
+                await Task.Delay(250);
+                HeadlessTestHelpers.Settle();
+                HeadlessTestHelpers.Render(2);
+                bool highContrast = theme == FluentAvaloniaTheme.HighContrastTheme;
+                if (highContrast)
+                {
+                    HeadlessCapture.SaveIfRequested(window, nameof(HighContrastTextTests), "dock-surfaces");
+                }
+
+                var tool = view.GetVisualDescendants().OfType<PreviewToolButton>()
+                    .Single(button => button.IsEffectivelyVisible && button.IsChecked == true);
+                var library = view.GetVisualDescendants().OfType<LibraryTabView>().Single();
+                var strip = library.GetVisualDescendants().OfType<TabStrip>().Single(tabs => tabs.Name == "tabStrip");
+                var category = strip.GetVisualDescendants().OfType<TabStripItem>().Single(item => item.IsSelected);
+                TimelineBarsControl[] playheads = [.. view.GetVisualDescendants().OfType<TimelineBarsControl>()
+                    .Where(control => control.Name is "Scale" or "overlay")];
+                Assert.That(playheads, Has.Length.EqualTo(2));
+
+                Color accent = highContrast
+                    ? SystemColor(window, "SystemColorHighlightColor")
+                    : ColorOf(Brush(window, "AccentFillColorDefaultBrush"));
+                Assert.Multiple(() =>
+                {
+                    if (highContrast)
+                    {
+                        Color ground = SystemColor(window, "SystemColorWindowColor");
+                        foreach (string surface in new[]
+                        {
+                            "DockSurfaceWorkbenchBrush", "DockSurfaceSidebarBrush",
+                            "DockSurfaceEditorBrush", "DockSurfacePanelBrush",
+                        })
+                        {
+                            Assert.That(ColorOf(Brush(window, surface)), Is.EqualTo(ground), surface);
+                        }
+
+                        Assert.That(accent, Is.Not.EqualTo(ground), "the selection marks on the dock surface");
+
+                        TextBox search = library.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "SearchBox");
+                        TextBlock placeholder = search.GetVisualDescendants().OfType<TextBlock>()
+                            .Single(text => text.Name == "PART_Placeholder");
+                        Color secondary = ColorOf(Brush(window, "TextFillColorSecondaryBrush"));
+                        Assert.That(ColorOf(placeholder.Foreground), Is.EqualTo(secondary), "the library search placeholder");
+
+                        TextBox layer = view.GetVisualDescendants().OfType<TextBox>()
+                            .First(box => box.Name == "NameTextBox" && box.IsEffectivelyVisible);
+                        TextPresenter name = layer.GetVisualDescendants().OfType<TextPresenter>().Single();
+                        Color primary = ColorOf(Brush(window, "TextFillColorPrimaryBrush"));
+                        Assert.That(ColorOf(name.Foreground), Is.EqualTo(primary), "the timeline layer name");
+                    }
+
+                    Rectangle toolMark = SelectionMark(tool);
+                    Rectangle categoryMark = SelectionMark(category);
+                    Assert.That(toolMark.IsEffectivelyVisible, Is.True, "the selected preview tool mark");
+                    Assert.That(categoryMark.IsEffectivelyVisible, Is.True, "the selected library category mark");
+                    Assert.That(ColorOf(toolMark.Fill), Is.EqualTo(accent), $"the preview tool in {theme}");
+                    Assert.That(ColorOf(categoryMark.Fill), Is.EqualTo(accent), $"the library category in {theme}");
+                    foreach (TimelineBarsControl playhead in playheads)
+                    {
+                        Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(accent), $"{playhead.Name} in {theme}");
+                    }
+                });
+            }
         }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Timeline_toolbar_checked_state_stands_out_in_high_contrast()
+    {
+        await TestReset.ResetShellAsync();
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("high-contrast-timeline-toolbar", MediaTime.FromSeconds(2));
+        ToggleButton[] toggles = [host.View.FindControl<ToggleButton>("SnapButton")!, host.View.FindControl<ToggleButton>("RippleButton")!];
+        foreach (ThemeVariant theme in ThemePixels.Themes)
+        {
+            host.Window.RequestedThemeVariant = theme;
+            HeadlessTestHelpers.Render(2);
+            bool highContrast = theme == FluentAvaloniaTheme.HighContrastTheme;
+            Color checkedFill = highContrast
+                ? SystemColor(host.Window, "SystemColorHighlightColor")
+                : ColorOf(Brush(host.Window, "ToggleButtonBackgroundIndeterminate"));
+            Color checkedText = highContrast
+                ? SystemColor(host.Window, "SystemColorHighlightTextColor")
+                : ColorOf(Brush(host.Window, "ToggleButtonForegroundIndeterminate"));
+
+            foreach (ToggleButton toggle in toggles)
+            {
+                foreach (bool? state in (bool?[])[false, null, true])
+                {
+                    using IDisposable? stateOverride = toggle.SetValue(ToggleButton.IsCheckedProperty, state, Avalonia.Data.BindingPriority.Animation);
+                    HeadlessTestHelpers.Render(2);
+                    ContentPresenter presenter = toggle.GetVisualDescendants().OfType<ContentPresenter>()
+                        .Single(control => control.Name == "ContentPresenter");
+                    string context = $"{toggle.Name}, {theme}, checked = {state?.ToString() ?? "indeterminate"}";
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(toggle.IsChecked, Is.EqualTo(state), context);
+                        Color expectedFill = state == true ? checkedFill : Colors.Transparent;
+                        Assert.That(ColorOf(presenter.Background), Is.EqualTo(expectedFill), context);
+                        if (state == true)
+                        {
+                            Assert.That(ColorOf(presenter.Foreground), Is.EqualTo(checkedText), context);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    private static Rectangle SelectionMark(Control selection) =>
+        selection.GetVisualDescendants().OfType<Rectangle>().Single(mark => mark.Name == "PART_SelectedPipe");
+
+    private static Color SystemColor(Control control, string key)
+    {
+        Assert.That(control.TryFindResource(key, control.ActualThemeVariant, out object? value), Is.True, key);
+        return (Color)value!;
     }
 
     private static IBrush Brush(Control control, string key)
