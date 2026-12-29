@@ -8,13 +8,16 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.HeadlessUITests.ComputerExports;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
 using Beutl.Services.OtherComputers;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
 using Beutl.Views;
 using Beutl.Views.Export;
+using Moq;
 
 namespace Beutl.HeadlessUITests.ProjectSync;
 
@@ -296,6 +299,24 @@ public sealed class OtherProjectExportTests
             await _stage.UntilAsync(() => TestShell.MainViewModel.ExportPanel.Value is { } now && now != before, "The panel is that of the other scene.");
             await _stage.Harness.OpenPanelAsync();
         }
+    }
+
+    // The file goes when a newer one comes, and that can be while it is read.
+    [AvaloniaTest]
+    public async Task A_picture_that_is_gone_does_not_hold_up_the_next_one()
+    {
+        using var drive = new SyncedFolder();
+        await using var editor = new OtherProjectEditor(TestShell.Editor, Mock.Of<IServiceProvider>());
+        var scene = new RemoteSceneInfo("Main.scene", "Main", 1920, 1080, "30", 1);
+        var project = new RemoteProject("id", "Trip", "Trip.bep", false, 0, 0, RemoteAgentState.Idle, true, null);
+        editor.Show(new ExportComputer(RemoteIdentity.Create().PublicKey, StudioName), new RemoteProjectOpened(project, false, [scene], [], scene.Path), scene, drive.Path);
+        using var thumbnail = new ExportThumbnail(editor);
+        editor.ShowPicture(drive.Get("gone.png"));
+        thumbnail.Show(MediaTime.Zero, new PixelSize(160, 90), FrameFitMode.Letterbox);
+        editor.ShowPicture(drive.WriteImage("picture.png", SkiaSharp.SKColors.Red));
+        thumbnail.Show(MediaTime.Zero, new PixelSize(90, 160), FrameFitMode.Letterbox);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => thumbnail.Image.Value is not null, TestLimits.Hang, "The newer picture does not show.");
     }
 
     // The queue shows how far it is, where nothing had to be sent first.

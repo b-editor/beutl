@@ -794,9 +794,11 @@ public sealed class ComputerExportHostTests
         byte[] before = await ReceiveAsync(connection, export);
         Assert.That(before.Any(value => value != 0), Is.True);
 
-        // The answer can have been lost.
+        // The answer can have been lost, and the scene be gone by now.
+        studio.Scenes.Remove(scene);
         await StartAsync(connection, second);
         Assert.That(encoder.Started, Is.EqualTo(2));
+        studio.Scenes.Add(scene);
         // Asked for anew, the export is made only when the scene has changed.
         second = second with { Request = Guid.NewGuid() };
         await StartAsync(connection, second);

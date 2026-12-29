@@ -151,14 +151,17 @@ internal sealed class ExportPanelHarness : IDisposable
         => HeadlessTestHelpers.WaitUntilAsync(
             () => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0), TestLimits.Hang, "The export did not get half way.");
 
-    public static void RemoveEncoders() => TestShell.Extensions.RemoveExtensions(PackageId);
+    public static void RemoveEncoders()
+    {
+        TestShell.Extensions.RemoveExtensions(PackageId);
+        FFmpegWorkerCodecCache.Invalidate();
+    }
 
     public void Dispose()
     {
         // An export that is left would hold the workspace, which the tests share.
         Panel.StopAll();
         RemoveEncoders();
-        FFmpegWorkerCodecCache.Invalidate();
     }
 }
 

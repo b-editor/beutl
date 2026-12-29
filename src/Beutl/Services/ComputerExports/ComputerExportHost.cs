@@ -154,6 +154,8 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, RemoteComputerExportSceneParams parameters, IHostedScenes scenes)
     {
         if (!_store.IsLinked(computer)) throw NotLinked();
+        // Only the answer was lost, and the scene can be gone by now.
+        if (Find(computer, parameters.Id) is { } known && known.Request == parameters.Request) return known.State;
 
         SceneSnapshot.SceneCapture capture = await scenes.ReadAsync(parameters.Scene, SceneSnapshot.Capture, _stop.Token).ConfigureAwait(false);
         RemoteContent job = OwnScene.Identify(parameters, capture);
@@ -175,7 +177,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
 
             if (Find(computer, id) is { } known)
             {
-                // Only the answer was lost.
+                // The same one can come again before the first has begun it.
                 if (request is not null && known.Request == request) return known.State;
 
                 // Asked for again, unless the one before came to nothing or was of something else.

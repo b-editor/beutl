@@ -98,7 +98,8 @@ internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
             {
                 _wanted = null;
                 Avalonia.Media.IImage? picture = await RenderAsync(wanted.Time, wanted.Output, wanted.Fit);
-                if (picture is null) return;
+                // Another one can be wanted meanwhile, as when the file of this one has given way to a newer one.
+                if (picture is null) continue;
 
                 if (!_isDisposed) Replace(picture);
                 else (picture as IDisposable)?.Dispose();

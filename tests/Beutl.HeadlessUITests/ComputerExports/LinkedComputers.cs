@@ -220,6 +220,8 @@ internal sealed class HostedTestScenes : IHostedScenes
         return new RemoteComputerExportScene("id-of-project", path, range);
     }
 
+    public void Remove(Scene scene) => _scenes.TryRemove(scene.Uri!.LocalPath, out _);
+
     public async Task<T> ReadAsync<T>(RemoteComputerExportScene scene, Func<Scene, T> read, CancellationToken cancellationToken)
     {
         if (!_scenes.TryGetValue(scene.Scene, out Scene? found)) throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not in the list.");
