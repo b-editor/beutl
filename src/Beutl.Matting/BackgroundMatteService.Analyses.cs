@@ -207,6 +207,9 @@ public sealed partial class BackgroundMatteService
         {
             foreach (BackgroundMatteWanted item in wanted)
             {
+                if (item.Frames.IsEmpty)
+                    continue;
+
                 Handle handle = Open(item.Subject, isUrgent: true);
                 handles.Add(handle);
                 Want(handle, item.Frames);

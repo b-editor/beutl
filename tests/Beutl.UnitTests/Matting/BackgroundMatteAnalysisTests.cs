@@ -226,6 +226,44 @@ public sealed class BackgroundMatteAnalysisTests
         });
     }
 
+    // Another program can cut the file of the mattes off while it is open, except on Windows, which does not let it.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task Mattes_that_are_gone_from_the_file_are_made_again()
+    {
+        BackgroundMatteWanted[] wanted = [new(Subject(), MatteFrameSet.Range(0, 5))];
+        using (var there = new Models())
+        using (BackgroundMatteService service = Create(there))
+            (await service.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        using var models = new Models();
+        using BackgroundMatteService again = Create(models);
+        // It has the file open from here on.
+        await again.EstimateAsync(wanted, CancellationToken.None);
+        string file = Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes")).Single();
+        using (Microsoft.Win32.SafeHandles.SafeFileHandle handle
+            = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            RandomAccess.SetLength(handle, 8);
+        }
+
+        (await again.PrepareAsync(wanted, null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+        BackgroundMatte? shown = again.FindForFile(new MediaFrame(VideoPath, 3), Request(waits: true, reducesFlicker: false));
+
+        Assert.That(shown?.Values[0], Is.EqualTo(Model.ValueOf(3)));
+    }
+
+    [Test]
+    public async Task A_preparation_of_no_frames_is_done()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+
+        (await service.PrepareAsync([new(Subject(), MatteFrameSet.Empty)], null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
+
+        Assert.That(models.Seen, Is.Empty);
+    }
+
     // The project can come from a computer that has made every matte, and this one can be offline.
     [Test]
     public async Task An_export_that_has_every_matte_downloads_nothing()
