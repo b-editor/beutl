@@ -27,7 +27,7 @@ public sealed class SubjectPickOverlay : Control
     private static readonly IPen s_ring = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(178, 0, 0, 0)), 1.5);
 
     // The tint of each mask, which is made once.
-    private readonly ConditionalWeakTable<BackgroundMatte, WriteableBitmap> _tints = [];
+    private readonly ConditionalWeakTable<BackgroundMatte, Bitmap> _tints = [];
     private Color _tintColor;
     private SubjectPickScene? _scene;
     private AvaMatrix _toOverlay;
@@ -89,7 +89,7 @@ public sealed class SubjectPickOverlay : Control
             _tintColor = accent;
         }
 
-        if (!_tints.TryGetValue(mask, out WriteableBitmap? tint))
+        if (!_tints.TryGetValue(mask, out Bitmap? tint))
             _tints.Add(mask, tint = CreateTint(mask, accent));
 
         using (context.PushOpacity(opacity))
@@ -97,25 +97,27 @@ public sealed class SubjectPickOverlay : Control
     }
 
     // The accent color where the model takes the point for the subject's, with a soft edge around half of its values.
-    private static unsafe WriteableBitmap CreateTint(BackgroundMatte mask, Color color)
+    private static unsafe Bitmap CreateTint(BackgroundMatte mask, Color color)
     {
-        var bitmap = new WriteableBitmap(
+        using var bitmap = new WriteableBitmap(
             new PixelSize(mask.Width, mask.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using ILockedFramebuffer locked = bitmap.Lock();
-        ReadOnlySpan<byte> values = mask.Values;
-        for (int y = 0; y < mask.Height; y++)
+        using (ILockedFramebuffer locked = bitmap.Lock())
         {
-            byte* row = (byte*)locked.Address + (y * locked.RowBytes);
-            for (int x = 0; x < mask.Width; x++)
+            ReadOnlySpan<byte> values = mask.Values;
+            for (int y = 0; y < mask.Height; y++)
             {
-                int alpha = Math.Clamp((values[(y * mask.Width) + x] - 96) * 4, 0, 255);
-                row[x * 4] = (byte)(color.B * alpha / 255);
-                row[(x * 4) + 1] = (byte)(color.G * alpha / 255);
-                row[(x * 4) + 2] = (byte)(color.R * alpha / 255);
-                row[(x * 4) + 3] = (byte)alpha;
+                byte* row = (byte*)locked.Address + (y * locked.RowBytes);
+                for (int x = 0; x < mask.Width; x++)
+                {
+                    int alpha = Math.Clamp((values[(y * mask.Width) + x] - 96) * 4, 0, 255);
+                    row[x * 4] = (byte)(color.B * alpha / 255);
+                    row[(x * 4) + 1] = (byte)(color.G * alpha / 255);
+                    row[(x * 4) + 2] = (byte)(color.R * alpha / 255);
+                    row[(x * 4) + 3] = (byte)alpha;
+                }
             }
         }
 
-        return bitmap;
+        return bitmap.ToImmutableBitmap();
     }
 }

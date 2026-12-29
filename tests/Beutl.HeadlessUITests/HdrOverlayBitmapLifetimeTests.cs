@@ -1,4 +1,6 @@
-﻿using System.Reflection;
+﻿using System.Reactive.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -11,9 +13,14 @@ using Beutl.Agents;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.ColorScopesTab.Views.Scopes;
+using Beutl.Editor.Services;
+using Beutl.Graphics.Effects;
 using Beutl.Media.Source;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Beutl.Views;
 using Beutl.Views.Dock;
 using SkiaSharp;
 using BtlBitmap = Beutl.Media.Bitmap;
@@ -150,16 +157,35 @@ public sealed class HdrOverlayBitmapLifetimeTests
         Check(picture, before, s_size);
     }
 
-    [AvaloniaTest]
-    [TestCase(false, "detach")]
-    [TestCase(false, "clear")]
-    [TestCase(false, "reuse")]
-    [TestCase(true, "detach")]
-    [TestCase(true, "clear")]
-    [TestCase(true, "reuse")]
-    public async Task Scope(bool falseColor, string change)
+    private static ScopeControlBase CreateScope(string kind) => kind switch
     {
-        ScopeControlBase scope = falseColor ? new FalseColorControl() : new WaveformControl();
+        "waveform" => new WaveformControl(),
+        "histogram" => new HistogramControl(),
+        "vectorscope" => new VectorscopeControl(),
+        "falsecolor" => new FalseColorControl(),
+        "zebra" => new ZebraControl(),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    [AvaloniaTest]
+    [TestCase("waveform", "detach")]
+    [TestCase("waveform", "clear")]
+    [TestCase("waveform", "reuse")]
+    [TestCase("histogram", "detach")]
+    [TestCase("histogram", "clear")]
+    [TestCase("histogram", "reuse")]
+    [TestCase("vectorscope", "detach")]
+    [TestCase("vectorscope", "clear")]
+    [TestCase("vectorscope", "reuse")]
+    [TestCase("falsecolor", "detach")]
+    [TestCase("falsecolor", "clear")]
+    [TestCase("falsecolor", "reuse")]
+    [TestCase("zebra", "detach")]
+    [TestCase("zebra", "clear")]
+    [TestCase("zebra", "reuse")]
+    public async Task Scope(string kind, string change)
+    {
+        ScopeControlBase scope = CreateScope(kind);
         scope.AxisMargin = 0;
         using var source = Ref<BtlBitmap>.Create(Source(SKColors.Black));
         using var replacement = Ref<BtlBitmap>.Create(Source(SKColors.White));
@@ -171,9 +197,13 @@ public sealed class HdrOverlayBitmapLifetimeTests
             await HeadlessTestHelpers.WaitUntilAsync(() => frame.RefCount == 1, TestLimits.Hang, "Scope render");
         }
 
+        byte[] empty;
+        using (var emptyPicture = scene.Record())
+            empty = Play(emptyPicture);
         await Publish(source);
         using var picture = scene.Record();
         var before = Play(picture);
+        Assert.That(before.AsSpan().SequenceEqual(empty), Is.False, $"{kind} drew nothing on its first picture.");
         if (change == "detach")
         {
             scene.Layer.Children.Clear();
@@ -251,5 +281,185 @@ public sealed class HdrOverlayBitmapLifetimeTests
         var before = Play(picture);
         place.Keep(null);
         Check(picture, before, size);
+    }
+
+    private sealed class RealPicking : IDisposable
+    {
+        private readonly BackgroundRemovalTestHost _host;
+
+        private RealPicking(BackgroundRemovalTestHost host, EditViewModel editor, SubjectPickingSession session)
+        {
+            _host = host;
+            Editor = editor;
+            Session = session;
+        }
+
+        public EditViewModel Editor { get; }
+
+        public SubjectPickingSession Session { get; }
+
+        public static async Task<RealPicking> OpenAsync()
+        {
+            var host = new BackgroundRemovalTestHost(canPick: true);
+            host.Models.Open();
+            try
+            {
+                (_, var scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("subject-pick", 640, 480);
+                var video = host.CreateVideoObject("people");
+                var effect = new BackgroundRemoval();
+                ((FilterEffectGroup)video.FilterEffect.Value!).Children.Add(effect);
+                await TestShell.AddElementAsync(editor, () => video, MediaTime.Zero, MediaTime.FromSeconds(2));
+                ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(scene.Children.Single());
+                var mattes = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return mattes.IsSettled;
+                }, TestLimits.Hang, "The mattes did not settle.");
+                await RenderPreviewAsync(editor);
+                editor.Player.StartPickingSubjects(effect);
+                SubjectPickingSession session = editor.Player.SubjectPicking.Value!;
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return session.Scene != null && session.Settled.IsCompleted;
+                }, TestLimits.Hang, "The picked frame did not show.");
+                return new RealPicking(host, editor, session);
+            }
+            catch
+            {
+                host.Dispose();
+                throw;
+            }
+        }
+
+        public Task UntilAsync(Func<bool> condition, string message)
+            => HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return condition();
+            }, TestLimits.Hang, message);
+
+        public void Dispose()
+        {
+            if (!Session.IsDisposed)
+                Editor.Player.FinishPickingSubjects();
+            HeadlessTestHelpers.Settle();
+            _host.Dispose();
+        }
+    }
+
+    private static async Task RenderPreviewAsync(EditViewModel editor)
+    {
+        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
+        editor.Player.QueuePreviewRender();
+        await rendered.Task.WaitAsync(TestLimits.Hang);
+        HeadlessTestHelpers.Render();
+    }
+
+    [AvaloniaTest]
+    public async Task SubjectPick_picture_is_replaced()
+    {
+        using var picking = await RealPicking.OpenAsync();
+        var overlay = new SubjectPickOverlay();
+        using var scene = new Scene(overlay);
+        SubjectPickingSession session = picking.Session;
+        Action changed = () => overlay.Show(session.Scene, Matrix.Identity);
+        session.Changed += changed;
+        try
+        {
+            overlay.Show(session.Scene, Matrix.Identity);
+            HeadlessTestHelpers.Render();
+            using var picture = scene.Record();
+            var before = Play(picture);
+            var freed = new PixelSize(session.Scene!.Size.Width, session.Scene.Size.Height);
+            object first = session.Scene.Picture;
+            picking.Editor.Player.ApplyTimecodeSeek(MediaTime.FromSeconds(1));
+            await picking.UntilAsync(
+                () => session.Scene is { } now && !ReferenceEquals(now.Picture, first) && session.Settled.IsCompleted,
+                "The picture of the next frame did not show.");
+            HeadlessTestHelpers.Render();
+            Check(picture, before, freed);
+        }
+        finally
+        {
+            session.Changed -= changed;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task SubjectPick_ending_lets_the_picture_go()
+    {
+        using var picking = await RealPicking.OpenAsync();
+        var overlay = new SubjectPickOverlay();
+        using var scene = new Scene(overlay);
+        SubjectPickingSession session = picking.Session;
+        Action changed = () => overlay.Show(session.Scene, Matrix.Identity);
+        session.Changed += changed;
+        try
+        {
+            overlay.Show(session.Scene, Matrix.Identity);
+            HeadlessTestHelpers.Render();
+            using var picture = scene.Record();
+            var before = Play(picture);
+            var freed = new PixelSize(session.Scene!.Size.Width, session.Scene.Size.Height);
+            picking.Editor.Player.FinishPickingSubjects();
+            Assert.That(session.IsDisposed, Is.True);
+            HeadlessTestHelpers.Render();
+            Check(picture, before, freed);
+        }
+        finally
+        {
+            session.Changed -= changed;
+        }
+    }
+
+    private sealed record TintRecording(SKPicture Picture, byte[] Before, WeakReference Mask, PixelSize MaskSize);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(TintRecording Recording, Scene Scene)> RecordTintAndEndPickingAsync()
+    {
+        RealPicking picking = await RealPicking.OpenAsync();
+        var overlay = new SubjectPickOverlay();
+        var scene = new Scene(overlay);
+        SubjectPickingSession session = picking.Session;
+        Action changed = () => overlay.Show(session.Scene, Matrix.Identity);
+        session.Changed += changed;
+        overlay.Show(session.Scene, Matrix.Identity);
+        session.Click(0.25f, 0.5f, asksToTakeAway: false);
+        await picking.UntilAsync(
+            () => session.Scene is { } shown && shown.Picked.Count > 0 && session.Settled.IsCompleted,
+            "The picked subject mask did not show.");
+        HeadlessTestHelpers.Render();
+        SKPicture picture = scene.Record();
+        byte[] before = Play(picture);
+        var mask = session.Scene!.Picked[0].Mask;
+        var recording = new TintRecording(picture, before, new WeakReference(mask), new PixelSize(mask.Width, mask.Height));
+        picking.Editor.Player.FinishPickingSubjects();
+        session.Changed -= changed;
+        overlay.Show(null, default);
+        HeadlessTestHelpers.Render();
+        picking.Dispose();
+        await TestReset.ResetShellAsync();
+        return (recording, scene);
+    }
+
+    [AvaloniaTest]
+    public async Task SubjectPick_tint_survives_collection_of_its_mask()
+    {
+        var (recording, scene) = await RecordTintAndEndPickingAsync();
+        using (scene)
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                return !recording.Mask.IsAlive;
+            }, TestLimits.Hang, "The mask of the tint was not collected.");
+            using (recording.Picture)
+                Check(recording.Picture, recording.Before, recording.MaskSize);
+        }
     }
 }

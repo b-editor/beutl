@@ -1,5 +1,4 @@
-﻿using Avalonia.Media.Imaging;
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components.BackgroundMattes;
@@ -13,6 +12,7 @@ using Beutl.Media;
 using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using Bitmap = Beutl.Media.Bitmap;
 
 namespace Beutl.ViewModels;
@@ -20,7 +20,7 @@ namespace Beutl.ViewModels;
 // What the preview draws while subjects are picked: the frame of the file, uncut, where the element has it, with the subjects that
 // are picked on it, what a click at the pointer would pick, and a dot for each click on the frame.
 internal sealed record SubjectPickScene(
-    WriteableBitmap Picture,
+    AvaBitmap Picture,
     // From the pixels that the picture is drawn by to those of the frame.
     Matrix ToFrame,
     PixelSize Size,
@@ -76,11 +76,11 @@ internal sealed class SubjectPickingSession : IDisposable
     // Picking is over, though a click that was made before may still be on its way.
     private bool _isOver;
     // The pictures that are no longer shown, which are freed once what is drawn has let go of them.
-    private readonly List<WriteableBitmap> _retired = [];
+    private readonly List<AvaBitmap> _retired = [];
 
     // The picture of one frame of the file, and the model's view of it.
     private sealed record Shown(
-        BackgroundMatteSubject Subject, int Frame, PixelSize Size, ISubjectPicker Picker, WriteableBitmap Picture);
+        BackgroundMatteSubject Subject, int Frame, PixelSize Size, ISubjectPicker Picker, AvaBitmap Picture);
 
     private sealed class PendingClick(int frame, float x, float y, bool adds)
     {
@@ -354,7 +354,7 @@ internal sealed class SubjectPickingSession : IDisposable
 
     private void FreeRetired()
     {
-        foreach (WriteableBitmap picture in _retired.Where(picture => !ReferenceEquals(Scene?.Picture, picture)).ToArray())
+        foreach (AvaBitmap picture in _retired.Where(picture => !ReferenceEquals(Scene?.Picture, picture)).ToArray())
         {
             _retired.Remove(picture);
             picture.Dispose();
@@ -464,7 +464,7 @@ internal sealed class SubjectPickingSession : IDisposable
     {
         using Bitmap converted = picture.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
         ISubjectPicker picker = _mattes.OpenPicker(picture);
-        return new Shown(found.Shot.Subject, found.Shot.Frame, found.Size, picker, converted.ToAvaWriteableBitmap());
+        return new Shown(found.Shot.Subject, found.Shot.Frame, found.Size, picker, converted.ToAvaBitmap());
     }
 
     private void Close(ISubjectPicker picker)
