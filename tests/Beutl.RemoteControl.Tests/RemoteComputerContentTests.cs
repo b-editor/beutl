@@ -46,7 +46,7 @@ public sealed class RemoteComputerContentTests
     }
 
     private async Task<Computer> StartAsync(string name, bool canDial = true, TimeSpan? listenTimeout = null, bool takesContents = true,
-        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null)
+        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null, params string[] capabilities)
     {
         Computer computer = null!;
         var store = new RemoteDeviceStore(Path.Combine(_directory, name));
@@ -62,6 +62,7 @@ public sealed class RemoteComputerContentTests
                 Info = new RemotePeerInfo("Beutl", "test"),
                 Contents = takesContents ? contents : null,
                 SessionInitialized = sessionInitialized,
+                ComputerCapabilities = capabilities,
                 ContentRoute = new RemoteContentRoute
                 {
                     OnlyAddress = IPAddress.Loopback,
@@ -227,10 +228,24 @@ public sealed class RemoteComputerContentTests
         RemoteContentFile video = CreateFile("video.mp4", 1000);
         await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
 
+        Assert.That((await FailAsync(() => connection.ReachAsync())).Error, Is.EqualTo(RemoteComputerError.NoDirectConnection));
         Assert.That((await FailAsync(() => connection.SendAsync([video]))).Error, Is.EqualTo(RemoteComputerError.NoDirectConnection));
 
         Assert.That(studio.Contents.GetMissing(video.Content), Is.EqualTo(1000));
         Assert.That(connection.Session.IsClosed, Is.False, "the rest still works over the relay");
+    }
+
+    [Test]
+    public async Task TheDirectConnectionCanBeOpenedAhead()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+
+        long? speed = await connection.ReachAsync().WaitAsync(TestLimits.Hang);
+
+        Assert.That(speed, Is.Null.Or.Positive, "not every system knows how fast the loopback is");
+        await connection.SendAsync([CreateFile("video.mp4", 1000)]).WaitAsync(TestLimits.Hang);
+        Assert.That(laptop.Connections, Is.EqualTo(1));
     }
 
     // What had been sent and did not arrive is sent again, and does not count twice.
@@ -341,6 +356,47 @@ public sealed class RemoteComputerContentTests
         goOn.Set();
 
         Assert.That((await asking.WaitAsync(TestLimits.Hang)).Missing, Is.EqualTo(new long?[] { 1000 }));
+    }
+
+    // What the applications of the two computers say to each other.
+    [Test]
+    public async Task AnAnswerThatWasLostInARestartIsAskedForAgain()
+    {
+        const string capability = "exports";
+        var isAsked = RemotePair.NewSource<bool>();
+        Computer laptop = await StartAsync("MacBook Air");
+        Computer studio = await StartAsync("Studio PC", capabilities: capability, sessionInitialized: session =>
+        {
+            session.RequestHandler = async (_, _, _, cancellationToken) =>
+            {
+                isAsked.TrySetResult(true);
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return null;
+            };
+            session.NotifyAs("exports/changed", "first");
+        });
+        await LinkAsync(laptop, studio);
+        var news = new ConcurrentQueue<string>();
+        await using RemoteComputerConnection connection = await laptop.Host.ConnectAsync(studio.Key, [capability, RemoteContentMethods.Capability],
+            (_, method, parameters) => news.Enqueue($"{method} {parameters}")).WaitAsync(TestLimits.Hang);
+        int renewals = 0;
+        connection.Renewed += (_, _) => Interlocked.Increment(ref renewals);
+        Task<string> asking = connection.RequestAsync<int, string>(capability, "exports/name", 5);
+        await isAsked.Task.WaitAsync(TestLimits.Hang);
+        await _relay.DropAllAsync();
+        await connection.CheckAsync([]).WaitAsync(TestLimits.Hang);
+        Assert.That(renewals, Is.Zero, "the session is the same");
+
+        await studio.Host.DisposeAsync();
+        await StartAsync("Studio PC", capabilities: capability, sessionInitialized: session =>
+        {
+            session.RequestHandler = (_, method, parameters, _) => Task.FromResult<JsonElement?>(RemoteJson.ToElement($"{method} {parameters}"));
+            session.NotifyAs("exports/changed", "second");
+        });
+
+        Assert.That(await asking.WaitAsync(TestLimits.Hang), Is.EqualTo("exports/name 5"));
+        await WaitUntilAsync(() => renewals == 1 && news.Count == 2);
+        Assert.That(news, Is.EqualTo(new[] { "exports/changed first", "exports/changed second" }));
     }
 
     // The relay sees its old socket close only when the new one is there. So this computer does not see it leave, and
@@ -532,6 +588,7 @@ public sealed class RemoteComputerContentTests
         await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
 
         Assert.That((await FailAsync(() => connection.SendAsync([CreateFile("video.mp4", 1000)]))).Error, Is.EqualTo(RemoteComputerError.Unsupported));
+        Assert.That((await FailAsync(() => connection.RequestAsync("exports", "exports/remove", 1))).Error, Is.EqualTo(RemoteComputerError.Unsupported));
     }
 
     [Test]
@@ -619,7 +676,7 @@ public sealed class RemoteComputerContentTests
         await using RemoteComputerConnection another = await ConnectAsync(laptop, studio);
         // A part of it is there from before, and damaged.
         File.WriteAllBytes(RemotePartialContent.GetPath(target.Path, target.Content), new byte[1_000_000]);
-        using (studio.Host.OfferContents([result]))
+        using (studio.Host.OfferContents(laptop.Key, [result]))
             await another.ReceiveAsync([target], progress).WaitAsync(TestLimits.Hang);
 
         Assert.That(File.ReadAllBytes(target.Path).AsSpan().SequenceEqual(File.ReadAllBytes(result.Path)), Is.True);
@@ -628,6 +685,25 @@ public sealed class RemoteComputerContentTests
         Assert.That(progress.Reports.Last(), Is.EqualTo(new RemoteContentProgress(5_000_000, 5_000_000)));
         File.Delete(target.Path);
         Assert.That((await FailAsync(() => another.ReceiveAsync([target]))).Error, Is.EqualTo(RemoteComputerError.ContentsChanged), "it is not offered any more");
+    }
+
+    // Another linked computer gets nothing, even when it knows the hash.
+    [Test]
+    public async Task OnlyTheComputerThatAnOfferIsForGetsIt()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        Computer living = await StartAsync("Living room PC");
+        await LinkAsync(living, studio);
+        RemoteContentFile result = CreateFile("result.mp4", 1000);
+        RemoteContentFile target = result with { Path = Path.Combine(_directory, "Movies", "trip.mp4") };
+        await using RemoteComputerConnection own = await ConnectAsync(laptop, studio), foreign = await ConnectAsync(living, studio);
+        using IDisposable offer = studio.Host.OfferContents(laptop.Key, [result]);
+
+        Assert.That((await FailAsync(() => foreign.ReceiveAsync([target]))).Error, Is.EqualTo(RemoteComputerError.ContentsChanged));
+        Assert.That(File.Exists(target.Path), Is.False);
+
+        await own.ReceiveAsync([target]).WaitAsync(TestLimits.Hang);
+        Assert.That(File.ReadAllBytes(target.Path), Is.EqualTo(File.ReadAllBytes(result.Path)));
     }
 
     // As when Beutl closes, or its user signs out.
@@ -641,7 +717,7 @@ public sealed class RemoteComputerContentTests
         laptop.Next = stream => new MeddlingStream(stream) { StallAfter = 2_000_000 };
         var isArriving = RemotePair.NewSource<bool>();
         var progress = new Progress { Reported = _ => isArriving.TrySetResult(true) };
-        using IDisposable offer = studio.Host.OfferContents([result]);
+        using IDisposable offer = studio.Host.OfferContents(laptop.Key, [result]);
         Task receiving = connection.ReceiveAsync([target], progress);
         await isArriving.Task.WaitAsync(TestLimits.Hang);
 

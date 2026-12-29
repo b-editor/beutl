@@ -2973,6 +2973,579 @@
         "type"
       ]
     },
+    "RemoteComputerExport": {
+      "description": "An export that the host makes for the client.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "description": "What it is doing.",
+          "$ref": "#/$defs/RemoteComputerExportState"
+        },
+        "ratio": {
+          "description": "How much of it is done, from 0 to 1, while it runs.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "remainingSeconds": {
+          "description": "How many seconds the rest will take, once that can be told.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "results": {
+          "description": "The contents of a RemoteComputerExportResults, once it is completed. The client gets them on the direct connection, and those of the files with them.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "problem": {
+          "description": "Why it failed.",
+          "$ref": "#/$defs/RemoteComputerExportProblem"
+        }
+      },
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "RemoteComputerExportAudio": {
+      "description": "The sound that an export writes.",
+      "type": "object",
+      "properties": {
+        "sampleRate": {
+          "description": "Samples per second.",
+          "type": "integer"
+        },
+        "channels": {
+          "description": "The number of channels.",
+          "type": "integer"
+        },
+        "codec": {
+          "description": "Such as \"AAC\", \"MP3\" or \"PCM\"; absent when the file type decides it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "bitRate": {
+          "description": "Bits per second; absent when nothing is lost.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "sampleRate",
+        "channels"
+      ]
+    },
+    "RemoteComputerExportFile": {
+      "description": "A file of an export.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path in the folder of the export, with \"/\" between the parts.",
+          "type": "string"
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "streams": {
+          "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "RemoteComputerExportFontFace": {
+      "description": "A face of a font as the client knows it.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its PostScript name.",
+          "type": "string"
+        },
+        "family": {
+          "description": "Its family.",
+          "type": "string"
+        },
+        "weight": {
+          "description": "Its weight: 400 is regular, and 700 is bold.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "family",
+        "weight",
+        "style"
+      ]
+    },
+    "RemoteComputerExportFonts": {
+      "description": "How the client knows the fonts of an export. Every system reads the families and the weights of a font in its own way, and has a default font of its own.",
+      "type": "object",
+      "properties": {
+        "faces": {
+          "description": "The faces of the fonts among the files.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Its PostScript name.",
+                "type": "string"
+              },
+              "family": {
+                "description": "Its family.",
+                "type": "string"
+              },
+              "weight": {
+                "description": "Its weight: 400 is regular, and 700 is bold.",
+                "type": "integer"
+              },
+              "style": {
+                "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "family",
+              "weight",
+              "style"
+            ]
+          }
+        },
+        "default": {
+          "description": "The family of a text that names none.",
+          "type": "string"
+        },
+        "fallback": {
+          "description": "The families that stand in for characters that a font lacks, in this order. They come with Beutl.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emoji": {
+          "description": "The family of emoji, which comes with Beutl; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "faces",
+        "default",
+        "fallback"
+      ]
+    },
+    "RemoteComputerExportFormat": {
+      "description": "What an export writes. A host that has the client's encoder uses it with its settings, and any other host an encoder of its own for the same format.",
+      "type": "object",
+      "properties": {
+        "fileType": {
+          "description": "The ending of the file, such as \".mp4\".",
+          "type": "string"
+        },
+        "encoder": {
+          "description": "The type of the client's encoder.",
+          "type": "string"
+        },
+        "video": {
+          "description": "The picture; absent when the file has none.",
+          "$ref": "#/$defs/RemoteComputerExportVideo"
+        },
+        "audio": {
+          "description": "The sound; absent when the file has none.",
+          "$ref": "#/$defs/RemoteComputerExportAudio"
+        }
+      },
+      "required": [
+        "fileType",
+        "encoder"
+      ]
+    },
+    "RemoteComputerExportJob": {
+      "description": "What an export is made from.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "description": "The name of the file that the export writes.",
+          "type": "string"
+        },
+        "project": {
+          "description": "The path of the project file, which is one of the files. Its references to the others are \"beutl-media:export/\" followed by their paths.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The ID of the scene that is exported, from its start to its end.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "files": {
+          "description": "The files, which the host has as contents.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the export, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              },
+              "streams": {
+                "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "videoSettings": {
+          "default": null
+        },
+        "audioSettings": {
+          "default": null
+        },
+        "frameFit": {
+          "description": "How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".",
+          "type": "string",
+          "default": "Letterbox"
+        },
+        "supersampling": {
+          "description": "How many times larger the scene is rendered in each direction.",
+          "type": "integer",
+          "default": 1
+        },
+        "sizeLimit": {
+          "description": "How many bytes the file may have; absent for any number.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "unreadable": {
+          "description": "The IDs of objects that the client cannot read either, such as those of an extension that is not installed. The export leaves them out.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": null
+        },
+        "fonts": {
+          "description": "The fonts of the texts.",
+          "$ref": "#/$defs/RemoteComputerExportFonts"
+        }
+      },
+      "required": [
+        "fileName",
+        "project",
+        "scene",
+        "files",
+        "format"
+      ]
+    },
+    "RemoteComputerExportNeeds": {
+      "description": "The parameters of computers/exports/check: what an export needs of the host. Nothing has been sent for it yet.",
+      "type": "object",
+      "properties": {
+        "minAppVersion": {
+          "description": "The oldest version of Beutl that can read the project.",
+          "type": "string"
+        },
+        "types": {
+          "description": "The types that the project file names, as it writes them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mediaTypes": {
+          "description": "The endings of the media files, such as \".mov\".",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        }
+      },
+      "required": [
+        "minAppVersion",
+        "types",
+        "mediaTypes",
+        "format"
+      ]
+    },
+    "RemoteComputerExportParams": {
+      "description": "The parameters of computers/exports/status and computers/exports/remove.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerExportProblem": {
+      "description": "Why the host cannot make an export, or why one failed.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What kind of problem it is.",
+          "$ref": "#/$defs/RemoteComputerExportProblemKind"
+        },
+        "names": {
+          "description": "What it is about, depending on the kind.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "message": {
+          "description": "What the host says about it, in its user's language.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "RemoteComputerExportProblemKind": {
+      "enum": [
+        "outdated",
+        "types",
+        "component",
+        "format",
+        "media",
+        "storage",
+        "other"
+      ]
+    },
+    "RemoteComputerExportProblems": {
+      "description": "The result of computers/exports/check.",
+      "type": "object",
+      "properties": {
+        "problems": {
+          "description": "What keeps the host from making the export; empty when nothing does.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "description": "What kind of problem it is.",
+                "$ref": "#/$defs/RemoteComputerExportProblemKind"
+              },
+              "names": {
+                "description": "What it is about, depending on the kind.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "default": null
+              },
+              "message": {
+                "description": "What the host says about it, in its user's language.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problems"
+      ]
+    },
+    "RemoteComputerExportResults": {
+      "description": "What came of an export.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "The files that it wrote. The first one is the one that was asked for.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the export, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              },
+              "streams": {
+                "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "RemoteComputerExportStartParams": {
+      "description": "The parameters of computers/exports/start.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID, which the client chooses.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "job": {
+          "description": "The contents of a RemoteComputerExportJob.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "id",
+        "job"
+      ]
+    },
+    "RemoteComputerExportState": {
+      "enum": [
+        "waiting",
+        "running",
+        "completed",
+        "failed",
+        "stopped"
+      ]
+    },
+    "RemoteComputerExportVideo": {
+      "description": "The picture that an export writes.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Its width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Its height in pixels.",
+          "type": "integer"
+        },
+        "frameRate": {
+          "description": "Frames per second as a fraction, such as \"30000/1001\".",
+          "type": "string"
+        },
+        "codec": {
+          "description": "Such as \"H.264\", \"HEVC\" or \"ProRes 422\"; absent when the file type decides it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "bitRate": {
+          "description": "Bits per second; absent when the picture decides it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "keyframeInterval": {
+          "description": "Frames from one key frame to the next; absent when the encoder decides it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "dynamicRange": {
+          "description": "\"Sdr\", \"Hdr10\" or \"Hlg\"; absent when the settings are none of these.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "frameRate"
+      ]
+    },
     "RemoteComputerLinkParams": {
       "description": "The parameters of computers/link: what the host shows its user about the computer that asks.",
       "type": "object",
@@ -3002,6 +3575,9 @@
         "size": {
           "description": "Their size in bytes.",
           "type": "integer"
+        },
+        "isValid": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3082,6 +3658,9 @@
               "size": {
                 "description": "Their size in bytes.",
                 "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -3140,6 +3719,9 @@
               "size": {
                 "description": "Their size in bytes.",
                 "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
               }
             },
             "required": [

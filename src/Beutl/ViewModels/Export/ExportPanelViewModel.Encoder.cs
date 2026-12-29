@@ -7,6 +7,7 @@ using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels.Tools;
+using static Beutl.Models.EncoderFacts;
 
 namespace Beutl.ViewModels.Export;
 

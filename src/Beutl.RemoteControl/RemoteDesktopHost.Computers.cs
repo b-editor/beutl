@@ -431,13 +431,14 @@ public sealed partial class RemoteDesktopHost
 
     private bool IsOnline(RemotePublicKey computer) => OnlinePeers.Any(peer => peer.Key == computer.Value);
 
-    // Opens a session with a linked computer. It supports the capabilities that the other computer has as well.
+    // Opens a session with a linked computer. It supports the capabilities that the other computer has as well. notified gets
+    // what the other computer tells by itself.
     public async Task<RemoteComputerConnection> ConnectAsync(RemotePublicKey computer, IReadOnlyList<string> capabilities,
-        CancellationToken cancellationToken = default)
+        RemoteNotificationHandler? notified = null, CancellationToken cancellationToken = default)
     {
         if (!_store.IsLinked(computer)) throw new RemoteComputerException(RemoteComputerError.NotLinked);
         if (!IsOnline(computer)) throw new RemoteComputerException(RemoteComputerError.Offline);
-        RemoteClient client = CreateClient(computer, capabilities);
+        RemoteClient client = CreateClient(computer, capabilities, notified);
         try
         {
             RemoteConnection opened = await client.ConnectAsync(OpenTransport(computer), cancellationToken).ConfigureAwait(false);
@@ -467,7 +468,7 @@ public sealed partial class RemoteDesktopHost
         lock (_gate) _used.Remove(connection);
     }
 
-    private RemoteClient CreateClient(RemotePublicKey computer, IReadOnlyList<string>? capabilities = null)
+    private RemoteClient CreateClient(RemotePublicKey computer, IReadOnlyList<string>? capabilities = null, RemoteNotificationHandler? notified = null)
     {
         RemoteIdentity? identity;
         lock (_gate) identity = _identity;
@@ -476,6 +477,7 @@ public sealed partial class RemoteDesktopHost
             {
                 Info = _options.Info,
                 Capabilities = [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability, .. capabilities ?? []],
+                NotificationHandler = notified,
                 HandshakeTimeout = _options.HandshakeTimeout,
             });
     }

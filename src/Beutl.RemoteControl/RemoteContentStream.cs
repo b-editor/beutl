@@ -68,6 +68,9 @@ internal sealed class RemoteContentStream : IAsyncDisposable
         _receive = new AesGcm(receive, TagLength);
     }
 
+    // How many bits a second the network can carry that the connection goes through here, or null when that is not known.
+    internal long? LinkSpeed { get; set; }
+
     // The side that connected to the other one. Takes ownership of the stream, also when it fails.
     internal static async Task<RemoteContentStream> DialAsync(Stream stream, RemoteContentSecret secret, bool isHost,
         CancellationToken cancellationToken)

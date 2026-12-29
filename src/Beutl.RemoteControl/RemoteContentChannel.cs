@@ -53,6 +53,8 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
 
     internal bool IsClosed { get { lock (_arriving) return _closed; } }
 
+    internal long? LinkSpeed => _stream.LinkSpeed;
+
     // Gets the contents into their files, and returns those that the other computer does not have, or that are something
     // else there by now. Cancelling ends the connection, as what is on its way cannot be called back.
     internal async Task<IReadOnlyList<RemoteContent>> GetAsync(IReadOnlyList<RemoteContentFile> files, IRemoteContentTarget target,
@@ -135,8 +137,10 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
                     _arriving.Enqueue(arriving);
                 }
                 arrival = arriving.End.Task;
-                await _stream.SendAsync(RemoteContentRecord.Get, new Request(file.Content.Sha256, partial.Received, file.Content.Size).Write(),
-                    _stop.Token).ConfigureAwait(false);
+                byte[] request = new Request(file.Content.Sha256, partial.Received, file.Content.Size).Write();
+                try { await _stream.SendAsync(RemoteContentRecord.Get, request, _stop.Token).ConfigureAwait(false); }
+                // This can notice that the connection has dropped before the reader does.
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException) { throw new RemoteContentConnectionException(ex); }
             }
             return FinishAsync(file, partial, arrival, target);
         }

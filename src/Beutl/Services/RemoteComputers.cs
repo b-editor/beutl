@@ -161,6 +161,9 @@ internal sealed class RemoteComputers : IDisposable
         ];
     }
 
+    public string GetName(RemotePublicKey key)
+        => GetComputers().FirstOrDefault(computer => computer.Key.Equals(key))?.Name ?? SettingsStrings.OtherComputers_Unknown;
+
     // Reads the account's list again. A call while it is being read has it read once more, so the caller's news is in it.
     public Task RefreshAsync()
     {

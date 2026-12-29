@@ -12,6 +12,9 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
 {
     internal const long MaxCopiedBytes = 256L * 1024 * 1024;
     private const uint NameTableTag = 0x6E616D65;
+    // CoreText groups a face under its typographic family name, else its legacy one.
+    private static readonly ushort[] s_familyNameIds = [16, 1];
+    private static readonly ushort[] s_postScriptNameIds = [6];
     private static readonly ILogger s_logger = Log.CreateLogger<FontCollection>();
     private SKData? _mapped;
     private long _copiedBytes;
@@ -42,10 +45,10 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
         return SKTypeface.FromStream(stream);
     }
 
-    // The family of each face after the first, read from its name table without loading the face.
-    public static List<(int Index, string Family, FontName? Names)> ReadLaterFamilies(Stream collection, int count)
+    // The names of each face after the first, read from its name table without loading the face.
+    public static List<(int Index, string Family, FontName? Names, string? PostScriptName)> ReadLaterFamilies(Stream collection, int count)
     {
-        var families = new List<(int, string, FontName?)>();
+        var families = new List<(int, string, FontName?, string?)>();
         using var reader = new BinaryReader(collection, System.Text.Encoding.UTF8, leaveOpen: true);
         for (int index = 1; index < count; index++)
         {
@@ -64,8 +67,8 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
                     collection.Position = BinaryPrimitives.ReadUInt32BigEndian(record[8..]);
                     // A name table is a few kilobytes; a larger one is malformed.
                     byte[] name = reader.ReadBytes((int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(record[12..]), ushort.MaxValue * 2));
-                    if (ReadFamily(name) is { } family)
-                        families.Add((index, family, ReadNames(name)));
+                    if (ReadName(name, s_familyNameIds) is { } family)
+                        families.Add((index, family, ReadNames(name), ReadName(name, s_postScriptNameIds)));
                     break;
                 }
             }
@@ -78,12 +81,12 @@ internal sealed class FontCollection(string file, byte[]? bytes = null, long max
         return families;
     }
 
-    // CoreText groups a face under its typographic family name, else its legacy one, in English.
-    private static string? ReadFamily(ReadOnlySpan<byte> name)
+    // The first of the names that the face has, in English.
+    private static string? ReadName(ReadOnlySpan<byte> name, ReadOnlySpan<ushort> ids)
     {
         int count = BinaryPrimitives.ReadUInt16BigEndian(name[2..]);
         int strings = BinaryPrimitives.ReadUInt16BigEndian(name[4..]);
-        foreach (ushort id in (ReadOnlySpan<ushort>)[16, 1])
+        foreach (ushort id in ids)
         {
             for (int i = 0; i < count; i++)
             {

@@ -46,6 +46,25 @@ public sealed partial class FontManager
     internal IReadOnlyList<string> OwnDirectories
         => _projectDirectory is { } directory ? [.. _fontDirs, GetProjectFontsDirectory(directory)] : _fontDirs;
 
+    // The font files by the families that are in them, those of the project ahead of the installed ones, as text resolves them. The
+    // fonts that Beutl brings along are in no file.
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> GetFontFiles()
+    {
+        var files = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        for (FontManager? manager = this; manager is not null; manager = manager._parent)
+        {
+            foreach (FontFile[] some in (ReadOnlySpan<FontFile[]>)[manager._projectFiles, manager._files])
+            {
+                foreach (IGrouping<string, string> family in some
+                             .SelectMany(file => file.Families.Select(family => (family.Name, file.Stamp.Path))).Distinct()
+                             .GroupBy(pair => pair.Name, pair => pair.Path, StringComparer.Ordinal))
+                    files.TryAdd(family.Key, [.. family]);
+            }
+        }
+
+        return files;
+    }
+
     internal static string GetProjectFontsDirectory(string projectDirectory)
         => Path.Combine(projectDirectory, "resources", "fonts");
 
@@ -127,15 +146,15 @@ public sealed partial class FontManager
     {
         var lazyFaces = new Dictionary<FontFamily, List<(FontCollection Collection, int Index)>>();
         foreach (LaterFace later in files.SelectMany(file => file.LaterFaces))
-            AddLazyFace(lazyFaces, later.Family, later.Collection, later.Index);
+            AddLazyFace(lazyFaces, NameFamily(later), later.Collection, later.Index);
 
         _projectFiles = files;
         lock (_gate)
         {
             // A bundle's family takes precedence as a unit, including nearest-weight
             // matching. Keep system fonts separate so the next project can restore them.
-            _projectFonts = files.SelectMany(file => file.Faces).GroupBy(item => item.Family, item => item.Face)
-                .ToDictionary(group => group.Key, group => TypefaceCollection.Create([.. group]));
+            _projectFonts = files.SelectMany(file => file.Faces).Select(item => item.Face).GroupBy(face => NameFace(face).FontFamily)
+                .ToDictionary(group => group.Key, group => TypefaceCollection.Create([.. group], NameFace));
             _lazyProjectFaces = lazyFaces;
             Interlocked.Increment(ref _revision);
         }
@@ -307,7 +326,7 @@ public sealed partial class FontManager
     // What a listing tells of a font file. While it stays the same, the file is not read again.
     private readonly record struct FontFileStamp(string Path, long Length, long LastWriteTicks);
 
-    private sealed record LaterFace(FontFamily Family, FontCollection Collection, int Index, FontName? Name);
+    private sealed record LaterFace(FontFamily Family, FontCollection Collection, int Index, FontName? Name, string? PostScriptName);
 
     // The faces of a font file. Hash is that of a file read into memory, and null for a mapped one.
     private sealed class FontFile(FontFileStamp stamp, string? hash)
@@ -328,8 +347,8 @@ public sealed partial class FontManager
 
         public void AddLater(FontCollection collection, Stream stream, int count)
         {
-            foreach ((int index, string family, FontName? name) in FontCollection.ReadLaterFamilies(stream, count))
-                LaterFaces.Add(new LaterFace(new FontFamily(family), collection, index, name));
+            foreach ((int index, string family, FontName? name, string? postScriptName) in FontCollection.ReadLaterFamilies(stream, count))
+                LaterFaces.Add(new LaterFace(new FontFamily(family), collection, index, name, postScriptName));
         }
     }
 }

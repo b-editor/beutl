@@ -126,6 +126,22 @@ public static class RemoteProtocolSchema
         typeof(RemoteContentReceiveParams),
         typeof(RemoteContentsChanged),
         typeof(RemoteStorageShortage),
+        typeof(RemoteComputerExportNeeds),
+        typeof(RemoteComputerExportProblems),
+        typeof(RemoteComputerExportProblemKind),
+        typeof(RemoteComputerExportProblem),
+        typeof(RemoteComputerExportFormat),
+        typeof(RemoteComputerExportVideo),
+        typeof(RemoteComputerExportAudio),
+        typeof(RemoteComputerExportFile),
+        typeof(RemoteComputerExportFontFace),
+        typeof(RemoteComputerExportFonts),
+        typeof(RemoteComputerExportJob),
+        typeof(RemoteComputerExportStartParams),
+        typeof(RemoteComputerExportParams),
+        typeof(RemoteComputerExportState),
+        typeof(RemoteComputerExport),
+        typeof(RemoteComputerExportResults),
     ];
 
     public static string Generate()

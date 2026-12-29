@@ -6,6 +6,7 @@ using Beutl.Api.Objects;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
 using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
@@ -38,10 +39,11 @@ internal sealed class RemoteControlService : IAsyncDisposable
     {
     }
 
+    // exports is what exports for other computers are made with; without it, this computer makes none.
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
-        IRemoteFileOfferSource? files)
+        IRemoteFileOfferSource? files, ComputerExportServices? exports = null)
         : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files,
-            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents))
+            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents), exports: exports)
     {
     }
 
@@ -49,7 +51,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     // connectRelay stands in for Beutl Web's relay in tests.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
         IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
-        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null)
+        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null,
+        ComputerExportServices? exports = null)
     {
         _api = api;
         _notifications = notifications;
@@ -185,12 +188,20 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 cancellationToken)),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
+            ComputerCapabilities = Methods.ComputerCapabilities,
             SessionInitialized = AttachSession,
             Contents = contents,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         });
         Host.ApprovalRequested += OnApprovalRequested;
         Computers = new RemoteComputers(_api, Host, Store, _notifications);
+        if (exports is not null)
+        {
+            ComputerExportHost = new ComputerExportHost(Host, Store, contents, Path.Combine(directory, "computer-exports"), exports, Computers.GetName,
+                (computer, export) => Methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
+                    session => session.Peer.Equals(computer)));
+            ComputerExportHost.Register(Methods);
+        }
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
         IRemoteFileOfferSource? offerSource = files ?? projects as IRemoteFileOfferSource;
@@ -224,6 +235,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     internal RemoteFiles? Files { get; }
 
     internal RemoteExports? Exports { get; }
+
+    internal ComputerExportHost? ComputerExportHost { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -436,6 +449,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Computers.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        if (ComputerExportHost is not null) await ComputerExportHost.DisposeAsync().ConfigureAwait(false);
         await Host.DisposeAsync().ConfigureAwait(false);
         if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);
         if (Timelines is not null) await Timelines.DisposeAsync().ConfigureAwait(false);

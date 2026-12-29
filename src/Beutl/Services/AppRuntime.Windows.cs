@@ -1,5 +1,7 @@
-﻿using Beutl.Controls.PropertyEditors;
+﻿using Avalonia.Threading;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Pages;
 using Beutl.Services.StartupTasks;
 using Beutl.ViewModels;
@@ -21,6 +23,8 @@ internal sealed partial class AppRuntime : IExtensionFinder
     private MainViewModel? _userWindow;
     private readonly SerialDisposable _projectPalettes = new();
     private bool _hasBegunStartupNotices;
+    // The running exports that no window started, such as those for other computers.
+    private readonly List<IRunningOutput> _outputs = [];
 
     // The window the user was in last, or the oldest one before the user has been in any. Null while none is open.
     public MainViewModel? LastUsedWindow => _windows is [.., MainViewModel last] ? last : null;
@@ -97,6 +101,25 @@ internal sealed partial class AppRuntime : IExtensionFinder
         _windows.Insert(0, window);
         if (_windows.Count == 1)
             AttachProjectPalettes(window);
+        foreach (IRunningOutput output in _outputs)
+            window.EditorService.TrackRunningOutputOfAnyProject(output);
+    }
+
+    // Lists a running export in every window, those that open later included, until the result is disposed. From any thread.
+    internal IDisposable ShowOutput(IRunningOutput output)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            _outputs.Add(output);
+            foreach (MainViewModel window in _windows)
+                window.EditorService.TrackRunningOutputOfAnyProject(output);
+        });
+        return Disposable.Create(() => Dispatcher.UIThread.Post(() =>
+        {
+            _outputs.Remove(output);
+            foreach (MainViewModel window in _windows)
+                window.EditorService.ForgetRunningOutput(output);
+        }));
     }
 
     // The user is in window, or in one that belongs to it. Leaving Beutl changes nothing. Nor does a click on a window that

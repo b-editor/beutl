@@ -16,17 +16,18 @@ public sealed partial class RemoteDesktopHost
     private readonly List<Offer> _offers = [];
     private readonly Dictionary<RemoteSession, DirectConnection> _connections = [];
 
-    // Lets linked computers get these contents until the result is disposed.
-    public IDisposable OfferContents(IReadOnlyList<RemoteContentFile> files)
+    // Lets a linked computer get these contents until the result is disposed.
+    public IDisposable OfferContents(RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files)
     {
-        var offer = new Offer(this, files);
+        var offer = new Offer(this, computer, files);
         lock (_offers) _offers.Add(offer);
         return offer;
     }
 
-    private string? FindOffered(string sha256)
+    private string? FindOffered(RemotePublicKey computer, string sha256)
     {
-        lock (_offers) return _offers.Select(offer => offer.Find(sha256)).FirstOrDefault(path => path is not null);
+        lock (_offers)
+            return _offers.Where(offer => offer.Computer.Equals(computer)).Select(offer => offer.Find(sha256)).FirstOrDefault(path => path is not null);
     }
 
     private async Task<JsonElement?> HandleContentRequestAsync(RemoteContentStore store, RemoteSession session, string method,
@@ -86,7 +87,7 @@ public sealed partial class RemoteDesktopHost
                 RemoteContentStream? stream = listener is not null
                     ? await listener.AcceptAsync(secret, isHost: true, s_listening, stopping).ConfigureAwait(false)
                     : await route.DialAsync(parameters.Addresses!, parameters.Port, secret, isHost: true, stopping).ConfigureAwait(false);
-                return stream is null ? null : new RemoteContentChannel(stream, FindOffered);
+                return stream is null ? null : new RemoteContentChannel(stream, sha256 => FindOffered(session.Peer, sha256));
             }
         });
 
@@ -171,8 +172,10 @@ public sealed partial class RemoteDesktopHost
         }
     }
 
-    private sealed class Offer(RemoteDesktopHost host, IReadOnlyList<RemoteContentFile> files) : IDisposable
+    private sealed class Offer(RemoteDesktopHost host, RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files) : IDisposable
     {
+        public RemotePublicKey Computer => computer;
+
         private readonly Dictionary<string, string> _paths = files.DistinctBy(file => file.Content.Sha256)
             .ToDictionary(file => file.Content.Sha256, file => file.Path);
 

@@ -223,4 +223,7 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>"{0}" sıfırlanamadı: {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>{0} üzerinden</value>
+  </data>
 </root>

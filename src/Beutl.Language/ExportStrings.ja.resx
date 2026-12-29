@@ -223,4 +223,7 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>"{0}" をリセットできませんでした: {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>{0} から</value>
+  </data>
 </root>

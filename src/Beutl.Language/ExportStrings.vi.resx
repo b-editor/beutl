@@ -223,4 +223,7 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>Không thể đặt lại "{0}": {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>Từ {0}</value>
+  </data>
 </root>

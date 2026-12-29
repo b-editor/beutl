@@ -50,6 +50,7 @@ internal static class HomeLayout
     public const string PackageDisplayNames = "packageDisplayNames.json";
     public const string ExtensionUpdates = "extensionUpdates";
     public const string RemoteContents = "remote-contents";
+    public const string ContentHashes = "content-hashes.json";
 
     private const string ConfigFolder = "config";
     private const string StateFolder = "state";
@@ -80,6 +81,7 @@ internal static class HomeLayout
         [PackageDisplayNames] = CacheFolder,
         [ExtensionUpdates] = CacheFolder,
         [RemoteContents] = CacheFolder,
+        [ContentHashes] = CacheFolder,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     // The entries that are in their folders, by home. Read once: a process that saw a file move between two calls would
