@@ -339,7 +339,7 @@
     <value>In der Vorschau neu wählen</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Motive anklicken, die bleiben sollen</value>
+    <value>Motive zum Behalten anklicken</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Motive nicht wählbar</value>

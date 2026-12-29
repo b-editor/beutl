@@ -686,8 +686,9 @@ public sealed partial class ElementPanelTests
         await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
-        // Until the bar has come in.
-        HeadlessTestHelpers.Settle();
+        // Until the bar has come in, and its button has its enabled look.
+        await picking.UntilAsync(() => picking.Done.IsEffectivelyEnabled);
+        HeadlessTestHelpers.Render(30);
         picking.Capture(capture);
 
         Avalonia.Rect Within(Control control) => new(
