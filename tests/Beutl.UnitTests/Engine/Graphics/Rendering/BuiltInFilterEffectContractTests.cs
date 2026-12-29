@@ -124,6 +124,7 @@ public sealed class BuiltInFilterEffectContractTests
     // The effects that leave a still, plain shape as it was however they are set.
     private static readonly Dictionary<Type, string> s_leaveAShape = new()
     {
+        [typeof(BackgroundRemoval)] = "It has no model here, and BackgroundRemovalTests cover it with one.",
         [typeof(PartsSplitEffect)] = "A shape is one part, which it leaves as it was.",
         [typeof(DepthMask)] = "It masks by depth, which a flat shape has none of.",
         [typeof(LayerEffect)] = "It only gathers its targets into one, which a single shape already is.",
@@ -175,6 +176,7 @@ public sealed class BuiltInFilterEffectContractTests
     // to keep content in place and to draw only a part, so a change here needs the two tests above to hold.
     private static readonly Dictionary<Type, string> s_declarations = new()
     {
+        [typeof(BackgroundRemoval)] = "",
         [typeof(BlendEffect)] = "CustomEffect(KeepsPlacement, Options=KeepsPlacement)",
         [typeof(Bloom)] = "ShaderGraph",
         [typeof(Blur)] = "Skia(KeepsPlacement, SamplingBounds)",

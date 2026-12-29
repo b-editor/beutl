@@ -70,6 +70,8 @@ internal static partial class FormatManifest
             + "by RemoteProtocolSchemaTests; it writes no type names",
         ["Beutl.FFmpegWorker"] =
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
+        ["Beutl.Matting"] =
+            "the models that remove backgrounds; it writes mattes in a format of its own, and declares no serializable types",
         ["Beutl.CefWorker"] =
             "the worker process that draws HTML pages with CEF; it declares no serializable types",
         ["Beutl.Html"] =

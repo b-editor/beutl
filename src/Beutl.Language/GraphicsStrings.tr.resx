@@ -260,6 +260,27 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Taşma bastırma (spill)</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Arka plan kaldırma</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Doğruluk</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standart</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Yüksek</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Kenarları genişlet</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Yumuşatma</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Titremeyi azalt</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>
@@ -3325,6 +3346,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Seçilen renge yakın pikselleri saydam yapar (keying, renk anahtarı, renk matte / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Yeşil perde olmadan kişileri ve nesneleri korur, arka planı saydam yapar (dekupe, rotoskop / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Görüntünün bölümlerini parlaklığına göre saydam yapar (keying, luminans anahtarı, luma matte / keying, luminance key, luma matte).</value>

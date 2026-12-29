@@ -41,6 +41,8 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Zeichnet HTML-Clips</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Liest und schreibt Video und Audio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Führt KI-Agenten aus</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Führt die Modelle aus, die Hintergründe entfernen</value></data>
+  <data name="BiRefNet_Purpose" xml:space="preserve"><value>Findet Personen und Objekte, um den Hintergrund zu entfernen</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installationen</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Zusätzliche Komponenten öffnen</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Wird installiert. Die Datei wird danach hinzugefügt.</value></data>
