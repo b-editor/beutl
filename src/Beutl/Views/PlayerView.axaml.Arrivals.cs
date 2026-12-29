@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
@@ -24,14 +25,19 @@ public partial class PlayerView
             // Also when an element is moved away or switched off.
             .Merge(viewModel.AfterRendered.Select(_ => 0))
             .ObserveOnUIDispatcher()
-            .Subscribe(_ => ShowArrival(viewModel.IsFrameOnlyView.Value ? null : FindArrival(arrivals.Elements.Value, clock.CurrentTime.Value)))
+            .Subscribe(_ => ShowArrival(viewModel.IsFrameOnlyView.Value ? null : FindArrival(viewModel.EditViewModel.Scene, arrivals.Elements.Value, clock.CurrentTime.Value)))
             .DisposeWith(_disposables);
         Disposable.Create(() => ShowArrival(null)).DisposeWith(_disposables);
     }
 
-    private static MediaArrival? FindArrival(IReadOnlyDictionary<Element, MediaArrival> elements, MediaTime time)
-        => elements.Count == 0 ? null
-            : elements.Where(element => element.Key.IsEnabled.Value && element.Key.Range.Contains(time)).OrderBy(element => element.Key.ZIndex.Value).Select(element => element.Value).FirstOrDefault();
+    private static MediaArrival? FindArrival(Scene scene, IReadOnlyDictionary<Element, MediaArrival> elements, MediaTime time)
+    {
+        if (elements.Count == 0) return null;
+
+        SceneLayerSnapshot layers = SceneLayerSnapshot.Build(scene);
+        return elements.Where(element => element.Key.IsEnabled.Value && element.Key.Range.Contains(time) && !layers.ShouldSkip(element.Key.ZIndex.Value, CompositionTarget.Graphics))
+            .OrderBy(element => element.Key.ZIndex.Value).Select(element => element.Value).FirstOrDefault();
+    }
 
     private void ShowArrival(MediaArrival? arrival)
     {

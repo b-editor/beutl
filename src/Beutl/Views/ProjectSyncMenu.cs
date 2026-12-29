@@ -61,7 +61,7 @@ internal static class ProjectSyncMenu
             yield break;
         }
 
-        IReadOnlyList<SyncedStatus> statuses = overview.GetStatuses(file);
+        IReadOnlyList<SyncedStatus> statuses = overview.GetStatuses(file, item.CanonicalFile.Value);
         foreach (SyncedStatus status in statuses)
         {
             List<Control> items = [];

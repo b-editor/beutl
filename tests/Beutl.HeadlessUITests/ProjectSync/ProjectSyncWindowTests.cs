@@ -685,6 +685,8 @@ public sealed class ProjectSyncWindowTests
         await Studio.EditAsync(there, "Two");
 
         await UntilToldAsync(string.Format(SyncStrings.New_Title, StudioName));
+        await SyncedWindow.UntilAsync(() => SyncedWindow.List.Rows.OfType<RecentProjectItem>().Count(item => item.Computer is null && item.Sync.Value?.Text == string.Format(SyncStrings.New, StudioName)) == 2,
+            "One of the two rows does not say it.");
     }
 
     // A project of the studio, which does not have a copy of it ready before held is over. Another project is open.
@@ -707,11 +709,12 @@ public sealed class ProjectSyncWindowTests
     {
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RecentProjectItem item = await ListSlowProjectAsync(held.Task);
-        Task opening = SyncedWindow.Commands.OpenAsync(Studio.Key, item.Project!);
-        if (isOther) await OpenAsync(_window!.CreateProject("wedding", SyncedFolder.CreateText("Three")));
+        Task copying = SyncedWindow.Commands.OpenAsync(Studio.Key, item.Project!);
+        // The copy can be there while the other one is still being read.
+        Task opening = isOther ? OpenAsync(_window!.CreateProject("wedding", SyncedFolder.CreateText("Three"))) : Task.CompletedTask;
 
         held.SetResult();
-        await opening.WaitAsync(TestLimits.Hang);
+        await Task.WhenAll(copying, opening).WaitAsync(TestLimits.Hang);
 
         await SyncedWindow.UntilAsync(() => ShownText == (isOther ? "Three" : "Two"), "The window shows something else.");
         await SyncedWindow.UntilAsync(() => SyncedWindow.Commands.Overview.FindCopy(Studio.Key, item.Project!.Id) is not null, "The copy did not come.");
@@ -802,6 +805,13 @@ public sealed class ProjectSyncWindowTests
         picture.Model.IsEnabled.Value = true;
         ShownEditor.HistoryManager.Commit();
         await SyncedWindow.UntilAsync(() => tag.IsVisible, "The element is shown again.");
+        var layer = new TimelineLayer { ZIndex = { Value = picture.Model.ZIndex.Value }, IsVideoMuted = { Value = true } };
+        ShownEditor.Scene.Layers.Add(layer);
+        ShownEditor.HistoryManager.Commit();
+        await SyncedWindow.UntilAsync(() => !tag.IsVisible, "The layer is switched off.");
+        layer.IsVideoMuted.Value = false;
+        ShownEditor.HistoryManager.Commit();
+        await SyncedWindow.UntilAsync(() => tag.IsVisible, "The layer is shown again.");
         picture.Model.Start.Value = MediaTime.FromSeconds(5);
         ShownEditor.HistoryManager.Commit();
         await SyncedWindow.UntilAsync(() => !tag.IsVisible, "The element is somewhere else.");

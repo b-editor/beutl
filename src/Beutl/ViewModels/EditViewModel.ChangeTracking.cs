@@ -314,8 +314,10 @@ public partial class EditViewModel
         {
             ScheduleMediaFingerprints();
             NotifyMissingMedia();
-            this.GetRequiredService<MediaArrivals>().Refresh();
         }
+
+        // Several elements can use the same media, and each of them can go or come.
+        this.GetRequiredService<MediaArrivals>().Refresh();
         // 影響を受けるタイムレンジを取得
         List<TimeRange> affectedRanges = GetAffectedTimeRanges(list, out List<TimeRange> followerRanges);
 

@@ -18,7 +18,9 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
     private readonly CancellationTokenSource _closing = new();
     private readonly List<Preparation> _preparing = [];
     private readonly Task _following;
+    // By the file that is shared, and by the one that it is after all links.
     private IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> _statuses = new Dictionary<string, IReadOnlyList<SyncedStatus>>();
+    private IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> _canonicalStatuses = new Dictionary<string, IReadOnlyList<SyncedStatus>>();
 
     // The files of a project are being read, before it is sent or while another computer gets it ready.
     private sealed record Preparation(string Project, Action Cancel);
@@ -45,9 +47,10 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
 
     public string GetName(RemotePublicKey key) => FindComputer(key)?.Name ?? SettingsStrings.OtherComputers_Unknown;
 
-    // How the project of a file is, for each computer that shares it. A link can lead to the file as well.
-    public IReadOnlyList<SyncedStatus> GetStatuses(string? file)
-        => file is null ? [] : _statuses.GetValueOrDefault(file) ?? (_synchronizer.Find(file)?.File is { } known ? _statuses.GetValueOrDefault(known, []) : []);
+    // How the project of a file is, for each computer that shares it. canonicalFile is the one that it is after all links, once that is
+    // known: to find out can take long, as with a network drive.
+    public IReadOnlyList<SyncedStatus> GetStatuses(string? file, string? canonicalFile = null)
+        => (file is null ? null : _statuses.GetValueOrDefault(file)) ?? (canonicalFile is null ? null : _canonicalStatuses.GetValueOrDefault(canonicalFile)) ?? [];
 
     // The project file here of a project that another computer lists, or null when the two do not share it.
     public string? FindCopy(RemotePublicKey computer, string id)
@@ -85,6 +88,7 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
 
     private async Task FollowAsync()
     {
+        var canonicalFiles = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
             while (true)
@@ -93,7 +97,14 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
                 IReadOnlyList<OtherComputer> computers = _others.GetComputers();
                 IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> statuses = _synchronizer.GetStatuses();
                 IReadOnlyDictionary<string, double> arrivals = _synchronizer.GetArrivals();
-                await Dispatcher.UIThread.InvokeAsync(() => Show(computers, statuses, arrivals)).GetTask().WaitAsync(_closing.Token).ConfigureAwait(false);
+                var canonicalStatuses = new Dictionary<string, IReadOnlyList<SyncedStatus>>(StringComparer.Ordinal);
+                foreach ((string file, IReadOnlyList<SyncedStatus> status) in statuses)
+                {
+                    if (!canonicalFiles.TryGetValue(file, out string? canonicalFile)) canonicalFiles[file] = canonicalFile = ProjectSession.Canonicalize(file);
+                    canonicalStatuses[canonicalFile] = status;
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() => Show(computers, statuses, canonicalStatuses, arrivals)).GetTask().WaitAsync(_closing.Token).ConfigureAwait(false);
                 await Task.Delay(s_interval, _closing.Token).ConfigureAwait(false);
             }
         }
@@ -103,12 +114,14 @@ internal sealed class ProjectSyncOverview : IAsyncDisposable
     }
 
     private void Show(
-        IReadOnlyList<OtherComputer> computers, IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> statuses, IReadOnlyDictionary<string, double> arrivals)
+        IReadOnlyList<OtherComputer> computers, IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> statuses,
+        IReadOnlyDictionary<string, IReadOnlyList<SyncedStatus>> canonicalStatuses, IReadOnlyDictionary<string, double> arrivals)
     {
         if (_closing.IsCancellationRequested) return;
 
         Computers = computers;
         _statuses = statuses;
+        _canonicalStatuses = canonicalStatuses;
         Arrivals = arrivals;
         foreach (Action handler in Changed?.GetInvocationList() ?? [])
         {

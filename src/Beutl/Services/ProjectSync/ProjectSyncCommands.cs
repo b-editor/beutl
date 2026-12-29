@@ -161,7 +161,7 @@ internal sealed class ProjectSyncCommands : IDisposable
         string key = ProjectSyncOverview.GetKey(computer, project.Id), name = Overview.GetName(computer);
         if (Overview.IsPreparing(key)) return;
 
-        ProjectSession? shown = _projects.Sessions.ActiveSession.Value;
+        long asked = _projects.GetLastOpenRequest();
         string file;
         using var ending = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         try
@@ -176,7 +176,7 @@ internal sealed class ProjectSyncCommands : IDisposable
         }
 
         // That can have taken a while, and whoever has opened something else meanwhile stays there. The copy is in the list.
-        if (!_closing.IsCancellationRequested && _projects.Sessions.ActiveSession.Value == shown) await _projects.EnsureSessionAsync(file);
+        if (!_closing.IsCancellationRequested && _projects.GetLastOpenRequest() == asked) await _projects.EnsureSessionAsync(file);
     }
 
     // Sends what is new here and takes in what is new there, now. This and the next ones return false when nothing came of it, which the

@@ -20,7 +20,7 @@ internal sealed class ProjectSyncNotices : IDisposable
     private readonly HashSet<Subject> _read = [];
     // The notices that offer to go back, by project, with the version that they lead to. They stay among the earlier ones for a while.
     private readonly Dictionary<string, (PreviousVersion Version, CancellationTokenSource Shown)> _undo = [];
-    private string? _file;
+    private string? _file, _canonicalFile;
     // The overview has not been made since the project was opened.
     private bool _isOpening;
 
@@ -54,6 +54,7 @@ internal sealed class ProjectSyncNotices : IDisposable
         {
             Clear();
             _file = commit.Session.FilePath;
+            _canonicalFile = commit.Session.CanonicalFile;
             if (commit.TakenInFrom is { } computer) ShowTakenIn(_file, computer);
             _isOpening = true;
             _overview.Refresh();
@@ -66,7 +67,7 @@ internal sealed class ProjectSyncNotices : IDisposable
 
     private void Clear()
     {
-        _file = null;
+        _file = _canonicalFile = null;
         _read.Clear();
         foreach (Subject subject in _shown.Keys.ToArray()) Dismiss(subject);
     }
@@ -83,7 +84,7 @@ internal sealed class ProjectSyncNotices : IDisposable
 
         if (_file is not { } file) return;
 
-        IReadOnlyList<SyncedStatus> statuses = _overview.GetStatuses(file);
+        IReadOnlyList<SyncedStatus> statuses = _overview.GetStatuses(file, _canonicalFile);
         Subject[] subjects = [.. statuses.Select(Find).OfType<Subject>()];
         _isOpening = false;
         // That it is open there matters at the beginning, and until it is closed there.
