@@ -41,14 +41,16 @@ public class TimelineBulkSelectionTests
         HeadlessTestHelpers.Render(3);
 
         FAMenuFlyoutSubItem menu = await OpenMenuAsync(host, onElement ? elements[1] : null, onElement ? 2.5 : 3.5);
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Is.EqualTo(new[]
-        {
+        // The menu of an element without a link leaves out the elements linked with it.
+        string[] linked = onElement ? [] : [Strings.SelectLinkedElements];
+        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Is.EqualTo((string[])
+        [
             Strings.SelectAll,
-            Strings.SelectLinkedElements, Strings.SelectLayerElements, Strings.SelectElementsAtPosition,
+            .. linked, Strings.SelectLayerElements, Strings.SelectElementsAtPosition,
             Strings.SelectPrecedingElements, Strings.SelectFollowingElements,
             Strings.SelectPrecedingElementsAllLayers, Strings.SelectFollowingElementsAllLayers,
             Strings.InvertSelection, Strings.DeselectAll
-        }));
+        ]));
         HeadlessCapture.SaveIfRequested(Item(menu, Strings.SelectFollowingElements), nameof(TimelineBulkSelectionTests),
             $"submenu-{onElement}-{scale}");
         HeadlessCapture.SaveIfRequested(menu, nameof(TimelineBulkSelectionTests), $"context-{onElement}-{scale}");

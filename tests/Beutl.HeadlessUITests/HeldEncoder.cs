@@ -26,10 +26,10 @@ internal sealed class HeldEncoder : ControllableEncodingExtension
 
         public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
         {
-            using AudioBuffer? firstHalf = await samples.ReadNextSamples((int)(samples.SampleCount / 2));
-            // A report that follows the start too closely is not published.
+            // A report that follows the start too closely is not published, but on a slow machine it may come later than
+            // that. One read after the wait gives one report on any machine.
             await Task.Delay(OutputProgressTracker.PublishInterval * 2, token);
-            using AudioBuffer? next = await samples.ReadNextSamples(1);
+            using AudioBuffer? firstHalf = await samples.ReadNextSamples((int)(samples.SampleCount / 2));
             owner.Started.TrySetResult();
             await owner.Release.Task.WaitAsync(token);
             await File.WriteAllTextAsync(OutputFile, "encoded", token);

@@ -12,10 +12,12 @@ Values are given with the key or file that holds them. If the two differ, the co
 
 ## What a screen says
 
-- Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name.
+- Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name. `ChoiceNameTests` finds the choices of the property panel that have none.
 - Use the terms of video editing, such as **Linear**, **Ease Out**, and **Group**, and the word that Beutl's resources already have. Do not replace a term with a casual phrase. Headings are short and plain, such as **Details** or **Other**. Items on the timeline are elements, not clips. [UI text conventions](ui-text-conventions.md) covers menus.
 - Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
 - Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.
+- What another computer does starts with its name, such as **Studio PC · 43%**. While nothing is heard of it, that text has the color of a warning and not that of a failure, as the work goes on there.
+- Where a row has one line below its name, what the user may want to act on takes the place of what one can do without, such as **Conflicting changes** in place of the folder of a project (`ProjectSyncLine`). It has the accent color when there is something new, and that of a warning when the user has to decide.
 - A text that is cut off shows in full in its tooltip. On the timeline it shows in full in its place, while the pointer is on it.
 
 ## Spacing
@@ -30,9 +32,10 @@ These are fixed:
 | Bar at the top of a tool tab | 38 px high, with a line below | `ToolTabBar` |
 | Field, and heading of a row that opens | 32 px high | `PropertyFieldHeight` |
 | Between two fields, beside and below each other | 8 px | `PropertyFieldsPanel` |
-| Popup with fields | 8 px on all sides | `PropertyFieldFlyoutPresenter` |
+| Popup with fields | 8 px on all sides | `FlyoutPresenter` in `Popups.axaml`, the default |
 | Popup with a list | 4 px on all sides | `CompactFlyoutPresenterTheme` |
 | Head of a popup, with its title, tabs, or close button | 40 px high | `DraggablePickerFlyoutPresenter` and the other presenters beside it |
+| Foot of a popup or a panel, with its buttons | 8 px around buttons that are 32 px high, with a line above | `PopupFoot`, or the panel itself |
 
 ## Alignment
 
@@ -107,6 +110,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A value that changes over time, and a warning | `SystemFillColorCaution` | #E8A33D |
 | What succeeded | `SystemFillColorSuccess` | #3FB76B |
 | What failed or destroys something | `SystemFillColorCritical` | #F0555C |
+| What an agent has just changed, over pictures and elements of any color | `AgentEditMarks.Colors`, one for each agent that works at the same time | #B49CFF, then #5FD3BC, #F28FC0, #B5D95C |
 
 - In a view, use the brush of a role. The keys with `Color` in them are colors, and the brush has the same key with `Brush` at its end, as in `TextFillColorSecondaryBrush`. The others, such as `PropertyFieldBackground`, are brushes already.
 - Fills are white over the surface, so they look alike on a window and on a popup. Under the pointer a fill is 3 points stronger, and pressed 2 points weaker.
@@ -126,29 +130,61 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
+| A dialog with fields | `LargeContentDialog`, with `FitsContentHeight` when it has only a few of them |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
-| A color | `SimpleColorPickerButton`, or `SimpleColorPicker` in a popup, there with the theme `SimpleColorPickerWithFields` if the popup has fields |
+| A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
+| A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |
+| A popup with many things to pick one from | `SearchablePickerFlyout`, or `LibraryItemPickerHelper` for what is in the library |
+| Any other popup | `Flyout`, whose title has the theme `PopupTitle`, and the titles of its sections `PopupSectionTitle`. One with a list has `CompactFlyoutPresenterTheme` |
+| The frame of a `Popup` | `Border` with the theme `PopupBorder` |
+| A field in a popup that is made in code | `PopupFields` |
+| A button with words among fields | `Button` with the theme `PropertyActionButton` |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
-| A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel` |
+| A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel`, and its texts in `SettingsSearchIndex`, by which the search of the settings finds it |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
 | A box in the bar of a tab, such as a search | `TextBox` with `ToolTabBarTextBoxTheme`: as high as the buttons, and like them without a fill until the pointer is on it |
 | Kinds of things in a tool tab, which each need a page | `TabStrip` with the class `toolTabNavigation`, with their names, in a row below the bar |
+| A context menu with many items, a few of which are wanted most of the time | `NearestFirstMenuFlyout`, with the group of those items first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
+| Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
+
+## Popups
+
+A popup is a piece of the panel that it opens over, so look at both in one capture, not at the popup alone.
+
+- It has the fields of the property panel, with their names in them, and not labels above plain boxes. Its title, its fields, and its buttons have the same left edge.
+- The head has the title on the left, in the normal weight. Its buttons are on the right, and the last one is 6 px from the right edge, as far as from the top. So is a button at the end of a row or in the corner of a tile: as far from that side as from the top. A title that comes from a menu loses the ellipsis, which stood for the popup.
+- What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
+- One with many things to pick one from, such as an effect or a font, looks like the library tab, with the same headings, tiles, and rows (`LibraryItemPickerFlyoutPresenter`). A search field that has the focus takes the place of the title. A click or Enter picks a thing and closes the popup, so it has no foot. Its size stays while one searches.
 
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
+- What an effect is still working out, such as the removal of a background, is a row above its fields (`BackgroundRemovalPropertiesView`): what happens, how far it is and about how long it takes, a thin bar, and the button that stops it, goes on, or tries again. There is no row once nothing is left to do.
+- Something that a result leaves out and that one may want to put right, such as the frames on which a picked subject is not seen, is told in that row too, as a warning with a link that moves the playhead there. It is only told once the work is done and nothing else has the row.
+- A choice that is made on the preview, such as which subjects stay (`BackgroundRemovalSubjects`), has a switch in the panel. Taking the choice starts it, and a button below the field starts it again. The field is only there where a click has an effect.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
+- A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
+
+## The node graph
+
+- An input that has a value is a field of the property panel, with its port at the edge of the node beside the value. It offers what the field in the panel does: the diamond, the menu, and the window of a brush.
+- A wire takes the place of the value alone. The name stays, and a row of one line keeps its height, so nothing below it moves when a wire comes or goes. A field of several lines, such as a text, shrinks to the line of its name.
+- What the object in an input has, such as the brush of a stroke, opens in place below a heading, since a window has no ports. The swatch in the heading still opens the window.
+- Every name in a node starts at one line (`FieldLayout.NodeTextInset`), which leaves room for the arrow of a heading. Where a node is made narrow, its own name goes on in the next line, and the names of its inputs are cut off.
+- Ports without a field stand in two columns, the inputs at the left and the outputs at the right (`NodeRowsPanel`), so that the wires from one effect to the next are straight. A wire drops anywhere on such a row, and takes the port that it can end at.
+- An input that does nothing as things are, such as the width of a text that does not wrap, has no row unless it is connected.
+- A choice is always a list there, as a node has no room for its words beside each other. Properties that share a row in the panel, such as a width and a height, have a row each, with a port of its own.
 
 ## The preview
 
@@ -160,16 +196,21 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 - What is drawn over the frame, such as a handle or a path, has fixed colors with a dark edge, as any picture can be under it, and keeps its size at any zoom. Accent is for what changes the object, and the amber of keyframes for what has a time.
 - The path of a selected object that moves (`MotionPathOverlay`) is there without being asked for, and nothing shows for one that does not move. A hollow diamond is a keyframe of X or Y alone, and stays on its line until the pointer is clearly off it. What cannot be changed is pale.
 - While inputs are added to the scene, a click on an element opens a menu of its properties at the pointer (`SceneInputChoiceList`), and selects nothing. The menu stays open for the next choice, has what is changed most often first, and takes the element's fields from the property panel. The next click at the same place is for the element below, and one in a group comes before the group. The handles and the bar are away meanwhile, with every tool but the hand.
+- What an agent has just changed has a frame and a tag that says what it was (`AgentMarkOverlay`), and a ring on the timeline. It says what is done, since an edit is there at once. The tag goes on with the agent, and thin frames stay after its turn until the user does the next thing. The selection, the playhead, and what the user is doing stay as they are: what is selected keeps its handles and gets the tag alone, and a change at another time has a button at the bottom that goes there.
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
 - Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found, such as a caret, has a thin edge in white or black as well, since the picture can have any color.
 - What is typed, dragged, or chosen is in the picture at once. A drag is one step of the history, and so is the editing of a text, from the first letter until it is left. While it goes on, the undo keys take back what was typed, a word at a time.
+- While subjects are picked (`SubjectPickOverlay`), the preview shows the frame of the file uncut where the element has it, with the handles and the bar away. What is picked is tinted in the accent color, more weakly what a click at the pointer would pick, and each click leaves a dot, white where it adds and red where it takes away. Each click is one step of the history. A bar at the bottom (`subjectPickBar`) says what to click, takes the last click of this picking back, and has **Cancel** (Escape), which takes back those of this picking, and **Done** (Enter) in the accent color, which keeps them. Nothing under the bar is picked. Playback, another element, and another tool end picking as **Done** does. Picking that ends with nothing picked leaves the field at all of them.
 - A new text has letters, which are selected, so that what is typed takes their place. A text that is left without letters gets its old ones back, since it could not be found again.
 
 ## The timeline
 
 - An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.
+- An element whose media are still on their way from another computer is dark as well, and how much of them is there stands after its name (`MediaArrivals`). The preview says it for what is at the present time, in its lower left corner.
 - The name stays at the left edge of the view while its element scrolls past it.
 - A keyframe is a filled diamond, and the outline of one is where a loop repeats a keyframe. In a graph, what a loop makes is dashed.
+- While something is still worked out for an element, such as the removal of its background, a thin line at its bottom shows which part of it is done (`ElementAnalysisLine`). The marks of keyframes move up to stand above it, and there is no line once all of it is done.
+- A frame that has something of its own, such as the clicks that pick a subject, has a round dot on the element (`ElementPickMarks`), above the line of the analysis and above the marks of keyframes where there are any.
 - The name of a marker is on a tag in the ruler, below the times, and ends before the next marker. The tag is a handle: a drag on it moves the marker.
 - A tag that has no room for more than an ellipsis is left out, or is a plain mark for a marker.
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
@@ -203,8 +244,16 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 ## Interaction
 
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.
+- A dialog that makes something starts with the settings of what is open where it was asked for, such as the size and the frame rate of the open scene for a new one. Fixed values are for when nothing is open.
+- What keeps a long task from starting is told before the button is pressed, above the settings of the task, with how to put it right. Where Beutl can do that itself, the notice has a link for it, as in the export panel (`ExportNoticeViewModel`).
 - A click on a row of a list of choices applies it, as in the list of dock layouts. A check mark only says what is chosen or done; it is not the button of a row.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input. That button also shows the state of the property: keyframes, an expression, or a link.
+- The menu of a thing lists only what can be done with it as it is now, such as the analyses that a sound has, and leaves out the rest. A menu that shows what cannot be used is too long to find anything in.
+- What takes long or fills the drive, such as getting a project from another computer, does not begin with a click on its row. The click opens the menu, whose item says what happens.
+- An item in the menu of a selected element that gives a value, such as a color or a lock, gives it to every element that is selected with it, in one step of the history. Those that cannot take it stay as they are, as a locked element keeps its color but can be unlocked. The check of such an item shows the state of the element that was clicked, or of the first of the others while that one cannot take the value. A click gives the other state to all of them, so they are the same afterwards, and a second click turns them back.
+- What a menu is opened for most often is the nearest to the pointer (`NearestFirstMenuFlyout`). The groups of the menu are in the opposite order when it opens above the pointer.
+- Every item of a menu has its name, also Copy and Delete. A row of icons without names saves room, but one has to find out what they stand for.
+- An item of a menu that is on or off is named after what it shows, such as **Thumbnails**, and is checked while that is there. It is not named after the change, such as "Disable Thumbnails".
 - What is done to a part of a text, such as giving it a reading, is in the menu that the text has while it is edited (`PropertyEditor.TextMenu`), after a separator. It is off while nothing suitable is selected.
 - One value that a command still needs, such as that reading, is a field in a small popup below the text. Enter or a click elsewhere applies it, as in any field, and Escape leaves everything as it was.
 - A length that belongs to the size of a text, such as its letter and line spacing, is a percentage of that size, so that it looks the same after the size changes.

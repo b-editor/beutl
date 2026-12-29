@@ -37,6 +37,58 @@ public class GraphEditorInteractionTests
         Assert.That(graph.Position(graph.Second).X - left, Is.EqualTo(32).Within(0.5));
     }
 
+    // The content is no higher than the view before the fit, and higher after it.
+    [AvaloniaTest]
+    public async Task The_first_fit_all_shows_every_key_when_it_makes_the_graph_scroll()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 100;
+        graph.Model.ScaleY.Value = 0.5;
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        Assert.That(scroll.Extent.Height, Is.EqualTo(scroll.Viewport.Height), "the graph scrolls before the fit");
+
+        graph.View.Focus();
+        graph.FitAll();
+
+        double top = scroll.TranslatePoint(default, graph.Window)!.Value.Y;
+        double above = graph.Position(graph.Second).Y - top;
+        double below = top + scroll.Viewport.Height - graph.Position(graph.First).Y;
+        Assert.Multiple(() =>
+        {
+            Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
+            Assert.That(above, Is.EqualTo(32).Within(0.5), "room above the highest key");
+            Assert.That(below, Is.EqualTo(32).Within(0.5), "room below the lowest key");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_first_vertical_zoom_keeps_the_pointer_anchor_when_it_makes_the_graph_scroll()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 100;
+        graph.Model.ScaleY.Value = 1;
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        Assert.That(scroll.Extent.Height, Is.EqualTo(scroll.Viewport.Height), "the graph scrolls before the zoom");
+        var ruler = graph.View.FindControl<GraphEditorScale>("verticalScale")!;
+        Point pointer = ruler.TranslatePoint(new Point(20, 180), graph.Window)!.Value;
+        double y = ruler.TranslatePoint(new Point(20, 180), scroll)!.Value.Y;
+        graph.HitTest(pointer);
+        double value = graph.Model.Baseline.Value - scroll.Offset.Y - y;
+
+        graph.Window.MouseWheel(pointer, new Vector(0, 1), GraphScope.CommandModifier);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
+            Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - y) / graph.Model.ScaleY.Value,
+                Is.EqualTo(value).Within(0.01), "the value under the pointer");
+        });
+    }
+
     [AvaloniaTest]
     [TestCase(RawInputModifiers.None, false)]
     [TestCase(RawInputModifiers.Alt, false)]

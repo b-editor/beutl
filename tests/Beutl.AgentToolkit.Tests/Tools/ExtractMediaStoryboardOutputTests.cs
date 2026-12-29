@@ -388,7 +388,7 @@ public sealed class ExtractMediaStoryboardOutputTests
         Assert.That(reader.ReadVideo(frameIndex, out Ref<Bitmap>? frame), Is.True);
         using (frame)
         {
-            Bitmap source = frame.Value;
+            Bitmap source = frame!.Value;
             Bitmap? scaled = null;
             try
             {

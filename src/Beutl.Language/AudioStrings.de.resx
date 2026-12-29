@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Effektanteil (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Hall</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Nachhallzeit (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Raumgröße (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Dämpfung (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Vorverzögerung (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Mischung (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Gruppe</value>
   </data>
@@ -73,6 +91,27 @@
   </data>
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Filtertyp</value>
+  </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Tiefpass</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Hochpass</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Bandpass</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Kerbfilter</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Glocke</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Tiefen-Shelf</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Höhen-Shelf</value>
   </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Frequenz (Hz)</value>
@@ -328,6 +367,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Wiederholt den Sound nach einer einstellbaren Verzögerung (Echo, Audio-Delay / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Fügt dem Klang die Reflexionen eines Raums oder Saals hinzu (Hall, Nachhall, Raum, Saal, Atmosphäre / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Hebt oder senkt den Pegel einzelner Frequenzbänder (EQ, grafischer Equalizer, Klangregelung / EQ, graphic equalizer, tone control).</value>

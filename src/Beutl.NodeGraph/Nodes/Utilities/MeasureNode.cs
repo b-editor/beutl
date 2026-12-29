@@ -12,7 +12,8 @@ public partial class MeasureNode : GraphNode
         Y = AddOutput<float>("Y", NodePortDisplays.Y);
         Width = AddOutput<float>("Width", NodePortDisplays.Width);
         Height = AddOutput<float>("Height", NodePortDisplays.Height);
-        Input = AddInput<RenderNode>("Output", NodePortDisplays.Output);
+        // Saved files know it by this name.
+        Input = AddInput<RenderNode>("Output", NodePortDisplays.Input);
     }
 
     public OutputPort<float> X { get; }

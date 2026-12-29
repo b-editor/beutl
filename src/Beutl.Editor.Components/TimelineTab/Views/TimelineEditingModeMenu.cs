@@ -7,22 +7,20 @@ using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
-// The items of the Editing Mode submenu that the timeline's and the clips' context menus share. timelinePath is
-// the binding path from the menu's data context to the TimelineTabViewModel.
+// The items of the Editing Mode submenu of the timeline's context menu, whose data context is the TimelineTabViewModel.
 internal static class TimelineEditingModeMenu
 {
-    public static void Populate(FAMenuFlyoutSubItem menu, string timelinePath)
+    public static void Populate(FAMenuFlyoutSubItem menu)
     {
-        menu.Items.Add(CreateToggle(timelinePath, "IsRazorMode", "timeline.toggleRazorMode", Strings.RazorTool, Icon.Cut));
-        menu.Items.Add(CreateToggle(timelinePath, "IsSlipMode", "timeline.toggleSlipMode", Strings.SlipTool));
-        menu.Items.Add(CreateToggle(timelinePath, "IsRollMode", "timeline.toggleRollMode", Strings.RollTool));
-        menu.Items.Add(CreateToggle(timelinePath, "IsSlideMode", "timeline.toggleSlideMode", Strings.SlideTool));
+        menu.Items.Add(CreateToggle("IsRazorMode", "timeline.toggleRazorMode", Strings.RazorTool, Icon.Cut));
+        menu.Items.Add(CreateToggle("IsSlipMode", "timeline.toggleSlipMode", Strings.SlipTool));
+        menu.Items.Add(CreateToggle("IsRollMode", "timeline.toggleRollMode", Strings.RollTool));
+        menu.Items.Add(CreateToggle("IsSlideMode", "timeline.toggleSlideMode", Strings.SlideTool));
         menu.Items.Add(new FAMenuFlyoutSeparator());
-        menu.Items.Add(CreateToggle(timelinePath, "IsRippleEnabled", "timeline.toggleRippleMode", Strings.RippleEdit));
+        menu.Items.Add(CreateToggle("IsRippleEnabled", "timeline.toggleRippleMode", Strings.RippleEdit));
     }
 
-    private static FAToggleMenuFlyoutItem CreateToggle(
-        string timelinePath, string property, string commandId, string text, Icon? icon = null)
+    private static FAToggleMenuFlyoutItem CreateToggle(string property, string commandId, string text, Icon? icon = null)
     {
         var item = new FAToggleMenuFlyoutItem
         {
@@ -36,7 +34,7 @@ internal static class TimelineEditingModeMenu
 
         item.Bind(
             FAToggleMenuFlyoutItem.IsCheckedProperty,
-            new ReflectionBinding($"{timelinePath}{property}.Value") { Mode = BindingMode.TwoWay });
+            new ReflectionBinding($"{property}.Value") { Mode = BindingMode.TwoWay });
         return item;
     }
 }

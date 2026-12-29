@@ -344,13 +344,13 @@ internal sealed partial class VectorFieldPanel : Panel
             string? text = isEdited || Editor is not { } editor ? box.Text
                 : IsMixed(i) ? mixed
                 : editor.TextAtRest(i, decimals);
-            cells[i] = Math.Max(Width(text, box), isEdited ? LeastEditedCell : 0);
+            cells[i] = Math.Max(TextWidth(text, box), isEdited ? LeastEditedCell : 0);
         }
 
         return cells;
     }
 
-    private double Width(string? text, TextBox box)
+    private double TextWidth(string? text, TextBox box)
     {
         if (string.IsNullOrEmpty(text)) return 0;
 
@@ -372,7 +372,7 @@ internal sealed partial class VectorFieldPanel : Panel
 
     private double LabelStart() => _name - NameMargin + LabelGap;
 
-    private double LabelEnd() => LabelStart() + Width(_label?.Text, (TextBox)Box(0)) + LabelGap;
+    private double LabelEnd() => LabelStart() + TextWidth(_label?.Text, (TextBox)Box(0)) + LabelGap;
 
     private bool IsMixed(int index)
         => Editor is { } editor && (editor.MixedNumbers & (1 << index)) != 0

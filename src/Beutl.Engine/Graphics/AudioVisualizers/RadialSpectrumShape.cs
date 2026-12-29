@@ -7,7 +7,10 @@ namespace Beutl.Graphics.AudioVisualizers;
 
 public enum RadialSpectrumDirection
 {
+    [Display(Name = nameof(GraphicsStrings.RadialSpectrumDirection_Outward), ResourceType = typeof(GraphicsStrings))]
     Outward,
+
+    [Display(Name = nameof(GraphicsStrings.RadialSpectrumDirection_Inward), ResourceType = typeof(GraphicsStrings))]
     Inward
 }
 

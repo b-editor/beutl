@@ -7,6 +7,7 @@
              xmlns:local="using:Beutl.Editor.Components.ColorGradingProperties.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:media="using:Beutl.Media"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:Beutl.Editor.Components.ColorGradingProperties.ViewModels"
              x:Name="root"
@@ -21,15 +22,22 @@
                 Click="OpenTabClick"
                 Content="{x:Static lang:Strings.EditInTab}" />
 
-        <!--  In the element panel, in place of the button above.  -->
-        <Border x:Name="openField" IsVisible="False" Theme="{StaticResource PropertyFieldBorder}">
+        <!--  In the element panel and in a node, in place of the button above.  -->
+        <Border x:Name="openField"
+                Height="{StaticResource PropertyFieldHeight}"
+                IsVisible="False"
+                Theme="{StaticResource PropertyFieldBorder}">
             <Button Click="OpenTabClick" Theme="{StaticResource PropertyFieldButton}">
-                <DockPanel Margin="10,0,9,0">
+                <DockPanel Margin="0,0,9,0">
                     <icons:FluentIcon DockPanel.Dock="Right"
                                       FontSize="16"
                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                       Icon="Open" />
-                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.EditInTab}" />
+                    <pe:PropertyFieldPanel>
+                        <TextBlock Margin="{StaticResource PropertyFieldNameMargin}"
+                                   VerticalAlignment="Center"
+                                   Text="{x:Static lang:Strings.EditInTab}" />
+                    </pe:PropertyFieldPanel>
                 </DockPanel>
             </Button>
         </Border>

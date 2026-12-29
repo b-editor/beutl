@@ -457,6 +457,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>键位映射</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>搜索设置</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>没有匹配的设置</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>搜索快捷键</value>
   </data>
@@ -925,7 +931,8 @@
     <value>允许 {0} 控制吗？</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} 请求控制这台电脑上的 Beutl。仅当它是你的手机且密钥一致时才允许：{1}</value>
+    <value>请求控制这台电脑上的 Beutl。仅当它是你的手机且密钥一致时才允许。
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>允许</value>

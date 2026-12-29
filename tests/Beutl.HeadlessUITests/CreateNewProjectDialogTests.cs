@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
@@ -889,7 +890,8 @@ public class CreateNewProjectDialogTests
                 }
                 else
                 {
-                    await DoubleClickAsync(shown.Window, templates.ContainerFromIndex(template)!);
+                    HeadlessTestHelpers.DoubleClick(
+                        shown.Window, HeadlessTestHelpers.Center(templates.ContainerFromIndex(template)!, shown.Window));
                 }
             }
 
@@ -921,6 +923,40 @@ public class CreateNewProjectDialogTests
         }
     }
 
+    // As in the new scene dialog (#6218).
+    [AvaloniaTest]
+    public async Task A_second_Enter_while_the_dialog_closes_does_not_create_the_project_again()
+    {
+        await TestReset.ResetShellAsync();
+        using var disk = new HeldDisk();
+        disk.Release();
+        CreateNewProjectViewModel viewModel = CreateViewModel(NewLocation(), disk);
+        int created = 0;
+        using IDisposable counter = viewModel.Create.Subscribe(() =>
+        {
+            created++;
+            return Task.CompletedTask;
+        });
+        try
+        {
+            await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+            await AnsweredAsync(viewModel);
+            int clicks = 0;
+            shown.Dialog.PrimaryButtonClick += (_, _) => clicks++;
+
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await shown.Closed.WaitAsync(s_answerTimeout);
+            Assert.That((clicks, created), Is.EqualTo((2, 1)));
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     private static readonly TimeSpan s_answerTimeout = TestLimits.Hang;
 
     private static readonly GitAvailability s_installedGit =
@@ -945,26 +981,6 @@ public class CreateNewProjectDialogTests
 
     private static object? NameError(NewDocumentViewModel viewModel)
         => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
-
-    // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
-    // default), so it is made apart, and the double click follows once that window has passed.
-    private static async Task DoubleClickAsync(Window window, Control control)
-    {
-        Point point = HeadlessTestHelpers.Center(control, window);
-        window.MouseMove(point);
-        Press();
-        HeadlessTestHelpers.Settle(4);
-        await Task.Delay(1000);
-        Press();
-        Press();
-        HeadlessTestHelpers.Settle(4);
-
-        void Press()
-        {
-            window.MouseDown(point, MouseButton.Left);
-            window.MouseUp(point, MouseButton.Left);
-        }
-    }
 
     private static void PressKey(TopLevel topLevel, PhysicalKey key)
     {

@@ -218,7 +218,7 @@ internal sealed class MotionPathEdit
                 var keyFrame = new KeyFrame<float>
                 {
                     KeyTime = { Value = animation.ToLocal(key.Time) },
-                    Value = { Value = axis.Edited.Value },
+                    Value = { Value = axis.Edited!.Value },
                 };
                 if (readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
                 animation.KeyFrames.Add(keyFrame, out _);

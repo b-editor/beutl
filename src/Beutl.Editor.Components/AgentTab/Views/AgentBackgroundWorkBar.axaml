@@ -42,9 +42,9 @@
             <Flyout Placement="TopEdgeAlignedLeft" VerticalOffset="-5"
                     FlyoutPresenterClasses="agent-background-work" OverlayDismissEventPassThrough="True">
                 <Grid x:Name="WorkFlyoutBody" RowDefinitions="Auto,*" ClipToBounds="True">
-                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="12,8">
+                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="8,0" Height="40">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBlock Text="{x:Static lang:AgentStrings.BackgroundWork}" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock Text="{x:Static lang:AgentStrings.BackgroundWork}"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Text="{Binding BackgroundWorkCount}" Classes="agent-caption" VerticalAlignment="Center" />
                             <Button x:Name="StopWorkTurnButton" Grid.Column="2" Theme="{StaticResource TransparentButton}"

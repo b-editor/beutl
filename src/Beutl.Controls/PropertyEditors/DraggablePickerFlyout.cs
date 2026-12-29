@@ -3,6 +3,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 
+using Beutl.Language;
 using FluentAvalonia.Core;
 using FluentAvalonia.UI.Controls.Primitives;
 
@@ -17,13 +18,17 @@ public abstract class DraggablePickerFlyout<TPicker> : FAPickerFlyoutBase
 
     public TPicker ColorPicker => _picker ??= new TPicker();
 
+    // What the color is for, or null for just a color.
+    public string? Title { get; set; }
+
     public event TypedEventHandler<DraggablePickerFlyout<TPicker>, EventArgs>? Confirmed;
 
     protected override Control CreatePresenter()
     {
-        var pfp = new SimpleColorPickerFlyoutPresenter()
+        var pfp = new DraggablePickerFlyoutPresenter
         {
-            Content = ColorPicker
+            Width = 300,
+            Content = ColorPicker,
         };
         pfp.Confirmed += OnFlyoutConfirmed;
         pfp.Dismissed += OnFlyoutDismissed;
@@ -58,6 +63,7 @@ public abstract class DraggablePickerFlyout<TPicker> : FAPickerFlyoutBase
 
         if (Popup.Child is DraggablePickerFlyoutPresenter pfp)
         {
+            pfp.Title = Title ?? GraphicsStrings.Color;
             pfp.ShowHideButtons = ShouldShowConfirmationButtons();
         }
 

@@ -30,7 +30,7 @@
                 <StackPanel MaxWidth="320" Spacing="4">
                     <Border Padding="16,4">
                         <StackPanel Spacing="4">
-                            <TextBlock FontSize="11"
+                            <TextBlock FontSize="12"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        Text="{x:Static lang:Strings.VersionControl_CurrentBranch}" />
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -39,7 +39,6 @@
                                                   Icon="BranchFork" />
                                 <TextBlock Grid.Column="1"
                                            VerticalAlignment="Center"
-                                           FontWeight="SemiBold"
                                            Text="{Binding CurrentBranchName.Value}"
                                            TextTrimming="CharacterEllipsis" />
                                 <StackPanel Grid.Column="2"
@@ -58,7 +57,7 @@
                     <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
                     <TextBlock Margin="16,4,16,0"
-                               FontSize="11"
+                               FontSize="12"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Text="{x:Static lang:Strings.VersionControl_Branches}" />
 
@@ -81,7 +80,7 @@
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock Grid.Column="1"
                                                        VerticalAlignment="Center"
-                                                       FontSize="11"
+                                                       FontSize="12"
                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                        IsVisible="{Binding IsRemote}"
                                                        Text="{x:Static lang:Strings.VersionControl_RemoteBranch}" />

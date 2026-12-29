@@ -50,7 +50,7 @@ public sealed partial class ElementView
 
     // A name that its tag cuts off shows as a whole while the pointer is on it.
     private void UpdateHoveredName(PointerEventArgs e)
-        => nameHost.ShowsWholeName = nameHost.Tag.Contains(e.GetPosition(nameHost));
+        => nameHost.ShowsWholeName = nameHost.TagBounds.Contains(e.GetPosition(nameHost));
 
     protected override void OnPointerExited(PointerEventArgs e)
     {

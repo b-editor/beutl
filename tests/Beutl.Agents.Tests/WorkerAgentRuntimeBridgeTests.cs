@@ -90,7 +90,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(timeline.OfType<AgentAssistantTextDelta>().Select(item => item.Text), Is.EqualTo(new[] { "hello ", "from ACP" }));
             Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single().Text, Is.EqualTo("hello from ACP"));
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().Text, Is.EqualTo("thinking"));
-            Assert.That(timeline.OfType<AgentPlanUpdated>().Single().Steps.Single().Status, Is.EqualTo(AgentPlanStepStatus.InProgress));
+            Assert.That(timeline.OfType<AgentPlanUpdated>().Single(p => p.PlanId is null).Steps.Single().Status, Is.EqualTo(AgentPlanStepStatus.InProgress));
+            var plans = timeline.OfType<AgentPlanUpdated>().Where(p => p.PlanId != null).ToArray();
+            Assert.That(plans.Select(p => p.PlanId), Is.EqualTo(new[] { "a", "b", "a", "b" }));
+            Assert.That(plans.Select(p => p.Markdown), Is.EqualTo(new string?[] { null, "**Review** b", "**Review** a", null }));
+            Assert.That(plans.Select(p => p.Steps.SingleOrDefault()?.Text), Is.EqualTo(new string?[] { "Edit a", null, null, "Edit b" }));
+            Assert.That(plans.SelectMany(p => p.Steps).All(s => s.Status == AgentPlanStepStatus.Completed), Is.True);
+            Assert.That(JsonSerializer.Serialize(plans), Does.Not.Contain("private-plan.md"));
+            Assert.That(timeline.OfType<AgentPlanRemoved>().Select(p => p.PlanId), Is.EqualTo(new[] { "a", "unknown" }));
             Assert.That(timeline.OfType<AgentToolCallStarted>().Single().McpServerName, Is.EqualTo("beutl"));
             Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().MimeType, Is.EqualTo("image/png"));
             Assert.That(requests.Single().McpServerName, Is.EqualTo("beutl"));
@@ -382,6 +389,72 @@ public sealed class WorkerAgentRuntimeBridgeTests
                 Assert.That(entries.OfType<AgentContextUsageUpdated>().Select(entry => entry.Usage.UsedTokens), Does.Contain(240L));
             });
         }
+    }
+
+    [Test]
+    public async Task ClaudeFallsBackToModelWindowWhenFirstContextUsageRequestTimesOut()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var request = Turn(session, "phase4 usage timeout");
+        var response = await bridge.RunTurnAsync(request, _timeout.Token);
+
+        Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+        Assert.That(ReadMockLog(), Does.Contain("claude get_context_usage"));
+        var completed = entries.OfType<AgentTurnCompleted>().Single(entry => entry.TurnId == request.TurnId);
+        Assert.That(completed.ContextUsage, Is.EqualTo(new AgentContextUsage(118_000, 1_000_000, 113_000, 5_000, 20_000)));
+    }
+
+    [Test]
+    public async Task ClaudeUsesTheEffectiveWindowForResultsAndStreamsPerModel()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        foreach (var (suffix, stream, result) in new[]
+        {
+            ("limited", 200_000, 400_000),
+            ("limited", 400_000, 400_000),
+            ("timeout", 400_000, 400_000),
+            ("switch", 200_000, 1_000_000)
+        })
+        {
+            var request = Turn(session, "phase4 usage " + suffix);
+            var response = await bridge.RunTurnAsync(request, _timeout.Token);
+            Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+            var turn = entries.Where(entry => entry.TurnId == request.TurnId);
+            Assert.That(turn.OfType<AgentContextUsageUpdated>().First().Usage.ContextWindowTokens, Is.EqualTo(stream), suffix);
+            Assert.That(turn.OfType<AgentTurnCompleted>().Single().ContextUsage,
+                Is.EqualTo(new AgentContextUsage(118_000, result, 113_000, 5_000, 20_000)), suffix);
+        }
+        Assert.That(ReadMockLog().Count(line => line == "claude get_context_usage"), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task ClaudeAsksForUncheckedAutoCallsWithoutGrantingSessionAccess()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        AgentPermissionRequest? prompt = null;
+        bridge.PermissionHandler = (request, _) =>
+        {
+            prompt = request;
+            return Task.FromResult(AgentPermissionDecision.AllowAlways);
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = AgentPermissionMode.Auto };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "unchecked"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog(), Does.Contain("claude ask unchecked").And.Contain("updated=undefined"));
+            Assert.That(prompt?.Options?.Select(option => option.Decision), Is.EqualTo(new[]
+            {
+                AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce, AgentPermissionDecision.RejectAlways
+            }));
+        });
     }
 
     [TestCase("phase4 usage", 150_000)]
@@ -990,8 +1063,32 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    private async Task WaitForPendingContextQuery()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        while (!File.Exists(Path.Combine(_directory.FullName, "context-pending")))
+            await timer.WaitForNextTickAsync(_timeout.Token);
+    }
+
     [Test]
-    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands()
+    public async Task ClaudeAnswersInputAcceptedDuringContextQuery()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "phase4 usage timeout");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await WaitForPendingContextQuery();
+
+        Assert.That(await bridge.SteerTurnAsync(turn with { Text = "say hello" }, _timeout.Token), Is.True);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Hello again"));
+    }
+
+    [TestCase("work until interrupted")]
+    [TestCase("phase4 usage timeout")]
+    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands(string prompt)
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
@@ -1005,9 +1102,12 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var first = Turn(session, "leave a command running");
         await bridge.RunTurnAsync(first, _timeout.Token);
-        var stopped = Turn(session, "work until interrupted");
+        var stopped = Turn(session, prompt);
         var run = bridge.RunTurnAsync(stopped, _timeout.Token);
-        await working.Task.WaitAsync(_timeout.Token);
+        if (prompt == "phase4 usage timeout")
+            await WaitForPendingContextQuery();
+        else
+            await working.Task.WaitAsync(_timeout.Token);
         await bridge.CancelTurnAsync(session.ThreadId, stopped.TurnId, _timeout.Token);
         Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
 
@@ -1355,6 +1455,100 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(claude[0].DisplayName, Is.EqualTo("Claude Opus Test"));
         Assert.That(claude[0].ReasoningEfforts, Is.EqualTo(new[] { "low", "high" }));
         Assert.That(ReadMockLog(), Does.Not.Contain("thread/start").And.Not.Contain("claude prompt"));
+    }
+
+    [TestCase("supported", 1, 0)]
+    [TestCase("unsupported", 0, 1)]
+    [TestCase("method-not-found", 1, 1)]
+    [TestCase("empty", 1, 1)]
+    [TestCase("omitted", 1, 1)]
+    [TestCase("null", 1, 1)]
+    [TestCase("empty-model-options", 1, 1)]
+    [TestCase("empty-model-groups", 1, 1)]
+    [TestCase("empty-first-model", 1, 1)]
+    [TestCase("effort", 1, 1)]
+    [TestCase("legacy", 1, 1)]
+    public async Task AcpColdModelDiscovery(string preview, int previews, int sessions)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var request = DiscoveryRequest(AgentProviderKind.Acp, "acp");
+        var models = await bridge.ListModelsAsync(request with
+        {
+            Environment = new Dictionary<string, string>(request.Environment!) { ["BEUTL_MOCK_ACP_PREVIEW"] = preview }
+        }, _timeout.Token);
+        var log = ReadMockLog();
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.Count(line => line == "acp initialize"), Is.EqualTo(1));
+            Assert.That(log.Count(line => line == "session/options"), Is.EqualTo(previews));
+            Assert.That(log.Count(line => line == "session/new"), Is.EqualTo(sessions));
+            Assert.That(log.Count(line => line == "session/load"), Is.Zero);
+            Assert.That(log.Count(line => line == "session/close"), Is.EqualTo(sessions));
+        });
+        if (preview == "legacy")
+        {
+            Assert.That(models.Select(m => (m.Id, m.DisplayName, m.IsProviderDefault)),
+                Is.EqualTo(new[] { ("first", "First", false), ("second", "Second", true) }));
+            Assert.That(models.All(m => m.ReasoningEfforts.Count == 0 && m.DefaultReasoningEffort == null), Is.True);
+            return;
+        }
+
+        Assert.That(models.Select(m => m.Id), Is.EqualTo(new[] { "draft", "cinema" }));
+        Assert.That(models.Select(m => m.IsProviderDefault), Is.EqualTo(new[] { true, false }));
+        Assert.That(models.Select(m => m.IsSecondary), Is.All.False);
+        foreach (var model in models)
+            Assert.That(model.ReasoningEfforts, Is.EqualTo(new[] { "fast", "deep" }));
+        Assert.That(models[0].DefaultReasoningEffort, Is.EqualTo("fast"));
+        Assert.That(models[1].DefaultReasoningEffort, Is.Null);
+    }
+
+    [Test]
+    public async Task AcpColdModelDiscoveryFailsWhenPreviewDisconnects()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var request = DiscoveryRequest(AgentProviderKind.Acp, "acp");
+        await Assert.ThatAsync(async () => await bridge.ListModelsAsync(request with
+        {
+            Environment = new Dictionary<string, string>(request.Environment!) { ["BEUTL_MOCK_ACP_PREVIEW"] = "disconnect" }
+        }, _timeout.Token), Throws.TypeOf<AgentRpcException>());
+
+        var log = ReadMockLog();
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.Count(line => line == "acp initialize"), Is.EqualTo(1));
+            Assert.That(log.Count(line => line == "session/options"), Is.EqualTo(1));
+            Assert.That(log.Count(line => line == "session/new"), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task AcpPreviewLeavesSessionResumeReuseAndCommandDiscoveryIntact()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var ct = _timeout.Token;
+        var request = DiscoveryRequest(AgentProviderKind.Acp, "acp");
+        request = request with
+        {
+            Environment = new Dictionary<string, string>(request.Environment!) { ["BEUTL_MOCK_ACP_PREVIEW"] = "supported" }
+        };
+        var cold = await bridge.ListModelsAsync(request, ct);
+        var session = Session(AgentProviderKind.Acp, "acp") with
+        {
+            Environment = new Dictionary<string, string> { ["BEUTL_MOCK_ACP_PREVIEW"] = "supported" }
+        };
+        var opened = await bridge.OpenSessionAsync(session, ct);
+        Assert.That(opened.ExternalSessionId, Is.EqualTo("acp-saved-session"));
+        var live = await bridge.ListModelsAsync(request with { ThreadId = session.ThreadId }, ct);
+        Assert.That(live.Select(m => m.Id), Is.EqualTo(cold.Select(m => m.Id)));
+        await bridge.CloseSessionAsync(session.ThreadId, ct);
+        await bridge.OpenSessionAsync(session with { ExternalSessionId = opened.ExternalSessionId }, ct);
+        var suggestions = await bridge.ListComposerSuggestionsAsync(
+            SuggestionRequest(AgentProviderKind.Acp, "acp") with { Environment = request.Environment }, ct);
+        Assert.That(suggestions.Single().Name, Is.EqualTo("build-plan"));
+        var log = ReadMockLog();
+        Assert.That(log.Count(line => line == "session/options"), Is.EqualTo(1));
+        Assert.That(log.Count(line => line == "session/new"), Is.EqualTo(2));
+        Assert.That(log.Count(line => line == "session/load"), Is.EqualTo(1));
     }
 
     [Test]

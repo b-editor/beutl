@@ -1,9 +1,8 @@
-﻿using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -11,43 +10,27 @@ namespace Beutl.Editor.Components.GraphEditorTab.Views;
 internal sealed class KeyFrameValueScaleFlyout : FAPickerFlyoutBase
 {
     private readonly string _channel;
-    private readonly NumericUpDown _factor = new()
-    {
-        Name = "ScaleFactor",
-        Value = 1,
-        Minimum = -1000000,
-        Maximum = 1000000,
-        Increment = 0.1m,
-        FormatString = "0.###"
-    };
+    private readonly NumberSliderEditor<double> _factor
+        = PopupFields.CreateNumber(Strings.GraphScaleFactor, 1d, -1000000, 1000000, 0.1, "0.###");
 
     public KeyFrameValueScaleFlyout(string channel)
     {
         _channel = channel;
         Placement = PlacementMode.Top;
-        AutomationProperties.SetName(_factor, Strings.GraphScaleFactor);
     }
 
-    public double Factor => (double)(_factor.Value ?? 1);
+    public double Factor => _factor.Value;
 
     public bool IsConfirmed { get; private set; }
 
     protected override Control CreatePresenter()
     {
-        var presenter = new FAPickerFlyoutPresenter
+        var presenter = new DraggablePickerFlyoutPresenter
         {
-            Width = 260,
-            Padding = new Thickness(12),
-            Content = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = $"{Strings.GraphScaleValues} ({_channel})" },
-                    new TextBlock { Text = Strings.GraphScaleFactor },
-                    _factor
-                }
-            }
+            Title = $"{Strings.GraphScaleValues} ({_channel})",
+            Width = 300,
+            ShowHideButtons = true,
+            Content = _factor,
         };
         presenter.Confirmed += (_, _) => OnConfirmed();
         presenter.Dismissed += (_, _) => Hide();
@@ -62,10 +45,8 @@ internal sealed class KeyFrameValueScaleFlyout : FAPickerFlyoutBase
 
     protected override void OnConfirmed()
     {
-        if (!IsOpen || _factor.Value == null) return;
+        if (!IsOpen || !PopupFields.CanConfirm(Popup.Child!)) return;
         IsConfirmed = true;
         Hide();
     }
-
-    protected override bool ShouldShowConfirmationButtons() => true;
 }

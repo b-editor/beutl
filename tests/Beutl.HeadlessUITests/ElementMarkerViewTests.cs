@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -68,7 +69,7 @@ public class ElementMarkerViewTests
             window.MouseDown(center, MouseButton.Left);
             window.MouseUp(center, MouseButton.Left);
             HeadlessTestHelpers.Render(3);
-            Popup popup = window.OpenedPopups.Single(open => open.Child is FAPickerFlyoutPresenter);
+            Popup popup = window.OpenedPopups.Single(open => open.Child is DraggablePickerFlyoutPresenter);
             TextBox name = popup.Child!.GetVisualDescendants().OfType<TextBox>().First();
             Assert.That(name.Text, Is.EqualTo("intro"));
             int beforeEdit = history.UndoCount;
@@ -96,7 +97,7 @@ public class ElementMarkerViewTests
                 Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
                 Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "the clip stays put");
                 Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.False, "a drag opens no editor");
+                Assert.That(window.OpenedPopups.Any(open => open.Child is DraggablePickerFlyoutPresenter), Is.False, "a drag opens no editor");
             });
 
             history.Undo();
@@ -155,7 +156,7 @@ public class ElementMarkerViewTests
             {
                 Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
                 Assert.That(marker.TargetsProperty, Is.False);
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.True,
+                Assert.That(window.OpenedPopups.Any(open => open.Child is DraggablePickerFlyoutPresenter), Is.True,
                     "the new marker's editor opens");
             });
 

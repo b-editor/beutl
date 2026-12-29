@@ -77,7 +77,7 @@ internal sealed class SceneInputChoicesViewModel : IDisposable
 
     private static IEnumerable<IPropertyEditorContext?> FieldsOf(PropertySectionViewModel section) => section switch
     {
-        FieldsSectionViewModel fields => fields.Fields,
+        FieldsSectionViewModel fields => (IEnumerable<IPropertyEditorContext?>)fields.Fields,
         PlacementSectionViewModel placement => [.. placement.Fields, placement.AlignmentX, placement.AlignmentY, placement.Origin],
         _ => [],
     };

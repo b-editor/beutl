@@ -45,6 +45,8 @@ public sealed partial class RemoteDesktopHost
     // Computers that took this one for a phone when they were told, and asked their user about it. They are left alone
     // until they come back to the relay, as after an update, or the user ends a link with them again.
     private readonly HashSet<RemotePublicKey> _tookForPhone = [];
+    // What this computer uses other ones over.
+    private readonly List<RemoteComputerConnection> _used = [];
 
     // The links that are being made and have come to this computer's user.
     public IReadOnlyList<RemoteLinkRequest> LinkRequests
@@ -218,11 +220,17 @@ public sealed partial class RemoteDesktopHost
     private async Task EndLinkAsync(RemotePublicKey computer, bool tell)
     {
         RemoteHost? host;
-        lock (_gate) host = _host;
+        RemoteComputerConnection[] used;
+        lock (_gate)
+        {
+            host = _host;
+            used = [.. _used.Where(connection => connection.Computer.Equals(computer))];
+        }
         host?.Refuse(computer);
         try { _store.Unlink(computer.Value, tell); }
         finally
         {
+            await Task.WhenAll(used.Select(connection => connection.LoseAsync(RemoteComputerError.NotLinked))).ConfigureAwait(false);
             if (host is not null) await host.RevokeAsync(computer).ConfigureAwait(false);
         }
     }
@@ -266,6 +274,7 @@ public sealed partial class RemoteDesktopHost
         RemoteRequestHandler? application = session.RequestHandler;
         session.RequestHandler = (current, method, parameters, cancellationToken) =>
             application is null || method is RemoteComputerMethods.Link or RemoteComputerMethods.Unlink
+                or RemoteContentMethods.Check or RemoteContentMethods.Connect or RemoteContentMethods.Receive
                 ? HandleComputerRequestAsync(current, method, parameters, cancellationToken)
                 : application(current, method, parameters, cancellationToken);
     }
@@ -277,11 +286,14 @@ public sealed partial class RemoteDesktopHost
         {
             RemoteComputerMethods.Link => RemoteComputerMethods.LinkCapability,
             RemoteComputerMethods.Unlink => RemoteComputerMethods.Capability,
+            RemoteContentMethods.Check or RemoteContentMethods.Connect or RemoteContentMethods.Receive => RemoteContentMethods.Capability,
             _ => throw new RemoteRpcException(RemoteErrorCodes.MethodNotFound, $"Unknown method: {method}"),
         };
         if (!session.Supports(capability) || !IsComputer(session))
             throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated, $"{method} needs the \"{capability}\" capability.");
 
+        if (capability == RemoteContentMethods.Capability)
+            return await HandleContentRequestAsync(_options.Contents!, session, method, parameters, cancellationToken).ConfigureAwait(false);
         // Ends this session as well, which says as much as an answer.
         if (method == RemoteComputerMethods.Unlink) await EndLinkAsync(session.Peer, tell: false).ConfigureAwait(false);
         else await AskAsync(session, parameters, cancellationToken).ConfigureAwait(false);
@@ -419,7 +431,44 @@ public sealed partial class RemoteDesktopHost
 
     private bool IsOnline(RemotePublicKey computer) => OnlinePeers.Any(peer => peer.Key == computer.Value);
 
-    private RemoteClient CreateClient(RemotePublicKey computer)
+    // Opens a session with a linked computer. It supports the capabilities that the other computer has as well. notified gets
+    // what the other computer tells by itself.
+    public async Task<RemoteComputerConnection> ConnectAsync(RemotePublicKey computer, IReadOnlyList<string> capabilities,
+        RemoteNotificationHandler? notified = null, CancellationToken cancellationToken = default)
+    {
+        if (!_store.IsLinked(computer)) throw new RemoteComputerException(RemoteComputerError.NotLinked);
+        if (!IsOnline(computer)) throw new RemoteComputerException(RemoteComputerError.Offline);
+        RemoteClient client = CreateClient(computer, capabilities, notified);
+        try
+        {
+            RemoteConnection opened = await client.ConnectAsync(OpenTransport(computer), cancellationToken).ConfigureAwait(false);
+            if (!opened.Session.Supports(RemoteComputerMethods.Capability)) throw new RemoteComputerException(RemoteComputerError.NotLinked);
+            var connection = new RemoteComputerConnection(this, computer, client, _options);
+            bool isRunning;
+            lock (_gate)
+            {
+                _used.Add(connection);
+                isRunning = _run is not null;
+            }
+            // The link can have ended meanwhile, or this computer left the relay, and nobody knew of the connection.
+            if (!_store.IsLinked(computer)) await connection.LoseAsync(RemoteComputerError.NotLinked).ConfigureAwait(false);
+            else if (!isRunning) await connection.LoseAsync(RemoteComputerError.Offline).ConfigureAwait(false);
+            return connection;
+        }
+        catch (Exception ex)
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+            if (RemoteComputerConnection.Explain(ex) is { } error) throw new RemoteComputerException(error, ex);
+            throw;
+        }
+    }
+
+    internal void Forget(RemoteComputerConnection connection)
+    {
+        lock (_gate) _used.Remove(connection);
+    }
+
+    private RemoteClient CreateClient(RemotePublicKey computer, IReadOnlyList<string>? capabilities = null, RemoteNotificationHandler? notified = null)
     {
         RemoteIdentity? identity;
         lock (_gate) identity = _identity;
@@ -427,11 +476,13 @@ public sealed partial class RemoteDesktopHost
             new RemoteClientOptions
             {
                 Info = _options.Info,
-                Capabilities = [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability],
+                Capabilities = [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability, .. capabilities ?? []],
+                NotificationHandler = notified,
+                HandshakeTimeout = _options.HandshakeTimeout,
             });
     }
 
-    private RemoteRelayTransport OpenTransport(RemotePublicKey computer)
+    internal RemoteRelayTransport OpenTransport(RemotePublicKey computer)
     {
         RemoteRelayClient? relay;
         lock (_gate) relay = _relay;
@@ -454,7 +505,7 @@ public sealed partial class RemoteDesktopHost
     }
 
     // False when the computer has not come to the relay within PeerTimeout, or this one has left it for good.
-    private async Task<bool> WaitUntilOnlineAsync(RemotePublicKey computer, CancellationToken cancellationToken)
+    internal async Task<bool> WaitUntilOnlineAsync(RemotePublicKey computer, CancellationToken cancellationToken)
     {
         var known = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler check = (_, _) =>

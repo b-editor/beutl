@@ -40,6 +40,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
+        .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<IEditorWindowHost>(() => this)
         .AddOwned<INotificationService>(() => new WindowNotificationService(
@@ -57,6 +58,9 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.FileBrowserTab.IProjectAssetHost>(() => Workspace.ProjectAssets)
         .Add<Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost>(() => EditorService.AgentWorkspaceHost)
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentReviewSession>(() => new Beutl.Editor.Components.AgentTab.AgentReviewSession(this))
+        .AddOwned<Beutl.Editor.Components.AgentTab.AgentEditMarks>(() => AgentHost.AgentEditObserver.CreateMarks(this))
+        .AddOwned<Beutl.Editor.Components.Helpers.MediaArrivals>(() => new Beutl.Editor.Components.Helpers.MediaArrivals(
+            EditorService.ArrivingFiles, () => _mediaReferences.GetReferences(includeSharedReferences: true)))
         .Add<Scene>(() => Scene)
         .Add<EditViewModel>(() => this)
         .Add<IEditorContext>(() => this)
@@ -65,6 +69,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IPreviewRenderQuality>(() => this)
         .Add<IFrameCacheInvalidator>(() => this)
         .Add<IHistoryNavigator>(() => this)
+        .Add<Beutl.Editor.Components.BackgroundMattes.BackgroundRemovalSession>(() => _backgroundRemoval)
         .Add<HistoryManager>(() => HistoryManager)
         .Add<AutoSaveService>(() => _autoSaveService)
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)
@@ -84,6 +89,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.Helpers.IFullScaleFrameRenderer>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewEyedropper>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
+        .Add<Beutl.Editor.Components.Helpers.IPreviewSubjectPicker>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
         .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.Helpers.IExtensionFinder>(() => EditorService.AppServices.GetService<AppRuntime>())

@@ -19,6 +19,7 @@ public partial class PlayerViewModel : IPreviewEyedropper
     Task<BtlPoint?> IPreviewEyedropper.PickPointAsync(Action<BtlPoint?> hovered, CancellationToken cancellationToken)
     {
         StopPuppetPinPlacement();
+        FinishPickingSubjects();
         return StartPointPick(new PreviewPointPick(hovered), cancellationToken);
     }
 

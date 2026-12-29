@@ -330,7 +330,7 @@
     <value>Chế độ chỉnh sửa</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Chọn nhiều phần tử</value>
+    <value>Chọn</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Các phần tử phía sau</value>
@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Nảy</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Lặp…</value>
   </data>
@@ -833,14 +836,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Hoàn tất chỉnh sửa</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Đưa lên trên cùng</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Hiện tất cả</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Không có hoạt ảnh</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Chưa có dự án nào.</value>
@@ -1130,11 +1127,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Sửa hoạt ảnh trong khung nội tuyến</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Khung nội tuyến</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Đóng khung nội tuyến</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Đưa khung nội tuyến lên đầu</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Bật xem trước trực tiếp</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Tắt hình thu nhỏ</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Không được hỗ trợ</value>
@@ -1265,8 +1268,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Liên kết các phần tử đã chọn</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Bỏ liên kết các phần tử đã chọn</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Liên kết</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Bỏ liên kết</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Kéo phần tử vào đây</value>
@@ -1517,6 +1523,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Độ bão hòa</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Độ chói</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Hiện thanh trượt</value>
   </data>
@@ -1630,6 +1639,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Bật phần tử</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Hình thu nhỏ</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Hiển thị</value>
@@ -3880,7 +3895,7 @@ khi bật ghi lịch sử.</value>
     <value>Đầu ra</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Mức ảnh hưởng (%)</value>
+    <value>Mức ảnh hưởng</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kênh</value>
@@ -4620,11 +4635,11 @@ khi bật ghi lịch sử.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Bản sửa đổi {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Danh mục</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Loại</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tất cả danh mục</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Tham chiếu</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Bắt đầu {0}   Độ dài {1}</value>

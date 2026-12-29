@@ -322,7 +322,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             {
                 if (_editViewModel.FindToolTab<PreviewSettingsTabViewModel>() is { } tab)
                 {
-                    tab.IsSelected.Value = true;
+                    _editViewModel.OpenToolTab(tab);
                 }
                 else
                 {
@@ -462,6 +462,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     IReadOnlyReactiveProperty<Ref<Bitmap>?> IPreviewPlayer.CleanPreviewImage => CleanPreviewImage;
 
     IDisposable IPreviewPlayer.AcquireCleanPreview() => AcquireCleanPreview();
+
+    void IPreviewPlayer.RefreshNodePreview()
+    {
+        Interlocked.Exchange(ref _nodePreviewPending, 1);
+        QueueRender();
+    }
 
     IObservable<Unit> IPreviewPlayer.AfterRendered => AfterRendered;
 
@@ -1112,6 +1118,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         renderCts?.Cancel();
         EndEffectComparison();
         StopPuppetPinPlacement();
+        LeavePickingSubjects();
         SetSelectedPuppetPin(null);
         Disposing?.Invoke(this, EventArgs.Empty);
         UpdateCleanPreviewConsumers(0);

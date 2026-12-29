@@ -110,13 +110,13 @@ public sealed class ElementNameTests
         {
             foreach (string name in new[] { "film", "sound" })
             {
-                Rect tag = Host(host, name).Tag;
+                Rect tag = Host(host, name).TagBounds;
                 Assert.That(tag.TopLeft, Is.EqualTo(default(AvaPoint)), name);
                 Assert.That(tag.Height, Is.EqualTo(ElementNameHost.TagHeight), name);
                 Assert.That(tag.Width, Is.EqualTo(View(host, name).FindControl<TextBlock>("textBlock")!.Bounds.Width + 14).Within(1), name);
             }
 
-            Assert.That(Host(host, "box").Tag, Is.EqualTo(default(Rect)));
+            Assert.That(Host(host, "box").TagBounds, Is.EqualTo(default(Rect)));
             Assert.That(((ISolidColorBrush)Host(host, "sound").TagBrush!).Color, Is.EqualTo(color));
             Assert.That(((ISolidColorBrush)waveform.WaveformBrush!).Color, Is.EqualTo(color));
             Assert.That(((ISolidColorBrush)View(host, "box").border.Background!).Color,
@@ -140,28 +140,28 @@ public sealed class ElementNameTests
         film.Name.Value = "The film of the harbor in the evening, third take";
         HeadlessTestHelpers.Render(3);
         ElementNameHost name = Host(host, film.Name.Value);
-        double cut = name.Tag.Width;
+        double cut = name.TagBounds.Width;
         Assert.That(cut, Is.InRange(180, 200));
 
         host.Window.MouseMove(name.TranslatePoint(new AvaPoint(60, 10), host.Window)!.Value);
         HeadlessTestHelpers.Render(3);
-        Assert.That(name.Tag.Width, Is.GreaterThan(250), "The whole name.");
+        Assert.That(name.TagBounds.Width, Is.GreaterThan(250), "The whole name.");
         Assert.That(host.Window.InputHitTest(name.TranslatePoint(new AvaPoint(60, 10), host.Window)!.Value), Is.Not.SameAs(name),
             "The tag leaves the pointer to the element.");
 
         host.Window.MouseMove(name.TranslatePoint(new AvaPoint(600, 10), host.Window)!.Value);
         HeadlessTestHelpers.Render(3);
-        Assert.That(name.Tag.Width, Is.EqualTo(cut));
+        Assert.That(name.TagBounds.Width, Is.EqualTo(cut));
 
         // 8 seconds are 72 px, and then 48 px.
         host.Model.Options.Value = host.Model.Options.Value with { Scale = 0.06f };
         HeadlessTestHelpers.Render(4);
         name = Host(host, film.Name.Value);
-        Assert.That(name.Tag.Width, Is.InRange(30, 70 * 0.62));
+        Assert.That(name.TagBounds.Width, Is.InRange(30, 70 * 0.62));
         host.Model.Options.Value = host.Model.Options.Value with { Scale = 0.04f };
         HeadlessTestHelpers.Render(4);
         name = Host(host, film.Name.Value);
-        Assert.That(name.Tag.Width, Is.Zero, "There is only room for an ellipsis.");
+        Assert.That(name.TagBounds.Width, Is.Zero, "There is only room for an ellipsis.");
         Assert.That(((ISolidColorBrush)View(host, film.Name.Value).border.BorderBrush!).Color,
             Is.EqualTo(((ElementViewModel)View(host, film.Name.Value).DataContext!).Color.Value), "The border has the color in its place.");
     }

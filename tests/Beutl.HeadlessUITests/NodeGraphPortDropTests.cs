@@ -59,7 +59,8 @@ public class NodeGraphPortDropTests
             var socket = view.GetVisualDescendants().OfType<NodePortPoint>()
                 .Single(p => p.DataContext is OutputPortViewModel output && output.Model == source.Output);
             Point from = socket.TranslatePoint(new Point(5, 5), window)!.Value;
-            Point to = new(440, 210);
+            // Beside the node at every scale.
+            Point to = new(490, 210);
             var canvas = view.FindControl<Canvas>("canvas")!;
             Point graphPoint = window.TranslatePoint(to, canvas)!.Value;
 

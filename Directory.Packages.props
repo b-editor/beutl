@@ -55,6 +55,8 @@
     <PackageVersion Include="Clipper2" Version="2.0.0" />
     <PackageVersion Include="HarfBuzzSharp" Version="14.4.0" />
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="14.4.0" />
+    <!-- The last version with DirectML for Windows. Its managed part also runs the later libraries that the other systems get. -->
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
     <!-- No newer than the compiler in the .NET SDK (11.0.10x has 5.12): it skips analyzers and generators built against a newer Roslyn (CS9057). -->
@@ -111,5 +113,6 @@
     <PackageVersion Include="Tomlyn" Version="2.11.6" />
     <PackageVersion Include="Vortice.MediaFoundation" Version="3.9.0" />
     <PackageVersion Include="Vortice.XAudio2" Version="3.9.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

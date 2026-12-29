@@ -30,6 +30,8 @@ or end; it never reorders or silently drops a frame. Two transports exist:
   on the same peer connection as the preview stream, for lower latency. It works over TURN-only paths like the
   preview does.
 
+Two linked computers also open a [direct connection](#direct-connection) for the contents of files. It carries no session.
+
 Moving between them is the same operation as reconnecting: the client runs a new handshake on the new transport and
 resumes its session there (see [Sessions](#sessions)). Nothing is lost, and the old transport is released.
 
@@ -109,8 +111,9 @@ open to the signed-in account. Turning it off ends every phone's session and ref
 every transport with `control-off`; a phone can therefore tell a running desktop that does not allow control from one
 that is not running. It does not affect [other computers](#other-computers). While control is on, an unknown phone's
 hello gets `approval-required`, and the desktop shows a notification with Allow and Deny, naming the phone as the relay
-lists it and the first 16 characters of its fingerprint. Deny refuses the key until Beutl restarts. Signing out closes
-the relay socket. The desktop keeps its key pair, the approved phones and the linked computers in
+lists it and the first 16 characters of its fingerprint. That name and the platform come from Beutl Web, so each is one
+short line that never stands before the fingerprint in its text. Deny refuses the key until Beutl restarts. Signing out
+closes the relay socket. The desktop keeps its key pair, the approved phones and the linked computers in
 `~/.beutl/state/remote-control/` (`identity.key`, readable only by the user, and `state.json`); they are not synced
 between computers.
 
@@ -304,6 +307,10 @@ with `-32800`, or with its result if it had already finished.
 | -32018 | The request waits for no answer: it was answered already, on the host or by another phone, or its turn ended. |
 | -32019 | The thread is busy with something a message cannot wait for, such as a change of its settings. |
 | -32020 | The user of the other computer did not allow the link. |
+| -32021 | Contents are not, or no longer, what the client said they are; `data` is a `RemoteContentsChanged`. |
+| -32022 | The host has no room for the contents; `data` is a `RemoteStorageShortage`. |
+| -32023 | There is no direct connection between the two computers, or it has ended. |
+| -32024 | The host has no export with the ID: it ran when the host was closed, or its day is over. |
 
 Internal errors carry no exception text, which could name local paths.
 
@@ -683,6 +690,164 @@ playhead is not part of it; `playback/changed` carries the phone's own.
   is on one screen only, so the client's user cannot confirm it any more.
 - **Ending:** `computers/unlink` ends the link on the host, and with it every session of the client, this one
   included. The client connects once more to see that the host does not offer `computers` any longer.
+
+### Contents of files (`contents`)
+
+Linked computers send each other the contents of files, such as the media of a project. Contents are known by their SHA-256
+and their size (`RemoteContent`) and not by a name: what the other computer has already is not sent, and what has arrived
+in part goes on where it stopped. Only a linked computer gets the capability `contents`.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `contents/check` | client → host | `RemoteContentList` | `RemoteContentNeeds` |
+| `contents/connect` | client → host | `RemoteContentConnectParams` | `RemoteContentConnectResult` |
+| `contents/receive` | client → host | `RemoteContentReceiveParams` | none |
+
+- **Sending to the host:** `contents/check` tells what the host does not have. The client opens a direct connection, and
+  `contents/receive` has the host get these contents from it there. The host answers once it has all of them and has checked
+  their hashes. It keeps them in `~/.beutl/cache/remote-contents/` for the next time, and deletes there what nobody has
+  asked about for 30 days.
+- **Getting from the host:** the client asks for them on the direct connection. The host only gives what it offers to this
+  client, such as the result of something that the client had it do.
+- **When something is missing:** `-32021` names the contents that changed or were deleted while they were being sent; the
+  others have arrived. `-32022` says how much room there is. After `-32023` the client connects again and repeats
+  `contents/receive`, which goes on where it stopped.
+- **At most 1000 contents** go into one message.
+
+#### Direct connection
+
+The contents never pass Beutl Web. They travel on a TCP connection between the two computers, which exists within one network
+or a VPN. There is no other way for them: without one the client gets `-32023`, or finds out by itself, and tells its user.
+
+The two agree on it with `contents/connect`. Either the client listens and names its IP addresses and its port, or it leaves
+them out and the host answers with its own. The other one tries all of them at once. The answer also has an `id` (16 random
+bytes) and a `secret` (32 random bytes), both new each time and known to nobody else, as the session is encrypted. When the
+connection does not come about within 4 seconds, the client asks again for the opposite direction.
+
+Windows asks its user before it lets anybody in, and macOS before a program connects to another computer in the network. So
+a host on a Mac listens first, and so does any host that is not on Windows when the client is; otherwise the client does. If
+there is a question at all, it comes up on the client, where the user is.
+
+```text
+dialer   -> "beutl-contents/1" (16 bytes), id (16), nonce (16 random bytes)
+listener -> nonce (16 random bytes)
+keys      = HKDF-SHA256(ikm = secret, salt = id || dialer's nonce || listener's nonce,
+                        info = "beutl-remote/1 contents", length = 64)
+clientToHost = keys[0..32], hostToClient = keys[32..64]
+record    = length of the rest (4 bytes, big-endian) || AES-256-GCM ciphertext || tag (16 bytes)
+```
+
+The nonce of a record is four zero bytes and then its number in that direction, from 0, as a big-endian 64-bit integer. A
+record that does not open ends the connection. Its plaintext is at most 256 KiB after the first byte, which is its type:
+
+| Type | Payload |
+|---|---|
+| 1 ready | None. The host sends it first on every connection that comes about. The client answers it on one of them, which is the one that both use; the others are closed. |
+| 2 get | The SHA-256 of contents (32 bytes), how many of their bytes the sender of this record has (8, big-endian), and their size (8, big-endian). |
+| 3 data | The next bytes of the oldest contents that were asked for and have not ended. |
+| 4 missing | These contents end here: the other computer does not offer them, or their size is another one. |
+
+Either computer may ask for contents, and may have asked for 64 that have not ended yet. The answers come in the same order.
+The connection belongs to the session and ends with it, and a new one takes the place of the one before. It outlives a
+session's transport, so a relay that drops does not disturb it.
+
+### Exports for another computer (`computers.exports`)
+
+A linked computer has the host export a scene for it. It sends the project and every file that the export reads as contents
+(`contents`), so the host needs nothing more of it and goes on by itself. Only a linked computer gets the capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/exports/check` | client → host | `RemoteComputerExportNeeds` | `RemoteComputerExportProblems` |
+| `computers/exports/install` | client → host | `RemoteComputerExportInstallParams` | `RemoteComputerExportInstallResult` |
+| `computers/exports/start` | client → host | `RemoteComputerExportStartParams` | `RemoteComputerExport` |
+| `computers/exports/status` | client → host | `RemoteComputerExportParams` | `RemoteComputerExport` |
+| `computers/exports/remove` | client → host | `RemoteComputerExportParams` | none |
+| `computers/exports/changed` | host → client notification | `RemoteComputerExport` | |
+
+- **Checking:** `computers/exports/check` tells before anything is sent what keeps the host from making the export: a project
+  that needs a newer Beutl, types of an extension that it does not have, a format that it cannot write, or FFmpeg when only
+  that would do.
+- **Installing what is missing:** `computers/exports/install` has the host install FFmpeg, or an extension whose package the
+  client has sent as contents, so that both have the same version. The user asks for it on the client, and nobody is asked on
+  the host, whose Beutl shows it like any other installation. It takes as long as the download does, and goes on when the
+  client leaves. The host keeps another version of the extension that it already has, and the result names it. Where Beutl was
+  started without extensions, or is too old for this one, the result says so.
+- **The job:** a `RemoteComputerExportJob` names the project file, the scene, the other files with their contents and what is
+  written. The client sends it as contents too. In the project, `beutl-media:export/` and a path stand for a file of the job.
+  The project tells nothing about where the files are on the client. The fonts that are installed on the client are in
+  `resources/fonts/installed/`, apart from those of the project, as the fonts that Beutl brings along go before them.
+- **Text looks the same:** every system reads the families and the weights of a font in its own way. What is the regular
+  weight of a family on a Mac can be a light one on Windows. So the job names each face as the client does, by its PostScript
+  name, and the default font of the client with the ones that stand in for characters that a font lacks.
+- **Starting:** the client chooses the ID of the export. `-32021` names contents that the host does not have. The same request
+  again changes nothing, so the client can repeat it when the answer was lost. After an export has failed or was stopped, or
+  with another job, it starts a new one.
+- **Running:** the host makes one export at a time, in the order they were asked for, whether the client stays or not. Its user
+  sees them where Beutl lists its exports, and can stop them. `computers/exports/changed` goes to the client when the state
+  changes, and about twice a second with the progress.
+- **The encoder:** the host uses the one of the client with all its settings. Without it, as on another system, it takes one of
+  its own that writes the same format, size, rates and codecs.
+- **Nothing goes missing unnoticed:** the export fails when the host cannot read an object of the project or open a media file,
+  unless the client cannot either and says so in the job.
+- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
+  gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
+  or until `computers/exports/remove`.
+- **The end of the link** stops the exports of that client and deletes them. No `computers/exports/changed` tells it so. While
+  its session is still open, `computers/exports/start` and `computers/exports/status` answer requests that come after the end
+  of the link with `-32004`.
+- **On the client,** Beutl keeps a record of every export that the host has (`state/remote-control/sent-exports/`). The next
+  start goes on with it, even when the project is not open. A host that is away is waited for, and one that the client cannot
+  reach directly any more is tried again. Several files are written only under the name that the job asks for with a number, as
+  `clip_0001.png`, since they replace what is there.
+- **Staying awake:** neither computer goes to sleep by itself while the export runs or a direct connection is open.
+
+### Projects on several computers (`computers.projects`)
+
+Two linked computers can keep a project the same. Each of them has a copy with files of its own and can work on it without the
+other one. The user chooses once which project goes to which computer; from then on both tell each other what is new, and each
+one gets what it lacks by itself. Only a linked computer gets the capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/projects/exchange` | client → host | `RemoteComputerProjectNews` | `RemoteComputerProjectNews` |
+| `computers/projects/send` | client → host | `RemoteComputerProjectState` | none |
+| `computers/projects/join` | client → host | `RemoteComputerProjectJoinParams` | `RemoteComputerProjectState` |
+| `computers/projects/get` | client → host | `RemoteComputerProjectParams` | `RemoteComputerProjectOffer` |
+| `computers/projects/leave` | client → host | `RemoteComputerProjectParams` | none |
+
+- **Beginning:** `computers/projects/send` gives a project of the client to the host, which makes a copy, or takes its own
+  project with the same ID for the copy. `computers/projects/join` is the other way round, for a project that the client has
+  found with `projects/list`. Until the host has answered `computers/projects/send`, the client tells it nothing about the
+  project in `computers/projects/exchange`, as the host would not know it yet and say so in `left`.
+- **Which copy has more:** a state (`RemoteComputerProjectState`) counts the changes of every copy that are in it, by the
+  copy's ID. A copy has something new for another one when one of its numbers is higher. When that goes both ways, both have
+  changed something. Two states with the same `contents` are the same project whatever their numbers are, and both then take
+  the higher ones.
+- **Telling:** a computer calls `computers/projects/exchange` when it gets online, once the user has closed a project that has
+  been changed, and before it opens one. Both learn how the copies are. Nothing is sent with it.
+- **Getting:** a computer that lacks something calls `computers/projects/get`. The host reads its copy as it is now and offers
+  a `RemoteComputerProjectVersion` with every file of it (see [Contents of files](#contents-of-files-contents)), until it is
+  asked again. The documents come first, so that the project can be opened, and then the files that are not on the client yet,
+  the small ones before the large ones. A computer tells in `missing` how much it still lacks, and in `problem` why it does not
+  get on, since whoever has sent the project is at the other one. It tries again after a while, and at once when a user of the
+  other computer asks for it (`isAsked`).
+- **Taking in:** Beutl writes a version into the folder only while no window has the project, and all documents or none. It
+  keeps the version before for as long as the next one, so that the user can go back.
+- **Both have changed something:** nothing happens until the user chooses one version on either computer. The chosen one gets
+  a higher number than both, so it is news for everyone. It names what it took the place of in `replaced`, and a computer that
+  has such a version keeps it, in the history of the project or as another project, before it takes in the chosen one.
+- **Documents** go as text and are the same files on both computers, except for files that are not in the folder of the
+  project. Those have an ID that is the same everywhere (`beutl-sync:` in a document), and each computer knows where it keeps
+  them. A computer that does not have such a file puts it into `resources/` in the folder of the project. It never writes over a
+  file elsewhere.
+- **What a computer does not send:** files that only a document from another computer names, and which happen to be here; what
+  Beutl keeps for one computer (`.beutl/`), and the history (`.git/`). Files in a shared media folder only go to a computer that
+  has none under the name, and not at all when the project knows a repository for the folder.
+- **Ending:** `computers/projects/leave`, or the end of the link between the two. Both go on with what they have. A host that
+  does not know the project any more says so in `left`.
+- **On each computer,** Beutl keeps what it knows of a project in `state/remote-control/projects/`, and what the other computers
+  list, for as long as they are away, in `state/remote-control/projects-elsewhere/`.
 
 ## Changing the protocol
 

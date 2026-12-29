@@ -457,6 +457,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>키맵</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>설정 검색</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>일치하는 설정이 없습니다</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>단축키 검색</value>
   </data>
@@ -925,7 +931,8 @@
     <value>{0}에서의 제어를 허용할까요?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0}이(가) 이 컴퓨터의 Beutl 제어를 요청합니다. 본인의 휴대폰이고 키가 일치할 때만 허용하세요: {1}</value>
+    <value>이 컴퓨터의 Beutl 제어를 요청합니다. 본인의 휴대폰이고 키가 일치할 때만 허용하세요.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>허용</value>

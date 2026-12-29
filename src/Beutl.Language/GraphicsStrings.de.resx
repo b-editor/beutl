@@ -260,6 +260,90 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Spill-Unterdrückung</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Hintergrund entfernen</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Genauigkeit</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Motive</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Ausgewählte</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Kanten erweitern</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Weiche Kante</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Flimmern reduzieren</value>
+  </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>Analyse läuft</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>Analyse läuft {0} %</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>Noch etwa {0} s</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>Noch etwa {0} min</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>Modell wird heruntergeladen</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>Wartet auf eine andere Analyse</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>Analyse angehalten</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>Fortsetzen</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>Analyse anhalten</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>Modell konnte nicht heruntergeladen werden</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>Analyse nicht möglich</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>Bei der Analyse ist ein Fehler aufgetreten. Details stehen im Protokoll.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>Kein Motiv gefunden</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Ab {0} ist das Motiv nicht zu sehen</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>In der Vorschau neu wählen</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Motive zum Behalten anklicken</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Motive nicht wählbar</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma-Key</value>
   </data>
@@ -743,6 +827,12 @@
   <data name="HighContrast_InvertStyle" xml:space="preserve">
     <value>Invertierungsstil</value>
   </data>
+  <data name="HighContrastInvertStyle_InvertBrightness" xml:space="preserve">
+    <value>Helligkeit</value>
+  </data>
+  <data name="HighContrastInvertStyle_InvertLightness" xml:space="preserve">
+    <value>HSL-Helligkeit</value>
+  </data>
   <data name="HueRotate" xml:space="preserve">
     <value>Farbton drehen</value>
   </data>
@@ -823,6 +913,18 @@
   </data>
   <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
     <value>Emitterform</value>
+  </data>
+  <data name="EmitterShape_Point" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="EmitterShape_Line" xml:space="preserve">
+    <value>Linie</value>
+  </data>
+  <data name="EmitterShape_Circle" xml:space="preserve">
+    <value>Kreis</value>
+  </data>
+  <data name="EmitterShape_Box" xml:space="preserve">
+    <value>Rechteck</value>
   </data>
   <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
     <value>Emitterbreite</value>
@@ -1478,6 +1580,15 @@
   <data name="TextBlock_FontStyle" xml:space="preserve">
     <value>Schriftstil</value>
   </data>
+  <data name="FontStyle_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="FontStyle_Italic" xml:space="preserve">
+    <value>Kursiv</value>
+  </data>
+  <data name="FontStyle_Oblique" xml:space="preserve">
+    <value>Schräg</value>
+  </data>
   <data name="TextBlock_FontWeight" xml:space="preserve">
     <value>Schriftstärke</value>
   </data>
@@ -1605,7 +1716,13 @@
     <value>Ellipse</value>
   </data>
   <data name="Geometry_FillType" xml:space="preserve">
-    <value>Füllart</value>
+    <value>Füllregel</value>
+  </data>
+  <data name="PathFillType_Winding" xml:space="preserve">
+    <value>Nicht-Null</value>
+  </data>
+  <data name="PathFillType_EvenOdd" xml:space="preserve">
+    <value>Gerade-Ungerade</value>
   </data>
   <data name="GradientBrush_GradientStops" xml:space="preserve">
     <value>Stopps</value>
@@ -2396,6 +2513,12 @@
   <data name="TransformOrigin" xml:space="preserve">
     <value>Transformationsursprung</value>
   </data>
+  <data name="RelativeUnit_Relative" xml:space="preserve">
+    <value>Relativ</value>
+  </data>
+  <data name="RelativeUnit_Absolute" xml:space="preserve">
+    <value>Absolut</value>
+  </data>
   <data name="Width" xml:space="preserve">
     <value>Breite</value>
   </data>
@@ -2437,6 +2560,15 @@
   </data>
   <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
     <value>Frequenzskala</value>
+  </data>
+  <data name="FrequencyScale_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="FrequencyScale_Logarithmic" xml:space="preserve">
+    <value>Logarithmisch</value>
+  </data>
+  <data name="FrequencyScale_Mel" xml:space="preserve">
+    <value>Mel</value>
   </data>
   <data name="AudioVisualizer_FloorDb" xml:space="preserve">
     <value>Grundrauschen (dB)</value>
@@ -2489,6 +2621,12 @@
   <data name="SpectrumShape_Direction" xml:space="preserve">
     <value>Richtung</value>
   </data>
+  <data name="RadialSpectrumDirection_Outward" xml:space="preserve">
+    <value>Nach außen</value>
+  </data>
+  <data name="RadialSpectrumDirection_Inward" xml:space="preserve">
+    <value>Nach innen</value>
+  </data>
   <data name="WaveformShape_MinMaxBar" xml:space="preserve">
     <value>MinMax-Balken</value>
   </data>
@@ -2527,6 +2665,9 @@
   </data>
   <data name="WaveformShape_DotMode" xml:space="preserve">
     <value>Punktmodus</value>
+  </data>
+  <data name="DotsWaveformMode_MinMax" xml:space="preserve">
+    <value>Oben und unten</value>
   </data>
   <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
     <value>Auf Ziel anwenden</value>
@@ -3268,6 +3409,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Macht Pixel nahe einer gewählten Farbe transparent (Keying, Color-Key, Farbmatte / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Behält Personen und Objekte und macht den Hintergrund transparent, ohne Greenscreen (Freistellen, Matting, Rotoskopie / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Macht Teile des Bildes je nach Helligkeit transparent (Keying, Luma-Key, Luma-Matte / keying, luminance key, luma matte).</value>

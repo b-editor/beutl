@@ -330,7 +330,7 @@
     <value>Editing Mode</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Select Multiple</value>
+    <value>Select</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Following Elements</value>
@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Bounce</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Loop</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Loop…</value>
   </data>
@@ -833,14 +836,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Finish Editing</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Bring to the Top</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Show All</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>No animations</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>No projects yet.</value>
@@ -1130,11 +1127,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Edit Animation in Inline View</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Inline View</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Close Inline View</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Move Inline View to the Top</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Enable Live Preview</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Disable Thumbnails</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Unsupported</value>
@@ -1265,8 +1268,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Link Selected Elements</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Unlink Selected Elements</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Unlink</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Drag elements here</value>
@@ -1517,6 +1523,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Saturation</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Luminance</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Show sliders</value>
   </data>
@@ -1630,6 +1639,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Enable Element</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Thumbnails</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Visible</value>
@@ -3881,7 +3896,7 @@ when history recording is enabled.</value>
     <value>Outgoing</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influence (%)</value>
+    <value>Influence</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Channels</value>
@@ -4621,11 +4636,11 @@ when history recording is enabled.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revision {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Category</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Types</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>All categories</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>References</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Start {0}   Length {1}</value>

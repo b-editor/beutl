@@ -300,7 +300,7 @@
     <value>编辑模式</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>批量选择</value>
+    <value>选择</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>后续元素</value>
@@ -632,6 +632,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>弹跳</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>循环</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>循环…</value>
   </data>
@@ -800,14 +803,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>完成编辑</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>置于顶部</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>全部显示</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>没有动画</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>打开过的项目会显示在这里。</value>
@@ -1004,11 +1001,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>在内联视图中编辑动画</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>内联视图</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>关闭内联视图</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>将内联视图移到顶部</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>启用实时预览</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>禁用缩略图</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>不支持</value>
@@ -1139,8 +1142,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>链接所选元素</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>取消所选元素的链接</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>链接</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>取消链接</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>将元素拖到此处</value>
@@ -1391,6 +1397,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>饱和度</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>亮度</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>显示滑块</value>
   </data>
@@ -1498,6 +1507,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>启用元素</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>缩略图</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>显示</value>
@@ -2577,7 +2592,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>传出</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影响（%）</value>
+    <value>影响</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>通道</value>
@@ -4621,11 +4636,11 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>修订版本 {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>类别</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>类型</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>所有类别</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>引用</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>开始 {0}   长度 {1}</value>

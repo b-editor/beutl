@@ -145,6 +145,7 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
 
         ShowColorInFlyout(Value);
 
+        _flyout.Title = Header;
         _flyout.ShowHideButtons(!IsLivePreviewEnabled);
 
         if (IsLivePreviewEnabled)

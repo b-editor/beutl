@@ -7,9 +7,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
@@ -182,7 +184,11 @@ public sealed class AgentTabPhase1Tests
     public async Task ThreadPickerSwitchesWhileTwoTurnsRunAndTracksBackgroundAttention()
     {
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
-        await using var workspace = new AgentTabTestWorkspace();
+        using var marks = new AgentEditMarks();
+        await using var workspace = new AgentTabTestWorkspace
+        {
+            Editor = Mock.Of<IEditorContext>(editor => editor.GetService(typeof(AgentEditMarks)) == marks)
+        };
         using var model = workspace.CreateWorkspace(workspace.Editor);
         await model.InitializeAsync();
         var ask = Gate();
@@ -239,6 +245,20 @@ public sealed class AgentTabPhase1Tests
             });
             Assert.That(model.FilteredThreads.Single(row => row.Thread.Id == first.Id).CanDelete, Is.False);
             Capture(view, window, "phase1-thread-switcher-running");
+
+            // Each thread has the color of the marks that its agent leaves on what it changes.
+            foreach (var thread in new[] { first, second })
+            {
+                marks.Show(HistoryOrigin.ForAgentTurn(thread.Id, Guid.NewGuid()),
+                    [new AgentElementEdit(new Element(), AgentElementChange.Changed, [GraphicsStrings.Fill])], commit: 1);
+            }
+
+            HeadlessTestHelpers.Render(2);
+            Assert.That(new[] { first, second }.Select(thread => ((ISolidColorBrush?)TryAction(matches, thread.Title)!.GetVisualDescendants()
+                    .OfType<FluentIcons.Avalonia.Fluent.FluentIcon>()
+                    .Single(icon => icon.Name == "ThreadMarkIndicator" && icon.IsEffectivelyVisible).Foreground)?.Color),
+                Is.EqualTo(new Color?[] { AgentEditMarks.Colors[0], AgentEditMarks.Colors[1] }));
+            Capture(view, window, "phase1-thread-switcher-marks");
 
             ask.SetResult();
             Button? attentionRow = null;

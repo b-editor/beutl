@@ -65,4 +65,12 @@ public static class RemoteErrorCodes
     public const int ThreadBusy = -32019;
     // The user of the other computer did not allow the link.
     public const int LinkDenied = -32020;
+    // Contents that the other computer was to get are not, or no longer, what they were said to be.
+    public const int ContentsChanged = -32021;
+    // The drive has no room for the contents.
+    public const int StorageFull = -32022;
+    // There is no direct connection between the two computers, or it has ended.
+    public const int NoDirectConnection = -32023;
+    // The host has no export with the ID, as after it was restarted or once a day has passed.
+    public const int ExportNotFound = -32024;
 }

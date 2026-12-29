@@ -8,6 +8,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Configuration;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PreviewSettingsTab;
@@ -18,8 +19,11 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
+using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -34,6 +38,47 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class AgentEditFollowerTests
 {
+    [AvaloniaTest]
+    public async Task An_agent_edit_keeps_an_auto_hidden_pinned_property_tab_on_the_edge()
+    {
+        Fixture fixture = await CreateFixtureAsync(follow: true);
+        try
+        {
+            fixture.Editor.Player.OpenPreviewSettings.Execute();
+            fixture.Select(fixture.Far);
+            var pinned = fixture.PropertyTabs.Single();
+            pinned.IsPinned.Value = true;
+            fixture.Select(fixture.Near);
+            var front = fixture.FrontTool(DockAnchor.Right);
+            var dock = fixture.Editor.DockHost;
+            var tab = dock.FindDockable(pinned)!;
+            dock.Factory.PinDockable(tab);
+            Assert.That(front, Is.InstanceOf<ElementPropertyTabViewModel>().And.Not.SameAs(pinned));
+
+            await using AgentHostEndpoint host = fixture.CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
+            await HeadlessTestHelpers.WaitUntilAsync(() => fixture.Selection.Value == fixture.Far);
+            Assert.Multiple(() =>
+            {
+                Assert.That(dock.FindFrontTool(pinned), Is.Null);
+                Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(front));
+                Assert.That(dock.Layout.Value.PinnedDock?.ActiveDockable, Is.Null);
+                Assert.That(pinned.IsPinned.Value, Is.True);
+                Assert.That(pinned.Element.Value, Is.SameAs(fixture.Far));
+                Assert.That(dock.FindDockable(pinned), Is.SameAs(tab));
+                Assert.That(dock.IsAutoHidden(pinned), Is.True);
+                Assert.That(dock.Layout.Value.RightPinnedDockables, Does.Contain(tab));
+            });
+        }
+        finally
+        {
+            fixture.Window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     [AvaloniaTest]
     public async Task An_agent_edit_selects_the_element_seeks_into_it_and_reveals_the_property()
     {
@@ -350,6 +395,47 @@ public sealed class AgentEditFollowerTests
         }
     }
 
+    // An edit replaces the transform and the brushes of what it writes, also those that it leaves as they were.
+    [AvaloniaTest]
+    public async Task An_edit_is_marked_by_what_it_changed_also_while_following_is_off()
+    {
+        Fixture fixture = await CreateFixtureAsync(follow: false);
+        try
+        {
+            AgentEditMarks marks = fixture.Editor.GetRequiredService<AgentEditMarks>();
+            await using AgentHostEndpoint host = fixture.CreateHost();
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Width"] = 200 })));
+            AgentElementEdit edit = marks.Marks.Value.Single().Latest.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(edit.Element, Is.SameAs(fixture.Near));
+                Assert.That(edit.Properties, Is.EqualTo(new[] { GraphicsStrings.Width }));
+                Assert.That(fixture.Selection.Value, Is.Null);
+            });
+
+            JsonObject translate = CoreSerializer.SerializeToJsonObject(new TranslateTransform(30, 0));
+            translate.Remove("Id");
+            var moved = new JsonObject { ["Children"] = new JsonArray(translate) };
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, fixture.Near, new JsonObject { ["Transform"] = moved })));
+            Assert.That(marks.Marks.Value.Single().Latest.Single().Properties, Is.EqualTo(new[] { GraphicsStrings.Position }));
+
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Height"] = 50 })));
+            Assert.Multiple(() =>
+            {
+                Assert.That(marks.Marks.Value.Single().Latest.Single().Element, Is.SameAs(fixture.Far));
+                Assert.That(marks.Marks.Value.Single().Touched.Keys, Is.EquivalentTo(new[] { fixture.Near, fixture.Far }));
+            });
+        }
+        finally
+        {
+            fixture.Window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     // Following an edit in a project kept in the background would move the user into that project, or leave its selection
     // and playhead changed for when they return to it (#4939). Nothing moves.
     [AvaloniaTest]
@@ -410,7 +496,7 @@ public sealed class AgentEditFollowerTests
         public void Dispose() => _subscription.Dispose();
     }
 
-    private sealed record Fixture(
+    internal sealed record Fixture(
         EditViewModel Editor,
         Window Window,
         Element Near,
@@ -445,7 +531,7 @@ public sealed class AgentEditFollowerTests
             => new(TestShell.Project, TestShell.Editor, Config);
     }
 
-    private static async Task<Fixture> CreateFixtureAsync(bool follow)
+    internal static async Task<Fixture> CreateFixtureAsync(bool follow)
     {
         await TestReset.ResetShellAsync();
         string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "follow-" + Guid.NewGuid().ToString("N"));

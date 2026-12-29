@@ -3,6 +3,7 @@
                     xmlns:controls="using:Beutl.Controls"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
+                    xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
     <Design.PreviewWith>
         <controls:Player Width="600"
@@ -157,6 +158,16 @@
                                                    Foreground="{DynamicResource AccentFillColorDefaultBrush}"
                                                    Text="{TemplateBinding CurrentTime}"
                                                    ToolTip.Tip="{x:Static lang:Strings.GotoTimecode}">
+                                            <TextBlock.Resources>
+                                                <ResourceDictionary>
+                                                    <ResourceDictionary.ThemeDictionaries>
+                                                        <!--  FluentAvalonia's accent fill has the color of the window here.  -->
+                                                        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                                                            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+                                                        </ResourceDictionary>
+                                                    </ResourceDictionary.ThemeDictionaries>
+                                                </ResourceDictionary>
+                                            </TextBlock.Resources>
                                             <TextBlock.Transitions>
                                                 <Transitions>
                                                     <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
@@ -186,12 +197,7 @@
                                                IsLightDismissEnabled="False"
                                                Placement="Top"
                                                PlacementTarget="{Binding ElementName=PART_CurrentTimeTextBox}">
-                                            <Border Padding="0"
-                                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                    BorderThickness="1"
-                                                    BoxShadow="0 4 16 0 #40000000"
-                                                    CornerRadius="{DynamicResource OverlayCornerRadius}">
+                                            <Border Theme="{StaticResource PopupBorder}">
                                                 <ListBox Name="PART_MarkerListBox"
                                                          MinWidth="200"
                                                          MaxHeight="240"
@@ -202,13 +208,12 @@
                                                         <DataTemplate x:DataType="controls:PlayerMarkerEntry">
                                                             <Grid ColumnDefinitions="*,Auto">
                                                                 <TextBlock Grid.Column="0"
-                                                                           FontWeight="SemiBold"
                                                                            Text="{Binding Name}"
                                                                            VerticalAlignment="Center"
                                                                            TextTrimming="CharacterEllipsis" />
                                                                 <TextBlock Grid.Column="1"
                                                                            Margin="12,0,0,0"
-                                                                           FontSize="11"
+                                                                           FontSize="12"
                                                                            VerticalAlignment="Center"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                            Text="{Binding TimeText}" />

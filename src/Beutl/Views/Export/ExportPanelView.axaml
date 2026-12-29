@@ -72,6 +72,7 @@
                             </Panel>
                         </Grid>
                         <TextBlock Classes="small"
+                                   Classes.caution="{Binding IsCutOff.Value}"
                                    Classes.failed="{Binding IsFailed.Value}"
                                    Text="{Binding Status.Value}"
                                    TextTrimming="CharacterEllipsis"
@@ -156,6 +157,9 @@
         </Style>
         <Style Selector="TextBlock.failed">
             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <Style Selector="TextBlock.caution">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
         <Style Selector="TextBlock.title">
             <Setter Property="Height" Value="20" />
@@ -371,9 +375,18 @@
                                                 <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                   Icon="Info"
                                                                   IconVariant="Filled"
-                                                                  IsVisible="{Binding !IsWarning}" />
+                                                                  IsVisible="{Binding IsInfo}" />
+                                                <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Icon="Clock"
+                                                                  IsVisible="{Binding IsPending}" />
                                             </Panel>
-                                            <TextBlock Grid.Column="1" FontSize="13" Text="{Binding Text}" TextWrapping="Wrap" />
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock FontSize="13" Text="{Binding Text}" TextWrapping="Wrap" />
+                                                <TextBlock Classes="small"
+                                                           IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                           Text="{Binding Detail}"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
                                             <Button Grid.Column="2"
                                                     Classes="act"
                                                     Command="{Binding Act}"
@@ -490,6 +503,25 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
+                                <Border IsVisible="{Binding HasComputers.Value}" Theme="{StaticResource PropertyFieldBorder}">
+                                    <Button x:Name="computers"
+                                            Click="ShowComputersClick"
+                                            Theme="{StaticResource PropertyFieldButton}"
+                                            ToolTip.Tip="{x:Static lang:ExportStrings.ExportOn_Tip}">
+                                        <DockPanel>
+                                            <icons:FluentIcon Margin="0,0,11,0"
+                                                              DockPanel.Dock="Right"
+                                                              FontSize="12"
+                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                              Icon="ChevronDown" />
+                                            <propertyEditors:PropertyFieldPanel Margin="0,0,10,0">
+                                                <TextBlock Text="{x:Static lang:ExportStrings.ExportOn}" Theme="{StaticResource PropertyFieldName}" />
+                                                <controls:TrimmedTextBlock VerticalAlignment="Center" Text="{Binding ComputerName.Value}" />
+                                            </propertyEditors:PropertyFieldPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </Border>
+
                                 <Button Height="24"
                                         Command="{Binding ShowDetails}"
                                         Theme="{StaticResource PropertyFieldButton}">
@@ -539,8 +571,7 @@
                                         Theme="{StaticResource ToolTabBarIconButtonTheme}"
                                         ToolTip.Tip="{x:Static lang:ExportStrings.More}">
                                     <FlyoutBase.AttachedFlyout>
-                                        <Flyout FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}"
-                                                Placement="BottomEdgeAlignedRight">
+                                        <Flyout Placement="BottomEdgeAlignedRight">
                                             <Grid Width="280"
                                                   ColumnDefinitions="*,Auto"
                                                   ColumnSpacing="8">
@@ -727,15 +758,24 @@
                                                         Margin="8,0,10,0"
                                                         VerticalAlignment="Center"
                                                         Background="#050506"
+                                                        ClipToBounds="True"
                                                         CornerRadius="5">
-                                                    <icons:FluentIcon HorizontalAlignment="Center"
-                                                                      VerticalAlignment="Center"
-                                                                      Foreground="#9FA0A4"
-                                                                      Icon="VideoClip" />
+                                                    <Panel>
+                                                        <Image Source="{Binding Picture.Value}" Stretch="Uniform" />
+                                                        <icons:FluentIcon HorizontalAlignment="Center"
+                                                                          VerticalAlignment="Center"
+                                                                          Foreground="#9FA0A4"
+                                                                          Icon="VideoClip"
+                                                                          IsVisible="{Binding Picture.Value, Converter={x:Static ObjectConverters.IsNull}}" />
+                                                    </Panel>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                                    <TextBlock Classes="small" Text="{Binding Status.Value}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Classes="small"
+                                                               Classes.caution="{Binding IsCutOff.Value}"
+                                                               Text="{Binding Status.Value}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Status.Value}" />
                                                     <ProgressBar Height="3"
                                                                  MinHeight="3"
                                                                  Margin="0,6,0,2"

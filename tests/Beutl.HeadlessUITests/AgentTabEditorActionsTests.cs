@@ -72,9 +72,10 @@ public sealed class AgentTabEditorActionsTests
 
             Assert.That(editor.FindToolTab<AgentTabViewModel>(), Is.Null);
             TestShell.Editor.AgentWorkspaceHost = null;
-            var (unavailableMenu, unavailableItem) = OpenMenu(openingClip, AgentStrings.SendToAgent);
-            Assert.That(unavailableItem.IsEnabled, Is.False);
-            unavailableMenu.Hide();
+            FAMenuFlyout menuWithoutAgent = OpenMenu(openingClip);
+            Assert.That(menuWithoutAgent.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Is.Not.Empty.And.Not.Contain(AgentStrings.SendToAgent));
+            menuWithoutAgent.Hide();
             TestShell.Editor.AgentWorkspaceHost = workspace.Host;
 
             ClickMenu(openingClip, AgentStrings.SendToAgent);
@@ -360,11 +361,17 @@ public sealed class AgentTabEditorActionsTests
     private static FileEntryControl? FileRow(Window window, string path) => Visible<FileBrowserTabView>(window)
         .SelectMany(Visible<FileEntryControl>).SingleOrDefault(entry => !entry.Classes.Contains("place") && entry.Item?.FullPath == path);
 
-    private static (FAMenuFlyout Menu, FAMenuFlyoutItem Item) OpenMenu(Control control, string label)
+    private static FAMenuFlyout OpenMenu(Control control)
     {
         var menu = (FAMenuFlyout)control.ContextFlyout!;
         HeadlessTestHelpers.Click(control, button: MouseButton.Right, move: true, ticks: 3);
         Assert.That(menu.IsOpen, Is.True, $"The {control.Name} context menu did not open.");
+        return menu;
+    }
+
+    private static (FAMenuFlyout Menu, FAMenuFlyoutItem Item) OpenMenu(Control control, string label)
+    {
+        FAMenuFlyout menu = OpenMenu(control);
         return (menu, menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == label));
     }
 

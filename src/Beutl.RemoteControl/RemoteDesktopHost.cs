@@ -25,12 +25,15 @@ public sealed class RemoteDesktopHostOptions
 
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
+    // What the application offers to linked computers alone.
+    public IReadOnlyList<string> ComputerCapabilities { get; init; } = [];
+
     public Action<RemoteSession>? SessionInitialized { get; init; }
 
     // Waits between relay attempts: doubles from the first value up to the second.
-    public TimeSpan MinRetryDelay { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan MinRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
-    public TimeSpan MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromMinutes(1);
 
     // Unknown phones waiting for approval, and as many computers that ask for the link. Further ones are refused until
     // one is answered, so a device that opens many keys cannot pile up notifications.
@@ -38,6 +41,15 @@ public sealed class RemoteDesktopHostOptions
 
     // How long a connection to another computer waits for it to come back to the relay before it is given up.
     public TimeSpan PeerTimeout { get; init; } = TimeSpan.FromMinutes(1);
+
+    // How long another computer may take to answer when this one connects to it. The relay does not notice at once that a
+    // computer has gone, and what is sent to it until then is lost.
+    public TimeSpan HandshakeTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    // Where the contents of files from linked computers are kept. Without it this computer takes none.
+    public RemoteContentStore? Contents { get; init; }
+
+    internal RemoteContentRoute ContentRoute { get; set; } = new();
 
     public Action<Exception>? OnError { get; init; }
 }
@@ -125,8 +137,10 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                 Trust = Trust,
                 Info = _options.Info,
                 Capabilities = _options.Capabilities,
-                PeerCapabilities = key => _store.IsLinked(key)
-                    ? [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability] : [],
+                PeerCapabilities = key => !_store.IsLinked(key) ? []
+                    : [RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability,
+                        .. _options.Contents is null ? (IReadOnlyList<string>)[] : [RemoteContentMethods.Capability],
+                        .. _options.ComputerCapabilities],
                 SessionInitialized = InitializeSession,
                 LinkCapabilities = [RemoteComputerMethods.LinkCapability],
                 LinkRequestHandler = HandleComputerRequestAsync,
@@ -149,11 +163,17 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         }
         if (run is null) return;
         RemoteHost? host;
-        lock (_gate) host = _host;
-        // Tell the phones first, while the relay socket can still carry the close.
+        RemoteComputerConnection[] used;
+        lock (_gate)
+        {
+            host = _host;
+            used = [.. _used];
+        }
+        // Tell the phones and the computers first, while the relay socket can still carry the close.
         if (host is not null)
             await Task.WhenAll(host.Sessions.Select(session => session.CloseAsync("Control from a phone was turned off.")))
             .ConfigureAwait(false);
+        await Task.WhenAll(used.Select(connection => connection.LoseAsync(RemoteComputerError.Offline))).ConfigureAwait(false);
         RemoteRelayClient? relay;
         lock (_gate) relay = _relay;
         // The closes are queued on the relay socket; let them leave before it closes.
@@ -201,8 +221,7 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             }
             // The closes are queued on the relay socket; let them leave before a phone asks again.
             if (relay is not null) await relay.FlushAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
-            lock (_gate) _pending.Clear();
-            PendingChanged?.Invoke(this, EventArgs.Empty);
+            DropPending();
         }
         else if (running)
         {
@@ -252,12 +271,16 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         catch (Exception ex) { _options.OnError?.Invoke(ex); }
     }
 
+    // Does nothing when the phone does not wait for an answer any more, as after the account has changed.
     public void Approve(RemotePublicKey key)
     {
         RemoteApprovalRequest? request;
-        lock (_gate) _pending.TryGetValue(key, out request);
+        lock (_gate)
+        {
+            if (!_pending.TryGetValue(key, out request)) return;
+        }
         // Save first: when the write fails the phone stays pending so the user can retry.
-        _store.Trust(new RemoteTrustedDevice(key.Value, request?.Name ?? "", request?.Platform ?? "", DateTimeOffset.UtcNow));
+        _store.Trust(new RemoteTrustedDevice(key.Value, request.Name, request.Platform, DateTimeOffset.UtcNow));
         lock (_gate)
         {
             _pending.Remove(key);
@@ -275,6 +298,13 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
             _pending.Remove(key);
             _denied.Add(key);
         }
+        PendingChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Takes the question about every phone that waits for an answer back. A phone that asks again is asked about again.
+    public void DropPending()
+    {
+        lock (_gate) _pending.Clear();
         PendingChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -417,6 +447,9 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
         // They end with the relay, and may be saving what they learned.
         await Task.WhenAll(telling).ConfigureAwait(false);
         if (host is not null) await host.DisposeAsync().ConfigureAwait(false);
+        RemoteSession[] connected;
+        lock (_gate) connected = [.. _connections.Keys];
+        await Task.WhenAll(connected.Select(DisconnectAsync)).ConfigureAwait(false);
         identity?.Dispose();
     }
 }

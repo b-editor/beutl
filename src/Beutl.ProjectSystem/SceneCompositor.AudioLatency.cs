@@ -267,7 +267,7 @@ public sealed partial class SceneCompositor
 
     // Effects that never change the latency before them, for both walks over a chain.
     private static bool IsLatencyNeutral(AudioEffect effect)
-        => effect is FallbackAudioEffect or CompressorEffect or DelayEffect or EqualizerEffect or FadeEffect
+        => effect is FallbackAudioEffect or CompressorEffect or DelayEffect or ReverbEffect or EqualizerEffect or FadeEffect
             or GateEffect or NoiseReductionEffect or PitchShiftEffect or RingModulatorEffect;
 
     private static void ClassifyEffectNode(AudioEffect? effect, ref EffectLatencyClass state)

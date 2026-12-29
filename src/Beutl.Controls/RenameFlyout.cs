@@ -2,4 +2,4 @@
 
 namespace Beutl.Controls;
 
-public sealed class RenameFlyout() : TextInputFlyout(Strings.Rename, 240, null, selectAllOnOpening: false);
+public sealed class RenameFlyout() : TextInputFlyout(Strings.Rename, null, selectAllOnOpening: false);

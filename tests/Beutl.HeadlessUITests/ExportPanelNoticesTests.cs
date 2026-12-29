@@ -375,7 +375,7 @@ public sealed class ExportPanelNoticesTests
         => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
 
     // Stands for FFmpeg on a machine that does not have it.
-    private sealed class MissingFFmpeg(Task installation) : RuntimeComponent
+    internal sealed class MissingFFmpeg(Task installation) : RuntimeComponent
     {
         private volatile bool _isInstalled;
 

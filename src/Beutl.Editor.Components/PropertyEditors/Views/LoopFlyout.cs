@@ -1,11 +1,10 @@
 ﻿using System.ComponentModel;
-using Avalonia;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -14,9 +13,10 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // result can be watched, until its close button or Escape.
 internal sealed class LoopFlyout : FAPickerFlyoutBase
 {
+    private static readonly ConditionalWeakTable<PropertyEditorViewModel, LoopFlyout> s_last = [];
     private readonly LoopViewModel _viewModel;
 
-    public LoopFlyout(LoopViewModel viewModel)
+    private LoopFlyout(LoopViewModel viewModel)
     {
         _viewModel = viewModel;
         Placement = PlacementMode.BottomEdgeAlignedRight;
@@ -24,22 +24,29 @@ internal sealed class LoopFlyout : FAPickerFlyoutBase
         Closed += (_, _) => viewModel.Dispose();
     }
 
+    // The window for the loop of editor's value, or null while it is open already, as there are two ways to it, or while there
+    // is nothing to repeat.
+    public static LoopFlyout? Create(PropertyEditorViewModel editor)
+    {
+        if (editor.IsDisposed || !LoopViewModel.CanLoop(editor)
+            || (s_last.TryGetValue(editor, out LoopFlyout? last) && last.IsOpen))
+        {
+            return null;
+        }
+
+        var window = new LoopFlyout(new LoopViewModel(editor));
+        s_last.AddOrUpdate(editor, window);
+        return window;
+    }
+
     protected override Control CreatePresenter()
     {
         var presenter = new DraggablePickerFlyoutPresenter
         {
+            Title = _viewModel.Title,
             Width = 360,
-            Padding = new Thickness(8, 40, 8, 8),
             Content = new LoopView { DataContext = _viewModel },
         };
-        presenter.TemplateApplied += (_, e) => e.NameScope.Find<Panel>("DragArea")?.Children.Add(new TextBlock
-        {
-            Text = _viewModel.Title,
-            Margin = new Thickness(11, 0, 44, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            IsHitTestVisible = false,
-        });
         presenter.CloseClicked += (_, _) => Hide();
         presenter.KeyDown += (_, e) =>
         {

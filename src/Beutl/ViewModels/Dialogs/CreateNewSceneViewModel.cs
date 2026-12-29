@@ -14,25 +14,36 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
     private readonly EditorService _editorService;
 
     public CreateNewSceneViewModel(ProjectService projectService, EditorService editorService)
-        : this(projectService, editorService, directoryExists: null)
+        : this(projectService, editorService, current: null)
     {
     }
 
+    // current is the scene that is open where the dialog is asked for. The new one starts with its settings, as the scenes of a
+    // project are mostly made for the same video.
     internal CreateNewSceneViewModel(
-        ProjectService projectService, EditorService editorService, Func<string, bool>? directoryExists = null)
+        ProjectService projectService, EditorService editorService, Scene? current, Func<string, bool>? directoryExists = null)
         : this(
             projectService.CurrentProject.Value
                 ?? throw new InvalidOperationException("A scene can be created only in an open project."),
             editorService,
+            current,
             directoryExists)
     {
     }
 
-    private CreateNewSceneViewModel(Project project, EditorService editorService, Func<string, bool>? directoryExists)
+    private CreateNewSceneViewModel(
+        Project project, EditorService editorService, Scene? current, Func<string, bool>? directoryExists)
         : base(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene", directoryExists)
     {
         _editorService = editorService;
         _proj = project;
+        if (current is not null)
+        {
+            Size.Value = new(current.FrameSize.Value.Width, current.FrameSize.Value.Height);
+            FrameRate.Value = FrameRateText.Format(current.FrameRate.Value);
+            SampleRate.Value = current.SampleRate.Value;
+            ChannelLayout.Value = current.ChannelLayout.Value;
+        }
 
         Create.Subscribe(async () =>
         {

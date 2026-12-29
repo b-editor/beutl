@@ -115,3 +115,27 @@ ffmpeg -y -itsoffset 0.5 \
   -c:v libx264 -pix_fmt yuv420p -bf 0 -g 10 \
   -c:a aac -b:a 32k -ac 1 -movflags +faststart late-video.mp4
 ```
+
+## `vui-*.mp4`
+
+Three 96×32 H.264 frames each. Only `vui-conflict.mp4` has a container `colr`
+box. Remuxing preserves the BT.709 SPS while declaring SMPTE 170M in MP4.
+The 709 and matrix files use limited-range BT.709 red, green and blue bars.
+The full-range and PQ variants change metadata only, for tag checks.
+
+```sh
+bars() {
+  ffmpeg -f lavfi \
+    -i "nullsrc=s=96x32,format=gbrp,geq=r='255*lt(X,32)':g='255*between(X,32,63)':b='255*gte(X,64)'" \
+    -frames:v 3 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
+    -c:v libx264 -crf 10 -threads 1 -x264-params "$2" "vui-$1.mp4"
+}
+bt709='colorprim=bt709:transfer=bt709:colormatrix=bt709'
+bars 709 "$bt709"
+bars matrix colormatrix=bt709
+bars full "$bt709:fullrange=on"
+bars pq colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc
+ffmpeg -i vui-709.mp4 -c copy -color_primaries smpte170m -color_trc smpte170m \
+  -colorspace smpte170m vui-conflict.mp4
+ffmpeg -f lavfi -i "nullsrc=s=96x32" -frames:v 3 -c:v libx264 -crf 10 -threads 1 vui-none.mp4
+```

@@ -1,12 +1,12 @@
 ﻿using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.VersionControl.ViewModels;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 
 namespace Beutl.Editor.Components.VersionControl.Views;
@@ -18,9 +18,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         TaskCompletionSource<bool> Completion,
         CancellationToken CancellationToken);
 
-    private const double PresenterWidth = 320;
-    private const double PresenterHorizontalPadding = 8;
-
     private readonly StackPanel _contentPanel;
     private TaskCompletionSource<bool>? _completion;
     private Func<bool>? _canConfirm;
@@ -28,37 +25,22 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
 
     public VersionControlPickerFlyout()
     {
-        TitleTextBlock = new TextBlock
-        {
-            FontWeight = FontWeight.SemiBold,
-            TextWrapping = TextWrapping.Wrap,
-        };
         MessageTextBlock = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
         };
-        PrimaryLabelTextBlock = new TextBlock
+        var message = new ScrollViewer
         {
-            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 320,
+            Content = MessageTextBlock,
+            [!Visual.IsVisibleProperty] = MessageTextBlock[!Visual.IsVisibleProperty],
         };
         PrimaryTextBox = new TextBox();
-        SecondaryLabelTextBlock = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-        };
         SecondaryTextBox = new TextBox();
         _contentPanel = new StackPanel
         {
             Spacing = 8,
-            Children =
-            {
-                TitleTextBlock,
-                MessageTextBlock,
-                PrimaryLabelTextBlock,
-                PrimaryTextBox,
-                SecondaryLabelTextBlock,
-                SecondaryTextBox,
-            },
+            Children = { message, PrimaryTextBox, SecondaryTextBox },
         };
 
         PrimaryTextBox.KeyDown += OnInputKeyDown;
@@ -66,19 +48,15 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         Closed += (_, _) => Complete(confirmed: false, hide: false);
     }
 
-    internal TextBlock TitleTextBlock { get; }
+    internal string? Title { get; private set; }
 
     internal TextBlock MessageTextBlock { get; }
 
-    internal TextBlock PrimaryLabelTextBlock { get; }
-
     internal TextBox PrimaryTextBox { get; }
-
-    internal TextBlock SecondaryLabelTextBlock { get; }
 
     internal TextBox SecondaryTextBox { get; }
 
-    internal FAPickerFlyoutPresenter? Presenter { get; private set; }
+    internal DraggablePickerFlyoutPresenter? Presenter { get; private set; }
 
     public async Task<string?> ShowTextInputAsync(
         Control anchor,
@@ -125,14 +103,8 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
     {
         ResetPendingRequest();
         ConfigureContent(title);
-        PrimaryLabelTextBlock.Text = nameLabel;
-        PrimaryLabelTextBlock.IsVisible = true;
-        PrimaryTextBox.IsVisible = true;
-        PrimaryTextBox.Text = initialName;
-        SecondaryLabelTextBlock.Text = emailLabel;
-        SecondaryLabelTextBlock.IsVisible = true;
-        SecondaryTextBox.IsVisible = true;
-        SecondaryTextBox.Text = initialEmail;
+        ShowField(PrimaryTextBox, nameLabel, initialName);
+        ShowField(SecondaryTextBox, emailLabel, initialEmail);
         _confirmOnEnter = true;
 
         bool confirmed = await ShowAsync(
@@ -150,17 +122,15 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        Presenter = new FAPickerFlyoutPresenter
+        Presenter = new DraggablePickerFlyoutPresenter
         {
-            Width = PresenterWidth,
-            Padding = new(PresenterHorizontalPadding, 4),
+            Title = Title,
+            Width = 320,
+            ShowHideButtons = true,
             Content = _contentPanel,
         };
-        ScrollViewer.SetHorizontalScrollBarVisibility(
-            Presenter,
-            ScrollBarVisibility.Disabled);
-        Presenter.Confirmed += OnPresenterConfirmed;
-        Presenter.Dismissed += OnPresenterDismissed;
+        Presenter.Confirmed += (_, _) => OnConfirmed();
+        Presenter.Dismissed += (_, _) => Complete(confirmed: false, hide: true);
         return Presenter;
     }
 
@@ -187,24 +157,36 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
         Complete(confirmed: true, hide: true);
     }
 
-    protected override bool ShouldShowConfirmationButtons() => true;
-
     private void ConfigureContent(string title)
     {
-        TitleTextBlock.Text = title;
+        // The label of a menu ends with an ellipsis, which stands for this popup.
+        Title = title.TrimEnd('…');
+        if (Presenter is { } presenter)
+        {
+            presenter.Title = Title;
+        }
+
         MessageTextBlock.Text = null;
         MessageTextBlock.IsVisible = false;
-        PrimaryLabelTextBlock.Text = null;
-        PrimaryLabelTextBlock.IsVisible = false;
-        PrimaryTextBox.PlaceholderText = null;
-        PrimaryTextBox.Text = null;
-        PrimaryTextBox.IsVisible = false;
-        SecondaryLabelTextBlock.Text = null;
-        SecondaryLabelTextBlock.IsVisible = false;
-        SecondaryTextBox.PlaceholderText = null;
-        SecondaryTextBox.Text = null;
-        SecondaryTextBox.IsVisible = false;
+        foreach (TextBox box in new[] { PrimaryTextBox, SecondaryTextBox })
+        {
+            box.Theme = null;
+            box.Tag = null;
+            box.PlaceholderText = null;
+            box.Text = null;
+            box.IsVisible = false;
+        }
+
         _confirmOnEnter = false;
+    }
+
+    // Of several texts, each has its name in its box.
+    private static void ShowField(TextBox box, string name, string? text)
+    {
+        box.Theme = Application.Current?.FindResource("PropertyFieldNamedTextBox") as ControlTheme;
+        box.Tag = name;
+        box.Text = text;
+        box.IsVisible = true;
     }
 
     private async Task<bool> ShowAsync(
@@ -253,20 +235,6 @@ internal sealed class VersionControlPickerFlyout : FAPickerFlyoutBase
 
         e.Handled = true;
         OnConfirmed();
-    }
-
-    private void OnPresenterConfirmed(
-        FAPickerFlyoutPresenter sender,
-        object args)
-    {
-        OnConfirmed();
-    }
-
-    private void OnPresenterDismissed(
-        FAPickerFlyoutPresenter sender,
-        object args)
-    {
-        Complete(confirmed: false, hide: true);
     }
 
     private void ResetPendingRequest()

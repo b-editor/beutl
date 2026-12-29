@@ -82,7 +82,7 @@ public sealed class PropertyEditorRegistry
             Match = match,
             CreateContext = properties => createContext(properties),
             CreateControl = (context, _) => createControl((TContext)context),
-            ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field,
+            ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field or PropertyEditorSurface.NodeObject,
             Owner = Owner,
         });
     }
@@ -138,7 +138,7 @@ public sealed class PropertyEditorRegistry
         return surface switch
         {
             PropertyEditorSurface.ListItem => options?.CreateListItemControl?.Invoke(context),
-            PropertyEditorSurface.Node => options?.CreateNodeControl?.Invoke(context),
+            PropertyEditorSurface.Node or PropertyEditorSurface.NodeObject => options?.CreateNodeControl?.Invoke(context),
             PropertyEditorSurface.Settings => options?.CreateSettingsControl?.Invoke(context),
             _ => null,
         };

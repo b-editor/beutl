@@ -28,6 +28,15 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
         </Style>
+        <!-- The icon of a heading stands below the title of the pane. -->
+        <Style Selector="ListBox#projectList ListBoxItem.heading">
+            <Setter Property="Padding" Value="10,0,8,0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- It is disabled so that it cannot be chosen, not because something is off. -->
+        <Style Selector="ListBox#projectList ListBoxItem.heading:disabled">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <!-- A removal near the end clamps the offset: the list comes down with the rows. -->
         <Style Selector="ListBox#projectList /template/ ScrollViewer">
             <Setter Property="controls:ImplicitMotion.AnimatesClamps" Value="True" />
@@ -42,6 +51,17 @@
         </Style>
         <Style Selector="ListBoxItem:selected Grid.unloaded">
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- One that shares it has something to say, or its files are on their way. -->
+        <Style Selector="Grid.unloaded.standsOut">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- One of a computer that is away. -->
+        <Style Selector="Grid.unloaded.away">
+            <Setter Property="Opacity" Value="0.38" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Grid.unloaded.away">
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="Grid.missing > Border">
             <Setter Property="Opacity" Value="0.5" />
@@ -107,7 +127,7 @@
                     <!-- Selection is the only mark on an entry: whether its project is loaded is not shown. -->
                     <ListBox x:Name="projectList"
                              AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Title}"
-                             ItemsSource="{CompiledBinding Items}"
+                             ItemsSource="{CompiledBinding Rows}"
                              SelectedItem="{CompiledBinding SelectedItem.Value}"
                              SelectionMode="Single">
                         <ListBox.Styles>
@@ -121,7 +141,7 @@
                                     <!-- The start screen's menu, with Open in new window, Close project and Copy path added.
                                          Opening shows the items that depend on whether the project is loaded. -->
                                     <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="ItemMenu_Opening">
-                                        <ui:FAMenuFlyoutItem Click="OpenItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                        <ui:FAMenuFlyoutItem Click="OpenItem_Click" />
                                         <ui:FAMenuFlyoutItem Click="OpenInNewWindow_Click"
                                                              Tag="newWindow"
                                                              Text="{x:Static lang:Strings.ProjectList_OpenInNewWindow}" />
@@ -151,10 +171,15 @@
                                 </Setter>
                             </Style>
                         </ListBox.Styles>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RecentProjectItem">
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="vm:ProjectListHeading">
+                                <views:ProjectListHeadingView />
+                            </DataTemplate>
+                            <DataTemplate DataType="vm:RecentProjectItem">
                                 <Grid Margin="0,6"
+                                      Classes.away="{CompiledBinding IsAway.Value}"
                                       Classes.missing="{CompiledBinding IsMissing.Value}"
+                                      Classes.standsOut="{CompiledBinding Sync.Value.StandsOut, FallbackValue=False, TargetNullValue=False}"
                                       Classes.unloaded="{CompiledBinding !IsLoaded.Value}"
                                       ColumnDefinitions="Auto,*"
                                       ColumnSpacing="10"
@@ -202,23 +227,28 @@
                                                            Text="{CompiledBinding RepositoryLabel.Value}"
                                                            Theme="{StaticResource LabelTextBlockStyle}" />
                                             </StackPanel>
-                                            <TextBlock FontSize="12"
-                                                       Text="{CompiledBinding DirectoryName}"
-                                                       TextTrimming="PathSegmentEllipsis"
-                                                       TextWrapping="NoWrap"
-                                                       Theme="{StaticResource LabelTextBlockStyle}" />
+                                            <!-- The folder, or what there is to say about other computers in its place. -->
+                                            <Panel>
+                                                <TextBlock FontSize="12"
+                                                           IsVisible="{CompiledBinding Sync.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                                                           Text="{CompiledBinding PlaceText.Value}"
+                                                           TextTrimming="PathSegmentEllipsis"
+                                                           TextWrapping="NoWrap"
+                                                           Theme="{StaticResource LabelTextBlockStyle}" />
+                                                <views:ProjectSyncLineView DataContext="{CompiledBinding Sync.Value}" IsVisible="{CompiledBinding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            </Panel>
                                         </DockPanel>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
+                        </ListBox.DataTemplates>
                     </ListBox>
 
                     <StackPanel x:Name="emptyState"
                                 Margin="20,16"
                                 VerticalAlignment="Top"
                                 controls:RevealMotion.Mode="Fade"
-                                IsVisible="{CompiledBinding !Items.Count}"
+                                IsVisible="{CompiledBinding !Rows.Count}"
                                 Spacing="8">
                         <icons:FluentIcon HorizontalAlignment="Left"
                                           FontSize="24"

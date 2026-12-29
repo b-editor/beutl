@@ -114,7 +114,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
 
     public IObservable<KeyFrameAnimation<T>?> ObserveAnimation { get; }
 
-    // NodeGraphでは式をサポートしない
+    public bool SupportsExpression => false;
+
     public IExpression<T>? Expression
     {
         get => null;

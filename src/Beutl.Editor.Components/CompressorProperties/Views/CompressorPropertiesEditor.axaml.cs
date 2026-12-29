@@ -15,11 +15,11 @@ public sealed partial class CompressorPropertiesEditor : UserControl
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
-        if (surface != PropertyEditorSurface.Field) return;
+        if (!surface.ShowsFields()) return;
 
         rows.Spacing = PropertyFieldsPanel.Gap;
         curve.Margin = default;
         properties.ItemsPanel = PropertyFieldsPanel.Template;
-        properties.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+        properties.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
     }
 }

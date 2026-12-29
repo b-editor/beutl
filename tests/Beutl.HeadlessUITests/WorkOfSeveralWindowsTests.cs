@@ -5,6 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -362,7 +363,7 @@ public sealed class WorkOfSeveralWindowsTests
     // Popups are in the window that opens them in the headless platform.
     private static Control? FindQuestion(Window window)
         => window.GetVisualDescendants().OfType<Control>()
-            .FirstOrDefault(static control => control is FAContentDialog or FAPickerFlyoutPresenter or FAMenuFlyoutPresenter);
+            .FirstOrDefault(static control => control is FAContentDialog or DraggablePickerFlyoutPresenter or FAMenuFlyoutPresenter);
 
     // The first tool of the editor, in a window of its own.
     private static (Window Window, Control Tool) FloatTool(EditViewModel editor)

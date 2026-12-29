@@ -7,41 +7,21 @@ namespace Beutl.Embedding.MediaFoundation.Decoding;
 namespace Beutl.Extensions.MediaFoundation.Decoding;
 #endif
 
-// Translates between Media Foundation's color attributes and Beutl's color tags.
-internal static class MFColorTags
+// Translates between Media Foundation's color attributes and Beutl's color tags. The members that work on a media
+// type need Windows and are in MFColorTags.Windows.cs.
+internal static partial class MFColorTags
 {
-    // The YUY2 output is 8-bit SDR, so HDR streams keep the whole untagged BT.601 limited-range sRGB reading.
-    internal static VideoColorTags Read(IMFMediaType type)
+    internal static VideoColorTags Merge(VideoColorTags container, VideoColorTags stream)
     {
-        var transfer = (VideoTransferFunction)MediaFactory.MFGetAttributeUInt32(
-            type, MediaTypeAttributeKeys.TransferFunction, 0);
-        if (transfer is VideoTransferFunction.Func2084 or VideoTransferFunction.FuncHlg)
+        // YUY2 is 8-bit SDR. Keep the HDR signal until the effective transfer is known.
+        var transfer = container.Transfer == BitmapColorTransfer.Unknown ? stream.Transfer : container.Transfer;
+        if (transfer is BitmapColorTransfer.Pq or BitmapColorTransfer.Hlg)
             return default;
 
-        return new VideoColorTags(
-            Matrix: ToMatrix((VideoTransferMatrix)MediaFactory.MFGetAttributeUInt32(
-                type, MediaTypeAttributeKeys.YuvMatrix, 0)),
-            Range: ToRange((NominalRange)MediaFactory.MFGetAttributeUInt32(
-                type, MediaTypeAttributeKeys.VideoNominalRange, 0)),
-            Transfer: ToTransfer(transfer),
-            Primaries: ToPrimaries((VideoPrimaries)MediaFactory.MFGetAttributeUInt32(
-                type, MediaTypeAttributeKeys.VideoPrimaries, 0)));
-    }
-
-    // Untagged settings leave the type untagged. Input YUV pixels already match these output tags, and BgraToI420
-    // writes the limited range that the YCbCr defaults declare.
-    internal static void Apply(IMFMediaType type, VideoColorTags color)
-    {
-        if (color.Matrix == VideoColorMatrix.Unknown)
-            return;
-
-        type.Set(MediaTypeAttributeKeys.VideoPrimaries, (uint)(color.Primaries == BitmapColorPrimaries.Rec2020
-            ? VideoPrimaries.Bt2020 : VideoPrimaries.Bt709)).CheckError();
-        type.Set(MediaTypeAttributeKeys.TransferFunction, (uint)(color.Transfer == BitmapColorTransfer.Srgb
-            ? VideoTransferFunction.FuncSRGB : VideoTransferFunction.Func709)).CheckError();
-        type.Set(MediaTypeAttributeKeys.VideoNominalRange, (uint)NominalRange.Range16_235).CheckError();
-        type.Set(MediaTypeAttributeKeys.YuvMatrix, (uint)(color.Matrix == VideoColorMatrix.Bt601
-            ? VideoTransferMatrix.Bt601 : VideoTransferMatrix.Bt709)).CheckError();
+        return new VideoColorTags(transfer,
+            container.Primaries == BitmapColorPrimaries.Unknown ? stream.Primaries : container.Primaries,
+            container.Matrix == VideoColorMatrix.Unknown ? stream.Matrix : container.Matrix,
+            container.Range == VideoColorRange.Unknown ? stream.Range : container.Range);
     }
 
     private static VideoColorMatrix ToMatrix(VideoTransferMatrix matrix) => matrix switch
@@ -59,8 +39,10 @@ internal static class MFColorTags
         _ => VideoColorRange.Unknown,
     };
 
-    private static BitmapColorTransfer ToTransfer(VideoTransferFunction transfer) => transfer switch
+    internal static BitmapColorTransfer ToTransfer(VideoTransferFunction transfer) => transfer switch
     {
+        VideoTransferFunction.Func2084 => BitmapColorTransfer.Pq,
+        VideoTransferFunction.FuncHlg => BitmapColorTransfer.Hlg,
         VideoTransferFunction.Func10 => BitmapColorTransfer.Linear,
         VideoTransferFunction.Func22 => BitmapColorTransfer.TwoDotTwo,
         VideoTransferFunction.Func28 => BitmapColorTransfer.Gamma28,

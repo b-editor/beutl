@@ -21,6 +21,24 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
     // It failed over the folder that it writes to, so another one helps.
     public bool IsFolderAtFault { get; init; }
 
+    // The name of the computer that made it, or null for this one.
+    public string? Computer { get; init; }
+
+    // How much of Took went into preparing what the render draws with, which says nothing of how fast it renders.
+    public TimeSpan Preparation { get; init; }
+
+    // error is what to tell the user, or null for what the exception says. detail goes with it.
+    public static OutputResult OfFailure(Exception failure, DateTimeOffset at, TimeSpan took, string? error, string? detail = null)
+    {
+        error ??= failure.Message;
+        return new OutputResult(OutputEnd.Failed, at, took)
+        {
+            Error = error,
+            Detail = detail ?? (failure.Message == error ? null : failure.Message),
+            IsFolderAtFault = OutputFailureText.IsFolderAtFault(failure),
+        };
+    }
+
     public JsonObject ToJson()
     {
         var json = new JsonObject
@@ -34,6 +52,8 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
         if (Error is not null) json[nameof(Error)] = Error;
         if (Detail is not null) json[nameof(Detail)] = Detail;
         if (IsFolderAtFault) json[nameof(IsFolderAtFault)] = true;
+        if (Computer is not null) json[nameof(Computer)] = Computer;
+        if (Preparation > TimeSpan.Zero) json[nameof(Preparation)] = Preparation.ToString("c", CultureInfo.InvariantCulture);
         return json;
     }
 
@@ -54,6 +74,10 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
                 Error = json[nameof(Error)]?.GetValue<string>(),
                 Detail = json[nameof(Detail)]?.GetValue<string>(),
                 IsFolderAtFault = json[nameof(IsFolderAtFault)]?.GetValue<bool>() ?? false,
+                Computer = json[nameof(Computer)]?.GetValue<string>(),
+                Preparation = json[nameof(Preparation)]?.GetValue<string>() is { } preparation
+                    ? TimeSpan.ParseExact(preparation, "c", CultureInfo.InvariantCulture)
+                    : TimeSpan.Zero,
             };
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or NullReferenceException or OverflowException)
@@ -71,6 +95,12 @@ internal interface IOutputRunReport
 
     // What to tell the user of a failure, or null for what the exception says.
     string? DescribeFailure(Exception failure);
+
+    // What goes with it, or null for what the exception says when that is something else.
+    string? DescribeDetail(Exception failure) => null;
+
+    // How long the last run prepared before it rendered.
+    TimeSpan Preparation => default;
 }
 
 // Failures that every output can run into, in the words of the user.
@@ -87,7 +117,7 @@ internal static class OutputFailureText
     public static bool IsFolderAtFault(Exception failure) => Describe(failure) is not null;
 
     // ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows, ENOSPC on Linux and macOS.
-    private static bool IsDiskFull(Exception failure)
+    public static bool IsDiskFull(Exception failure)
         => failure is IOException && (OperatingSystem.IsWindows()
             ? failure.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
             : failure.HResult == 28);

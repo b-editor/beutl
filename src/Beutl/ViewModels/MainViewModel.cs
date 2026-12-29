@@ -16,6 +16,7 @@ using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Services.ProjectSync;
 using Beutl.ViewModels.ExtensionsPages;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly VersionControlCoordinators _versionControl;
     // Unloads the projects in the background that have been idle for the time the settings give.
     private readonly ProjectIdleUnloader _idleUnloader;
+    private ProjectSyncNotices? _projectSyncNotices;
     internal CaptionDocumentSerializer CaptionSerializer => _app.CaptionCatalog.Serializer;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
@@ -108,6 +110,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, _app.SessionId);
         _editorService.AgentHost = _agentHostEndpoint;
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
+        _editorService.CreateSettings = CreateSettingsDialog;
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(notifications, _beutlClients, CreateSettingsDialog));
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
@@ -130,6 +133,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
+        BindProjectSync(app.RemoteControl.Synchronizer, app.RemoteControl.ProjectOverview);
+
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
 
         IsProjectOpened = _projectService.IsOpened;
@@ -222,6 +227,37 @@ public sealed partial class MainViewModel : BasePageViewModel
     internal ProjectDiskDeletion ProjectDiskDeletion { get; }
 
     internal ProjectDiskRename ProjectDiskRename { get; }
+
+    // What the user does with projects on other computers. Null when this Beutl has nothing to do with others.
+    internal ProjectSyncCommands? ProjectSync { get; private set; }
+
+    // Both are those of the app, unless a test gives others.
+    internal void BindProjectSync(ProjectSynchronizer? synchronizer, ProjectSyncOverview? overview)
+    {
+        _projectSyncNotices?.Dispose();
+        if (ProjectSync is { } before)
+        {
+            before.Overview.Changed -= ShowArrivingFiles;
+            before.Dispose();
+        }
+
+        (ProjectSync, _projectSyncNotices) = (null, null);
+        _projectService.Synchronizer = synchronizer;
+        _editorService.ProjectFilesWritten = synchronizer is null ? null : synchronizer.OnSaved;
+        _editorService.FindArrivingFiles = synchronizer is null ? null : synchronizer.GetArrivals;
+        if (synchronizer is null || overview is null) return;
+
+        ProjectSync = new ProjectSyncCommands(synchronizer, overview, _projectService, _editorService, _projectService.Notifications);
+        _projectSyncNotices = new ProjectSyncNotices(synchronizer, overview, ProjectSync, _projectService, _projectService.Notifications);
+        overview.Changed += ShowArrivingFiles;
+    }
+
+    private void ShowArrivingFiles()
+    {
+        // Most of the time there are none.
+        if (ProjectSync?.Overview.Arrivals is { } files && files.Count + _editorService.ArrivingFiles.Value.Count > 0)
+            _editorService.ArrivingFiles.Value = files;
+    }
 
     internal SceneDiskRename SceneDiskRename { get; }
 

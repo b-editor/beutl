@@ -7,6 +7,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Editor.Components.LibraryTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:sty="using:FluentAvalonia.Styling"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:viewModel="using:Beutl.Editor.Components.LibraryTab.ViewModels"
              d:DesignHeight="420"
@@ -47,11 +48,7 @@
             <Setter Property="Theme" Value="{StaticResource LibraryRowTheme}" />
         </Style>
         <Style Selector="Button.librarySectionTitle">
-            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-        <Style Selector="Button.librarySectionTitle:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Theme" Value="{StaticResource LibrarySectionButtonTheme}" />
         </Style>
     </UserControl.Styles>
     <DockPanel>
@@ -64,6 +61,17 @@
                          PlaceholderText="{x:Static lang:Strings.Search}"
                          Text="{Binding SearchText.Value, Mode=TwoWay}"
                          Theme="{StaticResource ToolTabBarTextBoxTheme}">
+                    <TextBox.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                                    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="TextFillColorSecondaryBrush" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </TextBox.Resources>
                     <TextBox.InnerLeftContent>
                         <icons:FluentIcon Margin="6,0,0,0"
                                           FontSize="16"

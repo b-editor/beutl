@@ -453,6 +453,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>キーマップ</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>設定を検索</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>一致する設定がありません</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>ショートカットを検索</value>
   </data>
@@ -920,7 +926,8 @@
     <value>{0} からの操作を許可しますか？</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} がこのコンピューターの Beutl の操作を求めています。自分のスマホで、鍵が一致するときだけ許可してください: {1}</value>
+    <value>このコンピューターの Beutl の操作を求めています。自分のスマホで、鍵が一致するときだけ許可してください。
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>許可</value>

@@ -330,7 +330,7 @@
     <value>Modalità di modifica</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Seleziona più elementi</value>
+    <value>Seleziona</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Elementi successivi</value>
@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Rimbalzo</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Ciclo</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Ciclo…</value>
   </data>
@@ -833,14 +836,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Termina modifica</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Porta in primo piano</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Mostra tutte</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Nessuna animazione</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Nessun progetto per ora.</value>
@@ -1130,11 +1127,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Modifica animazione nella vista in linea</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Vista in linea</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Chiudi vista in linea</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Sposta vista in linea in alto</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Abilita anteprima in tempo reale</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Disabilita miniature</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Non supportato</value>
@@ -1265,8 +1268,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Collega elementi selezionati</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Scollega elementi selezionati</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Collega</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Scollega</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Trascina qui gli elementi</value>
@@ -1517,6 +1523,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Saturazione</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Luminanza</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Mostra cursori</value>
   </data>
@@ -1630,6 +1639,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Abilita elemento</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Attivo</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Miniature</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Visibile</value>
@@ -3880,7 +3895,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>In uscita</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influenza (%)</value>
+    <value>Influenza</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canali</value>
@@ -4620,11 +4635,11 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revisione {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Categoria</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Tipi</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tutte le categorie</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Riferimenti</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Inizio {0}   Durata {1}</value>

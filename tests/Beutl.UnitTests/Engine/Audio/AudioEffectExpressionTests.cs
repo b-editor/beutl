@@ -27,6 +27,11 @@ public class AudioEffectExpressionTests
         yield return Case<DelayEffect>("Delay.Feedback", 10, e => e.Feedback);
         yield return Case<DelayEffect>("Delay.DryMix", 20, e => e.DryMix);
         yield return Case<DelayEffect>("Delay.WetMix", 80, e => e.WetMix);
+        yield return Case<ReverbEffect>("Reverb.Decay", 1, e => e.Decay);
+        yield return Case<ReverbEffect>("Reverb.Size", 50, e => e.Size);
+        yield return Case<ReverbEffect>("Reverb.Damping", 90, e => e.Damping);
+        yield return Case<ReverbEffect>("Reverb.PreDelay", 5, e => e.PreDelay);
+        yield return Case<ReverbEffect>("Reverb.Mix", 75, e => e.Mix);
         yield return Case<CompressorEffect>("Compressor.Threshold", -30, e => e.Threshold);
         yield return Case<CompressorEffect>("Compressor.MakeupGain", 3, e => e.MakeupGain);
         yield return Case<GateEffect>("Gate.Threshold", 0, e => e.Threshold);
@@ -150,7 +155,7 @@ public class AudioEffectExpressionTests
         Assert.That(stretch.GetLatencySamples(44100, 100), Is.EqualTo(400));
     }
 
-    private sealed class StepExpression(MediaTime step, float before, float after) : IExpression<float>
+    internal sealed class StepExpression(MediaTime step, float before, float after) : IExpression<float>
     {
         public string ExpressionString => string.Empty;
 

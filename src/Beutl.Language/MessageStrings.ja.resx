@@ -180,7 +180,7 @@
     <value>対応している拡張子が見つかりませんでした</value>
   </data>
   <data name="PropertyUnset" xml:space="preserve">
-    <value>プロパティが未設定です。</value>
+    <value>未設定</value>
   </data>
   <data name="MultipleElements_LockedNote" xml:space="preserve">
     <value>ロックされている {0} 個の要素は変更されません。</value>

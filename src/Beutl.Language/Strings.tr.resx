@@ -330,7 +330,7 @@
     <value>Düzenleme modu</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Çoklu seçim</value>
+    <value>Seç</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Sonraki öğeler</value>
@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Sekme</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Döngü</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Döngü…</value>
   </data>
@@ -833,14 +836,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Düzenlemeyi bitir</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>En üste getir</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Tümünü göster</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Animasyon yok</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Henüz proje yok.</value>
@@ -1130,11 +1127,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Animasyonu satır içi görünümde düzenle</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Satır içi görünüm</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Satır içi görünümü kapat</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Satır içi görünümü en üste taşı</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Canlı ön izlemeyi etkinleştir</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Küçük resimleri devre dışı bırak</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Desteklenmiyor</value>
@@ -1265,8 +1268,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Seçili öğeleri bağla</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Seçili öğelerin bağlantısını kaldır</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Bağla</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Bağlantıyı kaldır</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Öğeleri buraya sürükleyin</value>
@@ -1517,6 +1523,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Doygunluk</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Luminans</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Kaydırıcıları göster</value>
   </data>
@@ -1630,6 +1639,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Öğeyi etkinleştir</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Küçük resimler</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Görünür</value>
@@ -3880,7 +3895,7 @@ indirilen medya burada görünür.</value>
     <value>Giden</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Etki (%)</value>
+    <value>Etki</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kanallar</value>
@@ -4620,11 +4635,11 @@ indirilen medya burada görünür.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Revizyon {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Kategori</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Türler</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tüm kategoriler</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Başvurular</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Başlangıç {0}   Uzunluk {1}</value>

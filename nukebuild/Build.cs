@@ -43,8 +43,8 @@ class Build : NukeBuild
     Target Clean => _ => _
         .Executes(() =>
         {
-            SourceDirectory.GlobDirectories("**/bin", "**/obj").ForEach(p => p.DeleteDirectory());
-            TestsDirectory.GlobDirectories("**/bin", "**/obj").ForEach(p => p.DeleteDirectory());
+            BuildOutputCleaner.Clean(SourceDirectory);
+            BuildOutputCleaner.Clean(TestsDirectory);
             OutputDirectory.CreateOrCleanDirectory();
             ArtifactsDirectory.CreateOrCleanDirectory();
         });
@@ -267,6 +267,9 @@ class Build : NukeBuild
                 new XElement("string", "Beutl needs access to project and media files on removable volumes."),
                 new XElement("key", "NSNetworkVolumesUsageDescription"),
                 new XElement("string", "Beutl needs access to project and media files on network volumes."),
+                // Asked for when Beutl connects to another computer that it is linked with.
+                new XElement("key", "NSLocalNetworkUsageDescription"),
+                new XElement("string", "Beutl needs access to your local network to send files directly to your other computers."),
                 new XElement("key", "NSDockTilePlugIn"),
                 new XElement("string", DockTilePlugInName));
             // XDocument emits an empty [] internal subset when re-serializing

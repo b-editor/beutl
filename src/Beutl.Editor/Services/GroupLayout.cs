@@ -52,7 +52,7 @@ internal sealed class GroupLayout
         PortalObject => true,
         IFlowInputOperator => property is IListProperty || property.ValueType.IsAssignableTo(typeof(EngineObject)),
         // One of the objects in there is turned on or off, such as the sky of a 3D scene.
-        EngineObject { HierarchicalParent: IFlowInputOperator } obj => property == obj.IsEnabled,
+        EngineObject { HierarchicalParent: IFlowInputOperator } obj => ReferenceEquals(property, obj.IsEnabled),
         _ => false,
     };
 

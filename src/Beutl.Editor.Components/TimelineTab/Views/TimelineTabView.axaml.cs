@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Logging;
@@ -53,7 +54,9 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
-        TimelineEditingModeMenu.Populate(EditingModeMenu, "");
+        AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
         ShowToolTip(SlipModeButton, Strings.SlipTool, Strings.SlipTool_Description, "timeline.toggleSlipMode");
         ShowToolTip(RollModeButton, Strings.RollTool, Strings.RollTool_Description, "timeline.toggleRollMode");
@@ -259,6 +262,7 @@ public sealed partial class TimelineTabView : UserControl
             .DisposeWith(_disposables);
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
+        AgentMarks?.Marks.Skip(1).Where(_ => _showsUnrealizedClips).Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.ShowsThumbnailsByDefault.Skip(1).Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 
         vm.Inlines.TrackCollectionChanged(

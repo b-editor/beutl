@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -116,6 +117,62 @@ public static class HeadlessTestHelpers
                     ?? throw new InvalidOperationException("The control is not in the top level's visual tree.")
                 : Center(control, topLevel);
         }
+    }
+
+    // Double-clicks at the point, in the top level's coordinates, moving the pointer there first, and then renders the given
+    // number of ticks (0 only settles). Clicks before and after it, even at the same place, do not count towards it.
+    // The first of the two can already be checked in afterFirst, and the second can close the top level.
+    public static void DoubleClick(
+        TopLevel topLevel, Point point, MouseButton button = MouseButton.Left,
+        RawInputModifiers modifiers = RawInputModifiers.None, int ticks = 1, Action? afterFirst = null)
+    {
+        topLevel.MouseMove(point, modifiers);
+        EndClickCount(topLevel, point);
+        // The second press of a double click has to come half a second after the first at the latest. What the first one does,
+        // such as drawing what it selects, can take longer on a machine with too much to do, so the clock stands still.
+        Stopwatch clock = FindInputClock(topLevel);
+        clock.Stop();
+        try
+        {
+            topLevel.MouseDown(point, button, modifiers);
+            topLevel.MouseUp(point, button, modifiers);
+            afterFirst?.Invoke();
+            topLevel.MouseDown(point, button, modifiers);
+            if (topLevel.IsVisible) topLevel.MouseUp(point, button, modifiers);
+        }
+        finally
+        {
+            clock.Start();
+        }
+
+        if (topLevel.IsVisible) EndClickCount(topLevel, point);
+        if (ticks > 0)
+        {
+            Render(ticks);
+        }
+        else
+        {
+            Settle();
+        }
+    }
+
+    // Makes the next press the first click of its own, even at the same place and right after the last one. A button that
+    // does nothing here ends the count of the clicks. There are two of them, so that neither counts to two when this
+    // runs twice in a row: some controls take the second click of any button as a double click.
+    public static void EndClickCount(TopLevel topLevel, Point point)
+    {
+        topLevel.MouseDown(point, MouseButton.XButton1);
+        topLevel.MouseUp(point, MouseButton.XButton1);
+        topLevel.MouseDown(point, MouseButton.XButton2);
+        topLevel.MouseUp(point, MouseButton.XButton2);
+    }
+
+    // The clock that a headless top level takes the times of its input from.
+    private static Stopwatch FindInputClock(TopLevel topLevel)
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object window = typeof(TopLevel).GetProperty("PlatformImpl", Any)!.GetValue(topLevel)!;
+        return (Stopwatch)window.GetType().GetField("_st", Any)!.GetValue(window)!;
     }
 
     // The hit test answers from the last frame that was rendered. A disabled control is never hit, only what is behind it.

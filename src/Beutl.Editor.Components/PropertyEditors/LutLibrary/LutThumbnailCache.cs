@@ -149,7 +149,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
             RemoveEntry(key, completion.Task);
             completion.TrySetCanceled(linked.Token);
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             RemoveEntry(key, completion.Task);
             completion.TrySetResult(null);

@@ -300,7 +300,7 @@
     <value>편집 모드</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>일괄 선택</value>
+    <value>선택</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>이후 요소</value>
@@ -632,6 +632,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>바운스</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>반복</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>반복…</value>
   </data>
@@ -800,14 +803,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>편집 완료</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>맨 위로 가져오기</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>모두 표시</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>애니메이션 없음</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>연 프로젝트가 여기에 표시됩니다.</value>
@@ -1004,11 +1001,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>인라인 보기에서 애니메이션 편집</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>인라인 보기</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>인라인 보기 닫기</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>인라인 보기를 맨 위로 이동</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>라이브 미리 보기 사용</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>썸네일 비활성화</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>지원되지 않음</value>
@@ -1139,8 +1142,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>선택한 요소 연결</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>선택한 요소 연결 해제</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>연결</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>연결 해제</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>요소를 여기로 드래그하세요</value>
@@ -1391,6 +1397,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>채도</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>휘도</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>슬라이더 표시</value>
   </data>
@@ -1498,6 +1507,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>요소 사용</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>사용</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>썸네일</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>표시</value>
@@ -2577,7 +2592,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>나가는 속도</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>영향(%)</value>
+    <value>영향</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>채널</value>
@@ -4621,11 +4636,11 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>리비전 {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>분류</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>종류</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>모든 분류</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>참조</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>시작 {0}   길이 {1}</value>

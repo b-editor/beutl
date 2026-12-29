@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
-                    xmlns:ui="using:FluentAvalonia.UI.Controls">
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent">
     <Design.PreviewWith>
         <local:GradingColorPicker Width="220"
                                   Height="500"
@@ -10,13 +10,12 @@
     </Design.PreviewWith>
 
     <ControlTheme x:Key="{x:Type local:GradingColorPicker}" TargetType="local:GradingColorPicker">
-        <Setter Property="MinWidth" Value="240" />
         <Setter Property="Focusable" Value="True" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
-                    <Grid Name="Root" RowDefinitions="*,Auto,Auto,Auto">
+                    <Grid Name="Root" RowDefinitions="*,Auto,Auto,Auto,Auto">
                         <Border Name="SpectrumBorder"
                                 Width="{Binding #Root.Bounds.Width, Priority=Template}"
                                 Height="{Binding #Root.Bounds.Width, Priority=Template}">
@@ -31,11 +30,10 @@
 
                         <ColorPreviewer Name="Previewer"
                                         Grid.Row="1"
-                                        Margin="6,0"
                                         IsVisible="False" />
 
                         <StackPanel Grid.Row="2"
-                                    Margin="6,8"
+                                    Margin="0,8"
                                     Spacing="8">
 
                             <ColorSlider Name="HueSlider"
@@ -60,36 +58,31 @@
 
                         </StackPanel>
 
-                        <Grid Grid.Row="3"
-                              Margin="6,0,6,8"
-                              ColumnDefinitions="*,4,Auto"
-                              RowDefinitions="Auto,6,Auto">
+                        <DockPanel Grid.Row="3" Height="28">
+                            <StackPanel Name="ButtonsLayout"
+                                        Margin="0,0,4,0"
+                                        DockPanel.Dock="Right"
+                                        Orientation="Horizontal">
+                                <ToggleButton Name="ToggleDetailsButton" ToolTip.Tip="{x:Static lang:Strings.ShowSliders}">
+                                    <icons:FluentIcon Icon="Options" />
+                                </ToggleButton>
+                            </StackPanel>
                             <ComboBox Name="ColorType"
-                                      Grid.ColumnSpan="2"
-                                      Padding="6,5,0,5"
+                                      MinWidth="0"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center"
                                       SelectedIndex="0"
                                       Theme="{StaticResource LiteComboBoxStyle}">
                                 <ComboBoxItem Content="RGB" />
                                 <ComboBoxItem Content="HSV" />
                             </ComboBox>
+                        </DockPanel>
 
-                            <StackPanel Name="ButtonsLayout"
-                                        Grid.Column="0"
-                                        Grid.ColumnSpan="3"
-                                        HorizontalAlignment="Right"
-                                        Orientation="Horizontal"
-                                        Spacing="4">
-                                <ToggleButton Name="ToggleDetailsButton" ToolTip.Tip="{x:Static lang:Strings.ShowSliders}">
-                                    <ui:FAFontIcon Glyph="&#xE9E9;" />
-                                </ToggleButton>
-                            </StackPanel>
-
-                            <local:GradingColorComponentsEditor Name="ColorComponentsBox"
-                                                                Grid.Row="2"
-                                                                Grid.ColumnSpan="3"
-                                                                HorizontalAlignment="Stretch"
-                                                                Theme="{StaticResource ColorComponentsEditorStyle}" />
-                        </Grid>
+                        <local:GradingColorComponentsEditor Name="ColorComponentsBox"
+                                                            Grid.Row="4"
+                                                            Margin="0,8,0,0"
+                                                            HorizontalAlignment="Stretch"
+                                                            Theme="{StaticResource ColorComponentsEditorStyle}" />
                     </Grid>
 
                     <Border Name="Smoke"
@@ -99,18 +92,9 @@
             </ControlTemplate>
         </Setter>
 
-        <Style Selector="^ /template/ StackPanel#ButtonsLayout &gt; ToggleButton">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Theme" Value="{StaticResource TransparentToggleButton}" />
-
-            <Style Selector="^ &gt; ui|FAFontIcon">
-                <Setter Property="FontFamily" Value="{DynamicResource SymbolThemeFontFamily}" />
-            </Style>
+        <Style Selector="^ /template/ StackPanel#ButtonsLayout > ToggleButton">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldIconToggleButton}" />
         </Style>
 
         <Style Selector="^ /template/ ColorSlider">

@@ -64,6 +64,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Следить за правками вживую</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Изменено: {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} и {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} и ещё {1}</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Изменено в {0}: {1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Добавлено</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Добавлено: {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Удалено: {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>Изменено элементов: {0}</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>Добавлено элементов: {0}</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>Удалено элементов: {0}</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Слой</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Контекст сцены</value>
   </data>

@@ -7,19 +7,17 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
-using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.Components.SceneInputs.Views;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
@@ -632,6 +630,10 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
         allPropertiesSeparator!.IsVisible = hasList;
         allPropertiesItem!.IsVisible = hasList;
+
+        // A property without keyframes has nothing above the first line.
+        if (MenuFlyout.Items.OfType<Control>().FirstOrDefault(item => item.IsVisible) is FAMenuFlyoutSeparator first)
+            first.IsVisible = false;
     }
 
     internal FAMenuFlyoutItem? FindMenuItem(string name)
@@ -990,10 +992,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         bool supportsAnimation = model?.PropertyAdapter is IAnimatablePropertyAdapter && !separated;
         editAnimationItem!.IsVisible = supportsAnimation;
-        // The inline view lies on the timeline track of an element; a copy that stands for several or an input has none.
-        editInlineAnimationItem!.IsVisible = supportsAnimation
-            && model?.EditsSeveralElements != true
-            && model?.GetService<Element>() != null;
+        editInlineAnimationItem!.IsVisible = supportsAnimation && KeyFrameEditing.HasInlineView(model!);
         removeAnimationItem!.IsVisible = supportsAnimation;
         separateComponentsItem!.IsVisible = model?.CanSeparateComponents == true && !separated;
         // The item's state and command are those of the editor it unseparates, which can be the one this one came from.
@@ -1013,16 +1012,14 @@ public sealed partial class PropertyEditorMenu : UserControl
                     Expression: IReferenceExpression { HasPropertyPath: true }
                 }));
         // The components of a followed property do not separate the row's own property, which keeps its expression items.
-        bool supportsExpression = own != null && (!separated || own != model) && SupportsTextExpression(own);
+        bool supportsExpression = own != null && (!separated || own != model) && own.SupportsTextExpression;
         editExpressionItem!.IsVisible = supportsExpression && !followsInput;
         // Separation keeps an existing aggregate expression; let users remove it without discarding the tracks.
         removeExpressionItem!.IsVisible = (supportsExpression || separated && own?.HasExpression.Value == true) && !followsInput;
         editExpressionItem.DataContext = own;
         removeExpressionItem.DataContext = own;
 
-        // The copy that stands for several elements has the keyframes of one, and a link leads to another property's.
-        loopItem!.IsVisible = supportsAnimation && supportsExpression && !followsInput
-            && model is { LinkedFrom: null, HasLink.Value: false, EditsSeveralElements: false, EngineProperties.Count: > 0 };
+        loopItem!.IsVisible = supportsAnimation && !followsInput && LoopViewModel.IsOffered(model!);
         loopSeparator!.IsVisible = loopItem.IsVisible;
 
         bool isEngineProperty = own?.PropertyAdapter.GetEngineProperty() != null;
@@ -1103,7 +1100,7 @@ public sealed partial class PropertyEditorMenu : UserControl
                 }
             }
             else if (!viewModel.HasAnimation.Value && !viewModel.IsLinked.Value
-                && viewModel.HasExpression.Value && SupportsTextExpression(viewModel))
+                && viewModel.HasExpression.Value && viewModel.SupportsTextExpression)
             {
                 // The editor does not light-dismiss, so a second click on the button closes it and drops
                 // the unconfirmed edit, as × does.
@@ -1142,27 +1139,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void EditAnimation_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
-            && viewModel.PropertyAdapter is IAnimatablePropertyAdapter animatableProperty
-            && viewModel.GetService<IEditorContext>() is { } editorContext)
-        {
-            viewModel.PrepareToEditAnimation();
-
-            // Shows the animation in a graph editor tab.
-            var animation = animatableProperty.Animation as IKeyFrameAnimation;
-            // The value of an input, or a property of an object that is its value.
-            SceneInput? input = viewModel.EngineProperties is [var property, ..]
-                ? (property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<SceneInput>()
-                : null;
-            Element? element = input is null ? viewModel.GetService<Element>() : null;
-            GraphEditorTabViewModel graphEditorTab =
-                GraphEditorTabViewModel.FindReusable(editorContext, (Hierarchical?)input ?? element, animation)
-                ?? new GraphEditorTabViewModel(editorContext);
-            graphEditorTab.Element.Value = element;
-            graphEditorTab.Input.Value = input;
-            graphEditorTab.Select(animation);
-            editorContext.OpenToolTab(graphEditorTab);
-        }
+        if (DataContext is PropertyEditorViewModel viewModel) KeyFrameEditing.OpenGraphEditor(viewModel);
     }
 
     private void RemoveAnimation_Click(object? sender, RoutedEventArgs e)
@@ -1186,48 +1163,15 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void Loop_Click(object? sender, RoutedEventArgs e)
     {
-        if (_loopFlyout is { IsOpen: true } || DataContext is not PropertyEditorViewModel { IsDisposed: false } model
-            || !LoopViewModel.CanLoop(model))
-        {
-            return;
-        }
+        if (DataContext is not PropertyEditorViewModel model || LoopFlyout.Create(model) is not { } flyout) return;
 
-        var viewModel = new LoopViewModel(model);
-        _loopFlyout = new LoopFlyout(viewModel);
-        _loopFlyout.ShowAt(WindowAnchor);
+        _loopFlyout = flyout;
+        flyout.ShowAt(WindowAnchor);
     }
 
     private void EditInlineAnimation_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PropertyEditorViewModel { IsDisposed: false, CanEditProperty.Value: true } viewModel
-            && viewModel.PropertyAdapter is IAnimatablePropertyAdapter animatableProperty
-            && viewModel.GetService<IEditorContext>() is { } editorContext
-            && viewModel.GetService<Element>() is { } element)
-        {
-            viewModel.PrepareToEditAnimation();
-
-            if (animatableProperty.Animation is IKeyFrameAnimation
-                && viewModel.InlineProperty is { } inlineProperty
-                && FindOrOpenTimeline(editorContext) is { } timeline)
-            {
-                timeline.AttachInline(inlineProperty, element);
-            }
-        }
-    }
-
-    // The inline view lives in the timeline, so a closed timeline is opened first, the way
-    // "Edit animation" opens its graph editor tab.
-    private static TimelineTabViewModel? FindOrOpenTimeline(IEditorContext editorContext)
-    {
-        if (editorContext.FindToolTab<TimelineTabViewModel>() is { } timeline)
-            return timeline;
-
-        var created = new TimelineTabViewModel(editorContext);
-        if (editorContext.OpenToolTab(created))
-            return created;
-
-        created.Dispose();
-        return null;
+        if (DataContext is PropertyEditorViewModel viewModel) KeyFrameEditing.OpenInlineView(viewModel);
     }
 
     private void EditExpression_Click(object? sender, RoutedEventArgs e)
@@ -1235,7 +1179,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         // Opening the editor again would stack a second one over it; the open one keeps its edit.
         if (_expressionFlyout is { IsOpen: true }) return;
 
-        if (EditableRow is { } viewModel && SupportsTextExpression(viewModel))
+        if (EditableRow is { } viewModel && viewModel.SupportsTextExpression)
             ShowExpressionEditor(viewModel, viewModel.ExpressionError);
     }
 
@@ -1277,7 +1221,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         if (_expressionFlyout is { IsOpen: true }) return;
 
-        if (!viewModel.IsDisposed && viewModel.CanEditProperty.Value && SupportsTextExpression(viewModel))
+        if (!viewModel.IsDisposed && viewModel.CanEditProperty.Value && viewModel.SupportsTextExpression)
         {
             ShowExpressionEditor(viewModel, error);
         }
@@ -1297,11 +1241,6 @@ public sealed partial class PropertyEditorMenu : UserControl
         else
             linkSelection.BeginLinkSelection(viewModel);
     }
-
-    private static bool SupportsTextExpression(PropertyEditorViewModel viewModel)
-        => viewModel.SeparatedComponents.Value == null
-           && viewModel.PropertyAdapter is IExpressionPropertyAdapter
-           && viewModel.PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
 
     private void LinkToSceneInput_Click(object? sender, RoutedEventArgs e)
     {

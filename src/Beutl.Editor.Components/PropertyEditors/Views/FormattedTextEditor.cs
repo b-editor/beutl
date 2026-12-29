@@ -80,13 +80,12 @@ internal sealed class FormattedTextEditor : StringEditor
         {
             EditorStyle = PropertyEditorStyle.Field,
             Header = GraphicsStrings.TextBlock_Ruby,
-            Text = ruby?.Reading,
+            Text = ruby?.Reading ?? string.Empty,
             Width = 248,
         };
         var window = new Flyout
         {
             Content = field,
-            FlyoutPresenterTheme = this.FindResource("PropertyFieldFlyoutPresenter") as ControlTheme,
             Placement = PlacementMode.BottomEdgeAlignedLeft,
         };
         // What the reading is for stays in view.

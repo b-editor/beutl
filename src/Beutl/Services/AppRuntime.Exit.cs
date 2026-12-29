@@ -205,7 +205,7 @@ internal sealed partial class AppRuntime
 
         // The window that would ask first asks for the others. Without a question, as in a shutdown of the system, each
         // window stops its own when its turn comes: one that refuses before leaves them running.
-        MainViewModel? asking = windows.FirstOrDefault(static window => !window.EditorService.RunningOutputs.Value.IsEmpty);
+        MainViewModel? asking = windows.FirstOrDefault(static window => RunningOutputsExitPrompt.HasEndingOutputs(window.EditorService));
         if (asking is null || asking.ExitPrompt.IsQuestionSkipped)
             return true;
 

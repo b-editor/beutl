@@ -374,6 +374,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Tuş eşlemi</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Ayarlarda ara</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Eşleşen ayar yok</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Kısayollarda ara</value>
   </data>
@@ -783,7 +789,8 @@
     <value>Denetime izin verilsin mi: {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0}, bu bilgisayardaki Beutl'u denetlemek istiyor. Yalnızca sizin telefonunuzsa ve anahtarı şununla eşleşiyorsa izin verin: {1}</value>
+    <value>Bu bilgisayardaki Beutl'u denetlemek istiyor. Yalnızca sizin telefonunuzsa ve anahtarı eşleşiyorsa izin verin.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>İzin ver</value>

@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
@@ -59,8 +60,7 @@ public sealed class SkyboxEditorTests
             HeadlessCapture.SaveIfRequested(picker, nameof(SkyboxEditorTests), "type-picker");
 
             picker.SelectedItem = items.Single(item => item.DisplayName == GraphicsStrings.ProceduralSkybox);
-            picker.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            picker.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             await HeadlessTestHelpers.WaitUntilAsync(() => scene.Skybox.Value is ProceduralSkybox, TestLimits.Hang);
 
             var skyboxModel = (CoreObjectEditorViewModel<Skybox3D>)model;

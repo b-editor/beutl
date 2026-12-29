@@ -173,13 +173,7 @@ public static partial class FilePathComparison
 
             string candidate = Path.GetFullPath(Path.Combine(resolved, component));
             context.RecordProbe(candidate);
-            candidate = NormalizeExistingEntrySpelling(
-                resolved,
-                component,
-                candidate,
-                context,
-                requireListing);
-            string? target = TryGetLinkTarget(candidate);
+            (candidate, string? target) = context.Inspect(resolved, component, candidate, requireListing);
             if (target is null)
             {
                 resolved = candidate;
@@ -349,11 +343,6 @@ public static partial class FilePathComparison
         ResolutionContext context,
         bool requireListing)
     {
-        if (!Path.Exists(candidate))
-        {
-            return candidate;
-        }
-
         if (OperatingSystem.IsWindows()
             && TryGetWindowsLongPath(candidate) is { } longPath)
         {

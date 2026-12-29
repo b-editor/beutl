@@ -51,7 +51,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
     internal async Task<bool> TryStopOutputsAsync(EditorService[] editors, Window? window, bool closesWindowOnly = false)
     {
         WasDeclined = false;
-        if (Array.TrueForAll(editors, static service => service.RunningOutputs.Value.IsEmpty))
+        if (GetEndingOutputs(editors, closesWindowOnly).Length == 0)
             return true;
 
         if (!_skipped.IsCancellationRequested && !await AskAsync(editors, window, closesWindowOnly, _skipped.Token))
@@ -60,9 +60,15 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
             return false;
         }
 
-        await StopOutputsAsync(editors);
+        await StopOutputsAsync(editors, closesWindowOnly);
         return true;
     }
+
+    // Whether an exit would end an output of the window.
+    internal static bool HasEndingOutputs(EditorService editors) => editors.RunningOutputs.Value.Any(output => IsEnding(output, false));
+
+    private static bool IsEnding(IRunningOutput output, bool closesWindowOnly)
+        => !output.GoesOnElsewhere && !(closesWindowOnly && output.IsOfApp);
 
     private async Task<bool> AskAsync(EditorService[] editors, Window? window, bool closesWindowOnly, CancellationToken skipped)
     {
@@ -70,7 +76,7 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         if (window is not null)
             MainWindows.BringToFront(window);
 
-        FAContentDialog dialog = CreateDialog(GetRunningOutputs(editors).Select(static output => output.Title), closesWindowOnly);
+        FAContentDialog dialog = CreateDialog(GetEndingOutputs(editors, closesWindowOnly).Select(static output => output.Title), closesWindowOnly);
         try
         {
             Task<FAContentDialogResult> answer = ConfirmAsync?.Invoke(dialog, skipped) ?? ShowAsync(dialog, window, skipped);
@@ -89,20 +95,21 @@ internal sealed class RunningOutputsExitPrompt(EditorService editorService)
         return await shown;
     }
 
-    private static IRunningOutput[] GetRunningOutputs(EditorService[] editors)
-        => [.. editors.SelectMany(static service => service.RunningOutputs.Value)];
+    // Every window has those of the application.
+    private static IRunningOutput[] GetEndingOutputs(EditorService[] editors, bool closesWindowOnly)
+        => [.. editors.SelectMany(static service => service.RunningOutputs.Value).Distinct().Where(output => IsEnding(output, closesWindowOnly))];
 
-    private async Task StopOutputsAsync(EditorService[] editors)
+    private async Task StopOutputsAsync(EditorService[] editors, bool closesWindowOnly)
     {
-        foreach (IRunningOutput output in GetRunningOutputs(editors))
+        foreach (IRunningOutput output in GetEndingOutputs(editors, closesWindowOnly))
         {
             output.StopWithItsQueue();
         }
 
         try
         {
-            await Task.WhenAll(editors.Select(static service
-                    => service.RunningOutputs.Where(static outputs => outputs.IsEmpty).FirstAsync().ToTask()))
+            await Task.WhenAll(editors.Select(service => service.RunningOutputs
+                    .Where(outputs => !outputs.Any(output => IsEnding(output, closesWindowOnly))).FirstAsync().ToTask()))
                 .WaitAsync(s_stopTimeout);
         }
         catch (TimeoutException ex)

@@ -152,7 +152,7 @@ public sealed class FilterEffectAlphaReadbackTests
             }
         }
 
-        return new Thickness(x0, y0, bitmap.Width - x1, bitmap.Height - y1);
+        return new Thickness(x0, y0, bitmap.Width - x1 - 1, bitmap.Height - y1 - 1);
     }
 
     private static PixelPoint[][] Points(Contours contours)

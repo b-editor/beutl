@@ -309,7 +309,7 @@ public partial class ProjectService
 
     // The sequence of the newest open request made so far. A close records it when it begins, so it cancels only the
     // requests that predate it and leaves a project requested meanwhile to open.
-    private long CurrentOpenAttemptSequence()
+    internal long GetLastOpenRequest()
     {
         lock (_openAttemptSync)
         {

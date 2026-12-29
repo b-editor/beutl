@@ -46,18 +46,19 @@ internal static class SharedMediaFolderRelocation
         ArgumentNullException.ThrowIfNull(project);
         ArgumentException.ThrowIfNullOrWhiteSpace(location);
 
-        List<IFileSource> sources = FileSourceFiles.CollectSources(project);
         string? projectFolder = GetFolder(project);
+        ReadAgain(
+            project, path => !(projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path)) && SharedMediaFolders.IsBelow(location, path), history);
+    }
+
+    // The same for files that have arrived wherever they are, or that are other ones now.
+    internal static void ReadAgain(Project project, Func<string, bool> hasArrived, HistoryManager? history = null)
+    {
+        List<IFileSource> sources = FileSourceFiles.CollectSources(project);
         using IDisposable? suppression = history?.SuppressRecording();
         foreach (IFileSource source in sources)
         {
-            if (!TryGetFilePath(source, out Uri? uri))
-                continue;
-
-            string path = uri.LocalPath;
-            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
-                continue;
-            if (!SharedMediaFolders.IsBelow(location, path))
+            if (!TryGetFilePath(source, out Uri? uri) || !hasArrived(uri.LocalPath))
                 continue;
 
             try

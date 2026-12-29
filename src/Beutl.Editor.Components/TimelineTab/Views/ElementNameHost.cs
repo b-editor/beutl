@@ -69,7 +69,7 @@ internal sealed class ElementNameHost : Decorator, ICustomHitTest
     }
 
     // The tag as it is drawn, or empty.
-    internal Rect Tag => TagBrush is null ? default : _tag;
+    internal Rect TagBounds => TagBrush is null ? default : _tag;
 
     private double GetRoom(double width)
         => TagBrush is null || IsStretched || ShowsWholeName ? width : Math.Min(width * MaxTagShare, MaxTagWidth);

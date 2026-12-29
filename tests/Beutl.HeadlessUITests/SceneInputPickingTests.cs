@@ -858,7 +858,7 @@ public sealed class SceneInputPickingTests
         }, message: $"The row of {input.Name.Value} did not appear.");
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
-        return row;
+        return row!;
     }
 
     private static async Task<SceneInput> CreateInputAsync(

@@ -73,6 +73,7 @@ internal sealed class ExportPanelHarness : IDisposable
         // The panel starts as the last export was set, which another test may have left.
         Preferences.Default.Set("Export.Folder", folder);
         Preferences.Default.Set("Export.Purpose", "");
+        Preferences.Default.Set("Export.Computer", "");
         return new ExportPanelHarness(editor, encoder, folder);
     }
 
@@ -162,6 +163,9 @@ internal sealed class PanelEncoder : ControllableEncodingExtension
     // The files that were encoded, with the bit rate of their pictures, in order.
     public IReadOnlyList<(string File, int Bitrate)> Encoded => _encoded;
 
+    // How many files it has begun to encode.
+    public int Started { get; private set; }
+
     // How many bytes a file gets for the settings of its picture.
     public Func<VideoEncoderSettings, int> Length { get; set; } = _ => 1000;
 
@@ -192,6 +196,7 @@ internal sealed class PanelEncoder : ControllableEncodingExtension
 
         public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
         {
+            owner.Started++;
             if (!owner.Release.IsCompleted)
             {
                 // Half of it, so that there is progress to show. A report that follows the start too closely is not published.

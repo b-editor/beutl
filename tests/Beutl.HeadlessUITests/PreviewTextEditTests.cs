@@ -63,7 +63,7 @@ public sealed class PreviewTextEditTests
         using PreviewEditingHost host = await OpenAsync(text);
         await host.PressAsync(PreviewEditingHost.Middle);
         int steps = host.History.UndoCount;
-        await host.PressAsync(PreviewEditingHost.Middle, times: 2);
+        await host.PressAsync(PreviewEditingHost.Middle, twice: true);
         Assert.Multiple(() =>
         {
             Assert.That(Edit(host), Is.Not.Null);
@@ -152,7 +152,7 @@ public sealed class PreviewTextEditTests
         await host.RenderAsync();
         Point pressed = PreviewEditingHost.Middle + new Vector(0, 200);
         await host.PressAsync(pressed);
-        await host.PressAsync(pressed, times: 2);
+        await host.PressAsync(pressed, twice: true);
         Assert.That(Edit(host)?.Target, Is.SameAs(second));
         await host.PressKeyAsync(Key.Escape);
         await host.RenderAsync();
@@ -552,7 +552,7 @@ public sealed class PreviewTextEditTests
         transform.Children.Add(new TranslateTransform(100, -50));
         await host.RenderAsync();
 
-        await host.PressAsync(PreviewEditingHost.Middle + new Vector(100, -50), times: 2);
+        await host.PressAsync(PreviewEditingHost.Middle + new Vector(100, -50), twice: true);
         Assert.That(Edit(host)?.Target, Is.SameAs(text));
         Assert.That(host.Selection.SelectedElements.Single(), Is.SameAs(host.Elements[1]));
         Edit(host)!.Select(5, 5);
@@ -596,7 +596,7 @@ public sealed class PreviewTextEditTests
         using PreviewEditingHost host = await OpenAsync(text);
         host.Elements[1].IsLocked.Value = true;
         await host.PressAsync(PreviewEditingHost.Middle);
-        await host.PressAsync(PreviewEditingHost.Middle, times: 2);
+        await host.PressAsync(PreviewEditingHost.Middle, twice: true);
         Assert.That(Edit(host), Is.Null);
 
         host.Elements[1].IsLocked.Value = false;

@@ -168,39 +168,26 @@
                             ToolTip.Tip="{x:Static lang:Strings.Viewport3D_SnapSettings}">
                         <Button.Flyout>
                             <Flyout Placement="RightEdgeAlignedTop">
-                                <StackPanel Width="190" Spacing="8">
-                                    <TextBlock FontWeight="SemiBold"
-                                               Text="{x:Static lang:Strings.Viewport3D_SnapSettings}" />
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapTranslateStep}" />
-                                        <TextBox Name="snapTranslateStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapRotateStep}" />
-                                        <TextBox Name="snapRotateStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,72" ColumnSpacing="8">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Text="{x:Static lang:Strings.Viewport3D_SnapScaleStep}" />
-                                        <TextBox Name="snapScaleStepBox"
-                                                 Grid.Column="1"
-                                                 Padding="6,3"
-                                                 MinHeight="26"
-                                                 KeyDown="OnSnapStepKeyDown"
-                                                 LostFocus="OnSnapStepLostFocus" />
-                                    </Grid>
+                                <StackPanel Width="282" Spacing="8">
+                                    <TextBlock Text="{x:Static lang:Strings.Viewport3D_SnapSettings}" Theme="{StaticResource PopupTitle}" />
+                                    <pe:NumberSliderEditor Name="snapTranslateStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapTranslateStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                                    <pe:NumberSliderEditor Name="snapRotateStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapRotateStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                                    <pe:NumberSliderEditor Name="snapScaleStepField"
+                                                           x:TypeArguments="x:Single"
+                                                           EditorStyle="Field"
+                                                           Header="{x:Static lang:Strings.Viewport3D_SnapScaleStep}"
+                                                           NumberFormat="0.###"
+                                                           Theme="{StaticResource NumberSliderFieldEditorTheme}" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>
@@ -542,6 +529,38 @@
                     <local:PreviewTextInput Name="textInput" IsVisible="False" />
                 </Canvas>
 
+                <!--  What agents have just changed.  -->
+                <local:AgentMarkOverlay Name="agentMarkOverlay" />
+
+                <!--  The frame of the file and its subjects, while they are picked. It covers what the preview draws of the element and
+                      what is over it.  -->
+                <local:SubjectPickOverlay Name="subjectPickOverlay" />
+
+                <!--  What is missing from the picture as it is still on its way from another computer. It lies on the picture, so its
+                      colors do not follow the theme.  -->
+                <Border Name="arrivalTag"
+                        Height="24"
+                        Margin="10"
+                        Padding="6,0,8,0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="#17181A"
+                        BorderBrush="#333437"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        IsHitTestVisible="False"
+                        IsVisible="False">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="5">
+                        <icons:FluentIcon VerticalAlignment="Center" FontSize="14" Foreground="#D1D2D5" Icon="ArrowDownload" />
+                        <TextBlock Name="arrivalText"
+                                   MaxWidth="280"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="#D1D2D5"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
                 <!--  What a click makes an input of the scene, and how many each element has given.  -->
                 <local:SceneInputPickOverlay Name="inputPickOverlay" />
 
@@ -629,6 +648,60 @@
                     <live:SafeLiveRegionTextBlock Name="puppetPlacementMessage"
                                AutomationProperties.LiveSetting="Polite"
                                TextWrapping="Wrap" />
+                </Border>
+
+                <!--  What ends the picking of subjects, in the place of the hint above and with its frame and motion. Nothing under it is
+                      picked. Where the preview is narrow the buttons go to a second line.  -->
+                <Border Name="subjectPickBar"
+                        Padding="6"
+                        Margin="12"
+                        MaxWidth="420"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
+                    <Border.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Height" Value="28" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="MinWidth" Value="28" />
+                            <Setter Property="Padding" Value="10,0" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <!--  The keys of the preview keep working after a click.  -->
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </Border.Styles>
+                    <WrapPanel ItemSpacing="4" LineSpacing="4" ItemsAlignment="Center">
+                        <live:SafeLiveRegionTextBlock Name="subjectPickMessage"
+                                                      Margin="8,0,4,0"
+                                                      VerticalAlignment="Center"
+                                                      AutomationProperties.LiveSetting="Polite"
+                                                      TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Name="subjectPickUndoButton"
+                                    Padding="0"
+                                    Click="OnSubjectPickUndoClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Undo}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Undo}">
+                                <icons:FluentIcon FontSize="16" Icon="ArrowUndo" />
+                            </Button>
+                            <Button Name="subjectPickCancelButton"
+                                    Click="OnSubjectPickCancelClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    Content="{x:Static lang:Strings.Cancel}" />
+                            <Button Name="subjectPickDoneButton"
+                                    Classes="accent"
+                                    Click="OnSubjectPickDoneClick"
+                                    Content="{x:Static lang:Strings.Done}" />
+                        </StackPanel>
+                    </WrapPanel>
                 </Border>
 
                 <Border Name="previewRenderWarning"

@@ -1,7 +1,9 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Media.Proxy;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -11,11 +13,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class EditViewModelServicesTests
 {
-    // Absent in the test shell, which starts no proxy store, gives the editor no API client and has no application around it.
+    // Absent in the test shell, which starts no proxy store, gives the editor no API client, has no model that removes backgrounds and
+    // no application around it.
     private static readonly Type[] s_absentInTests =
     [
         typeof(IProxyStore), typeof(IProxyResolver), typeof(IProxyJobQueue), typeof(ProxyEvictionService),
-        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder),
+        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder), typeof(RemoteControlService),
+        typeof(BackgroundRemovalSession),
     ];
 
     [AvaloniaTest]

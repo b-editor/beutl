@@ -76,14 +76,14 @@ internal static class ElementAnimations
         return span;
     }
 
-    // The animation menu lists each property with keyframes in property-editor order, with its object and property
-    // path in the label. A joined property pair shares a row.
+    // The animation menu lists each property with keyframes in property-editor order, with its property path in the
+    // label, and its object when the element has several. A joined property pair shares a row.
     internal static List<AnimationMenuItem> ReadMenu(Element element)
     {
         var builder = new MenuBuilder();
         foreach (EngineObject obj in element.Objects)
         {
-            builder.AppendValue(obj, "");
+            builder.AppendValue(obj, "", isNamed: element.Objects.Count > 1);
         }
 
         return builder.Items;
@@ -97,7 +97,7 @@ internal static class ElementAnimations
 
         public List<AnimationMenuItem> Items { get; } = [];
 
-        public void AppendValue(object? value, string parentPath)
+        public void AppendValue(object? value, string parentPath, bool isNamed = true)
         {
             value = ChildObjects.Unwrap(value);
             if (value is null or string or IKeyFrameAnimation || !_ancestors.Add(value)) return;
@@ -112,10 +112,7 @@ internal static class ElementAnimations
                             adapter.GetEngineProperty(), adapter.GetValue());
                         break;
                     case EngineObject obj:
-                        string name = string.IsNullOrWhiteSpace(obj.Name.Value)
-                            ? TypeDisplayHelpers.GetLocalizedName(obj.GetType())
-                            : obj.Name.Value;
-                        AppendObjectChildren(obj, AppendPath(parentPath, name));
+                        AppendObjectChildren(obj, isNamed ? AppendPath(parentPath, GetName(obj)) : parentPath);
                         break;
                     case CoreObject core:
                         AppendCoreChildren(core, parentPath);
@@ -134,6 +131,9 @@ internal static class ElementAnimations
                 _ancestors.Remove(value);
             }
         }
+
+        private static string GetName(EngineObject obj)
+            => string.IsNullOrWhiteSpace(obj.Name.Value) ? TypeDisplayHelpers.GetLocalizedName(obj.GetType()) : obj.Name.Value;
 
         private void AppendObjectChildren(EngineObject obj, string path)
         {

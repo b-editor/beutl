@@ -11,6 +11,7 @@ using Beutl.ViewModels.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
+using static Beutl.Models.EncoderFacts;
 
 namespace Beutl.ViewModels.Export;
 
@@ -81,7 +82,7 @@ internal sealed partial class ExportPanelViewModel
             : "";
         if (Purpose.Value == ExportPurpose.Audio && bytes is not null) parts.Add(SizeText.Value);
         Summary.Value = string.Join(ExportFormat.Separator, parts);
-        TimeText.Value = Estimate(draft) is { } time ? string.Format(ExportStrings.EstimatedTime, ExportFormat.About(ExportFormat.Time(time))) : "";
+        ShowTime(draft);
     }
 
     private static void DescribeVideo(List<string> parts, EncodingController controller)
@@ -113,87 +114,6 @@ internal sealed partial class ExportPanelViewModel
             : video.DynamicRanges.Count > 0 ? ExportStrings.CustomColor
             : ExportFormat.Color(VideoDynamicRange.Sdr);
 
-    // The settings of each encoder have a codec of their own. AVFoundation calls that of the sound a format.
-    private static string ReadCodec(MediaEncoderSettings settings)
-    {
-        object? codec = (settings.Properties.FirstOrDefault(property => property.Name == "Codec")
-                         ?? settings.Properties.FirstOrDefault(property => property.Name == "Format"))?.Value;
-        string name = codec is CodecRecord record ? record.Name : codec?.ToString() ?? "";
-        return name is "Default" or "Auto" ? "" : name;
-    }
-
-    // Null when the file decides it, and has none that every encoder agrees on.
-    private static string? DescribeVideoCodec(EncodingController controller)
-    {
-        string name = ReadCodec(controller.VideoSettings);
-        return name.ToLowerInvariant() switch
-        {
-            "" => EndingOf(controller) switch
-            {
-                ".mp4" or ".m4v" or ".mov" or ".mkv" => "H.264",
-                ".webm" => "VP9",
-                _ => null,
-            },
-            var known when known.Contains("265") || known.Contains("hevc") => "HEVC",
-            var known when known.Contains("prores") => IsProRes4444(controller.VideoSettings) ? "ProRes 4444" : "ProRes 422",
-            var known when known.Contains("av1") => "AV1",
-            var known when known.Contains("vp9") => "VP9",
-            var known when known.Contains("264") => "H.264",
-            _ => name,
-        };
-    }
-
-    private static string? DescribeAudioCodec(EncodingController controller)
-    {
-        string name = ReadCodec(controller.AudioSettings);
-        return name.ToLowerInvariant() switch
-        {
-            "" => EndingOf(controller) switch
-            {
-                ".mp4" or ".m4v" or ".mov" or ".m4a" => "AAC",
-                ".mp3" => "MP3",
-                ".wav" => "PCM",
-                ".webm" => "Opus",
-                _ => null,
-            },
-            "float" => "PCM",
-            "alac" or "applelossless" => "Apple Lossless",
-            "mpeglayer3" => "MP3",
-            var known when known.Contains("pcm") => "PCM",
-            var known when known.Contains("aac") => "AAC",
-            var known when known.Contains("mp3") => "MP3",
-            var known when known.Contains("opus") => "Opus",
-            _ => name.ToUpperInvariant(),
-        };
-    }
-
-    private static string EndingOf(EncodingController controller) => Path.GetExtension(controller.OutputFile).ToLowerInvariant();
-
-    private static bool IsProRes4444(VideoEncoderSettings video)
-        => video is FFmpegVideoEncoderSettings ffmpeg
-           && ffmpeg.Options.Value.Any(option => option is { Name.Value: "profile", Value.Value: "4" or "5" or "4444" or "4444xq" });
-
-    // ProRes has a rate for each profile, which grows with the pixels and the frames. Null for another codec.
-    private static double? ProResRate(VideoEncoderSettings video)
-        => video is FFmpegVideoEncoderSettings ffmpeg && ffmpeg.Codec.Value.Name.StartsWith("prores", StringComparison.Ordinal)
-            ? (IsProRes4444(video) ? 330e6 : 147e6) * video.DestinationSize.Value.Width * video.DestinationSize.Value.Height / (1920 * 1080)
-              * video.FrameRate.Value.ToDouble() / 30
-            : null;
-
-    // In bits a second, or null when the picture decides it.
-    private static double? VideoRate(VideoEncoderSettings video)
-        => ProResRate(video) ?? (video.IsUsed(video.Bitrate) && video.Bitrate.Value > 0 ? video.Bitrate.Value : null);
-
-    // What loses nothing has none, and takes about as much as its samples.
-    private static bool HasBitRate(EncodingController controller)
-        => controller.AudioSettings.IsUsed(controller.AudioSettings.Bitrate) && EndingOf(controller) != ".wav";
-
-    private static double AudioRate(EncodingController controller)
-    {
-        AudioEncoderSettings audio = controller.AudioSettings;
-        return HasBitRate(controller) ? audio.GetClosestBitrate(audio.Bitrate.Value) : audio.SampleRate.Value * 16d * audio.Channels.Value;
-    }
-
     private double? EstimateBytes(EncodingController controller)
     {
         double? video = controller.IsVideoEnabled ? VideoRate(controller.VideoSettings) : 0;
@@ -222,10 +142,12 @@ internal sealed partial class ExportPanelViewModel
     {
         if (item is
             {
-                Result: { End: OutputEnd.Finished, Took.TotalSeconds: > 0.5 and var took },
+                Result: { End: OutputEnd.Finished, Computer: null, Took.TotalSeconds: > 0.5 and var took },
                 Context: OutputViewModel { Controller.Value: { } controller } output,
-            })
-            s_speeds[SpeedKey(output, controller)] = CountWork(output, controller) / took;
+            }
+            // What was analyzed before the render says nothing of how fast it renders.
+            && took - item.Result!.Preparation.TotalSeconds is > 0 and var rendering)
+            s_speeds[SpeedKey(output, controller)] = CountWork(output, controller) / rendering;
     }
 
     private (Guid, string) SpeedKey(OutputViewModel output, EncodingController controller)
@@ -261,25 +183,50 @@ internal sealed partial class ExportPanelViewModel
         try
         {
             if (!atOnce) await Task.Delay(s_checkDelay);
-            if (version != _checkVersion || _isDisposed || !IsOpen.Value) return;
+            if (IsOutdated() || !IsOpen.Value) return;
 
             var notices = new List<ExportNoticeViewModel>();
             bool canExport = Purpose.Value == ExportPurpose.Extension
                 ? Extension.Value is not null
-                : await FindNoticesAsync(notices, Draft.Value);
-            if (version != _checkVersion || _isDisposed) return;
+                : await FindNoticesAsync(notices, Draft.Value, version);
+            if (IsOutdated()) return;
 
-            Notices.Replace(notices);
-            CanExport.Value = canExport;
+            // What an earlier check found is not of an export that ended up without one, such as that of an extension.
+            if (_analysisVersion != version) SetAnalysis([], null, version);
+            if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
+            {
+                Notices.Replace(notices);
+                CanExport.Value = canExport;
+                if (Purpose.Value != ExportPurpose.Extension) ShowTime(Draft.Value);
+                return;
+            }
+
+            Task<ComputerAnswer> asking = AskComputerAsync(computer, Draft.Value, controller);
+            if (_answer is not null) await Task.WhenAny(asking, Task.Delay(s_answerDelay));
+            if (!asking.IsCompleted && !IsOutdated()) Show(_answer ?? new ComputerAnswer([], false, Text(ExportStrings.CheckingComputer, computer)));
+            ComputerAnswer answer = await asking;
+            if (IsOutdated()) return;
+
+            _answer = answer;
+            Show(answer);
+
+            void Show(ComputerAnswer said)
+            {
+                Notices.Replace([.. said.Notices, .. notices]);
+                CanExport.Value = canExport && said.CanExport;
+                TimeText.Value = said.Text;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "The checks before an export failed.");
         }
+
+        bool IsOutdated() => version != _checkVersion || _isDisposed;
     }
 
     // False when something stands in the way of the export.
-    private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft)
+    private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft, int version)
     {
         bool canExport = true;
         if (!HasName || draft.DestinationFile.Value is not { } file)
@@ -302,8 +249,10 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
-        if (draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
-        if (draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer && await installer.FindInstalledAsync() is null)
+        // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
+        if (_computer is null && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
+        if (_computer is null && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
+            && await installer.FindInstalledAsync() is null)
         {
             notices.Add(new ExportNoticeViewModel(
                 ExportStrings.NeedsFFmpeg, _isInstalling ? ExportStrings.Installing : ExportStrings.Install, () => InstallFFmpeg(installer), isWarning: false));
@@ -325,10 +274,11 @@ internal sealed partial class ExportPanelViewModel
 
         AddLengthNotice(notices, controller);
         AddEmptyEndNotice(notices);
+        if (await FindAnalysisAsync(draft, range, version) is { } pending) notices.Add(CreateAnalysisNotice(pending));
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
-        // The export that runs now keeps its place, and its file is replaced like any other.
-        bool isWritten = _queue.Current.Value is { } current && WritesTo(current, file);
+        // An export that runs now keeps its place, and its file is replaced like any other.
+        bool isWritten = _queue.Running.Any(running => WritesTo(running, file));
         if (!isWritten && FindQueuedFiles().Contains(file))
             notices.Add(new ExportNoticeViewModel(ExportStrings.SameNameInQueue, ExportStrings.AddNumber, AddNumber));
         else if (isWritten || exists) notices.Add(new ExportNoticeViewModel(ExportStrings.SameName, ExportStrings.AddNumber, AddNumber));

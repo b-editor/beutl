@@ -89,11 +89,22 @@ internal sealed partial class AgentTabViewModel
             row.UpdateState(_sessions.Find(thread.Id));
             return row;
         }).ToArray();
+        UpdateMarkColors();
         var recent = _threadRows.Where(row => !row.Thread.IsArchived).Take(3).ToArray();
         if (!RecentThreads.SequenceEqual(recent))
             RecentThreads = recent;
         FilterThreadRows();
         Notify(nameof(HasBackgroundThreadActivity), nameof(ThreadPickerTooltip));
+    }
+
+    private void UpdateMarkColors()
+    {
+        foreach (AgentThreadRow row in _threadRows)
+        {
+            Avalonia.Media.Color? color = _editMarks?.FindColor(row.Thread.Id);
+            if ((row.MarkBrush as Avalonia.Media.ISolidColorBrush)?.Color != color)
+                row.MarkBrush = color is { } found ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(found) : null;
+        }
     }
 
     private string ProviderDisplayName(string id)
@@ -264,6 +275,19 @@ internal sealed class AgentThreadRow(AgentThreadMetadata thread, string provider
     public bool ShowsRunningIndicator { get; private set => Set(ref field, value); }
     public bool CanDelete { get; private set => Set(ref field, value); } = true;
 
+    // The color of the marks that the agent of the thread leaves on what it changes, or null while there are none.
+    public Avalonia.Media.IBrush? MarkBrush
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            Notify(nameof(ShowsMark));
+        }
+    }
+
+    public bool ShowsMark => ShowsRunningIndicator && MarkBrush is not null;
+
     internal void UpdateThread(AgentThreadMetadata metadata, string provider, bool isSelected)
     {
         bool threadChanged = Thread != metadata;
@@ -282,6 +306,7 @@ internal sealed class AgentThreadRow(AgentThreadMetadata thread, string provider
         IsRunning = controller?.IsRunning == true;
         NeedsAttention = controller?.NeedsAttention == true;
         ShowsRunningIndicator = IsRunning && !NeedsAttention;
+        Notify(nameof(ShowsMark));
         CanDelete = controller?.CanConfigure ?? true;
     }
 }

@@ -386,6 +386,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Audio.Effects:ResamplingEffect
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Method, Name
+[Beutl.Engine]Beutl.Audio.Effects:ReverbEffect
+  sealed
+  keys: Animations, Damping, Decay, Expressions, Id, IsEnabled, Mix, Name, PreDelay, Size
 [Beutl.Engine]Beutl.Audio.Effects:RingModulatorEffect
   sealed
   keys: Animations, Expressions, Frequency, Id, IsEnabled, Mix, Name
@@ -457,6 +460,9 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:WaveformShape
   abstract
+[Beutl.Engine]Beutl.Graphics.Effects:BackgroundRemoval
+  sealed
+  keys: Accuracy, Animations, Expansion, Expressions, Feather, Id, Invert, IsEnabled, Name, Picks, ReduceFlicker, Subjects
 [Beutl.Engine]Beutl.Graphics.Effects:BlendEffect
   sealed
   keys: Animations, BlendMode, Brush, Expressions, Id, IsEnabled, Name
@@ -2301,6 +2307,14 @@ Beutl.Utilities
   Off = 0
   Auto = 1
   On = 2
+[Beutl.Engine]Beutl.Media.Mattes:BackgroundRemovalAccuracy
+  numbers
+  Standard = 0
+  High = 1
+[Beutl.Engine]Beutl.Media.Mattes:BackgroundRemovalSubjects
+  numbers
+  All = 0
+  Picked = 1
 [Beutl.Engine]Beutl.Media:AlignmentX
   numbers
   Left = 0

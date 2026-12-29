@@ -1,14 +1,12 @@
 <controls:LargeContentDialog x:Class="Beutl.Views.Dialogs.CreateNewProject"
                             xmlns="https://github.com/avaloniaui"
                             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                            xmlns:components="using:Beutl.Editor.Components.Converters"
                             xmlns:controls="using:Beutl.Controls"
                             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                             xmlns:dialogs="using:Beutl.Views.Dialogs"
                             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                             xmlns:lang="using:Beutl.Language"
                             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                            xmlns:pe="using:Beutl.Controls.PropertyEditors"
                             xmlns:views="using:Beutl.Views"
                             xmlns:vm="using:Beutl.ViewModels.Dialogs"
                             Title="{x:Static lang:Strings.CreateNewProject}"
@@ -161,39 +159,6 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
-        <!-- At the end of a field, under the arrows of those that open a list. -->
-        <Style Selector="Button.field-button">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="24" />
-            <Setter Property="Padding" Value="0" />
-        </Style>
-        <Style Selector="TextBox Button.field-button">
-            <Setter Property="Margin" Value="4,0,-6,0" />
-        </Style>
-        <Style Selector=":is(pe|PropertyEditor) Button.field-button">
-            <Setter Property="Margin" Value="-7,0,5,0" />
-        </Style>
-        <!-- The units sit in the frame rate and sample rate boxes, before the drop-down glyph. -->
-        <Style Selector="ComboBox.fps /template/ TextBox#PART_EditableTextBox">
-            <Setter Property="InnerRightContent">
-                <Template>
-                    <TextBlock Margin="4,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="fps" />
-                </Template>
-            </Setter>
-        </Style>
-        <Style Selector="ComboBox.hz /template/ TextBox#PART_EditableTextBox">
-            <Setter Property="InnerRightContent">
-                <Template>
-                    <TextBlock Margin="4,0,0,0"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Hz" />
-                </Template>
-            </Setter>
-        </Style>
     </controls:LargeContentDialog.Styles>
 
     <controls:LargeContentDialog.FooterContent>
@@ -316,87 +281,7 @@
                       Margin="0,0,-16,0"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,16,0">
-                <StackPanel Spacing="8">
-                    <TextBox x:Name="NameBox"
-                             Tag="{x:Static lang:Strings.Name}"
-                             Text="{CompiledBinding Name.Value, Mode=TwoWay}"
-                             Theme="{StaticResource PropertyFieldNamedTextBox}" />
-                    <TextBox Tag="{x:Static lang:Strings.Location}"
-                             Text="{CompiledBinding Location.Value, Mode=TwoWay}"
-                             Theme="{StaticResource PropertyFieldNamedTextBox}">
-                        <TextBox.InnerRightContent>
-                            <Button Classes="field-button"
-                                    AutomationProperties.Name="{x:Static lang:Strings.Browse}"
-                                    Click="PickLocation"
-                                    ToolTip.Tip="{x:Static lang:Strings.Browse}"
-                                    Theme="{StaticResource TransparentButton}">
-                                <icons:FluentIcon Icon="OpenFolder" />
-                            </Button>
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-                </StackPanel>
-                <TextBlock Margin="11,6,11,0"
-                           FontSize="12"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                           Text="{CompiledBinding Destination.Value}"
-                           TextTrimming="PathSegmentEllipsis"
-                           ToolTip.Tip="{CompiledBinding Destination.Value}" />
-
-                <Separator Height="1"
-                           Margin="0,14"
-                           Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
-
-                <StackPanel Spacing="8">
-                    <DataValidationErrors Owner="{Binding #SizeEditor}" Theme="{StaticResource PropertyFieldErrors}">
-                        <pe:Vector2Editor x:Name="SizeEditor"
-                                          x:TypeArguments="x:Int32"
-                                          EditorStyle="Field"
-                                          FirstHeader="{x:Static lang:Strings.Width}"
-                                          Header="{x:Static lang:Strings.Size}"
-                                          IsReadOnly="{CompiledBinding !CanEditFormat.Value}"
-                                          SecondHeader="{x:Static lang:Strings.Height}">
-                            <pe:PropertyEditor.NameContent>
-                                <TextBlock VerticalAlignment="Center"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                           IsHitTestVisible="False"
-                                           Text="{CompiledBinding AspectRatio.Value}" />
-                            </pe:PropertyEditor.NameContent>
-                            <pe:PropertyEditor.MenuContent>
-                                <Button Classes="field-button"
-                                        AutomationProperties.Name="{x:Static lang:Strings.SwapWidthAndHeight}"
-                                        Click="SwapSize_Click"
-                                        IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                                        ToolTip.Tip="{x:Static lang:Strings.SwapWidthAndHeight}"
-                                        Theme="{StaticResource TransparentButton}">
-                                    <icons:FluentIcon Icon="ArrowSwap" />
-                                </Button>
-                            </pe:PropertyEditor.MenuContent>
-                        </pe:Vector2Editor>
-                    </DataValidationErrors>
-                    <ComboBox Classes="fps"
-                              IsEditable="True"
-                              IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                              ItemsSource="{CompiledBinding FrameRates}"
-                              Tag="{x:Static lang:Strings.FrameRate}"
-                              Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}"
-                              Theme="{StaticResource PropertyFieldEditableComboBox}" />
-                    <ComboBox Classes="hz"
-                              IsEditable="True"
-                              IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                              ItemsSource="{CompiledBinding SampleRates}"
-                              Tag="{x:Static lang:Strings.SampleRate}"
-                              Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}"
-                              Theme="{StaticResource PropertyFieldEditableComboBox}" />
-                    <Border Theme="{StaticResource PropertyFieldBorder}">
-                        <ComboBox AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
-                                  IsEnabled="{CompiledBinding CanEditFormat.Value}"
-                                  ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
-                                  SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}"
-                                  Tag="{x:Static lang:Strings.AudioChannels}"
-                                  Theme="{StaticResource PropertyFieldComboBox}" />
-                    </Border>
-                </StackPanel>
+                <dialogs:NewDocumentFields x:Name="Fields" CanEditFormat="{CompiledBinding CanEditFormat.Value}" />
 
                 <Separator Height="1"
                            Margin="0,14,0,6"

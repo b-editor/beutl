@@ -223,4 +223,166 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>Không thể đặt lại "{0}": {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>Từ {0}</value>
+  </data>
+  <data name="ExportOn" xml:space="preserve">
+    <value>Xuất trên</value>
+  </data>
+  <data name="ThisComputer" xml:space="preserve">
+    <value>Máy tính này</value>
+  </data>
+  <data name="ManageComputers" xml:space="preserve">
+    <value>Quản lý máy tính khác…</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Đang chuẩn bị…</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Đang gửi {0}</value>
+  </data>
+  <data name="Receiving" xml:space="preserve">
+    <value>Đang nhận {0}</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Đang kết nối lại…</value>
+  </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>Đang phân tích nền {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>Phần phân tích xóa nền của “{0}” chưa xong. Sẽ phân tích trước khi xuất.</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>Phần phân tích xóa nền của “{0}” và các mục khác chưa xong. Sẽ phân tích trước khi xuất.</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0} (phân tích {1})</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>Phân tích {0}</value>
+  </data>
+  <data name="ToSend" xml:space="preserve">
+    <value>Cần gửi  {0}</value>
+  </data>
+  <data name="ToSendWithTime" xml:space="preserve">
+    <value>Cần gửi  {0} ({1})</value>
+  </data>
+  <data name="NothingToSend" xml:space="preserve">
+    <value>Không có gì để gửi</value>
+  </data>
+  <data name="CheckingComputer" xml:space="preserve">
+    <value>Đang kiểm tra {0}…</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>Bạn có thể tiếp tục chỉnh sửa trên máy tính này.</value>
+  </data>
+  <data name="Computer_Offline" xml:space="preserve">
+    <value>{0} đang ngoại tuyến.</value>
+  </data>
+  <data name="Computer_Offline_Detail" xml:space="preserve">
+    <value>Hãy bật máy và khởi động Beutl trên đó.</value>
+  </data>
+  <data name="Computer_Waiting" xml:space="preserve">
+    <value>Đang chờ cho phép trên {0}.</value>
+  </data>
+  <data name="Computer_Waiting_Detail" xml:space="preserve">
+    <value>Hãy cho phép trong thông báo trên {0}. Khóa: {1}</value>
+  </data>
+  <data name="Computer_Confirm" xml:space="preserve">
+    <value>{0} đã cho phép kết nối.</value>
+  </data>
+  <data name="Computer_Confirm_Detail" xml:space="preserve">
+    <value>Chỉ kết nối nếu {0} hiển thị cùng khóa. Khóa: {1}</value>
+  </data>
+  <data name="Computer_Allowed" xml:space="preserve">
+    <value>Đang chờ xác nhận trên {0}.</value>
+  </data>
+  <data name="Computer_Denied" xml:space="preserve">
+    <value>Kết nối đã bị từ chối trên {0}.</value>
+  </data>
+  <data name="Computer_NoAnswer" xml:space="preserve">
+    <value>{0} không trả lời.</value>
+  </data>
+  <data name="Computer_TooOld" xml:space="preserve">
+    <value>Beutl trên {0} quá cũ nên không thể xuất cho máy tính này.</value>
+  </data>
+  <data name="Computer_CannotOpen" xml:space="preserve">
+    <value>Beutl trên {0} quá cũ nên không thể mở dự án này.</value>
+  </data>
+  <data name="Computer_Update" xml:space="preserve">
+    <value>Hãy cập nhật Beutl trên {0} lên {1}.</value>
+  </data>
+  <data name="Computer_NoExtension" xml:space="preserve">
+    <value>{0} không có tiện ích mở rộng “{1}”.</value>
+  </data>
+  <data name="Computer_NoExtension_Detail" xml:space="preserve">
+    <value>Hãy cài đặt cùng phiên bản với máy tính này trên máy đó.</value>
+  </data>
+  <data name="Computer_NoExtension_Install" xml:space="preserve">
+    <value>Cùng phiên bản với máy tính này sẽ được cài đặt trên máy đó.</value>
+  </data>
+  <data name="Computer_ExtensionNotInstalled" xml:space="preserve">
+    <value>Không thể cài đặt tiện ích mở rộng “{1}” trên {0}.</value>
+  </data>
+  <data name="Computer_OtherVersion" xml:space="preserve">
+    <value>{0} có phiên bản khác của tiện ích mở rộng “{1}”.</value>
+  </data>
+  <data name="Computer_OtherVersion_Detail" xml:space="preserve">
+    <value>{0} có {1}, còn máy tính này có {2}. Cả hai cần cùng một phiên bản.</value>
+  </data>
+  <data name="Computer_RestartForExtension" xml:space="preserve">
+    <value>Hãy khởi động lại Beutl trên {0} để dùng tiện ích mở rộng “{1}”.</value>
+  </data>
+  <data name="Computer_Names" xml:space="preserve">
+    <value>”, “</value>
+  </data>
+  <data name="Computer_NoFFmpeg" xml:space="preserve">
+    <value>{0} không có FFmpeg.</value>
+  </data>
+  <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
+    <value>Hãy cài đặt trong phần cài đặt của Beutl trên máy đó.</value>
+  </data>
+  <data name="Computer_FFmpegNotInstalled" xml:space="preserve">
+    <value>Không thể cài đặt FFmpeg trên {0}.</value>
+  </data>
+  <data name="Computer_AsksForPassword" xml:space="preserve">
+    <value>{0} có thể yêu cầu mật khẩu quản trị viên trên màn hình của máy đó.</value>
+  </data>
+  <data name="Computer_NoFormat" xml:space="preserve">
+    <value>{0} không thể xuất ở định dạng này.</value>
+  </data>
+  <data name="Computer_NoMedia" xml:space="preserve">
+    <value>{0} không thể mở “{1}”.</value>
+  </data>
+  <data name="Computer_NoSpace" xml:space="preserve">
+    <value>{0} không đủ dung lượng trống.</value>
+  </data>
+  <data name="Computer_NoSpace_Detail" xml:space="preserve">
+    <value>Cần khoảng {0}, còn trống {1}.</value>
+  </data>
+  <data name="Computer_NotReached" xml:space="preserve">
+    <value>Không thể kết nối trực tiếp với {0}.</value>
+  </data>
+  <data name="Computer_NotReached_Detail" xml:space="preserve">
+    <value>Hãy kết nối cả hai máy tính với cùng một mạng. Beutl cũng cần được cho phép trong tường lửa và, trên máy Mac, trong mục Mạng cục bộ của cài đặt hệ thống.</value>
+  </data>
+  <data name="Computer_Unlinked" xml:space="preserve">
+    <value>Máy tính này không còn kết nối với {0}.</value>
+  </data>
+  <data name="Computer_Stopped" xml:space="preserve">
+    <value>Lượt xuất đã bị dừng trên {0}.</value>
+  </data>
+  <data name="Computer_Gone" xml:space="preserve">
+    <value>{0} không còn lượt xuất này. Hãy xuất lại.</value>
+  </data>
+  <data name="Computer_FilesChanged" xml:space="preserve">
+    <value>Các tệp của dự án đã thay đổi trong khi gửi.</value>
+  </data>
+  <data name="Computer_Failed" xml:space="preserve">
+    <value>{0} không thể xuất cảnh.</value>
+  </data>
+  <data name="ExportOn_Tip" xml:space="preserve">
+    <value>Máy tính khác nhận dự án cùng tệp phương tiện và phông chữ, xuất rồi gửi tệp về thư mục đã chọn ở đây.</value>
+  </data>
 </root>

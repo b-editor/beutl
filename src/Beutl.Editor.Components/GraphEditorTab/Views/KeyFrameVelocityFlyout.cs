@@ -1,50 +1,57 @@
-﻿using Avalonia.Controls;
-using Avalonia.Media;
+﻿using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Beutl.Controls.PropertyEditors;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
 internal readonly record struct KeyFrameVelocityValues(
     double IncomingSpeed, double IncomingInfluence, double OutgoingSpeed, double OutgoingInfluence);
 
+// What comes into the keyframe is on the left, and what goes out on the right.
 internal sealed class KeyFrameVelocityFlyout : KeyFrameEditFlyout<KeyFrameVelocityValues>
 {
-    private readonly NumericUpDown _incomingSpeed;
-    private readonly NumericUpDown _incomingInfluence;
-    private readonly NumericUpDown _outgoingSpeed;
-    private readonly NumericUpDown _outgoingInfluence;
+    private readonly NumberSliderEditor<double> _incomingSpeed;
+    private readonly NumberSliderEditor<double> _incomingInfluence;
+    private readonly NumberSliderEditor<double> _outgoingSpeed;
+    private readonly NumberSliderEditor<double> _outgoingInfluence;
 
     public KeyFrameVelocityFlyout(KeyFrameVelocityValues values, bool hasIncoming, bool hasOutgoing)
-        : base(Strings.GraphVelocityTitle)
+        : base(Strings.GraphVelocityTitle, 360)
     {
-        _incomingSpeed = Number("IncomingSpeed", Strings.GraphIncoming, values.IncomingSpeed, -1e12, 1e12);
-        _outgoingSpeed = Number("OutgoingSpeed", Strings.GraphOutgoing, values.OutgoingSpeed, -1e12, 1e12);
-        _incomingInfluence = Number("IncomingInfluence", $"{Strings.GraphIncoming} / {Strings.GraphInfluence}", values.IncomingInfluence * 100, 0.1, 99.9);
-        _outgoingInfluence = Number("OutgoingInfluence", $"{Strings.GraphOutgoing} / {Strings.GraphInfluence}", values.OutgoingInfluence * 100, 0.1, 99.9);
-        SetColumns(
-            Column(Strings.GraphIncoming, _incomingSpeed, _incomingInfluence, hasIncoming),
-            Column(Strings.GraphOutgoing, _outgoingSpeed, _outgoingInfluence, hasOutgoing));
-        foreach (var number in new[] { _incomingSpeed, _incomingInfluence, _outgoingSpeed, _outgoingInfluence })
+        _incomingSpeed = CreateNumber("IncomingSpeed", Strings.GraphIncoming, values.IncomingSpeed, -1e12, 1e12);
+        _outgoingSpeed = CreateNumber("OutgoingSpeed", Strings.GraphOutgoing, values.OutgoingSpeed, -1e12, 1e12);
+        _incomingInfluence = CreateInfluence("IncomingInfluence", Strings.GraphIncoming, values.IncomingInfluence);
+        _outgoingInfluence = CreateInfluence("OutgoingInfluence", Strings.GraphOutgoing, values.OutgoingInfluence);
+        _incomingSpeed.IsEnabled = _incomingInfluence.IsEnabled = hasIncoming;
+        _outgoingSpeed.IsEnabled = _outgoingInfluence.IsEnabled = hasOutgoing;
+        foreach (NumberSliderEditor<double> number in new[] { _incomingSpeed, _incomingInfluence, _outgoingSpeed, _outgoingInfluence })
+        {
             number.ValueChanged += (_, _) =>
             {
                 if (IsOpen) RaiseValuesChanged();
             };
+        }
     }
 
     public override KeyFrameVelocityValues Values => new(
-        (double)(_incomingSpeed.Value ?? 0), (double)(_incomingInfluence.Value ?? 33.333m) / 100,
-        (double)(_outgoingSpeed.Value ?? 0), (double)(_outgoingInfluence.Value ?? 33.333m) / 100);
+        _incomingSpeed.Value, _incomingInfluence.Value / 100, _outgoingSpeed.Value, _outgoingInfluence.Value / 100);
 
-    private static StackPanel Column(string label, NumericUpDown speed, NumericUpDown influence, bool enabled) => new()
+    // Always side by side, as the sides tell what the fields are for.
+    protected override Panel CreateFields() => new UniformGrid
     {
-        Spacing = 6,
-        IsEnabled = enabled,
-        Children =
-        {
-            new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }, speed,
-            new TextBlock { Text = Strings.GraphInfluence, TextWrapping = TextWrapping.Wrap }, influence
-        }
+        Columns = 2,
+        ColumnSpacing = 8,
+        RowSpacing = 8,
+        Children = { _incomingSpeed, _outgoingSpeed, _incomingInfluence, _outgoingInfluence },
     };
 
-    private static NumericUpDown Number(string name, string label, double value, double min, double max)
-        => CreateNumber(name, label, (decimal)Math.Clamp(value, min, max), (decimal)min, (decimal)max, 1);
+    // Both have the same name, which the side they are on tells apart.
+    private static NumberSliderEditor<double> CreateInfluence(string name, string side, double influence)
+    {
+        NumberSliderEditor<double> number = CreateNumber(name, Strings.GraphInfluence, influence * 100, 0.1, 99.9);
+        number.UnitSymbol = "%";
+        AutomationProperties.SetName(number, $"{side} / {Strings.GraphInfluence}");
+        return number;
+    }
 }

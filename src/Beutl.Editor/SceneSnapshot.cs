@@ -138,6 +138,8 @@ internal static partial class SceneSnapshot
         if (sourceProject is not null)
         {
             project.Id.Value = sourceProject.Id.Value;
+            // What is kept beside the project, such as the mattes of removed backgrounds, is found by the copy too.
+            project.Uri = sourceProject.Uri;
             project.Name.Value = sourceProject.Name.Value;
             project.SharedMediaFolders = sourceProject.SharedMediaFolders;
             foreach ((string key, string value) in sourceProject.Variables.Value)

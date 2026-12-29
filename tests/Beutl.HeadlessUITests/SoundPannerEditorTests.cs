@@ -499,13 +499,8 @@ public class SoundPannerEditorTests
             }
         });
         Point point = host.Panner.TranslatePoint(host.Panner.PuckCenter, host.Window)!.Value;
-        host.Window.MouseMove(point);
-        for (int i = 0; i < 2; i++)
-        {
-            host.Window.MouseDown(point, MouseButton.Left);
-            host.Window.MouseUp(point, MouseButton.Left);
-            if (i == 0) Assert.That(host.History.UndoCount, Is.Zero);
-        }
+        HeadlessTestHelpers.DoubleClick(host.Window, point,
+            afterFirst: () => Assert.That(host.History.UndoCount, Is.Zero));
         Assert.That(host.ViewModel.Pan.Value, Is.Zero);
         Assert.That(host.ViewModel.SurroundPan.Value, Is.Zero);
         Assert.That(host.History.UndoCount, Is.EqualTo(1));
@@ -710,12 +705,7 @@ public class SoundPannerEditorTests
         void DoubleClick()
         {
             Point point = host.Panner.TranslatePoint(host.Panner.PuckCenter, host.Window)!.Value;
-            host.Window.MouseMove(point);
-            for (int i = 0; i < 2; i++)
-            {
-                host.Window.MouseDown(point, MouseButton.Left);
-                host.Window.MouseUp(point, MouseButton.Left);
-            }
+            HeadlessTestHelpers.DoubleClick(host.Window, point);
         }
     }
 

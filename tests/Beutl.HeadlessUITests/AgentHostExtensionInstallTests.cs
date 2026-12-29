@@ -223,7 +223,7 @@ public sealed class AgentHostExtensionInstallTests
             }
         };
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
         using var cancel = new CancellationTokenSource(TestLimits.Hang);
         var call = tools.InstallExtension(url: DownloadUrl, cancellationToken: cancel.Token);
         await started.Task.WaitAsync(cancel.Token);
@@ -257,8 +257,8 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(cleanup.UnnecessaryPackages, Does.Contain(second));
         Assert.That(firstApp.GetResource<InstalledPackageRepository>().ExistsPackage(second), Is.False);
         Assert.That(secondApp.GetResource<InstalledPackageRepository>().ExistsPackage(first), Is.False);
-        var firstTools = new AgentHostExtensionTools(firstEditor, TestShell.Project);
-        var secondTools = new AgentHostExtensionTools(secondEditor, TestShell.Project);
+        var firstTools = new AgentHostExtensionTools(firstEditor);
+        var secondTools = new AgentHostExtensionTools(secondEditor);
         using var deadline = new CancellationTokenSource(TestLimits.Hang);
         var results = await Task.WhenAll(
             firstTools.InstallExtension(path: firstPath, cancellationToken: deadline.Token),
@@ -290,7 +290,7 @@ public sealed class AgentHostExtensionInstallTests
         queue.InstallQueue(data);
         queue.InstallQueue(extension);
 
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
         var response = await tools.ListInstalledExtensions();
 
         string[] ids = [.. response.Value!.Extensions.Select(item => item.PackageId)];
@@ -308,7 +308,7 @@ public sealed class AgentHostExtensionInstallTests
         string path = WriteArchive(CreateToolPackage(package));
         using var store = new PackageStore(package, []);
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var installed = await tools.InstallExtension(path: path);
         Assert.That(installed.Value!.Loaded, Is.True);
@@ -451,7 +451,7 @@ public sealed class AgentHostExtensionInstallTests
             _ => new PackageStore(NewPackage(), []) { Intercept = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) },
         };
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         ToolError?[] errors = [(await tools.SearchExtensions("test")).Error, (await tools.ListStoreExtensions()).Error];
 
@@ -486,7 +486,7 @@ public sealed class AgentHostExtensionInstallTests
             }
         };
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = source == "packageId"
             ? await tools.InstallExtension(packageId: package.Id)
@@ -516,7 +516,7 @@ public sealed class AgentHostExtensionInstallTests
             Intercept = uri => uri.AbsoluteUri == DownloadUrl ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : null
         };
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.InstallExtension(packageId: package.Id);
 
@@ -535,7 +535,7 @@ public sealed class AgentHostExtensionInstallTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var store = new SilentStore(started);
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
         using var cancel = new CancellationTokenSource();
         // The MCP server hands the request's token to the error mapper this way.
         using IDisposable request = ToolCallCancellationContext.Begin(cancel.Token);
@@ -558,7 +558,7 @@ public sealed class AgentHostExtensionInstallTests
             Intercept = _ => throw new InvalidOperationException("The request pipeline is broken.")
         };
         await using var app = CreateApplication(store, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.SearchExtensions("test");
 

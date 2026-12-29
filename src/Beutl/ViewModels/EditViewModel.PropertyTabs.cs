@@ -94,7 +94,8 @@ public partial class EditViewModel
         T tab = reusable ?? create();
         show(tab);
 
-        if (!DockHost.OpenToolTab(tab, target: null, activate: !_keepFrontTabs) && reusable == null)
+        bool activate = !_keepFrontTabs && (reusable == null || !DockHost.IsAutoHidden(reusable));
+        if (!DockHost.OpenToolTab(tab, target: null, activate) && reusable == null)
         {
             tab.Dispose();
         }

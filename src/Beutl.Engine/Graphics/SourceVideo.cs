@@ -242,6 +242,9 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         public MediaTime RequestedPosition { get; internal set; }
 
+        // Where in the file the picture that is drawn is.
+        internal MediaTime SourcePosition => RequestedPosition + OffsetPosition;
+
         protected override Size MeasureCore(Size availableSize)
         {
             if (Source?.IsDisposed == false)
@@ -261,7 +264,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             if (Source?.IsDisposed == false)
             {
-                MediaTime sourcePosition = previewSourcePosition ?? RequestedPosition + OffsetPosition;
+                MediaTime sourcePosition = previewSourcePosition ?? SourcePosition;
                 int frame = Source.GetFrameIndex(sourcePosition);
                 using (context.PushFrameFit(FrameFit, Source.LogicalFrameSize.ToSize(1)))
                 {

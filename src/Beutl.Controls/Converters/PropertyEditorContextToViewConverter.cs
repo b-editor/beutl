@@ -16,8 +16,13 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
     public static readonly PropertyEditorContextToViewConverter HideMenu = new(true);
     public static readonly PropertyEditorContextToViewConverter Field = new(false) { Surface = PropertyEditorSurface.Field };
     internal static readonly PropertyEditorContextToViewConverter FieldWithoutMenu = new(true) { Surface = PropertyEditorSurface.Field };
+    internal static readonly PropertyEditorContextToViewConverter NodeObject = new(false) { Surface = PropertyEditorSurface.NodeObject };
 
     private PropertyEditorSurface Surface { get; init; } = PropertyEditorSurface.Panel;
+
+    // For the editors nested in one that shows on surface.
+    internal static PropertyEditorContextToViewConverter For(PropertyEditorSurface surface)
+        => surface.IsInNode() ? NodeObject : surface.ShowsFields() ? Field : Instance;
 
     public Control? Build(object? param)
     {

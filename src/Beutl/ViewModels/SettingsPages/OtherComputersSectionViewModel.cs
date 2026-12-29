@@ -1,9 +1,9 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Threading;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Language;
 using Beutl.RemoteControl;
 using Beutl.Services;
-using Beutl.ViewModels.Export;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;

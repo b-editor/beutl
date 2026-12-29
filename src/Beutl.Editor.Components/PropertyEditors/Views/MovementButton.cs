@@ -21,6 +21,7 @@ internal sealed class MovementButton : Button
     private readonly LoopKindIcon _loop = new() { Width = 20, Height = 14 };
     private IDisposable? _subscription;
     private Flyout? _window;
+    private LoopFlyout? _loopWindow;
 
     public MovementButton(PropertyEditorViewModel viewModel)
     {
@@ -81,6 +82,7 @@ internal sealed class MovementButton : Button
         _subscription?.Dispose();
         _subscription = null;
         _window?.Hide();
+        _loopWindow?.Hide();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -89,18 +91,31 @@ internal sealed class MovementButton : Button
     {
         if (_viewModel.IsDisposed || _window is not null) return;
 
+        // The two have the same place.
+        _loopWindow?.Hide();
         var viewModel = new MovementViewModel(_viewModel);
-        _window = new Flyout
-        {
-            Content = new MovementView { DataContext = viewModel },
-            FlyoutPresenterTheme = this.FindResource("PropertyFieldFlyoutPresenter") as ControlTheme,
-        };
+        var view = new MovementView { DataContext = viewModel };
+        _window = new Flyout { Content = view };
+        view.Left += (_, _) => _window?.Hide();
+        view.LoopRequested += (_, _) => OpenLoop();
         viewModel.Ended += (_, _) => _window?.Hide();
         _window.Closed += (_, _) =>
         {
             _window = null;
             viewModel.Dispose();
         };
-        SideWindow.Show(_window, (Control?)this.FindAncestorOfType<PropertyEditor>() ?? this);
+        SideWindow.Show(_window, Field);
+    }
+
+    private Control Field => (Control?)this.FindAncestorOfType<PropertyEditor>() ?? this;
+
+    // In place of the window of the easing.
+    private void OpenLoop()
+    {
+        _window?.Hide();
+        if (LoopFlyout.Create(_viewModel) is not { } window) return;
+
+        _loopWindow = window;
+        SideWindow.Show(window, Field);
     }
 }

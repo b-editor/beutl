@@ -870,7 +870,7 @@ public sealed class SceneInputListTests
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             HeadlessTestHelpers.Render();
-            popup = host.Window.OpenedPopups.FirstOrDefault(open => open.IsOpen && open.Child is FAPickerFlyoutPresenter);
+            popup = host.Window.OpenedPopups.FirstOrDefault(open => open.IsOpen && open.Child is DraggablePickerFlyoutPresenter);
             return popup is not null;
         }, message: "The rename flyout did not open.");
         TextBox box = popup!.Child!.GetVisualDescendants().OfType<TextBox>().Single();
@@ -935,7 +935,7 @@ public sealed class SceneInputListTests
         }, message: $"The row of {input.Name.Value} did not appear.");
         row!.BringIntoView();
         HeadlessTestHelpers.Render(3);
-        return row;
+        return row!;
     }
 
     private static float Evaluate(IProperty property, double seconds)

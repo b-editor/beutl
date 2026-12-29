@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using Beutl.RemoteControl;
 
@@ -74,6 +75,7 @@ public sealed class RemoteComputerLinkTests
                     : _relay.ConnectAsync(RemoteRelayPeer.HostRole, key, name, "Test OS"),
                 Info = new RemotePeerInfo("Beutl", "test"),
                 Capabilities = ["echo"],
+                ComputerCapabilities = ["computers.echo"],
                 SessionInitialized = session =>
                 {
                     computer.Sessions.Enqueue(session);
@@ -339,13 +341,13 @@ public sealed class RemoteComputerLinkTests
         Computer studio = await StartAsync("Studio PC");
         using var identity = RemoteIdentity.Create();
         studio.Store.Link(new RemoteTrustedDevice(identity.PublicKey.Value, "Linked", "Test OS", DateTimeOffset.UtcNow));
-        var (relay, client) = await ConnectStrangerAsync(identity, studio, "echo", RemoteComputerMethods.Capability);
+        var (relay, client) = await ConnectStrangerAsync(identity, studio, "echo", "computers.echo", RemoteComputerMethods.Capability);
         await using (relay)
         await using (client)
         {
             RemoteSession session = (await client.ConnectAsync(relay.Open(studio.Key.Fingerprint)).WaitAsync(s_timeout)).Session;
 
-            Assert.That(session.Capabilities, Is.EquivalentTo(new[] { "echo", RemoteComputerMethods.Capability }));
+            Assert.That(session.Capabilities, Is.EquivalentTo(new[] { "echo", "computers.echo", RemoteComputerMethods.Capability }));
             Assert.That(studio.Sessions, Has.Count.EqualTo(1));
             Assert.That((await session.RequestAsync("echo", JsonSerializer.SerializeToElement(5)).WaitAsync(s_timeout)).GetInt32(),
                 Is.EqualTo(5), "the application answers its own methods");
@@ -359,7 +361,7 @@ public sealed class RemoteComputerLinkTests
         using var phone = RemoteIdentity.Create();
         studio.Store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "iPhone", "iOS", DateTimeOffset.UtcNow));
         var (relay, client) = await ConnectDeviceAsync("client", phone, studio,
-            ["echo", RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability]);
+            ["echo", "computers.echo", RemoteComputerMethods.Capability, RemoteComputerMethods.LinkCapability]);
         await using (relay)
         await using (client)
         {
@@ -659,6 +661,7 @@ public sealed class RemoteComputerLinkTests
     }
 
     [Test]
+    [UnsupportedOSPlatform("windows")]
     public async Task AComputerThatCannotSaveTheEndOfTheLinkIsToldAgain()
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");

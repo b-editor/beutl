@@ -110,20 +110,20 @@ public sealed class RemoteFileTransferTests
         RemoteFileTransfer upload = await RequestAsync<RemoteFileUploadParams, RemoteFileTransfer>(session,
             RemoteFileMethods.UploadBegin,
             new RemoteFileUploadParams("bad.bin", "application/octet-stream", payload.Length));
-        RemoteRpcException badOffset = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+        RemoteRpcException? badOffset = await Assert.ThrowsAsync<RemoteRpcException>(() =>
             RequestAsync<RemoteFileChunkParams, JsonElement>(session, RemoteFileMethods.UploadChunk,
                 new RemoteFileChunkParams(upload.TransferId, 2, Convert.ToBase64String(payload))));
-        Assert.That(badOffset.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        Assert.That(badOffset!.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
         await RequestAsync<RemoteFileChunkParams, JsonElement>(session, RemoteFileMethods.UploadChunk,
             new RemoteFileChunkParams(upload.TransferId, 0, Convert.ToBase64String(payload)));
-        RemoteRpcException badHash = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+        RemoteRpcException? badHash = await Assert.ThrowsAsync<RemoteRpcException>(() =>
             RequestAsync<RemoteFileFinishParams, RemoteFileReceived>(session, RemoteFileMethods.UploadFinish,
                 new RemoteFileFinishParams(upload.TransferId, new string('0', 64))));
-        Assert.That(badHash.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
-        RemoteRpcException again = await Assert.ThrowsAsync<RemoteRpcException>(() =>
+        Assert.That(badHash!.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        RemoteRpcException? again = await Assert.ThrowsAsync<RemoteRpcException>(() =>
             RequestAsync<RemoteFileFinishParams, RemoteFileReceived>(session, RemoteFileMethods.UploadFinish,
                 new RemoteFileFinishParams(upload.TransferId, new string('0', 64))));
-        Assert.That(again.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        Assert.That(again!.Code, Is.EqualTo(RemoteErrorCodes.InvalidParams));
 
         RemoteFileTransfer pending = await RequestAsync<RemoteFileUploadParams, RemoteFileTransfer>(session,
             RemoteFileMethods.UploadBegin,

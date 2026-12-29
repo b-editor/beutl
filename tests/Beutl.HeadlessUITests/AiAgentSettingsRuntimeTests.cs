@@ -74,7 +74,7 @@ public sealed class AiAgentSettingsRuntimeTests
             {
                 // The badge says the state; the line under it says where the CLI is, or what would be run.
                 Assert.That(codex.IsAvailable, Is.True);
-                Assert.That(codex.Detail, Does.EndWith(Environment.ProcessPath));
+                Assert.That(codex.Detail, Does.EndWith(Environment.ProcessPath!));
                 Assert.That(custom.StateLabel, Is.EqualTo(SettingsStrings.AiAgents_RuntimeStateNotInstalled));
                 Assert.That(custom.Detail, Is.EqualTo("acp-edit serve --stdio"));
                 Assert.That(custom.HasInstallCommand, Is.False);

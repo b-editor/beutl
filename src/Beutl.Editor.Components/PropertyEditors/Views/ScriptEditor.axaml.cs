@@ -18,7 +18,7 @@ public partial class ScriptEditor : UserControl
     {
         base.OnDataContextChanged(e);
         if (DataContext is ScriptEditorViewModel { IsDisposed: false } viewModel
-            && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field
+            && PropertiesEditorViewModel.SurfaceOf(viewModel).ShowsFields()
             && ScriptStringEditor.EditorStyle != PropertyEditorStyle.Field)
         {
             PropertyEditorControls.FitField(viewModel, this, isInPlace: true);

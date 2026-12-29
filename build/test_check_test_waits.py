@@ -22,9 +22,14 @@ class CheckTests(unittest.TestCase):
     def test_an_async_assertion_that_nothing_awaits_is_reported(self):
         self.assertReported("Assert.ThrowsAsync<IOException>(async () => await Run());", "Assert.ThrowsAsync", "await it")
         self.assertReported("if (x) Assert.CatchAsync(() => Run());", "Assert.CatchAsync")
+        self.assertReported("if (x) Stop(); else Assert.ThrowsAsync<IOException>(() => Run());", "Assert.ThrowsAsync")
+        self.assertReported("if (x)\n    Stop();\nelse\n    Assert.ThatAsync(() => Run(), Is.True);", "Assert.ThatAsync")
+        self.assertReported("do Assert.CatchAsync(() => Run()); while (x);", "Assert.CatchAsync")
         self.assertFine("await Assert.ThrowsAsync<IOException>(async () => await Run());")
         self.assertFine("IOException? error = await Assert.ThrowsAsync<IOException>(() => Run());")
         self.assertFine("return Assert.ThatAsync(() => Run(), Is.True);")
+        self.assertFine("if (x) Stop(); else await Assert.ThrowsAsync<IOException>(() => Run());")
+        self.assertFine("Task todo = Assert.ThatAsync(() => Run(), Is.True);")
         self.assertFine("Assert.Throws<IOException>(() => Run());")
 
     def test_a_short_limit_for_something_that_has_to_happen_is_reported(self):

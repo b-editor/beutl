@@ -35,8 +35,8 @@ public sealed class SimpleColorPickerFlyoutTests
             flyout.ShowHideButtons(buttons);
             flyout.ShowAt(anchor);
             HeadlessTestHelpers.Render(3);
-            SimpleColorPickerFlyoutPresenter presenter = window.OpenedPopups
-                .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+            DraggablePickerFlyoutPresenter presenter = window.OpenedPopups
+                .Select(popup => popup.Child).OfType<DraggablePickerFlyoutPresenter>().Single();
 
             flyout.ColorPicker.Color = Colors.Teal;
             switch (end)

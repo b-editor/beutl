@@ -35,6 +35,9 @@ internal sealed class OutputProgressTracker : IOutputProgressSource
             elapsed < EstimateDelay ? null : OutputProgress.EstimateRemaining(ratio, elapsed));
     }
 
+    // Shows how far something else is that makes the export.
+    public void Follow(OutputProgress progress) => _progress.Value = progress;
+
     public void Publish() => _progress.Value = new OutputProgress(OutputStage.Publishing, 1);
 
     public void CompletePublishing() => _progress.Value = new OutputProgress(OutputStage.Published, 1);

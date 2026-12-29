@@ -11,6 +11,7 @@ public sealed class SimpleColorPickerFlyout : DraggablePickerFlyout<SimpleColorP
     public SimpleColorPickerFlyout()
     {
         Confirmed += (_, _) => _confirmed = true;
+        ColorPicker.Classes.Add("tall");
     }
 
     protected override void OnOpened()

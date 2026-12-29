@@ -21,6 +21,15 @@
   <data name="FrameCacheUsage" xml:space="preserve"><value>{0} (limit {1} per scene)</value></data>
   <data name="Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="BackgroundTasks" xml:space="preserve"><value>Background tasks</value></data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>Background Removal: {0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve"><value>Startup</value></data>
   <data name="Running" xml:space="preserve"><value>Running</value></data>
   <data name="Done" xml:space="preserve"><value>Done</value></data>

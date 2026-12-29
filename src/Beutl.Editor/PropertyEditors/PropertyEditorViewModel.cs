@@ -370,6 +370,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Percent => "%",
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
+            PropertyUnit.Pixels => "px",
             _ => null
         };
 
@@ -423,6 +424,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     public ReadOnlyReactivePropertySlim<bool> CanRemoveAnimation { get; }
 
     public ReadOnlyReactiveProperty<bool> HasExpression { get; }
+
+    // Whether the property takes an expression that is written as text.
+    internal bool SupportsTextExpression
+        => SeparatedComponents.Value is null
+           && PropertyAdapter is IExpressionPropertyAdapter { SupportsExpression: true }
+           && PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
 
     // Whether the property is linked to another one, and this editor does not show one of several elements.
     internal ReadOnlyReactivePropertySlim<bool> HasLink { get; }

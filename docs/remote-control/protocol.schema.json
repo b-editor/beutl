@@ -719,6 +719,39 @@
         "timestamp"
       ]
     },
+    "AgentPlanRemoved": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "planRemoved"
+        },
+        "planId": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "planId",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentPlanUpdated": {
       "type": "object",
       "properties": {
@@ -750,6 +783,20 @@
           }
         },
         "explanation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "planId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "markdown": {
           "type": [
             "string",
             "null"
@@ -1022,6 +1069,9 @@
         },
         {
           "$ref": "#/$defs/AgentPlanUpdated"
+        },
+        {
+          "$ref": "#/$defs/AgentPlanRemoved"
         },
         {
           "$ref": "#/$defs/AgentPermissionRequested"
@@ -2973,6 +3023,627 @@
         "type"
       ]
     },
+    "RemoteComputerExport": {
+      "description": "An export that the host makes for the client.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "description": "What it is doing.",
+          "$ref": "#/$defs/RemoteComputerExportState"
+        },
+        "ratio": {
+          "description": "How much of it is done, from 0 to 1, while it runs.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "remainingSeconds": {
+          "description": "How many seconds the rest will take, once that can be told.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "results": {
+          "description": "The contents of a RemoteComputerExportResults, once it is completed. The client gets them on the direct connection, and those of the files with them.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "problem": {
+          "description": "Why it failed.",
+          "$ref": "#/$defs/RemoteComputerExportProblem"
+        }
+      },
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "RemoteComputerExportAudio": {
+      "description": "The sound that an export writes.",
+      "type": "object",
+      "properties": {
+        "sampleRate": {
+          "description": "Samples per second.",
+          "type": "integer"
+        },
+        "channels": {
+          "description": "The number of channels.",
+          "type": "integer"
+        },
+        "codec": {
+          "description": "Such as \"AAC\", \"MP3\" or \"PCM\"; absent when the file type decides it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "bitRate": {
+          "description": "Bits per second; absent when nothing is lost.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "sampleRate",
+        "channels"
+      ]
+    },
+    "RemoteComputerExportFile": {
+      "description": "A file of an export.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path in the folder of the export, with \"/\" between the parts.",
+          "type": "string"
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "streams": {
+          "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "RemoteComputerExportFontFace": {
+      "description": "A face of a font as the client knows it.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Its PostScript name.",
+          "type": "string"
+        },
+        "family": {
+          "description": "Its family.",
+          "type": "string"
+        },
+        "weight": {
+          "description": "Its weight: 400 is regular, and 700 is bold.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "family",
+        "weight",
+        "style"
+      ]
+    },
+    "RemoteComputerExportFonts": {
+      "description": "How the client knows the fonts of an export. Every system reads the families and the weights of a font in its own way, and has a default font of its own.",
+      "type": "object",
+      "properties": {
+        "faces": {
+          "description": "The faces of the fonts among the files.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "Its PostScript name.",
+                "type": "string"
+              },
+              "family": {
+                "description": "Its family.",
+                "type": "string"
+              },
+              "weight": {
+                "description": "Its weight: 400 is regular, and 700 is bold.",
+                "type": "integer"
+              },
+              "style": {
+                "description": "\"Normal\", \"Italic\" or \"Oblique\".",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "family",
+              "weight",
+              "style"
+            ]
+          }
+        },
+        "default": {
+          "description": "The family of a text that names none.",
+          "type": "string"
+        },
+        "fallback": {
+          "description": "The families that stand in for characters that a font lacks, in this order. They come with Beutl.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emoji": {
+          "description": "The family of emoji, which comes with Beutl; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "faces",
+        "default",
+        "fallback"
+      ]
+    },
+    "RemoteComputerExportFormat": {
+      "description": "What an export writes. A host that has the client's encoder uses it with its settings, and any other host an encoder of its own for the same format.",
+      "type": "object",
+      "properties": {
+        "fileType": {
+          "description": "The ending of the file, such as \".mp4\".",
+          "type": "string"
+        },
+        "encoder": {
+          "description": "The type of the client's encoder.",
+          "type": "string"
+        },
+        "video": {
+          "description": "The picture; absent when the file has none.",
+          "$ref": "#/$defs/RemoteComputerExportVideo"
+        },
+        "audio": {
+          "description": "The sound; absent when the file has none.",
+          "$ref": "#/$defs/RemoteComputerExportAudio"
+        }
+      },
+      "required": [
+        "fileType",
+        "encoder"
+      ]
+    },
+    "RemoteComputerExportInstallParams": {
+      "description": "The parameters of computers/exports/install, which has one of them.",
+      "type": "object",
+      "properties": {
+        "component": {
+          "description": "The ID of software that Beutl installs, such as \"ffmpeg\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "extension": {
+          "description": "The package of an extension. The host has it as contents, which the client has sent.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      }
+    },
+    "RemoteComputerExportInstallResult": {
+      "description": "The result of computers/exports/install.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "What came of it.",
+          "$ref": "#/$defs/RemoteComputerExportInstallState"
+        },
+        "version": {
+          "description": "With \"otherVersion\", the version of the extension that the host has; absent for a build that has none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "RemoteComputerExportInstallState": {
+      "enum": [
+        "installed",
+        "restart",
+        "otherVersion",
+        "outdated",
+        "failed"
+      ]
+    },
+    "RemoteComputerExportJob": {
+      "description": "What an export is made from.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "description": "The name of the file that the export writes.",
+          "type": "string"
+        },
+        "project": {
+          "description": "The path of the project file, which is one of the files. Its references to the others are \"beutl-media:export/\" followed by their paths.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The ID of the scene that is exported, from its start to its end.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "files": {
+          "description": "The files, which the host has as contents.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the export, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              },
+              "streams": {
+                "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "videoSettings": {
+          "default": null
+        },
+        "audioSettings": {
+          "default": null
+        },
+        "frameFit": {
+          "description": "How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".",
+          "type": "string",
+          "default": "Letterbox"
+        },
+        "supersampling": {
+          "description": "How many times larger the scene is rendered in each direction.",
+          "type": "integer",
+          "default": 1
+        },
+        "sizeLimit": {
+          "description": "How many bytes the file may have; absent for any number.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "unreadable": {
+          "description": "The IDs of objects that the client cannot read either, such as those of an extension that is not installed. The export leaves them out.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": null
+        },
+        "fonts": {
+          "description": "The fonts of the texts.",
+          "$ref": "#/$defs/RemoteComputerExportFonts"
+        }
+      },
+      "required": [
+        "fileName",
+        "project",
+        "scene",
+        "files",
+        "format"
+      ]
+    },
+    "RemoteComputerExportNeeds": {
+      "description": "The parameters of computers/exports/check: what an export needs of the host. Nothing has been sent for it yet.",
+      "type": "object",
+      "properties": {
+        "minAppVersion": {
+          "description": "The oldest version of Beutl that can read the project.",
+          "type": "string"
+        },
+        "types": {
+          "description": "The types that the project file names, as it writes them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mediaTypes": {
+          "description": "The endings of the media files, such as \".mov\".",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        }
+      },
+      "required": [
+        "minAppVersion",
+        "types",
+        "mediaTypes",
+        "format"
+      ]
+    },
+    "RemoteComputerExportParams": {
+      "description": "The parameters of computers/exports/status and computers/exports/remove.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerExportProblem": {
+      "description": "Why the host cannot make an export, or why one failed.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What kind of problem it is.",
+          "$ref": "#/$defs/RemoteComputerExportProblemKind"
+        },
+        "names": {
+          "description": "What it is about, depending on the kind.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "message": {
+          "description": "What the host says about it, in its user's language.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "RemoteComputerExportProblemKind": {
+      "enum": [
+        "outdated",
+        "types",
+        "component",
+        "format",
+        "media",
+        "storage",
+        "other"
+      ]
+    },
+    "RemoteComputerExportProblems": {
+      "description": "The result of computers/exports/check.",
+      "type": "object",
+      "properties": {
+        "problems": {
+          "description": "What keeps the host from making the export; empty when nothing does.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "description": "What kind of problem it is.",
+                "$ref": "#/$defs/RemoteComputerExportProblemKind"
+              },
+              "names": {
+                "description": "What it is about, depending on the kind.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "default": null
+              },
+              "message": {
+                "description": "What the host says about it, in its user's language.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problems"
+      ]
+    },
+    "RemoteComputerExportResults": {
+      "description": "What came of an export.",
+      "type": "object",
+      "properties": {
+        "files": {
+          "description": "The files that it wrote. The first one is the one that was asked for.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the export, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              },
+              "streams": {
+                "description": "What the export reads from a media file on the client, which the host has to be able to read as well: \"Video\", \"Audio\" or \"AudioVideo\".",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "RemoteComputerExportStartParams": {
+      "description": "The parameters of computers/exports/start.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID, which the client chooses.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "job": {
+          "description": "The contents of a RemoteComputerExportJob.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "id",
+        "job"
+      ]
+    },
+    "RemoteComputerExportState": {
+      "enum": [
+        "waiting",
+        "running",
+        "completed",
+        "failed",
+        "stopped"
+      ]
+    },
+    "RemoteComputerExportVideo": {
+      "description": "The picture that an export writes.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Its width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Its height in pixels.",
+          "type": "integer"
+        },
+        "frameRate": {
+          "description": "Frames per second as a fraction, such as \"30000/1001\".",
+          "type": "string"
+        },
+        "codec": {
+          "description": "Such as \"H.264\", \"HEVC\" or \"ProRes 422\"; absent when the file type decides it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "bitRate": {
+          "description": "Bits per second; absent when the picture decides it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "keyframeInterval": {
+          "description": "Frames from one key frame to the next; absent when the encoder decides it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "dynamicRange": {
+          "description": "\"Sdr\", \"Hdr10\" or \"Hlg\"; absent when the settings are none of these.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "frameRate"
+      ]
+    },
     "RemoteComputerLinkParams": {
       "description": "The parameters of computers/link: what the host shows its user about the computer that asks.",
       "type": "object",
@@ -2989,6 +3660,675 @@
       "required": [
         "name",
         "platform"
+      ]
+    },
+    "RemoteComputerProjectDocument": {
+      "description": "A document of a project.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path in the folder of the project, with \"/\" between the parts. The project file is \"project.bep\" and its palettes are \"project.palettes.json\".",
+          "type": "string"
+        },
+        "text": {
+          "description": "Its text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "text"
+      ]
+    },
+    "RemoteComputerProjectFile": {
+      "description": "A file of a project.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path, with \"/\" between the parts.",
+          "type": "string"
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "RemoteComputerProjectFont": {
+      "description": "A font that is installed on a computer.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of its file.",
+          "type": "string"
+        },
+        "families": {
+          "description": "The families in it.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "name",
+        "families",
+        "content"
+      ]
+    },
+    "RemoteComputerProjectJoinParams": {
+      "description": "The parameters of computers/projects/join.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID that the project has in projects/list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectNews": {
+      "description": "The parameters and the result of computers/projects/exchange.",
+      "type": "object",
+      "properties": {
+        "projects": {
+          "description": "The copies of the computer that tells it. The client can leave out those that it told of before.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The ID in the project file, which all copies have.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The name of the project.",
+                "type": "string"
+              },
+              "changes": {
+                "description": "What the copy contains: the ID of each copy whose changes are in it, with a number that is higher after each change. A copy has something new for another one when one of its numbers is higher.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "changedAt": {
+                "description": "When the project was last changed.",
+                "type": "string",
+                "format": "date-time"
+              },
+              "contents": {
+                "description": "The SHA-256 of all that is in the project, in lowercase hex. Two copies with the same one have nothing to give each other, whatever their numbers are.",
+                "type": "string"
+              },
+              "isOpen": {
+                "description": "Whether a window shows the project.",
+                "type": "boolean",
+                "default": false
+              },
+              "missing": {
+                "description": "How many bytes of its files the copy still lacks; absent when it has them all.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "problem": {
+                "description": "Why the copy does not get what the other computer has; absent while nothing is in the way. The computer tries again by itself.",
+                "enum": [
+                  "noDirectConnection",
+                  "storageFull",
+                  "outdated",
+                  "failed",
+                  null
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "changes",
+              "changedAt",
+              "contents"
+            ]
+          }
+        },
+        "left": {
+          "description": "In the result, the IDs of the client's projects that the host does not keep the same with it any more.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": null
+        },
+        "isAsked": {
+          "description": "In the parameters, whether the client's user has asked for it. The host then tries again at once to get what it could not get before.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "projects"
+      ]
+    },
+    "RemoteComputerProjectOffer": {
+      "description": "The result of computers/projects/get.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "How the host's copy is.",
+          "$ref": "#/$defs/RemoteComputerProjectState"
+        },
+        "version": {
+          "description": "The contents of a RemoteComputerProjectVersion, compressed with gzip. The client gets them on the direct connection, and those of the files with them.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "state",
+        "version"
+      ]
+    },
+    "RemoteComputerProjectParams": {
+      "description": "The parameters of computers/projects/get and computers/projects/leave.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectSource": {
+      "description": "A file that is not in the folder of the project, and the files next to it that it needs, as a web page or a 3D model does.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its ID, which it keeps for as long as the project names it.",
+          "type": "string"
+        },
+        "files": {
+          "description": "The files. The first one is the one that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "files"
+      ]
+    },
+    "RemoteComputerProjectState": {
+      "description": "How the copy of a project is on the computer that tells it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID in the project file, which all copies have.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "description": "The name of the project.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "What the copy contains: the ID of each copy whose changes are in it, with a number that is higher after each change. A copy has something new for another one when one of its numbers is higher.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "changedAt": {
+          "description": "When the project was last changed.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "contents": {
+          "description": "The SHA-256 of all that is in the project, in lowercase hex. Two copies with the same one have nothing to give each other, whatever their numbers are.",
+          "type": "string"
+        },
+        "isOpen": {
+          "description": "Whether a window shows the project.",
+          "type": "boolean",
+          "default": false
+        },
+        "missing": {
+          "description": "How many bytes of its files the copy still lacks; absent when it has them all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "problem": {
+          "description": "Why the copy does not get what the other computer has; absent while nothing is in the way. The computer tries again by itself.",
+          "enum": [
+            "noDirectConnection",
+            "storageFull",
+            "outdated",
+            "failed",
+            null
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "changes",
+        "changedAt",
+        "contents"
+      ]
+    },
+    "RemoteComputerProjectVersion": {
+      "description": "A project as one copy has it. A document names a file that is not in the folder of the project by \"beutl-sync:\", the ID of a source and the path of the file in it, and each computer keeps that file where it likes.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of the project.",
+          "type": "string"
+        },
+        "minAppVersion": {
+          "description": "The oldest version of Beutl that can read the project.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "The project file, the files of its scenes and elements, and what belongs to them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the project, with \"/\" between the parts. The project file is \"project.bep\" and its palettes are \"project.palettes.json\".",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "text"
+            ]
+          }
+        },
+        "files": {
+          "description": "The files in the folder of the project that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "sources": {
+          "description": "The files elsewhere that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Its ID, which it keeps for as long as the project names it.",
+                "type": "string"
+              },
+              "files": {
+                "description": "The files. The first one is the one that the documents name.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "description": "Its path, with \"/\" between the parts.",
+                      "type": "string"
+                    },
+                    "content": {
+                      "description": "Its contents.",
+                      "$ref": "#/$defs/RemoteContent"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "content"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "files"
+            ]
+          }
+        },
+        "extras": {
+          "description": "Files in the folder of the project that no document names. A copy without them is as good.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "shared": {
+          "description": "The files in shared media folders that the documents name. The paths begin with the name of the folder. A computer that has a file there already keeps its own.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "fonts": {
+          "description": "The fonts of the texts that are installed on the computer. Another one needs those that it does not have.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "The name of its file.",
+                "type": "string"
+              },
+              "families": {
+                "description": "The families in it.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "name",
+              "families",
+              "content"
+            ]
+          }
+        },
+        "replaced": {
+          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it as another project before it takes this one in.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "minAppVersion",
+        "documents",
+        "files",
+        "sources",
+        "extras",
+        "shared",
+        "fonts"
+      ]
+    },
+    "RemoteContent": {
+      "description": "The contents of a file, whatever its name is.",
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "description": "The SHA-256 of the contents in lowercase hex.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Their size in bytes.",
+          "type": "integer"
+        },
+        "isValid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sha256",
+        "size"
+      ]
+    },
+    "RemoteContentConnectParams": {
+      "description": "The parameters of contents/connect. One computer listens and the other one connects to it.",
+      "type": "object",
+      "properties": {
+        "addresses": {
+          "description": "The IP addresses at which the client listens; absent when the host is to listen.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "port": {
+          "description": "The TCP port at which the client listens.",
+          "type": "integer",
+          "default": 0
+        }
+      }
+    },
+    "RemoteContentConnectResult": {
+      "description": "The result of contents/connect. A new connection takes the place of an earlier one of the same session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Names the connection: 16 random bytes in base64url.",
+          "type": "string"
+        },
+        "secret": {
+          "description": "What both computers derive the keys of the connection from: 32 random bytes in base64url.",
+          "type": "string"
+        },
+        "addresses": {
+          "description": "The IP addresses at which the host listens; absent when the client does.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "port": {
+          "description": "The TCP port at which the host listens.",
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "id",
+        "secret"
+      ]
+    },
+    "RemoteContentList": {
+      "description": "The parameters of contents/check: what the client is about to send.",
+      "type": "object",
+      "properties": {
+        "contents": {
+          "description": "The contents, at most 1000 at a time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          }
+        }
+      },
+      "required": [
+        "contents"
+      ]
+    },
+    "RemoteContentNeeds": {
+      "description": "The result of contents/check.",
+      "type": "object",
+      "properties": {
+        "missing": {
+          "description": "For each of the contents, in order: null when the host has them, or else how many of their bytes it does not have yet.",
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "freeSpace": {
+          "description": "How many bytes the host has room for.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "missing",
+        "freeSpace"
+      ]
+    },
+    "RemoteContentReceiveParams": {
+      "description": "The parameters of contents/receive.",
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "The Id of the connection.",
+          "type": "string"
+        },
+        "contents": {
+          "description": "The contents that the host is to get, at most 1000 at a time.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          }
+        }
+      },
+      "required": [
+        "connection",
+        "contents"
+      ]
+    },
+    "RemoteContentsChanged": {
+      "description": "The data of the error -32021: these contents are not, or no longer, what the client said.",
+      "type": "object",
+      "properties": {
+        "contents": {
+          "description": "The SHA-256 of each in lowercase hex.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "contents"
       ]
     },
     "RemoteDataMessage": {
@@ -4947,6 +6287,24 @@
         {
           "$ref": "#/$defs/RemoteCloseMessage"
         }
+      ]
+    },
+    "RemoteStorageShortage": {
+      "description": "The data of the error -32022: the host has no room for the contents.",
+      "type": "object",
+      "properties": {
+        "needed": {
+          "description": "How many bytes are missing on the host.",
+          "type": "integer"
+        },
+        "freeSpace": {
+          "description": "How many bytes the host has room for.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "needed",
+        "freeSpace"
       ]
     },
     "RemoteSurfaceResponseParams": {

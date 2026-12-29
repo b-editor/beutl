@@ -374,6 +374,12 @@
   <data name="Keymap" xml:space="preserve">
     <value>Phím tắt</value>
   </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Tìm cài đặt</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Không có cài đặt phù hợp</value>
+  </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Tìm phím tắt</value>
   </data>
@@ -783,7 +789,8 @@
     <value>Cho phép điều khiển từ {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} yêu cầu điều khiển Beutl trên máy tính này. Chỉ cho phép nếu đó là điện thoại của bạn và khóa của nó khớp với: {1}</value>
+    <value>Yêu cầu điều khiển Beutl trên máy tính này. Chỉ cho phép nếu đó là điện thoại của bạn và khóa của nó khớp.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Cho phép</value>

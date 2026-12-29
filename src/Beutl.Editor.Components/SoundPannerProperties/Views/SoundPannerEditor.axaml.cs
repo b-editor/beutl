@@ -14,12 +14,9 @@ public sealed partial class SoundPannerEditor : UserControl
 
     internal SoundPannerEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface == PropertyEditorSurface.Field;
-        Resources["ViewModelToViewConverter"] = isField
-            ? PropertyEditorContextToViewConverter.Field
-            : PropertyEditorContextToViewConverter.Instance;
+        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
-        if (isField) ShowAsFields();
+        if (surface.ShowsFields()) ShowAsFields();
         ExpandTransitionHelper.Attach(expandToggle, content);
     }
 

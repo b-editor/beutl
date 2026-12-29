@@ -29,7 +29,7 @@ public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
 
     // PCM takes the room that its samples need.
     public override bool IsUsed(IProperty property)
-        => property != Bitrate
+        => !ReferenceEquals(property, Bitrate)
            || !(Codec.Value.Name.StartsWith("pcm", StringComparison.Ordinal)
                 || (Codec.Value.Equals(CodecRecord.Default) && Path.GetExtension(OutputFile)?.Equals(".wav", StringComparison.OrdinalIgnoreCase) == true));
 
@@ -39,9 +39,7 @@ public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
         string? codecName = context.GetValue<string>(nameof(Codec));
         if (codecName != null)
         {
-            Codec.Value = AudioCodecChoicesProvider.GetChoices()
-                .Cast<CodecRecord>()
-                .FirstOrDefault(i => i.Name == codecName, CodecRecord.Default);
+            Codec.Value = CodecRecord.Find(AudioCodecChoicesProvider.GetChoices(), codecName);
         }
     }
 

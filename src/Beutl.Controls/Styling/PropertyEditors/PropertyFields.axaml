@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Beutl.Controls"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:intv="using:Avalonia.Xaml.Interactivity"
                     xmlns:lang="using:Beutl.Language"
@@ -24,15 +25,10 @@
     <x:Double x:Key="PropertyFieldHeight">32</x:Double>
     <!--  Where the name of a field starts, and the text of one without a name.  -->
     <Thickness x:Key="PropertyFieldNameMargin">10,0,8,0</Thickness>
+    <!--  Around the arrow of a field that opens in place, before its name.  -->
+    <Thickness x:Key="PropertyFieldExpanderArrowMargin">8,0,6,0</Thickness>
     <!--  Where the name in a heading lies, after the grip and the arrow, and where its buttons end.  -->
     <Thickness x:Key="PropertyHeadingContentMargin">43,0,6,0</Thickness>
-
-    <!--  A window with fields leaves as much room around them as the panel.  -->
-    <ControlTheme x:Key="PropertyFieldFlyoutPresenter"
-                  BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
-                  TargetType="FlyoutPresenter">
-        <Setter Property="Padding" Value="8" />
-    </ControlTheme>
 
     <ControlTheme x:Key="PropertyFieldBorder" TargetType="Border">
         <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
@@ -257,13 +253,15 @@
                     <Border Name="PART_ReorderHandle"
                             Background="Transparent"
                             Cursor="SizeNorthSouth" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Name="NumberText"
-                                   IsHitTestVisible="False"
-                                   Text="{TemplateBinding Header}"
-                                   Theme="{StaticResource PropertyFieldName}" />
-                        <ContentPresenter Content="{TemplateBinding NameContent}" />
-                    </StackPanel>
+                    <local:PropertyFieldPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Name="NumberText"
+                                       IsHitTestVisible="False"
+                                       Text="{TemplateBinding Header}"
+                                       Theme="{StaticResource PropertyFieldName}" />
+                            <ContentPresenter Content="{TemplateBinding NameContent}" />
+                        </StackPanel>
+                    </local:PropertyFieldPanel>
                 </Panel>
                 <TextBox Name="PART_InnerFirstTextBox"
                          IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
@@ -557,13 +555,15 @@
                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                           Icon="ChevronDown"
                                           IsHitTestVisible="False" />
-                        <ContentPresenter Name="PART_ContentPresenter"
-                                          Margin="{StaticResource PropertyFieldNameMargin}"
-                                          VerticalContentAlignment="Center"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          TextBlock.TextTrimming="CharacterEllipsis" />
+                        <local:PropertyFieldPanel>
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              Margin="{StaticResource PropertyFieldNameMargin}"
+                                              VerticalContentAlignment="Center"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              TextBlock.TextTrimming="CharacterEllipsis" />
+                        </local:PropertyFieldPanel>
                     </DockPanel>
                 </Border>
             </ControlTemplate>
@@ -598,6 +598,49 @@
         </Style>
     </ControlTheme>
 
+    <!--  A field that a click turns on or off, with a switch at its end. The name comes in the Content.  -->
+    <ControlTheme x:Key="PropertyFieldSwitchToggleButton" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <local:PropertyFieldPanel Margin="0,0,11,0">
+                        <TextBlock Text="{TemplateBinding Content}" Theme="{StaticResource PropertyFieldName}" />
+                        <!--  A circle and the half circles at the ends of its track.  -->
+                        <Border Name="Track"
+                                Width="32"
+                                Height="18"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource SwitchOffBackground}"
+                                CornerRadius="9">
+                            <Ellipse Name="Knob"
+                                     Width="12"
+                                     Height="12"
+                                     Margin="3,0,0,0"
+                                     HorizontalAlignment="Left"
+                                     Fill="{DynamicResource PropertyFieldNameForeground}" />
+                        </Border>
+                    </local:PropertyFieldPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ Border#Track">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="^:checked /template/ Ellipse#Knob">
+            <Setter Property="Margin" Value="17,0,0,0" />
+            <Setter Property="Fill" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </ControlTheme>
+
     <!--  The heading of the editors that open below their name. The fill is the same open and shut, and what opens lies on the
           plain panel below. ObjectFieldsView gives it to them.  -->
     <ControlTheme x:Key="PropertyFieldExpanderToggleButton" TargetType="ToggleButton">
@@ -616,7 +659,7 @@
                         CornerRadius="{TemplateBinding CornerRadius}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <icons:FluentIcon Name="Chevron"
-                                          Margin="8,0,6,0"
+                                          Margin="{DynamicResource PropertyFieldExpanderArrowMargin}"
                                           VerticalAlignment="Center"
                                           FontSize="12"
                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -633,7 +676,13 @@
                                           VerticalContentAlignment="Center"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}" />
+                                          Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter.DataTemplates>
+                                <DataTemplate x:DataType="x:String">
+                                    <controls:TrimmedTextBlock Description="{Binding $parent[ToggleButton].(ToolTip.Tip)}" Text="{Binding}" />
+                                </DataTemplate>
+                            </ContentPresenter.DataTemplates>
+                        </ContentPresenter>
                         <ContentPresenter Name="TagContentPresenter"
                                           Grid.Column="2"
                                           Margin="4,0,5,0"
@@ -803,6 +852,16 @@
         <Style Selector="^:disabled">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
+    </ControlTheme>
+
+    <!--  A button with words among fields, as high as they are.  -->
+    <ControlTheme x:Key="PropertyActionButton"
+                  BasedOn="{StaticResource {x:Type Button}}"
+                  TargetType="Button">
+        <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
     </ControlTheme>
 
     <!--  An icon that is switched on and off, or one of a few choices that icons tell apart.  -->

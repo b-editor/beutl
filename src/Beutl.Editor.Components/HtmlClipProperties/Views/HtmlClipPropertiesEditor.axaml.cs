@@ -17,25 +17,23 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
 
     internal HtmlClipPropertiesEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface == PropertyEditorSurface.Field;
-        Resources["ViewModelToViewConverter"] = isField
-            ? PropertyEditorContextToViewConverter.Field
-            : PropertyEditorContextToViewConverter.Instance;
+        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
-        if (isField) ShowAsFields();
+        if (surface.ShowsFields()) ShowAsFields(surface.IsInNode());
         ExpandTransitionHelper.Attach(variablesToggle, variablesContent);
         ExpandTransitionHelper.Attach(otherClipVariablesToggle, otherClipVariablesList);
     }
 
     private HtmlClipPropertiesViewModel? ViewModel => DataContext as HtmlClipPropertiesViewModel;
 
-    // In the element panel every row is as wide as the panel lets it, with the same gap between any two.
-    private void ShowAsFields()
+    // In the element panel and in a node every row is as wide as there is room, with the same gap between any two.
+    private void ShowAsFields(bool isInNode)
     {
         separator.IsVisible = false;
-        rows.Spacing = PropertyFieldsPanel.Gap;
-        variablesContent.Spacing = PropertyFieldsPanel.Gap;
-        variablesContent.Margin = new(0, PropertyFieldsPanel.Gap, 0, 0);
+        FieldLayout.Space(rows);
+        FieldLayout.Space(variablesContent);
+        variablesContent.Margin = isInNode ? FieldLayout.Content : new(0, PropertyFieldsPanel.Gap, 0, 0);
+        if (isInNode) FieldLayout.Indent(variablesContent);
         foreach (Control row in (Control[])
                  [
                      renderErrorBanner, renderWarningsBanner, variablesToggle, otherClipVariablesToggle,
@@ -44,8 +42,8 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
             row.Margin = default;
         }
 
-        // Where the texts in the fields start.
-        emptyVariablesText.Margin = usesNoVariablesText.Margin = default;
+        FieldLayout.PlaceText(emptyVariablesText, default);
+        FieldLayout.PlaceText(usesNoVariablesText, default);
 
         variablesList.ItemsPanel = PropertyFieldsPanel.Template;
         otherClipVariablesList.ItemsPanel = PropertyFieldsPanel.Template;

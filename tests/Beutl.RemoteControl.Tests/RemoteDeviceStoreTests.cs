@@ -1,4 +1,5 @@
-﻿using Beutl.RemoteControl;
+﻿using System.Runtime.Versioning;
+using Beutl.RemoteControl;
 
 namespace Beutl.RemoteControl.Tests;
 
@@ -174,6 +175,7 @@ public sealed class RemoteDeviceStoreTests
     }
 
     [Test]
+    [UnsupportedOSPlatform("windows")]
     public void AFailedAccountSwitchDoesNotReenterFromChanged()
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Directory write permissions differ on Windows.");
