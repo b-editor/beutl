@@ -97,9 +97,19 @@ function acp(frame) {
             mark(method);
             assert.equal(params.cwd, process.cwd());
             assert.ok(params.sessionId == null);
-            if (acpPreview === "omitted") reply(id, {});
+            if (acpPreview === "method-not-found")
+                send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+            else if (acpPreview === "disconnect")
+                process.exit(1);
+            else if (acpPreview === "omitted") reply(id, {});
             else if (acpPreview === "empty") reply(id, { configOptions: [] });
             else if (acpPreview === "null") reply(id, { configOptions: null });
+            else if (acpPreview === "empty-model-options")
+                reply(id, { configOptions: [{ ...acpConfig[0], options: [] }, acpConfig[1]] });
+            else if (acpPreview === "empty-model-groups")
+                reply(id, { configOptions: [{ ...acpConfig[0], options: [{ group: "edit", name: "Editing", options: [] }] }, acpConfig[1]] });
+            else if (acpPreview === "empty-first-model")
+                reply(id, { configOptions: [{ ...acpConfig[0], id: "empty-model-id", options: [] }, acpConfig[0], acpConfig[1]] });
             else if (acpPreview === "effort" || acpPreview === "legacy")
                 reply(id, { configOptions: [{ ...acpConfig[1], currentValue: "deep" }] });
             else reply(id, { configOptions: acpConfig });

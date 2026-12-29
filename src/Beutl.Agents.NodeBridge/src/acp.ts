@@ -32,9 +32,14 @@ function values(option?: ConfigSelect): SessionConfigSelectOption[] {
     return option?.options.flatMap(item => "options" in item ? item.options : [item]) ?? [];
 }
 
+function configOption(options: readonly SessionConfigOption[] | null | undefined, category: string): ConfigSelect | undefined {
+    return options?.find(option => option.type === "select" && option.category === category) as ConfigSelect | undefined;
+}
+
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
     private connection?: ClientContext;
+    private connectionSignal?: AbortSignal;
     private sessionId?: string;
     private modes?: SessionModeState | null;
     private configOptions: SessionConfigOption[] = [];
@@ -65,10 +70,14 @@ export class AcpAdapter implements Adapter {
         const connection = await this.initialize();
         if (this.canPreviewOptions) {
             const request: SessionOptionsRequest = { cwd: this.host.options.workingDirectory };
-            const preview = await connection.request(methods.agent.session.options, request);
-            if (preview.configOptions?.some(option => option.type === "select" && option.category === "model")) {
-                this.applyInitialOptions(preview);
-                return;
+            try {
+                const preview = await connection.request(methods.agent.session.options, request);
+                if (values(configOption(preview.configOptions, "model")).length > 0) {
+                    this.applyInitialOptions(preview);
+                    return;
+                }
+            } catch (error) {
+                if (this.connectionSignal?.aborted) throw error;
             }
         }
         await this.startSession(connection);
@@ -79,10 +88,12 @@ export class AcpAdapter implements Adapter {
         const child = this.process = new ProviderProcess(this.host, options.executablePath, options.arguments ?? []);
         void child.closed.then(message => this.host.disconnected(message));
         const stream = ndJsonStream(Writable.toWeb(child.child.stdin), Readable.toWeb(child.child.stdout) as ReadableStream<Uint8Array>);
-        const connection = this.connection = client({ name: CLIENT_INFO.name })
+        const clientConnection = client({ name: CLIENT_INFO.name })
             .onRequest(methods.client.session.requestPermission, ({ params }) => this.permission(params))
             .onNotification(methods.client.session.update, ({ params }) => this.update(params))
-            .connect(stream).agent;
+            .connect(stream);
+        this.connectionSignal = clientConnection.signal;
+        const connection = this.connection = clientConnection.agent;
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
             clientInfo: CLIENT_INFO,
@@ -189,7 +200,7 @@ export class AcpAdapter implements Adapter {
     }
 
     private config(category: string): ConfigSelect | undefined {
-        return this.configOptions.find(option => option.type === "select" && option.category === category) as ConfigSelect | undefined;
+        return configOption(this.configOptions, category);
     }
 
     private async setConfig(option: ConfigSelect, value: string): Promise<void> {

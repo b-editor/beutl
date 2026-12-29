@@ -1359,9 +1359,13 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
     [TestCase("supported", 1, 0)]
     [TestCase("unsupported", 0, 1)]
+    [TestCase("method-not-found", 1, 1)]
     [TestCase("empty", 1, 1)]
     [TestCase("omitted", 1, 1)]
     [TestCase("null", 1, 1)]
+    [TestCase("empty-model-options", 1, 1)]
+    [TestCase("empty-model-groups", 1, 1)]
+    [TestCase("empty-first-model", 1, 1)]
     [TestCase("effort", 1, 1)]
     [TestCase("legacy", 1, 1)]
     public async Task AcpColdModelDiscovery(string preview, int previews, int sessions)
@@ -1396,6 +1400,25 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(model.ReasoningEfforts, Is.EqualTo(new[] { "fast", "deep" }));
         Assert.That(models[0].DefaultReasoningEffort, Is.EqualTo("fast"));
         Assert.That(models[1].DefaultReasoningEffort, Is.Null);
+    }
+
+    [Test]
+    public async Task AcpColdModelDiscoveryFailsWhenPreviewDisconnects()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var request = DiscoveryRequest(AgentProviderKind.Acp, "acp");
+        await Assert.ThatAsync(async () => await bridge.ListModelsAsync(request with
+        {
+            Environment = new Dictionary<string, string>(request.Environment!) { ["BEUTL_MOCK_ACP_PREVIEW"] = "disconnect" }
+        }, _timeout.Token), Throws.TypeOf<AgentRpcException>());
+
+        var log = ReadMockLog();
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.Count(line => line == "acp initialize"), Is.EqualTo(1));
+            Assert.That(log.Count(line => line == "session/options"), Is.EqualTo(1));
+            Assert.That(log.Count(line => line == "session/new"), Is.Zero);
+        });
     }
 
     [Test]
