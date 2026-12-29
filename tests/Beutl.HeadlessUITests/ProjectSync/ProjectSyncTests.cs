@@ -955,13 +955,25 @@ public sealed class ProjectSyncTests
         string logo = Studio.Drive.WriteImage("projects/trip/resources/logo.png", SKColors.Blue);
         byte[] own = File.ReadAllBytes(logo);
         await Laptop.OpenAsync(here);
-        string used = Laptop.Drive.WriteImage("projects/trip/resources/logo.png", SKColors.Green);
-        SyncedFolder.Edit(here, scene => SyncedFolder.AddElement(scene, "logo.belm", SyncedFolder.CreateImage(used), 5));
+        string[] used =
+        [
+            Laptop.Drive.WriteImage("projects/trip/resources/logo.png", SKColors.Green), Laptop.Drive.WriteImage("projects/trip/resources/logo_1.png", SKColors.White),
+        ];
+        SyncedFolder.Edit(here, scene =>
+        {
+            foreach (string file in used) SyncedFolder.AddElement(scene, $"{Path.GetFileNameWithoutExtension(file)}.belm", SyncedFolder.CreateImage(file), 5);
+        });
 
         Laptop.Close(here);
 
-        await SyncedComputer.UntilAsync(() => File.Exists(logo) && File.ReadAllBytes(logo).SequenceEqual(File.ReadAllBytes(used)), () => "The logo did not arrive.");
-        Assert.That(File.ReadAllBytes(Studio.Drive.Get("projects/trip/resources/logo_1.png")), Is.EqualTo(own));
+        await SyncedComputer.UntilAsync(() => used.All(file => IsThere(file)), () => "The logos did not arrive.");
+        Assert.That(File.ReadAllBytes(Studio.Drive.Get("projects/trip/resources/logo_2.png")), Is.EqualTo(own));
+
+        bool IsThere(string file)
+        {
+            string arrived = Studio.Drive.Get($"projects/trip/resources/{Path.GetFileName(file)}");
+            return File.Exists(arrived) && File.ReadAllBytes(arrived).SequenceEqual(File.ReadAllBytes(file));
+        }
     }
 
     // Something keeps the project from being read right after its files have got into their places.

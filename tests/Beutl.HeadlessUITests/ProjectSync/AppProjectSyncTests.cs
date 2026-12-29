@@ -206,6 +206,29 @@ public sealed class AppProjectSyncTests
         Assert.That(Laptop.Sync.Find(moved!), Is.Not.Null);
     }
 
+    // This computer hears of it only when the window asks for something newer.
+    [AvaloniaTest]
+    public async Task A_project_that_was_called_back_can_still_be_opened()
+    {
+        string there = await Studio.CreateProjectAsync(
+            "holiday", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Studio.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        await Studio.Sync.SendAsync(there, Laptop.Key, CancellationToken.None);
+        await UntilAsync(() => Studio.GetStatus(there) is { State: SyncedState.Sending, Version.Length: > 0 }, "The project did not arrive.");
+        string here = Laptop.Sync.Projects.Single().File!;
+        Laptop.Hold = method => method == RemoteComputerProjectMethods.Leave ? throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.") : Task.CompletedTask;
+        await Studio.Sync.LeaveAsync(Studio.Sync.Projects.Single().Id, Laptop.Key);
+
+        await TestShell.Project.OpenProject(here).WaitAsync(TestLimits.Hang);
+
+        Assert.That(FileOf(TestShell.Project.CurrentProject.Value!), Is.EqualTo(here));
+        await UntilAsync(() => Laptop.Sync.Projects.Single().Partners.Count == 0, "The laptop did not hear that it is over.");
+        Assert.That(here, Does.Exist);
+        held.SetResult();
+    }
+
     [AvaloniaTest]
     public async Task A_model_that_was_there_before_its_other_files_is_read_again()
     {
@@ -255,15 +278,15 @@ public sealed class AppProjectSyncTests
                 git.GitPath, repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "A version");
         }
 
-        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project, CancellationToken.None), Is.False);
         // This one says that nothing has changed.
         Laptop.Drive.Write(".gitignore", "projects/");
         await CommitAsync(Laptop.Drive.Path);
-        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project, CancellationToken.None), Is.False);
         await CommitAsync(folder);
-        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.True);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project, CancellationToken.None), Is.True);
         SyncedFolder.SetText(project, "Two");
-        Assert.That(await Laptop.Services!.IsInHistoryAsync(project), Is.False);
+        Assert.That(await Laptop.Services!.IsInHistoryAsync(project, CancellationToken.None), Is.False);
     }
 
     // The next start could be on the other computer.

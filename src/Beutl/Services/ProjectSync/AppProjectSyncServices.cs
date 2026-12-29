@@ -145,22 +145,22 @@ internal sealed class AppProjectSyncServices(
             projects.ReadAgain(session, files);
     });
 
-    public override async Task<bool> IsInHistoryAsync(string file)
+    public override async Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken)
     {
         string folder = Path.GetDirectoryName(file)!;
         try
         {
             var installation = new GitInstallationLocator(configuration.VersionControlConfig);
             using var discovery = new GitCliVersionControlService(installation, repository: null, watcher: null, static git => new GitCliRunner(git));
-            if ((await discovery.GetAvailabilityAsync(CancellationToken.None).ConfigureAwait(false)).State != GitAvailabilityState.Installed
-                || await discovery.DiscoverRepositoryAsync(folder, CancellationToken.None).ConfigureAwait(false) is not { } repository)
+            if ((await discovery.GetAvailabilityAsync(cancellationToken).ConfigureAwait(false)).State != GitAvailabilityState.Installed
+                || await discovery.DiscoverRepositoryAsync(folder, cancellationToken).ConfigureAwait(false) is not { } repository)
                 return false;
 
             using var versions = new GitCliVersionControlService(installation, repository, watcher: null, static git => new GitCliRunner(git));
             string[] documents = [.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(folder, document))];
-            return await versions.HasCommittedAsync(documents, CancellationToken.None).ConfigureAwait(false);
+            return await versions.HasCommittedAsync(documents, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !ExceptionHelpers.ContainsFatalFailure(ex))
         {
             _logger.LogWarning(ex, "Could not find out whether a project is in its version history. File: {File}", file);
             return false;

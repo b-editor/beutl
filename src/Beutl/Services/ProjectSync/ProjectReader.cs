@@ -244,7 +244,8 @@ internal sealed class ProjectReader
                 documents.Add(Read(path, GetPath(path)));
         }
 
-        return documents;
+        _folded.Clear();
+        return documents.Find(document => !IsDistinct(document.Path)) is { } other ? throw new ProjectNotSyncableException(other.File, ProjectNotSyncableReason.Name) : documents;
     }
 
     private static bool HasType(string file, string extension) => Path.GetExtension(file).TrimStart('.').Equals(extension, StringComparison.OrdinalIgnoreCase);
@@ -451,7 +452,7 @@ internal sealed class ProjectReader
         try
         {
             if (WebPageFiles.IsPage(file)) return [.. WebPageFiles.Find(file)];
-            if (ProjectAssetService.IsModel(file)) return s_models.GetOrAdd((file, FileStamp.Of(file)), static key => [.. ProjectAssetService.ReadModelFiles(UriHelper.CreateFromPath(key.File))]);
+            if (ProjectAssetService.IsModel(file)) return FindModelFiles(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -461,8 +462,19 @@ internal sealed class ProjectReader
         return [];
     }
 
-    // Reading a model can take a while.
-    private static readonly ConcurrentDictionary<(string File, FileStamp Stamp), string[]> s_models = [];
+    // Reading a model can take a while. Its materials name files as well.
+    private static readonly ConcurrentDictionary<string, (string File, FileStamp Stamp)[]> s_models = [];
+
+    private static IEnumerable<string> FindModelFiles(string model)
+    {
+        if (!s_models.TryGetValue(model, out (string File, FileStamp Stamp)[]? files) || files.Any(file => FileStamp.Of(file.File) != file.Stamp))
+        {
+            files = [.. ProjectAssetService.ReadModelFiles(UriHelper.CreateFromPath(model)).Append(model).Distinct().Select(file => (file, FileStamp.Of(file)))];
+            s_models[model] = files;
+        }
+
+        return files.Select(file => file.File);
+    }
 
     private static string GetName(string file)
     {

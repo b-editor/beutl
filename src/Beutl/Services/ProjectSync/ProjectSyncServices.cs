@@ -57,5 +57,5 @@ internal abstract class ProjectSyncServices(FontManager fonts, ContentHashes has
     public abstract void OnFilesArrived(string file, IReadOnlyList<string> files);
 
     // Whether what is in the project now can be brought back from its version history.
-    public abstract Task<bool> IsInHistoryAsync(string file);
+    public abstract Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken);
 }
