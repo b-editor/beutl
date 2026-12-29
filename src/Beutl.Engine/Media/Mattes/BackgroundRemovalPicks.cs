@@ -107,15 +107,19 @@ internal sealed class BackgroundRemovalPicksJsonConverter : JsonConverter<Backgr
         writer.WriteEndArray();
     }
 
+    // TryGetInt32 and TryGetSingle throw for a value that is no number.
+    private static bool TryGetNumber(JsonElement item, string name, out JsonElement value)
+        => item.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number;
+
     private static bool TryRead(JsonElement item, out BackgroundRemovalPick pick)
     {
         pick = default;
         if (item.ValueKind != JsonValueKind.Object
-            || !item.TryGetProperty(nameof(pick.Frame), out JsonElement frame) || !frame.TryGetInt32(out int number)
-            || !item.TryGetProperty(nameof(pick.X), out JsonElement x) || !x.TryGetSingle(out float left)
-            || !item.TryGetProperty(nameof(pick.Y), out JsonElement y) || !y.TryGetSingle(out float top)
+            || !TryGetNumber(item, nameof(pick.Frame), out JsonElement frame) || !frame.TryGetInt32(out int number)
+            || !TryGetNumber(item, nameof(pick.X), out JsonElement x) || !x.TryGetSingle(out float left)
+            || !TryGetNumber(item, nameof(pick.Y), out JsonElement y) || !y.TryGetSingle(out float top)
             || !item.TryGetProperty(nameof(pick.Adds), out JsonElement adds) || adds.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-            || !item.TryGetProperty(nameof(pick.Subject), out JsonElement subject) || !subject.TryGetInt32(out int owner))
+            || !TryGetNumber(item, nameof(pick.Subject), out JsonElement subject) || !subject.TryGetInt32(out int owner))
         {
             return false;
         }

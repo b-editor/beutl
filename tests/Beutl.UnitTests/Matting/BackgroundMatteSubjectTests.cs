@@ -554,6 +554,12 @@ public sealed class BackgroundMatteSubjectTests
         picks.Add(new JsonObject { ["Frame"] = -1, ["X"] = 0.5, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
         picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = 7, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
         picks.Add("a click");
+        // A value of another type than its field's.
+        picks.Add(new JsonObject { ["Frame"] = "1", ["X"] = 0.5, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
+        picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = null, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
+        picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = 0.5, ["Y"] = true, ["Adds"] = true, ["Subject"] = 0 });
+        picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = 0.5, ["Y"] = 0.5, ["Adds"] = "true", ["Subject"] = 0 });
+        picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = 0.5, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = false });
 
         var loaded = (BackgroundRemoval)CoreSerializer.DeserializeFromJsonObject(saved, typeof(BackgroundRemoval));
 
