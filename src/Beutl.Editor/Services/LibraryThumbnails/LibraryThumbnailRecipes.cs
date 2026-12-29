@@ -69,6 +69,12 @@ public static class LibraryThumbnailRecipes
     // An effect that needs a cut-out changes nothing to see on a picture that fills the frame, as a shadow around it.
     internal static void Register<T>(LibraryThumbnailSample sample, bool needsCutOut, Action<T, LibraryThumbnailContext> recipe)
         where T : EngineObject
+        => Register(sample, needsCutOut, sampleOnly: false, recipe);
+
+    // An effect whose recipe shows it on a picture of its own, whatever the project has, such as one that stands in for a model.
+    internal static void Register<T>(
+        LibraryThumbnailSample sample, bool needsCutOut, bool sampleOnly, Action<T, LibraryThumbnailContext> recipe)
+        where T : EngineObject
     {
         ArgumentNullException.ThrowIfNull(recipe);
         if (!Enum.IsDefined(sample))
@@ -76,7 +82,8 @@ public static class LibraryThumbnailRecipes
 
         lock (s_lock)
         {
-            s_recipes[typeof(T)] = new Recipe(recipe.Method.Module, sample, needsCutOut, (obj, context) => recipe((T)obj, context));
+            s_recipes[typeof(T)] = new Recipe(
+                recipe.Method.Module, sample, needsCutOut, (obj, context) => recipe((T)obj, context), sampleOnly);
         }
 
         Changed?.Invoke([typeof(T)]);
@@ -129,5 +136,6 @@ public static class LibraryThumbnailRecipes
 
     // The module is the one whose code the recipe runs, so a new build of it draws the thumbnail again.
     internal sealed record Recipe(
-        Module Module, LibraryThumbnailSample Sample, bool NeedsCutOut, Action<EngineObject, LibraryThumbnailContext> Apply);
+        Module Module, LibraryThumbnailSample Sample, bool NeedsCutOut, Action<EngineObject, LibraryThumbnailContext> Apply,
+        bool SampleOnly = false);
 }

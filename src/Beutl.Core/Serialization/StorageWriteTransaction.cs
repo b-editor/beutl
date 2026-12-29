@@ -283,14 +283,38 @@ internal sealed class StorageWriteTransaction : IDisposable
 
         // A move keeps the file's length and last write, and another writer may replace the destination right after it.
         FileStamp published = FileStamp.Of(temporaryPath);
-        File.Move(temporaryPath, destinationPath, overwrite);
+        MoveFile(temporaryPath, destinationPath, overwrite);
         OwnFileWrites.Record(destinationPath, published);
         return previousMode;
     }
 
+    // On Windows, nobody can take the place of a file that somebody has open, such as a program that looks for viruses, or Beutl itself
+    // when it reads a project for another computer. That is over in a moment.
+    private static void MoveFile(string temporaryPath, string destinationPath, bool overwrite)
+    {
+        FileStamp? before = null;
+        for (int left = 20; ; left--)
+        {
+            try
+            {
+                File.Move(temporaryPath, destinationPath, overwrite);
+                return;
+            }
+            catch (UnauthorizedAccessException) when (left > 0 && overwrite && OperatingSystem.IsWindows()
+                                                      && new FileInfo(destinationPath) is { Exists: true, IsReadOnly: false })
+            {
+                before ??= FileStamp.Of(destinationPath);
+                InjectFault(StorageWriteStep.Retry, destinationPath);
+                Thread.Sleep(10);
+                // Whoever had it open has written it. The caller has not seen that yet.
+                if (FileStamp.Of(destinationPath) != before) throw;
+            }
+        }
+    }
+
     /// <summary>
     /// Invokes <paramref name="injector"/> with the full path before each replacement and restoration on the
-    /// current flow. A test fails the chosen step by throwing from it.
+    /// current flow, and before a refused move is tried again. A test fails the chosen step by throwing from it.
     /// </summary>
     internal static IDisposable InjectFaultsForTesting(Action<StorageWriteStep, string> injector)
     {
@@ -518,7 +542,7 @@ internal sealed class StorageWriteTransaction : IDisposable
             if (!OperatingSystem.IsWindows() && previousMode is { } mode)
                 File.SetUnixFileMode(temporaryPath, mode);
             FileStamp published = FileStamp.Of(temporaryPath);
-            File.Move(temporaryPath, path, overwrite: true);
+            MoveFile(temporaryPath, path, overwrite: true);
             OwnFileWrites.Record(path, published);
         }
         finally
@@ -622,6 +646,7 @@ internal sealed class StorageWriteTransaction : IDisposable
 internal enum StorageWriteStep
 {
     Replace,
+    Retry,
     Restore,
     FlushDevice,
 }

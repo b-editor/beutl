@@ -137,6 +137,10 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         // the editor's preview draws on and which a download must not hold up.
         await HtmlOutputPreparation.PrepareAsync(
             scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, decoders, cancellationToken).ConfigureAwait(false);
+        // Nor does it make the mattes of removed backgrounds there, one at a time.
+        using IDisposable? mattes = await BackgroundRemovalPreparation.PrepareAsync(
+            scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, new SceneRenderServices(fonts, decoders),
+            progress: null, cancellationToken).ConfigureAwait(false);
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>

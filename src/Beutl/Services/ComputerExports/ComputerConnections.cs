@@ -1,20 +1,19 @@
-﻿using Beutl.RemoteControl;
+﻿using System.Text.Json;
+using Beutl.RemoteControl;
 
 namespace Beutl.Services.ComputerExports;
 
-// The connections with other computers that exports need, one for each. Whoever needs one shares it with the others, and it
-// closes a while after the last use, as the next check of the export panel comes soon.
-internal sealed class ComputerConnections(RemoteDesktopHost host) : IAsyncDisposable
+// The connections with other computers that something needs, one for each. Whoever needs one shares it with the others, and it
+// closes a while after the last use, as the next check of the export panel comes soon. told gets what the other computers tell by
+// themselves, on any thread.
+internal sealed class ComputerConnections(
+    RemoteDesktopHost host, IReadOnlyList<string> capabilities, Action<RemotePublicKey, string, JsonElement?>? told = null) : IAsyncDisposable
 {
-    private static readonly string[] s_capabilities = [RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability];
     private static readonly TimeSpan s_linger = TimeSpan.FromSeconds(30);
 
     private readonly object _gate = new();
     private readonly Dictionary<RemotePublicKey, Entry> _entries = [];
     private readonly CancellationTokenSource _stop = new();
-
-    // What another computer tells of an export by itself. Raised on any thread.
-    public event Action<RemotePublicKey, RemoteComputerExport>? Told;
 
     // Throws a RemoteComputerException when there is no connection.
     public async Task<Lease> OpenAsync(RemotePublicKey computer, CancellationToken cancellationToken)
@@ -41,11 +40,7 @@ internal sealed class ComputerConnections(RemoteDesktopHost host) : IAsyncDispos
     }
 
     private Task<RemoteComputerConnection> ConnectAsync(RemotePublicKey computer)
-        => host.ConnectAsync(computer, s_capabilities, (session, method, parameters) =>
-        {
-            if (method == RemoteComputerExportMethods.Changed && RemoteJson.FromElement<RemoteComputerExport>(parameters) is { } export)
-                Told?.Invoke(session.Peer, export);
-        }, _stop.Token);
+        => host.ConnectAsync(computer, capabilities, (session, method, parameters) => told?.Invoke(session.Peer, method, parameters), _stop.Token);
 
     private async void Release(Entry entry)
     {

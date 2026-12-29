@@ -16,6 +16,38 @@ namespace Beutl.HeadlessUITests;
 public sealed class NotificationLayoutTests
 {
     [AvaloniaTest]
+    public async Task A_button_with_a_long_text_has_several_lines()
+    {
+        var mainView = new MainView();
+        var window = new Window { Content = mainView, Width = 500, Height = 520 };
+        using var cancellation = new CancellationTokenSource();
+        Task shown = Task.CompletedTask;
+        try
+        {
+            window.Show();
+            shown = new NotificationServiceHandler(() => mainView).ShowCoreAsync(new Notification(
+                "Title", "Message", Expiration: Timeout.InfiniteTimeSpan, Actions: [new("Use the version on the computer in the editing room", () => { })])
+            {
+                CancellationToken = cancellation.Token,
+            });
+            HeadlessTestHelpers.Render(3);
+
+            FAInfoBar bar = mainView.NotificationPanel.Children.OfType<FAInfoBar>().Single();
+            Button button = ((WrapPanel)bar.ActionButton!).Children.OfType<Button>().Single();
+            TextBlock text = button.GetVisualDescendants().OfType<TextBlock>().Single();
+            Assert.That(text.TextLayout.TextLines, Has.Count.GreaterThan(1));
+            Assert.That(RelativeBounds(button, bar).Right, Is.LessThan(bar.Bounds.Width));
+        }
+        finally
+        {
+            cancellation.Cancel();
+            await shown;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Close_button_stays_at_top_right_on_tall_notifications()
     {
         var mainView = new MainView();

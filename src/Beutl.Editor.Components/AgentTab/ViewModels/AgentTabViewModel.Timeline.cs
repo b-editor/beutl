@@ -545,11 +545,12 @@ internal sealed partial class AgentTabViewModel
                 latest.Remove(userTurn);
                 display.Add(item);
             }
-            // The reply and what the turn changed are for the user to look at, so they do not fold away with the work.
+            // The reply, what the turn changed, and named plans are for the user to look at, so they do not fold away with the work.
             else if (item is not AgentAssistantItem { IsFinalTurnResponse: true }
                 and not AgentHistoryItem
                 and not AgentSurfaceItem
                 and not AgentTimelineDividerItem
+                and not AgentPlanItem { PlanId: not null }
                 && item.TurnId is { } turnId && latest.TryGetValue(turnId, out var entries))
             {
                 entries.Add(item);

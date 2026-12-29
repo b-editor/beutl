@@ -793,11 +793,61 @@ A linked computer has the host export a scene for it. It sends the project and e
 - **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
   gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
   or until `computers/exports/remove`.
+- **The end of the link** stops the exports of that client and deletes them. No `computers/exports/changed` tells it so. While
+  its session is still open, `computers/exports/start` and `computers/exports/status` answer requests that come after the end
+  of the link with `-32004`.
 - **On the client,** Beutl keeps a record of every export that the host has (`state/remote-control/sent-exports/`). The next
   start goes on with it, even when the project is not open. A host that is away is waited for, and one that the client cannot
   reach directly any more is tried again. Several files are written only under the name that the job asks for with a number, as
   `clip_0001.png`, since they replace what is there.
 - **Staying awake:** neither computer goes to sleep by itself while the export runs or a direct connection is open.
+
+### Projects on several computers (`computers.projects`)
+
+Two linked computers can keep a project the same. Each of them has a copy with files of its own and can work on it without the
+other one. The user chooses once which project goes to which computer; from then on both tell each other what is new, and each
+one gets what it lacks by itself. Only a linked computer gets the capability.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/projects/exchange` | client → host | `RemoteComputerProjectNews` | `RemoteComputerProjectNews` |
+| `computers/projects/send` | client → host | `RemoteComputerProjectState` | none |
+| `computers/projects/join` | client → host | `RemoteComputerProjectJoinParams` | `RemoteComputerProjectState` |
+| `computers/projects/get` | client → host | `RemoteComputerProjectParams` | `RemoteComputerProjectOffer` |
+| `computers/projects/leave` | client → host | `RemoteComputerProjectParams` | none |
+
+- **Beginning:** `computers/projects/send` gives a project of the client to the host, which makes a copy, or takes its own
+  project with the same ID for the copy. `computers/projects/join` is the other way round, for a project that the client has
+  found with `projects/list`. Until the host has answered `computers/projects/send`, the client tells it nothing about the
+  project in `computers/projects/exchange`, as the host would not know it yet and say so in `left`.
+- **Which copy has more:** a state (`RemoteComputerProjectState`) counts the changes of every copy that are in it, by the
+  copy's ID. A copy has something new for another one when one of its numbers is higher. When that goes both ways, both have
+  changed something. Two states with the same `contents` are the same project whatever their numbers are, and both then take
+  the higher ones.
+- **Telling:** a computer calls `computers/projects/exchange` when it gets online, once the user has closed a project that has
+  been changed, and before it opens one. Both learn how the copies are. Nothing is sent with it.
+- **Getting:** a computer that lacks something calls `computers/projects/get`. The host reads its copy as it is now and offers
+  a `RemoteComputerProjectVersion` with every file of it (see [Contents of files](#contents-of-files-contents)), until it is
+  asked again. The documents come first, so that the project can be opened, and then the files that are not on the client yet,
+  the small ones before the large ones. A computer tells in `missing` how much it still lacks, and in `problem` why it does not
+  get on, since whoever has sent the project is at the other one. It tries again after a while, and at once when a user of the
+  other computer asks for it (`isAsked`).
+- **Taking in:** Beutl writes a version into the folder only while no window has the project, and all documents or none. It
+  keeps the version before for as long as the next one, so that the user can go back.
+- **Both have changed something:** nothing happens until the user chooses one version on either computer. The chosen one gets
+  a higher number than both, so it is news for everyone. It names what it took the place of in `replaced`, and a computer that
+  has such a version keeps it, in the history of the project or as another project, before it takes in the chosen one.
+- **Documents** go as text and are the same files on both computers, except for files that are not in the folder of the
+  project. Those have an ID that is the same everywhere (`beutl-sync:` in a document), and each computer knows where it keeps
+  them. A computer that does not have such a file puts it into `resources/` in the folder of the project. It never writes over a
+  file elsewhere.
+- **What a computer does not send:** files that only a document from another computer names, and which happen to be here; what
+  Beutl keeps for one computer (`.beutl/`), and the history (`.git/`). Files in a shared media folder only go to a computer that
+  has none under the name, and not at all when the project knows a repository for the folder.
+- **Ending:** `computers/projects/leave`, or the end of the link between the two. Both go on with what they have. A host that
+  does not know the project any more says so in `left`.
+- **On each computer,** Beutl keeps what it knows of a project in `state/remote-control/projects/`, and what the other computers
+  list, for as long as they are away, in `state/remote-control/projects-elsewhere/`.
 
 ## Changing the protocol
 

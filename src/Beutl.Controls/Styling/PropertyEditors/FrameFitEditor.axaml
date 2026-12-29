@@ -10,7 +10,8 @@
         </StackPanel>
     </Design.PreviewWith>
 
-    <ControlTheme x:Key="{x:Type local:FrameFitEditor}" TargetType="local:FrameFitEditor">
+    <!--  The switch of FrameFitEditor and the other SwitchEditors.  -->
+    <ControlTheme x:Key="{x:Type local:SwitchEditor}" TargetType="local:SwitchEditor">
         <Setter Property="MinWidth" Value="{DynamicResource PropertyEditorMinWidth}" />
         <Setter Property="Template">
             <ControlTemplate>

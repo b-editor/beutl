@@ -55,6 +55,15 @@
   <data name="BackgroundTasks" xml:space="preserve">
     <value>Arka plan görevleri</value>
   </data>
+  <data name="BackgroundRemovalRow" xml:space="preserve">
+    <value>Arka plan kaldırma: {0}</value>
+  </data>
+  <data name="QueuedAnalysis" xml:space="preserve">
+    <value>Sırada</value>
+  </data>
+  <data name="AnalysisProgress" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
   <data name="Startup" xml:space="preserve">
     <value>Başlangıç</value>
   </data>

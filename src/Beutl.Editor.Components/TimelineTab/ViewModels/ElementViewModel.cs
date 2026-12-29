@@ -74,6 +74,7 @@ public sealed partial class ElementViewModel : IDisposable
         InitializeElementGroup();
         InitializeGroupDisplay();
         InitializeAgentMark();
+        InitializeArrival();
         FollowMarker.Subscribe(name => TimelineTabExtension.FollowMarker(this, name)).AddTo(_disposables);
         FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
         StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
@@ -94,6 +95,7 @@ public sealed partial class ElementViewModel : IDisposable
         Name = element.Name.GetObservable()
             .ToReactiveProperty()
             .AddTo(_disposables)!;
+        InitializeShownName();
 
         IObservable<int> zIndexSubject = element.ZIndex.GetObservable();
         Margin = zIndexSubject.CombineLatest(Tail, ObserveTop)
@@ -244,8 +246,9 @@ public sealed partial class ElementViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         // One that is too narrow for its pictures has the same ground, as it has among the others while the pointer is elsewhere.
-        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, (kind, isTail, width, isDisabled) => !isTail
-                && (kind != Engine.ThumbnailsKind.None
+        // So has one whose pictures are still to come from another computer.
+        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, Arrival, (kind, isTail, width, isDisabled, arrival) => !isTail
+                && (kind != Engine.ThumbnailsKind.None || arrival is not null
                     || (width < MinimumThumbnailWidth && !isDisabled && FindThumbnailsProvider() is not null)))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
@@ -277,6 +280,7 @@ public sealed partial class ElementViewModel : IDisposable
         InitializeTrackMatte();
         InitializeThumbnails();
         InitializeProxyIndicator();
+        InitializeBackgroundRemovalLine();
         InitializeUndisplayableDataIndicator();
         InitializeAnimationMarks();
     }
