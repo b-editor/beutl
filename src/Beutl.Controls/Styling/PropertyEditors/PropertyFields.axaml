@@ -583,10 +583,12 @@
                 <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                     <local:PropertyFieldPanel Margin="0,0,11,0">
                         <TextBlock Text="{TemplateBinding Content}" Theme="{StaticResource PropertyFieldName}" />
-                        <!--  As in a list where several can be chosen. A box this small has smaller corners.  -->
+                        <!--  As in a list where several can be chosen. A box this small has smaller corners. Its middle is under those
+                              of the icons that end other fields.  -->
                         <Border Name="Box"
                                 Width="16"
                                 Height="16"
+                                Margin="0,0,-2,0"
                                 VerticalAlignment="Center"
                                 BorderBrush="{DynamicResource TextFillColorTertiaryBrush}"
                                 BorderThickness="1"

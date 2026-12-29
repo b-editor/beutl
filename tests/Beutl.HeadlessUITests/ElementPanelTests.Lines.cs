@@ -393,7 +393,7 @@ public sealed partial class ElementPanelTests
                 if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5, -62.5))
                     off.Add($"{(control as Avalonia.Controls.TextBlock)?.Text ?? ((TextPresenter)control).Text} {first:0.#}..{last:0.#}");
             }
-            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })
+            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" or "Box" })
             {
                 double middle = X(control, control.Bounds.Width / 2);
                 // A grip or an arrow, the first of a row of icons, and the arrow after a grip; and the icons and colors that end a

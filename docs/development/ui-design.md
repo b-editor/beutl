@@ -55,7 +55,7 @@ Panels with fields, such as the property panel, use these lines:
 | From the right edge of a field | px |
 | --- | --- |
 | The end of a value, or of one before an icon or two | 12.5, or 34.5 or 62.5 |
-| The middle of the last icon or swatch | 18, and 28 more for each one before it |
+| The middle of the last icon, swatch, or check box | 18, and 28 more for each one before it |
 
 These are not steps of the spacing ramp, because they line up shapes of different widths. The fields of a row inside another start 11 px further in, and their second column stays in its place.
 

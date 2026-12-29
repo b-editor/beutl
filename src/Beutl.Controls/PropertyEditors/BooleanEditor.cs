@@ -13,7 +13,7 @@ public partial class BooleanEditor : PropertyEditor, IValueEditorControl<bool>
     public partial bool Value { get; set; }
 
     // The check box and what is behind it.
-    internal override double? SharedValueWidth => 28;
+    internal override double? SharedValueWidth => 26;
 
     public void Connect(IValueEditorContext<bool> context) => ConnectConfirmedValue(context, ValueProperty);
 
