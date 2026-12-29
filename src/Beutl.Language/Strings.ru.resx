@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Отскок</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Цикл</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Цикл…</value>
   </data>
@@ -1057,6 +1060,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Изменить анимацию во встроенном виде</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Встроенный вид</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Закрыть встроенный вид</value>

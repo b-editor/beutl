@@ -129,6 +129,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A choice that can be typed too | `ComboBox` with `PropertyFieldEditableComboBox` and `IsEditable="True"`, without a `Border` |
 | A choice in a bar or a footer | `ComboBox` with `LiteComboBoxStyle` |
 | A text that can be cut off | `TrimmedTextBlock`, which then has all of it in its tooltip |
+| A dialog with fields | `LargeContentDialog`, with `FitsContentHeight` when it has only a few of them |
 | Switching between a few views | `TabStrip` with `SegmentedTabStrip` |
 | A number that also has names, such as a weight | `NumberSliderEditor` with the arrow of a list in `ValueListContent`, as in `FontWeightField` |
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
@@ -169,6 +170,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - A choice that is made on the preview, such as which subjects stay (`BackgroundRemovalSubjects`), has a switch in the panel. Taking the choice starts it, and a button below the field starts it again. The field is only there where a click has an effect.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
+- A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 

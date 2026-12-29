@@ -774,7 +774,7 @@ public sealed partial class ElementPanelTests
         MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
         Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
 
-        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().Single();
+        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().First();
         Assert.That(values.IsEffectivelyEnabled, Is.True);
         panel.Element.IsLocked.Value = true;
         HeadlessTestHelpers.Render(2);

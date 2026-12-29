@@ -10,6 +10,7 @@
              xmlns:local="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:p="using:Beutl.Services.PrimitiveImpls"
+             xmlns:sty="using:FluentAvalonia.Styling"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
@@ -60,7 +61,7 @@
                                PartScaleBrush="{DynamicResource TextFillColorSecondaryBrush}"
                                Scale="{Binding Options.Value.Scale}"
                                ScaleBrush="{DynamicResource TextFillColorPrimaryBrush}"
-                               SeekBarBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                               SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
                                StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
@@ -121,6 +122,21 @@
             narrower column hides the bar. The tooltips are written in code, with the current key.
         -->
         <controls:ToolTabBar x:Name="ToolBar" BorderThickness="0">
+            <controls:ToolTabBar.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                            <!-- The base theme uses the indeterminate palette for checked toolbar buttons. -->
+                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminate" Color="{DynamicResource SystemColorHighlightColor}" />
+                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePointerOver" Color="{DynamicResource SystemColorHighlightColor}" />
+                            <SolidColorBrush x:Key="ToggleButtonBackgroundIndeterminatePressed" Color="{DynamicResource SystemColorHighlightColor}" />
+                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminate" Color="{DynamicResource SystemColorHighlightTextColor}" />
+                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminatePointerOver" Color="{DynamicResource SystemColorHighlightTextColor}" />
+                            <SolidColorBrush x:Key="ToggleButtonForegroundIndeterminatePressed" Color="{DynamicResource SystemColorHighlightTextColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </controls:ToolTabBar.Resources>
             <controls:ToolTabBarPanel>
                 <StackPanel Orientation="Horizontal">
                     <ToggleButton x:Name="RazorModeButton"
@@ -388,7 +404,7 @@
                                      ReadoutBackground="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
                                      ReadoutBorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                                      ReadoutForeground="{DynamicResource TextFillColorPrimaryBrush}"
-                                     SeekBarBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                     SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                      SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                      SnapBarBrush="{DynamicResource SystemFillColorAttentionBrush}"
                                      SnapBarPosition="{CompiledBinding SnapBarPosition.Value}"

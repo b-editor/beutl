@@ -719,6 +719,39 @@
         "timestamp"
       ]
     },
+    "AgentPlanRemoved": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "planRemoved"
+        },
+        "planId": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "planId",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentPlanUpdated": {
       "type": "object",
       "properties": {
@@ -750,6 +783,20 @@
           }
         },
         "explanation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "planId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "markdown": {
           "type": [
             "string",
             "null"
@@ -1022,6 +1069,9 @@
         },
         {
           "$ref": "#/$defs/AgentPlanUpdated"
+        },
+        {
+          "$ref": "#/$defs/AgentPlanRemoved"
         },
         {
           "$ref": "#/$defs/AgentPermissionRequested"

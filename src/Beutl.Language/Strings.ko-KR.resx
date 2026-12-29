@@ -632,6 +632,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>바운스</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>반복</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>반복…</value>
   </data>
@@ -1003,6 +1006,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>인라인 보기에서 애니메이션 편집</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>인라인 보기</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>인라인 보기 닫기</value>

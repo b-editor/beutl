@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Extensibility;
@@ -157,8 +159,9 @@ public class NewSceneEntryPointTests
 
             closed = dialog.ShowAsync(window);
             await SettleDialogAsync();
-            // The keys reach the dialog, not the window behind, and Enter leaves it open.
-            Assert.That(dialog.IsKeyboardFocusWithin, Is.True);
+            // The keys reach the name in the dialog, not the window behind, and Enter leaves the dialog open.
+            TextBox name = NameBoxOf(dialog);
+            Assert.That(name.IsFocused, Is.True);
             PressKey(window, PhysicalKey.Enter);
             await SettleDialogAsync();
             Assert.Multiple(() =>
@@ -174,7 +177,8 @@ public class NewSceneEntryPointTests
             {
                 Assert.That(viewModel.Name.Value, Is.EqualTo("Scene2"));
                 Assert.That(viewModel.CanCreate.Value, Is.True);
-                Assert.That((window.FocusManager!.GetFocusedElement() as Control)?.Name, Is.EqualTo("PrimaryButton"));
+                Assert.That(name.IsFocused, Is.True);
+                Assert.That(name.SelectedText, Is.EqualTo("Scene2"));
                 Assert.That(disk.Asked.Where(question => question.OnUIThread), Is.Empty);
             });
 
@@ -199,45 +203,132 @@ public class NewSceneEntryPointTests
         }
     }
 
-    // #6170: a click on a label moves the focus nowhere, before the disk answers as after it.
+    // #6218: the dialog has the keys until it has faded out, and takes a second Enter as one more click on Create. The
+    // clicks are raised here, as whether a second key press still comes in time depends on the machine.
     [AvaloniaTest]
-    public async Task A_click_on_a_label_leaves_the_focus_where_it_is_while_the_disk_is_asked()
+    public async Task A_second_Enter_while_the_dialog_closes_creates_no_second_scene()
     {
-        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-label");
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-twice");
+        await scene.AnswerAsync();
+        int clicks = 0;
+        scene.Dialog.PrimaryButtonClick += (_, _) => clicks++;
 
-        // Before the user moves the focus, the click leaves the keys in the dialog.
-        await scene.ClickLabelAsync(Strings.Name);
-        Assert.That(scene.Dialog.IsKeyboardFocusWithin, Is.True);
+        Button create = scene.Dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+        create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        // Once the user is in the name box, the click leaves the focus there and the typing goes on.
-        await scene.ClickNameBoxAsync();
-        PressKey(scene.Window, PhysicalKey.End);
-        await scene.ClickLabelAsync(Strings.Name);
-        scene.Window.KeyTextInput("x");
+        await scene.Closed.WaitAsync(TestLimits.Hang);
+        HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.Focused, Is.SameAs(scene.NameBox));
-            Assert.That(scene.ViewModel.Name.Value, Is.EqualTo("Scene1x"));
+            Assert.That(clicks, Is.EqualTo(2));
+            Assert.That(scene.Project.Items.OfType<Scene>().Select(item => item.Name.Value), Is.EqualTo(new[] { "new-scene-twice", "Scene1" }));
         });
     }
 
+    // A name that is taken disables the button, and Enter then does nothing either.
     [AvaloniaTest]
-    public async Task A_click_on_a_label_after_the_answer_leaves_the_typing_in_the_name_box()
+    public async Task Enter_leaves_the_dialog_open_while_the_scene_cannot_be_created()
     {
-        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-label-after");
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-taken", "taken");
         await scene.AnswerAsync();
+        scene.Window.KeyTextInput("taken");
+        await scene.AnswerAsync();
+        Assert.That(scene.ViewModel.CanCreate.Value, Is.False);
 
-        await scene.ClickNameBoxAsync();
-        PressKey(scene.Window, PhysicalKey.End);
-        await scene.ClickLabelAsync(Strings.Name);
-        scene.Window.KeyTextInput("x");
+        PressKey(scene.Window, PhysicalKey.Enter);
+        await SettleDialogAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(scene.Focused, Is.SameAs(scene.NameBox));
-            Assert.That(scene.ViewModel.Name.Value, Is.EqualTo("Scene1x"));
+            Assert.That(scene.Closed.IsCompleted, Is.False);
+            Assert.That(scene.NameBox.IsFocused, Is.True);
+            Assert.That(scene.Project.Items.OfType<Scene>().Count(), Is.EqualTo(1));
         });
+    }
+
+    // The view model keeps the number from before a text that is none, which the scene must not be made with.
+    [AvaloniaTest]
+    [TestCase("width", "1280")]
+    [TestCase("height", "720")]
+    [TestCase("sample rate", "48000")]
+    public async Task A_text_that_is_no_number_blocks_creation_until_it_is_corrected(string field, string corrected)
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-no-number");
+        await scene.AnswerAsync();
+        Control editor = field == "sample rate"
+            ? scene.Dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "SampleRateBox")
+            : scene.Dialog.GetVisualDescendants().OfType<Vector2Editor<int>>().Single();
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>().ElementAt(field == "height" ? 1 : 0);
+        void Type(string text)
+        {
+            box.Focus();
+            box.SelectAll();
+            scene.Window.KeyTextInput(text);
+            HeadlessTestHelpers.Settle();
+        }
+
+        Assert.That(scene.ViewModel.CanCreate.Value, Is.True);
+        Type("abc");
+        Assert.That((box.Text, scene.ViewModel.CanCreate.Value), Is.EqualTo(("abc", false)));
+
+        Type(corrected);
+        Assert.That((box.Text, scene.ViewModel.CanCreate.Value), Is.EqualTo((corrected, true)));
+    }
+
+    // The fields are those of the new project dialog, and the dialog is as high as they are, also with an error among
+    // them. In a small window it shrinks, and the last field can be scrolled to.
+    [AvaloniaTest]
+    public async Task The_dialog_is_as_high_as_its_fields_and_shrinks_with_the_window()
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-fields", "taken");
+        await scene.AnswerAsync();
+        await SettleDialogAsync();
+        Border box = scene.Dialog.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "BackgroundElement");
+        ScrollViewer scroller = scene.Dialog.GetVisualDescendants().OfType<NewDocumentFields>().Single().FindAncestorOfType<ScrollViewer>()!;
+        Button create = scene.Dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+        ComboBox channels = scene.Dialog.GetVisualDescendants().OfType<ComboBox>().Single(field => !field.IsEditable);
+        Rect In(Control control) => new(control.TranslatePoint(default, box)!.Value, control.Bounds.Size);
+        bool Scrolls() => scroller.Extent.Height > scroller.Viewport.Height + 0.5;
+
+        double height = box.Bounds.Height;
+        Assert.Multiple(() =>
+        {
+            Assert.That(box.Bounds.Width, Is.EqualTo(420));
+            Assert.That(height, Is.LessThan(scene.Dialog.DialogHeight));
+            Assert.That(Scrolls(), Is.False);
+            Assert.That(box.Bounds.Width - In(create).Right, Is.EqualTo(24).Within(1));
+            Assert.That(In((Border)channels.Parent!).Right, Is.EqualTo(In(create).Right).Within(1));
+        });
+        HeadlessCapture.SaveIfRequested(scene.Window, nameof(NewSceneEntryPointTests), "dialog");
+
+        scene.ViewModel.Name.Value = "taken";
+        scene.ViewModel.Width.Value = 0;
+        await scene.AnswerAsync();
+        await SettleDialogAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(box.Bounds.Height, Is.GreaterThan(height + 30), "The errors have room of their own.");
+            Assert.That(Scrolls(), Is.False);
+            Assert.That(
+                scene.Dialog.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+                Is.SupersetOf(new[] { MessageStrings.AlreadyExists, MessageStrings.ValueLessThanOrEqualToZero }));
+        });
+        HeadlessCapture.SaveIfRequested(scene.Window, nameof(NewSceneEntryPointTests), "dialog-errors");
+
+        scene.Window.Width = 360;
+        scene.Window.Height = 360;
+        await SettleDialogAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(box.Bounds.Size, Is.EqualTo(new Size(360 - 48, 360 - 48)));
+            Assert.That(Scrolls(), Is.True);
+        });
+        scroller.ScrollToEnd();
+        await SettleDialogAsync();
+        HeadlessCapture.SaveIfRequested(scene.Window, nameof(NewSceneEntryPointTests), "dialog-small-window");
+        Assert.That(In((Border)channels.Parent!).Bottom, Is.LessThanOrEqualTo(In(scroller).Bottom + 0.5));
     }
 
     // Tab and Shift+Tab keep the keys in the dialog while the disk is asked, so Enter presses nothing behind it.
@@ -261,14 +352,13 @@ public class NewSceneEntryPointTests
         });
     }
 
-    // #6170: the free name can come after the user tabbed into the name box, which selects the name.
+    // #6170: the free name can come after the dialog selected the proposed one.
     [AvaloniaTest]
     public async Task A_name_selected_as_a_whole_stays_selected_when_the_free_one_replaces_it()
     {
         // The free name, Scene10, is longer than the proposed one.
         await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync(
             "new-scene-selected", [.. Enumerable.Range(1, 9).Select(number => $"Scene{number}")]);
-        PressKey(scene.Window, PhysicalKey.Tab);
         Assert.That(scene.NameBox.SelectedText, Is.EqualTo("Scene1"));
 
         await scene.AnswerAsync();
@@ -510,6 +600,9 @@ public class NewSceneEntryPointTests
     private static NativeMenuItem FindMenuItem(NativeMenu menu, string header)
         => menu.Items.OfType<NativeMenuItem>().First(item => item.Header == header);
 
+    private static TextBox NameBoxOf(CreateNewScene dialog)
+        => dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NameBox");
+
     private static void PressKey(TopLevel topLevel, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         topLevel.KeyPressQwerty(key, modifiers);
@@ -531,6 +624,7 @@ public class NewSceneEntryPointTests
 
         private HeldSceneDialog(Project project)
         {
+            Project = project;
             Window = new Window { Width = 800, Height = 720, Content = Behind };
             Window.Show();
             Behind.Focus();
@@ -538,6 +632,8 @@ public class NewSceneEntryPointTests
             Dialog = new CreateNewScene { DataContext = ViewModel };
             Closed = Dialog.ShowAsync(Window);
         }
+
+        public Project Project { get; }
 
         // Behind the dialog, as the editor is: it has the focus when the dialog opens.
         public Button Behind { get; } = new();
@@ -550,7 +646,7 @@ public class NewSceneEntryPointTests
 
         public Task<FAContentDialogResult> Closed { get; }
 
-        public TextBox NameBox { get; private set; } = null!;
+        public TextBox NameBox => NameBoxOf(Dialog);
 
         public IInputElement? Focused => Window.FocusManager!.GetFocusedElement();
 
@@ -564,20 +660,8 @@ public class NewSceneEntryPointTests
 
             var scene = new HeldSceneDialog(project);
             await SettleDialogAsync();
-            scene.NameBox = scene.Dialog.GetVisualDescendants().OfType<TextBox>()
-                .Single(box => box.Text == scene.ViewModel.Name.Value);
             return scene;
         }
-
-        // Clicks on the letters of the label: the rest of its width lets the click through to what is behind.
-        public Task ClickLabelAsync(string text)
-        {
-            TextBlock label = Dialog.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
-            return ClickAsync(label, new Point(3, label.Bounds.Height / 2));
-        }
-
-        public Task ClickNameBoxAsync()
-            => ClickAsync(NameBox, new Point(NameBox.Bounds.Width / 2, NameBox.Bounds.Height / 2));
 
         // Lets the disk answer, and waits until the answer has been applied.
         public async Task AnswerAsync()
@@ -597,20 +681,6 @@ public class NewSceneEntryPointTests
             _disk.Dispose();
             HeadlessTestHelpers.Settle();
             await TestReset.ResetShellAsync();
-        }
-
-        // Clicks once the control is what a press there would hit, which the dialog coming in can put off.
-        private async Task ClickAsync(Control control, Point at)
-        {
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () =>
-                {
-                    HeadlessTestHelpers.Render();
-                    return Window.InputHitTest(control.TranslatePoint(at, Window)!.Value) is Visual hit
-                           && (hit == control || control.IsVisualAncestorOf(hit));
-                },
-                message: $"The {control.GetType().Name} was never hit.");
-            HeadlessTestHelpers.Click(control, at);
         }
     }
 }
