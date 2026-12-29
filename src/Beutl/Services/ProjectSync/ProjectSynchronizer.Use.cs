@@ -195,7 +195,9 @@ internal sealed partial class ProjectSynchronizer
                 RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Join, new RemoteComputerProjectJoinParams(id), cancellationToken).ConfigureAwait(false);
             await AcceptAsync(computer, state).ConfigureAwait(false);
             entry = FindEntry(state.Id)!;
-            if (id != state.Id.ToString()) Change(entry, project => project.With(computer.Value, partner => partner with { ListedId = id }));
+            string? listed = id == state.Id.ToString() ? null : id;
+            if (entry.Info.Partners.GetValueOrDefault(computer.Value)?.ListedId != listed)
+                Change(entry, project => project.With(computer.Value, partner => partner with { ListedId = listed }));
         }
         finally
         {
@@ -575,18 +577,19 @@ internal sealed partial class ProjectSynchronizer
     // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it.
     private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack)
     {
-        Offer? offer;
-        lock (_gate) entry.Offers.Remove(computer, out offer);
-        offer?.Dispose();
         bool wasPartner = false;
         Change(entry, project =>
         {
-            wasPartner = project.Partners.ContainsKey(computer.Value);
+            // While the project is being sent to the computer again, what comes from there is still about the time before.
+            wasPartner = project.Partners.ContainsKey(computer.Value) && !(isCalledBack && entry.SendingTo.Contains(computer));
             return wasPartner ? project with { Partners = project.Partners.Where(partner => partner.Key != computer.Value).ToDictionary() } : project;
         });
         // A computer that does not share the project has no say in it.
         if (!wasPartner) return;
 
+        Offer? offer;
+        lock (_gate) entry.Offers.Remove(computer, out offer);
+        offer?.Dispose();
         // Its documents can be on their way into the folder right now, and by the time that they are there, the computer can share the
         // project again. What has come from there since then stays.
         await entry.Files.WaitAsync().ConfigureAwait(false);

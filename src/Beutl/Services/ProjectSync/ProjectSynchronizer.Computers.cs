@@ -83,8 +83,7 @@ internal sealed partial class ProjectSynchronizer
         methods.AddForComputers<RemoteComputerProjectParams, object?>(capability, RemoteComputerProjectMethods.Leave,
             (session, parameters, _) =>
             {
-                // While the project is being sent there again, this is still about what was before.
-                if (FindEntry(parameters.Id) is { } entry && !IsBeingSent(entry, session.Peer)) Track(ForgetAsync(entry, session.Peer, isCalledBack: true));
+                if (FindEntry(parameters.Id) is { } entry) Track(ForgetAsync(entry, session.Peer, isCalledBack: true));
                 return Task.FromResult<object?>(null);
             });
     }
@@ -200,11 +199,6 @@ internal sealed partial class ProjectSynchronizer
         if (entry.Info.File is not null) await RefreshAsync(entry, _closing.Token).ConfigureAwait(false);
         Hear(computer, state);
         GetPartner(computer).Wake();
-    }
-
-    private bool IsBeingSent(Entry entry, RemotePublicKey computer)
-    {
-        lock (_gate) return entry.SendingTo.Contains(computer);
     }
 
     private static string CreateCopyId() => Guid.NewGuid().ToString("N")[..12];
