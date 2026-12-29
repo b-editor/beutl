@@ -57,13 +57,16 @@ public abstract class SwitchEditor : PropertyEditor
         return measured;
     }
 
-    // None is taken while the things that are edited hold different ones.
+    // Whether the things that are edited hold different values.
+    private protected bool IsMixed => PropertyFieldPanel.GetMixedText(this) is { Length: > 0 };
+
+    // None is taken while they do.
     private protected void ShowValue()
     {
         if (_switch is null) return;
 
         _isShowingValue = true;
-        _switch.SelectedIndex = PropertyFieldPanel.GetMixedText(this) is { Length: > 0 } ? -1 : SelectedChoice;
+        _switch.SelectedIndex = IsMixed ? -1 : SelectedChoice;
         _isShowingValue = false;
     }
 

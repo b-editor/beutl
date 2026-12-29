@@ -5,10 +5,12 @@ using Beutl.Animation;
 using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -65,6 +67,42 @@ public sealed class BackgroundRemovalTimelineTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // An edit in the scene that is shown is none of the scene that shows it.
+    [AvaloniaTest]
+    public async Task A_video_in_a_scene_that_is_shown_is_analyzed_once_its_background_is_removed()
+    {
+        using var host = new BackgroundRemovalTestHost();
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-nested");
+        SourceVideo video = host.CreateVideoObject("cat");
+        var inside = new Element { Length = { Value = MediaTime.FromSeconds(1) } };
+        inside.AddObject(video);
+        var nested = new Scene(320, 240, "nested")
+        {
+            Uri = UriHelper.CreateFromPath(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "nested", "nested.scene")),
+            Children = { inside },
+        };
+        project.Items.Add(nested);
+        await TestShell.AddElementAsync(
+            editor, () => new SceneDrawable { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(nested.Id.Value) } },
+            MediaTime.Zero, MediaTime.FromSeconds(1));
+        var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+        await WaitAsync(() => session.IsSettled);
+        int before = session.GetActivities().Count;
+
+        var effects = new FilterEffectGroup();
+        effects.Children.Add(new BackgroundRemoval());
+        video.FilterEffect.Value = effects;
+        await WaitAsync(() => session.IsSettled && session.GetActivities().Count > 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Is.Zero);
+            // The frames of the second and the two around its last one.
+            Assert.That(session.GetActivities().Single().Status.WantedFrames, Is.EqualTo(32));
+            Assert.That(session.GetElementProgress(scene.Children.Single()), Is.Not.Null);
+        });
     }
 
     private static async Task<Element> AddVideoAsync(

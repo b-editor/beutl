@@ -1,6 +1,7 @@
 ﻿using Beutl.Collections.Pooled;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Media;
@@ -43,9 +44,14 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
 
     public void Dispose() => _compositor?.Dispose();
 
-    // Whether anything in element, or in a scene that it shows, removes a background. Only such elements are evaluated.
-    public static bool MayShow(Element element)
+    // Whether anything in element, or in a scene that it shows, may remove a background. Only such elements are evaluated. This is asked
+    // for at every edit, so nothing is searched for in the project.
+    public static bool MayShow(Element element) => MayShow(element, null);
+
+    // With scenes, they are given every scene that element shows, also through another one.
+    public static bool MayShow(Element element, ISet<Scene>? scenes)
     {
+        bool mayShow = false;
         var visited = new HashSet<IHierarchical>(ReferenceEqualityComparer.Instance);
         var pending = new Stack<IHierarchical>();
         pending.Push(element);
@@ -54,12 +60,42 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
             if (!visited.Add(current))
                 continue;
             if (current is BackgroundRemoval { IsEnabled.Value: true })
-                return true;
+            {
+                if (scenes == null)
+                    return true;
+                mayShow = true;
+            }
+
             foreach (IHierarchical child in current.HierarchicalChildren)
                 pending.Push(child);
+            if (current is not EngineObject owner)
+                continue;
+
+            // What is shown by its name is no child.
+            foreach (IProperty property in owner.Properties)
+            {
+                if (property is IExpressionProperty<Scene?> shown)
+                {
+                    mayShow |= SceneReference.IsDynamic(shown);
+                    if (SceneReference.Find(owner, shown) is { } scene)
+                    {
+                        scenes?.Add(scene);
+                        pending.Push(scene);
+                    }
+                }
+                // A presenter names any drawable of the project, which only looking at what it shows finds.
+                else if (property is IExpressionProperty<Drawable?> { Expression: { } target }
+                         && (target as IReferenceExpression)?.ObjectId != Guid.Empty)
+                {
+                    mayShow = true;
+                }
+            }
+
+            if (mayShow && scenes == null)
+                return true;
         }
 
-        return false;
+        return mayShow;
     }
 
     public TimeRange GetDrawnRange(Element element) => Compositor.GetDrawnRange(element);

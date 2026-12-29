@@ -10,6 +10,7 @@ using Beutl.Media.Mattes;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor;
 
@@ -212,6 +213,39 @@ public sealed class BackgroundRemovalFinderTests
         Scene scene = CreateScene(CreateElement(group, length: 1));
 
         Assert.That(Find(scene, 3).Single().Frame, Is.EqualTo(3));
+    }
+
+    // The scene is named, and no child of what shows it.
+    [Test]
+    public void A_video_in_a_scene_that_is_shown_is_found([Values] bool isNamed)
+    {
+        Scene inner = CreateScene(CreateElement(CreateVideo(), start: 0.1, length: 1));
+        var shown = new SceneDrawable();
+        Scene outer = CreateScene(CreateElement(shown, start: 0.5, length: 2));
+        if (isNamed)
+            shown.ReferencedScene.Expression = SceneReferenceTestHelper.Create(outer, inner);
+        else
+            shown.ReferencedScene.Value = inner;
+
+        // Frame 21 of the outer scene is 6 of the inner one, whose video starts at 3.
+        (int[] found, int[] drawn) = Run(outer, [21]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackgroundRemovalFinder.MayShow(outer.Children[0]), Is.True);
+            Assert.That(found, Is.EqualTo(new[] { 3 }));
+            Assert.That(drawn, Is.EqualTo(found));
+        });
+    }
+
+    [Test]
+    public void A_scene_that_shows_itself_is_looked_through_once()
+    {
+        var shown = new SceneDrawable();
+        Scene scene = CreateScene(CreateElement(shown, length: 1), CreateElement(new SceneDrawable(), length: 1));
+        shown.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, scene);
+
+        Assert.That(scene.Children.Select(BackgroundRemovalFinder.MayShow), Is.EqualTo(new[] { false, false }));
     }
 
     [Test]

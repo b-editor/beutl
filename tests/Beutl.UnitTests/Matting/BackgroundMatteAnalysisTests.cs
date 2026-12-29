@@ -195,6 +195,63 @@ public sealed class BackgroundMatteAnalysisTests
         });
     }
 
+    // Both accuracies need the same files.
+    [Test]
+    public void Stopping_keeps_the_download_that_an_analysis_with_the_other_accuracy_needs()
+    {
+        using var models = new Models { State = MatteModelDownloadState.Downloading, HighName = MatteModelNames.BiRefNet };
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis standard = service.Open(Subject());
+        using IBackgroundMatteAnalysis high = service.Open(Subject() with { Accuracy = BackgroundRemovalAccuracy.High });
+        standard.Want(MatteFrameSet.Range(0, 3));
+        high.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(service, () => new[] { standard, high }.Any(item => item.Status.State == BackgroundMatteAnalysisState.Installing)
+            && new[] { standard, high }.All(item => item.Status.State != BackgroundMatteAnalysisState.Running));
+
+        standard.Stop();
+        int afterOne = models.Canceled;
+        high.Stop();
+
+        Assert.That((afterOne, models.Canceled), Is.EqualTo((0, 1)));
+    }
+
+    [Test]
+    public void A_file_that_takes_the_place_of_another_is_analysed_anew()
+    {
+        using var models = new Models { Lost = [.. Enumerable.Range(0, 5)] };
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        WaitFor(service, () => analysis.Status.FoundNoSubject);
+
+        models.Lost.Clear();
+        File.WriteAllText(VideoPath, "another video");
+        BackgroundMatte? output = service.FindForFile(new MediaFrame(VideoPath, 1), Request(waits: true));
+        WaitFor(service, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, FoundNoSubject: false });
+
+        Assert.That(output?.Values[0], Is.EqualTo(Model.ValueOf(1)));
+    }
+
+    // The export fails with an analysis that the user had stopped before.
+    [Test]
+    public async Task Trying_again_after_an_export_failed_goes_on_with_a_stopped_analysis()
+    {
+        using var models = new Models { Fails = true };
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        analysis.Stop();
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        await Assert.ThrowsAsync<BackgroundMatteException>(
+            () => service.PrepareAsync([new(Subject(), MatteFrameSet.Range(0, 3))], null, CancellationToken.None).WaitAsync(s_limit));
+        BackgroundMatteAnalysisState failed = analysis.Status.State;
+
+        models.Fails = false;
+        analysis.Retry();
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.That(failed, Is.EqualTo(BackgroundMatteAnalysisState.Failed));
+    }
+
     [Test]
     public void A_download_that_the_user_cancels_elsewhere_stops_the_analysis()
     {
@@ -609,6 +666,9 @@ public sealed class BackgroundMatteAnalysisTests
 
         public string Name { get; init; } = MatteModelNames.BiRefNetForStandard;
 
+        // The model of the accuracy High, where it is another one.
+        public string? HighName { get; init; }
+
         public byte Offset { get; init; }
 
         public HashSet<int> Lost { get; init; } = [];
@@ -647,7 +707,8 @@ public sealed class BackgroundMatteAnalysisTests
             DownloadChanged?.Invoke();
         }
 
-        public string? GetName(BackgroundRemovalAccuracy accuracy) => Name;
+        public string? GetName(BackgroundRemovalAccuracy accuracy)
+            => accuracy == BackgroundRemovalAccuracy.High && HighName != null ? HighName : Name;
 
         public IMatteModel? TryGet(string name) => _state == MatteModelDownloadState.Ready ? new Model(this) : null;
 

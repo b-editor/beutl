@@ -41,7 +41,8 @@ public class BackgroundRemovalAccuracyEditor : SwitchEditor, IValueEditorControl
 
     private protected override void Choose(object choice)
     {
-        if (choice is not BackgroundRemovalAccuracy accuracy || accuracy == Value) return;
+        // Of different ones the value is the first, which the others can be given as well.
+        if (choice is not BackgroundRemovalAccuracy accuracy || (accuracy == Value && !IsMixed)) return;
 
         BackgroundRemovalAccuracy oldValue = Value;
         Value = accuracy;

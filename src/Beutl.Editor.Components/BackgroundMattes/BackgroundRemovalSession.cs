@@ -55,6 +55,9 @@ internal sealed class BackgroundRemovalSession : IDisposable
     // Elements raise Edited for what their operations do not tell, such as an edit in a scene that they show.
     private readonly HashSet<Element> _observed = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Element> _editedElements = new(ReferenceEqualityComparer.Instance);
+    // The scenes that elements show. What is edited in them is none of the scene's own operations.
+    private readonly Dictionary<Element, HashSet<Scene>> _shownScenes = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Scene, IDisposable> _observedScenes = new(ReferenceEqualityComparer.Instance);
 
     public BackgroundRemovalSession(
         Scene scene,
@@ -113,6 +116,10 @@ internal sealed class BackgroundRemovalSession : IDisposable
         foreach (Element element in _observed)
             element.Edited -= OnElementEdited;
         _observed.Clear();
+        foreach (IDisposable subscription in _observedScenes.Values)
+            subscription.Dispose();
+        _observedScenes.Clear();
+        _shownScenes.Clear();
         foreach (IBackgroundMatteAnalysis analysis in _analyses.Values)
             analysis.Dispose();
         _analyses.Clear();
@@ -311,6 +318,52 @@ internal sealed class BackgroundRemovalSession : IDisposable
         }
     }
 
+    private void ObserveScenes()
+    {
+        var shown = _shownScenes.Values.SelectMany(scenes => scenes).ToHashSet<Scene>(ReferenceEqualityComparer.Instance);
+        foreach (Scene gone in _observedScenes.Keys.Where(scene => !shown.Contains(scene)).ToArray())
+        {
+            _observedScenes.Remove(gone, out IDisposable? subscription);
+            subscription!.Dispose();
+        }
+
+        foreach (Scene scene in shown)
+        {
+            if (_observedScenes.ContainsKey(scene))
+                continue;
+
+            EventHandler edited = (_, _) => OnShownSceneEdited(scene);
+            System.Collections.Specialized.NotifyCollectionChangedEventHandler changed = (_, _) => OnShownSceneEdited(scene);
+            scene.Edited += edited;
+            scene.Children.CollectionChanged += changed;
+            _observedScenes[scene] = Disposable.Create(() =>
+            {
+                scene.Edited -= edited;
+                scene.Children.CollectionChanged -= changed;
+            });
+        }
+    }
+
+    private void OnShownSceneEdited(Scene scene)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnShownSceneEdited(scene));
+            return;
+        }
+
+        if (_disposed.IsCancellationRequested)
+            return;
+
+        foreach ((Element element, HashSet<Scene> scenes) in _shownScenes)
+        {
+            if (scenes.Contains(scene))
+                _editedElements.Add(element);
+        }
+
+        Schedule();
+    }
+
     private void Schedule()
     {
         if (_disposed.IsCancellationRequested)
@@ -343,8 +396,11 @@ internal sealed class BackgroundRemovalSession : IDisposable
                 _refreshAgain = false;
                 Element[] elements = [.. _scene.Children];
                 var present = new HashSet<Element>(elements, ReferenceEqualityComparer.Instance);
-                foreach (Element gone in _elements.Keys.Where(element => !present.Contains(element)).ToArray())
+                foreach (Element gone in _elements.Keys.Concat(_shownScenes.Keys).Where(element => !present.Contains(element)).ToArray())
+                {
                     _elements.Remove(gone);
+                    _shownScenes.Remove(gone);
+                }
 
                 Element[] changed = [.. elements.Where(element => _stale.Contains(element) || _editedElements.Contains(element))];
                 // A transition shows its two elements past their ranges, so a neighbour changes with them.
@@ -356,9 +412,23 @@ internal sealed class BackgroundRemovalSession : IDisposable
 
                 _stale.Clear();
                 _editedElements.Clear();
+                var mayShow = new HashSet<Element>(ReferenceEqualityComparer.Instance);
                 foreach (Element element in changed)
                 {
-                    if (!element.IsEnabled.Value || !BackgroundRemovalFinder.MayShow(element))
+                    var scenes = new HashSet<Scene>(ReferenceEqualityComparer.Instance);
+                    if (BackgroundRemovalFinder.MayShow(element, scenes))
+                        mayShow.Add(element);
+                    if (scenes.Count > 0)
+                        _shownScenes[element] = scenes;
+                    else
+                        _shownScenes.Remove(element);
+                }
+
+                // Before anything is waited for, so that no edit is missed.
+                ObserveScenes();
+                foreach (Element element in changed)
+                {
+                    if (!element.IsEnabled.Value || !mayShow.Contains(element))
                     {
                         _elements.Remove(element);
                         continue;

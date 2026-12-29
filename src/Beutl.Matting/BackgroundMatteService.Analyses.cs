@@ -135,9 +135,9 @@ public sealed partial class BackgroundMatteService
 
         public void Stop() => owner.Stop(analysis);
 
-        public void Resume() => owner.GoOn(analysis, afterFailure: false);
+        public void Resume() => owner.GoOn(analysis, keepsStop: false);
 
-        public void Retry() => owner.GoOn(analysis, afterFailure: true);
+        public void Retry() => owner.GoOn(analysis, keepsStop: false);
 
         public void Dispose() => owner.Close(this);
     }
@@ -201,8 +201,10 @@ public sealed partial class BackgroundMatteService
                 Handle handle = Open(item.Subject, isUrgent: true);
                 handles.Add(handle);
                 Want(handle, item.Frames);
-                // An export is the user's asking, which also tries again what failed.
-                GoOn(handle.Analysis, afterFailure: true);
+                ResetIfReplaced(handle.Analysis);
+                // An export is the user's asking, which also tries again what failed, but does not take back that the user stopped the
+                // analysis.
+                GoOn(handle.Analysis, keepsStop: true);
             }
 
             while (true)
@@ -370,9 +372,13 @@ public sealed partial class BackgroundMatteService
                 _current = null;
             if (_installing == analysis)
                 _installing = null;
-            // Another one that goes on keeps the download going.
-            if (analysis.Model is { } model
-                && !_analyses.Any(other => other != analysis && other.Model == model && !other.IsStopped && other.Missing.Count > 0))
+            // Another one that goes on keeps the download going, for either accuracy.
+            if ((analysis.Model ?? _models.GetName(analysis.Subject.Accuracy)) is { } model
+                && !_analyses.Any(other => other != analysis && (!other.IsStopped || other.IsUrgent)
+                    // One that has not been looked at yet may need it.
+                    && (other.IsPrepared ? other.Missing.Count > 0 : !other.Wanted.IsEmpty)
+                    && (other.Model ?? _models.GetName(other.Subject.Accuracy)) is { } needed
+                    && MatteModelNames.ShareDownload(needed, model)))
             {
                 unneeded = model;
             }
@@ -384,14 +390,13 @@ public sealed partial class BackgroundMatteService
         Changed();
     }
 
-    private void GoOn(Analysis analysis, bool afterFailure)
+    private void GoOn(Analysis analysis, bool keepsStop)
     {
         string? model;
         bool needsModel;
         lock (_lock)
         {
-            // An export's asking does not take back that the user stopped the analysis.
-            if (!afterFailure)
+            if (!keepsStop)
                 analysis.IsStopped = false;
             analysis.Failure = null;
             analysis.Missing.UnionWith(analysis.Unreadable.Where(analysis.Known.Contains));
@@ -504,14 +509,51 @@ public sealed partial class BackgroundMatteService
     }
 
     // A preview asks for nothing that the user stopped or that failed, and draws what has no subject anywhere as it is.
-    private (bool IsHeldBack, bool FoundNoSubject) LookUp(BackgroundMatteSubject subject)
+    // Source names the content of the file now.
+    private (bool IsHeldBack, bool FoundNoSubject) LookUp(BackgroundMatteSubject subject, string source)
+    {
+        Analysis? analysis;
+        lock (_lock)
+        {
+            if (!_bySubject.TryGetValue(subject, out analysis))
+                return default;
+        }
+
+        ResetIfReplaced(analysis, source);
+        lock (_lock)
+            return (analysis.Failure != null || (analysis.IsStopped && !analysis.IsUrgent), analysis.FoundNoSubject);
+    }
+
+    private void ResetIfReplaced(Analysis analysis)
+    {
+        BackgroundMatteSubject subject = analysis.Subject;
+        var request = new BackgroundMatteRequest(subject.Folder, subject.Accuracy, false, false, CancellationToken.None);
+        if (TryGetSource(new MediaFrame(subject.Path, subject.IsStill ? null : 0, subject.Deinterlace), request, out string? source))
+            ResetIfReplaced(analysis, source);
+    }
+
+    // Another file can take the place of one that was analysed. Nothing that is known of that one is true of it.
+    private void ResetIfReplaced(Analysis analysis, string source)
     {
         lock (_lock)
         {
-            return _bySubject.TryGetValue(subject, out Analysis? analysis)
-                ? (analysis.Failure != null || (analysis.IsStopped && !analysis.IsUrgent), analysis.FoundNoSubject)
-                : default;
+            if (analysis.Sources is not { } sources || sources.Source == source)
+                return;
+
+            analysis.Sources = null;
+            analysis.Known = MatteFrameSet.Empty;
+            analysis.Missing.Clear();
+            analysis.Unexamined.Clear();
+            analysis.Unreadable.Clear();
+            analysis.ForeignFrames.Clear();
+            analysis.HasSubject = analysis.HasMatte = analysis.FoundNoSubject = false;
+            analysis.MissingSet = null;
+            if (analysis.Failure is { Download: null })
+                analysis.Failure = null;
         }
+
+        Wake();
+        Changed();
     }
 
     // One step of the analyses, after which the requests of the preview are looked at again. False where nothing is left to do.

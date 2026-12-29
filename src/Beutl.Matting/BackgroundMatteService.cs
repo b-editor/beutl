@@ -83,7 +83,7 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
 
         int index = frame.Index ?? 0;
         (bool isHeldBack, bool foundNoSubject) = LookUp(
-            new BackgroundMatteSubject(frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy));
+            new BackgroundMatteSubject(frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy), source);
         // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it.
         if (foundNoSubject)
             return null;
