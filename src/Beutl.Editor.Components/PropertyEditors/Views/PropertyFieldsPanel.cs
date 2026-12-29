@@ -10,11 +10,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // What a field needs to share a row with another: its whole name and, beside it, ValueWidth. StartsPair is true for the first
 // of the properties that belong together, such as a width and a height, which share a row of their own.
-public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false)
-{
-    // What the value can say, for the longest of which there has to be room on top of ValueWidth.
-    internal IReadOnlyList<string> Words { get; init; } = [];
-}
+public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false);
 
 // A field with several numbers and what they are called. Three and more make a row of a table. HasButton is whether it has the
 // button for keyframes.
@@ -128,8 +124,7 @@ public sealed partial class PropertyFieldsPanel : Panel
             SharedRowField? field = twoColumns ? SharedRowOf(Content(child)) : null;
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
-                : MeasureName(field.Name) + field.ValueWidth
-                  + field.Words.Select(word => MeasureName(word) - PropertyFieldPanel.NameMargin).DefaultIfEmpty().Max();
+                : MeasureName(field.Name) + field.ValueWidth;
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
@@ -192,7 +187,7 @@ public sealed partial class PropertyFieldsPanel : Panel
     // What editor needs to share a row, or null for one that takes a row of its own.
     internal static SharedRowField? CreateSharedRow(PropertyEditor editor, bool startsPair = false)
         => editor.SharedValueWidth is { } width
-            ? new SharedRowField(editor.FieldName, width, startsPair) { Words = editor.SharedValueWords }
+            ? new SharedRowField(editor.FieldName, width, startsPair)
             : null;
 
     // An editor that a view has in its markup says for itself what it needs. Those that the registry makes are told.
