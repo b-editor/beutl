@@ -131,6 +131,27 @@ public sealed class MatteFileTests
         Assert.That(again.TryGet(1, out BackgroundMatte? read) && read!.Values.SequenceEqual(Create(2).Values), Is.True);
     }
 
+    // A project that someone else made can say anything. The rest of the file cannot be trusted then either.
+    [Test]
+    public void A_matte_of_gigabytes_is_not_read()
+    {
+        using (var file = new MatteFile(FilePath))
+        {
+            file.Add(1, Create(1));
+            file.Add(2, Create(2));
+        }
+
+        using (FileStream stream = File.Open(FilePath, FileMode.Open))
+        {
+            stream.Position = 8 + 16;
+            stream.Write(BitConverter.GetBytes(64 * 1024 * 1024));
+            stream.SetLength(65 * 1024 * 1024);
+        }
+
+        using var again = new MatteFile(FilePath);
+        Assert.That((again.Contains(1), again.Contains(2)), Is.EqualTo((false, false)));
+    }
+
     // The editor and an agent's server can have the same project open.
     [Test]
     public void A_second_one_on_the_same_file_reads_it_and_keeps_its_own()

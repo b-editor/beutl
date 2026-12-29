@@ -21,6 +21,7 @@ public sealed class EffectRecipePictureTests
     // The recipes that leave a still, plain shape as it was, with the reason.
     private static readonly Dictionary<Type, string> s_leaveAShape = new()
     {
+        [typeof(BackgroundRemoval)] = "It has no model here, and a plain shape has no subject.",
         [typeof(CSharpScriptEffect)] = "Its script is a scaffold that records nothing.",
         [typeof(DepthMask)] = "It masks by depth, which a flat shape has none of.",
         [typeof(GLSLScriptEffect)] = "Its script is a pass-through scaffold.",

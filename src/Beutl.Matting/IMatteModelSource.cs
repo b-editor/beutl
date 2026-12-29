@@ -8,8 +8,6 @@ internal interface IMatteModelSource : IDisposable
     // The model that finds the subjects here, or null where there is none.
     string? GetName(BackgroundRemovalAccuracy accuracy);
 
-    bool CanRun(string name);
-
     // Starts what has to be downloaded first, and gives null meanwhile.
     IMatteModel? TryGet(string name);
 

@@ -17,8 +17,14 @@ internal interface IMatteModel : IDisposable
 }
 
 // What a matte was made with. The names are in the names of the files, so they stay, and a model that finds something else gets a new one.
+//
+// BiRefNet has two: on a computer that can choose, what it made for the accuracy High is not what Standard shows. What it made for
+// Standard comes from a computer that has no other model.
 internal static class MatteModelNames
 {
     public const string Vision = "vision1";
     public const string BiRefNet = "birefnet1";
+    public const string BiRefNetForStandard = "birefnet1s";
+
+    public static bool IsBiRefNet(string name) => name is BiRefNet or BiRefNetForStandard;
 }

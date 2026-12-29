@@ -23,6 +23,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
     // The preview asks for more than it can get while it is played or scrubbed. What is no longer looked at is dropped.
     private const int MaxPending = 24;
     private const int MaxRecent = 16;
+    internal static readonly TimeSpan s_retryDelay = TimeSpan.FromSeconds(30);
     // The frame itself, and the two on each side of it, from the inside out.
     private static readonly int[] s_around = [0, 1, -1, 2, -2];
     private static readonly ILogger s_logger = Log.CreateLogger<BackgroundMatteService>();
@@ -31,22 +32,26 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
     private readonly IMatteModelSource _models;
     private readonly Func<DecoderRegistry> _decoders;
     private readonly string _cacheFolder;
+    private readonly TimeProvider _time;
     private readonly MediaKeys _keys = new();
     private readonly Dictionary<string, MatteFile> _files = new(StringComparer.Ordinal);
     private readonly LinkedList<Job> _jobs = [];
     // What a preview drew without its matte, or with one that the frames around it had no say in yet.
     private readonly HashSet<(MatteFile File, UInt128 Key)> _missed = [];
-    private readonly HashSet<(MatteFile File, UInt128 Key)> _failed = [];
+    // When it failed. It is tried again after a while, as another program may have needed the memory for example.
+    private readonly Dictionary<(MatteFile File, UInt128 Key), long> _failed = [];
     private readonly LinkedList<((MatteFile File, int Index) Key, BackgroundMatte Matte)> _recent = [];
     private readonly SemaphoreSlim _signal = new(0);
     private readonly CancellationTokenSource _disposed = new();
     private Thread? _thread;
     private MediaReader? _reader;
-    private MediaFrame _readerOf;
+    private string? _readerOf;
 
     // cacheFolder has the mattes of what is in no project.
-    internal BackgroundMatteService(IMatteModelSource models, Func<DecoderRegistry> decoders, string cacheFolder)
+    internal BackgroundMatteService(
+        IMatteModelSource models, Func<DecoderRegistry> decoders, string cacheFolder, TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         _models = models;
         _decoders = decoders;
         _cacheFolder = cacheFolder;
@@ -55,12 +60,15 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
     public event EventHandler? MatteAdded;
 
     // The thread that waits for a matte learns from it that it is there, or why not.
-    private sealed class Job(MatteFile file, UInt128 key, string model, MediaFrame? frame, SKBitmap? picture, TaskCompletionSource? done)
+    private sealed class Job(
+        MatteFile file, UInt128 key, string model, MediaFrame? frame, string? source, SKBitmap? picture, TaskCompletionSource? done)
     {
         public MatteFile File => file;
         public UInt128 Key => key;
         public string Model => model;
         public MediaFrame? Frame => frame;
+        // Names the content of the frame's file.
+        public string? Source => source;
         public SKBitmap? Picture => picture;
         public TaskCompletionSource? Done => done;
     }
@@ -71,33 +79,33 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return null;
 
         int index = frame.Index ?? 0;
-        (string Name, MatteFile File)? made = FindMade(request, source, (UInt128)index);
-        string? name = made?.Name ?? _models.GetName(request.Accuracy);
-        if (name == null)
+        if (Choose(request, source, (UInt128)index) is not { } chosen)
             return request.Waits ? throw new BackgroundMatteException("No model finds subjects on this computer.") : null;
 
-        MatteFile file = made?.File ?? GetFile(request.Folder, source, name);
+        MatteFile file = chosen.File;
         bool usesNeighbors = request.ReducesFlicker && frame.Index != null;
         List<BackgroundMatte> mattes = Collect(file, index, usesNeighbors, out List<int> missing);
-        if (missing.Count > 0 && _models.CanRun(name))
+        if (missing.Count > 0 && chosen.Model is { } model)
         {
             if (request.Waits)
             {
                 foreach (int number in missing)
-                    Wait(new Job(file, (UInt128)number, name, frame with { Index = frame.Index is null ? null : number }, null, new()), request);
+                    Wait(CreateJob(number, new()), request);
                 mattes = Collect(file, index, usesNeighbors, out _);
             }
             else
             {
-                Ask(file, (UInt128)index, missing.Select(number =>
-                    new Job(file, (UInt128)number, name, frame with { Index = frame.Index is null ? null : number }, null, null)));
+                Ask(file, (UInt128)index, missing.Select(number => CreateJob(number, null)));
             }
+
+            Job CreateJob(int number, TaskCompletionSource? done)
+                => new(file, (UInt128)number, model, frame with { Index = frame.Index is null ? null : number }, source, null, done);
         }
 
         // The frame itself comes first, and has none where the video has no such frame.
-        if (!file.TryGet((UInt128)index, out BackgroundMatte? own) || own == null)
-            return null;
-        if (!usesNeighbors || mattes.Count < 3)
+        if (!file.TryGet((UInt128)index, out BackgroundMatte? own))
+            return request.Waits ? null : FindForeign(request, source, (UInt128)index);
+        if (own == null || !usesNeighbors || mattes.Count < 3)
             return own;
 
         return missing.Count == 0 || request.Waits ? GetSteadied(file, index, mattes) : MatteMedian.Of(mattes);
@@ -108,27 +116,25 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         ArgumentNullException.ThrowIfNull(picture);
         SKBitmap copy = MattePictures.Create(picture);
         UInt128 key = MattePictures.GetKey(copy);
-        if (FindMade(request, DrawnPictures, key) is { } made && made.File.TryGet(key, out BackgroundMatte? matte))
+        (MatteFile File, string? Model)? found = Choose(request, DrawnPictures, key);
+        if (found is not { } chosen || chosen.File.Contains(key))
         {
             copy.Dispose();
-            return matte;
+            if (found == null && request.Waits)
+                throw new BackgroundMatteException("No model finds subjects on this computer.");
+            return found?.File.TryGet(key, out BackgroundMatte? there) == true ? there : null;
         }
 
-        if (_models.GetName(request.Accuracy) is not { } name)
-        {
-            copy.Dispose();
-            return request.Waits ? throw new BackgroundMatteException("No model finds subjects on this computer.") : null;
-        }
-
-        MatteFile file = GetFile(request.Folder, DrawnPictures, name);
+        // Only what is there already comes from a model that is not of this computer.
+        string model = chosen.Model!;
         if (!request.Waits)
         {
-            Ask(file, key, [new Job(file, key, name, null, copy, null)]);
+            Ask(chosen.File, key, [new Job(chosen.File, key, model, null, null, copy, null)]);
             return null;
         }
 
-        Wait(new Job(file, key, name, null, copy, new()), request);
-        return file.TryGet(key, out matte) ? matte : null;
+        Wait(new Job(chosen.File, key, model, null, null, copy, new()), request);
+        return chosen.File.TryGet(key, out BackgroundMatte? matte) ? matte : null;
     }
 
     public void Dispose()
@@ -169,29 +175,49 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
     }
 
-    // What another computer made counts as well, so that the picture is the same there and here.
-    private (string Name, MatteFile File)? FindMade(in BackgroundMatteRequest request, string source, UInt128 key)
+    // Where the matte is, or is to be made, and the model that makes the missing ones there: null where this computer has none for it.
+    //
+    // The models do not agree on every hair, so one video has the mattes of one of them. What another computer made with a model of its own
+    // is used as long as nothing is missing in it that was asked for. Then all of the video is done here.
+    private (MatteFile File, string? Model)? Choose(in BackgroundMatteRequest request, string source, UInt128 key)
     {
-        ReadOnlySpan<string> names = request.Accuracy == BackgroundRemovalAccuracy.High
-            ? [MatteModelNames.BiRefNet]
-            : [MatteModelNames.Vision, MatteModelNames.BiRefNet];
-        foreach (string name in names)
+        string? own = _models.GetName(request.Accuracy);
+        MatteFile? ownFile = own == null ? null : GetFile(request.Folder, source, own);
+        if (ownFile?.Contains(key) == true)
+            return (ownFile, own);
+
+        // The same model makes the same mattes for the other accuracy.
+        if (own != null && MatteModelNames.IsBiRefNet(own))
         {
-            MatteFile file = GetFile(request.Folder, source, name);
-            if (file.Contains(key))
-                return (name, file);
+            string twin = own == MatteModelNames.BiRefNet ? MatteModelNames.BiRefNetForStandard : MatteModelNames.BiRefNet;
+            MatteFile twinFile = GetFile(request.Folder, source, twin);
+            if (twinFile.Contains(key))
+                return (twinFile, twin);
         }
 
-        return null;
+        if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.Contains(key))
+            return (foreign, null);
+        return ownFile == null ? null : (ownFile, own);
     }
+
+    // What Standard means on a computer with the other choice of models.
+    private MatteFile? GetForeignFile(in BackgroundMatteRequest request, string source, string? own)
+        => request.Accuracy == BackgroundRemovalAccuracy.High ? null
+            : GetFile(request.Folder, source, own == MatteModelNames.Vision ? MatteModelNames.BiRefNetForStandard : MatteModelNames.Vision);
+
+    // While the video is done again here, a preview goes on showing what the other computer made.
+    private BackgroundMatte? FindForeign(in BackgroundMatteRequest request, string source, UInt128 key)
+        => GetForeignFile(request, source, _models.GetName(request.Accuracy))?.TryGet(key, out BackgroundMatte? matte) == true ? matte : null;
 
     private MatteFile GetFile(string? folder, string source, string model)
     {
-        string path = Path.Combine(GetMatteFolder(folder) ?? _cacheFolder, $"{source}-{model}{Extension}");
+        string name = $"{source}-{model}{Extension}";
+        string cached = Path.Combine(_cacheFolder, name);
+        string path = GetMatteFolder(folder) is { } own ? Path.Combine(own, name) : cached;
         lock (_lock)
         {
             if (!_files.TryGetValue(path, out MatteFile? file))
-                _files[path] = file = new MatteFile(path);
+                _files[path] = file = new MatteFile(path, path == cached ? null : cached);
             return file;
         }
     }
@@ -257,7 +283,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             LinkedListNode<Job>? last = null;
             foreach (Job job in jobs)
             {
-                if (_disposed.IsCancellationRequested || _failed.Contains((job.File, job.Key)))
+                if (_disposed.IsCancellationRequested || HasJustFailed(job))
                 {
                     job.Picture?.Dispose();
                     continue;
@@ -285,6 +311,9 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
 
         Wake();
     }
+
+    private bool HasJustFailed(Job job)
+        => _failed.TryGetValue((job.File, job.Key), out long time) && _time.GetElapsedTime(time) < s_retryDelay;
 
     private void Wait(Job job, in BackgroundMatteRequest request)
     {
@@ -370,7 +399,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             if (job.Done == null)
             {
                 lock (_lock)
-                    _failed.Add((job.File, job.Key));
+                    _failed[(job.File, job.Key)] = _time.GetTimestamp();
             }
 
             job.Done?.TrySetException(
@@ -428,14 +457,14 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             return model.Find(still);
         }
 
-        MediaFrame of = frame with { Index = null };
-        if (_reader == null || _readerOf != of)
+        // By its content, since another video can take the place of one that is open.
+        if (_reader == null || _readerOf != job.Source)
         {
             _reader?.Dispose();
             _reader = null;
             _reader = MediaReader.Open(
                 frame.Path, new MediaOptions(MediaMode.Video) { IsBackground = true, Deinterlace = frame.Deinterlace }, _decoders());
-            _readerOf = of;
+            _readerOf = job.Source;
         }
 
         // After its last frame a video has no picture, which is remembered as well.
