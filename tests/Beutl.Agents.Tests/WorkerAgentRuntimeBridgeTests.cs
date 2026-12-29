@@ -90,7 +90,14 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(timeline.OfType<AgentAssistantTextDelta>().Select(item => item.Text), Is.EqualTo(new[] { "hello ", "from ACP" }));
             Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Single().Text, Is.EqualTo("hello from ACP"));
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().Text, Is.EqualTo("thinking"));
-            Assert.That(timeline.OfType<AgentPlanUpdated>().Single().Steps.Single().Status, Is.EqualTo(AgentPlanStepStatus.InProgress));
+            Assert.That(timeline.OfType<AgentPlanUpdated>().Single(p => p.PlanId is null).Steps.Single().Status, Is.EqualTo(AgentPlanStepStatus.InProgress));
+            var plans = timeline.OfType<AgentPlanUpdated>().Where(p => p.PlanId != null).ToArray();
+            Assert.That(plans.Select(p => p.PlanId), Is.EqualTo(new[] { "a", "b", "a", "b" }));
+            Assert.That(plans.Select(p => p.Markdown), Is.EqualTo(new string?[] { null, "**Review** b", "**Review** a", null }));
+            Assert.That(plans.Select(p => p.Steps.SingleOrDefault()?.Text), Is.EqualTo(new string?[] { "Edit a", null, null, "Edit b" }));
+            Assert.That(plans.SelectMany(p => p.Steps).All(s => s.Status == AgentPlanStepStatus.Completed), Is.True);
+            Assert.That(JsonSerializer.Serialize(plans), Does.Not.Contain("private-plan.md"));
+            Assert.That(timeline.OfType<AgentPlanRemoved>().Select(p => p.PlanId), Is.EqualTo(new[] { "a", "unknown" }));
             Assert.That(timeline.OfType<AgentToolCallStarted>().Single().McpServerName, Is.EqualTo("beutl"));
             Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().MimeType, Is.EqualTo("image/png"));
             Assert.That(requests.Single().McpServerName, Is.EqualTo("beutl"));

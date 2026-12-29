@@ -98,6 +98,60 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task NamedPlansReplayEachLiveChangeAcrossTurns()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var store = new AgentThreadStore(workspace.Root);
+        var metadata = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, workspace.GetProviders().Single(),
+            "Title plans", AgentPermissionMode.Supervised);
+        var thread = metadata.Id;
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var live = new AgentThreadTimeline();
+        var replay = new AgentThreadTimeline();
+        var history = new List<(AgentTimelineEvent Entry, AgentPlanUpdated[] Expected)>();
+        AgentPlanItem[] Apply(AgentTimelineEvent entry, params AgentPlanUpdated[] expected)
+        {
+            history.Add((entry, expected));
+            live.ApplyEntry(entry);
+            var cards = live.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(cards.Select(p => p.Entry), Is.EqualTo(expected), $"Live event {history.Count}");
+            return cards;
+        }
+
+        var first = new AgentPlanUpdated(thread, turn, now, [new("Review", AgentPlanStepStatus.Pending)], PlanId: "A");
+        var second = first with { PlanId = "a", Steps = [], Markdown = "**Title**" };
+        var legacy = first with { PlanId = null };
+        var firstCard = Apply(first, first).Single();
+        var secondCard = Apply(second, first, second)[1];
+        Apply(legacy, first, second, legacy);
+        Apply(legacy with { Steps = [] }, first, second);
+        turn = Guid.NewGuid();
+        var text = second with { PlanId = "A", TurnId = turn };
+        Assert.That(Apply(text, text, second)[0], Is.SameAs(firstCard));
+        var empty = first with { TurnId = turn, Steps = [] };
+        Assert.That(Apply(empty, empty, second)[0], Is.SameAs(firstCard));
+        var revised = second with { TurnId = turn, Markdown = "Updated" };
+        Assert.That(Apply(revised, empty, revised)[1], Is.SameAs(secondCard));
+        Apply(new AgentPlanRemoved(thread, turn, now, "missing"), empty, revised);
+        var remove = new AgentPlanRemoved(thread, turn, now, "a");
+        Apply(remove, empty);
+        Apply(remove, empty);
+
+        foreach (var (entry, expected) in history)
+        {
+            await store.AppendAsync(workspace.ProjectPath, entry);
+            var saved = await store.ReadTimelineAsync(workspace.ProjectPath, thread);
+            replay.Restore(saved);
+            var restored = replay.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(restored.Select(p => (p.PlanId, p.Entry.TurnId, p.Markdown)),
+                Is.EqualTo(expected.Select(p => (p.PlanId, p.TurnId, p.Markdown))), $"Replay event {saved.Count}");
+            for (int i = 0; i < expected.Length; i++)
+                Assert.That(restored[i].Entry.Steps, Is.EqualTo(expected[i].Steps), $"Replay event {saved.Count}, card {i}");
+        }
+    }
+
+    [AvaloniaTest]
     public async Task APlanGoesAwayWithItsLastStep()
     {
         await using var workspace = new AgentTabTestWorkspace();

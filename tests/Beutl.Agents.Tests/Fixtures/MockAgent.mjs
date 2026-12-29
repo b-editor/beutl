@@ -88,6 +88,7 @@ function acp(frame) {
         case "initialize":
             assert.equal(params.protocolVersion, 1);
             assert.equal(params.clientInfo.name, "beutl");
+            assert.deepEqual(params.clientCapabilities.plan, {});
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
@@ -188,6 +189,16 @@ function acp(frame) {
             text("hello ", "acp-message");
             text("from ACP", "acp-message");
             update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } });
+            const items = planId => update({ sessionUpdate: "plan_update", plan: { type: "items", planId,
+                entries: [{ content: "Edit " + planId, priority: "high", status: "completed" }] } });
+            const markdown = planId => update({ sessionUpdate: "plan_update", plan: { type: "markdown", planId,
+                content: "**Review** " + planId, path: "/missing/private-plan.md" } });
+            items("a");
+            markdown("b");
+            markdown("a");
+            items("b");
+            update({ sessionUpdate: "plan_removed", planId: "a" });
+            update({ sessionUpdate: "plan_removed", planId: "unknown" });
             update({ sessionUpdate: "plan", entries: [{ content: "Run a tool", priority: "medium", status: "in_progress" }] });
             update({ sessionUpdate: "tool_call", toolCallId: "tool-1", title: "Edit", name: "mcp__beutl__edit", kind: "edit", status: "in_progress" });
             message("session/request_permission", {

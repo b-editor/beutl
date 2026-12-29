@@ -66,7 +66,7 @@ export class AcpAdapter implements Adapter {
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
             clientInfo: CLIENT_INFO,
-            clientCapabilities: {},
+            clientCapabilities: { plan: {} },
         };
         const initialized = await Promise.race([
             connection.request(methods.agent.initialize, initialize),
@@ -334,6 +334,19 @@ export class AcpAdapter implements Adapter {
                 this.updateTool(turn, tool, tool.status);
                 break;
             }
+            case "plan_update": {
+                const plan = update.plan;
+                if (plan.type === "items") {
+                    turn.emit({ type: "planUpdated", planId: plan.planId,
+                        steps: plan.entries.map(entry => ({ text: entry.content, status: planStatus(entry.status) })) });
+                } else if (plan.type === "markdown") {
+                    turn.emit({ type: "planUpdated", planId: plan.planId, steps: [], markdown: plan.content });
+                }
+                break;
+            }
+            case "plan_removed":
+                turn.emit({ type: "planRemoved", planId: update.planId });
+                break;
             case "plan":
                 turn.emit({ type: "planUpdated", steps: update.entries.map(entry => ({ text: entry.content, status: planStatus(entry.status) })) });
                 break;
