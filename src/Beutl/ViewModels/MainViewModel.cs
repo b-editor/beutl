@@ -16,6 +16,7 @@ using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Services.ProjectSync;
 using Beutl.ViewModels.ExtensionsPages;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,6 +132,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
+        BindProjectSync(app.RemoteControl.Synchronizer);
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
 
         IsProjectOpened = _projectService.IsOpened;
@@ -223,6 +225,12 @@ public sealed partial class MainViewModel : BasePageViewModel
     internal ProjectDiskDeletion ProjectDiskDeletion { get; }
 
     internal ProjectDiskRename ProjectDiskRename { get; }
+
+    private void BindProjectSync(ProjectSynchronizer? synchronizer)
+    {
+        _projectService.Synchronizer = synchronizer;
+        _editorService.ProjectFilesWritten = synchronizer is null ? null : synchronizer.OnSaved;
+    }
 
     internal SceneDiskRename SceneDiskRename { get; }
 
