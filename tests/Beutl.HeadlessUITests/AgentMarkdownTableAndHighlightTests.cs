@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless.NUnit;
@@ -259,82 +258,98 @@ public sealed class AgentMarkdownTableAndHighlightTests
         Assert.That(SyntaxHighlighting.IsWarm(cancelLanguage, ThemeName.DarkPlus), Is.False,
             "The cancellation test requires a cold language.");
 
-        var unobservedExceptions = new ConcurrentQueue<Exception>();
-        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args)
+        // 1. Detach renderer and close window before background highlighting finishes.
+        var detachTasks = new List<Task>();
+        var detachRenderer = new AgentMarkdownRenderer
         {
-            unobservedExceptions.Enqueue(args.Exception);
-        }
+            HighlightTaskScheduled = detachTasks.Add,
+        };
+        var detachEvents = new List<(bool IsWarm, bool Handled)>();
+        detachRenderer.AddHandler(
+            CodeBlock.SyntaxHighlightRequestedEvent,
+            (_, e) => detachEvents.Add((e.IsWarm, e.Handled)),
+            RoutingStrategies.Direct | RoutingStrategies.Bubble,
+            handledEventsToo: true);
 
-        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        var detachWindow = CreateAgentMarkdownWindow(detachRenderer, 420, 400);
         try
         {
-            // 1. Detach renderer and close window before background highlighting finishes.
-            var detachRenderer = new AgentMarkdownRenderer();
-            var detachEvents = new List<(bool IsWarm, bool Handled)>();
-            detachRenderer.AddHandler(
-                CodeBlock.SyntaxHighlightRequestedEvent,
-                (_, e) => detachEvents.Add((e.IsWarm, e.Handled)),
-                RoutingStrategies.Direct | RoutingStrategies.Bubble,
-                handledEventsToo: true);
-
-            var detachWindow = CreateAgentMarkdownWindow(detachRenderer, 420, 400);
             detachWindow.Show();
             HeadlessTestHelpers.Render(2);
 
             detachRenderer.StaticMarkdown = "```ruby\ndef greet(name)\n  puts \"hello #{name}\"\nend\n```";
             Assert.That(detachEvents, Has.Count.EqualTo(1));
             Assert.That(detachEvents[0], Is.EqualTo((false, true)));
+            Assert.That(detachTasks, Has.Count.EqualTo(1));
+
+            CodeBlock detachBlock = detachRenderer.GetVisualDescendants().OfType<CodeBlock>().Single();
+            Assert.That(HasColoredFormattedRuns(detachBlock), Is.False);
 
             detachWindow.Content = null;
             detachWindow.Close();
+            Assert.That(detachBlock.IsAttachedToVisualTree(), Is.False);
 
-            await HeadlessTestHelpers.WaitUntilAsync(
-                () => SyntaxHighlighting.IsWarm(detachLanguage, ThemeName.DarkPlus),
-                message: "Background grammar preparation for the detached code block should finish.");
+            Task detachTask = detachTasks[0];
+            await detachTask.WaitAsync(TestLimits.Hang);
+            Assert.That(detachTask.IsFaulted, Is.False);
+            Assert.That(detachTask.IsCompletedSuccessfully, Is.True);
+            Assert.That(SyntaxHighlighting.IsWarm(detachLanguage, ThemeName.DarkPlus), Is.True);
+
+            // Drain the UI callback posted by e.Complete() and confirm it ran cleanly on the detached block.
             HeadlessTestHelpers.Settle(4);
-
-            // 2. Replace content immediately so the pending highlight CancellationToken is cancelled in flight.
-            var cancelRenderer = new AgentMarkdownRenderer();
-            var cancelEvents = new List<(bool IsWarm, bool Handled)>();
-            cancelRenderer.AddHandler(
-                CodeBlock.SyntaxHighlightRequestedEvent,
-                (_, e) => cancelEvents.Add((e.IsWarm, e.Handled)),
-                RoutingStrategies.Direct | RoutingStrategies.Bubble,
-                handledEventsToo: true);
-
-            var cancelWindow = CreateAgentMarkdownWindow(cancelRenderer, 420, 400);
-            try
-            {
-                cancelWindow.Show();
-                HeadlessTestHelpers.Render(2);
-
-                cancelRenderer.StaticMarkdown = "```rust\nfn main() {\n    println!(\"hello\");\n}\n```";
-                Assert.That(cancelEvents, Has.Count.EqualTo(1));
-                Assert.That(cancelEvents[0], Is.EqualTo((false, true)));
-
-                CodeBlock block = cancelRenderer.GetVisualDescendants().OfType<CodeBlock>().Single();
-                block.Code = null;
-                cancelRenderer.StaticMarkdown = "Plain text replacement.";
-
-                HeadlessTestHelpers.Render(4);
-                HeadlessTestHelpers.Settle(4);
-            }
-            finally
-            {
-                cancelWindow.Close();
-                HeadlessTestHelpers.Settle();
-            }
-
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-
-            Assert.That(unobservedExceptions, Is.Empty,
-                "Detaching or cancelling a pending code block highlight must not produce unobserved exceptions.");
+            Assert.That(HasColoredFormattedRuns(detachBlock), Is.True);
         }
         finally
         {
-            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+            if (detachWindow.IsVisible)
+                detachWindow.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        // 2. Clear and replace content immediately so the pending highlight CancellationToken is cancelled in flight.
+        var cancelTasks = new List<Task>();
+        var cancelRenderer = new AgentMarkdownRenderer
+        {
+            HighlightTaskScheduled = cancelTasks.Add,
+        };
+        var cancelEvents = new List<(bool IsWarm, bool Handled, CancellationToken Token)>();
+        cancelRenderer.AddHandler(
+            CodeBlock.SyntaxHighlightRequestedEvent,
+            (_, e) => cancelEvents.Add((e.IsWarm, e.Handled, e.CancellationToken)),
+            RoutingStrategies.Direct | RoutingStrategies.Bubble,
+            handledEventsToo: true);
+
+        var cancelWindow = CreateAgentMarkdownWindow(cancelRenderer, 420, 400);
+        try
+        {
+            cancelWindow.Show();
+            HeadlessTestHelpers.Render(2);
+
+            cancelRenderer.StaticMarkdown = "```rust\nfn main() {\n    println!(\"hello\");\n}\n```";
+            Assert.That(cancelEvents, Has.Count.EqualTo(1));
+            Assert.That((cancelEvents[0].IsWarm, cancelEvents[0].Handled), Is.EqualTo((false, true)));
+            Assert.That(cancelTasks, Has.Count.EqualTo(1));
+
+            CodeBlock cancelBlock = cancelRenderer.GetVisualDescendants().OfType<CodeBlock>().Single();
+            cancelBlock.Code = null;
+            cancelRenderer.StaticMarkdown = "Plain text replacement.";
+            Assert.That(cancelEvents[0].Token.IsCancellationRequested, Is.True);
+
+            Task cancelTask = cancelTasks[0];
+            await cancelTask.ContinueWith(_ => { }, TaskScheduler.Default).WaitAsync(TestLimits.Hang);
+            Assert.That(cancelTask.IsFaulted, Is.False,
+                () => $"Cancelled highlight task faulted: {cancelTask.Exception}");
+            Assert.That(cancelTask.Status, Is.AnyOf(TaskStatus.RanToCompletion, TaskStatus.Canceled));
+
+            // Drain any UI callbacks queued before cancellation and confirm the cleared block was untouched.
+            HeadlessTestHelpers.Render(4);
+            HeadlessTestHelpers.Settle(4);
+            Assert.That(cancelBlock.Inlines, Is.Empty);
+        }
+        finally
+        {
+            cancelWindow.Close();
+            HeadlessTestHelpers.Settle();
         }
     }
 

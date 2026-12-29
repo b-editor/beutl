@@ -50,6 +50,8 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
 
     internal static Action<string> LaunchUrl { get; set; } = DefaultLaunchUrl;
 
+    internal Action<Task>? HighlightTaskScheduled { get; set; }
+
     public AgentMarkdownRenderer()
     {
         UpdateProducer = new MarkdownUpdateProducer { Pipeline = s_pipeline };
@@ -262,13 +264,13 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     private static void DefaultLaunchUrl(string url)
         => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true, Verb = "open" });
 
-    private static void OnSyntaxHighlightRequested(object? sender, SyntaxHighlightRequestedEventArgs e)
+    private void OnSyntaxHighlightRequested(object? sender, SyntaxHighlightRequestedEventArgs e)
     {
         if (e.Handled || e.IsWarm)
             return;
 
         e.Handled = true;
-        _ = Task.Run(() =>
+        Task task = Task.Run(() =>
         {
             try
             {
@@ -283,6 +285,7 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
                 s_logger.LogWarning(ex, "Could not prepare syntax highlighting for '{Language}'.", e.Language);
             }
         }, e.CancellationToken);
+        HighlightTaskScheduled?.Invoke(task);
     }
 
     private static async void OnCopyCode(object? sender, RoutedEventArgs e)
