@@ -363,17 +363,21 @@ public sealed class ExportPanelComputersTests
         result = new(RemoteComputerExportInstallState.Restart);
         await AssertAsync(ExportStrings.Computer_RestartForExtension, null, null);
 
-        // The scene has changed, and lacks something else there.
-        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Types, ["[Sketch]Sketch:Pen"])];
-        stage.Harness.Scene.Children[0].Start.Value = MediaTime.FromSeconds(0.1);
-        await stage.UntilAsync(() => stage.Has(string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.SketchName)));
-
-        // It is there when that computer comes back, and is asked again.
-        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Component, ["ffmpeg"])];
+        // That computer is asked again when it comes back.
         await stage.Studio.StopAsync();
         await stage.UntilAsync(() => stage.Has(ExportStrings.Computer_Offline));
         await stage.Studio.StartAsync();
-        await stage.UntilAsync(() => stage.Has(ExportStrings.Computer_NoFFmpeg));
+        await stage.UntilAsync(() => stage.Has(s_noKaraokeText));
+
+        // The scene does without the extension that failed, and needs another one.
+        await AssertAsync(ExportStrings.Computer_RestartForExtension, null, null);
+        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Types, ["[Stickers]Stickers:Heart"])];
+        stage.Harness.Scene.Children[0].Start.Value = MediaTime.FromSeconds(0.1);
+        await stage.UntilAsync(() => stage.Has(string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.StickersName)));
+        Assert.That(stage.Notice.Action, Is.EqualTo(ExportStrings.Install));
+
+        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Component, ["ffmpeg"])];
+        await stage.SelectAsync(StudioName);
         await AssertAsync(ExportStrings.Computer_FFmpegNotInstalled, ExportStrings.Computer_NoFFmpeg_Detail, ExportStrings.Retry);
 
         async Task AssertAsync(string text, string? detail, string? action)

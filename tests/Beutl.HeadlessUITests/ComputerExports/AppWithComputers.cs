@@ -17,9 +17,10 @@ namespace Beutl.HeadlessUITests.ComputerExports;
 internal sealed class AppWithComputers : IAsyncDisposable
 {
     public const string Name = "MacBook Air";
-    // The extensions that bring the types of "[Karaoke]" and "[Sketch]". The second one is still being developed here.
+    // The extensions that bring the types of "[Karaoke]", "[Stickers]" and "[Sketch]". The last one is still being developed here.
     public const string KaraokeName = "Karaoke Captions";
     public const string KaraokeVersion = "1.2.0";
+    public const string StickersName = "Stickers";
     public const string SketchName = "Sketch";
     private readonly HttpClient _server = new(new NoServer());
 
@@ -41,7 +42,7 @@ internal sealed class AppWithComputers : IAsyncDisposable
     // How it reaches the others.
     public RemoteContentRoute? Route { get; private init; }
 
-    // The package that the first of the two was installed from.
+    // The package that the first one was installed from.
     public string KaraokePackage => Path.Combine(Others.Directory, "karaoke.nupkg");
 
     // What it keeps of the exports that other computers make for it.
@@ -60,9 +61,13 @@ internal sealed class AppWithComputers : IAsyncDisposable
         Service = new RemoteControlService(Api, TestShell.Notifications, Path.Combine(Others.Directory, "app"),
             exports: new ComputerExportServices(TestShell.Extensions, TestShell.FontManager, TestShell.Decoders, components: null, Show)
             {
-                FindExtension = type => type.StartsWith("[Karaoke]", StringComparison.Ordinal) ? new PackagedExtension(KaraokeName, KaraokeVersion, KaraokePackage)
-                    : type.StartsWith("[Sketch]", StringComparison.Ordinal) ? new PackagedExtension(SketchName, "", null)
-                    : null,
+                FindExtension = type => type.Split(']')[0] switch
+                {
+                    "[Karaoke" => new PackagedExtension(KaraokeName, KaraokeVersion, KaraokePackage),
+                    "[Stickers" => new PackagedExtension(StickersName, "3.0.0", Path.Combine(Others.Directory, "stickers.nupkg")),
+                    "[Sketch" => new PackagedExtension(SketchName, "", null),
+                    _ => null,
+                },
             },
             connectRelay: (key, _) => Others.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "macOS 27.2.0"),
             configureHost: options =>
