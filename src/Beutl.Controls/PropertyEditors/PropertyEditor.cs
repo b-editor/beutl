@@ -157,10 +157,6 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // the usual length and what follows it. Null for an editor that needs the whole row, as a line of text does.
     internal virtual double? SharedValueWidth => null;
 
-    // The words that the value can be, whose length changes with the language: the longest needs its room on top of
-    // SharedValueWidth.
-    internal virtual IReadOnlyList<string> SharedValueWords => [];
-
     // The name that the field style shows, or null for one whose value says enough.
     internal virtual string? FieldName => Header;
 

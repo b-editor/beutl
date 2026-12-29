@@ -18,8 +18,6 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
 {
     // Where the row starts, past the start of the fields below it.
     private const double RowStart = 3;
-    // The switch and the room beside it, which a field with a switch needs to share a row.
-    private const double SwitchWidth = 44;
 
     private readonly CompositeDisposable _subscriptions = [];
     private readonly PropertyEditorSurface _surface;
@@ -80,14 +78,6 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         BackgroundRemovalPropertiesViewModel viewModel, PropertyEditorContextToViewConverter converter, object? item)
     {
         if (item is not IPropertyEditorContext context || converter.Build(context) is not { } control) return null;
-
-        BooleanEditor? toggle = control as BooleanEditor
-            ?? control.GetLogicalDescendants().OfType<BooleanEditor>().FirstOrDefault();
-        if (toggle is not null && _surface.ShowsFields())
-        {
-            toggle.Classes.Add("switch");
-            PropertyFieldsPanel.SetSharedRow(control, new SharedRowField(toggle.Header, SwitchWidth));
-        }
 
         if (context is PropertyEditorViewModel editor && viewModel.Effect is { } effect)
         {

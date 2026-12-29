@@ -570,36 +570,8 @@
         </Setter>
     </ControlTheme>
 
-    <!--  The whole field turns the value on and off, and says which it is.  -->
+    <!--  The whole field turns the value on and off, and the switch at its end shows which it is. The name comes in the Content.  -->
     <ControlTheme x:Key="PropertyFieldToggleButton" TargetType="ToggleButton">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="VerticalAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-                    <local:PropertyFieldPanel Margin="0,0,11,0">
-                        <TextBlock Text="{TemplateBinding Content}" Theme="{StaticResource PropertyFieldName}" />
-                        <TextBlock Name="State"
-                                   VerticalAlignment="Center"
-                                   Foreground="{TemplateBinding Foreground}"
-                                   Text="{x:Static lang:Strings.Off}" />
-                    </local:PropertyFieldPanel>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-        <Style Selector="^:checked /template/ TextBlock#State">
-            <Setter Property="Text" Value="{x:Static lang:Strings.On}" />
-        </Style>
-        <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
-        </Style>
-    </ControlTheme>
-
-    <!--  A field that a click turns on or off, with a switch at its end. The name comes in the Content.  -->
-    <ControlTheme x:Key="PropertyFieldSwitchToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
