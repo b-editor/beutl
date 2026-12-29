@@ -1,8 +1,11 @@
-﻿using Beutl.Editor;
+﻿using System.Diagnostics;
+using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.IO;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Models;
@@ -36,6 +39,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     /// </summary>
     public Func<EncodingController, CancellationToken, ValueTask>? PrepareAsync { get; init; }
 
+    /// <summary>Told how far the subjects of the pictures whose backgrounds are removed are, before anything renders.</summary>
+    public IProgress<BackgroundMattePreparationProgress>? PreparationProgress { get; init; }
+
     /// <summary>Starts watching progress while the encoder runs; the result is disposed once encoding ends.</summary>
     public Func<ExportMediaProviders, EncodingController, IDisposable>? ObserveProgress { get; init; }
 
@@ -60,13 +66,25 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         // Write only what the format holds: an audio-only file (.mp3, .wav) renders no frames.
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
+        // What keeps the mattes counted as wanted while the export draws.
+        IDisposable? mattes = null;
+        var preparation = TimeSpan.Zero;
         if (videoEnabled)
         {
             // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
             // and not on the first frame, which would hold up the preview that draws there.
             await HtmlOutputPreparation.PrepareAsync(
                 Scene, ExportRange.From(Scene), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
+            // The mattes of removed backgrounds are made here too, off the render thread, with a progress of their own.
+            long start = Stopwatch.GetTimestamp();
+            mattes = await BackgroundRemovalPreparation.PrepareAsync(
+                Scene, ExportRange.From(Scene), FrameRate, new SceneRenderServices(fonts, decoders), PreparationProgress, cancellationToken)
+                .ConfigureAwait(false);
+            if (mattes != null)
+                preparation = Stopwatch.GetElapsedTime(start);
         }
+
+        using IDisposable? wanted = mattes;
 
         using var providers = ExportMediaProviders.Create(
             Scene,
@@ -103,7 +121,10 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             videoEnabled,
             audioEnabled,
             providers.FrameProvider.FrameCount,
-            providers.SampleProvider.SampleCount);
+            providers.SampleProvider.SampleCount)
+        {
+            PreparationTime = preparation,
+        };
     }
 }
 
@@ -113,4 +134,8 @@ internal sealed record ExportJobResult(
     bool VideoEnabled,
     bool AudioEnabled,
     long FrameCount,
-    long SampleCount);
+    long SampleCount)
+{
+    /// <summary>How long it was before anything rendered that the mattes of removed backgrounds took.</summary>
+    public TimeSpan PreparationTime { get; init; }
+}

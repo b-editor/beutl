@@ -247,6 +247,21 @@
   <data name="Reconnecting" xml:space="preserve">
     <value>Volviendo a conectar…</value>
   </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>Analizando fondos {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>Falta analizar la eliminación del fondo de «{0}». Se analiza antes de exportar.</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>Falta analizar la eliminación del fondo de «{0}» y otros. Se analiza antes de exportar.</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0} (análisis {1})</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>Análisis {0}</value>
+  </data>
   <data name="ToSend" xml:space="preserve">
     <value>Por enviar  {0}</value>
   </data>

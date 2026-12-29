@@ -18,9 +18,14 @@ internal static class ExportFormat
     {
         { Elsewhere: { } step } => Step(step, progress.Remaining),
         { Stage: OutputStage.Waiting } => ExportStrings.Waiting,
+        { Stage: OutputStage.Analyzing } => progress.Remaining is { } left
+            ? string.Format(ExportStrings.PercentAndRemaining, Analyzing(progress.Ratio ?? 0), Time(left))
+            : Analyzing(progress.Ratio ?? 0),
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
         _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),
     };
+
+    private static string Analyzing(double ratio) => string.Format(ExportStrings.AnalyzingBackgrounds, Percent(ratio));
 
     private static string PercentAndRemaining(double ratio, TimeSpan? remaining)
         => remaining is { } time ? string.Format(ExportStrings.PercentAndRemaining, Percent(ratio), Time(time)) : Percent(ratio);

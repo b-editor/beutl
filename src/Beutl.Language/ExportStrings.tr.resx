@@ -247,6 +247,21 @@
   <data name="Reconnecting" xml:space="preserve">
     <value>Yeniden bağlanıyor…</value>
   </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>Arka planlar analiz ediliyor {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>“{0}” öğesinin arka plan kaldırma analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>“{0}” ve diğerlerinin arka plan kaldırma analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0} (analiz {1})</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>Analiz {0}</value>
+  </data>
   <data name="ToSend" xml:space="preserve">
     <value>Gönderilecek  {0}</value>
   </data>

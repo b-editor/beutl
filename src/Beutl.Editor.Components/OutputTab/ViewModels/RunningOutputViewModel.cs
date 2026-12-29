@@ -107,6 +107,7 @@ internal sealed class RunningOutputViewModel : IDisposable
         {
             { Stage: OutputStage.Waiting } => Strings.Output_Waiting,
             { Stage: OutputStage.Publishing or OutputStage.Published } => Strings.Output_Finishing,
+            { Stage: OutputStage.Analyzing } => ExportFormat.Progress(progress),
             { Ratio: null } => null,
             { Ratio: { } ratio, Remaining: null } => FormatRatio(ratio),
             { Ratio: { } ratio, Remaining: { } remaining } =>
