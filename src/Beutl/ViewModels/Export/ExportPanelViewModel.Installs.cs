@@ -49,7 +49,8 @@ internal sealed partial class ExportPanelViewModel
         if (extensions.Any(extension => extension.File is null))
             return new ExportNoticeViewModel(missing) { Detail = ExportStrings.Computer_NoExtension_Detail };
 
-        if (_notInstalledThere.GetValueOrDefault(problem) is { Extension: { } failed, Result: var result })
+        // The scene may do without it by now.
+        if (_notInstalledThere.GetValueOrDefault(problem) is { Extension: { } failed, Result: var result } && extensions.Contains(failed))
         {
             return result.State switch
             {

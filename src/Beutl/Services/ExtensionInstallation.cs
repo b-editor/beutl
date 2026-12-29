@@ -16,8 +16,10 @@ internal enum ExtensionObstacle
 {
     // A build of it in the sideload folder.
     Sideload,
-    // Its installation or removal at the next start.
-    PendingChange,
+    // It is installed at the next start.
+    PendingInstallation,
+    // It is removed at the next start.
+    PendingRemoval,
     // Another kind of package with the same ID.
     OtherPackage,
 }
@@ -107,9 +109,14 @@ internal sealed class ExtensionInstallation : IDisposable
     public void RequireNoPendingChange(string packageId)
     {
         var (installs, uninstalls) = _queue.GetProfileChanges();
-        if (installs.Concat(uninstalls).Any(package => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId)))
-            throw new ExtensionObstacleException(ExtensionObstacle.PendingChange, packageId,
+        ExtensionObstacle? pending = installs.Any(IsIt) ? ExtensionObstacle.PendingInstallation
+            : uninstalls.Any(IsIt) ? ExtensionObstacle.PendingRemoval
+            : null;
+        if (pending is { } obstacle)
+            throw new ExtensionObstacleException(obstacle, packageId,
                 $"There is already a pending change for '{packageId}'. Manage it from Beutl's Extensions window.");
+
+        bool IsIt(PackageIdentity package) => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId);
     }
 
     // Installs the archive of a release of the Store, of a file or of a URL.

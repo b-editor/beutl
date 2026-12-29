@@ -363,6 +363,11 @@ public sealed class ExportPanelComputersTests
         result = new(RemoteComputerExportInstallState.Restart);
         await AssertAsync(ExportStrings.Computer_RestartForExtension, null, null);
 
+        // The scene has changed, and lacks something else there.
+        stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Types, ["[Sketch]Sketch:Pen"])];
+        stage.Harness.Scene.Children[0].Start.Value = MediaTime.FromSeconds(0.1);
+        await stage.UntilAsync(() => stage.Has(string.Format(ExportStrings.Computer_NoExtension, "{0}", AppWithComputers.SketchName)));
+
         // It is there when that computer comes back, and is asked again.
         stage.Studio.Problems = [new(RemoteComputerExportProblemKind.Component, ["ffmpeg"])];
         await stage.Studio.StopAsync();

@@ -1,6 +1,8 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -197,6 +199,20 @@ public sealed class ComputerExportPackageTests
         Assert.That(package.Types, Does.Contain(TypeFormat.ToString(typeof(TextBlock))).And.Not.Contain(unknown));
         Assert.That(package.MinAppVersion, Is.EqualTo(FileFormat.Floor), "the project is written in the current format");
         Assert.That(JsonNode.Parse(package.Project)![FileFormat.MinAppVersionKey]!.GetValue<string>(), Is.EqualTo(FileFormat.Floor));
+    }
+
+    // An extension can bring nothing else that the scene uses.
+    [AvaloniaTest]
+    public async Task The_easing_of_a_keyframe_is_among_the_types()
+    {
+        var shape = new RectShape();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { Easing = { Value = new BounceEaseIn() } });
+        shape.Width.SetKeyFrameAnimation(animation);
+
+        ComputerExportPackage package = await CreateAsync(TestShell.FontManager, shape);
+
+        Assert.That(package.Types, Does.Contain(TypeFormat.ToString(typeof(BounceEaseIn))));
     }
 
     // A file that this computer cannot read either is no reason for the other one to refuse the export.

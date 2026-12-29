@@ -367,7 +367,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
             return new ToolResult<InstallResponse>(null, ex.Obstacle switch
             {
                 ExtensionObstacle.Sideload => new ToolError("extension_version_conflict", ex.Message, ex.PackageId),
-                ExtensionObstacle.PendingChange => new ToolError("extension_change_pending", ex.Message, ex.PackageId),
+                ExtensionObstacle.PendingInstallation or ExtensionObstacle.PendingRemoval => new ToolError("extension_change_pending", ex.Message, ex.PackageId),
                 _ => ReconcileException.Rejected(ex.Message, "packageId").Error,
             });
         }

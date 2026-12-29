@@ -32,7 +32,7 @@ internal static class ReceivedExtensions
         {
             return new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.OtherVersion, ex.Installed.Version.ToString());
         }
-        catch (ExtensionObstacleException ex) when (ex.Obstacle != ExtensionObstacle.OtherPackage)
+        catch (ExtensionObstacleException ex) when (ex.Obstacle is ExtensionObstacle.Sideload or ExtensionObstacle.PendingInstallation)
         {
             return new RemoteComputerExportInstallResult(ex.Obstacle == ExtensionObstacle.Sideload
                 ? RemoteComputerExportInstallState.OtherVersion

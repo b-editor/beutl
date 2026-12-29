@@ -87,9 +87,9 @@ public sealed class ReceivedExtensionsTests
             Assert.That(await InstallAsync(newer), Is.EqualTo(new RemoteComputerExportInstallResult(RemoteComputerExportInstallState.OtherVersion, "1.2.0")));
             Assert.That(manager.FindLoadedPackage(package.Id).Single().Version, Is.EqualTo("1.2.0"));
 
-            // It would be gone after the next start.
+            // It will be gone after the next start, so a start does not help.
             _app.GetResource<PackageChangesQueue>().UninstallQueue(package);
-            Assert.That((await InstallAsync(archive)).State, Is.EqualTo(RemoteComputerExportInstallState.Restart));
+            Assert.That((await InstallAsync(archive)).State, Is.EqualTo(RemoteComputerExportInstallState.Failed));
         }
         finally
         {
@@ -109,6 +109,16 @@ public sealed class ReceivedExtensionsTests
         Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.True);
         Assert.That(_app.GetResource<PackageManager>().FindLoadedPackage(package.Id), Is.Empty);
         Assert.That(Told(ExtensionsStrings.PackageInstaller_ScheduledInstallation, package), Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task One_that_the_next_start_installs_needs_that_start()
+    {
+        PackageIdentity package = NewPackage();
+        _app.GetResource<PackageChangesQueue>().InstallQueue(package);
+
+        Assert.That((await InstallAsync(TestPackages.CreateExtensionNupkg(package))).State, Is.EqualTo(RemoteComputerExportInstallState.Restart));
+        Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.False);
     }
 
     [AvaloniaTest]

@@ -1,6 +1,7 @@
 ﻿using System.Buffers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Graphics;
 using Beutl.Graphics3D.Models;
@@ -331,7 +332,8 @@ internal sealed class ComputerExportPackage
             return true;
         }
 
-        if (name == "$type") _types.Add(text);
+        // A keyframe names the type of its easing under the name of the property.
+        if (name is "$type" or nameof(KeyFrame.Easing)) _types.Add(text);
         else if (_fontFiles.ContainsKey(text)) _fontNames.Add(text);
         // As in the tags of a text, or in a script.
         else if (text.AsSpan().ContainsAny(_fontFamilies))
