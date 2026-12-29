@@ -237,6 +237,9 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
 
         IsOpened.Value = true;
         ShowState();
+        // An earlier one shows when the last could not be had.
+        _pictureVersion = null;
+        _ = LoadPictureAsync();
         _beginning = BeginAgentsAsync(_beginning);
     });
 

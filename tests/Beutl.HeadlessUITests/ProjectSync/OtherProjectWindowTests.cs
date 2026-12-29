@@ -422,6 +422,25 @@ public sealed class OtherProjectWindowTests
         });
     }
 
+    // It has begun over there by then.
+    [AvaloniaTest]
+    public async Task A_turn_stops_also_before_the_answer_to_its_message_is_here()
+    {
+        await OpenAsync();
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.HoldAnswer = method => method == RemoteThreadWriteMethods.Send ? answer.Task : Task.CompletedTask;
+        Agents.Prompt = "Cut the clips";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+
+        await Agents.StopAsync();
+        await sending.WaitAsync(TestLimits.Hang);
+        await SyncedWindow.UntilAsync(() => Operated.GetThread(thread).State == RemoteAgentState.Idle, "It goes on over there.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not stop.");
+        answer.SetResult();
+    }
+
     [AvaloniaTest]
     public async Task Threads_are_named_pinned_and_deleted_over_there()
     {
@@ -500,6 +519,51 @@ public sealed class OtherProjectWindowTests
         await UntilOpenAsync();
         await SyncedWindow.UntilAsync(() => Shown!.Notice.Value!.Text == SyncStrings.ViewOnly, "It is not open again.");
         Assert.That(Operated.OpenCount, Is.EqualTo(1));
+    }
+
+    // The one before shows meanwhile.
+    [AvaloniaTest]
+    public async Task A_picture_that_could_not_be_had_comes_once_the_project_is_open_again()
+    {
+        RecentProjectItem item = await ListAsync();
+        void SetPicture(string version, int width)
+        {
+            Studio.Listed[0] = (Studio.Listed[0].Project with { ThumbnailVersion = version }, CreatePicture(width));
+            Studio.Tell();
+        }
+
+        SetPicture("1", 16);
+        SyncedWindow.List.Open(item);
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.Picture.Value?.PixelSize.Width == 16, "The picture does not show.");
+        int refused = 0;
+        Studio.Hold = method =>
+        {
+            if (method != RemoteProjectMethods.Thumbnail) return Task.CompletedTask;
+
+            Interlocked.Increment(ref refused);
+            throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.");
+        };
+        SetPicture("2", 32);
+        // The list asks for it as well.
+        await SyncedWindow.UntilAsync(() => Volatile.Read(ref refused) >= 2, "Nobody asks for the new picture.");
+
+        Studio.Hold = null;
+        Operated.End();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Ended, "Nothing tells that it was ended.");
+        Assert.That(Shown!.Picture.Value?.PixelSize.Width, Is.EqualTo(16));
+        Shown.Notice.Value!.Action!();
+
+        await SyncedWindow.UntilAsync(() => Shown!.Picture.Value?.PixelSize.Width == 32, "The new picture does not come.");
+    }
+
+    private static byte[] CreatePicture(int width)
+    {
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(width, 9));
+        surface.Canvas.Clear(SkiaSharp.SKColors.Red);
+        using SkiaSharp.SKImage image = surface.Snapshot();
+        using SkiaSharp.SKData data = image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+        return data.ToArray();
     }
 
     // From the bar above the picture.

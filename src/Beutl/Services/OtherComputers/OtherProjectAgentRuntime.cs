@@ -507,14 +507,8 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
         try
         {
-            if (!request.IsContinuation)
-            {
-                await RequestAsync<RemoteThreadSendParams, RemoteThreadSent>(
-                    RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.Send,
-                    new RemoteThreadSendParams(ProjectId, request.ThreadId.ToString("D"), request.Text, TurnId: request.TurnId.ToString("D")), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!request.IsContinuation) _ = SendAsync(turn, request.Text);
             using CancellationTokenRegistration stopping = cancellationToken.Register(() => _ = StopAsync(turn));
             return await turn.Completion.Task.WaitAsync(_leaving.Token).ConfigureAwait(false);
         }
@@ -522,6 +516,21 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         {
             lock (_gate) conversation.Turn = null;
             turn.Dispose();
+        }
+    }
+
+    // The turn can begin over there before the answer is here, so whoever stops it stops the turn and not the message.
+    private async Task SendAsync(Turn turn, string text)
+    {
+        try
+        {
+            await RequestAsync<RemoteThreadSendParams, RemoteThreadSent>(
+                RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.Send,
+                new RemoteThreadSendParams(ProjectId, turn.ThreadId.ToString("D"), text, TurnId: turn.Id.ToString("D")), turn.LetGo).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            if (!turn.LetGo.IsCancellationRequested) turn.Completion.TrySetException(ex);
         }
     }
 
@@ -535,9 +544,11 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         limit.CancelAfter(s_stopTimeout);
         try
         {
-            await turn.Started.Task.WaitAsync(limit.Token).ConfigureAwait(false);
+            await Task.WhenAny(turn.Started.Task, turn.Completion.Task).WaitAsync(limit.Token).ConfigureAwait(false);
             // The other computer stops whatever runs in the thread, which can be the next one by now.
-            if (!turn.IsOver) await CancelTurnAsync(turn.ThreadId, limit.Token).ConfigureAwait(false);
+            if (turn.IsOver) return;
+
+            await CancelTurnAsync(turn.ThreadId, limit.Token).ConfigureAwait(false);
             await turn.Completion.Task.WaitAsync(limit.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OtherProjectException or OperationCanceledException)
@@ -554,6 +565,10 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
     private sealed class Turn(OtherProjectAgentRuntime owner, AgentTurnRequest request, AgentTurnCallbacks callbacks) : IDisposable
     {
         private readonly Dictionary<string, (CancellationTokenSource Settled, object Request)> _open = new(StringComparer.Ordinal);
+        private readonly CancellationTokenSource _letGo = new();
+
+        // Once nobody here goes along with it any more.
+        public CancellationToken LetGo => _letGo.Token;
 
         public Guid Id => request.TurnId;
 
@@ -633,6 +648,7 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
         public void Dispose()
         {
+            _letGo.Cancel();
             lock (owner._gate)
             {
                 foreach (string requestId in _open.Keys.ToArray()) Settle(requestId);
