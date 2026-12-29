@@ -13,12 +13,9 @@ public sealed partial class EqualizerPropertiesEditor : UserControl
 
     internal EqualizerPropertiesEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface.ShowsFields();
-        Resources["ViewModelToViewConverter"] = isField
-            ? PropertyEditorContextToViewConverter.Field
-            : PropertyEditorContextToViewConverter.Instance;
+        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
-        if (!isField) return;
+        if (!surface.ShowsFields()) return;
 
         contentPanel.Spacing = bandRows.Spacing = PropertyFieldsPanel.Gap;
         curveEditor.Margin = default;

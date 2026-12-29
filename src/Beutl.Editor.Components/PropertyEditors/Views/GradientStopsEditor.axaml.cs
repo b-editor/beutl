@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media.Immutable;
 using Beutl.Controls;
@@ -42,6 +43,13 @@ public sealed partial class GradientStopsEditor : UserControl, IFieldView
     {
         layout.Children.Remove(menu);
         layout.Children.Remove(stopActions);
+        // The menu of the slider deletes a stop, so the name has that of the property.
+        var fieldMenu = new PropertyEditorMenu { IsField = true };
+        Grid.SetColumn(fieldMenu, 1);
+        layout.Children.Add(fieldMenu);
+        fieldMenu.OpenFrom(nameText);
+        nameText.HorizontalAlignment = HorizontalAlignment.Stretch;
+        nameText.Background = AM.Brushes.Transparent;
         Padding = default;
         nameText.Height = NameLine;
         nameText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");

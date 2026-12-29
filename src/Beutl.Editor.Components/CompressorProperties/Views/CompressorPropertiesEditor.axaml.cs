@@ -20,6 +20,6 @@ public sealed partial class CompressorPropertiesEditor : UserControl
         rows.Spacing = PropertyFieldsPanel.Gap;
         curve.Margin = default;
         properties.ItemsPanel = PropertyFieldsPanel.Template;
-        properties.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+        properties.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
     }
 }

@@ -1,4 +1,6 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -8,6 +10,8 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
 using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
 using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
 using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, System.Numerics.Vector3, (float, float, float)>;
@@ -42,6 +46,15 @@ internal static class PropertyEditorTestHost
         }
         control!.DataContext = context;
         return ((PropertyEditorViewModel)context!, control);
+    }
+
+    // Opens the menu of a field, which a right click anywhere on it does.
+    public static FAMenuFlyout OpenFieldMenu(Control field)
+    {
+        HeadlessTestHelpers.Click(field, new Avalonia.Point(40, 16), MouseButton.Right, ticks: 3);
+        var menu = (FAMenuFlyout)field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single().FindControl<Button>("menuButton")!.ContextFlyout!;
+        Assert.That(menu.IsOpen, Is.True);
+        return menu;
     }
 
     // The contexts and those nested in their groups, depth first, with the groups themselves when includeGroups is true.

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
@@ -13,6 +14,7 @@ internal sealed class GradientStopFieldsViewModel : IServiceProvider, IPropertyE
 {
     private readonly GradientStopsEditorViewModel _owner;
     private readonly IPropertyEditorControlHost? _host;
+    private readonly List<IPropertyEditorContext> _fields = [];
 
     public GradientStopFieldsViewModel(GradientStopsEditorViewModel owner, ICoreList<GradientStop> stops, GradientStop stop)
     {
@@ -21,20 +23,20 @@ internal sealed class GradientStopFieldsViewModel : IServiceProvider, IPropertyE
         // The stop is an item of the list, which is how its ports are found.
         _host = owner.GetService<IPropertyEditorControlHost>()
             ?.CreateChildHost(new ListItemAccessorImpl<GradientStop?>(stops.IndexOf(stop), stop, (IList<GradientStop?>)stops));
-        Fields =
-        [
-            .. new[] { PropertyAdapterFactory.CreateAdapter(stop.Color, stop), new GradientStopPositionAdapter(stops, stop) }
-                .Select(adapter => PropertyEditorResolver.CreateContext(
-                    adapter, [PropertyEditorExtension.Instance], PropertiesEditorViewModel.SurfaceOf(owner)))
-                .OfType<IPropertyEditorContext>(),
-        ];
-        foreach (IPropertyEditorContext field in Fields)
-            field.Accept(this);
+        CoreObjectPropertyEditorBuilder.CreateContexts(
+            [PropertyAdapterFactory.CreateAdapter(stop.Color, stop), new GradientStopPositionAdapter(stops, stop)],
+            this.GetRequiredService<ExtensionProvider>(),
+            context =>
+            {
+                _fields.Add(context);
+                context.Accept(this);
+            },
+            PropertiesEditorViewModel.SurfaceOf(owner));
     }
 
     public GradientStop Stop { get; }
 
-    public IReadOnlyList<IPropertyEditorContext> Fields { get; }
+    public IReadOnlyList<IPropertyEditorContext> Fields => _fields;
 
     public object? GetService(Type serviceType)
         => serviceType == typeof(IPropertyEditorControlHost) ? _host : _owner.GetService(serviceType);
@@ -45,7 +47,7 @@ internal sealed class GradientStopFieldsViewModel : IServiceProvider, IPropertyE
 
     public void Dispose()
     {
-        foreach (IPropertyEditorContext field in Fields)
+        foreach (IPropertyEditorContext field in _fields)
             field.Dispose();
     }
 }

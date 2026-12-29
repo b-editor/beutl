@@ -40,6 +40,10 @@
             <Setter Property="EditorStyle" Value="Field" />
             <Setter Property="MinWidth" Value="0" />
         </Style>
+        <!-- The name of a node that was made narrow goes on in the next line. -->
+        <Style Selector="views|GraphNodeView.custom-width TextBlock.node-label">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
         <!-- What opens below a heading is one step in from it. -->
         <Style Selector="controls|TreeLineDecorator">
             <Setter Property="IndentLevel" Value="0" />
@@ -131,6 +135,7 @@
                 <TextBlock Grid.Column="2"
                            Margin="-4,0,8,0"
                            VerticalAlignment="Center"
+                           Classes="node-label"
                            IsHitTestVisible="False"
                            Text="{Binding NodeName.Value}"
                            TextTrimming="CharacterEllipsis" />

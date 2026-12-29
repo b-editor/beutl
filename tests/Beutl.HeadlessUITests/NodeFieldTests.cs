@@ -152,6 +152,41 @@ public sealed class NodeFieldTests
         });
     }
 
+    // Its empty lines would leave a hole in the node.
+    [AvaloniaTest]
+    public async Task A_field_of_several_lines_shrinks_to_its_name_while_it_is_connected_and_the_wires_below_follow()
+    {
+        var text = At(new TextNode(), 260, 20);
+        var random = At(new RandomSingleNode(), 20, 20);
+        await ShowAsync([text, random], async graph =>
+        {
+            IInputPort content = InputOf(text, text.Object.Value.Text);
+            IInputPort size = InputOf(text, text.Object.Value.Size);
+            ConnectionViewModel WireOf(IInputPort input)
+                => ((NodeGraphViewModel)graph.View.DataContext!).AllConnections.Single(wire => wire.Connection.Input.Value.Value == input);
+            graph.Model.Connect(size, random.Value);
+            await FinishTransition();
+            double height = graph.Row(content).Bounds.Height;
+            double end = WireOf(size).InputPortPosition.Value.Y;
+            double port = graph.HeightOf(size);
+
+            Connection connection = graph.Model.Connect(content, random.Value);
+            await FinishTransition();
+            Assert.Multiple(() =>
+            {
+                Assert.That(height, Is.GreaterThan(32));
+                Assert.That(graph.Row(content).Bounds.Height, Is.EqualTo(32));
+                Assert.That(FindName(graph.Row(content)), Is.Not.Null);
+                Assert.That(graph.HeightOf(size), Is.EqualTo(port + 32 - height).Within(0.01));
+                Assert.That(WireOf(size).InputPortPosition.Value.Y, Is.EqualTo(end + 32 - height).Within(0.01));
+            });
+
+            graph.Model.Disconnect(connection);
+            await FinishTransition();
+            Assert.That(graph.HeightOf(size), Is.EqualTo(port).Within(0.01));
+        });
+    }
+
     // As in the panel, the width of a box does nothing for a text that does not wrap. A wire always shows where it ends.
     [AvaloniaTest]
     public async Task An_input_without_effect_has_a_row_only_while_it_is_connected()
@@ -422,7 +457,8 @@ public sealed class NodeFieldTests
         await ShowAsync([gradient], async graph =>
         {
             await FinishTransition();
-            var viewModel = (GradientStopsEditorViewModel)graph.Node(gradient).GetVisualDescendants().OfType<GradientStopsEditor>().Single().DataContext!;
+            GradientStopsEditor editor = graph.Node(gradient).GetVisualDescendants().OfType<GradientStopsEditor>().Single();
+            var viewModel = (GradientStopsEditorViewModel)editor.DataContext!;
             IProperty?[] Shown() => [.. graph.NestedRows.Select(PropertyOf)];
             Assert.That(Shown(), Is.EqualTo(new IProperty[] { stops[0].Color, stops[0].Offset }));
 
@@ -447,7 +483,39 @@ public sealed class NodeFieldTests
             stops.Add(blue);
             await FinishTransition();
             Assert.That(Shown(), Is.EqualTo(new IProperty[] { blue.Color, blue.Offset }));
+
+            var name = editor.FindControl<TextBlock>("nameText")!;
+            HeadlessTestHelpers.Click(name, button: MouseButton.Right, ticks: 3);
+            var menu = (FAMenuFlyout)name.ContextFlyout!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(menu.IsOpen, Is.True);
+                Assert.That(menu.Items.OfType<Control>().Where(item => item.IsVisible).Select(item => item.Name), Does.Contain("copyPropertyPathItem"));
+            });
+            menu.Hide();
         });
+    }
+
+    [AvaloniaTest]
+    public async Task The_color_of_a_stop_has_the_control_that_an_extension_gives_for_nodes()
+    {
+        const int PackageId = -65640;
+        TestShell.Extensions.AddExtensions(PackageId, [new ColorEditors()]);
+        try
+        {
+            var gradient = At(new FactoryNode<LinearGradientBrush>(), 20, 20);
+            var stop = new GradientStop(Colors.Red, 0);
+            gradient.Object.Value.GradientStops.Add(stop);
+            await ShowAsync([gradient], async graph =>
+            {
+                await FinishTransition();
+                Assert.That(graph.NestedRows.Single(row => PropertyOf(row) == stop.Color).ProvidedEditor, Is.TypeOf<Border>());
+            });
+        }
+        finally
+        {
+            _ = TestShell.Extensions.RemoveExtensions(PackageId);
+        }
     }
 
     [Test]
@@ -531,6 +599,13 @@ public sealed class NodeFieldTests
         }
     }
 
+    private sealed class ColorEditors : PropertyEditorExtension
+    {
+        protected internal override void RegisterEditors(PropertyEditorRegistry registry)
+            => registry.Register<Color, ValueEditorViewModel<Color>>(
+                property => new(property), _ => new TextBlock(), new PropertyEditorOptions { CreateNodeControl = _ => new Border() });
+    }
+
     private sealed record ShownGraph(GraphModel Model, NodeGraphView View, Window Window)
     {
         public GraphNodeView Node(GraphNode node)
@@ -562,10 +637,7 @@ public sealed class NodeFieldTests
         // The names of the items that a right click on the field of an input shows, or null for a line.
         public string?[] OpenMenu(IInputPort port)
         {
-            NodePortView row = Row(port);
-            HeadlessTestHelpers.Click(row, new Point(40, 16), MouseButton.Right, ticks: 3);
-            var flyout = (FAMenuFlyout)row.GetVisualDescendants().OfType<PropertyEditorMenu>().Single().FindControl<Button>("menuButton")!.ContextFlyout!;
-            Assert.That(flyout.IsOpen, Is.True);
+            FAMenuFlyout flyout = PropertyEditorTestHost.OpenFieldMenu(Row(port));
             string?[] items = [.. flyout.Items.OfType<Control>().Where(item => item.IsVisible).Select(item => item is FAMenuFlyoutSeparator ? null : item.Name)];
             flyout.Hide();
             HeadlessTestHelpers.Render(3);

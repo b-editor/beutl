@@ -19,9 +19,7 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
     internal ColorGradingPropertiesEditor(PropertyEditorSurface surface)
     {
         bool isField = surface.ShowsFields();
-        Resources["ViewModelToViewConverter"] = isField
-            ? PropertyEditorContextToViewConverter.Field
-            : PropertyEditorContextToViewConverter.Instance;
+        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
         if (isField)
         {
@@ -32,7 +30,7 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
             openField.IsVisible = true;
             expandProps.IsVisible = false;
             propsItemsControl.ItemsPanel = PropertyFieldsPanel.Template;
-            propsItemsControl.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+            propsItemsControl.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
         }
         else
         {
