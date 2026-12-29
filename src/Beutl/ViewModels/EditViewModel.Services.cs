@@ -67,6 +67,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IPreviewRenderQuality>(() => this)
         .Add<IFrameCacheInvalidator>(() => this)
         .Add<IHistoryNavigator>(() => this)
+        .Add<Beutl.Editor.Components.BackgroundMattes.BackgroundRemovalSession>(() => _backgroundRemoval)
         .Add<HistoryManager>(() => HistoryManager)
         .Add<AutoSaveService>(() => _autoSaveService)
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)
