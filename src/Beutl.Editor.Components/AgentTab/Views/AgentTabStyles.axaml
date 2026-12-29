@@ -131,7 +131,7 @@
         <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="views|AgentTabView.wide Border.agent-wide-gutter">
-        <Setter Property="Padding" Value="18,0" />
+        <Setter Property="Padding" Value="{x:Static views:AgentTabView.WideGutter}" />
     </Style>
     <Style Selector="Border.agent-card">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
