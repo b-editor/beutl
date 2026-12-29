@@ -49,8 +49,10 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     private readonly OtherProjectEditor _editor;
     private readonly Subject<Unit> _changes = new();
     private OtherProjectAgentHost? _agentHost;
-    // The agents are asked for one after the other, as when the connection was lost again meanwhile.
+    // The agents are asked for one after the other, as when the connection was lost again meanwhile. The tab waits for the other computer
+    // until then.
     private Task _beginning = Task.CompletedTask;
+    private AgentTabViewModel? _nextTab;
     private string? _pictureVersion;
 
     // services are those of the window.
@@ -198,7 +200,12 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _pictureVersion = version;
         try
         {
-            if (await _projects.GetThumbnailAsync(Computer, project, _closing.Token) is not { } file) return;
+            if (await _projects.GetThumbnailAsync(Computer, project, _closing.Token) is not { } file)
+            {
+                // The next news of the project is a reason to ask again.
+                if (_pictureVersion == version) _pictureVersion = null;
+                return;
+            }
 
             Bitmap picture = await Task.Run(() => new Bitmap(file), _closing.Token);
             if (_closing.IsCancellationRequested || version != _pictureVersion)
@@ -214,6 +221,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             _logger.LogInformation(ex, "Could not show the picture of a project of another computer.");
+            if (_pictureVersion == version) _pictureVersion = null;
         }
     }
 
@@ -248,7 +256,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         try
         {
             await runtime.LoadProvidersAsync(_closing.Token);
-            tab = new AgentTabViewModel(host, _editor, path);
+            tab = _nextTab = new AgentTabViewModel(host, _editor, path);
             if (Agents.Value is { } shown)
             {
                 var state = new JsonObject();
@@ -258,8 +266,9 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
 
             tab.IsSelected.Value = true;
             await tab.InitializeAsync();
-            // Written meanwhile, and maybe not kept yet.
-            if (Agents.Value is { Prompt.Length: > 0 } before && string.IsNullOrEmpty(tab.Prompt) && before.SelectedThreadId == tab.SelectedThreadId) tab.Prompt = before.Prompt;
+            _closing.Token.ThrowIfCancellationRequested();
+            // What is written there may not be kept yet.
+            if (Agents.Value is { } before && before.SelectedThreadId == tab.SelectedThreadId) tab.Prompt = before.Prompt;
         }
         catch (Exception ex) when (ex is OtherProjectException or OperationCanceledException)
         {
@@ -267,6 +276,10 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
             tab?.Dispose();
             await host.DisposeAsync();
             return;
+        }
+        finally
+        {
+            _nextTab = null;
         }
 
         runtime.Rewound += _ => Post(() => _beginning = BeginAgentsAsync(_beginning));
@@ -295,6 +308,8 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _session.TimelineChanged -= OnTimelineChanged;
         _session.Reopened -= OnReopened;
         _commands.Overview.Changed -= ShowState;
+        // It would wait until the other computer is back.
+        _nextTab?.Dispose();
         await _beginning.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         AgentTabViewModel? agents = Agents.Value;
         Agents.Value = null;

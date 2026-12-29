@@ -97,6 +97,6 @@
     <value>切断</value>
   </data>
   <data name="There_TooOldToOpen" xml:space="preserve">
-    <value>{0} のプロジェクトを開くには、{0} の Beutl を {1} に更新してください。</value>
+    <value>プロジェクトを開くには、{0} の Beutl を {1} に更新してください。</value>
   </data>
 </root>

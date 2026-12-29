@@ -366,7 +366,8 @@ public sealed class RemoteThreadActionTests
     public async Task Another_computer_names_the_turn_of_its_message()
     {
         await using var harness = await Harness.StartAsync(isComputer: true);
-        harness.Workspace.Bridge.Script = (_, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken);
+        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workspace.Bridge.Script = (_, cancellationToken) => end.Task.WaitAsync(cancellationToken);
         AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Workspace.GetProviders().Single(), "Titles");
         string turn = Guid.NewGuid().ToString("D");
         var message = new RemoteThreadSendParams(harness.ProjectId, thread.Id.ToString("D"), "Make it red", TurnId: turn);
@@ -387,6 +388,12 @@ public sealed class RemoteThreadActionTests
         Assert.That((renamed.Title, renamed.State), Is.EqualTo(("Colors", RemoteAgentState.Working)));
         Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Edit,
             new RemoteThreadEditParams(harness.ProjectId, thread.Id.ToString("D"), PermissionMode: RemotePermissionMode.FullAccess))), Is.EqualTo(RemoteErrorCodes.ThreadBusy));
+
+        // Also once the turn is over.
+        end.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
+        Assert.That(await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send, message), Is.EqualTo(sent));
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1));
     }
 
     [AvaloniaTest]

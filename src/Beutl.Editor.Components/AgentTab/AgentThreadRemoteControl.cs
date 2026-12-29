@@ -34,9 +34,9 @@ internal static class AgentThreadRemoteControl
         try
         {
             await controller.LoadAsync(thread, cancellationToken);
-            // The sender asks once more when it has not heard the answer.
+            // The sender asks once more when it has not heard the answer. The turn can be over by then.
             if (turnId is { } chosen && controller.HasTurn(chosen))
-                return controller.ActiveTurnId == chosen ? chosen : null;
+                return controller.QueuedMessages.Any(message => message.TurnId == chosen) ? null : chosen;
             if (thread.HasPlaceholderTitle && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
                 project.PublishMetadata(await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken, isAutomatic: true));
             // A turn the runtime runs for someone other than the tabs, such as a compaction, cannot take a queued message.

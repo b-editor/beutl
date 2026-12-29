@@ -437,7 +437,8 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                 break;
         }
 
-        if (conversation.Turn is { } turn)
+        // The next turn can begin before whoever goes along with this one has heard of its end.
+        if (conversation.Turn is { IsOver: false } turn)
         {
             // Whatever else happens at the same time shows as well, and asks nobody here.
             if (entry.TurnId == turn.Id) turn.Take(entry);
@@ -447,14 +448,21 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
         if (IsBeginning(entry) && entry.TurnId is { } begun && begun != conversation.Waiting)
         {
-            foreach (AgentTimelineEvent missed in conversation.Missed) BackgroundEventReceived?.Invoke(_projectPath, missed);
-            conversation.Missed.Clear();
+            ShowMissed(conversation);
             conversation.Waiting = begun;
             TurnStartedElsewhere?.Invoke(_projectPath, threadId, begun);
         }
 
         if (entry.TurnId is not null && entry.TurnId == conversation.Waiting) conversation.Missed.Add(entry);
         else BackgroundEventReceived?.Invoke(_projectPath, entry);
+    }
+
+    // What has happened in a turn that nobody here goes along with after all. Under _gate.
+    private void ShowMissed(Conversation conversation)
+    {
+        foreach (AgentTimelineEvent missed in conversation.Missed) BackgroundEventReceived?.Invoke(_projectPath, missed);
+        conversation.Missed.Clear();
+        conversation.Waiting = null;
     }
 
     public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId)
@@ -491,6 +499,10 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                 conversation.Missed.Clear();
                 conversation.Waiting = null;
             }
+            else
+            {
+                ShowMissed(conversation);
+            }
         }
 
         try
@@ -518,12 +530,15 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
     {
         if (_leaving.IsCancellationRequested) return;
 
+        // One that does not stop by then is let go of. What goes on in it still shows.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_leaving.Token);
+        limit.CancelAfter(s_stopTimeout);
         try
         {
-            await turn.Started.Task.WaitAsync(_leaving.Token).ConfigureAwait(false);
-            await CancelTurnAsync(turn.ThreadId, _leaving.Token).ConfigureAwait(false);
-            await Task.Delay(s_stopTimeout, _leaving.Token).ConfigureAwait(false);
-            turn.Completion.TrySetCanceled(CancellationToken.None);
+            await turn.Started.Task.WaitAsync(limit.Token).ConfigureAwait(false);
+            // The other computer stops whatever runs in the thread, which can be the next one by now.
+            if (!turn.IsOver) await CancelTurnAsync(turn.ThreadId, limit.Token).ConfigureAwait(false);
+            await turn.Completion.Task.WaitAsync(limit.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OtherProjectException or OperationCanceledException)
         {
@@ -547,6 +562,8 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public TaskCompletionSource<AgentTurnSummary> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool IsOver => Completion.Task.IsCompleted;
 
         public void Take(AgentTimelineEvent entry)
         {

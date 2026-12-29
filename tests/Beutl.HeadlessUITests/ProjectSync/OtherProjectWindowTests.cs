@@ -316,6 +316,54 @@ public sealed class OtherProjectWindowTests
         Assert.That(Agents.SelectedThreadId, Is.EqualTo(thread));
     }
 
+    // As when messages wait over there for the turn to end.
+    [AvaloniaTest]
+    public async Task The_turn_that_follows_at_once_is_followed_as_well()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Make a title";
+        _ = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        await UntilTextsAsync("> Make a title");
+
+        Operated.Finish(thread, "There is one.");
+        Operated.Begin(thread, Guid.NewGuid(), "Convert the clip");
+        AgentPermissionRequest request = Operated.AskPermission(thread, "Bash", "ffmpeg -i clip.mov clip.mp4");
+
+        await SyncedWindow.UntilAsync(() => Agents.HasActivePermission, "Nobody is asked.");
+        await UntilTextsAsync("> Make a title", "There is one.", "> Convert the clip");
+        Agents.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+        await SyncedWindow.UntilAsync(
+            () => Operated.Asked.OfType<RemotePermissionResponseParams>().Any(answer => answer.RequestId == request.RequestId), "The answer does not arrive.");
+        Operated.Finish(thread, "Done.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+
+        // These need the agents themselves.
+        Agents.Prompt = "/compact";
+        Assert.That(Agents.CanSend, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task It_can_be_left_while_its_conversations_are_read()
+    {
+        RecentProjectItem item = await ListAsync();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method =>
+        {
+            if (method != RemoteThreadMethods.List) return Task.CompletedTask;
+
+            asked.TrySetResult();
+            return Task.Delay(Timeout.Infinite);
+        };
+        SyncedWindow.List.Open(item);
+        await asked.Task.WaitAsync(TestLimits.Hang);
+
+        await Main.OtherProjects.CloseAsync().WaitAsync(TestLimits.Hang);
+
+        Assert.That(Shown, Is.Null);
+    }
+
     // The same paths can be other files on this computer, such as one of a share that takes the password of whoever asks for it.
     [AvaloniaTest]
     public async Task The_files_that_a_thread_names_are_not_looked_for_here()

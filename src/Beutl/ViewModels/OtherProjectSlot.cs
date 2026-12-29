@@ -30,15 +30,14 @@ internal sealed class OtherProjectSlot : IAsyncDisposable
 
     public async Task ShowAsync(RemotePublicKey computer, RemoteProject project, ProjectSyncCommands commands)
     {
-        if (_current.Value is { } shown && shown.IsProject(computer, project.Id))
-        {
-            shown.Open();
-            return;
-        }
-
         if (commands.Overview.FindComputer(computer) is not { } known) return;
 
-        await _projects.PutAsideAsync(() => Replace(new OtherProjectViewModel(known, project, commands, _services)));
+        // Also when it shows already, as another one that is still being opened would take its place.
+        await _projects.PutAsideAsync(() =>
+        {
+            if (_current.Value is { } shown && shown.IsProject(computer, project.Id)) shown.Open();
+            else Replace(new OtherProjectViewModel(known, project, commands, _services));
+        });
     }
 
     // Leaves none. Completes once the other computer has been told.
