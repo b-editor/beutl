@@ -89,6 +89,29 @@ public sealed class BackgroundMatteSubjectTests
     }
 
     [Test]
+    public void The_matte_model_looks_at_a_square_around_the_subject_that_stays_inside_the_picture()
+    {
+        // A tall subject at the left edge of a 1280 x 720 picture, 8 x 64 of the mask's pixels.
+        var logits = new float[ITrackerModel.MaskLength];
+        for (int y = 64; y < 128; y++)
+        {
+            for (int x = 0; x < 8; x++)
+                logits[(y * ITrackerModel.MaskSide) + x] = 1;
+        }
+
+        SKRectI area = SubjectMatte.FindArea(logits, 1280, 720)!.Value;
+
+        Assert.Multiple(() =>
+        {
+            // 64 pixels of the mask are 180 of the picture, and 12 % on each side of that 224.
+            Assert.That((area.Width, area.Height), Is.EqualTo((224, 224)));
+            Assert.That(area.Left, Is.Zero);
+            Assert.That(area.MidY, Is.InRange(268, 272));
+            Assert.That(SubjectMatte.FindArea(new float[ITrackerModel.MaskLength], 1280, 720), Is.Null);
+        });
+    }
+
+    [Test]
     public void The_first_click_takes_the_largest_good_candidate_and_later_ones_correct_it()
     {
         var model = new Tracker();

@@ -36,7 +36,8 @@ internal static class SubjectMatte
         return new BackgroundMatte(Side, Side, values);
     }
 
-    // The part of the picture around the mask, or null where the mask is empty.
+    // A square of the picture around the mask, as far as the picture is large enough, or null where the mask is empty. The matte models
+    // look at a square, and a narrow crop stretched into one gives a blurred edge.
     internal static SKRectI? FindArea(float[] logits, int width, int height)
     {
         const int Size = ITrackerModel.MaskSide;
@@ -59,12 +60,20 @@ internal static class SubjectMatte
 
         float scaleX = width / (float)Size;
         float scaleY = height / (float)Size;
-        float margin = Margin * Math.Max((right + 1 - left) * scaleX, (bottom + 1 - top) * scaleY);
-        return new SKRectI(
-            Math.Max(0, (int)((left * scaleX) - margin)),
-            Math.Max(0, (int)((top * scaleY) - margin)),
-            Math.Min(width, (int)MathF.Ceiling(((right + 1) * scaleX) + margin)),
-            Math.Min(height, (int)MathF.Ceiling(((bottom + 1) * scaleY) + margin)));
+        float longer = Math.Max((right + 1 - left) * scaleX, (bottom + 1 - top) * scaleY);
+        int side = (int)MathF.Ceiling(longer * (1 + (2 * Margin)));
+        (int x0, int x1) = Span((left + right + 1) * scaleX / 2, side, width);
+        (int y0, int y1) = Span((top + bottom + 1) * scaleY / 2, side, height);
+        return new SKRectI(x0, y0, x1, y1);
+
+        // Around the middle, moved inside the picture where it reaches past an edge of it.
+        static (int Start, int End) Span(float middle, int side, int length)
+        {
+            if (side >= length)
+                return (0, length);
+            int start = Math.Clamp((int)(middle - (side / 2f)), 0, length - side);
+            return (start, start + side);
+        }
     }
 
     // How much of each pixel of the matte the mask lets through: inside it all, and a little further out than the mask goes.
