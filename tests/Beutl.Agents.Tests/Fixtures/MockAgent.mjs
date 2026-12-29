@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -60,9 +60,52 @@ function acp(frame) {
             options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Reject", kind: "reject_once" }],
         }, "acp-read");
     };
+    const child = (session, value) => message("session/update", { sessionId: session, update: value });
+    const ask = (session, toolCallId, requestId) => message("session/request_permission", {
+        sessionId: session, toolCall: { toolCallId },
+        options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Reject", kind: "reject_once" }],
+    }, requestId);
+    const answered = value => value.outcome.optionId ?? value.outcome.outcome;
+    const askNext = () => {
+        const [next] = active.asks;
+        if (!next) reply(active.id, { stopReason: "end_turn" });
+        else ask(...next, "child-ask");
+    };
+    // A script's steps are [session, update] pairs, null for the root session. "$reply" ends the turn there, and "$ask" has a
+    // session ask for permission.
+    const play = steps => {
+        let replied = false;
+        for (const [session, value] of steps) {
+            if (session === "$reply") {
+                reply(active.id, { stopReason: "end_turn" });
+                replied = true;
+            } else if (session === "$ask") ask(value, "ask", "script-ask:" + value);
+            else child(session ?? sessionId, value);
+        }
+        if (!replied) reply(active.id, { stopReason: "end_turn" });
+    };
     if (id === "child-permission") {
-        assert.deepEqual(result, { outcome: { outcome: "cancelled" } });
+        assert.deepEqual(result, { outcome: { outcome: "selected", optionId: "allow" } });
         reply(active.id, { stopReason: "end_turn" });
+        return;
+    }
+    if (id === "child-ask") {
+        mark(`asked ${active.asks.shift().join(" ")}=${answered(result)}`);
+        askNext();
+        return;
+    }
+    if (id?.toString().startsWith("script-ask:")) {
+        mark(`asked ${id.slice("script-ask:".length)}=${answered(result)}`);
+        return;
+    }
+    // The answer to a child's request that is pending when the turn is cancelled, and to one that comes after.
+    if (id === "child-pending") {
+        if (!active.cancelled) reply(active.id, { stopReason: "end_turn" });
+        return;
+    }
+    if (id === "child-late") {
+        mark("asked after cancel=" + answered(result));
+        reply(active.id, { stopReason: "cancelled" });
         return;
     }
     if (id === "acp-read") {
@@ -111,6 +154,12 @@ function acp(frame) {
             if (method === "session/load") {
                 assert.equal(params.sessionId, sessionId);
                 text("replayed history");
+                if (process.env.BEUTL_MOCK_ACP_REPLAY_CHILD) {
+                    update({ sessionUpdate: "subagent_update", sessionId: "a", title: "Render check", description: "Reviewer",
+                        state: { state: "idle", stopReason: "end_turn" } });
+                    child("a", { sessionUpdate: "agent_message_chunk", messageId: "a0",
+                        content: { type: "text", text: "replayed child" } });
+                }
             }
             update({ sessionUpdate: "available_commands_update", availableCommands: [
                 { name: "build-plan", description: "Draft an edit plan", input: { hint: "<scene>" } },
@@ -176,8 +225,34 @@ function acp(frame) {
                 readNext();
                 break;
             }
+            if (prompt.startsWith("script ")) {
+                play(JSON.parse(readFileSync(prompt.slice("script ".length), "utf8")));
+                break;
+            }
+            if (prompt === "child permission") {
+                // The parent reads a file that the user sent, which is allowed without asking. A child's call has the same ID.
+                update({ sessionUpdate: "tool_call", toolCallId: "call", title: "Read notes", kind: "read",
+                    locations: [{ path: "/note.txt" }] });
+                update({ sessionUpdate: "subagent_update", sessionId: "helper", title: "Helper", state: { state: "running" } });
+                child("helper", { sessionUpdate: "tool_call", toolCallId: "call", title: "Edit clip", name: "mcp__beutl__edit",
+                    kind: "edit" });
+                child("helper", { sessionUpdate: "tool_call", toolCallId: "look", title: "Look", kind: "read",
+                    locations: [{ path: "/note.txt" }] });
+                // One that a tool refers to and that says something, but that was never announced.
+                update({ sessionUpdate: "tool_call", toolCallId: "other", title: "Other",
+                    content: [{ type: "session", sessionId: "phantom" }] });
+                child("phantom", { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Unannounced" } });
+                active.asks = [["helper", "call"], ["helper", "call"], ["helper", "look"], ["stranger", "call"], ["phantom", "call"]];
+                askNext();
+                break;
+            }
+            if (prompt === "child permission pending") {
+                active.childPending = true;
+                update({ sessionUpdate: "subagent_update", sessionId: "helper", title: "Helper", state: { state: "running" } });
+                ask("helper", "call", "child-pending");
+                break;
+            }
             if (prompt === "nested") {
-                const child = (sessionId, update) => message("session/update", { sessionId, update });
                 const patch = (sessionId, fields) => update({ sessionUpdate: "subagent_update", sessionId, ...fields });
                 const reference = sessionId => ({ type: "session", sessionId });
                 const running = { state: "running" };
@@ -257,7 +332,10 @@ function acp(frame) {
         case "session/cancel":
             assert.equal(params.sessionId, sessionId);
             mark(method);
-            reply(active.id, { stopReason: "cancelled" });
+            if (active.childPending) {
+                active.cancelled = true;
+                ask("helper", "call", "child-late");
+            } else reply(active.id, { stopReason: "cancelled" });
             break;
         default:
             throw new Error("Unexpected ACP frame " + JSON.stringify(frame));

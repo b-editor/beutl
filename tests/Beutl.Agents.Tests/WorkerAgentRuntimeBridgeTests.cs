@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Agents;
 using Microsoft.Extensions.Logging;
 
@@ -1428,7 +1429,8 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var result = await bridge.RunTurnAsync(Turn(session, "nested"), _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
         Assert.That(ReadMockLog(), Does.Contain("subagents enabled"));
-        Assert.That(permissions, Is.Zero);
+        // The child's request at the end of the turn is the user's to answer.
+        Assert.That(permissions, Is.EqualTo(1));
         const string a = "subagent:child-a", b = "subagent:child-b";
         var starts = timeline.OfType<AgentToolCallStarted>().ToArray();
         var first = starts.Where(row => row.ToolCallId == a).ToArray();
@@ -1468,6 +1470,279 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single(row => row.ParentToolCallId == id).Text,
                 Is.EqualTo("Think " + id["subagent:".Length..]));
         }
+    }
+
+    [Test]
+    public async Task AcpAsksTheUserForAChildsPermission()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var requests = new ConcurrentQueue<AgentPermissionRequest>();
+        bridge.PermissionHandler = (request, _) =>
+        {
+            requests.Enqueue(request);
+            return Task.FromResult(requests.Count == 1 ? AgentPermissionDecision.AllowOnce : AgentPermissionDecision.RejectOnce);
+        };
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "child permission") with
+        {
+            Attachments = [new("/note.txt", "Note", "text/plain", null, false)]
+        }, _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog().Where(line => line.StartsWith("asked ", StringComparison.Ordinal)), Is.EqualTo(new[]
+            {
+                "asked helper call=allow", "asked helper call=deny", "asked helper look=allow",
+                "asked stranger call=cancelled", "asked phantom call=cancelled"
+            }));
+            // The user is asked about the child's call, not the parent's call of the same ID that reads a file the user sent.
+            // The child's own read of that file is allowed without asking, as the root's is.
+            Assert.That(requests.Select(request => (request.ToolName, request.McpServerName, request.IsReadOnly)),
+                Is.EqualTo(new (string, string?, bool)[] { ("mcp__beutl__edit", "beutl", false), ("mcp__beutl__edit", "beutl", false) }));
+        });
+    }
+
+    [Test]
+    public async Task CancellingAcpTurnCancelsAChildsPermission()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        bridge.PermissionHandler = async (_, token) =>
+        {
+            Interlocked.Increment(ref asked);
+            requested.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return AgentPermissionDecision.AllowOnce;
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled.TrySetResult();
+                throw;
+            }
+        };
+
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "child permission pending");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await Task.WhenAny(requested.Task, running).WaitAsync(_timeout.Token);
+        Assert.That(requested.Task.IsCompleted, Is.True, "The child's request did not reach the user.");
+        await bridge.CancelTurnAsync(turn.ThreadId, turn.TurnId, _timeout.Token);
+        await cancelled.Task.WaitAsync(_timeout.Token);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
+        // A request that comes after the turn was cancelled is not asked either.
+        Assert.That(ReadMockLog(), Does.Contain("asked after cancel=cancelled"));
+        Assert.That(asked, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AcpChildStaysUnderTheFirstToolOfItsAnnouncerThatRefersToIt()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+
+        // A child is announced by the root session or by another child, whose tools start it, wait for it, send to it and close
+        // it. Tools of other sessions refer to it too: a sibling's, and for a child of a child the root's. Each child gets these
+        // and its announcement in every order.
+        var steps = new List<object?[]> { new object?[] { null, Subagent("peer") }, new object?[] { null, Subagent("host") } };
+        var cases = new List<(string Child, string? Announcer, string[] Order)>();
+        foreach (var (announcer, kinds) in new (string?, string[])[]
+                 {
+                     (null, ["announce", "start", "wait", "send", "close", "sibling"]),
+                     ("host", ["announce", "start", "wait", "close", "root", "sibling"]),
+                     (null, ["announce", "sibling"]),
+                     ("host", ["announce", "root", "sibling"])
+                 })
+        {
+            foreach (string[] order in Permutations(kinds))
+            {
+                string child = $"child-{cases.Count}";
+                cases.Add((child, announcer, order));
+                foreach (string kind in order)
+                {
+                    string tool = $"{kind}-{child}";
+                    object?[] step = kind switch
+                    {
+                        "announce" => [announcer, Subagent(child)],
+                        "sibling" => ["peer", ToolCall(tool, child)],
+                        "root" => [null, ToolCall(tool, child)],
+                        // A wait can be for several children.
+                        "wait" => [announcer, ToolCall(tool, child, "peer")],
+                        _ => [announcer, ToolCall(tool, child)]
+                    };
+                    steps.Add(step);
+                }
+            }
+        }
+
+        var result = await bridge.RunTurnAsync(ScriptedTurn(session, steps), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+
+        var starts = timeline.OfType<AgentToolCallStarted>().ToArray();
+        var ids = starts.DistinctBy(row => row.ToolName).ToDictionary(row => row.ToolName, row => row.ToolCallId);
+        var rows = starts.ToLookup(row => row.ToolCallId, row => row.ParentToolCallId);
+        var wrong = new List<string>();
+        foreach (var (child, announcer, order) in cases)
+        {
+            string? enclosing = announcer is null ? null : "subagent:" + announcer;
+            // Only a tool of the announcer's own session can have started it.
+            string? first = order.FirstOrDefault(kind => kind is "start" or "wait" or "send" or "close");
+            string?[] expected = first is null ? [enclosing]
+                : Array.IndexOf(order, first) < Array.IndexOf(order, "announce") ? [ids[$"{first}-{child}"]]
+                : [enclosing, ids[$"{first}-{child}"]];
+            // Where the row sits, each time that changes.
+            var actual = new List<string?>();
+            foreach (string? parent in rows["subagent:" + child])
+            {
+                if (actual.Count == 0 || actual[^1] != parent)
+                    actual.Add(parent);
+            }
+            if (!actual.SequenceEqual(expected))
+                wrong.Add($"{announcer ?? "root"}: {string.Join(" ", order)} -> {string.Join(" ", actual.Select(id => id ?? "top"))}");
+        }
+        Assert.That(wrong, Is.Empty, $"{wrong.Count} of {cases.Count} orders");
+    }
+
+    [Test]
+    public async Task AcpChildrenKeepTheirRowsAndLabelsAcrossTurns()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        int asked = 0;
+        bridge.PermissionHandler = (_, _) =>
+        {
+            Interlocked.Increment(ref asked);
+            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+        };
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+
+        // A child in the background goes on after the turn that started it, between turns and into the next one.
+        var first = ScriptedTurn(session,
+        [
+            [null, Subagent("a", "running", "Render check", "Reviewer")],
+            [null, ToolCall("spawn", "a")],
+            [null, Says("Started it.", "root")],
+            ["a", ToolCall("frames")],
+            // A child of its own, which it tells of itself.
+            ["a", Subagent("g", "running", "Frames")],
+            ["$reply", null],
+            ["a", Says("between turns ", "words")],
+            ["$ask", "a"]
+        ]);
+        var second = ScriptedTurn(session,
+        [
+            ["a", new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = "frames", ["status"] = "completed" }],
+            ["a", Says("and after", "words")],
+            ["a", Subagent("g", "idle")],
+            [null, Subagent("a", "idle")]
+        ]);
+        // A later turn gives it more work.
+        var third = ScriptedTurn(session,
+        [
+            [null, ToolCall("send", "a")],
+            [null, Subagent("a", "running")],
+            ["a", Subagent("g", "running")],
+            ["a", Subagent("g", "idle")],
+            ["a", Says("Second answer", "more")],
+            [null, Subagent("a", "idle")]
+        ]);
+        foreach (var turn in new[] { first, second, third })
+        {
+            var result = await bridge.RunTurnAsync(turn, _timeout.Token);
+            Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        }
+
+        // A session that is loaded again replays the announcement, which brings the labels back and nothing else.
+        await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
+        var reloaded = session with
+        {
+            ExternalSessionId = "acp-saved-session",
+            Environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ACP_REPLAY_CHILD"] = "1" }
+        };
+        await bridge.OpenSessionAsync(reloaded, _timeout.Token);
+        // It says something more without new work, which the current turn takes, and is then given more.
+        var fourth = ScriptedTurn(reloaded, [["a", Says("trailing words", "late")]]);
+        var fifth = ScriptedTurn(reloaded,
+            [[null, ToolCall("resend", "a")], [null, Subagent("a", "running")], [null, Subagent("a", "idle")]]);
+        foreach (var turn in new[] { fourth, fifth })
+            Assert.That((await bridge.RunTurnAsync(turn, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+
+        const string a = "subagent:a";
+        var rows = timeline.OfType<AgentToolCallStarted>().Where(row => row.ToolCallId == a).ToArray();
+        // Its row stays in the turn that holds it until its work ends, and new work in a later turn gets a row in that one.
+        Guid?[] turns = [first.TurnId, third.TurnId, fourth.TurnId, fifth.TurnId];
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows.Select(row => row.TurnId).Distinct(), Is.EqualTo(turns));
+            Assert.That(rows.Select(row => (row.BackgroundTitle, row.Subagent?.Role)),
+                Is.All.EqualTo(((string?)"Render check", (string?)"Reviewer")));
+            Assert.That(rows.GroupBy(row => row.TurnId).Select(turn => turn.Last().ParentToolCallId),
+                Is.EqualTo(new[] { "spawn", "send", null, "resend" }));
+            Assert.That(timeline.OfType<AgentToolCallStarted>().Where(row => row.TurnId == second.TurnId), Is.Empty);
+            // Every row ends, the one made for words that came after its work had ended too.
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Where(row => row.ToolCallId == a)
+                .Select(row => (row.TurnId, row.Status)),
+                Is.EqualTo(turns.Select(turn => (turn, AgentToolStatus.Completed))));
+            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Select(row => (row.TurnId, row.ParentToolCallId, row.Text)),
+                Is.EqualTo(new (Guid?, string?, string)[]
+                {
+                    (first.TurnId, null, "Started it."),
+                    (first.TurnId, a, "between turns and after"),
+                    (third.TurnId, a, "Second answer"),
+                    (fourth.TurnId, a, "trailing words")
+                }));
+            Assert.That(timeline.OfType<AgentAssistantTextDelta>().Where(row => row.ParentToolCallId is not null)
+                .Select(row => (row.TurnId, row.Text)), Is.EqualTo(new (Guid?, string)[]
+                {
+                    (first.TurnId, "between turns "), (first.TurnId, "and after"), (third.TurnId, "Second answer"),
+                    (fourth.TurnId, "trailing words")
+                }));
+            // The child's own call ends in the turn that holds it too.
+            var frames = timeline.OfType<AgentToolCallStarted>().Single(row => row.ToolName == "frames");
+            Assert.That(frames.ParentToolCallId, Is.EqualTo(a));
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single(row => row.ToolCallId == frames.ToolCallId).TurnId,
+                Is.EqualTo(first.TurnId));
+            // A child of a child follows the row that it is under.
+            Assert.That(timeline.OfType<AgentToolCallStarted>().Where(row => row.ToolCallId == "subagent:g")
+                    .Select(row => (row.TurnId, row.ParentToolCallId, row.BackgroundTitle)),
+                Is.EqualTo(new (Guid?, string?, string?)[] { (first.TurnId, a, "Frames"), (third.TurnId, a, "Frames") }));
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Where(row => row.ToolCallId == "subagent:g")
+                    .Select(row => row.TurnId),
+                Is.EqualTo(new Guid?[] { first.TurnId, third.TurnId }));
+            // No turn can ask the user between turns.
+            Assert.That(ReadMockLog(), Does.Contain("asked a=cancelled"));
+            Assert.That(asked, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task AcpChildGivenMoreWorkSitsUnderTheCallThatGaveIt()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.Acp, "acp");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var first = ScriptedTurn(session, [[null, Subagent("a", "running")], [null, ToolCall("spawn", "a")]]);
+        // It ends in the next turn, after the parent has waited for it, and is then given more work.
+        var second = ScriptedTurn(session,
+        [
+            [null, ToolCall("wait", "a")], [null, Subagent("a", "idle")],
+            [null, ToolCall("send", "a")], [null, Subagent("a", "running")]
+        ]);
+        foreach (var turn in new[] { first, second })
+            Assert.That((await bridge.RunTurnAsync(turn, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+
+        Assert.That(timeline.OfType<AgentToolCallStarted>().Where(row => row.ToolCallId == "subagent:a")
+                .Select(row => (row.TurnId, row.ParentToolCallId)),
+            Is.EqualTo(new (Guid?, string?)[] { (first.TurnId, null), (first.TurnId, "spawn"), (second.TurnId, "send") }));
     }
 
     [Test]
@@ -1663,6 +1938,48 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     private static AgentTurnRequest Turn(AgentSessionOpenRequest session, string text) => new(session.ThreadId, Guid.NewGuid(), text);
+
+    // The ACP mock agent plays the steps in order: each is a session, null for the root one, and what it sends. "$reply" ends
+    // the turn there, and "$ask" has a session ask for permission.
+    private AgentTurnRequest ScriptedTurn(AgentSessionOpenRequest session, IEnumerable<object?[]> steps)
+    {
+        string script = $"script-{Guid.NewGuid():N}.json";
+        File.WriteAllText(Path.Combine(_directory.FullName, script), JsonSerializer.Serialize(steps));
+        return Turn(session, "script " + script);
+    }
+
+    private static JsonObject Subagent(string child, string? state = null, string? title = null, string? description = null)
+    {
+        var update = new JsonObject { ["sessionUpdate"] = "subagent_update", ["sessionId"] = child };
+        if (state is not null)
+            update["state"] = new JsonObject { ["state"] = state };
+        if (title is not null)
+            update["title"] = title;
+        if (description is not null)
+            update["description"] = description;
+        return update;
+    }
+
+    private static JsonObject ToolCall(string toolCallId, params string[] children) => new()
+    {
+        ["sessionUpdate"] = "tool_call",
+        ["toolCallId"] = toolCallId,
+        ["title"] = toolCallId,
+        ["content"] = new JsonArray(
+            [.. children.Select(child => (JsonNode)new JsonObject { ["type"] = "session", ["sessionId"] = child })])
+    };
+
+    private static JsonObject Says(string text, string messageId) => new()
+    {
+        ["sessionUpdate"] = "agent_message_chunk",
+        ["messageId"] = messageId,
+        ["content"] = new JsonObject { ["type"] = "text", ["text"] = text }
+    };
+
+    private static IEnumerable<string[]> Permutations(string[] items)
+        => items.Length < 2 ? [items]
+            : items.SelectMany(first => Permutations([.. items.Where(item => item != first)])
+                .Select(rest => (string[])[first, .. rest]));
 
     private AgentModelListRequest DiscoveryRequest(AgentProviderKind kind, string mockMode)
     {
