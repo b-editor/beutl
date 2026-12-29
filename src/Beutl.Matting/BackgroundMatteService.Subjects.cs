@@ -1,0 +1,343 @@
+﻿using Beutl.Media;
+using Beutl.Media.Mattes;
+using Microsoft.Extensions.Logging;
+using SkiaSharp;
+
+namespace Beutl.Matting;
+
+// Following picked subjects on the worker thread. A track is followed frame by frame from its anchor, and the mattes of the wanted frames
+// that it passes are made on the way, while their pictures are at hand.
+public sealed partial class BackgroundMatteService
+{
+    private const string TrackExtension = ".track";
+    // The tracks whose state is kept, so that going on does not read the file and the last frames again.
+    private const int MaxTracks = 8;
+    // Frames read at once while following backwards, as reading one before the last costs a seek.
+    private const int BackwardChunk = 16;
+    private const int MaxPictures = BackwardChunk + 4;
+    // Each takes some 16 MB, and the subjects on one frame share it.
+    private const int MaxEncoded = 2;
+
+    private readonly Dictionary<string, TrackFile> _trackFiles = new(StringComparer.Ordinal);
+    // The newest first, on the worker thread alone.
+    private readonly LinkedList<TrackState> _tracks = [];
+    private readonly LinkedList<((string Source, int Frame) Key, SKBitmap Picture)> _pictures = [];
+    private readonly LinkedList<((string Source, int Frame) Key, IEncodedFrame Frame)> _encoded = [];
+
+    // What following one subject needs: the file it is in, and the files of its mattes.
+    private sealed record TrackPlan(BackgroundMatteSubject Subject, MatteSources Sources)
+    {
+        public SubjectAnchors Anchors => Sources.Anchors!;
+    }
+
+    private sealed class TrackState(string path, int direction, SubjectTracker tracker, int last)
+    {
+        public string Path => path;
+
+        public int Direction => direction;
+
+        public SubjectTracker Tracker => tracker;
+
+        // The frame that was followed last, and may have been skipped where it could not be read.
+        public int Last { get; set; } = last;
+    }
+
+    private enum TrackStep
+    {
+        // The matte of the frame is there.
+        Made,
+        // A step was taken towards it.
+        Stepped,
+        // It cannot be reached: a frame on the way cannot be read, or the video ends before it.
+        Unreachable,
+        PastEnd,
+    }
+
+    // Takes one step towards the matte of a frame: follows one subject by one frame, or, where every subject that rules the frame has been
+    // followed to it, makes the matte. isWanted says which frames passed on the way get their mattes at once.
+    private TrackStep Advance(
+        TrackPlan plan, int target, IMatteModel model, ITrackerModel tracker, Func<int, bool> isWanted, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (SubjectAnchor anchor in plan.Anchors.Ruling(target))
+        {
+            TrackFile file = GetTrackFile(plan, anchor);
+            if (file.Contains(target))
+                continue;
+
+            return Step(plan, anchor, file, target, model, tracker, isWanted);
+        }
+
+        return TryCompose(plan, target, model) ? TrackStep.Made : TrackStep.Unreachable;
+    }
+
+    private TrackStep Step(
+        TrackPlan plan, SubjectAnchor anchor, TrackFile file, int target, IMatteModel model, ITrackerModel tracker, Func<int, bool> isWanted)
+    {
+        int direction = target >= anchor.Frame ? 1 : -1;
+        if (!file.Contains(anchor.Frame))
+        {
+            if (TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? picked) != FrameRead.Read)
+                return TrackStep.Unreachable;
+
+            file.Add(anchor.Frame, TrackEntry.Of(SubjectTracker.Select(tracker, picked!, anchor.Clicks)));
+            MakeOnTheWay(plan, anchor.Frame, model, isWanted);
+            return TrackStep.Stepped;
+        }
+
+        TrackState state = GetTrack(plan, anchor, file, direction, tracker);
+        // The frame was passed before and could not be read.
+        if ((state.Last - target) * direction >= 0)
+            return TrackStep.Unreachable;
+
+        int next = state.Last + direction;
+        FrameRead read = TryEncode(plan, next, tracker, direction < 0, out IEncodedFrame? frame);
+        if (read == FrameRead.PastEnd)
+            return TrackStep.PastEnd;
+
+        state.Last = next;
+        // The track goes on past a frame that cannot be read, which is tried again when the track is taken up again.
+        if (read != FrameRead.Read)
+            return next == target ? TrackStep.Unreachable : TrackStep.Stepped;
+
+        file.Add(next, state.Tracker.Follow(frame!));
+        MakeOnTheWay(plan, next, model, isWanted);
+        return TrackStep.Stepped;
+    }
+
+    // The state of a track: what is left of the last time, or taken up again from the file.
+    private TrackState GetTrack(TrackPlan plan, SubjectAnchor anchor, TrackFile file, int direction, ITrackerModel tracker)
+    {
+        string path = GetTrackPath(plan, anchor);
+        for (LinkedListNode<TrackState>? node = _tracks.First; node != null; node = node.Next)
+        {
+            if (node.Value.Path == path && node.Value.Direction == direction)
+            {
+                _tracks.Remove(node);
+                _tracks.AddFirst(node);
+                return node.Value;
+            }
+        }
+
+        int last = anchor.Frame;
+        while (last + direction >= 0 && file.Contains(last + direction))
+            last += direction;
+
+        if (!file.TryGet(anchor.Frame, out TrackEntry? picked)
+            || TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? pickedFrame) != FrameRead.Read)
+        {
+            throw new BackgroundMatteException($"{plan.Subject.Path} could not be read.");
+        }
+
+        var state = new TrackState(path, direction, SubjectTracker.Start(tracker, pickedFrame!, picked!), anchor.Frame);
+        // Only what the memory keeps of the frames that were followed: the pointers of the last ones, and the pictures of the very last.
+        int first = direction > 0
+            ? Math.Max(anchor.Frame + 1, last - (SubjectTracker.Pointers - 2))
+            : Math.Min(anchor.Frame - 1, last + (SubjectTracker.Pointers - 2));
+        for (int frame = first; (last - frame) * direction >= 0; frame += direction)
+        {
+            if (!file.TryGet(frame, out TrackEntry? entry))
+                break;
+            IEncodedFrame? encoded = null;
+            if ((last - frame) * direction < SubjectTracker.Memories - 1
+                && TryEncode(plan, frame, tracker, false, out encoded) != FrameRead.Read)
+            {
+                encoded = null;
+            }
+
+            state.Tracker.Recall(encoded, entry!);
+        }
+
+        state.Last = last;
+        _tracks.AddFirst(state);
+        while (_tracks.Count > MaxTracks)
+            _tracks.RemoveLast();
+        return state;
+    }
+
+    private void MakeOnTheWay(TrackPlan plan, int frame, IMatteModel model, Func<int, bool> isWanted)
+    {
+        if (isWanted(frame) && plan.Anchors.Ruling(frame).All(anchor => GetTrackFile(plan, anchor).Contains(frame)))
+            TryCompose(plan, frame, model);
+    }
+
+    // Makes the matte of a frame to which every subject that rules it has been followed, unless it is there already.
+    private bool TryCompose(TrackPlan plan, int frame, IMatteModel model)
+    {
+        MatteFile file = plan.Sources.Own(frame);
+        if (file.Contains((UInt128)frame))
+            return true;
+
+        var masks = new List<float[]>();
+        foreach (SubjectAnchor anchor in plan.Anchors.Ruling(frame))
+        {
+            if (!GetTrackFile(plan, anchor).TryGet(frame, out TrackEntry? entry))
+                return false;
+            if (entry!.IsThere)
+                masks.Add(entry.Logits);
+        }
+
+        if (ReadPicture(plan, frame, false, out SKBitmap? picture) != FrameRead.Read)
+            return false;
+
+        BackgroundMatte matte = SubjectMatte.Compose(picture!, masks, model);
+        file.Add((UInt128)frame, matte);
+        OnAdded(file, (UInt128)frame, matte);
+        NotifyPicked(file, frame);
+        return true;
+    }
+
+    // Whether every subject that rules a frame has been followed to it, so that its matte takes no more than one look by the matte model.
+    private bool IsFollowed(TrackPlan plan, int frame)
+        => plan.Anchors.Ruling(frame).All(anchor => GetTrackFile(plan, anchor).Contains(frame));
+
+    // Whether one of the picked subjects is not on a frame, as far as it has been followed to it.
+    private bool IsHidden(TrackPlan plan, int frame)
+        => plan.Anchors.Ruling(frame).Any(anchor => GetTrackFile(plan, anchor).TryGetPresence(frame, out bool isThere) && !isThere);
+
+    private void NotifyPicked(MatteFile file, int frame)
+    {
+        bool wasMissed;
+        lock (_lock)
+        {
+            // The frames around those that the preview asked for steady them, so they are drawn again as well.
+            wasMissed = _missed.Remove((file, (UInt128)frame))
+                || _missed.Any(missed => missed.Key <= int.MaxValue && Math.Abs((int)missed.Key - frame) <= 2);
+        }
+
+        if (wasMissed)
+            MatteAdded?.Invoke(this, EventArgs.Empty);
+    }
+
+    private string GetTrackPath(TrackPlan plan, SubjectAnchor anchor)
+    {
+        string name = $"{plan.Sources.Source}-{MatteModelNames.Tracker}-{anchor.Hash}{TrackExtension}";
+        return GetMatteFolder(plan.Subject.Folder) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
+    }
+
+    private TrackFile GetTrackFile(TrackPlan plan, SubjectAnchor anchor)
+    {
+        string path = GetTrackPath(plan, anchor);
+        string cached = Path.Combine(_cacheFolder, Path.GetFileName(path));
+        lock (_lock)
+        {
+            if (!_trackFiles.TryGetValue(path, out TrackFile? file))
+                _trackFiles[path] = file = new TrackFile(path, path == cached ? null : cached);
+            return file;
+        }
+    }
+
+    private enum FrameRead
+    {
+        Read,
+        Failed,
+        PastEnd,
+    }
+
+    private FrameRead TryEncode(TrackPlan plan, int index, ITrackerModel tracker, bool isBackwards, out IEncodedFrame? frame)
+    {
+        (string, int) key = (plan.Sources.Source, index);
+        for (LinkedListNode<((string, int) Key, IEncodedFrame Frame)>? node = _encoded.First; node != null; node = node.Next)
+        {
+            if (node.Value.Key == key)
+            {
+                _encoded.Remove(node);
+                _encoded.AddFirst(node);
+                frame = node.Value.Frame;
+                return FrameRead.Read;
+            }
+        }
+
+        frame = null;
+        FrameRead read = ReadPicture(plan, index, isBackwards, out SKBitmap? picture);
+        if (read != FrameRead.Read)
+            return read;
+
+        frame = tracker.Encode(picture!);
+        _encoded.AddFirst((key, frame));
+        while (_encoded.Count > MaxEncoded)
+        {
+            _encoded.Last!.Value.Frame.Dispose();
+            _encoded.RemoveLast();
+        }
+
+        return FrameRead.Read;
+    }
+
+    // The picture stays the cache's. Backwards, the frames before it are read along with it.
+    private FrameRead ReadPicture(TrackPlan plan, int index, bool isBackwards, out SKBitmap? picture)
+    {
+        if (FindPicture((plan.Sources.Source, index), out picture))
+            return FrameRead.Read;
+
+        int first = isBackwards && !plan.Subject.IsStill ? Math.Max(0, index - BackwardChunk + 1) : index;
+        for (int number = first; number < index; number++)
+        {
+            if (!FindPicture((plan.Sources.Source, number), out _))
+                Read(plan, number);
+        }
+
+        FrameRead read = Read(plan, index);
+        FindPicture((plan.Sources.Source, index), out picture);
+        return read;
+    }
+
+    private FrameRead Read(TrackPlan plan, int index)
+    {
+        BackgroundMatteSubject subject = plan.Subject;
+        var frame = new MediaFrame(subject.Path, subject.IsStill ? null : index, subject.Deinterlace);
+        SKBitmap? picture;
+        try
+        {
+            if (!TryReadPicture(frame, plan.Sources.Source, out picture))
+                return FrameRead.Failed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackgroundMatteException)
+        {
+            s_logger.LogWarning(ex, "Could not read a frame to follow subjects on");
+            return FrameRead.Failed;
+        }
+
+        if (picture == null)
+            return FrameRead.PastEnd;
+
+        _pictures.AddFirst(((plan.Sources.Source, index), picture));
+        while (_pictures.Count > MaxPictures)
+        {
+            _pictures.Last!.Value.Picture.Dispose();
+            _pictures.RemoveLast();
+        }
+
+        return FrameRead.Read;
+    }
+
+    private bool FindPicture((string, int) key, out SKBitmap? picture)
+    {
+        for (LinkedListNode<((string, int) Key, SKBitmap Picture)>? node = _pictures.First; node != null; node = node.Next)
+        {
+            if (node.Value.Key == key)
+            {
+                _pictures.Remove(node);
+                _pictures.AddFirst(node);
+                picture = node.Value.Picture;
+                return true;
+            }
+        }
+
+        picture = null;
+        return false;
+    }
+
+    private void DisposeTracks()
+    {
+        _tracks.Clear();
+        foreach (((string, int) _, IEncodedFrame frame) in _encoded)
+            frame.Dispose();
+        _encoded.Clear();
+        foreach (((string, int) _, SKBitmap picture) in _pictures)
+            picture.Dispose();
+        _pictures.Clear();
+        foreach (TrackFile file in _trackFiles.Values)
+            file.Dispose();
+    }
+}

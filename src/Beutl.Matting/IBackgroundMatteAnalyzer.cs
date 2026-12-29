@@ -1,4 +1,5 @@
-﻿using Beutl.Media.Mattes;
+﻿using Beutl.Media;
+using Beutl.Media.Mattes;
 using Beutl.RuntimeComponents;
 
 namespace Beutl.Matting;
@@ -52,6 +53,12 @@ public sealed record BackgroundMatteAnalysisStatus(
 {
     /// <summary>The wanted frames that have their matte.</summary>
     public int MadeFrames => WantedFrames - Missing.Count;
+
+    /// <summary>
+    /// The wanted frames on which a picked subject is not, as far as they have been followed, as when it has left the picture or
+    /// something covers it. Its place is transparent there.
+    /// </summary>
+    public MatteFrameSet HiddenFrames { get; init; } = MatteFrameSet.Empty;
 }
 
 /// <summary>How much a render would have to analyse first.</summary>
@@ -71,6 +78,18 @@ public interface IBackgroundMatteAnalyzer
     /// Whether the accuracy chooses between two models here: the model of the operating system and the one that Beutl downloads.
     /// </summary>
     bool HasAccuracyChoice { get; }
+
+    // Whether this computer can follow picked subjects. There is no ONNX Runtime for a Mac with an Intel processor.
+    bool CanPickSubjects { get; }
+
+    // Where the download that picking needs stands, or null where none is on its way or has failed. AnalysesChanged tells of changes.
+    BackgroundMattePickerDownload? PickerDownload { get; }
+
+    // Looks at a picture, a frame of a video or an image as it is decoded, so that the clicks on it are answered quickly. Asking for it
+    // starts the download of the model that follows subjects, also again after it failed.
+    ISubjectPicker OpenPicker(Bitmap picture);
+
+    void CancelPickerDownload();
 
     /// <summary>Gets the analysis of a file for a new owner, who then says which of its frames are wanted.</summary>
     IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject);
@@ -101,4 +120,16 @@ public interface IBackgroundMatteAnalysis : IDisposable
 
     /// <summary>Tries again after a failure.</summary>
     void Retry();
+}
+
+// The download of the model that follows subjects, while it is fetched or after it failed.
+public sealed record BackgroundMattePickerDownload(long DownloadedBytes, long? DownloadSize, RuntimeComponentFailure? Failure);
+
+// The subjects that clicks pick on one picture.
+public interface ISubjectPicker : IDisposable
+{
+    // The subject that the clicks pick, applied in their order, as a matte of 256 x 256 over the whole picture whose values are how
+    // sure the model is, or null where they pick nothing. The frame and the subject of the clicks do not matter here. A later call
+    // answers for an earlier one that is still waiting, which is canceled.
+    Task<BackgroundMatte?> SelectAsync(IReadOnlyList<BackgroundRemovalPick> clicks, CancellationToken cancellationToken);
 }
