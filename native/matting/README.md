@@ -21,4 +21,12 @@ To try a file before it is published, set `BEUTL_MATTING_MODELS` to its folder.
 
 ## Publishing
 
-The files are assets of the release `matting-models-<n>` of this repository. They never change once Beutl refers to them: a new model is a new release, with its number in `BackgroundModelComponent`.
+The files are assets of the release `matting-models-<n>` of this repository. A published release cannot be changed, so a new model is a new release, with its number in `BackgroundModelComponent`.
+
+Publish it as a **pre-release**. A full release would be registered as a version of Beutl (`reflect-release.yml`), and offered as the latest one. `publish-nuget.yml` starts for a pre-release as well, finds no package in it, and fails without publishing anything.
+
+```bash
+gh release create matting-models-<n> birefnet-lite-768.onnx --prerelease --latest=false --notes-file notes.md
+```
+
+The notes have the source, the checksum and the license of the model.

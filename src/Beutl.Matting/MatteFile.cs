@@ -18,28 +18,45 @@ internal sealed class MatteFile : IDisposable
     private const int Window = 20;
     // More than any model makes.
     private const int MaxSide = 4096;
+    // Far more than a matte takes, and little enough to be read without a second thought.
+    private const int MaxDataLength = 4 * 1024 * 1024;
     // Playback asks for the frames around each frame, so nearly all of them were read for the frame before.
     private const int MaxDecoded = 8;
     private static readonly ILogger s_logger = Log.CreateLogger<MatteFile>();
     private static ReadOnlySpan<byte> Header => "BTMT\u0001\0\0\0"u8;
 
     private readonly string _path;
+    private readonly string? _overflowPath;
     private readonly Lock _lock = new();
     private readonly Dictionary<UInt128, (long Offset, int Length)> _entries = [];
-    // For this process alone, where the file cannot be written.
+    // For this process alone, where neither file can be written.
     private readonly Dictionary<UInt128, byte[]> _unwritten = [];
     private readonly LinkedList<(UInt128 Key, BackgroundMatte Matte)> _decoded = [];
+    private MatteFile? _overflow;
     private SafeFileHandle? _handle;
     private bool _isWritable;
     private long _end;
 
-    public MatteFile(string path)
+    // What cannot be written to the file, as in a project that is read-only or that another process has open, goes to the other one.
+    public MatteFile(string path, string? overflowPath = null)
     {
         _path = path;
+        _overflowPath = overflowPath;
         lock (_lock)
         {
             if (File.Exists(path))
                 Open();
+            if (overflowPath != null && File.Exists(overflowPath))
+                _overflow = new MatteFile(overflowPath);
+        }
+    }
+
+    public bool IsEmpty
+    {
+        get
+        {
+            lock (_lock)
+                return _entries.Count == 0 && _unwritten.Count == 0 && _overflow?.IsEmpty != false;
         }
     }
 
@@ -68,7 +85,7 @@ internal sealed class MatteFile : IDisposable
             }
             else if (!_unwritten.TryGetValue(key, out data))
             {
-                return false;
+                return _overflow?.TryGet(key, out matte) == true;
             }
         }
 
@@ -95,7 +112,7 @@ internal sealed class MatteFile : IDisposable
     public bool Contains(UInt128 key)
     {
         lock (_lock)
-            return _entries.ContainsKey(key) || _unwritten.ContainsKey(key);
+            return _entries.ContainsKey(key) || _unwritten.ContainsKey(key) || _overflow?.Contains(key) == true;
     }
 
     public void Add(UInt128 key, BackgroundMatte? matte)
@@ -106,7 +123,11 @@ internal sealed class MatteFile : IDisposable
             if (_entries.ContainsKey(key))
                 return;
 
-            if (!TryWrite(key, data))
+            if (TryWrite(key, data))
+                return;
+            if (_overflowPath != null)
+                (_overflow ??= new MatteFile(_overflowPath)).Add(key, matte);
+            else
                 _unwritten[key] = data;
         }
     }
@@ -117,6 +138,7 @@ internal sealed class MatteFile : IDisposable
         {
             _handle?.Dispose();
             _handle = null;
+            _overflow?.Dispose();
         }
     }
 
@@ -198,7 +220,7 @@ internal sealed class MatteFile : IDisposable
         while (position + EntryHeaderSize <= length && RandomAccess.Read(_handle!, header, position) == EntryHeaderSize)
         {
             int size = BinaryPrimitives.ReadInt32LittleEndian(header[16..]);
-            if (size < 0 || position + EntryHeaderSize + size > length)
+            if (size is < 0 or > MaxDataLength || position + EntryHeaderSize + size > length)
                 break;
 
             _entries[BinaryPrimitives.ReadUInt128LittleEndian(header)] = (position + EntryHeaderSize, size);

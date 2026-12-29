@@ -35,11 +35,10 @@ internal sealed class MatteModels(RuntimeComponentManager components, string cac
     {
         if (accuracy == BackgroundRemovalAccuracy.Standard && VisionModel.IsSupported)
             return MatteModelNames.Vision;
-        return _runtimeInstaller != null ? MatteModelNames.BiRefNet : VisionModel.IsSupported ? MatteModelNames.Vision : null;
+        if (_runtimeInstaller == null)
+            return VisionModel.IsSupported ? MatteModelNames.Vision : null;
+        return accuracy == BackgroundRemovalAccuracy.High ? MatteModelNames.BiRefNet : MatteModelNames.BiRefNetForStandard;
     }
-
-    public bool CanRun(string name)
-        => name == MatteModelNames.Vision ? VisionModel.IsSupported : _runtimeInstaller != null;
 
     public IMatteModel? TryGet(string name)
     {

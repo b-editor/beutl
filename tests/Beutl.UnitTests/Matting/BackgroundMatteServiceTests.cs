@@ -7,6 +7,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
+using Microsoft.Extensions.Time.Testing;
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Matting;
@@ -150,38 +151,134 @@ public sealed class BackgroundMatteServiceTests
         });
     }
 
+    // Its frames are a step brighter, which the reader of the first one would not show.
     [Test]
-    public void Another_video_at_the_same_place_has_mattes_of_its_own()
+    public void Another_video_at_the_same_place_is_read_anew()
     {
         using var models = new Models();
         using BackgroundMatteService service = Create(models);
         service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
 
-        File.WriteAllText(VideoPath, "another video");
-        service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
-
-        Assert.That(models.Seen, Is.EqualTo(new[] { 4, 4 }));
-    }
-
-    // A project from a Mac on another system looks as it did there.
-    [Test]
-    public void What_another_model_made_is_used_where_the_accuracy_allows_it()
-    {
-        using (var mac = new Models { Name = MatteModelNames.Vision })
-        using (BackgroundMatteService service = Create(mac))
-            service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
-
-        using var models = new Models { Name = MatteModelNames.BiRefNet };
-        using BackgroundMatteService again = Create(models);
-        BackgroundMatte? standard = again.FindForFile(Frame(4), Request(reducesFlicker: false));
-        int seenForStandard = models.Seen.Count;
-        again.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false) with { Accuracy = BackgroundRemovalAccuracy.High });
+        File.WriteAllText(VideoPath, "another video, brighter");
+        BackgroundMatte? matte = service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
 
         Assert.Multiple(() =>
         {
-            Assert.That(standard, Is.Not.Null);
-            Assert.That(seenForStandard, Is.Zero);
-            Assert.That(models.Seen, Is.EqualTo(new[] { 4 }));
+            Assert.That(models.Seen, Is.EqualTo(new[] { 4, 5 }));
+            Assert.That(matte!.Values[0], Is.EqualTo(Model.ValueOf(5)));
+        });
+    }
+
+    // A project from a Mac on another system looks as it did there, and the other way round.
+    [TestCase(MatteModelNames.Vision, MatteModelNames.BiRefNetForStandard)]
+    [TestCase(MatteModelNames.BiRefNetForStandard, MatteModelNames.Vision)]
+    public void What_another_computer_made_is_used_as_it_is(string there, string here)
+    {
+        using (var other = new Models { Standard = there })
+        using (BackgroundMatteService service = Create(other))
+            service.FindForFile(Frame(4), Request(waits: true));
+
+        using var models = new Models { Standard = here };
+        using BackgroundMatteService again = Create(models);
+        BackgroundMatte? preview = again.FindForFile(Frame(4), Request());
+        BackgroundMatte? output = again.FindForFile(Frame(4), Request(waits: true));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview!.Values[0], Is.EqualTo(Model.ValueOf(4)));
+            Assert.That(output!.Values[0], Is.EqualTo(Model.ValueOf(4)));
+            Assert.That(models.Seen, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void One_video_does_not_have_the_mattes_of_two_models()
+    {
+        using (var mac = new Models { Standard = MatteModelNames.Vision, Offset = 50 })
+        using (BackgroundMatteService service = Create(mac))
+            service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
+
+        using var models = new Models { Standard = MatteModelNames.BiRefNetForStandard };
+        using BackgroundMatteService again = Create(models);
+        BackgroundMatte? missing = again.FindForFile(Frame(5), Request(waits: true, reducesFlicker: false));
+        BackgroundMatte? meanwhile = again.FindForFile(Frame(4), Request(reducesFlicker: false));
+        BackgroundMatte? output = again.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(missing!.Values[0], Is.EqualTo(Model.ValueOf(5)));
+            Assert.That(meanwhile!.Values[0], Is.EqualTo(Model.ValueOf(4) + 50).Or.EqualTo(Model.ValueOf(4)), "either, as it is made now");
+            Assert.That(output!.Values[0], Is.EqualTo(Model.ValueOf(4)));
+        });
+    }
+
+    // On a Mac, which has both models.
+    [Test]
+    public void Each_accuracy_shows_what_its_own_model_made()
+    {
+        using var models = new Models { Standard = MatteModelNames.Vision };
+        using BackgroundMatteService service = Create(models);
+        BackgroundMatteRequest standard = Request(waits: true, reducesFlicker: false);
+        BackgroundMatteRequest high = standard with { Accuracy = BackgroundRemovalAccuracy.High };
+
+        service.FindForFile(Frame(4), high);
+        service.FindForFile(Frame(4), standard);
+        int seen = models.Seen.Count;
+        service.FindForFile(Frame(4), high);
+        service.FindForFile(Frame(4), standard);
+
+        Assert.That((seen, models.Seen.Count), Is.EqualTo((2, 2)));
+    }
+
+    // Elsewhere both are the same model.
+    [Test]
+    public void The_same_model_does_not_do_a_frame_twice_for_the_other_accuracy()
+    {
+        using var models = new Models { Standard = MatteModelNames.BiRefNetForStandard };
+        using BackgroundMatteService service = Create(models);
+        BackgroundMatteRequest standard = Request(waits: true, reducesFlicker: false);
+
+        service.FindForFile(Frame(4), standard with { Accuracy = BackgroundRemovalAccuracy.High });
+        service.FindForFile(Frame(4), standard);
+
+        Assert.That(models.Seen, Is.EqualTo(new[] { 4 }));
+    }
+
+    // As on a Mac with an Intel processor, where the accuracy High has only Vision as well.
+    [Test]
+    public void A_drawn_picture_is_found_again_where_both_accuracies_have_one_model()
+    {
+        using var models = new Models { Standard = MatteModelNames.Vision, High = MatteModelNames.Vision };
+        using BackgroundMatteService service = Create(models);
+        using Bitmap picture = Gray(3);
+        BackgroundMatteRequest high = Request() with { Accuracy = BackgroundRemovalAccuracy.High };
+
+        service.FindForPicture(picture, high with { Waits = true });
+
+        Assert.That(service.FindForPicture(picture, high), Is.Not.Null);
+    }
+
+    [Test]
+    public void What_a_project_cannot_take_goes_to_the_cache()
+    {
+        using (var models = new Models())
+        using (BackgroundMatteService service = Create(models))
+            service.FindForFile(Frame(4), Request(waits: true, reducesFlicker: false));
+        string file = Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes")).Single();
+        using (var held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        using (var models = new Models())
+        using (BackgroundMatteService service = Create(models))
+        {
+            Assert.That(service.FindForFile(Frame(4), Request(reducesFlicker: false)), Is.Not.Null);
+            service.FindForFile(Frame(5), Request(waits: true, reducesFlicker: false));
+        }
+
+        using var later = new Models();
+        using BackgroundMatteService again = Create(later);
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.FindForFile(Frame(5), Request(reducesFlicker: false)), Is.Not.Null);
+            Assert.That(later.Seen, Is.Empty);
         });
     }
 
@@ -221,6 +318,37 @@ public sealed class BackgroundMatteServiceTests
     }
 
     [Test]
+    public void A_preview_tries_again_a_while_after_a_failure()
+    {
+        using var failed = new AutoResetEvent(false);
+        using var models = new Models { Fails = true };
+        models.Entered = () => failed.Set();
+        var time = new FakeTimeProvider();
+        using BackgroundMatteService service = Create(models, time);
+        using var added = new AutoResetEvent(false);
+        service.MatteAdded += (_, _) => added.Set();
+        BackgroundMatteRequest request = Request(reducesFlicker: false);
+
+        service.FindForFile(Frame(4), request);
+        Assert.That(failed.WaitOne(s_limit), Is.True);
+        // Another frame is done only once the first one has failed for good.
+        models.Fails = false;
+        service.FindForFile(Frame(5), Request(waits: true, reducesFlicker: false));
+        service.FindForFile(Frame(4), request);
+        service.FindForFile(Frame(6), Request(waits: true, reducesFlicker: false));
+        int[] seenAtOnce = [.. models.Seen];
+        time.Advance(BackgroundMatteService.s_retryDelay);
+        service.FindForFile(Frame(4), request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(seenAtOnce, Is.EqualTo(new[] { 5, 6 }));
+            Assert.That(added.WaitOne(s_limit), Is.True);
+            Assert.That(service.FindForFile(Frame(4), request), Is.Not.Null);
+        });
+    }
+
+    [Test]
     public void A_file_that_is_not_there_is_told_to_the_render_that_waits_and_not_to_the_preview()
     {
         using var models = new Models();
@@ -255,11 +383,11 @@ public sealed class BackgroundMatteServiceTests
     private BackgroundMatteRequest Request(bool waits = false, bool reducesFlicker = true)
         => new(ProjectFolder, BackgroundRemovalAccuracy.Standard, reducesFlicker, waits, CancellationToken.None);
 
-    private BackgroundMatteService Create(Models models)
+    private BackgroundMatteService Create(Models models, TimeProvider? time = null)
     {
         var decoders = new DecoderRegistry(new());
         decoders.Register(new NumberedDecoder());
-        return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"));
+        return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"), time);
     }
 
     // Tells the number of a frame, which is its brightness.
@@ -277,13 +405,15 @@ public sealed class BackgroundMatteServiceTests
 
         public BackgroundMatte Find(SKBitmap picture)
         {
+            // Before the test hears of the call, as it may change it for the next one then.
+            bool fails = owner.Fails;
             owner.Entered?.Invoke();
             owner.Gate?.Wait(s_limit);
-            if (owner.Fails)
+            if (fails)
                 throw new InvalidOperationException("The model fails.");
             int number = (int)Math.Round(picture.GetPixelSpan()[0] / 6d);
             owner.Seen.Enqueue(number);
-            return new BackgroundMatte(2, 1, [owner.Lost.Contains(number) ? (byte)0 : ValueOf(number), 0]);
+            return new BackgroundMatte(2, 1, [owner.Lost.Contains(number) ? (byte)0 : (byte)(ValueOf(number) + owner.Offset), 0]);
         }
 
         public void Dispose()
@@ -293,11 +423,16 @@ public sealed class BackgroundMatteServiceTests
 
     private sealed class Models : IMatteModelSource
     {
-        public string Name { get; init; } = MatteModelNames.BiRefNet;
+        public string Standard { get; init; } = MatteModelNames.BiRefNetForStandard;
+
+        public string High { get; init; } = MatteModelNames.BiRefNet;
+
+        // Tells the mattes of two computers apart.
+        public byte Offset { get; init; }
 
         public HashSet<int> Lost { get; } = [];
 
-        public bool Fails { get; init; }
+        public bool Fails { get; set; }
 
         public ManualResetEventSlim? Gate { get; set; }
 
@@ -305,9 +440,7 @@ public sealed class BackgroundMatteServiceTests
 
         public ConcurrentQueue<int> Seen { get; } = new();
 
-        public string? GetName(BackgroundRemovalAccuracy accuracy) => Name;
-
-        public bool CanRun(string name) => name == Name;
+        public string? GetName(BackgroundRemovalAccuracy accuracy) => accuracy == BackgroundRemovalAccuracy.High ? High : Standard;
 
         public IMatteModel? TryGet(string name) => new Model(this);
 
@@ -322,7 +455,9 @@ public sealed class BackgroundMatteServiceTests
     {
         public string Name => "Numbered";
 
-        public MediaReader? Open(string file, MediaOptions options) => IsSupported(file) ? new NumberedReader() : null;
+        public MediaReader? Open(string file, MediaOptions options) => IsSupported(file)
+            ? new NumberedReader(File.ReadAllText(file).Contains("brighter") ? 1 : 0)
+            : null;
 
         public bool IsSupported(string file) => Path.GetExtension(file) == ".numbered";
 
@@ -331,7 +466,7 @@ public sealed class BackgroundMatteServiceTests
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class NumberedReader : MediaReader
+    private sealed class NumberedReader(int step) : MediaReader
     {
         private const int FrameCount = 30;
 
@@ -346,7 +481,7 @@ public sealed class BackgroundMatteServiceTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            image = frame is >= 0 and < FrameCount ? Ref<Bitmap>.Create(Gray(frame)) : null;
+            image = frame is >= 0 and < FrameCount ? Ref<Bitmap>.Create(Gray(frame + step)) : null;
             return image != null;
         }
 
