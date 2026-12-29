@@ -92,6 +92,27 @@
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Loại bộ lọc</value>
   </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Thông thấp</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Thông cao</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Thông dải</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Chặn dải</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Đỉnh</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Kệ thấp</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Kệ cao</value>
+  </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Tần số (Hz)</value>
   </data>

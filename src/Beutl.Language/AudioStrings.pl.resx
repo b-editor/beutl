@@ -92,6 +92,27 @@
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Typ filtra</value>
   </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Dolnoprzepustowy</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Górnoprzepustowy</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Pasmowoprzepustowy</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Wycinający</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Szczytowy</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Półkowy dolny</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Półkowy górny</value>
+  </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Częstotliwość (Hz)</value>
   </data>

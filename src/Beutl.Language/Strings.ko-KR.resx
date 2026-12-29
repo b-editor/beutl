@@ -1397,6 +1397,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>채도</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>휘도</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>슬라이더 표시</value>
   </data>

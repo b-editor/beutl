@@ -1451,6 +1451,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Độ bão hòa</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Độ chói</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Hiện thanh trượt</value>
   </data>

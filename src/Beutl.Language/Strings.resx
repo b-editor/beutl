@@ -1451,6 +1451,9 @@
   <data name="Saturation" xml:space="preserve">
     <value>Saturation</value>
   </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Luminance</value>
+  </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Show sliders</value>
   </data>

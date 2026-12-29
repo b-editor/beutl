@@ -661,7 +661,7 @@
     <value>Saída</value>
   </data>
   <data name="Port_Pen" xml:space="preserve">
-    <value>Caneta</value>
+    <value>Contorno</value>
   </data>
   <data name="Port_PixelPoint" xml:space="preserve">
     <value>Ponto em pixels</value>
