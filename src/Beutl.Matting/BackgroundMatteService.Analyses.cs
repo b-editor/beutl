@@ -684,8 +684,11 @@ public sealed partial class BackgroundMatteService
             {
                 lock (_lock)
                 {
-                    analysis.Missing.Add(frame);
-                    analysis.MissingSet = null;
+                    if (analysis.Sources?.Source == sources.Source)
+                    {
+                        analysis.Missing.Add(frame);
+                        analysis.MissingSet = null;
+                    }
                 }
 
                 continue;
@@ -703,6 +706,10 @@ public sealed partial class BackgroundMatteService
 
         lock (_lock)
         {
+            // Another file took the place of the one that was looked into meanwhile.
+            if (analysis.Sources?.Source != sources.Source)
+                return true;
+
             analysis.HasMatte |= hasMatte;
             analysis.HasSubject |= hasSubject;
             if (analysis.HasSubject)
@@ -929,10 +936,14 @@ public sealed partial class BackgroundMatteService
             Changed();
     }
 
-    private void Skip(Analysis analysis, int frame)
+    // File is where the matte would have gone, which is not that of the analysis any more after another file took the place of its own.
+    private void Skip(Analysis analysis, MatteFile file, int frame)
     {
         lock (_lock)
         {
+            if (analysis.Sources?.Own != file)
+                return;
+
             analysis.Unreadable.Add(frame);
             analysis.Missing.Remove(frame);
             analysis.MissingSet = null;
@@ -942,10 +953,13 @@ public sealed partial class BackgroundMatteService
         Changed();
     }
 
-    private void FailAnalysis(Analysis analysis, string message)
+    private void FailAnalysis(Analysis analysis, MatteFile file, string message)
     {
         lock (_lock)
         {
+            if (analysis.Sources?.Own != file)
+                return;
+
             analysis.Failure = new BackgroundMatteFailure(null, message);
             if (_current == analysis)
                 _current = null;

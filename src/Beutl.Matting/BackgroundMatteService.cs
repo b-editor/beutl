@@ -448,7 +448,7 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
                     s_logger.LogWarning("A frame could not be read to look for its subjects");
                     MarkFailed(job);
                     if (job.Analysis is { } skipped)
-                        Skip(skipped, (int)job.Key);
+                        Skip(skipped, job.File, (int)job.Key);
                     job.Done?.TrySetResult();
                     return false;
                 }
@@ -470,7 +470,7 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
             s_logger.LogWarning(ex, "Could not look for the subjects of a picture");
             MarkFailed(job);
             if (job.Analysis is { } analysis)
-                FailAnalysis(analysis, ex.Message);
+                FailAnalysis(analysis, job.File, ex.Message);
             job.Done?.TrySetException(
                 ex as BackgroundMatteException ?? new BackgroundMatteException("The background could not be removed.", ex));
             return false;

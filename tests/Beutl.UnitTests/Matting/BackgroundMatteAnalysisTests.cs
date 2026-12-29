@@ -232,6 +232,28 @@ public sealed class BackgroundMatteAnalysisTests
         Assert.That(output?.Values[0], Is.EqualTo(Model.ValueOf(1)));
     }
 
+    [Test]
+    public void A_failure_with_the_file_that_was_replaced_is_none_of_the_new_one()
+    {
+        using var gate = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        using var models = new Models { Fails = true, Gate = gate };
+        models.Entered = entered.Set;
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        analysis.Want(MatteFrameSet.Range(0, 3));
+        Assert.That(entered.Wait(s_limit), Is.True);
+
+        // The preview draws the new file while the model still has a frame of the first one, with which it fails.
+        models.Fails = false;
+        File.WriteAllText(VideoPath, "another video");
+        service.FindForFile(new MediaFrame(VideoPath, 20), Request(reducesFlicker: false));
+        gate.Set();
+        WaitFor(service, () => analysis.Status.State is BackgroundMatteAnalysisState.Done or BackgroundMatteAnalysisState.Failed);
+
+        Assert.That(analysis.Status.State, Is.EqualTo(BackgroundMatteAnalysisState.Done));
+    }
+
     // The export fails with an analysis that the user had stopped before.
     [Test]
     public async Task Trying_again_after_an_export_failed_goes_on_with_a_stopped_analysis()
