@@ -370,6 +370,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Percent => "%",
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
+            PropertyUnit.Pixels => "px",
             _ => null
         };
 

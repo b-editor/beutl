@@ -97,6 +97,9 @@ internal sealed class BackgroundRemovalSession : IDisposable
 
     internal bool IsSettled => !_timer.IsEnabled && !_isRefreshing;
 
+    // Whether the computer has two models, between which the accuracy chooses.
+    public bool HasAccuracyChoice => _analyzer.HasAccuracyChoice;
+
     public void Dispose()
     {
         if (_disposed.IsCancellationRequested)

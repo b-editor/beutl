@@ -67,6 +67,11 @@ public interface IBackgroundMatteAnalyzer
     /// <summary>Raised on any thread when something about an analysis changed, at most about ten times a second.</summary>
     event EventHandler? AnalysesChanged;
 
+    /// <summary>
+    /// Whether the accuracy chooses between two models here: the model of the operating system and the one that Beutl downloads.
+    /// </summary>
+    bool HasAccuracyChoice { get; }
+
     /// <summary>Gets the analysis of a file for a new owner, who then says which of its frames are wanted.</summary>
     IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject);
 

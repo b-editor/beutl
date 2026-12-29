@@ -37,13 +37,14 @@ internal static class RuntimeComponentText
     }
 
     // "48 / 87 MB", both in the unit of the whole.
-    private static string FormatAmount(RuntimeComponentProgress progress)
+    public static string FormatAmount(long done, long total)
     {
-        if (progress.BytesTotal is not { } total)
-            return FormatSize(progress.BytesDone);
         SizeUnit unit = SizeUnit.For(total);
-        return $"{unit.Format(progress.BytesDone)} / {unit.Format(total)} {unit.Name}";
+        return $"{unit.Format(done)} / {unit.Format(total)} {unit.Name}";
     }
+
+    private static string FormatAmount(RuntimeComponentProgress progress)
+        => progress.BytesTotal is { } total ? FormatAmount(progress.BytesDone, total) : FormatSize(progress.BytesDone);
 
     private static string Format(string format, params object[] arguments) => string.Format(CultureInfo.CurrentCulture, format, arguments);
 

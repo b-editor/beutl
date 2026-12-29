@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Beutl.Media;
+﻿using Beutl.Media;
 using Beutl.Media.Mattes;
 using Beutl.RuntimeComponents;
 using Microsoft.Extensions.Logging;
@@ -138,6 +137,10 @@ public sealed partial class BackgroundMatteService
 
         public void Dispose() => owner.Close(this);
     }
+
+    public bool HasAccuracyChoice
+        => _models.GetName(BackgroundRemovalAccuracy.Standard) == MatteModelNames.Vision
+           && _models.GetName(BackgroundRemovalAccuracy.High) != MatteModelNames.Vision;
 
     public IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject) => Open(subject, isUrgent: false);
 
@@ -450,8 +453,10 @@ public sealed partial class BackgroundMatteService
                 { Failure: not null } => BackgroundMatteAnalysisState.Failed,
                 { IsPrepared: true } when count == 0 && analysis.Unexamined.Count == 0 => BackgroundMatteAnalysisState.Done,
                 { IsStopped: true } when !analysis.IsUrgent => BackgroundMatteAnalysisState.Stopped,
-                _ when analysis == _installing => BackgroundMatteAnalysisState.Installing,
                 _ when analysis == _current => BackgroundMatteAnalysisState.Running,
+                _ when analysis == _installing => BackgroundMatteAnalysisState.Installing,
+                // The preview's requests come first, so the one that is next may not have been looked at yet.
+                _ when _current == null && _installing == null && analysis == FindNext() => BackgroundMatteAnalysisState.Running,
                 _ => BackgroundMatteAnalysisState.Waiting,
             };
             MatteModelDownload download = state == BackgroundMatteAnalysisState.Installing && analysis.Model is { } installing
@@ -468,6 +473,15 @@ public sealed partial class BackgroundMatteService
                 analysis.FoundNoSubject);
         }
     }
+
+    // The analysis that runs when the thread is free. Under _lock.
+    private Analysis? FindNext()
+        => _analyses
+            .Where(item => item.Failure == null && !item.Wanted.IsEmpty && (!item.IsStopped || item.IsUrgent)
+                && (!item.IsPrepared || item.Missing.Count > 0))
+            .OrderByDescending(item => item.IsUrgent)
+            .ThenByDescending(item => item.Handles.Any(handle => handle.Playhead is { } at && item.Missing.Contains(at)))
+            .FirstOrDefault();
 
     private double? GetFrameTime(string model)
     {
@@ -723,10 +737,10 @@ public sealed partial class BackgroundMatteService
         if (job == null)
             return false;
 
-        long start = Stopwatch.GetTimestamp();
+        long start = _time.GetTimestamp();
         bool isMade = !job.File.Contains(job.Key);
         if (Do(job) && isMade)
-            Measure(job.Model, Stopwatch.GetElapsedTime(start).TotalSeconds);
+            Measure(job.Model, _time.GetElapsedTime(start).TotalSeconds);
         return true;
     }
 

@@ -27,10 +27,12 @@ public sealed partial class BackgroundRemoval : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Expansion), ResourceType = typeof(GraphicsStrings))]
     [Range(-100f, 100f)]
+    [Unit(PropertyUnit.Pixels)]
     public IExpressionProperty<float> Expansion { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Feather), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 100f)]
+    [Unit(PropertyUnit.Pixels)]
     public IExpressionProperty<float> Feather { get; } = Property.CreateAnimatable(1f);
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_ReduceFlicker), ResourceType = typeof(GraphicsStrings))]

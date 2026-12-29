@@ -1,0 +1,84 @@
+﻿<UserControl x:Class="Beutl.Editor.Components.BackgroundRemovalProperties.Views.BackgroundRemovalPropertiesEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             x:CompileBindings="True">
+    <UserControl.Styles>
+        <Style Selector="Button.rowAction">
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.rowAction:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel x:Name="rows">
+        <StackPanel x:Name="status" IsVisible="False">
+            <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="28">
+                <!--  The mark is in a box of its own, so that the text after it starts at one place for every state.  -->
+                <Panel x:Name="mark" Width="24" HorizontalAlignment="Left">
+                    <icons:FluentIcon x:Name="waitingMark"
+                                      FontSize="16"
+                                      HorizontalAlignment="Left"
+                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                      Icon="Clock" />
+                    <icons:FluentIcon x:Name="stoppedMark"
+                                      FontSize="16"
+                                      HorizontalAlignment="Left"
+                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                      Icon="Pause" />
+                    <icons:FluentIcon x:Name="failedMark"
+                                      FontSize="16"
+                                      HorizontalAlignment="Left"
+                                      Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                      Icon="ErrorCircle" />
+                    <icons:FluentIcon x:Name="warningMark"
+                                      FontSize="16"
+                                      HorizontalAlignment="Left"
+                                      Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                      Icon="Warning"
+                                      IconVariant="Filled" />
+                </Panel>
+                <TextBlock x:Name="text"
+                           Grid.Column="1"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <Panel Grid.Column="2">
+                    <Button x:Name="stopButton"
+                            Width="28"
+                            Height="28"
+                            Margin="0,0,4,0"
+                            AutomationProperties.Name="{x:Static lang:GraphicsStrings.BackgroundRemoval_StopAnalysis}"
+                            Classes="rowAction"
+                            ToolTip.Tip="{x:Static lang:GraphicsStrings.BackgroundRemoval_StopAnalysis}">
+                        <icons:FluentIcon FontSize="14" Icon="Dismiss" />
+                    </Button>
+                    <Button x:Name="linkButton"
+                            Margin="0,0,6,0"
+                            Padding="6,4"
+                            Classes="rowAction"
+                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Panel>
+            </Grid>
+            <ProgressBar x:Name="progress"
+                         Height="3"
+                         MinHeight="0"
+                         MinWidth="0"
+                         Margin="0,2,0,0"
+                         Background="{DynamicResource SliderTrackBackground}"
+                         CornerRadius="2"
+                         Maximum="1" />
+        </StackPanel>
+
+        <ItemsControl x:Name="properties">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ContentControl />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

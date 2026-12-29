@@ -20,6 +20,7 @@ using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Textures;
 using Beutl.IO;
 using Beutl.Media;
+using Beutl.Media.Mattes;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
@@ -119,6 +120,10 @@ internal static class BuiltInPropertyEditors
         Add<FrameFit>(registry, p => new FrameFitEditorViewModel(p), () => new FrameFitEditor(), surface => !surface.IsInNode());
         // The words have no room beside each other in a node.
         Add<FrameFit>(registry, p => new FrameFitListEditorViewModel(p), () => new EnumEditor(), surface => surface.IsInNode());
+        // Its two words fit beside its name. In a node it is a list, as the others are.
+        Add<BackgroundRemovalAccuracy>(
+            registry, p => new ValueEditorViewModel<BackgroundRemovalAccuracy>(p), () => new BackgroundRemovalAccuracyEditor(),
+            surface => !surface.IsInNode());
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
         registry.Add(new PropertyEditorRegistration
