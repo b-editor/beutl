@@ -1,0 +1,641 @@
+﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Nodes;
+using Beutl.Audio;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Matting;
+using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.Media.Mattes;
+using Beutl.Media.Pixel;
+using Beutl.Media.Source;
+using Beutl.Serialization;
+using SkiaSharp;
+
+namespace Beutl.UnitTests.Matting;
+
+// The picked subjects. The videos have 30 frames, and frame n has the brightness that tells n. The tracker puts a square where the
+// subject was clicked and says on which frames it is not there, and the matte model gives the number of the frame that it looked at.
+[TestFixture]
+public sealed class BackgroundMatteSubjectTests
+{
+    private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
+    private string _folder = null!;
+    private NumberedDecoder _decoder = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _decoder = new NumberedDecoder();
+        _folder = Directory.CreateTempSubdirectory("beutl_subjects_").FullName;
+        File.WriteAllText(VideoPath, "a video");
+    }
+
+    [TearDown]
+    public void TearDown() => Directory.Delete(_folder, recursive: true);
+
+    private string VideoPath => Path.Combine(_folder, "clip.numbered");
+
+    private string ProjectFolder => Path.Combine(_folder, "project");
+
+    [Test]
+    public void The_anchor_at_or_before_a_frame_rules_it_and_else_the_first()
+    {
+        SubjectAnchors anchors = SubjectAnchors.Of(Picks((5, 0), (12, 0), (8, 1)), isStill: false);
+        int[] Ruling(int frame) => [.. anchors.Ruling(frame).Select(anchor => anchor.Frame)];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Ruling(0), Is.EqualTo(new[] { 5, 8 }));
+            Assert.That(Ruling(5), Is.EqualTo(new[] { 5, 8 }));
+            Assert.That(Ruling(11), Is.EqualTo(new[] { 5, 8 }));
+            Assert.That(Ruling(12), Is.EqualTo(new[] { 12, 8 }));
+            Assert.That(Ruling(29), Is.EqualTo(new[] { 12, 8 }));
+        });
+    }
+
+    [Test]
+    public void Clicks_that_only_take_away_make_no_anchor_and_an_image_has_its_one_picture()
+    {
+        var takenAway = new BackgroundRemovalPicks(
+        [
+            new BackgroundRemovalPick(3, 0.5f, 0.5f, false, 0),
+            new BackgroundRemovalPick(7, 0.5f, 0.5f, true, 0),
+        ]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SubjectAnchors.Of(takenAway, isStill: false).Subjects.Single().Select(a => a.Frame), Is.EqualTo(new[] { 7 }));
+            Assert.That(SubjectAnchors.Of(takenAway, isStill: true).IsEmpty, Is.True);
+            Assert.That(SubjectAnchors.Of(Picks((0, 0)), isStill: true).IsEmpty, Is.False);
+        });
+    }
+
+    [Test]
+    public void A_correction_names_other_mattes_from_its_frame_on_and_numbers_do_not_matter()
+    {
+        SubjectAnchors before = SubjectAnchors.Of(Picks((0, 0), (0, 1)), isStill: false);
+        SubjectAnchors corrected = SubjectAnchors.Of(Picks((0, 0), (0, 1), (10, 1)), isStill: false);
+        SubjectAnchors renumbered = SubjectAnchors.Of(Picks((0, 7), (0, 3)), isStill: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(corrected.GetSetName(9), Is.EqualTo(before.GetSetName(9)));
+            Assert.That(corrected.GetSetName(10), Is.Not.EqualTo(before.GetSetName(10)));
+            Assert.That(renumbered.GetSetName(0), Is.EqualTo(before.GetSetName(0)));
+            Assert.That(corrected.SetNames.Count(), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void The_first_click_takes_the_largest_good_candidate_and_later_ones_correct_it()
+    {
+        var model = new Tracker();
+        using var frame = model.Encode(Gray(0).SKBitmap.Copy());
+
+        TrackedMask one = SubjectTracker.Select(model, frame, [new SubjectClick(0.5f, 0.5f, true)]);
+        TrackedMask two = SubjectTracker.Select(
+            model, frame, [new SubjectClick(0.5f, 0.5f, true), new SubjectClick(0.6f, 0.5f, false)]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Area(one), Is.EqualTo(Tracker.Area(Tracker.Large)), "not the best, which is small");
+            Assert.That(Area(two), Is.EqualTo(Tracker.Area(Tracker.Small)), "the best one");
+            Assert.That(model.Clicked.Select(c => (c.Clicks, c.HasPrior)), Is.EqualTo(new[] { (1, false), (1, false), (2, true) }));
+        });
+    }
+
+    [Test]
+    public void The_memory_has_the_anchor_first_and_the_last_frames_after_it()
+    {
+        var model = new Tracker();
+        using var bitmap = Gray(0);
+        using var picked = model.Encode(bitmap.SKBitmap);
+        SubjectTracker tracker = SubjectTracker.Start(
+            model, picked, TrackEntry.Of(SubjectTracker.Select(model, picked, [new SubjectClick(0.5f, 0.5f, true)])));
+
+        for (int i = 1; i <= 20; i++)
+        {
+            using Bitmap next = Gray(i);
+            using var frame = model.Encode(next.SKBitmap);
+            tracker.Follow(frame);
+        }
+
+        int[][] memories = [.. model.Memories];
+        int[][] pointers = [.. model.Pointers];
+        Assert.Multiple(() =>
+        {
+            Assert.That(memories[0], Is.EqualTo(new[] { 0, 0, 0, 0, 0, 0, 0 }));
+            Assert.That(memories[2], Is.EqualTo(new[] { 0, 0, 0, 0, 0, 1, 2 }));
+            Assert.That(memories[19], Is.EqualTo(new[] { 0, 14, 15, 16, 17, 18, 19 }));
+            Assert.That(pointers[19], Is.EqualTo(new[] { 0 }.Concat(Enumerable.Range(5, 15))));
+        });
+    }
+
+    [Test]
+    public void A_subject_is_followed_backwards_before_its_anchor_and_forwards_after_it()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundRemovalPicks picks = Picks((5, 0));
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+
+        analysis.Want(MatteFrameSet.Range(0, 10));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Followed, Is.EqualTo(new[] { 4, 3, 2, 1, 0, 6, 7, 8, 9 }));
+            Assert.That(analysis.Status.HiddenFrames.IsEmpty, Is.True);
+            for (int i = 0; i < 10; i++)
+            {
+                BackgroundMatte matte = service.FindForFile(new MediaFrame(VideoPath, i), Request(picks))!;
+                Assert.That(At(matte, 0.5f, 0.5f), Is.EqualTo(Model.ValueOf(i)), $"frame {i} is cut out by its own picture");
+                Assert.That(At(matte, 0.05f, 0.05f), Is.Zero);
+            }
+        });
+    }
+
+    [Test]
+    public void Frames_without_the_subject_are_transparent_and_named()
+    {
+        using var models = new Models();
+        models.Tracker.Hidden = [3, 4];
+        using BackgroundMatteService service = Create(models);
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+
+        analysis.Want(MatteFrameSet.Range(0, 7));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(analysis.Status.HiddenFrames, Is.EqualTo(MatteFrameSet.Range(3, 5)));
+            Assert.That(analysis.Status.FoundNoSubject, Is.False);
+            Assert.That(service.FindForFile(new MediaFrame(VideoPath, 3), Request(picks))!.Values.ContainsAnyExcept((byte)0), Is.False);
+            Assert.That(At(service.FindForFile(new MediaFrame(VideoPath, 5), Request(picks))!, 0.5f, 0.5f), Is.EqualTo(Model.ValueOf(5)));
+        });
+    }
+
+    [Test]
+    public void The_hidden_frames_are_known_again_when_the_scene_is_opened_again()
+    {
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (var models = new Models())
+        {
+            models.Tracker.Hidden = [2];
+            using BackgroundMatteService service = Create(models);
+            using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+            analysis.Want(MatteFrameSet.Range(0, 4));
+            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        using var later = new Models();
+        using BackgroundMatteService again = Create(later);
+        using IBackgroundMatteAnalysis reopened = again.Open(Subject(picks));
+        reopened.Want(MatteFrameSet.Range(0, 4));
+        WaitFor(again, () => reopened.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reopened.Status.HiddenFrames, Is.EqualTo(MatteFrameSet.Range(2, 3)));
+            Assert.That(later.Tracker.Followed, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_correction_leaves_what_is_before_it_as_it_is()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        using (IBackgroundMatteAnalysis first = service.Open(Subject(Picks((0, 0)))))
+        {
+            first.Want(MatteFrameSet.Range(0, 10));
+            WaitFor(service, () => first.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        int followed = models.Tracker.Followed.Count;
+        int found = models.Found.Count;
+        BackgroundRemovalPicks corrected = Picks((0, 0), (5, 0));
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(corrected));
+        analysis.Want(MatteFrameSet.Range(0, 10));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Followed.Skip(followed), Is.EqualTo(new[] { 6, 7, 8, 9 }));
+            Assert.That(models.Found.Skip(found), Is.EqualTo(new[] { 5, 6, 7, 8, 9 }), "nothing before the correction is made again");
+        });
+    }
+
+    [Test]
+    public void A_track_is_taken_up_where_it_was_left_as_if_it_never_stopped()
+    {
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using (var models = new Models())
+        {
+            using BackgroundMatteService service = Create(models);
+            using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+            analysis.Want(MatteFrameSet.Range(0, 6));
+            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        }
+
+        using var later = new Models();
+        using BackgroundMatteService again = Create(later);
+        using IBackgroundMatteAnalysis resumed = again.Open(Subject(picks));
+        resumed.Want(MatteFrameSet.Range(0, 10));
+        WaitFor(again, () => resumed.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(later.Tracker.Followed, Is.EqualTo(new[] { 6, 7, 8, 9 }));
+            Assert.That(later.Tracker.Memories.First(), Is.EqualTo(new[] { 0, 0, 1, 2, 3, 4, 5 }));
+            Assert.That(later.Tracker.Pointers.First(), Is.EqualTo(Enumerable.Repeat(0, 11).Concat([1, 2, 3, 4, 5])));
+        });
+    }
+
+    [Test]
+    public void Another_accuracy_cuts_out_again_and_follows_no_one_again()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using IBackgroundMatteAnalysis standard = service.Open(Subject(picks));
+        standard.Want(MatteFrameSet.Range(0, 6));
+        WaitFor(service, () => standard.Status.State == BackgroundMatteAnalysisState.Done);
+        int followed = models.Tracker.Followed.Count;
+        // A model of its own, as where the computer has two.
+        models.High = MatteModelNames.Vision;
+
+        using IBackgroundMatteAnalysis high = service.Open(Subject(picks) with { Accuracy = BackgroundRemovalAccuracy.High });
+        high.Want(MatteFrameSet.Range(0, 6));
+        WaitFor(service, () => high.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Followed, Has.Count.EqualTo(followed));
+            Assert.That(models.Found, Has.Count.EqualTo(12));
+        });
+    }
+
+    [Test]
+    public void Following_backwards_reads_the_video_in_runs_rather_than_seeking_for_every_frame()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(Picks((29, 0))));
+
+        analysis.Want(MatteFrameSet.Range(0, 30));
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        int[] reads = [.. _decoder.Reads];
+        int steppedBack = reads.Zip(reads.Skip(1)).Count(pair => pair.Second < pair.First);
+        Assert.That(steppedBack, Is.LessThanOrEqualTo(2), string.Join(',', reads));
+    }
+
+    [Test]
+    public void A_render_that_waits_follows_to_its_frame()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundRemovalPicks picks = Picks((2, 0));
+
+        BackgroundMatte matte = service.FindForFile(new MediaFrame(VideoPath, 8), Request(picks, waits: true))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Followed, Is.EqualTo(new[] { 3, 4, 5, 6, 7, 8 }));
+            Assert.That(At(matte, 0.5f, 0.5f), Is.EqualTo(Model.ValueOf(8)));
+        });
+    }
+
+    [Test]
+    public void A_preview_follows_no_one_and_shows_the_frame_once_the_analysis_reaches_it()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        BackgroundRemovalPicks picks = Picks((0, 0));
+        using var added = new ManualResetEventSlim();
+        service.MatteAdded += (_, _) => added.Set();
+
+        BackgroundMatte? before = service.FindForFile(new MediaFrame(VideoPath, 4), Request(picks));
+        // Comes after what the preview asked for, so that it has had its turn.
+        service.FindForFile(new MediaFrame(VideoPath, 0), Request(picks, waits: true));
+        int followed = models.Tracker.Followed.Count;
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject(picks));
+        analysis.Want(MatteFrameSet.Range(0, 6));
+        Assert.That(added.Wait(s_limit), Is.True);
+        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Is.Null);
+            Assert.That(followed, Is.Zero);
+            Assert.That(service.FindForFile(new MediaFrame(VideoPath, 4), Request(picks)), Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public async Task The_picker_answers_each_click_with_one_more_look()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        using Bitmap picture = Gray(3);
+        using ISubjectPicker picker = service.OpenPicker(picture);
+        var click = new BackgroundRemovalPick(0, 0.5f, 0.5f, true, 0);
+
+        BackgroundMatte? one = await picker.SelectAsync([click], CancellationToken.None).WaitAsync(s_limit);
+        BackgroundMatte? two = await picker.SelectAsync([click, click with { X = 0.6f }], CancellationToken.None).WaitAsync(s_limit);
+        BackgroundMatte? hovered = await picker.SelectAsync([click, click with { X = 0.7f }], CancellationToken.None).WaitAsync(s_limit);
+        BackgroundMatte? nothing = await picker.SelectAsync([click with { Adds = false }], CancellationToken.None).WaitAsync(s_limit);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(models.Tracker.Clicked.Select(c => c.Clicks), Is.EqualTo(new[] { 1, 2, 2 }));
+            Assert.That(models.Tracker.Encoded, Is.EqualTo(1));
+            Assert.That(one!.Values[(128 * 256) + 128], Is.GreaterThan(250));
+            Assert.That(two, Is.Not.Null);
+            Assert.That(hovered, Is.Not.Null);
+            Assert.That(nothing, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Picked_subjects_are_saved_with_the_effect_and_keeping_all_saves_nothing_new()
+    {
+        var all = new BackgroundRemoval();
+        var effect = new BackgroundRemoval();
+        effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+        effect.Picks.Value = Picks((0, 0), (12, 1));
+
+        JsonObject untouched = CoreSerializer.SerializeToJsonObject(all);
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(effect);
+        var loaded = (BackgroundRemoval)CoreSerializer.DeserializeFromJsonObject(saved, typeof(BackgroundRemoval));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(untouched.ContainsKey("Subjects") || untouched.ContainsKey("Picks"), Is.False);
+            Assert.That(loaded.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
+            Assert.That(loaded.Picks.Value, Is.EqualTo(effect.Picks.Value));
+        });
+    }
+
+    [Test]
+    public void What_is_no_click_is_left_out_when_loading()
+    {
+        var effect = new BackgroundRemoval();
+        effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+        effect.Picks.Value = Picks((4, 0));
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(effect);
+        var picks = (JsonArray)saved["Picks"]!;
+        picks.Add(new JsonObject { ["Frame"] = -1, ["X"] = 0.5, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
+        picks.Add(new JsonObject { ["Frame"] = 1, ["X"] = 7, ["Y"] = 0.5, ["Adds"] = true, ["Subject"] = 0 });
+        picks.Add("a click");
+
+        var loaded = (BackgroundRemoval)CoreSerializer.DeserializeFromJsonObject(saved, typeof(BackgroundRemoval));
+
+        Assert.That(loaded.Picks.Value, Is.EqualTo(Picks((4, 0))));
+    }
+
+    [Test]
+    public void Subjects_with_the_same_clicks_are_one_and_the_same_analysis()
+    {
+        BackgroundMatteSubject one = Subject(Picks((0, 0)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Subject(Picks((0, 0))), Is.EqualTo(one));
+            Assert.That(Subject(Picks((1, 0))), Is.Not.EqualTo(one));
+            Assert.That(Subject(Picks((0, 0))).GetHashCode(), Is.EqualTo(one.GetHashCode()));
+        });
+    }
+
+    private static void WaitFor(BackgroundMatteService service, Func<bool> condition)
+    {
+        using var changed = new SemaphoreSlim(0);
+        EventHandler handler = (_, _) => changed.Release();
+        service.AnalysesChanged += handler;
+        try
+        {
+            while (!condition())
+                Assert.That(changed.Wait(s_limit), Is.True, "the analysis did not get there");
+        }
+        finally
+        {
+            service.AnalysesChanged -= handler;
+        }
+    }
+
+    // A click in the middle of the picture for each frame and subject.
+    private static BackgroundRemovalPicks Picks(params (int Frame, int Subject)[] picks)
+        => new(picks.Select(pick => new BackgroundRemovalPick(pick.Frame, 0.5f, 0.5f, true, pick.Subject)));
+
+    private BackgroundMatteSubject Subject(BackgroundRemovalPicks picks)
+        => new(VideoPath, default, false, ProjectFolder, BackgroundRemovalAccuracy.Standard, picks);
+
+    private BackgroundMatteRequest Request(BackgroundRemovalPicks picks, bool waits = false)
+        => new(ProjectFolder, BackgroundRemovalAccuracy.Standard, false, waits, CancellationToken.None, picks);
+
+    private BackgroundMatteService Create(Models models)
+    {
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(_decoder);
+        return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"));
+    }
+
+    private static byte At(BackgroundMatte matte, float x, float y)
+        => matte.Values[((int)(y * matte.Height) * matte.Width) + (int)(x * matte.Width)];
+
+    private static int Area(TrackedMask mask) => mask.Logits.Count(logit => logit > 0);
+
+    // Tells the number of a frame, which is its brightness.
+    private static Bitmap Gray(int number)
+    {
+        var bitmap = new Bitmap(64, 36);
+        byte level = (byte)(number * 6);
+        bitmap.GetPixelSpan<Bgra8888>().Fill(new Bgra8888(level, level, level, 255));
+        return bitmap;
+    }
+
+    private static int NumberOf(SKBitmap picture) => (int)Math.Round(picture.GetPixelSpan()[0] / 6d);
+
+    private sealed class TrackedFrame(int number) : IEncodedFrame
+    {
+        public int Number => number;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    // A square where the first click was, three sizes of it for a click, and the one that was picked on the frames after it.
+    private sealed class Tracker : ITrackerModel
+    {
+        public const int Small = 8;
+        public const int Large = 40;
+        private const int Size = ITrackerModel.MaskSide;
+
+        public HashSet<int> Hidden { get; set; } = [];
+
+        public int Encoded { get; private set; }
+
+        public ConcurrentQueue<(int Clicks, bool HasPrior)> Clicked { get; } = new();
+
+        public ConcurrentQueue<int> Followed { get; } = new();
+
+        // The frames of the memories and of the pointers that each following was given.
+        public ConcurrentQueue<int[]> Memories { get; } = new();
+
+        public ConcurrentQueue<int[]> Pointers { get; } = new();
+
+        public static int Area(int half) => 4 * half * half;
+
+        public IEncodedFrame Encode(SKBitmap picture)
+        {
+            Encoded++;
+            return new TrackedFrame(NumberOf(picture));
+        }
+
+        public TrackedCandidates Click(IEncodedFrame frame, ReadOnlySpan<SubjectClick> clicks, float[]? prior)
+        {
+            Clicked.Enqueue((clicks.Length, prior != null));
+            int number = ((TrackedFrame)frame).Number;
+            SubjectClick first = clicks[0];
+            TrackedMask Candidate(int half) => Square(number, first.X * Size, first.Y * Size, half, 1);
+            return new TrackedCandidates([Candidate(Small), Candidate(Large), Candidate(16)], [0.9f, 0.7f, 0.8f]);
+        }
+
+        public float[] Remember(IEncodedFrame frame, float[] logits, bool isClicked)
+        {
+            // Where the square is, which following puts it again.
+            float x = 0, y = 0;
+            int count = 0;
+            for (int i = 0; i < logits.Length; i++)
+            {
+                if (logits[i] <= 0)
+                    continue;
+                x += (i % Size) + 0.5f;
+                y += (i / Size) + 0.5f;
+                count++;
+            }
+
+            return [((TrackedFrame)frame).Number, x / Math.Max(1, count), y / Math.Max(1, count), MathF.Sqrt(count) / 2];
+        }
+
+        public TrackedCandidates Follow(IEncodedFrame frame, IReadOnlyList<float[]> memories, IReadOnlyList<float[]> pointers)
+        {
+            int number = ((TrackedFrame)frame).Number;
+            Followed.Enqueue(number);
+            Memories.Enqueue([.. memories.Select(memory => (int)memory[0])]);
+            Pointers.Enqueue([.. pointers.Select(pointer => (int)pointer[0])]);
+            float[] anchor = memories[0];
+            TrackedMask mask = Square(number, anchor[1], anchor[2], (int)anchor[3], Hidden.Contains(number) ? -1 : 1);
+            return new TrackedCandidates([mask, mask, mask], [0.9f, 0.1f, 0.1f]);
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private static TrackedMask Square(int number, float x, float y, int half, float presence)
+        {
+            var logits = new float[ITrackerModel.MaskLength];
+            for (int row = 0; row < Size; row++)
+            {
+                for (int column = 0; column < Size; column++)
+                {
+                    bool isInside = presence > 0 && Math.Abs(column + 0.5f - x) < half && Math.Abs(row + 0.5f - y) < half;
+                    logits[(row * Size) + column] = isInside ? 10 : -10;
+                }
+            }
+
+            var pointer = new float[ITrackerModel.PointerLength];
+            pointer[0] = number;
+            return new TrackedMask(logits, pointer, presence);
+        }
+    }
+
+    private sealed class Model(Models owner) : IMatteModel
+    {
+        public static byte ValueOf(int number) => (byte)(100 + number);
+
+        public BackgroundMatte Find(SKBitmap picture)
+        {
+            int number = NumberOf(picture);
+            owner.Found.Enqueue(number);
+            return new BackgroundMatte(1, 1, [ValueOf(number)]);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class Models : IMatteModelSource
+    {
+        public Tracker Tracker { get; } = new();
+
+        public string High { get; set; } = MatteModelNames.BiRefNet;
+
+        // The frames that the matte model looked at.
+        public ConcurrentQueue<int> Found { get; } = new();
+
+        public bool HasTracker => true;
+
+        public string? GetName(BackgroundRemovalAccuracy accuracy)
+            => accuracy == BackgroundRemovalAccuracy.High ? High : MatteModelNames.BiRefNetForStandard;
+
+        public IMatteModel? TryGet(string name) => new Model(this);
+
+        public IMatteModel Get(string name, CancellationToken cancellationToken) => new Model(this);
+
+        public ITrackerModel? TryGetTracker() => Tracker;
+
+        public ITrackerModel GetTracker(CancellationToken cancellationToken) => Tracker;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class NumberedDecoder : IDecoderInfo
+    {
+        public string Name => "Numbered";
+
+        public ConcurrentQueue<int> Reads { get; } = new();
+
+        public MediaReader? Open(string file, MediaOptions options) => IsSupported(file) ? new NumberedReader(this) : null;
+
+        public bool IsSupported(string file) => Path.GetExtension(file) == ".numbered";
+
+        public IEnumerable<string> VideoExtensions() => [".numbered"];
+
+        public IEnumerable<string> AudioExtensions() => [];
+    }
+
+    private sealed class NumberedReader(NumberedDecoder decoder) : MediaReader
+    {
+        private const int FrameCount = 30;
+
+        public override VideoStreamInfo VideoInfo { get; }
+            = new("test", FrameCount, new PixelSize(64, 36), new Rational(30, 1));
+
+        public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
+
+        public override bool HasVideo => true;
+
+        public override bool HasAudio => false;
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = frame is >= 0 and < FrameCount ? Ref<Bitmap>.Create(Gray(frame)) : null;
+            if (image != null)
+                decoder.Reads.Enqueue(frame);
+            return image != null;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+            => throw new NotSupportedException();
+    }
+}
