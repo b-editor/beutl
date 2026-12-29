@@ -24,8 +24,8 @@ internal interface IAgentWorkspaceHost
     // The agents can be asked for something now.
     bool IsReachable => true;
 
-    // The folder that the agents of a project work in. Null when it is on another computer: the paths in its threads name nothing here.
-    string? GetWorkingDirectory(string projectPath) => AgentRuntimeManager.GetWorkingDirectory(projectPath);
+    // The folder that the agents of a project work in. Empty when it is on another computer: the paths in its threads name nothing here.
+    string GetWorkingDirectory(string projectPath) => AgentRuntimeManager.GetWorkingDirectory(projectPath);
 
     IProperty<bool> FollowLiveMcpEdits { get; }
     string DefaultProviderId { get; }

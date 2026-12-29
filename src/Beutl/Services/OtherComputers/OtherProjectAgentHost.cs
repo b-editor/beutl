@@ -29,7 +29,7 @@ internal sealed class OtherProjectAgentHost(
 
     public bool IsReachable { get; set; } = true;
 
-    public string? GetWorkingDirectory(string projectPath) => null;
+    public string GetWorkingDirectory(string projectPath) => "";
 
     public IProperty<bool> FollowLiveMcpEdits => config.FollowLiveMcpEdits;
 

@@ -29,16 +29,19 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
         return Path.IsPathRooted(path) || path.Contains(':') ? null : path;
     }
 
-    // projectDirectory is null when the path is one of another computer, where the same path can be another file, so there is none here.
+    // An empty projectDirectory stands for that of a project on another computer. What has the same path here can be another file, so
+    // there is none.
     internal static AgentMarkdownLocalPath? Resolve(string path, string? projectDirectory)
     {
-        if (projectDirectory is null)
+        if (projectDirectory is "")
             return null;
 
         try
         {
             if (Path.IsPathFullyQualified(path))
                 return ResolveLocalPath(Path.GetFullPath(path));
+            if (projectDirectory is null)
+                return null;
 
             string fullPath = Path.GetFullPath(path, projectDirectory);
             return IsWithinDirectory(projectDirectory, fullPath)
