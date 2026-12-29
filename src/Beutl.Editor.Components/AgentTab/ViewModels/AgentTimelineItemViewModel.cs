@@ -325,6 +325,10 @@ internal sealed class AgentLiveStatus(object activity, Icon icon, string text) :
 
 internal sealed class AgentPlanItem(AgentPlanUpdated entry) : AgentTimelineItemViewModel(entry.TurnId)
 {
+    public string? PlanId => Entry.PlanId;
+    public bool IsMarkdown => Entry.Markdown is not null;
+    public string? Markdown => Entry.Markdown;
+    public bool HasExplanation => !IsMarkdown && !string.IsNullOrEmpty(Explanation);
     public IReadOnlyList<AgentPlanRow> Steps => Entry.Steps.Select(step => new AgentPlanRow(step.Text, step.Status)).ToArray();
     public string? Explanation => Entry.Explanation;
     public string Progress => $"{Entry.Steps.Count(step => step.Status == AgentPlanStepStatus.Completed)}/{Entry.Steps.Count}";
@@ -335,7 +339,8 @@ internal sealed class AgentPlanItem(AgentPlanUpdated entry) : AgentTimelineItemV
         set
         {
             field = value;
-            Notify(nameof(Steps), nameof(Explanation), nameof(Progress));
+            Notify(nameof(Entry), nameof(PlanId), nameof(IsMarkdown), nameof(Markdown),
+                nameof(Steps), nameof(Explanation), nameof(HasExplanation), nameof(Progress));
         }
     } = entry;
 }
