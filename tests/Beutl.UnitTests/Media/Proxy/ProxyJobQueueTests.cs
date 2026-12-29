@@ -921,6 +921,46 @@ public class ProxyJobQueueTests
     }
 
     [Test]
+    public async Task CancelAll_ThrowingCancellationCallback_StillCancelsTheJobsAfterIt()
+    {
+        var generator = new CancellationCallbackGenerator(() => throw new InvalidOperationException("bad callback"));
+        await using var queue = new ProxyJobQueue(generator);
+        ProxyJob running = await queue.EnqueueAsync(CreateFingerprint("cancel-all-a.mov"), ProxyPreset.Quarter);
+        await generator.Started.Task.WaitAsync(TestLimits.Hang);
+        ProxyJob second = await queue.EnqueueAsync(CreateFingerprint("cancel-all-b.mov"), ProxyPreset.Quarter);
+        ProxyJob third = await queue.EnqueueAsync(CreateFingerprint("cancel-all-c.mov"), ProxyPreset.Quarter);
+
+        Assert.Throws<AggregateException>(queue.CancelAll);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.Status, Is.EqualTo(ProxyJobStatus.Canceled));
+            Assert.That(third.Status, Is.EqualTo(ProxyJobStatus.Canceled));
+        });
+        await WaitForTerminalAsync(running);
+        Assert.That(running.Status, Is.EqualTo(ProxyJobStatus.Canceled));
+    }
+
+    [Test]
+    public async Task DisposeAsync_ThrowingCancellationCallback_StillCancelsEveryJob()
+    {
+        var generator = new CancellationCallbackGenerator(() => throw new InvalidOperationException("bad callback"));
+        var queue = new ProxyJobQueue(generator);
+        ProxyJob running = await queue.EnqueueAsync(CreateFingerprint("throwing-a.mov"), ProxyPreset.Quarter);
+        await generator.Started.Task.WaitAsync(TestLimits.Hang);
+        ProxyJob queued = await queue.EnqueueAsync(CreateFingerprint("throwing-b.mov"), ProxyPreset.Quarter);
+
+        await Assert.ThrowsAsync<AggregateException>(async () => await queue.DisposeAsync());
+
+        await WaitUntilAsync(() => queue.Pending().Count == 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Status, Is.EqualTo(ProxyJobStatus.Canceled));
+            Assert.That(queued.Status, Is.EqualTo(ProxyJobStatus.Canceled));
+        });
+    }
+
+    [Test]
     public async Task DisposeAsync_RacingEnqueues_LeavesNoJobNonTerminal()
     {
         for (int i = 0; i < 50; i++)
