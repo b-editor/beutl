@@ -1062,6 +1062,47 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [TestCase(AgentPermissionDecision.AllowAlways)]
+    [TestCase(AgentPermissionDecision.RejectAlways)]
+    public async Task RememberedPermissionRespectsCurrentOptions(AgentPermissionDecision stored)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-policy-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, provider, "Thread", AgentPermissionMode.Auto);
+            int prompts = 0;
+            var callbacks = s_callbacks with
+            {
+                Permission = (_, _) => Task.FromResult(++prompts == 1 ? stored : AgentPermissionDecision.AllowOnce)
+            };
+            var decisions = new List<AgentPermissionDecision>();
+            bridge.OnRunTurnAsync = async (request, _, ct) =>
+            {
+                foreach (var options in new AgentPermissionOption[]?[]
+                {
+                    null, null, [new(AgentPermissionDecision.AllowOnce, "Once")], [],
+                    [new(AgentPermissionDecision.AllowAlways, "Always")]
+                })
+                {
+                    decisions.Add(await bridge.PermissionHandler!(new AgentPermissionRequest(
+                        Guid.NewGuid().ToString(), request.ThreadId, request.TurnId, "write", "beutl", Options: options), ct));
+                }
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            await RunTurnAsync(manager, project, thread.Id, provider, "Edit", [], callbacks);
+            var restricted = stored == AgentPermissionDecision.AllowAlways ? AgentPermissionDecision.AllowOnce : stored;
+            Assert.That(decisions, Is.EqualTo(new[] { stored, stored, restricted, restricted, stored }));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     [Test]
     public async Task PermissionModesRouteSupervisedAndFullAccess()
     {

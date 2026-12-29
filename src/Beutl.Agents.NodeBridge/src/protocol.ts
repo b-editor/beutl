@@ -453,14 +453,16 @@ export function planStatus(status: string): PlanStep["status"] {
     return status === "in_progress" || status === "inProgress" ? "inProgress" : "pending";
 }
 
-export async function withTimeout<T>(task: Promise<T>, delay: number, message: string): Promise<T> {
-    let timeout: NodeJS.Timeout | undefined;
+export async function withTimeout<T>(task: Promise<T>, delay: number, message: string, signal?: AbortSignal): Promise<T> {
+    const deadline = Promise.withResolvers<never>();
+    const abort = () => deadline.reject(signal?.reason);
+    const timeout = setTimeout(() => deadline.reject(new Error(message)), delay);
     try {
-        const deadline = new Promise<never>((_, reject) => {
-            timeout = setTimeout(() => reject(new Error(message)), delay);
-        });
-        return await Promise.race([task, deadline]);
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort);
+        return await Promise.race([task, deadline.promise]);
     } finally {
+        signal?.removeEventListener("abort", abort);
         clearTimeout(timeout);
     }
 }
