@@ -470,12 +470,14 @@ public sealed class BackgroundMatteServiceTests
         BackgroundMatte? beside = service.FindForFile(Frame(5), Request(waits: true));
         _decoder.Unreadable = null;
         BackgroundMatte? later = service.FindForFile(Frame(4), request);
+        BackgroundMatte? besideLater = service.FindForFile(Frame(5), Request(waits: true));
 
         Assert.Multiple(() =>
         {
             Assert.That(unread, Is.Null);
             Assert.That(beside?.Values[0], Is.InRange(Model.ValueOf(5), Model.ValueOf(6)), "The middle of the four that are there.");
             Assert.That(later?.Values[0], Is.EqualTo(Model.ValueOf(4)));
+            Assert.That(besideLater?.Values[0], Is.EqualTo(Model.ValueOf(5)), "Not what it was without the frame.");
         });
     }
 

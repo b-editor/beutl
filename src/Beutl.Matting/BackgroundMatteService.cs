@@ -91,7 +91,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
             {
                 foreach (int number in missing)
                     Wait(CreateJob(number, new()), request);
-                mattes = Collect(file, index, usesNeighbors, out _);
+                mattes = Collect(file, index, usesNeighbors, out missing);
             }
             else
             {
@@ -108,7 +108,8 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         if (own == null || !usesNeighbors || mattes.Count < 3)
             return own;
 
-        return missing.Count == 0 || request.Waits ? GetSteadied(file, index, mattes) : MatteMedian.Of(mattes);
+        // It is kept only when it is final. A frame that is missing now can come later, also after a render that could not read it.
+        return missing.Count == 0 ? GetSteadied(file, index, mattes) : MatteMedian.Of(mattes);
     }
 
     public BackgroundMatte? FindForPicture(Bitmap picture, in BackgroundMatteRequest request)
