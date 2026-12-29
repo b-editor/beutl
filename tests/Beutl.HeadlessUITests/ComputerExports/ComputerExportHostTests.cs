@@ -438,6 +438,31 @@ public sealed class ComputerExportHostTests
         await UntilAsync(() => !laptop.Store.IsLinked(studio.Key));
     }
 
+    // The session outlives the link for a moment, in which the news that the export has stopped would hide why.
+    [AvaloniaTest]
+    public async Task A_computer_that_is_not_linked_any_more_hears_that_and_not_that_the_export_stopped()
+    {
+        var encoder = new FrameEncoder { Release = new TaskCompletionSource().Task };
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        var news = new ConcurrentQueue<RemoteComputerExport>();
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio, (_, method, parameters) =>
+        {
+            if (method == RemoteComputerExportMethods.Changed) news.Enqueue(RemoteJson.FromElement<RemoteComputerExport>(parameters)!);
+        });
+        RemoteComputerExportStartParams start = await StartAsync(laptop, studio, await OpenSoundSceneAsync("session"), encoder);
+        await UntilAsync(() => encoder.Started == 1);
+
+        // Leaves the session open, which the host would end next.
+        studio.Store.Unlink(laptop.Key.Value, tell: true);
+        await UntilAsync(() => studio.Outputs.Count == 0 && !Directory.EnumerateFileSystemEntries(studio.ExportsDirectory).Any());
+
+        RemoteComputerException? error = await Assert.ThrowsAsync<RemoteComputerException>(() => GetStatusAsync(connection, start.Id));
+        Assert.That(error!.Error, Is.EqualTo(RemoteComputerError.NotLinked));
+        // All that was told before the answer is here.
+        Assert.That(news.Select(export => export.State), Does.Not.Contain(RemoteComputerExportState.Stopped));
+    }
+
     // As when the answer was lost.
     [AvaloniaTest]
     public async Task The_same_request_again_changes_nothing()

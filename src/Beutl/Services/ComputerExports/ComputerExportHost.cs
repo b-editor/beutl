@@ -52,8 +52,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
             (session, parameters, cancellationToken) => StartAsync(session.Peer, parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Status,
-            (session, parameters, _) => Task.FromResult(Find(session.Peer, parameters.Id)?.State
-                ?? throw new RemoteRpcException(RemoteErrorCodes.ExportNotFound, "There is no such export.")));
+            (session, parameters, _) => Task.FromResult(Find(session.Peer, parameters.Id)?.State ?? throw NotFound(session.Peer)));
         methods.AddForComputers<RemoteComputerExportParams, object?>(capability, RemoteComputerExportMethods.Remove,
             async (session, parameters, cancellationToken) =>
             {
@@ -81,6 +80,11 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     {
         lock (_gate) return _exports.GetValueOrDefault((computer.Value, id));
     }
+
+    // The exports of a computer go with its link, and a session of it can still ask for a moment.
+    private RemoteRpcException NotFound(RemotePublicKey computer) => _store.IsLinked(computer)
+        ? new RemoteRpcException(RemoteErrorCodes.ExportNotFound, "There is no such export.")
+        : new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated, "This computer is not linked any more.");
 
     // What earlier runs of Beutl have left: exports that had ended are still offered, and one that had not is lost.
     private void ReadFolders()
@@ -133,7 +137,11 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             {
                 StoppedWithItsQueue = StopAll,
             };
-            export.Changed += changed => _tell(computer, changed.State);
+            // That it stops with the link is no news: the end of the link is what the other computer has to show.
+            export.Changed += changed =>
+            {
+                if (_store.IsLinked(computer)) _tell(computer, changed.State);
+            };
             // Reads the drive.
             await Task.Run(() => export.Prepare(_contents)).ConfigureAwait(false);
             Add(export);
