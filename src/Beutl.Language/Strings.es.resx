@@ -632,6 +632,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Rebote</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Bucle</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Bucle…</value>
   </data>
@@ -1003,6 +1006,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Editar animación en vista en línea</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Vista en línea</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Cerrar vista en línea</value>

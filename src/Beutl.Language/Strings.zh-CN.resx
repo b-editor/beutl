@@ -632,6 +632,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>弹跳</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>循环</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>循环…</value>
   </data>
@@ -1003,6 +1006,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>在内联视图中编辑动画</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>内联视图</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>关闭内联视图</value>

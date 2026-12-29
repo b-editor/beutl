@@ -657,6 +657,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>バウンス</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>ループ</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>ループ…</value>
   </data>
@@ -1052,6 +1055,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>インライン表示でアニメーションを編集</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>インライン表示</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>インライン表示を閉じる</value>

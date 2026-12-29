@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Abprallen</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Schleife</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Schleife…</value>
   </data>
@@ -1057,6 +1060,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Animation in Inline-Ansicht bearbeiten</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Inline-Ansicht</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Inline-Ansicht schließen</value>

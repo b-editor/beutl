@@ -662,6 +662,9 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Nảy</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
   <data name="Loop_Menu" xml:space="preserve">
     <value>Lặp…</value>
   </data>
@@ -1057,6 +1060,9 @@
   </data>
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Sửa hoạt ảnh trong khung nội tuyến</value>
+  </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Khung nội tuyến</value>
   </data>
   <data name="InlineView_Close" xml:space="preserve">
     <value>Đóng khung nội tuyến</value>
