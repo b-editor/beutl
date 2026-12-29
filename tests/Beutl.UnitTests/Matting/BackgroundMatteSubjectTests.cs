@@ -427,7 +427,10 @@ public sealed class BackgroundMatteSubjectTests
         }
 
         string track = Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes"), "*.track").Single();
-        Damage(track, damaged);
+        // With a second one further on, which the memory that is taken up reaches as well.
+        int[] spoilt = damaged == 0 ? [0] : [damaged, damaged + 2];
+        foreach (int frame in spoilt)
+            Damage(track, frame);
         using var later = new Models();
         using (BackgroundMatteService service = Create(later))
         using (IBackgroundMatteAnalysis analysis = service.Open(Subject(picks)))
@@ -445,7 +448,7 @@ public sealed class BackgroundMatteSubjectTests
             Assert.That(later.Tracker.Followed, Is.EqualTo(Enumerable.Range(again, 26 - again)));
             Assert.That(later.Tracker.Memories.First(), Is.EqualTo(new[] { 0, again - 6, again - 5, again - 4, again - 3, again - 2, again - 1 }));
             Assert.That(later.Tracker.Clicked, damaged == 0 ? Is.Not.Empty : Is.Empty);
-            Assert.That(file.TryGet(damaged, out _), Is.True);
+            Assert.That(spoilt.Select(frame => file.TryGet(frame, out _)), Is.All.True);
         });
     }
 
