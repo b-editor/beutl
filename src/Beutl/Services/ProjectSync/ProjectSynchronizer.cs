@@ -110,6 +110,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         // The computers that the project is just being sent to. They do not know of it before they have agreed.
         public HashSet<RemotePublicKey> SendingTo { get; } = [];
 
+        // How often one of the two has sent the project to the other one, or copied it.
+        public int Shares { get; set; }
+
         public ProjectSyncProblem? Problem { get; set; }
 
         public Dictionary<RemotePublicKey, Offer> Offers { get; } = [];

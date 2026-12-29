@@ -375,6 +375,31 @@ public sealed class ProjectSyncTests
         Assert.That(Studio.Drive.Services.Projects, Has.Count.EqualTo(1));
     }
 
+    // An answer of the laptop from the time in between arrives after that.
+    [AvaloniaTest]
+    public async Task What_a_computer_says_before_it_sends_a_project_again_does_not_end_that()
+    {
+        (string here, string there) = await ShareAsync();
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously), held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Leave ? throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.") : Task.CompletedTask;
+        await Laptop.Sync.LeaveAsync(Laptop.Sync.Find(here)!.Id, Studio.Key);
+        Laptop.HoldAnswer = method =>
+        {
+            if (method != RemoteComputerProjectMethods.Exchange) return Task.CompletedTask;
+
+            answered.TrySetResult();
+            return held.Task;
+        };
+        Studio.Close(there);
+        await answered.Task.WaitAsync(TestLimits.Hang);
+
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        held.SetResult();
+
+        await Laptop.EditAsync(here, "Two");
+        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two", () => "The two do not share it any more.");
+    }
+
     [AvaloniaTest]
     public async Task A_computer_that_was_away_hears_that_it_is_over()
     {

@@ -574,14 +574,16 @@ internal sealed partial class ProjectSynchronizer
 
     // ---- the end of it
 
-    // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it.
-    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack)
+    // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it. shares is what
+    // entry.Shares was when the computer was asked.
+    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack, int? shares = null)
     {
         bool wasPartner = false;
         Change(entry, project =>
         {
-            // While the project is being sent to the computer again, what comes from there is still about the time before.
-            wasPartner = project.Partners.ContainsKey(computer.Value) && !(isCalledBack && entry.SendingTo.Contains(computer));
+            // The two can share the project again by now, or this computer is just sending it there: that is not what the end is about.
+            bool isAboutBefore = isCalledBack && (entry.SendingTo.Contains(computer) || (shares is { } then && then != entry.Shares));
+            wasPartner = project.Partners.ContainsKey(computer.Value) && !isAboutBefore;
             return wasPartner ? project with { Partners = project.Partners.Where(partner => partner.Key != computer.Value).ToDictionary() } : project;
         });
         // A computer that does not share the project has no say in it.
@@ -594,7 +596,7 @@ internal sealed partial class ProjectSynchronizer
         // project again. What has come from there since then stays.
         await entry.Files.WaitAsync().ConfigureAwait(false);
         SyncedProject info = entry.Info;
-        if (!info.Partners.ContainsKey(computer.Value)) Delete(_files.GetArrivedPath(entry.Id, computer));
+        if (IsKept(entry) && !info.Partners.ContainsKey(computer.Value)) Delete(_files.GetArrivedPath(entry.Id, computer));
         if (info is { File: null, Partners.Count: 0 }) Remove(entry);
         entry.Files.Release();
         if (info.Partners.Count > 0) return;

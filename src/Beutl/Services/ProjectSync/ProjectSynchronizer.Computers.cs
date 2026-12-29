@@ -212,6 +212,7 @@ internal sealed partial class ProjectSynchronizer
         bool isNew = false;
         Change(entry, project =>
         {
+            entry.Shares++;
             isNew = !project.Partners.ContainsKey(computer.Value);
             return isNew ? AddPartner(project, computer) : project;
         });
@@ -473,6 +474,8 @@ internal sealed partial class ProjectSynchronizer
             using ComputerConnections.Lease lease = await _connections.OpenAsync(partner.Key, cancellationToken).ConfigureAwait(false);
             foreach (Entry[] some in projects.Chunk(MaxStates))
             {
+                int[] shares;
+                lock (_gate) shares = [.. some.Select(entry => entry.Shares)];
                 RemoteComputerProjectNews news = await lease.Connection.RequestAsync<RemoteComputerProjectNews, RemoteComputerProjectNews>(
                     RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Exchange,
                     new RemoteComputerProjectNews([.. some.Select(entry => Describe(entry, partner.Key))], IsAsked: isAsked), cancellationToken).ConfigureAwait(false);
@@ -487,7 +490,8 @@ internal sealed partial class ProjectSynchronizer
                 }
 
                 // Nobody waits for that: a window that is about to open the project does not let go of it before this is over.
-                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) Track(ForgetAsync(entry, partner.Key, isCalledBack: true));
+                foreach ((Entry entry, int before) in some.Zip(shares).Where(asked => news.Left?.Contains(asked.First.Id) == true))
+                    Track(ForgetAsync(entry, partner.Key, isCalledBack: true, before));
             }
 
             foreach (Entry entry in projects.Where(entry => IsBehind(entry, partner.Key, isAsked)))
