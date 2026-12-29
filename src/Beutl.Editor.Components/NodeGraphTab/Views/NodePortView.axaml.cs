@@ -8,6 +8,8 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Utilities;
@@ -21,12 +23,28 @@ namespace Beutl.Editor.Components.NodeGraphTab.Views;
 
 public partial class NodePortView : UserControl
 {
+    // Of the columns for the ports, between which the fields lie.
+    private const double PortColumn = 10;
+    // From the edge of a field to the end of its value. The name of an output ends there too.
+    private const double ValueInset = 12;
+    // Between two names that share a row.
+    private const double NameGap = 8;
+
+    // Of a row that only names its port, and of one with a field, which keeps it while a wire takes the place of the field.
+    private const double NameHeight = 24;
+    private const double FieldHeight = 32;
+    // Of the first line of a text that fills its field.
+    private const double TextMiddle = 19;
+    private const double PointRadius = 5;
+
     private readonly CompositeDisposable _disposables = [];
     private NodePortPoint? portPt;
     private StackPanel? _listNodePortPanel;
     private GraphNodeView? _nodeView;
     private Control? _editor;
-    private TextBlock? _label;
+    private TrimmedTextBlock? _label;
+    // The label at the height of the port.
+    private Panel? _name;
 
     // The original editor context owns this control; the port view model only owns the binding.
     public Control? ProvidedEditor { get; init; }
@@ -56,15 +74,55 @@ public partial class NodePortView : UserControl
         if (ProvidedEditor != null && portPt != null) _nodeView?.DetachNestedPort(portPt);
         _disposables.Clear();
         grid.Children.Clear();
+        grid.MinHeight = 0;
+        ClearValue(IsVisibleProperty);
 
         _editor = null;
         _label = null;
+        _name = null;
         portPt = null;
         _listNodePortPanel = null;
     }
 
+    // Whether the row has nothing to edit, connected or not.
+    internal bool NamesPortOnly => _editor is null && DataContext is NodePortViewModel;
+
+    // What the name takes of a row that it shares with another.
+    internal double NameWidth => _label is null ? 0
+        : PortColumn + (DataContext is OutputPortViewModel ? ValueInset : FieldLayout.NodeTextInset) + NameGap / 2
+          + PropertyFieldPanel.MeasureName(_label, _label.Text) - PropertyFieldPanel.NameMargin;
+
+    // How far below the top of the row its port is: at the middle of the name, or of the box when the name lies above that.
+    private double PortY
+    {
+        get
+        {
+            if (_editor is null) return NameHeight / 2;
+            // A wire is in its place.
+            if (!_editor.IsAttachedToVisualTree()) return FieldHeight / 2;
+            return FieldIn(_editor) switch
+            {
+                VectorEditorBase { FieldRow.IsNarrow: true } => Bounds.Height - FieldHeight / 2,
+                StringEditor editor when editor.Classes.Contains("multiline") => TextMiddle,
+                _ => FieldHeight / 2,
+            };
+        }
+    }
+
+    // The field in what the host makes for an input, which can put it in a row that follows links or separates its numbers.
+    private static PropertyEditor? FieldIn(Control? control) => control switch
+    {
+        PropertyEditor editor => editor,
+        PropertyLinkRow { Editor: PropertyEditor editor } => editor,
+        ComponentEditors { Combined: PropertyEditor editor } => editor,
+        _ => null,
+    };
+
     internal void UpdateNodePortPosition()
     {
+        if (ProvidedEditor is null && portPt is not null && portPt.Margin.Top != PortY - PointRadius)
+            portPt.Margin = new Thickness(portPt.Margin.Left, PortY - PointRadius, 0, 0);
+
         if (_nodeView is { DataContext: GraphNodeViewModel nodeViewModel }
             && DataContext is NodePortViewModel viewModel
             && nodeViewModel.IsExpanded.Value)
@@ -138,14 +196,14 @@ public partial class NodePortView : UserControl
         double edge = DataContext is InputPortViewModel ? 0 : _nodeView.Bounds.Width;
         if (IsEffectivelyVisible && portPt != null)
         {
-            if (ProvidedEditor != null && this.TranslatePoint(new Point(0, 9), _nodeView) is { } row)
+            if (ProvidedEditor != null && this.TranslatePoint(new Point(0, PortY), _nodeView) is { } row)
                 return new Point(edge, row.Y);
             return portPt.TranslatePoint(new(5, 5), _nodeView);
         }
         // Object editors hide their content panel, leaving the header above it visible.
         Control? visibleParent = this.GetVisualAncestors().OfType<Control>()
             .FirstOrDefault(control => control.IsEffectivelyVisible);
-        return visibleParent?.TranslatePoint(new Point(0, 12), _nodeView) is { } header
+        return visibleParent?.TranslatePoint(new Point(0, FieldHeight / 2), _nodeView) is { } header
             ? new Point(edge, header.Y) : null;
     }
 
@@ -176,7 +234,7 @@ public partial class NodePortView : UserControl
         if (obj is InputPortViewModel input)
         {
             Grid.SetColumn(portPt, 0);
-            portPt.Margin = new Thickness(ProvidedEditor == null ? -6 : 0, 4, 0, 0);
+            portPt.Margin = new Thickness(ProvidedEditor == null ? -6 : 0, PortY - PointRadius, 0, 0);
             portPt.Bind(IsEnabledProperty, input.CanConnect
                 .CombineLatest(input.IsConnected, obj.GraphNodeViewModel.CanEdit,
                     (canConnect, connected, editable) => editable && (canConnect || connected)).ToBinding())
@@ -185,7 +243,7 @@ public partial class NodePortView : UserControl
         else
         {
             Grid.SetColumn(portPt, 2);
-            portPt.Margin = new Thickness(6, 4, 0, 0);
+            portPt.Margin = new Thickness(6, PortY - PointRadius, 0, 0);
             BindCanEdit(portPt, obj);
         }
 
@@ -211,15 +269,16 @@ public partial class NodePortView : UserControl
             Spacing = 2
         };
 
+        double inset = PortY - PointRadius;
         if (obj is InputPortViewModel)
         {
             Grid.SetColumn(_listNodePortPanel, 0);
-            _listNodePortPanel.Margin = new Thickness(-6, 4, 0, 0);
+            _listNodePortPanel.Margin = new Thickness(-6, inset, 0, inset);
         }
         else
         {
             Grid.SetColumn(_listNodePortPanel, 2);
-            _listNodePortPanel.Margin = new Thickness(6, 4, 0, 0);
+            _listNodePortPanel.Margin = new Thickness(6, inset, 0, inset);
         }
 
         var placeholder = new NodePortPoint
@@ -334,12 +393,9 @@ public partial class NodePortView : UserControl
 
     private void InitEditor(NodeMemberViewModel obj)
     {
-        var headers = obj.Name.Select(name => obj.PropertyEditorContext is PropertyEditorViewModel model ? model.FormatHeader(name) : name);
         if (ProvidedEditor is { } provided)
         {
             Classes.Add("nested");
-            Resources["BrushEditorPreviewWidth"] = 32d;
-            Resources["ColorEditorValueMinWidth"] = 0d;
             // Nested connectors live in the node overlay. The embedded editor already owns its
             // normal horizontal insets, so it does not need another pair of socket columns.
             grid.ColumnDefinitions[0].Width = new GridLength(0);
@@ -350,11 +406,8 @@ public partial class NodePortView : UserControl
         else if (obj.PropertyEditorContext is { } propContext)
         {
             PropertyEditorHost.TryCreateControl(propContext, PropertyEditorSurface.Node, out Control? control1);
-            if (control1 is PropertyEditor pe)
-            {
-                pe.EditorStyle = PropertyEditorStyle.Compact;
-                pe.Bind(PropertyEditor.HeaderProperty, headers.ToBinding()).DisposeWith(_disposables);
-            }
+            // The port can have a name of its own.
+            FieldIn(control1)?.Bind(PropertyEditor.HeaderProperty, obj.Name.ToBinding()).DisposeWith(_disposables);
             if (control1 != null)
             {
                 control1.DataContext = obj.PropertyEditorContext;
@@ -368,17 +421,18 @@ public partial class NodePortView : UserControl
 
         if (obj.Model != null)
         {
-            _label = new TextBlock
+            _label = new TrimmedTextBlock
             {
-                Classes = { "node-label" },
-                // Match the standard embedded editor header (outer margin + template inset).
-                Margin = ProvidedEditor != null ? new Thickness(8, 0, 0, 0) : default,
+                Margin = obj is OutputPortViewModel ? new Thickness(0, 0, ValueInset, 0) : new Thickness(FieldLayout.NodeTextInset, 0, 0, 0),
                 HorizontalAlignment = obj is OutputPortViewModel
                     ? HorizontalAlignment.Right
-                    : HorizontalAlignment.Left
+                    : HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            TextBlock label = _label;
-            label.Bind(TextBlock.TextProperty, headers.ToBinding()).DisposeWith(_disposables);
+            TrimmedTextBlock label = _label;
+            label.Bind(TextBlock.TextProperty, obj.Name.ToBinding()).DisposeWith(_disposables);
+            // Beside the first port when a list has more of them.
+            _name = new Panel { Height = _editor is null ? NameHeight : FieldHeight, VerticalAlignment = VerticalAlignment.Top, Children = { label } };
 
             void UpdateHoverInfo()
             {
@@ -386,8 +440,8 @@ public partial class NodePortView : UserControl
                 IPropertyAdapter? property = member.Property;
                 string? description = member.Display.Value?.GetDescription();
                 if (string.IsNullOrWhiteSpace(description)) description = property?.Description;
-                ToolTip.SetTip(label, PropertyHoverInfoFormatter.Format(
-                    member.AssociatedType ?? property?.PropertyType, description, property?.GetAttributes()));
+                label.Description = PropertyHoverInfoFormatter.Format(
+                    member.AssociatedType ?? property?.PropertyType, description, property?.GetAttributes());
             }
 
             UpdateHoverInfo();
@@ -398,8 +452,11 @@ public partial class NodePortView : UserControl
                     .DisposeWith(_disposables);
             }
 
-            Grid.SetColumn(_label, 1);
+            Grid.SetColumn(_name, 1);
         }
+
+        if (obj is NodePortViewModel)
+            grid.MinHeight = _editor is null ? NameHeight : FieldHeight;
     }
 
     private void OnDataContextAttached(NodeMemberViewModel obj)
@@ -416,14 +473,23 @@ public partial class NodePortView : UserControl
         {
             InitNodePortPoint(portObj);
 
+            // The element panel hides these as well, but a wire always has a port to end at.
+            if ((ProvidedEditor?.DataContext ?? portObj.PropertyEditorContext) is IOptionalEditor optional)
+            {
+                optional.HasContent.CombineLatest(portObj.IsConnected, (hasContent, isConnected) => hasContent || isConnected)
+                    .ObserveOnUIDispatcher()
+                    .Subscribe(isShown => IsVisible = isShown)
+                    .DisposeWith(_disposables);
+            }
+
             portObj.IsConnected
                 .ObserveOnUIDispatcher()
                 .Subscribe(OnIsConnectedChanged)
                 .DisposeWith(_disposables);
         }
-        else if (_label != null)
+        else if (_name != null)
         {
-            grid.Children.Add(_editor ?? _label);
+            grid.Children.Add(_editor ?? _name);
         }
     }
 
@@ -506,19 +572,19 @@ public partial class NodePortView : UserControl
 
     private void OnIsConnectedChanged(bool obj)
     {
-        if (_label != null)
+        if (_name != null)
         {
-            grid.Children.Remove(_label);
+            grid.Children.Remove(_name);
             if (_editor != null)
                 grid.Children.Remove(_editor);
 
             if (obj && DataContext is InputPortViewModel)
             {
-                grid.Children.Add(_label);
+                grid.Children.Add(_name);
             }
             else
             {
-                grid.Children.Add(_editor ?? _label);
+                grid.Children.Add(_editor ?? _name);
             }
         }
     }

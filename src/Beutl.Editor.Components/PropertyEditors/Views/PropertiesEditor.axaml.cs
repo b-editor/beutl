@@ -26,10 +26,10 @@ public partial class PropertiesEditor : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        // An object in the element panel shows its properties as the panel does.
-        if (DataContext is PropertiesEditorViewModel { Surface: PropertyEditorSurface.Field })
+        // An object in the element panel shows its properties as the panel does, and so does one in a node.
+        if (DataContext is PropertiesEditorViewModel { Surface: var surface } && surface.ShowsFields())
         {
-            items.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+            items.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
             items.ItemsPanel = PropertyFieldsPanel.Template;
         }
     }

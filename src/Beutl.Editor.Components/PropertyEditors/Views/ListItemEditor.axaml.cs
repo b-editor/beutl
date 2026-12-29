@@ -36,7 +36,7 @@ public partial class ListItemEditor : UserControl
             if (value is IPropertyEditorContext viewModel)
             {
                 bool isField = viewModel is IServiceProvider services
-                    && PropertiesEditorViewModel.SurfaceOf(services) == PropertyEditorSurface.Field;
+                    && PropertiesEditorViewModel.SurfaceOf(services).ShowsFields();
                 if (isField
                     && PropertyEditorResolver.RegistrationOf(viewModel)?.Registration is { HasListItemControl: false }
                     && FieldListItem.TryCreate(viewModel) is { } row)

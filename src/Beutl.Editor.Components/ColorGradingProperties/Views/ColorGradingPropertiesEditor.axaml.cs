@@ -18,20 +18,19 @@ public sealed partial class ColorGradingPropertiesEditor : UserControl
 
     internal ColorGradingPropertiesEditor(PropertyEditorSurface surface)
     {
-        bool isField = surface == PropertyEditorSurface.Field;
-        Resources["ViewModelToViewConverter"] = isField
-            ? PropertyEditorContextToViewConverter.Field
-            : PropertyEditorContextToViewConverter.Instance;
+        bool isField = surface.ShowsFields();
+        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
         if (isField)
         {
             // The effect's own row opens and closes there, so its fields need no button for that.
             rows.Margin = default;
+            FieldLayout.Space(rows);
             openButton.IsVisible = false;
             openField.IsVisible = true;
             expandProps.IsVisible = false;
             propsItemsControl.ItemsPanel = PropertyFieldsPanel.Template;
-            propsItemsControl.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+            propsItemsControl.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
         }
         else
         {

@@ -65,6 +65,11 @@ registrations belong to the extension and go away when its package unloads.
   everywhere, with the panel's control unless the options give another. A list
   shows a control that is not an `IListItemEditor` in its item host, with the
   reorder handle and the delete button.
+- The properties of an object that an input of a node holds, such as those of a
+  stroke, have the editors of the property panel, with the control of
+  `CreateNodeControl` where there is one. The fields of a node look like those of
+  the panel, so a control that is not a `PropertyEditor` needs no inset of its
+  own there either.
 
 Beutl chooses each property's editor in this order: a registration whose `Match`
 accepts the property or a group, `[ChoicesProvider]`, the exact value type, the

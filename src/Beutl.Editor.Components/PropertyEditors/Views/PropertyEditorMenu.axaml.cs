@@ -632,6 +632,10 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
         allPropertiesSeparator!.IsVisible = hasList;
         allPropertiesItem!.IsVisible = hasList;
+
+        // A property without keyframes has nothing above the first line.
+        if (MenuFlyout.Items.OfType<Control>().FirstOrDefault(item => item.IsVisible) is FAMenuFlyoutSeparator first)
+            first.IsVisible = false;
     }
 
     internal FAMenuFlyoutItem? FindMenuItem(string name)
@@ -1300,7 +1304,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private static bool SupportsTextExpression(PropertyEditorViewModel viewModel)
         => viewModel.SeparatedComponents.Value == null
-           && viewModel.PropertyAdapter is IExpressionPropertyAdapter
+           && viewModel.PropertyAdapter is IExpressionPropertyAdapter { SupportsExpression: true }
            && viewModel.PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
 
     private void LinkToSceneInput_Click(object? sender, RoutedEventArgs e)

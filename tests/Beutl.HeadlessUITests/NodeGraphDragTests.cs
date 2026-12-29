@@ -168,7 +168,7 @@ public class NodeGraphDragTests
         scope.Window.MouseDown(start, MouseButton.Left);
         scope.Window.MouseMove(over, RawInputModifiers.LeftMouseButton);
         scope.AssertWireEnd(reverse, snapped, "Over the row");
-        Point cannot = scope.OnRow(sameSide, 0.5);
+        Point cannot = scope.Socket(sameSide).TranslatePoint(new Point(5, 5), scope.Window)!.Value;
         scope.Window.MouseMove(cannot, RawInputModifiers.LeftMouseButton);
         scope.AssertWireEnd(reverse, scope.ToCanvas(cannot), "Over a port it cannot connect to");
         Point blank = new(720, 460);

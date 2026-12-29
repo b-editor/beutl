@@ -18,6 +18,7 @@
     <Grid RowDefinitions="Auto,Auto">
         <ToggleButton x:Name="expandToggle"
                       Margin="8,4"
+                      Content="{Binding Header, FallbackValue=Filter}"
                       IsChecked="{Binding IsExpanded.Value}"
                       Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}"
                       ToolTip.Tip="{Binding HoverInfo.Value}">
@@ -50,9 +51,6 @@
                     </icons:FluentIcon>
                 </Button>
             </ToggleButton.Tag>
-            <WrapPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Header, FallbackValue=Filter}" />
-            </WrapPanel>
         </ToggleButton>
 
         <StackPanel x:Name="content"

@@ -169,6 +169,16 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
+## The node graph
+
+- An input that has a value is a field of the property panel, with its port at the edge of the node beside the value. It offers what the field in the panel does: the diamond, the menu, and the window of a brush.
+- A wire takes the place of the value alone. The name stays, and a row of one line keeps its height, so nothing below it moves when a wire comes or goes. A field of several lines, such as a text, shrinks to the line of its name.
+- What the object in an input has, such as the brush of a stroke, opens in place below a heading, since a window has no ports. The swatch in the heading still opens the window.
+- Every name in a node starts at one line (`FieldLayout.NodeTextInset`), which leaves room for the arrow of a heading. Where a node is made narrow, its own name goes on in the next line, and the names of its inputs are cut off.
+- Ports without a field stand in two columns, the inputs at the left and the outputs at the right (`NodeRowsPanel`), so that the wires from one effect to the next are straight. A wire drops anywhere on such a row, and takes the port that it can end at.
+- An input that does nothing as things are, such as the width of a text that does not wrap, has no row unless it is connected.
+- A choice is always a list there, as a node has no room for its words beside each other. Properties that share a row in the panel, such as a width and a height, have a row each, with a port of its own.
+
 ## The preview
 
 - What one can see is edited where it is: a drag moves an object, a double click edits its text or its path, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.

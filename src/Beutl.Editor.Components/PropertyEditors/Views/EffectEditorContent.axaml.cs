@@ -20,16 +20,16 @@ public partial class EffectEditorContent : UserControl
         base.OnDataContextChanged(e);
         if (_showsFields
             || DataContext is not IServiceProvider services
-            || PropertiesEditorViewModel.SurfaceOf(services) != PropertyEditorSurface.Field)
+            || !PropertiesEditorViewModel.SurfaceOf(services).ShowsFields())
         {
             return;
         }
 
-        // In the element panel the items of a group have the rows that those of the panel's own lists have.
+        // As fields, the items of a group have the rows that those of the element panel's own lists have.
         _showsFields = true;
         items.ItemTemplate = new FuncDataTemplate<object>((_, _) => new ObjectRowHost());
         FieldLayout.FitRows(items);
         FieldLayout.Indent(items);
-        unsetText.Margin = new Thickness(0, PropertyFieldsPanel.Gap);
+        FieldLayout.PlaceText(unsetText, new Thickness(0, PropertyFieldsPanel.Gap));
     }
 }

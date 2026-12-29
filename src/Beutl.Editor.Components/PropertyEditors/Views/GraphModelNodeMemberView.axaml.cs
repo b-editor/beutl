@@ -20,7 +20,7 @@ public partial class GraphModelNodeMemberView : UserControl
     {
         base.OnDataContextChanged(e);
         if (DataContext is GraphModelNodeMemberViewModel viewModel
-            && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field)
+            && PropertiesEditorViewModel.SurfaceOf(viewModel).ShowsFields())
         {
             ShowAsFields();
         }

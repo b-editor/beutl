@@ -101,12 +101,12 @@ public class PropertyUnitEditorTests
             HeadlessTestHelpers.Render(3);
             NumberEditor<float>[] numbers = view.GetVisualDescendants().OfType<NumberEditor<float>>().ToArray();
             Assert.That(numbers, Is.Not.Empty);
-            Assert.That(numbers.Select(number => number.Header), Has.All.EndsWith($"({symbol})"));
+            Assert.That(numbers.Select(number => number.UnitSymbol), Has.All.EqualTo(symbol));
             TypeValue(window, numbers[0].GetVisualDescendants().OfType<TextBox>().Single(), next, text);
             Assert.That(input.Property!.GetValue(), Is.EqualTo(expected));
             input.Display.Value = new DisplayAttribute { Name = "Renamed input" };
             HeadlessTestHelpers.Render(3);
-            Assert.That(numbers[0].Header, Is.EqualTo($"Renamed input ({symbol})"));
+            Assert.That((numbers[0].Header, numbers[0].UnitSymbol), Is.EqualTo(("Renamed input", symbol)), "The unit is after the value.");
 
             var port = view.GetVisualDescendants().OfType<NodePortView>()
                 .Single(port => port.DataContext is InputPortViewModel model && model.Model == input);
@@ -114,16 +114,16 @@ public class PropertyUnitEditorTests
             HeadlessTestHelpers.Render(3);
             Assert.That(port.GetVisualDescendants().OfType<NumberEditor<float>>(), Is.Empty);
             var label = port.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single();
-            Assert.That(label.Text, Is.EqualTo($"Renamed input ({symbol})"));
+            Assert.That(label.Text, Is.EqualTo("Renamed input"));
 
             input.Display.Value = new DisplayAttribute { Name = "Connected input" };
             HeadlessTestHelpers.Render(3);
-            Assert.That(label.Text, Is.EqualTo($"Connected input ({symbol})"));
+            Assert.That(label.Text, Is.EqualTo("Connected input"));
 
             graph.Disconnect(connection);
             HeadlessTestHelpers.Render(3);
             Assert.That(port.GetVisualDescendants().OfType<NumberEditor<float>>().Single(), Is.SameAs(numbers[0]));
-            Assert.That(numbers[0].Header, Is.EqualTo($"Connected input ({symbol})"));
+            Assert.That(numbers[0].Header, Is.EqualTo("Connected input"));
         }
         finally
         {

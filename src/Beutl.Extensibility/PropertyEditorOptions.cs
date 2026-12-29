@@ -11,7 +11,8 @@ public sealed class PropertyEditorOptions
     // The control for a list item; a Register editor shows in lists only with it, a RegisterValue one uses the panel's.
     public Func<IPropertyEditorContext, Control>? CreateListItemControl { get; init; }
 
-    // The control in a node; a Register editor shows in nodes only with it, a RegisterValue one uses the panel's.
+    // The control in a node. A Register editor takes an input of a node only with it; one of RegisterValue uses the panel's
+    // without it, and so does either of them for a property of an object that an input holds.
     public Func<IPropertyEditorContext, Control>? CreateNodeControl { get; init; }
 
     // The control on a settings page; a Register editor shows there only with it, a RegisterValue one uses the panel's.

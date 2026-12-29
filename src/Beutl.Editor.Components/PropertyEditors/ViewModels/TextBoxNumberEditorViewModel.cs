@@ -4,6 +4,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Media;
+using Beutl.NodeGraph;
 using Beutl.PropertyAdapters;
 using Reactive.Bindings;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
@@ -32,9 +33,13 @@ internal sealed class TextBoxNumberEditorViewModel<T>(IPropertyAdapter<T> proper
             .Merge(AnimationOperations.ObserveShownChanges(text.WritingMode))
             .CombineLatest(
                 CurrentTime, ObserveIsShared(text, visitor),
-                (_, time, shared) => shared && TextBoxes.IsUsed(text, number, new CompositionContext(time)))
+                (_, time, shared) => shared && (IsWired(text) || TextBoxes.IsUsed(text, number, new CompositionContext(time))))
             .Subscribe(used => _hasContent.Value = used);
     }
+
+    // What a wire brings is known once the graph has run, which raises nothing.
+    private static bool IsWired(TextBlock text)
+        => text.Wrapping.Expression is INodePortExpression || text.WritingMode.Expression is INodePortExpression;
 
     private IObservable<bool> ObserveIsShared(TextBlock text, IPropertyEditorContextVisitor visitor)
     {

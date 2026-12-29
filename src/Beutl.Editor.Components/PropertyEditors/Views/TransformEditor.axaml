@@ -44,6 +44,7 @@
     <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">
         <ToggleButton x:Name="expandToggle"
                       Margin="8,4"
+                      Content="{Binding Header, FallbackValue=Transform}"
                       IsChecked="{Binding IsExpanded.Value}"
                       IsVisible="{Binding !IsPresenter.Value}"
                       Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}"
@@ -59,7 +60,6 @@
             <ToggleButton.Tag>
                 <local:EffectEditorHeaderButtons Click="Tag_Click" />
             </ToggleButton.Tag>
-            <TextBlock Text="{Binding Header, FallbackValue=Transform}" />
         </ToggleButton>
 
         <Panel x:Name="content"
