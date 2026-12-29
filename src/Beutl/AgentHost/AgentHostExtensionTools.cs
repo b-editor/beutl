@@ -9,7 +9,6 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.Services;
-using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using NuGet.Packaging;
@@ -20,7 +19,7 @@ using Refit;
 namespace Beutl.AgentHost;
 
 [McpServerToolType]
-internal sealed class AgentHostExtensionTools(EditorService editor, ProjectService projects) : ToolBase
+internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
 {
     private const string StoreRetryHint =
         "Try again later, or install the extension from a file with install_extension and its path.";
@@ -332,24 +331,19 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             var app = RequireApplication();
             using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
             CancellationToken token = lifetime.Token;
-            bool restricted = await editor.ExtensionStartupRestrictedMode.WaitAsync(token).ConfigureAwait(false);
-            using var lease = await app.Lock.LockAsync(token).ConfigureAwait(false);
-
-            var repository = app.GetResource<InstalledPackageRepository>();
-            var manager = app.GetResource<PackageManager>();
-            var queue = app.GetResource<PackageChangesQueue>();
-            var installer = app.GetResource<PackageInstaller>();
+            using ExtensionInstallation installation = await ExtensionInstallation
+                .BeginAsync(app, editor.ExtensionStartupRestrictedMode, token).ConfigureAwait(false);
             Release? release = null;
             if (packageId is not null)
             {
-                if (requestedVersion is not null && FindExisting(new PackageIdentity(packageId, requestedVersion)) is { } existing)
-                    return ToolResult<InstallResponse>.Success(existing);
+                if (requestedVersion is not null && installation.Find(new PackageIdentity(packageId, requestedVersion)) is { } existing)
+                    return ToolResult<InstallResponse>.Success(DescribeInstall(existing));
 
                 release = await ResolveStoreReleaseAsync(app, packageId, version, token).ConfigureAwait(false);
                 var identity = new PackageIdentity(release.Package.Name, NuGetVersion.Parse(release.Version.Value));
-                if (FindExisting(identity) is { } installed)
-                    return ToolResult<InstallResponse>.Success(installed);
-                RequireNoPendingChange(queue, identity.Id);
+                if (installation.Find(identity) is { } installed)
+                    return ToolResult<InstallResponse>.Success(DescribeInstall(installed));
+                installation.RequireNoPendingChange(identity.Id);
                 if (app.AuthenticatedUser.Value is { } user)
                 {
                     await user.RefreshAsync(token).ConfigureAwait(false);
@@ -357,67 +351,8 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
                 }
             }
 
-            string directory = Directory.CreateTempSubdirectory("beutl-extension-install-").FullName;
-            try
-            {
-                ExtensionInstallArchive archive = await installer.PrepareExtensionArchiveAsync(directory, release, path, uri, token)
-                    .ConfigureAwait(false);
-                InstallResponse? alreadyInstalled = null;
-                var operation = new PackageOperationHandler(app, editor, projects);
-                await installer.TrackInstallOperationAsync(async () =>
-                {
-                    using var fileChanges = await PackageInstaller.LockExtensionInstallAsync(token).ConfigureAwait(false);
-                    alreadyInstalled = FindExisting(archive.Identity);
-                    if (alreadyInstalled is not null)
-                    {
-                        await PackageInstaller.VerifyExtensionArchiveAsync(archive, token).ConfigureAwait(false);
-                        return;
-                    }
-                    RequireNoPendingChange(queue, archive.Identity.Id);
-                    await installer.ResolveExtensionInstallAsync(archive, token).ConfigureAwait(false);
-                    await operation.ActivateInstalledPackageAsync(archive.Identity, token,
-                        loadExtension: !restricted, allowReplacement: false).ConfigureAwait(false);
-                }).ConfigureAwait(false);
-                return ToolResult<InstallResponse>.Success(alreadyInstalled ?? DescribeInstall(archive.Identity,
-                    restricted ? "restart_required" : "installed", loaded: !restricted, restartRequired: restricted));
-            }
-            finally
-            {
-                try { Directory.Delete(directory, recursive: true); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    s_logger.LogWarning(ex, "Could not remove extension install staging at {Directory}.", directory);
-                }
-            }
-
-            InstallResponse? FindExisting(PackageIdentity package)
-            {
-                repository.RequireNoReplacement(package);
-                LocalPackage[] active = manager.FindLoadedPackage(package.Id);
-                foreach (LocalPackage other in active)
-                {
-                    if (other.SideLoad)
-                        throw new ReconcileException(new ToolError("extension_version_conflict",
-                            $"'{package.Id}' is already loaded from the sideload directory.", package.Id));
-                    var loadedId = new PackageIdentity(other.Name, NuGetVersion.Parse(other.Version));
-                    if (!package.Equals(loadedId))
-                        throw new PackageVersionConflictException(loadedId);
-                }
-                // A sideload waiting for its load decision would load beside a profile copy installed now.
-                if (manager.GetSideLoadPackages().Any(other =>
-                        StringComparer.OrdinalIgnoreCase.Equals(other.Name, package.Id)))
-                {
-                    throw new ReconcileException(new ToolError("extension_version_conflict",
-                        $"'{package.Id}' is already side-loaded in the sideload directory.", package.Id));
-                }
-                if (!repository.GetProfilePackages().Contains(package) || PackageManager.ReadInstalledPackage(package) is not { } installedPackage)
-                    return null;
-                if (installedPackage.Tags.GetPackageKind() != PackageKind.Extension)
-                    throw ReconcileException.Rejected($"'{package.Id}' is not an extension package.", "packageId");
-                // A queued uninstall would remove this version at the next launch, so do not report it as settled.
-                RequireNoPendingChange(queue, package.Id);
-                return DescribeInstall(package, "already_installed", active.Length != 0, active.Length == 0);
-            }
+            return ToolResult<InstallResponse>.Success(DescribeInstall(
+                await installation.InstallAsync(release, path, uri, token).ConfigureAwait(false)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -426,6 +361,15 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
         catch (ReconcileException ex)
         {
             return new ToolResult<InstallResponse>(null, ex.Error);
+        }
+        catch (ExtensionObstacleException ex)
+        {
+            return new ToolResult<InstallResponse>(null, ex.Obstacle switch
+            {
+                ExtensionObstacle.Sideload => new ToolError("extension_version_conflict", ex.Message, ex.PackageId),
+                ExtensionObstacle.PendingInstallation or ExtensionObstacle.PendingRemoval => new ToolError("extension_change_pending", ex.Message, ex.PackageId),
+                _ => ReconcileException.Rejected(ex.Message, "packageId").Error,
+            });
         }
         catch (PackageVersionConflictException ex)
         {
@@ -501,16 +445,10 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             throw ReconcileException.Rejected("Provide an HTTPS URL without embedded credentials.", "url");
     }
 
-    private static void RequireNoPendingChange(PackageChangesQueue queue, string packageId)
-    {
-        var (installs, uninstalls) = queue.GetProfileChanges();
-        if (installs.Concat(uninstalls).Any(package => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId)))
-            throw new ReconcileException(new ToolError("extension_change_pending",
-                $"There is already a pending change for '{packageId}'. Manage it from Beutl's Extensions window.", packageId));
-    }
-
-    private static InstallResponse DescribeInstall(PackageIdentity package, string status, bool loaded, bool restartRequired)
-        => new(package.Id, package.Version.ToString(), status, loaded, restartRequired);
+    private static InstallResponse DescribeInstall(InstalledExtension extension)
+        => new(extension.Package.Id, extension.Package.Version.ToString(),
+            extension.WasThere ? "already_installed" : extension.IsLoaded ? "installed" : "restart_required",
+            extension.IsLoaded, RestartRequired: !extension.IsLoaded);
 
     private static string? LatestVersion(IEnumerable<PackageIdentity> packages)
         => packages.MaxBy(package => package.Version)?.Version?.ToString();

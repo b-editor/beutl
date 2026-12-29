@@ -15,15 +15,15 @@ internal static class ComputerExportText
         _ => ExportStrings.Computer_Offline,
     }, computer);
 
-    // findPackage tells the name of the extension that brings a type, or null for one of Beutl.
-    public static string Describe(RemoteComputerExportProblem problem, string computer, Func<string, string?> findPackage)
+    // findExtension tells which extension brings a type, or null for one of Beutl.
+    public static string Describe(RemoteComputerExportProblem problem, string computer, Func<string, PackagedExtension?> findExtension)
     {
         IReadOnlyList<string> names = problem.Names ?? [];
-        string[] extensions = problem.Kind == RemoteComputerExportProblemKind.Types ? FindExtensions(names, findPackage) : [];
+        PackagedExtension[] extensions = FindExtensions(problem, findExtension);
         return problem.Kind switch
         {
             RemoteComputerExportProblemKind.Types when extensions.Length > 0
-                => string.Format(ExportStrings.Computer_NoExtension, computer, string.Join(ExportStrings.Computer_Names, extensions)),
+                => string.Format(ExportStrings.Computer_NoExtension, computer, JoinNames(extensions)),
             RemoteComputerExportProblemKind.Types or RemoteComputerExportProblemKind.Outdated => string.Format(ExportStrings.Computer_CannotOpen, computer),
             RemoteComputerExportProblemKind.Component => string.Format(ExportStrings.Computer_NoFFmpeg, computer),
             RemoteComputerExportProblemKind.Format => string.Format(ExportStrings.Computer_NoFormat, computer),
@@ -33,10 +33,15 @@ internal static class ComputerExportText
         };
     }
 
-    // Empty when some of the types are Beutl's own, which only another version of it has.
-    public static string[] FindExtensions(IReadOnlyList<string> types, Func<string, string?> findPackage)
+    // Those that the other computer lacks. None when some of the types are Beutl's own, which only another version of it has.
+    public static PackagedExtension[] FindExtensions(RemoteComputerExportProblem problem, Func<string, PackagedExtension?> findExtension)
     {
-        string?[] packages = [.. types.Select(findPackage).Distinct()];
-        return packages.Contains(null) ? [] : [.. packages.OfType<string>()];
+        if (problem.Kind != RemoteComputerExportProblemKind.Types) return [];
+
+        PackagedExtension?[] extensions = [.. (problem.Names ?? []).Select(findExtension).Distinct()];
+        return extensions.Contains(null) ? [] : [.. extensions.OfType<PackagedExtension>()];
     }
+
+    public static string JoinNames(IEnumerable<PackagedExtension> extensions)
+        => string.Join(ExportStrings.Computer_Names, extensions.Select(extension => extension.Name));
 }

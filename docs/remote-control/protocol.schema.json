@@ -3191,6 +3191,54 @@
         "encoder"
       ]
     },
+    "RemoteComputerExportInstallParams": {
+      "description": "The parameters of computers/exports/install, which has one of them.",
+      "type": "object",
+      "properties": {
+        "component": {
+          "description": "The ID of software that Beutl installs, such as \"ffmpeg\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "extension": {
+          "description": "The package of an extension. The host has it as contents, which the client has sent.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      }
+    },
+    "RemoteComputerExportInstallResult": {
+      "description": "The result of computers/exports/install.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "What came of it.",
+          "$ref": "#/$defs/RemoteComputerExportInstallState"
+        },
+        "version": {
+          "description": "With \"otherVersion\", the version of the extension that the host has; absent for a build that has none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "RemoteComputerExportInstallState": {
+      "enum": [
+        "installed",
+        "restart",
+        "otherVersion",
+        "outdated",
+        "failed"
+      ]
+    },
     "RemoteComputerExportJob": {
       "description": "What an export is made from.",
       "type": "object",

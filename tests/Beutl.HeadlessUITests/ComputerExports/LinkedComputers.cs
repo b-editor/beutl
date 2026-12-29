@@ -8,8 +8,10 @@ using Beutl.Extensibility;
 using Beutl.Media.Decoding;
 using Beutl.RemoteControl;
 using Beutl.RemoteControl.Tests;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.ComputerExports;
+using Beutl.UnitTests.Core.RuntimeComponents;
 
 namespace Beutl.HeadlessUITests.ComputerExports;
 
@@ -34,9 +36,10 @@ internal sealed class LinkedComputers : IAsyncDisposable
 
     public Task<LinkedComputer> StartAsync(string name, params ControllableEncodingExtension[] encoders) => StartAsync(name, null, encoders);
 
-    public async Task<LinkedComputer> StartAsync(string name, RemoteContentRoute? route, params ControllableEncodingExtension[] encoders)
+    public async Task<LinkedComputer> StartAsync(
+        string name, RemoteContentRoute? route, ControllableEncodingExtension[] encoders, string platform = "Test OS")
     {
-        var computer = new LinkedComputer(this, name, encoders) { Route = route };
+        var computer = new LinkedComputer(this, name, encoders) { Route = route, Platform = platform };
         _computers.Add(computer);
         await computer.StartAsync();
         return computer;
@@ -60,7 +63,12 @@ internal sealed class LinkedComputers : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (LinkedComputer computer in _computers) await computer.StopAsync();
+        foreach (LinkedComputer computer in _computers)
+        {
+            await computer.StopAsync();
+            computer.Components.Dispose();
+        }
+
         await Relay.DisposeAsync();
         if (System.IO.Directory.Exists(Directory)) System.IO.Directory.Delete(Directory, recursive: true);
     }
@@ -78,6 +86,7 @@ internal sealed class LinkedComputer
         Directory = Path.Combine(all.Directory, name);
         Store = new RemoteDeviceStore(Directory);
         Contents = new RemoteContentStore(Path.Combine(Directory, "contents"));
+        Components = new RuntimeComponentManager(Path.Combine(Directory, "home"), () => new FakeServer(_ => throw new AssertionException("Nothing was to be downloaded.")));
         Extensions.AddExtensions(1, encoders);
     }
 
@@ -100,8 +109,17 @@ internal sealed class LinkedComputer
     // How it reaches the others.
     public RemoteContentRoute? Route { get; init; }
 
+    public string Platform { get; init; } = "Test OS";
+
     // What it says that it lacks for an export, in place of what it finds itself.
     public RemoteComputerExportProblem[]? Problems { get; set; }
+
+    // The software that it knows how to install.
+    public RuntimeComponentManager Components { get; }
+
+    // In place of an installation in the home that the computers of a test share.
+    public Func<string, Task<RemoteComputerExportInstallResult>> InstallExtension { get; set; }
+        = _ => throw new AssertionException("No extension was to be installed.");
 
     // The methods that others have called here.
     public ConcurrentQueue<string> Answered { get; } = new();
@@ -123,7 +141,7 @@ internal sealed class LinkedComputer
         var methods = new RemoteMethods();
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
-            ConnectRelay = (key, _) => _all.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "Test OS"),
+            ConnectRelay = (key, _) => _all.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, Platform),
             Info = new RemotePeerInfo("Beutl", "test"),
             Capabilities = methods.Capabilities,
             ComputerCapabilities = methods.ComputerCapabilities,
@@ -146,11 +164,11 @@ internal sealed class LinkedComputer
             MaxRetryDelay = TimeSpan.FromMilliseconds(100),
             PeerTimeout = TestLimits.Hang,
         });
-        var services = new ComputerExportServices(Extensions, TestShell.FontManager, Decoders, components: null, output =>
+        var services = new ComputerExportServices(Extensions, TestShell.FontManager, Decoders, Components, output =>
         {
             lock (_outputs) _outputs.Add(output);
             return Disposable.Create(() => { lock (_outputs) _outputs.Remove(output); });
-        });
+        }, installExtension: package => InstallExtension(package));
         Exports = new ComputerExportHost(Host, Store, Contents, ExportsDirectory, services,
             key => Store.Computers.Single(computer => computer.Key == key.Value).Name,
             (computer, export) => methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,

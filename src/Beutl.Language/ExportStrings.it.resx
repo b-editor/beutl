@@ -304,6 +304,21 @@
   <data name="Computer_NoExtension_Detail" xml:space="preserve">
     <value>Installa lì la versione di questo computer.</value>
   </data>
+  <data name="Computer_NoExtension_Install" xml:space="preserve">
+    <value>Lì verrà installata la versione di questo computer.</value>
+  </data>
+  <data name="Computer_ExtensionNotInstalled" xml:space="preserve">
+    <value>Impossibile installare l'estensione "{1}" su {0}.</value>
+  </data>
+  <data name="Computer_OtherVersion" xml:space="preserve">
+    <value>Su {0} è installata un'altra versione dell'estensione "{1}".</value>
+  </data>
+  <data name="Computer_OtherVersion_Detail" xml:space="preserve">
+    <value>{0} ha la {1}, questo computer la {2}. Serve la stessa versione su entrambi.</value>
+  </data>
+  <data name="Computer_RestartForExtension" xml:space="preserve">
+    <value>Riavvia Beutl su {0} per usare l'estensione "{1}".</value>
+  </data>
   <data name="Computer_Names" xml:space="preserve">
     <value>", "</value>
   </data>
@@ -312,6 +327,12 @@
   </data>
   <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
     <value>Installalo lì, nelle impostazioni di Beutl.</value>
+  </data>
+  <data name="Computer_FFmpegNotInstalled" xml:space="preserve">
+    <value>Impossibile installare FFmpeg su {0}.</value>
+  </data>
+  <data name="Computer_AsksForPassword" xml:space="preserve">
+    <value>Sullo schermo di {0} potrebbe essere richiesta una password di amministratore.</value>
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} non può esportare in questo formato.</value>

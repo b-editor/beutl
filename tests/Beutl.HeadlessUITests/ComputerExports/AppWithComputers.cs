@@ -17,8 +17,11 @@ namespace Beutl.HeadlessUITests.ComputerExports;
 internal sealed class AppWithComputers : IAsyncDisposable
 {
     public const string Name = "MacBook Air";
-    // Brings the types of "[Karaoke]".
-    public const string KaraokePackage = "Karaoke Captions";
+    // The extensions that bring the types of "[Karaoke]", "[Stickers]" and "[Sketch]". The last one is still being developed here.
+    public const string KaraokeName = "Karaoke Captions";
+    public const string KaraokeVersion = "1.2.0";
+    public const string StickersName = "Stickers";
+    public const string SketchName = "Sketch";
     private readonly HttpClient _server = new(new NoServer());
 
     private AppWithComputers()
@@ -39,6 +42,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
     // How it reaches the others.
     public RemoteContentRoute? Route { get; private init; }
 
+    // The package that the first one was installed from.
+    public string KaraokePackage => Path.Combine(Others.Directory, "karaoke.nupkg");
+
     // What it keeps of the exports that other computers make for it.
     public string SentDirectory => Path.Combine(Others.Directory, "app", "sent-exports");
 
@@ -55,7 +61,13 @@ internal sealed class AppWithComputers : IAsyncDisposable
         Service = new RemoteControlService(Api, TestShell.Notifications, Path.Combine(Others.Directory, "app"),
             exports: new ComputerExportServices(TestShell.Extensions, TestShell.FontManager, TestShell.Decoders, components: null, Show)
             {
-                FindPackage = static type => type.StartsWith("[Karaoke]", StringComparison.Ordinal) ? KaraokePackage : null,
+                FindExtension = type => type.Split(']')[0] switch
+                {
+                    "[Karaoke" => new PackagedExtension(KaraokeName, KaraokeVersion, KaraokePackage),
+                    "[Stickers" => new PackagedExtension(StickersName, "3.0.0", Path.Combine(Others.Directory, "stickers.nupkg")),
+                    "[Sketch" => new PackagedExtension(SketchName, "", null),
+                    _ => null,
+                },
             },
             connectRelay: (key, _) => Others.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "macOS 27.2.0"),
             configureHost: options =>
@@ -75,9 +87,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
     }
 
     public async Task<LinkedComputer> AddAsync(
-        string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null)
+        string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null, string platform = "Test OS")
     {
-        LinkedComputer computer = await Others.StartAsync(name, route, encoder);
+        LinkedComputer computer = await Others.StartAsync(name, route, [encoder], platform);
         if (isLinked) Link(computer);
         await WaitUntilSeenAsync(computer);
         return computer;

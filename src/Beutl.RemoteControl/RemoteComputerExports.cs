@@ -13,6 +13,9 @@ public static class RemoteComputerExportMethods
 
     // Request: RemoteComputerExportNeeds; result: RemoteComputerExportProblems.
     public const string Check = "computers/exports/check";
+    // Request: RemoteComputerExportInstallParams; result: RemoteComputerExportInstallResult. Installs what the check has found
+    // missing. The same request again changes nothing, and waits for the installation that the first one has started.
+    public const string Install = "computers/exports/install";
     // Request: RemoteComputerExportStartParams; result: RemoteComputerExport. The same request again changes nothing, so
     // it can be repeated when the answer was lost. ContentsChanged names contents that the host does not have.
     public const string Start = "computers/exports/start";
@@ -59,6 +62,30 @@ public sealed record RemoteComputerExportProblem(
     [property: Description("What kind of problem it is.")] RemoteComputerExportProblemKind Kind,
     [property: Description("What it is about, depending on the kind.")] IReadOnlyList<string>? Names = null,
     [property: Description("What the host says about it, in its user's language.")] string? Message = null);
+
+[Description("The parameters of computers/exports/install, which has one of them.")]
+public sealed record RemoteComputerExportInstallParams(
+    [property: Description("The ID of software that Beutl installs, such as \"ffmpeg\".")] string? Component = null,
+    [property: Description("The package of an extension. The host has it as contents, which the client has sent.")] RemoteContent? Extension = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<RemoteComputerExportInstallState>))]
+public enum RemoteComputerExportInstallState
+{
+    // Exports can use it now.
+    [JsonStringEnumMemberName("installed")] Installed,
+    // Exports can use the extension once Beutl has been started again on the host.
+    [JsonStringEnumMemberName("restart")] Restart,
+    // The host has another version of the extension, which stays.
+    [JsonStringEnumMemberName("otherVersion")] OtherVersion,
+    // The extension needs a newer Beutl than that of the host.
+    [JsonStringEnumMemberName("outdated")] Outdated,
+    [JsonStringEnumMemberName("failed")] Failed,
+}
+
+[Description("The result of computers/exports/install.")]
+public sealed record RemoteComputerExportInstallResult(
+    [property: Description("What came of it.")] RemoteComputerExportInstallState State,
+    [property: Description("With \"otherVersion\", the version of the extension that the host has; absent for a build that has none.")] string? Version = null);
 
 [Description("What an export writes. A host that has the client's encoder uses it with its settings, and any other host an encoder of its own for the same format.")]
 public sealed record RemoteComputerExportFormat(

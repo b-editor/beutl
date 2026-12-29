@@ -44,7 +44,7 @@ public sealed class AgentHostExtensionReloadTests
         await using var host = CreateHost(editor, _directory, "extension-reload-token");
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
         try
         {
             var listedTools = await client.ListToolsAsync();

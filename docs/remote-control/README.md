@@ -759,6 +759,7 @@ A linked computer has the host export a scene for it. It sends the project and e
 | Method | Direction | Parameters | Result |
 |---|---|---|---|
 | `computers/exports/check` | client → host | `RemoteComputerExportNeeds` | `RemoteComputerExportProblems` |
+| `computers/exports/install` | client → host | `RemoteComputerExportInstallParams` | `RemoteComputerExportInstallResult` |
 | `computers/exports/start` | client → host | `RemoteComputerExportStartParams` | `RemoteComputerExport` |
 | `computers/exports/status` | client → host | `RemoteComputerExportParams` | `RemoteComputerExport` |
 | `computers/exports/remove` | client → host | `RemoteComputerExportParams` | none |
@@ -767,6 +768,11 @@ A linked computer has the host export a scene for it. It sends the project and e
 - **Checking:** `computers/exports/check` tells before anything is sent what keeps the host from making the export: a project
   that needs a newer Beutl, types of an extension that it does not have, a format that it cannot write, or FFmpeg when only
   that would do.
+- **Installing what is missing:** `computers/exports/install` has the host install FFmpeg, or an extension whose package the
+  client has sent as contents, so that both have the same version. The user asks for it on the client, and nobody is asked on
+  the host, whose Beutl shows it like any other installation. It takes as long as the download does, and goes on when the
+  client leaves. The host keeps another version of the extension that it already has, and the result names it. Where Beutl was
+  started without extensions, or is too old for this one, the result says so.
 - **The job:** a `RemoteComputerExportJob` names the project file, the scene, the other files with their contents and what is
   written. The client sends it as contents too. In the project, `beutl-media:export/` and a path stand for a file of the job.
   The project tells nothing about where the files are on the client. The fonts that are installed on the client are in

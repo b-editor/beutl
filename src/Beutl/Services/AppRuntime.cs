@@ -86,7 +86,8 @@ internal sealed partial class AppRuntime
             files: null,
             new ComputerExportServices(ExtensionProvider, appServices.GetRequiredService<Media.FontManager>(),
                 appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput,
-                ApiApplication.GetResource<PackageManager>()));
+                ApiApplication.GetResource<PackageManager>(),
+                package => ReceivedExtensions.InstallAsync(ApiApplication, ExtensionStartupRestrictedMode, notifications, package)));
         // The files that linked computers send and get, for exports, are on their way for longer than an export runs. Read one after
         // another, so that the last one tells how it is.
         RemoteDesktopHost host = RemoteControl.Host;

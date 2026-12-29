@@ -307,9 +307,16 @@ internal class PackageOperationHandler
         }
     }
 
-    internal async Task ActivateInstalledPackageAsync(PackageIdentity packageId, CancellationToken cancellationToken,
+    internal Task ActivateInstalledPackageAsync(PackageIdentity packageId, CancellationToken cancellationToken,
         bool loadExtension = true, bool allowReplacement = true)
+        => ActivateInstalledPackageAsync(_app, packageId, cancellationToken, loadExtension, allowReplacement);
+
+    internal static async Task ActivateInstalledPackageAsync(BeutlApiApplication app, PackageIdentity packageId,
+        CancellationToken cancellationToken, bool loadExtension, bool allowReplacement)
     {
+        var packageManager = app.GetResource<PackageManager>();
+        var packageInstaller = app.GetResource<PackageInstaller>();
+        var installedPackageRepository = app.GetResource<InstalledPackageRepository>();
         LocalPackage localPackage = PackageManager.ReadInstalledPackage(packageId)
                                     ?? throw new InvalidOperationException(
                                         $"Package '{packageId}' was not found under the install directory after installation.");
@@ -317,10 +324,10 @@ internal class PackageOperationHandler
         bool isExtension = localPackage.Tags.GetPackageKind() == PackageKind.Extension;
         if (isExtension && !loadExtension)
         {
-            await Task.Run(() => _packageManager.CheckInstalledExtensionCompatibility(localPackage), cancellationToken)
+            await Task.Run(() => packageManager.CheckInstalledExtensionCompatibility(localPackage), cancellationToken)
                 .ConfigureAwait(false);
         }
-        var deployment = await Task.Run(() => _packageInstaller.PrepareDataPackage(localPackage, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var deployment = await Task.Run(() => packageInstaller.PrepareDataPackage(localPackage, cancellationToken), cancellationToken).ConfigureAwait(false);
         try
         {
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync<Task>(async () =>
@@ -333,16 +340,16 @@ internal class PackageOperationHandler
                     // A failed load leaves the old payload untouched; failed publication or
                     // persistence unloads this newly loaded extension in the catch below.
                     if (isExtension && loadExtension
-                        && !_packageManager.FindLoadedPackage(localPackage.Name).Any(package =>
+                        && !packageManager.FindLoadedPackage(localPackage.Name).Any(package =>
                             !package.SideLoad && StringComparer.OrdinalIgnoreCase.Equals(package.Version, localPackage.Version)))
                     {
-                        _packageManager.Load(localPackage);
+                        packageManager.Load(localPackage);
                         extensionLoaded = true;
                     }
                     Action? notify = null;
                     deployment.Commit(
-                        () => notify = _installedPackageRepository.UpgradePackagesAndDeferNotifications(packageId, allowReplacement),
-                        allowReplacement ? null : () => _installedPackageRepository.RequireNoReplacement(packageId));
+                        () => notify = installedPackageRepository.UpgradePackagesAndDeferNotifications(packageId, allowReplacement),
+                        allowReplacement ? null : () => installedPackageRepository.RequireNoReplacement(packageId));
                     notify!();
                 }
                 catch (Exception failure)
@@ -351,7 +358,7 @@ internal class PackageOperationHandler
                     {
                         try
                         {
-                            if (!await _packageManager.Unload(localPackage))
+                            if (!await packageManager.Unload(localPackage))
                                 throw new InvalidOperationException("The unregistered extension could not be unloaded.");
                         }
                         catch (Exception cleanup)

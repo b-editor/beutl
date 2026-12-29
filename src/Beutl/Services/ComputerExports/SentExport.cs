@@ -591,7 +591,7 @@ internal sealed class SentExport : IRunningOutput
         // The other computer knows the files by their places in the export.
         if (problem is { Kind: RemoteComputerExportProblemKind.Media, Names: { } paths })
             problem = problem with { Names = [.. paths.Select(path => Info.Media?.GetValueOrDefault(path) ?? Path.GetFileName(path))] };
-        return new SentExportException(ComputerExportText.Describe(problem, Computer, _owner.Services.FindPackage), problem.Message);
+        return new SentExportException(ComputerExportText.Describe(problem, Computer, _owner.Services.FindExtension), problem.Message);
     }
 
     private static void Delete(string file)

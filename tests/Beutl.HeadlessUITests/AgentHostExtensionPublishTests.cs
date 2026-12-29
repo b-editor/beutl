@@ -99,7 +99,7 @@ public sealed class AgentHostExtensionPublishTests
         var store = new FakeDeveloperStore();
         using var notifications = new NotificationCapture(TestShell.Notifications);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout);
 
@@ -153,7 +153,7 @@ public sealed class AgentHostExtensionPublishTests
         var store = new FakeDeveloperStore();
         using var notifications = new NotificationCapture(TestShell.Notifications);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        var extensions = new AgentHostExtensionTools(editor, TestShell.Project);
+        var extensions = new AgentHostExtensionTools(editor);
         var projects = new AgentHostStoreTools(editor);
         Assert.That((await extensions.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout)).Error, Is.Null);
         Assert.That((await projects.UpdateStoreProject(PackageId, displayName: "Probe effects", @public: true)
@@ -223,7 +223,7 @@ public sealed class AgentHostExtensionPublishTests
         if (problem == "signed-out") AccountTestSupport.SetAuthenticatedUser(app, null);
         // The Store refuses the refresh token, which ends the sign-in.
         if (problem == "expired") SignInExpired(app);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.PublishExtension(path).WaitAsync(s_timeout);
 
@@ -256,7 +256,7 @@ public sealed class AgentHostExtensionPublishTests
         };
         store.Add(PackageId);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout);
 
@@ -280,7 +280,7 @@ public sealed class AgentHostExtensionPublishTests
         };
         using var notifications = new NotificationCapture(TestShell.Notifications);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+        var tools = new AgentHostExtensionTools(editor);
 
         var result = await tools.PublishExtension(WritePackage("1.2.0")).WaitAsync(s_timeout);
 
