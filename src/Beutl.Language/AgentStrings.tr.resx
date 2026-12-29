@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Sağlayıcıları kur</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Oturum açmanız gerekiyor</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Bu sağlayıcıyı kullanmak için {0} üzerinde oturum açın.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Kullanılamıyor</value>
   </data>

@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Configura i provider</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Accesso richiesto</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Accedi a {0} per usare questo provider.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Non disponibile</value>
   </data>

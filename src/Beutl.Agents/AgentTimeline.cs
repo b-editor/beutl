@@ -88,6 +88,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentUserQuestionResolved), "userQuestionResolved")]
 [JsonDerivedType(typeof(AgentComposerSuggestionsChanged), "composerSuggestionsChanged")]
 [JsonDerivedType(typeof(AgentBackgroundWorkChanged), "backgroundWorkChanged")]
+[JsonDerivedType(typeof(AgentAuthStatusChanged), "authStatusChanged")]
 [JsonDerivedType(typeof(AgentUsageLimitsChanged), "usageLimitsChanged")]
 [JsonDerivedType(typeof(AgentTurnStarted), "turnStarted")]
 [JsonDerivedType(typeof(AgentTurnPhaseChanged), "turnPhaseChanged")]
@@ -182,6 +183,18 @@ public sealed record AgentBackgroundWorkChanged(
     [JsonIgnore]
     public bool HasWork => WaitsForTurn || MayGoOn || Running.Count > 0;
 }
+
+public enum AgentAuthState
+{
+    Unknown,
+    Authenticated,
+    Unauthenticated,
+    NotRequired
+}
+
+// Live only. Never stored in the thread or its transcript.
+public sealed record AgentAuthStatusChanged(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentAuthState State)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 // The limits of the plan of the thread's provider (AgentRuntimeManager.GetUsageLimits). Not stored.
 public sealed record AgentUsageLimitsChanged(

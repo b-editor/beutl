@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Thiết lập nhà cung cấp</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Cần đăng nhập</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Đăng nhập vào {0} để sử dụng nhà cung cấp này.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Không khả dụng</value>
   </data>

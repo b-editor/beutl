@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Anbieter einrichten</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Anmeldung erforderlich</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Melden Sie sich bei {0} an, um diesen Anbieter zu verwenden.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Nicht verfügbar</value>
   </data>

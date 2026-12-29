@@ -7,6 +7,56 @@ namespace Beutl.Agents.Tests;
 
 public sealed class AgentRuntimeManagerTests
 {
+    [TestCase("failed-open")]
+    [TestCase("dispose")]
+    [TestCase("delete")]
+    [TestCase("switch")]
+    public async Task AuthStatusEndsWithTheSession(string disconnect)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-auth-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Opening", AgentPermissionMode.FullAccess);
+            var changes = new ConcurrentQueue<AgentAuthState>();
+            runtime.AuthStatusChanged += id => changes.Enqueue(runtime.GetAuthState(id));
+            bridge.OnOpen = request =>
+            {
+                bridge.Emit(new AgentAuthStatusChanged(request.ThreadId, null, DateTimeOffset.UtcNow, AgentAuthState.Unauthenticated));
+                if (disconnect == "failed-open")
+                    throw new InvalidOperationException("Session creation failed.");
+                return null;
+            };
+
+            var run = RunTurnAsync(runtime, project, thread.Id, provider, "Test", []);
+            if (disconnect == "failed-open")
+                await Assert.ThatAsync(async () => await run, Throws.TypeOf<InvalidOperationException>());
+            else
+                await run;
+            switch (disconnect)
+            {
+                case "dispose":
+                    await runtime.DisposeAsync();
+                    break;
+                case "delete":
+                    await runtime.DeleteThreadAsync(project, thread.Id);
+                    break;
+                case "switch":
+                    await runtime.SetProviderAsync(project, thread.Id, "other", null, null);
+                    break;
+            }
+            Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(AgentAuthState.Unknown));
+            Assert.That(changes, Is.EqualTo(new[] { AgentAuthState.Unauthenticated, AgentAuthState.Unknown }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task SwitchingProvidersHandsOffOnlyBoundedConversationAfterTheLastClear()
     {

@@ -49,6 +49,8 @@ function assertMcp(servers) {
 function acp(frame) {
     assert.equal(frame.jsonrpc, "2.0");
     const { method, id, params, result } = frame;
+    const auth = process.env.BEUTL_MOCK_ACP_AUTH;
+    const snapshot = state => ({ state, accounts: [{ name: "Alice", email: "alice@example.com", organization: "Acme" }] });
     const update = value => message("session/update", { sessionId, update: value });
     const text = (text, messageId) =>
         update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, messageId });
@@ -91,7 +93,16 @@ function acp(frame) {
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
+                ...(auth && { auth: { status: auth === "null" ? null : {} } }),
                 ...(answer && { sessionCapabilities: { delete: {} } }) } });
+            break;
+        case "auth/status":
+            mark(method);
+            if (auth === "error") send({ jsonrpc: "2.0", id, error: { code: -32603, message: "Unavailable" } });
+            else if (auth === "race") {
+                message("auth/status_update", snapshot("authenticated"));
+                reply(id, snapshot("unauthenticated"));
+            } else if (auth !== "timeout") reply(id, snapshot(auth));
             break;
         case "session/new":
         case "session/load": {
@@ -130,6 +141,13 @@ function acp(frame) {
             assert.equal(params.sessionId, sessionId);
             const prompt = params.prompt[0].text;
             active = { id, waitForPermission: prompt === "permission pending" };
+            if (prompt.startsWith("auth ")) {
+                const state = prompt.slice(5);
+                if (state === "exit") process.exit(1);
+                if (state !== "check") message("auth/status_update", snapshot(state));
+                reply(id, { stopReason: "end_turn" });
+                break;
+            }
             if (answer) {
                 mark("asked=" + JSON.stringify(prompt));
                 text("Let me look");

@@ -163,7 +163,10 @@ type ScopedEvent = { parentToolCallId?: string } & (
     | { type: "toolCallUpdated"; toolCallId: string; status: ToolStatus; message?: string }
     | { type: "toolCallCompleted"; toolCallId: string; status: ToolStatus; outputs?: ToolOutput[] });
 
+export type AuthState = "authenticated" | "unauthenticated" | "notRequired" | "unknown";
+
 export type TimelineEvent = ScopedEvent
+    | { type: "authStatusChanged"; state: AuthState }
     | ({ type: "userMessage" } & UserMessage)
     | { type: "planUpdated"; steps: PlanStep[]; explanation?: string }
     | { type: "permissionRequested"; request: Permission & { requestId: string; threadId: string; turnId: string } }
@@ -196,6 +199,7 @@ export interface AdapterHost {
     // Tells the name that the agent gave the session by itself.
     publishTitle(title: string): void;
     // Tells what comes of a turn after it has ended, as from a call that goes on.
+    publishAuthStatus(state: AuthState): void;
     publishLate(event: TimelineEvent, turnId: string): void;
     // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
     // do so in a moment.

@@ -185,7 +185,7 @@ public sealed class AgentTabNodeTests
 
     // The notice is made in a job that is posted to the UI thread, which runs it with the culture of the thread and not with
     // that of the test.
-    private static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture)
+    internal static Task<CultureInfo> SetCultureOfPostedJobsAsync(CultureInfo culture)
         => Task.Run(() => Dispatcher.UIThread.InvokeAsync(() =>
         {
             CultureInfo old = CultureInfo.CurrentUICulture;

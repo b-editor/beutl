@@ -115,6 +115,78 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(diagnostics.Lines, Does.Contain("Agent worker: mock ACP initialized"));
     }
 
+    [TestCase("", 0, null)]
+    [TestCase("null", 0, null)]
+    [TestCase("error", 1, null)]
+    [TestCase("timeout", 1, null)]
+    [TestCase("unknown", 1, AgentAuthState.Unknown)]
+    [TestCase("custom_pending", 1, AgentAuthState.Unknown)]
+    [TestCase("unauthenticated", 1, AgentAuthState.Unauthenticated)]
+    [TestCase("race", 1, AgentAuthState.Authenticated)]
+    public async Task AcpQueriesAuthOnlyWhenSupported(string auth, int queries, AgentAuthState? expected)
+    {
+        var bridge = new WorkerAgentRuntimeBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.Acp, "acp");
+        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ACP_AUTH"] = auth };
+        var provider = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "Mock ACP",
+            session.ExecutablePath, session.Arguments, environment);
+        string project = Path.Combine(_directory.FullName, "project.beutl");
+        var ct = _timeout.Token;
+        var thread = await runtime.CreateThreadAsync(project, provider, "Auth", cancellationToken: ct);
+        var result = await RunTurnAsync(runtime, project, thread.Id, provider, "auth check", session.McpServers, ct);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(ReadMockLog().Count(line => line == "auth/status"), Is.EqualTo(queries));
+        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected ?? AgentAuthState.Unknown));
+        Assert.That(timeline.OfType<AgentAuthStatusChanged>().Select(e => e.State),
+            Is.EqualTo(expected is { } state ? new[] { state } : Array.Empty<AgentAuthState>()));
+    }
+
+    [TestCase("authenticated", AgentAuthState.Authenticated)]
+    [TestCase("not_required", AgentAuthState.NotRequired)]
+    public async Task AcpAuthIsLiveAcrossSessionsAndNeverStored(string signedIn, AgentAuthState expected)
+    {
+        var bridge = new WorkerAgentRuntimeBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
+        var session = Session(AgentProviderKind.Acp, "acp");
+        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ACP_AUTH"] = "unauthenticated" };
+        var provider = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "Mock ACP",
+            session.ExecutablePath, session.Arguments, environment);
+        string project = Path.Combine(_directory.FullName, "project.beutl");
+        var ct = _timeout.Token;
+        var changes = new ConcurrentQueue<AgentAuthState>();
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        runtime.AuthStatusChanged += id =>
+        {
+            var state = runtime.GetAuthState(id);
+            changes.Enqueue(state);
+            if (state == AgentAuthState.Unknown)
+                disconnected.TrySetResult();
+        };
+        var first = await runtime.CreateThreadAsync(project, provider, "First", cancellationToken: ct);
+        var second = await runtime.CreateThreadAsync(project, provider, "Second", cancellationToken: ct);
+        Task Run(Guid id, string state) => RunTurnAsync(runtime, project, id, provider, "auth " + state, session.McpServers, ct);
+        await Run(first.Id, "check");
+        await Run(second.Id, "check");
+        await runtime.CloseSessionAsync(project, second.Id, ct);
+        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(AgentAuthState.Unauthenticated));
+        await Run(second.Id, signedIn);
+        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(expected));
+        await Run(first.Id, "unauthenticated");
+        await runtime.CloseSessionAsync(project, second.Id, ct);
+        await Run(first.Id, "exit");
+        await disconnected.Task.WaitAsync(ct);
+        Assert.That(changes, Is.EqualTo(new[] { AgentAuthState.Unauthenticated, expected, AgentAuthState.Unauthenticated, AgentAuthState.Unknown }));
+        await Run(first.Id, "check");
+        await runtime.CloseSessionAsync(project, first.Id, ct);
+        Assert.That(runtime.GetAuthState(provider.Id), Is.EqualTo(AgentAuthState.Unknown));
+        Assert.That(changes.Last(), Is.EqualTo(AgentAuthState.Unknown));
+        foreach (var file in _directory.EnumerateFiles("*", SearchOption.AllDirectories))
+            Assert.That(File.ReadAllText(file.FullName), Does.Not.Contain("authStatusChanged").And.Not.Contain("alice@example.com")
+                .And.Not.Contain("Alice").And.Not.Contain("Acme"), file.Name);
+    }
+
     [Test]
     public async Task AcpWithoutLoadSessionHandsOffConversationWhenReopened()
     {

@@ -95,7 +95,7 @@ internal sealed partial class AgentComposerView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AgentTabViewModel.IncludeSceneContext) or null or "")
+        if (e.PropertyName is nameof(AgentTabViewModel.IncludeSceneContext) or nameof(AgentTabViewModel.ShowProviderSignInHint) or null or "")
             UpdatePermissionCompact();
         if (e.PropertyName is nameof(AgentTabViewModel.CanManage) or nameof(AgentTabViewModel.ShowComposer) or null or "")
         {
@@ -117,10 +117,14 @@ internal sealed partial class AgentComposerView : UserControl
     private void UpdatePermissionCompact()
     {
         double width = ComposerCard.Bounds.Width;
-        double threshold = (DataContext as AgentTabViewModel)?.IncludeSceneContext == true
-            ? CompactPermissionThresholdWithScene
-            : CompactPermissionThreshold;
-        PermissionPicker.IsCompact = width > 0 && width < threshold;
+        var model = DataContext as AgentTabViewModel;
+        bool signIn = model?.ShowProviderSignInHint == true;
+        double threshold = model?.IncludeSceneContext == true ? CompactPermissionThresholdWithScene : CompactPermissionThreshold;
+        PermissionPicker.IsCompact = width > 0 && width < threshold + (signIn ? ProviderSignInHint.MaxWidth : 0);
+        bool compact = signIn && width < CompactPermissionThresholdWithScene;
+        SceneContextLabel.IsVisible = !compact;
+        SceneContextSeparator.Margin = new Thickness(compact ? 0 : 6, 0);
+        ModelButton.Padding = new Thickness(compact ? 2 : 7, 3);
     }
 
     private void OnRemoveSceneContext(object? sender, RoutedEventArgs e)

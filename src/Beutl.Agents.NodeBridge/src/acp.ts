@@ -33,6 +33,8 @@ function values(option?: ConfigSelect): SessionConfigSelectOption[] {
 
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
+    private receivedAuthUpdate = false;
+
     private connection?: ClientContext;
     private sessionId?: string;
     private modes?: SessionModeState | null;
@@ -62,6 +64,10 @@ export class AcpAdapter implements Adapter {
         const connection = this.connection = client({ name: CLIENT_INFO.name })
             .onRequest(methods.client.session.requestPermission, ({ params }) => this.permission(params))
             .onNotification(methods.client.session.update, ({ params }) => this.update(params))
+            .onNotification(methods.client.auth.statusUpdate, ({ params }) => {
+                this.receivedAuthUpdate = true;
+                this.applyAuthStatus(params.state);
+            })
             .connect(stream).agent;
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
@@ -74,6 +80,18 @@ export class AcpAdapter implements Adapter {
         ]);
         if (initialized.protocolVersion !== PROTOCOL_VERSION)
             throw new Error("Unsupported ACP protocol version " + initialized.protocolVersion + ".");
+        if (initialized.agentCapabilities?.auth?.status != null) {
+            try {
+                const response = await withTimeout(Promise.race([
+                    connection.request(methods.agent.auth.status, {}),
+                    child.closed.then(() => undefined),
+                ]), 1000, "ACP auth status timed out.");
+                // A notification is a newer snapshot. Only the state may leave the adapter.
+                if (response && !this.receivedAuthUpdate) this.applyAuthStatus(response.state);
+            } catch {
+                // An optional status check must never prevent session setup.
+            }
+        }
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
         this.canDeleteSession = !!initialized.agentCapabilities?.sessionCapabilities?.delete;
 
@@ -99,6 +117,11 @@ export class AcpAdapter implements Adapter {
         this.rememberEffortDefault(this.initialModel);
         this.host.saveSessionId(canLoadSession ? this.sessionId : undefined);
         await this.setMode(options.permissionMode);
+    }
+
+    private applyAuthStatus(state: unknown): void {
+        this.host.publishAuthStatus(state === "authenticated" || state === "unauthenticated"
+            ? state : state === "not_required" ? "notRequired" : "unknown");
     }
 
     listModels(providerId: string): ModelDescriptor[] {

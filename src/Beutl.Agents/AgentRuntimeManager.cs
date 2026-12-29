@@ -289,6 +289,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             _bridge.QuestionHandler = null;
             _timeline.Writer.TryComplete();
             await _timelineReader.ConfigureAwait(false);
+            foreach (var session in _sessions.Values)
+                SetAuthState(session, AgentAuthState.Unknown);
             _lifetime.Dispose();
         }
     }
@@ -340,6 +342,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public volatile bool ProviderOpen;
         // The provider that the session was last opened with.
         public volatile string? ProviderId;
+        public AgentAuthState AuthState;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
         // What the project's instructions were as it was last opened (AgentProjectInstructions.GetVersion).
         public volatile string? InstructionsVersion;

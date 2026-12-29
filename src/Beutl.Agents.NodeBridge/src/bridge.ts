@@ -3,7 +3,7 @@ import { isAbsolute } from "node:path";
 import { AcpAdapter } from "./acp.js";
 import { ClaudeAdapter } from "./claude.js";
 import { CodexAdapter } from "./codex.js";
-import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TextRequest, type TimelineEvent, type TurnRequest, type TurnResult, type UsageLimit, Turn, errorMessage, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type AuthState, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TextRequest, type TimelineEvent, type TurnRequest, type TurnResult, type UsageLimit, Turn, errorMessage, withTimeout } from "./protocol.js";
 
 type Command =
     | { method: "ping" | "shutdown" }
@@ -175,6 +175,7 @@ function discoveryAdapter(provider: DiscoveryOptions) {
         publishSuggestions: () => {},
         publishLimits: () => {},
         publishTitle: () => {},
+        publishAuthStatus: () => {},
         publishLate: () => {},
         publishBackgroundWork: () => {},
         disconnected: () => {},
@@ -246,6 +247,9 @@ class Session {
             },
             publishLimits: (limits: UsageLimit[]) => this.emit({ type: "usageLimitsChanged", limits }),
             publishTitle: (title: string) => this.emit({ type: "sessionTitleChanged", title }),
+            publishAuthStatus: (state: AuthState) => {
+                if (!this.closing) this.emit({ type: "authStatusChanged", state });
+            },
             publishLate: (event: TimelineEvent, turnId: string) => this.emit(event, turnId),
             publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean) =>
                 this.emit({ type: "backgroundWorkChanged", running, waitsForTurn, mayGoOn }),

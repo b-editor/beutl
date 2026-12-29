@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Configurar provedores</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Login necessário</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Entre em {0} para usar este provedor.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Indisponível</value>
   </data>

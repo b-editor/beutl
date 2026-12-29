@@ -92,6 +92,7 @@ public sealed partial class AgentRuntimeManager
         await _bridge.CloseSessionAsync(threadId, cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = false;
         await FlushTimelineAsync().ConfigureAwait(false);
+        SetAuthState(session, AgentAuthState.Unknown);
         ForgetBackgroundWork(session, threadId);
         session.RememberedDecisions.Clear();
     }

@@ -202,7 +202,11 @@ public sealed partial class AgentRuntimeManager
     private async Task<AgentSessionInfo> OpenSessionAsync(Session session, AgentThreadMetadata thread, AgentProviderProbeResult probe,
         string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
     {
-        session.ProviderId = probe.Provider.Id;
+        if (session.ProviderId != probe.Provider.Id)
+        {
+            SetAuthState(session, AgentAuthState.Unknown);
+            session.ProviderId = probe.Provider.Id;
+        }
         string folder = GetWorkingDirectory(session.ProjectPath);
         // An open session gives way to another one for these, but not while it has commands in the background, which end with it.
         if (session.BackgroundWork is not { HasWork: true })
@@ -215,10 +219,21 @@ public sealed partial class AgentRuntimeManager
             session.InstructionsVersion = instructions;
         }
         bool predicts = session.PredictsNextMessage && probe.Provider.Kind == AgentProviderKind.ClaudeCode;
-        var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
-            thread.Id, probe.Provider.Kind, executable, folder, thread.PermissionMode,
-            mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
-            thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
+        AgentSessionInfo info;
+        try
+        {
+            info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
+                thread.Id, probe.Provider.Kind, executable, folder, thread.PermissionMode,
+                mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
+                thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // The provider may have reported its status before session creation failed.
+            await FlushTimelineAsync().ConfigureAwait(false);
+            SetAuthState(session, AgentAuthState.Unknown);
+            throw;
+        }
         session.ProviderOpen = true;
         if (info.IsNewSession)
             ForgetBackgroundWork(session, thread.Id);
