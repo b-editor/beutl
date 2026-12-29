@@ -12,6 +12,7 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Dock.Model.Core;
+using FluentAvalonia.Styling;
 
 namespace Beutl.HeadlessUITests;
 
@@ -30,6 +31,21 @@ public class FloatingToolWindowTextTests
         using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-text-" + (light ? "light" : "dark"));
 
         Assert.That(Text.Of(floated.View), Is.EqualTo(floated.Docked));
+    }
+
+    [AvaloniaTest]
+    public async Task A_floated_tool_uses_the_system_window_color_in_high_contrast()
+    {
+        ThemeVariant highContrast = FluentAvaloniaTheme.HighContrastTheme;
+        using ThemeVariantScope theme = ThemeVariantScope.Use(highContrast);
+        using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-background");
+        Window window = floated.Window;
+
+        Assert.That(window.TryFindResource("SystemColorWindowColor", highContrast, out object? color), Is.True);
+        Assert.That(window.Background, Is.InstanceOf<ISolidColorBrush>());
+        var background = (ISolidColorBrush)window.Background!;
+        Assert.That(background.Color, Is.EqualTo(color));
+        Assert.That(background.Opacity, Is.EqualTo(1));
     }
 
     private static Control ViewOf(Visual root, BeutlToolDockable tool)

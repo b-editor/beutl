@@ -82,6 +82,8 @@
             <SolidColorBrush x:Key="DockSurfaceSidebarBrush" Color="{DynamicResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="DockSurfaceEditorBrush" Color="{DynamicResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="DockSurfacePanelBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <!-- Selector badges inherit the row's text, so let the row's matching fill show through. -->
+            <StaticResource x:Key="DockSurfaceHeaderBrush" ResourceKey="ControlFillColorTransparentBrush" />
 
             <StaticResource x:Key="TerminalForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
             <StaticResource x:Key="DockThemeForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />

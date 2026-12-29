@@ -5,23 +5,35 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Animation;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.Views;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.ProjectSystem;
+using Beutl.PropertyAdapters;
+using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using Beutl.Views;
 using Beutl.Views.Export;
 using Dock.Avalonia.Controls;
+using Dock.Avalonia.Selectors;
 using FluentAvalonia.Styling;
 using FluentIcons.Avalonia.Fluent;
 using LiveMarkdown.Avalonia;
+using RectShape = Beutl.Graphics.Shapes.RectShape;
 
 namespace Beutl.HeadlessUITests;
 
@@ -284,12 +296,14 @@ public class HighContrastTextTests
     {
         await TestReset.ResetShellAsync();
         await TestShell.OpenNewSceneEditorAsync("high-contrast-dock");
-        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        using IDisposable scope = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
         var view = new MainView { DataContext = TestShell.MainViewModel };
         var window = new Window { Content = view, Width = 1200, Height = 720 };
         try
         {
             window.Show();
+            using var assertions = Assert.EnterMultipleScope();
             foreach (ThemeVariant theme in (ThemeVariant[])[.. ThemePixels.Themes, ThemeVariant.Light])
             {
                 Application.Current!.RequestedThemeVariant = theme;
@@ -330,6 +344,12 @@ public class HighContrastTextTests
                             Assert.That(ColorOf(Brush(window, surface)), Is.EqualTo(ground), surface);
                         }
 
+                        Border[] panels = [.. view.GetVisualDescendants().OfType<Border>().Where(panel =>
+                            panel is { Name: "PART_Border", TemplatedParent: ToolControl, IsEffectivelyVisible: true })];
+                        Assert.That(panels, Is.Not.Empty, "the visible tool dock panels");
+                        foreach (Border panel in panels)
+                            AssertWindowFill(panel.Background, ground, "the tool dock panel background");
+
                         Assert.That(accent, Is.Not.EqualTo(ground), "the selection marks on the dock surface");
 
                         TextBox search = library.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "SearchBox");
@@ -356,6 +376,11 @@ public class HighContrastTextTests
                         Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(accent), $"{playhead.Name} in {theme}");
                     }
                 });
+
+                if (highContrast)
+                    AssertDockSelectorBadges(SystemColor(window, "SystemColorWindowColor"));
+                if (theme == ThemeVariant.Dark)
+                    AssertAccentSwap(SelectionMark(tool), SelectionMark(category), playheads);
             }
         }
         finally
@@ -363,6 +388,178 @@ public class HighContrastTextTests
             view.DataContext = null;
             window.Close();
             HeadlessTestHelpers.Settle();
+        }
+
+        void AssertDockSelectorBadges(Color ground)
+        {
+            DockControl dock = view.GetVisualDescendants().OfType<DockControl>().Single(control => control.IsEffectivelyVisible);
+            dock.ShowSelector(DockSelectorMode.Tools);
+            try
+            {
+                HeadlessTestHelpers.Render(2);
+                DockSelectorOverlay selector = dock.GetVisualDescendants().OfType<DockSelectorOverlay>().Single(control => control.IsOpen);
+                ListBox items = selector.GetVisualDescendants().OfType<ListBox>().Single();
+                Border panel = items.GetVisualAncestors().OfType<Border>().First();
+                var badges = items.GetVisualDescendants().OfType<Border>()
+                    .Where(border => border is { IsEffectivelyVisible: true, Child: TextBlock { Text: "DOC" or "TOOL" } })
+                    .Select(border => (Border: border, Row: border.FindAncestorOfType<ListBoxItem>()!)).ToArray();
+                HeadlessCapture.SaveIfRequested(window, nameof(HighContrastTextTests), "dock-selector");
+
+                Color buttonText = SystemColor(window, "SystemColorButtonTextColor");
+                Color highlight = SystemColor(window, "SystemColorHighlightColor");
+                Color highlightText = SystemColor(window, "SystemColorHighlightTextColor");
+                AssertWindowFill(panel.Background, ground, "the tool selector panel background");
+                Assert.That(badges.Any(badge => badge.Row.IsSelected), Is.True, "the selected tool badges");
+                Assert.That(badges.Any(badge => !badge.Row.IsSelected), Is.True, "the unselected tool badges");
+                foreach ((Border badge, ListBoxItem row) in badges)
+                {
+                    var label = (TextBlock)badge.Child!;
+                    ContentPresenter content = row.GetVisualDescendants().OfType<ContentPresenter>()
+                        .Single(presenter => presenter.Name == "PART_ContentPresenter" && presenter.TemplatedParent == row);
+                    Assert.That(ColorOf(badge.Background).A, Is.Zero, label.Text);
+                    Assert.That(ColorOf(label.Foreground), Is.EqualTo(row.IsSelected ? highlightText : buttonText), label.Text);
+                    AssertWindowFill(content.Background, row.IsSelected ? highlight : ground, "the tool selector row background");
+                }
+            }
+            finally
+            {
+                dock.HideSelector();
+                HeadlessTestHelpers.Render(2);
+            }
+        }
+
+        void AssertAccentSwap(Rectangle toolMark, Rectangle categoryMark, TimelineBarsControl[] playheads)
+        {
+            const string key = "AccentFillColorDefaultBrush";
+            IBrush original = Brush(window, key);
+            AssertSelectionBrush(original);
+            Uri uri = DarkBorderThemeExtension.Instance.GetThemeDescriptor().ResourceUri!;
+            var overlay = (IResourceProvider)AvaloniaXamlLoader.Load(uri, null)!;
+            IList<IResourceProvider> merged = Application.Current!.Resources.MergedDictionaries;
+            try
+            {
+                merged.Add(overlay);
+                HeadlessTestHelpers.Render(2);
+
+                IBrush accent = Brush(window, key);
+                Assert.That(window.ActualThemeVariant, Is.EqualTo(ThemeVariant.Dark));
+                Assert.That(accent, Is.Not.SameAs(original), "the theme overlay replaces the accent brush");
+                AssertSelectionBrush(accent);
+            }
+            finally
+            {
+                merged.Remove(overlay);
+                HeadlessTestHelpers.Render(2);
+            }
+
+            AssertSelectionBrush(original);
+
+            void AssertSelectionBrush(IBrush expected) => Assert.Multiple(() =>
+            {
+                Assert.That(toolMark.Fill, Is.SameAs(expected), "the preview tool mark");
+                Assert.That(categoryMark.Fill, Is.SameAs(expected), "the library category mark");
+                foreach (TimelineBarsControl playhead in playheads)
+                    Assert.That(playhead.SeekBarBrush, Is.SameAs(expected), playhead.Name);
+            });
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Grouped_and_inline_layer_names_use_the_system_text_in_high_contrast()
+    {
+        await TestReset.ResetShellAsync();
+        var duration = MediaTime.FromSeconds(2);
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("layer-names", duration, theme: ThemeVariant.Dark);
+        var editor = (EditViewModel)host.Model.EditorContext;
+
+        Assert.That((await TestShell.AddElementAsync(editor, () => new DrawableGroup(), MediaTime.Zero, duration)).IsSuccess, Is.True);
+        Element group = host.Scene.Children.Single();
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        var shape = new RectShape();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } });
+        shape.Width.SetKeyFrameAnimation(animation);
+        Assert.That((await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, duration, layer: 1)).IsSuccess, Is.True);
+        Element child = host.Scene.Children.Single(element => element != group);
+        host.Model.AttachInline(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape), child);
+        host.Model.LayerHeaders[0].Rename("Group");
+        host.Model.LayerHeaders[1].Rename("Grouped layer");
+        HeadlessTestHelpers.Render(4);
+
+        var layer = host.View.GetVisualDescendants().OfType<LayerHeader>()
+            .Single(header => ReferenceEquals(header.DataContext, host.Model.LayerHeaders[1]));
+        var inline = host.View.GetVisualDescendants().OfType<InlineAnimationLayerHeader>().Single();
+        TextBox groupedName = layer.FindControl<TextBox>("NameTextBox")!;
+        TextBox inlineName = inline.FindControl<TextBox>("NameTextBox")!;
+        Assert.That(groupedName.Classes, Does.Contain("in-group"));
+        Assert.Multiple(() =>
+        {
+            AssertName(groupedName, ColorOf(Brush(host.Window, "TimelineGroupLayerForeground")));
+            AssertName(inlineName, ColorOf(Brush(host.Window, "TextControlForeground")));
+        });
+
+        host.Window.RequestedThemeVariant = FluentAvaloniaTheme.HighContrastTheme;
+        HeadlessTestHelpers.Render(2);
+        Color systemText = SystemColor(host.Window, "SystemColorWindowTextColor");
+
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(HighContrastTextTests), "layer-names");
+        Assert.Multiple(() =>
+        {
+            AssertName(groupedName, systemText);
+            AssertName(inlineName, systemText);
+        });
+
+        host.Window.MouseMove(HeadlessTestHelpers.Center(inlineName, host.Window));
+        HeadlessTestHelpers.Render(2);
+        Assert.That(inlineName.IsPointerOver, Is.True);
+        AssertName(inlineName, systemText);
+        Assert.That(inlineName.Focus(), Is.True);
+        HeadlessTestHelpers.Render(2);
+        AssertName(inlineName, systemText);
+
+        static void AssertName(TextBox box, Color expected)
+        {
+            Assert.That(box.IsEffectivelyVisible, Is.True, box.Text);
+            TextPresenter name = box.GetVisualDescendants().OfType<TextPresenter>().Single();
+            Assert.That(ColorOf(name.Foreground), Is.EqualTo(expected), box.Text);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Graph_playheads_use_the_system_highlight_in_high_contrast()
+    {
+        using var graph = await GraphEditorContextMenuTests.GraphScope.CreateAsync();
+        TimelineBarsControl[] playheads =
+        [
+            graph.View.FindControl<TimelineScale>("scale")!,
+            graph.View.FindControl<TimelineOverlay>("overlay")!,
+        ];
+        graph.Model.Seek(MediaTime.FromSeconds(1));
+        graph.Window.RequestedThemeVariant = FluentAvaloniaTheme.HighContrastTheme;
+        HeadlessTestHelpers.Render(2);
+
+        Color highlight = SystemColor(graph.Window, "SystemColorHighlightColor");
+        graph.Window.Resources["AccentFillColorDefaultBrush"] =
+            new SolidColorBrush(highlight == Colors.Magenta ? Colors.Lime : Colors.Magenta);
+        HeadlessTestHelpers.Render(2);
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(HighContrastTextTests), "graph-playheads");
+        Assert.Multiple(() =>
+        {
+            foreach (TimelineBarsControl playhead in playheads)
+                Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(highlight), playhead.Name);
+        });
+
+        graph.Window.Resources.Remove("AccentFillColorDefaultBrush");
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        {
+            graph.Window.RequestedThemeVariant = theme;
+            HeadlessTestHelpers.Render(2);
+            Color accent = ColorOf(Brush(graph.Window, "AccentFillColorDefaultBrush"));
+            Assert.Multiple(() =>
+            {
+                foreach (TimelineBarsControl playhead in playheads)
+                    Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(accent), $"{playhead.Name} in {theme}");
+            });
         }
     }
 
@@ -405,6 +602,16 @@ public class HighContrastTextTests
                     });
                 }
             }
+        }
+    }
+
+    private static void AssertWindowFill(IBrush? background, Color expected, string description)
+    {
+        Assert.That(background, Is.InstanceOf<ISolidColorBrush>(), description);
+        if (background is ISolidColorBrush brush)
+        {
+            Assert.That(brush.Color, Is.EqualTo(expected), description);
+            Assert.That(brush.Opacity, Is.EqualTo(1), description);
         }
     }
 

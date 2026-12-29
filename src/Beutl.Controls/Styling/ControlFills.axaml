@@ -13,7 +13,6 @@
     </ResourceDictionary.MergedDictionaries>
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
-            <StaticResource x:Key="BeutlSelectionIndicatorBrush" ResourceKey="AccentFillColorDefaultBrush" />
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
             <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07000000" />
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0D000000" />
@@ -34,7 +33,6 @@
             <SolidColorBrush x:Key="SliderTrackBackground" Color="#1C000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <StaticResource x:Key="BeutlSelectionIndicatorBrush" ResourceKey="AccentFillColorDefaultBrush" />
             <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
             <!--  A field, a button and the heading of a row that opens have the same fill here: 5% white, 8% under the pointer
                   and 3% pressed or disabled. BeutlDarkBorder.axaml has the same steps for the rest of the theme.  -->

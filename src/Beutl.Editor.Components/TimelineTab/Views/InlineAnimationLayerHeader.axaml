@@ -84,6 +84,14 @@
                  Grid.Column="4"
                  Theme="{StaticResource LayerHeaderNameTextBoxTheme}"
                  IsReadOnly="True"
-                 Text="{CompiledBinding Header}" />
+                 Text="{CompiledBinding Header}">
+            <TextBox.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.MergedDictionaries>
+                        <ResourceInclude Source="/TimelineTab/Resources/TimelineLayerNameForeground.axaml" />
+                    </ResourceDictionary.MergedDictionaries>
+                </ResourceDictionary>
+            </TextBox.Resources>
+        </TextBox>
     </Grid>
 </UserControl>
