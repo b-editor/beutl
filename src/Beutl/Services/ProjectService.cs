@@ -46,6 +46,13 @@ public sealed partial class ProjectService : IDisposable
         }
     }
 
+    // Keeps projects the same with other computers. Null when this computer has nothing to do with others.
+    internal ProjectSync.ProjectSynchronizer? Synchronizer { get; set; }
+
+    // For whoever renames or deletes a project, or a folder in it, right after its window has left it. See HoldFilesAsync.
+    internal async Task<IDisposable?> HoldSyncedFilesAsync(string projectFile)
+        => Synchronizer is { } synchronizer ? await synchronizer.HoldFilesAsync(projectFile) : null;
+
     private Beutl.Serialization.SharedMediaFolders CurrentSharedMediaFolders
         => _sharedMediaFolders?.Current ?? Beutl.Serialization.SharedMediaFolders.Default;
 
@@ -99,6 +106,23 @@ public sealed partial class ProjectService : IDisposable
                 session, history => SharedMediaFolderRelocation.Reload(project, e.Location, history),
                 "Could not reload the media references of the project at {File}.");
         }
+    }
+
+    // Files of a loaded project are there now that were missing, or are other ones than before. Fonts among them are used from now on.
+    internal void ReadAgain(ProjectSession session, IReadOnlyList<string> files)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (_sharedMediaFoldersDisposed || !Sessions.Sessions.Contains(session)) return;
+
+        var arrived = files.Select(Path.GetFullPath).ToHashSet(StringComparer.FromComparison(PathBoundary.Comparison));
+        session.ProjectFonts.RefreshOwn();
+        UpdateLoadedMedia(
+            session, history => SharedMediaFolderRelocation.ReadAgain(session.Project, HasArrived, history),
+            "Could not read the files again that have arrived for the project at {File}.");
+
+        // A page or a model can have been there before the files that it needs around it.
+        bool HasArrived(string path) => arrived.Contains(Path.GetFullPath(path))
+            || ((WebPageFiles.IsPage(path) || ProjectAssetService.IsModel(path)) && arrived.Any(file => Beutl.Serialization.SharedMediaFolders.IsBelow(Path.GetDirectoryName(path)!, file)));
     }
 
     // Runs update with the history of the project's open editors, which then read their media again.
@@ -397,7 +421,7 @@ public sealed partial class ProjectService : IDisposable
         // A close requested while a project is still being created finds no session to target; the creation it
         // cancels brings its project up in the transition this waits for.
         bool creationWasRunning = target is null && CurrentTransition?.Owner is ProjectCreation;
-        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        long openAttemptsBefore = GetLastOpenRequest();
         // Cancel the opens that predate this close before the barrier wait: one can finish while the close waits,
         // and the later cancellation cannot remove an open that has already loaded its project.
         CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
@@ -440,7 +464,7 @@ public sealed partial class ProjectService : IDisposable
         bool closeProjectsOpenedWhileWaiting = false)
     {
         ProjectSession[] targets = Sessions.Sessions.ToArray();
-        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        long openAttemptsBefore = GetLastOpenRequest();
         // Cancel the opens that predate this close before the barrier wait, as in CloseProjectAsync.
         CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
         await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
@@ -514,7 +538,7 @@ public sealed partial class ProjectService : IDisposable
             // The session the request targets, which can go away while its export finishes, and the open requests
             // made before this close; one requested meanwhile still shows its own project.
             ProjectSession? target = Sessions.Find(expectedProject);
-            long openAttemptsBefore = CurrentOpenAttemptSequence();
+            long openAttemptsBefore = GetLastOpenRequest();
 
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
             // one it is can change while the close waits, as a switch running meanwhile deactivates the active
@@ -669,6 +693,12 @@ public sealed partial class ProjectService : IDisposable
                 }
             }
 
+            if (Synchronizer is { } synchronizer && synchronizer.Find(file) is not null)
+            {
+                if (activate && showsOpening) openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
+                await synchronizer.BringUpToDateAsync(file, () => TryLetGoAsync(file, transition));
+            }
+
             ProjectSession? target = Sessions.Find(file);
             // A loaded session is activated as it is, even when its file has gone meanwhile.
             if (target is null && !File.Exists(file))
@@ -708,7 +738,7 @@ public sealed partial class ProjectService : IDisposable
             {
                 if (showsOpening)
                 {
-                    openingActivity = _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
+                    openingActivity ??= _editorService?.BeginLifecycleActivity(ProjectLifecycleActivity.OpeningProject);
                     // The file is read on this thread, so let the overlay render first; otherwise it would only
                     // appear once the read is over.
                     if (openingActivity is not null)
@@ -800,6 +830,27 @@ public sealed partial class ProjectService : IDisposable
         {
             openingActivity?.Dispose();
         }
+    }
+
+    // Unloads the project of the file when it is loaded in the background, so that its files can change before it is shown. False
+    // when it stays loaded.
+    private async Task<bool> TryLetGoAsync(string file, ProjectTransitionContext transition)
+    {
+        if (Sessions.Find(file) is not { } session) return true;
+        if (ReferenceEquals(Sessions.ActiveSession.Value, session) || _editorService?.WorkspaceFor(session).Activity.HasActiveLeases == true) return false;
+
+        try
+        {
+            await CloseToOpenAgainAsync(session, transition, ProjectCloseIntent.SaveChanges, CancellationToken.None);
+        }
+        catch (ProjectCloseAbortedException)
+        {
+            return false;
+        }
+
+        // The next one is what the transition is about.
+        transition.TargetSession = null;
+        return Sessions.Find(file) is null;
     }
 
     // Runs the close chain as a deactivation: the session stays loaded with its edits and the editor stops showing

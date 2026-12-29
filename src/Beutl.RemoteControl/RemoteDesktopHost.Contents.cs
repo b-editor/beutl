@@ -23,10 +23,11 @@ public sealed partial class RemoteDesktopHost
     // Raised on any thread.
     public event EventHandler? DirectConnectionsChanged;
 
-    // Lets a linked computer get these contents until the result is disposed.
-    public IDisposable OfferContents(RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files)
+    // Lets a linked computer get these contents until the result is disposed. served tells how many bytes of the contents of a
+    // hash have been sent, counted from their start, on the thread that sends them.
+    public IDisposable OfferContents(RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files, Action<string, long>? served = null)
     {
-        var offer = new Offer(this, computer, files);
+        var offer = new Offer(this, computer, files, served);
         lock (_offers) _offers.Add(offer);
         return offer;
     }
@@ -35,6 +36,13 @@ public sealed partial class RemoteDesktopHost
     {
         lock (_offers)
             return _offers.Where(offer => offer.Computer.Equals(computer)).Select(offer => offer.Find(sha256)).FirstOrDefault(path => path is not null);
+    }
+
+    private void Serve(RemotePublicKey computer, string sha256, long there)
+    {
+        Offer[] offers;
+        lock (_offers) offers = [.. _offers.Where(offer => offer.Served is not null && offer.Computer.Equals(computer) && offer.Find(sha256) is not null)];
+        foreach (Offer offer in offers) offer.Served!(sha256, there);
     }
 
     private async Task<JsonElement?> HandleContentRequestAsync(RemoteContentStore store, RemoteSession session, string method,
@@ -94,7 +102,8 @@ public sealed partial class RemoteDesktopHost
                 RemoteContentStream? stream = listener is not null
                     ? await listener.AcceptAsync(secret, isHost: true, s_listening, stopping).ConfigureAwait(false)
                     : await route.DialAsync(parameters.Addresses!, parameters.Port, secret, isHost: true, stopping).ConfigureAwait(false);
-                return stream is null ? null : new RemoteContentChannel(stream, sha256 => FindOffered(session.Peer, sha256));
+                return stream is null ? null : new RemoteContentChannel(
+                    stream, sha256 => FindOffered(session.Peer, sha256), (sha256, there) => Serve(session.Peer, sha256, there));
             }
         });
 
@@ -192,9 +201,11 @@ public sealed partial class RemoteDesktopHost
         }
     }
 
-    private sealed class Offer(RemoteDesktopHost host, RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files) : IDisposable
+    private sealed class Offer(RemoteDesktopHost host, RemotePublicKey computer, IReadOnlyList<RemoteContentFile> files, Action<string, long>? served) : IDisposable
     {
         public RemotePublicKey Computer => computer;
+
+        public Action<string, long>? Served => served;
 
         private readonly Dictionary<string, string> _paths = files.DistinctBy(file => file.Content.Sha256)
             .ToDictionary(file => file.Content.Sha256, file => file.Path);

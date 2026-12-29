@@ -3662,6 +3662,487 @@
         "platform"
       ]
     },
+    "RemoteComputerProjectDocument": {
+      "description": "A document of a project.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path in the folder of the project, with \"/\" between the parts. The project file is \"project.bep\" and its palettes are \"project.palettes.json\".",
+          "type": "string"
+        },
+        "text": {
+          "description": "Its text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "text"
+      ]
+    },
+    "RemoteComputerProjectFile": {
+      "description": "A file of a project.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Its path, with \"/\" between the parts.",
+          "type": "string"
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "RemoteComputerProjectFont": {
+      "description": "A font that is installed on a computer.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of its file.",
+          "type": "string"
+        },
+        "families": {
+          "description": "The families in it.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "content": {
+          "description": "Its contents.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "name",
+        "families",
+        "content"
+      ]
+    },
+    "RemoteComputerProjectJoinParams": {
+      "description": "The parameters of computers/projects/join.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID that the project has in projects/list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectNews": {
+      "description": "The parameters and the result of computers/projects/exchange.",
+      "type": "object",
+      "properties": {
+        "projects": {
+          "description": "The copies of the computer that tells it. The client can leave out those that it told of before.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "The ID in the project file, which all copies have.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The name of the project.",
+                "type": "string"
+              },
+              "changes": {
+                "description": "What the copy contains: the ID of each copy whose changes are in it, with a number that is higher after each change. A copy has something new for another one when one of its numbers is higher.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "changedAt": {
+                "description": "When the project was last changed.",
+                "type": "string",
+                "format": "date-time"
+              },
+              "contents": {
+                "description": "The SHA-256 of all that is in the project, in lowercase hex. Two copies with the same one have nothing to give each other, whatever their numbers are.",
+                "type": "string"
+              },
+              "isOpen": {
+                "description": "Whether a window shows the project.",
+                "type": "boolean",
+                "default": false
+              },
+              "missing": {
+                "description": "How many bytes of its files the copy still lacks; absent when it has them all.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "problem": {
+                "description": "Why the copy does not get what the other computer has; absent while nothing is in the way. The computer tries again by itself.",
+                "enum": [
+                  "noDirectConnection",
+                  "storageFull",
+                  "outdated",
+                  "failed",
+                  null
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "changes",
+              "changedAt",
+              "contents"
+            ]
+          }
+        },
+        "left": {
+          "description": "In the result, the IDs of the client's projects that the host does not keep the same with it any more.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": null
+        },
+        "isAsked": {
+          "description": "In the parameters, whether the client's user has asked for it. The host then tries again at once to get what it could not get before.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "projects"
+      ]
+    },
+    "RemoteComputerProjectOffer": {
+      "description": "The result of computers/projects/get.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "How the host's copy is.",
+          "$ref": "#/$defs/RemoteComputerProjectState"
+        },
+        "version": {
+          "description": "The contents of a RemoteComputerProjectVersion, compressed with gzip. The client gets them on the direct connection, and those of the files with them.",
+          "$ref": "#/$defs/RemoteContent"
+        }
+      },
+      "required": [
+        "state",
+        "version"
+      ]
+    },
+    "RemoteComputerProjectParams": {
+      "description": "The parameters of computers/projects/get and computers/projects/leave.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectSource": {
+      "description": "A file that is not in the folder of the project, and the files next to it that it needs, as a web page or a 3D model does.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its ID, which it keeps for as long as the project names it.",
+          "type": "string"
+        },
+        "files": {
+          "description": "The files. The first one is the one that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "files"
+      ]
+    },
+    "RemoteComputerProjectState": {
+      "description": "How the copy of a project is on the computer that tells it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The ID in the project file, which all copies have.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "description": "The name of the project.",
+          "type": "string"
+        },
+        "changes": {
+          "description": "What the copy contains: the ID of each copy whose changes are in it, with a number that is higher after each change. A copy has something new for another one when one of its numbers is higher.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "changedAt": {
+          "description": "When the project was last changed.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "contents": {
+          "description": "The SHA-256 of all that is in the project, in lowercase hex. Two copies with the same one have nothing to give each other, whatever their numbers are.",
+          "type": "string"
+        },
+        "isOpen": {
+          "description": "Whether a window shows the project.",
+          "type": "boolean",
+          "default": false
+        },
+        "missing": {
+          "description": "How many bytes of its files the copy still lacks; absent when it has them all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "problem": {
+          "description": "Why the copy does not get what the other computer has; absent while nothing is in the way. The computer tries again by itself.",
+          "enum": [
+            "noDirectConnection",
+            "storageFull",
+            "outdated",
+            "failed",
+            null
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "changes",
+        "changedAt",
+        "contents"
+      ]
+    },
+    "RemoteComputerProjectVersion": {
+      "description": "A project as one copy has it. A document names a file that is not in the folder of the project by \"beutl-sync:\", the ID of a source and the path of the file in it, and each computer keeps that file where it likes.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of the project.",
+          "type": "string"
+        },
+        "minAppVersion": {
+          "description": "The oldest version of Beutl that can read the project.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "The project file, the files of its scenes and elements, and what belongs to them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path in the folder of the project, with \"/\" between the parts. The project file is \"project.bep\" and its palettes are \"project.palettes.json\".",
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "text"
+            ]
+          }
+        },
+        "files": {
+          "description": "The files in the folder of the project that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "sources": {
+          "description": "The files elsewhere that the documents name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Its ID, which it keeps for as long as the project names it.",
+                "type": "string"
+              },
+              "files": {
+                "description": "The files. The first one is the one that the documents name.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "description": "Its path, with \"/\" between the parts.",
+                      "type": "string"
+                    },
+                    "content": {
+                      "description": "Its contents.",
+                      "$ref": "#/$defs/RemoteContent"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "content"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "files"
+            ]
+          }
+        },
+        "extras": {
+          "description": "Files in the folder of the project that no document names. A copy without them is as good.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "shared": {
+          "description": "The files in shared media folders that the documents name. The paths begin with the name of the folder. A computer that has a file there already keeps its own.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Its path, with \"/\" between the parts.",
+                "type": "string"
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "fonts": {
+          "description": "The fonts of the texts that are installed on the computer. Another one needs those that it does not have.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "description": "The name of its file.",
+                "type": "string"
+              },
+              "families": {
+                "description": "The families in it.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "description": "Its contents.",
+                "$ref": "#/$defs/RemoteContent"
+              }
+            },
+            "required": [
+              "name",
+              "families",
+              "content"
+            ]
+          }
+        },
+        "replaced": {
+          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it as another project before it takes this one in.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "minAppVersion",
+        "documents",
+        "files",
+        "sources",
+        "extras",
+        "shared",
+        "fonts"
+      ]
+    },
     "RemoteContent": {
       "description": "The contents of a file, whatever its name is.",
       "type": "object",

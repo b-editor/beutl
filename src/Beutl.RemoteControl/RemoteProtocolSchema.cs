@@ -145,6 +145,16 @@ public static class RemoteProtocolSchema
         typeof(RemoteComputerExportState),
         typeof(RemoteComputerExport),
         typeof(RemoteComputerExportResults),
+        typeof(RemoteComputerProjectState),
+        typeof(RemoteComputerProjectNews),
+        typeof(RemoteComputerProjectParams),
+        typeof(RemoteComputerProjectJoinParams),
+        typeof(RemoteComputerProjectOffer),
+        typeof(RemoteComputerProjectVersion),
+        typeof(RemoteComputerProjectDocument),
+        typeof(RemoteComputerProjectFile),
+        typeof(RemoteComputerProjectSource),
+        typeof(RemoteComputerProjectFont),
     ];
 
     public static string Generate()

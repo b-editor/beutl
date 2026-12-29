@@ -536,6 +536,31 @@
                       what is over it.  -->
                 <local:SubjectPickOverlay Name="subjectPickOverlay" />
 
+                <!--  What is missing from the picture as it is still on its way from another computer. It lies on the picture, so its
+                      colors do not follow the theme.  -->
+                <Border Name="arrivalTag"
+                        Height="24"
+                        Margin="10"
+                        Padding="6,0,8,0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="#17181A"
+                        BorderBrush="#333437"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        IsHitTestVisible="False"
+                        IsVisible="False">
+                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="5">
+                        <icons:FluentIcon VerticalAlignment="Center" FontSize="14" Foreground="#D1D2D5" Icon="ArrowDownload" />
+                        <TextBlock Name="arrivalText"
+                                   MaxWidth="280"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="#D1D2D5"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
                 <!--  What a click makes an input of the scene, and how many each element has given.  -->
                 <local:SceneInputPickOverlay Name="inputPickOverlay" />
 
