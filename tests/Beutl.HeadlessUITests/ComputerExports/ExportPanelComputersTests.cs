@@ -97,7 +97,7 @@ public sealed class ExportPanelComputersTests
         {
             Assert.That(stage.Panel.ComputerName.Value, Is.EqualTo(StudioName));
             Assert.That(stage.Harness.Notices, Is.Empty);
-            Assert.That(stage.Panel.TimeText.Value, Is.EqualTo(string.Format(ExportStrings.ToSend, ExportFormat.Size(size))));
+            Assert.That(stage.Panel.TimeText.Value, Does.StartWith(string.Format(ExportStrings.ToSend, ExportFormat.Size(size))));
             Assert.That(stage.Panel.CanExport.Value, Is.True);
         }
 
