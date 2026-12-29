@@ -248,6 +248,50 @@ public sealed class CustomEffectPlacementTests
         Assert.That(targets.CalculateContentBounds(), Is.EqualTo(content));
     }
 
+    // A whole-number Left or Top clips on that pixel, and AutoClip keeps the content's last column and row.
+    [Test]
+    public void Clipping_keeps_the_columns_and_rows_it_leaves()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                ApplyClipping(new Clipping { Left = { Value = 10 } }, 120, 8),
+                Is.EqualTo(new Rect(10, 0, 110, 8)),
+                "Left = 10 must start at column 10");
+            Assert.That(
+                ApplyClipping(new Clipping { AutoClip = { Value = true } }, 100, 100),
+                Is.EqualTo(new Rect(0, 0, 100, 100)),
+                "AutoClip must keep all of a filled target");
+            Assert.That(
+                ApplyClipping(new Clipping { AutoClip = { Value = true } }, 120, 120, margin: 10),
+                Is.EqualTo(new Rect(10, 10, 100, 100)),
+                "AutoClip must keep content 10 px inside the target");
+        });
+    }
+
+    // Runs the clipping on a white target, leaving an empty margin on each side, and returns the bounds it kept.
+    private static Rect ApplyClipping(Clipping clipping, int width, int height, int margin = 0)
+    {
+        using RenderTarget backing = CpuRenderTargets.Create(width, height);
+        SKCanvas canvas = backing.Value.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        using (var paint = new SKPaint { Color = SKColors.White })
+            canvas.DrawRect(new SKRect(margin, margin, width - margin, height - margin), paint);
+        canvas.Flush();
+
+        using var targets = new EffectTargets
+        {
+            new EffectTarget(
+                backing,
+                new Rect(0, 0, width, height),
+                EffectiveScale.At(1),
+                new PixelRect(0, 0, width, height)),
+        };
+        using FilterEffect.Resource resource = clipping.ToResource(CompositionContext.Default);
+        FilterEffectTestHarness.ApplyToTargets(resource, targets);
+        return targets.Single().Bounds;
+    }
+
     // Runs the effect on content drawn at the given bounds and checks the bounds it goes on with are the ones the
     // effect declares for them.
     private static void AssertBoundsAfter(Rect content, FilterEffect effect)

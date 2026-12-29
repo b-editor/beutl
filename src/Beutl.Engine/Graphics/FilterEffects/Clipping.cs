@@ -69,7 +69,7 @@ public sealed partial class Clipping : FilterEffect
             }
         }
 
-        return new Thickness(x0, y0, bitmap.Width - x1, bitmap.Height - y1);
+        return new Thickness(x0, y0, bitmap.Width - x1 - 1, bitmap.Height - y1 - 1);
     }
 
     private static void Apply(
@@ -117,13 +117,13 @@ public sealed partial class Clipping : FilterEffect
                     .WithY(target.Bounds.Y + thickness.Top - pointY);
                 if (thickness.Left > 0)
                 {
-                    newBounds = newBounds.WithX(target.Bounds.X + thickness.Left + pointX - 1);
+                    newBounds = newBounds.WithX(target.Bounds.X + MathF.Floor(thickness.Left));
                     pointX = 0;
                 }
 
                 if (thickness.Top > 0)
                 {
-                    newBounds = newBounds.WithY(target.Bounds.Y + thickness.Top + pointY - 1);
+                    newBounds = newBounds.WithY(target.Bounds.Y + MathF.Floor(thickness.Top));
                     pointY = 0;
                 }
 
