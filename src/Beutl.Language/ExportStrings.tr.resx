@@ -226,4 +226,127 @@
   <data name="FromComputer" xml:space="preserve">
     <value>{0} üzerinden</value>
   </data>
+  <data name="ExportOn" xml:space="preserve">
+    <value>Dışa aktarılacak bilgisayar</value>
+  </data>
+  <data name="ThisComputer" xml:space="preserve">
+    <value>Bu bilgisayar</value>
+  </data>
+  <data name="ManageComputers" xml:space="preserve">
+    <value>Diğer bilgisayarları yönet…</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Hazırlanıyor…</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Gönderiliyor: {0}</value>
+  </data>
+  <data name="Receiving" xml:space="preserve">
+    <value>Alınıyor: {0}</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Yeniden bağlanıyor…</value>
+  </data>
+  <data name="ToSend" xml:space="preserve">
+    <value>Gönderilecek  {0}</value>
+  </data>
+  <data name="ToSendWithTime" xml:space="preserve">
+    <value>Gönderilecek  {0} ({1})</value>
+  </data>
+  <data name="NothingToSend" xml:space="preserve">
+    <value>Gönderilecek bir şey yok</value>
+  </data>
+  <data name="CheckingComputer" xml:space="preserve">
+    <value>Denetleniyor: {0}…</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>Bu bilgisayarda düzenlemeye devam edebilirsiniz.</value>
+  </data>
+  <data name="Computer_Offline" xml:space="preserve">
+    <value>{0} çevrimdışı.</value>
+  </data>
+  <data name="Computer_Offline_Detail" xml:space="preserve">
+    <value>Bilgisayarı açın ve orada Beutl'ı başlatın.</value>
+  </data>
+  <data name="Computer_Waiting" xml:space="preserve">
+    <value>Şu bilgisayarda izin bekleniyor: {0}.</value>
+  </data>
+  <data name="Computer_Waiting_Detail" xml:space="preserve">
+    <value>Şu bilgisayardaki bildirimde izin verin: {0}. Anahtar: {1}</value>
+  </data>
+  <data name="Computer_Confirm" xml:space="preserve">
+    <value>Bağlantıya izin verildi: {0}.</value>
+  </data>
+  <data name="Computer_Confirm_Detail" xml:space="preserve">
+    <value>Yalnızca şu bilgisayar aynı anahtarı gösteriyorsa bağlanın: {0}. Anahtar: {1}</value>
+  </data>
+  <data name="Computer_Allowed" xml:space="preserve">
+    <value>Şu bilgisayarda onay bekleniyor: {0}.</value>
+  </data>
+  <data name="Computer_Denied" xml:space="preserve">
+    <value>Bağlantı şu bilgisayarda reddedildi: {0}.</value>
+  </data>
+  <data name="Computer_NoAnswer" xml:space="preserve">
+    <value>Yanıt alınamadı: {0}.</value>
+  </data>
+  <data name="Computer_TooOld" xml:space="preserve">
+    <value>Şu bilgisayardaki Beutl, bu bilgisayar için dışa aktaramayacak kadar eski: {0}.</value>
+  </data>
+  <data name="Computer_CannotOpen" xml:space="preserve">
+    <value>Şu bilgisayardaki Beutl bu projeyi açamayacak kadar eski: {0}.</value>
+  </data>
+  <data name="Computer_Update" xml:space="preserve">
+    <value>Şu bilgisayardaki Beutl'ı {1} sürümüne güncelleyin: {0}.</value>
+  </data>
+  <data name="Computer_NoExtension" xml:space="preserve">
+    <value>Şu bilgisayarda “{1}” uzantısı yok: {0}.</value>
+  </data>
+  <data name="Computer_NoExtension_Detail" xml:space="preserve">
+    <value>Bu bilgisayardaki sürümü oraya kurun.</value>
+  </data>
+  <data name="Computer_Names" xml:space="preserve">
+    <value>”, “</value>
+  </data>
+  <data name="Computer_NoFFmpeg" xml:space="preserve">
+    <value>Şu bilgisayarda FFmpeg yok: {0}.</value>
+  </data>
+  <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
+    <value>Orada, Beutl ayarlarından kurun.</value>
+  </data>
+  <data name="Computer_NoFormat" xml:space="preserve">
+    <value>Şu bilgisayar bu biçimde dışa aktaramaz: {0}.</value>
+  </data>
+  <data name="Computer_NoMedia" xml:space="preserve">
+    <value>Şu bilgisayar “{1}” dosyasını açamıyor: {0}.</value>
+  </data>
+  <data name="Computer_NoSpace" xml:space="preserve">
+    <value>Şu bilgisayarda yeterli boş alan yok: {0}.</value>
+  </data>
+  <data name="Computer_NoSpace_Detail" xml:space="preserve">
+    <value>Yaklaşık {0} gerekiyor, boş alan: {1}.</value>
+  </data>
+  <data name="Computer_NotReached" xml:space="preserve">
+    <value>Şu bilgisayara doğrudan ulaşılamıyor: {0}.</value>
+  </data>
+  <data name="Computer_NotReached_Detail" xml:space="preserve">
+    <value>İki bilgisayarı da aynı ağa bağlayın. Beutl'a güvenlik duvarında ve Mac'te sistem ayarlarındaki Yerel Ağ bölümünde de izin verilmelidir.</value>
+  </data>
+  <data name="Computer_Unlinked" xml:space="preserve">
+    <value>Bu bilgisayar artık şu bilgisayara bağlı değil: {0}.</value>
+  </data>
+  <data name="Computer_Stopped" xml:space="preserve">
+    <value>Dışa aktarma şu bilgisayarda durduruldu: {0}.</value>
+  </data>
+  <data name="Computer_Gone" xml:space="preserve">
+    <value>Bu dışa aktarma artık şu bilgisayarda yok: {0}. Yeniden dışa aktarın.</value>
+  </data>
+  <data name="Computer_FilesChanged" xml:space="preserve">
+    <value>Proje dosyaları gönderilirken değişti.</value>
+  </data>
+  <data name="Computer_Failed" xml:space="preserve">
+    <value>Şu bilgisayar sahneyi dışa aktaramadı: {0}.</value>
+  </data>
+  <data name="ExportOn_Tip" xml:space="preserve">
+    <value>Başka bir bilgisayar projeyi medyası ve yazı tipleriyle birlikte alır, dışa aktarır ve dosyayı burada seçilen klasöre gönderir.</value>
+  </data>
 </root>

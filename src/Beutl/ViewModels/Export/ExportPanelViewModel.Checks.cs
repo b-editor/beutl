@@ -82,6 +82,9 @@ internal sealed partial class ExportPanelViewModel
             : "";
         if (Purpose.Value == ExportPurpose.Audio && bytes is not null) parts.Add(SizeText.Value);
         Summary.Value = string.Join(ExportFormat.Separator, parts);
+        // Another computer says itself what it takes.
+        if (_computer is not null) return;
+
         TimeText.Value = Estimate(draft) is { } time ? string.Format(ExportStrings.EstimatedTime, ExportFormat.About(ExportFormat.Time(time))) : "";
     }
 
@@ -142,7 +145,7 @@ internal sealed partial class ExportPanelViewModel
     {
         if (item is
             {
-                Result: { End: OutputEnd.Finished, Took.TotalSeconds: > 0.5 and var took },
+                Result: { End: OutputEnd.Finished, Computer: null, Took.TotalSeconds: > 0.5 and var took },
                 Context: OutputViewModel { Controller.Value: { } controller } output,
             })
             s_speeds[SpeedKey(output, controller)] = CountWork(output, controller) / took;
@@ -181,21 +184,43 @@ internal sealed partial class ExportPanelViewModel
         try
         {
             if (!atOnce) await Task.Delay(s_checkDelay);
-            if (version != _checkVersion || _isDisposed || !IsOpen.Value) return;
+            if (IsOutdated() || !IsOpen.Value) return;
 
             var notices = new List<ExportNoticeViewModel>();
             bool canExport = Purpose.Value == ExportPurpose.Extension
                 ? Extension.Value is not null
                 : await FindNoticesAsync(notices, Draft.Value);
-            if (version != _checkVersion || _isDisposed) return;
+            if (IsOutdated()) return;
 
-            Notices.Replace(notices);
-            CanExport.Value = canExport;
+            if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
+            {
+                Notices.Replace(notices);
+                CanExport.Value = canExport;
+                return;
+            }
+
+            Task<ComputerAnswer> asking = AskComputerAsync(computer, Draft.Value, controller);
+            if (_answer is not null) await Task.WhenAny(asking, Task.Delay(s_answerDelay));
+            if (!asking.IsCompleted && !IsOutdated()) Show(_answer ?? new ComputerAnswer([], false, Text(ExportStrings.CheckingComputer, computer)));
+            ComputerAnswer answer = await asking;
+            if (IsOutdated()) return;
+
+            _answer = answer;
+            Show(answer);
+
+            void Show(ComputerAnswer said)
+            {
+                Notices.Replace([.. said.Notices, .. notices]);
+                CanExport.Value = canExport && said.CanExport;
+                TimeText.Value = said.Text;
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "The checks before an export failed.");
         }
+
+        bool IsOutdated() => version != _checkVersion || _isDisposed;
     }
 
     // False when something stands in the way of the export.
@@ -222,8 +247,10 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
-        if (draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
-        if (draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer && await installer.FindInstalledAsync() is null)
+        // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
+        if (_computer is null && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
+        if (_computer is null && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
+            && await installer.FindInstalledAsync() is null)
         {
             notices.Add(new ExportNoticeViewModel(
                 ExportStrings.NeedsFFmpeg, _isInstalling ? ExportStrings.Installing : ExportStrings.Install, () => InstallFFmpeg(installer), isWarning: false));
@@ -247,8 +274,8 @@ internal sealed partial class ExportPanelViewModel
         AddEmptyEndNotice(notices);
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
-        // The export that runs now keeps its place, and its file is replaced like any other.
-        bool isWritten = _queue.Current.Value is { } current && WritesTo(current, file);
+        // An export that runs now keeps its place, and its file is replaced like any other.
+        bool isWritten = _queue.Running.Any(running => WritesTo(running, file));
         if (!isWritten && FindQueuedFiles().Contains(file))
             notices.Add(new ExportNoticeViewModel(ExportStrings.SameNameInQueue, ExportStrings.AddNumber, AddNumber));
         else if (isWritten || exists) notices.Add(new ExportNoticeViewModel(ExportStrings.SameName, ExportStrings.AddNumber, AddNumber));

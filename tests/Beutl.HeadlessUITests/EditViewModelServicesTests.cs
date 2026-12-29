@@ -2,6 +2,7 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Media.Proxy;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -15,7 +16,7 @@ public sealed class EditViewModelServicesTests
     private static readonly Type[] s_absentInTests =
     [
         typeof(IProxyStore), typeof(IProxyResolver), typeof(IProxyJobQueue), typeof(ProxyEvictionService),
-        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder),
+        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder), typeof(RemoteControlService),
     ];
 
     [AvaloniaTest]

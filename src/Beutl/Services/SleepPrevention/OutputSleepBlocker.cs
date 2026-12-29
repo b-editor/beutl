@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Services.SleepPrevention;
 
 /// <summary>
-/// Keeps the system from going to sleep for lack of input while an output runs. Outputs start and end on any thread and
-/// must not wait for the OS or fail because of it, so a worker follows them and only logs what goes wrong.
+/// Keeps the system from going to sleep for lack of input while an output runs, or while another computer is connected for one. Outputs
+/// start and end on any thread and must not wait for the OS or fail because of it, so a worker follows them and only logs what goes wrong.
 /// </summary>
 internal sealed class OutputSleepBlocker : IDisposable
 {
@@ -36,11 +36,20 @@ internal sealed class OutputSleepBlocker : IDisposable
         Func<Task<IDisposable>> acquire,
         TimeSpan releaseDelay,
         TimeProvider? time = null)
+        : this(runningOutputs.Select(static outputs => !outputs.IsEmpty), acquire, releaseDelay, time)
+    {
+    }
+
+    internal OutputSleepBlocker(
+        IObservable<bool> isWanted,
+        Func<Task<IDisposable>> acquire,
+        TimeSpan releaseDelay,
+        TimeProvider? time = null)
     {
         _acquire = acquire;
         _releaseDelay = releaseDelay;
         _time = time ?? TimeProvider.System;
-        _subscription = runningOutputs.Subscribe(outputs => Request(!outputs.IsEmpty));
+        _subscription = isWanted.Subscribe(Request);
     }
 
     public void Dispose()

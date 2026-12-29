@@ -161,7 +161,11 @@ internal sealed partial class AppRuntime
     public void DisposeSettingsSync() => SettingsSync?.Dispose();
 
     // Closes the relay socket, so the account's phones see this desktop go offline.
-    public ValueTask DisposeRemoteControlAsync() => RemoteControl.DisposeAsync();
+    public async ValueTask DisposeRemoteControlAsync()
+    {
+        await RemoteControl.DisposeAsync();
+        _keepsAwakeForComputers.Dispose();
+    }
 
     public void DisposeNotifiers()
     {

@@ -11,8 +11,10 @@ using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Models;
+using Beutl.RemoteControl;
 using Beutl.RuntimeComponents;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.SleepPrevention;
 using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
@@ -33,6 +35,7 @@ internal sealed partial class AppRuntime
     private readonly HttpClient _authHttpClient;
     private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
     private readonly SettingsSyncExtensionsNotifier? _settingsSyncExtensionsNotifier;
+    private readonly OutputSleepBlocker _keepsAwakeForComputers;
 
     // Tests give their own hand-off and their own wait for the package installer.
     public AppRuntime(
@@ -82,7 +85,16 @@ internal sealed partial class AppRuntime
                 Configuration.EditorConfig, ApiApplication, Configuration, appServices),
             files: null,
             new ComputerExportServices(ExtensionProvider, appServices.GetRequiredService<Media.FontManager>(),
-                appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput));
+                appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput,
+                ApiApplication.GetResource<PackageManager>()));
+        // The files that linked computers send and get, for exports, are on their way for longer than an export runs. Read one after
+        // another, so that the last one tells how it is.
+        RemoteDesktopHost host = RemoteControl.Host;
+        _keepsAwakeForComputers = new OutputSleepBlocker(
+            Observable.FromEventPattern(h => host.DirectConnectionsChanged += h, h => host.DirectConnectionsChanged -= h)
+                .Synchronize().Select(_ => host.HasDirectConnections),
+            static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
+            OutputSleepBlocker.DefaultReleaseDelay);
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);

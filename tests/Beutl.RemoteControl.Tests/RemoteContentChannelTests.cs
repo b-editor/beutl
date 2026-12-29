@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using Beutl.RemoteControl;
 
@@ -312,6 +313,21 @@ public sealed class RemoteContentChannelTests
 
         Assert.That(async () => await receiver.GetAsync([Target(source)], new RecordingTarget(), default).WaitAsync(TestLimits.Hang),
             Throws.InstanceOf<RemoteContentConnectionException>());
+    }
+
+    [Test, Platform(Exclude = "Win"), UnsupportedOSPlatform("windows")]
+    public async Task AFileThatIsReplacedStaysAsPrivateAsItWas()
+    {
+        RemoteContentFile source = CreateFile("video.mp4", 1000), target = Target(source);
+        Directory.CreateDirectory(Path.GetDirectoryName(target.Path)!);
+        File.WriteAllText(target.Path, "earlier");
+        File.SetUnixFileMode(target.Path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        var (_, receiver) = await OpenAsync([source]);
+
+        await receiver.GetAsync([target], new RecordingTarget(), default).WaitAsync(TestLimits.Hang);
+
+        AssertSame(source, target);
+        Assert.That(File.GetUnixFileMode(target.Path), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
     }
 
     [Test]

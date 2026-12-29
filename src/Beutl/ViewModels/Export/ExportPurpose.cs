@@ -129,6 +129,9 @@ internal sealed class ExportNoticeViewModel(string text, string? action = null, 
 {
     public string Text => text;
 
+    // What more there is to say, such as how to put it right.
+    public string? Detail { get; init; }
+
     public string? Action => action;
 
     public bool IsWarning => isWarning;

@@ -43,16 +43,17 @@ internal sealed class RemoteControlService : IAsyncDisposable
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
         IRemoteFileOfferSource? files, ComputerExportServices? exports = null)
         : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files,
-            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents), exports: exports)
+            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents), exports: exports,
+            hashFile: HomeLayout.GetPath(HomeLayout.ContentHashes))
     {
     }
 
     // Takes ownership of projects, which serves the project list to phones; without it phones get no methods.
-    // connectRelay stands in for Beutl Web's relay in tests.
+    // connectRelay stands in for Beutl Web's relay in tests, which can also change what the host is made with.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
         IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
         Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null,
-        ComputerExportServices? exports = null)
+        ComputerExportServices? exports = null, string? hashFile = null, Action<RemoteDesktopHostOptions>? configureHost = null)
     {
         _api = api;
         _notifications = notifications;
@@ -181,7 +182,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         var contents = new RemoteContentStore(contentsDirectory ?? Path.Combine(directory, "contents"));
         // A project that is used now and then finds its media here, and one that is not used any more does not fill the drive.
         _ = Task.Run(() => contents.Prune(TimeSpan.FromDays(30)));
-        Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
+        var options = new RemoteDesktopHostOptions
         {
             ConnectRelay = connectRelay ?? ((key, cancellationToken) => _api.ConnectRemoteRelayAsync(
                 new RemoteRelayDevice(RemoteRelayPeer.HostRole, key.Value, DeviceName, Platform, BeutlApplication.Version),
@@ -192,7 +193,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
             SessionInitialized = AttachSession,
             Contents = contents,
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
-        });
+        };
+        configureHost?.Invoke(options);
+        Host = new RemoteDesktopHost(Store, options);
         Host.ApprovalRequested += OnApprovalRequested;
         Computers = new RemoteComputers(_api, Host, Store, _notifications);
         if (exports is not null)
@@ -201,6 +204,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 (computer, export) => Methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
                     session => session.Peer.Equals(computer)));
             ComputerExportHost.Register(Methods);
+            SentExports = new SentExports(Host, Store, Path.Combine(directory, "sent-exports"),
+                new ContentHashes(hashFile ?? Path.Combine(directory, "content-hashes.json")), exports, _notifications);
         }
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
@@ -236,7 +241,11 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     internal RemoteExports? Exports { get; }
 
+    // The exports that this computer makes for others.
     internal ComputerExportHost? ComputerExportHost { get; }
+
+    // Those that others make for this one.
+    internal SentExports? SentExports { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -449,6 +458,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Computers.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        if (SentExports is not null) await SentExports.DisposeAsync().ConfigureAwait(false);
         if (ComputerExportHost is not null) await ComputerExportHost.DisposeAsync().ConfigureAwait(false);
         await Host.DisposeAsync().ConfigureAwait(false);
         if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);

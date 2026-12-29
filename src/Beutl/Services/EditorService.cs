@@ -69,6 +69,8 @@ public sealed partial class EditorService
     }
 
     internal Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost? BrowserSettingsHost { get; set; }
+    // Makes the settings dialog of the window, for the views of an editor that open a page of it.
+    internal Func<SettingsDialogViewModel>? CreateSettings { get; set; }
     internal Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry? StorageProviders { get; set; }
     // Whether the project list of the window is open, which a dock layout keeps with it; the shell sets it.
     internal IReactiveProperty<bool>? IsProjectListExpanded { get; set; }

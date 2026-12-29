@@ -21,6 +21,21 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
     // It failed over the folder that it writes to, so another one helps.
     public bool IsFolderAtFault { get; init; }
 
+    // The name of the computer that made it, or null for this one.
+    public string? Computer { get; init; }
+
+    // error is what to tell the user, or null for what the exception says. detail goes with it.
+    public static OutputResult OfFailure(Exception failure, DateTimeOffset at, TimeSpan took, string? error, string? detail = null)
+    {
+        error ??= failure.Message;
+        return new OutputResult(OutputEnd.Failed, at, took)
+        {
+            Error = error,
+            Detail = detail ?? (failure.Message == error ? null : failure.Message),
+            IsFolderAtFault = OutputFailureText.IsFolderAtFault(failure),
+        };
+    }
+
     public JsonObject ToJson()
     {
         var json = new JsonObject
@@ -34,6 +49,7 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
         if (Error is not null) json[nameof(Error)] = Error;
         if (Detail is not null) json[nameof(Detail)] = Detail;
         if (IsFolderAtFault) json[nameof(IsFolderAtFault)] = true;
+        if (Computer is not null) json[nameof(Computer)] = Computer;
         return json;
     }
 
@@ -54,6 +70,7 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
                 Error = json[nameof(Error)]?.GetValue<string>(),
                 Detail = json[nameof(Detail)]?.GetValue<string>(),
                 IsFolderAtFault = json[nameof(IsFolderAtFault)]?.GetValue<bool>() ?? false,
+                Computer = json[nameof(Computer)]?.GetValue<string>(),
             };
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or NullReferenceException or OverflowException)
@@ -71,6 +88,9 @@ internal interface IOutputRunReport
 
     // What to tell the user of a failure, or null for what the exception says.
     string? DescribeFailure(Exception failure);
+
+    // What goes with it, or null for what the exception says when that is something else.
+    string? DescribeDetail(Exception failure) => null;
 }
 
 // Failures that every output can run into, in the words of the user.

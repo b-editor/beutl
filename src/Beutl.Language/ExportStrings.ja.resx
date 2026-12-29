@@ -226,4 +226,127 @@
   <data name="FromComputer" xml:space="preserve">
     <value>{0} から</value>
   </data>
+  <data name="ExportOn" xml:space="preserve">
+    <value>書き出す PC</value>
+  </data>
+  <data name="ThisComputer" xml:space="preserve">
+    <value>この PC</value>
+  </data>
+  <data name="ManageComputers" xml:space="preserve">
+    <value>他の PC を管理…</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>準備中…</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>送信中 {0}</value>
+  </data>
+  <data name="Receiving" xml:space="preserve">
+    <value>受信中 {0}</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>再接続しています…</value>
+  </data>
+  <data name="ToSend" xml:space="preserve">
+    <value>送信　{0}</value>
+  </data>
+  <data name="ToSendWithTime" xml:space="preserve">
+    <value>送信　{0}（{1}）</value>
+  </data>
+  <data name="NothingToSend" xml:space="preserve">
+    <value>送信　なし（送信済み）</value>
+  </data>
+  <data name="CheckingComputer" xml:space="preserve">
+    <value>{0} を確認しています…</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>この PC で編集を続けられます。</value>
+  </data>
+  <data name="Computer_Offline" xml:space="preserve">
+    <value>{0} はオフラインです。</value>
+  </data>
+  <data name="Computer_Offline_Detail" xml:space="preserve">
+    <value>電源を入れて、Beutl を起動してください。</value>
+  </data>
+  <data name="Computer_Waiting" xml:space="preserve">
+    <value>{0} での許可を待っています。</value>
+  </data>
+  <data name="Computer_Waiting_Detail" xml:space="preserve">
+    <value>{0} に表示された通知で許可してください。鍵: {1}</value>
+  </data>
+  <data name="Computer_Confirm" xml:space="preserve">
+    <value>{0} で接続が許可されました。</value>
+  </data>
+  <data name="Computer_Confirm_Detail" xml:space="preserve">
+    <value>{0} に同じ鍵が表示されているときだけ、接続してください。鍵: {1}</value>
+  </data>
+  <data name="Computer_Allowed" xml:space="preserve">
+    <value>{0} での確認を待っています。</value>
+  </data>
+  <data name="Computer_Denied" xml:space="preserve">
+    <value>{0} で接続が拒否されました。</value>
+  </data>
+  <data name="Computer_NoAnswer" xml:space="preserve">
+    <value>{0} から応答がありません。</value>
+  </data>
+  <data name="Computer_TooOld" xml:space="preserve">
+    <value>{0} の Beutl が古いため、書き出しに使えません。</value>
+  </data>
+  <data name="Computer_CannotOpen" xml:space="preserve">
+    <value>{0} の Beutl が古いため、このプロジェクトを開けません。</value>
+  </data>
+  <data name="Computer_Update" xml:space="preserve">
+    <value>{0} の Beutl を {1} に更新してください。</value>
+  </data>
+  <data name="Computer_NoExtension" xml:space="preserve">
+    <value>{0} に、拡張機能「{1}」がありません。</value>
+  </data>
+  <data name="Computer_NoExtension_Detail" xml:space="preserve">
+    <value>この PC と同じバージョンを、相手の PC にインストールしてください。</value>
+  </data>
+  <data name="Computer_Names" xml:space="preserve">
+    <value>」、「</value>
+  </data>
+  <data name="Computer_NoFFmpeg" xml:space="preserve">
+    <value>{0} に FFmpeg がありません。</value>
+  </data>
+  <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
+    <value>相手の PC の Beutl の設定で、インストールしてください。</value>
+  </data>
+  <data name="Computer_NoFormat" xml:space="preserve">
+    <value>{0} では、この形式で書き出せません。</value>
+  </data>
+  <data name="Computer_NoMedia" xml:space="preserve">
+    <value>{0} で「{1}」を開けません。</value>
+  </data>
+  <data name="Computer_NoSpace" xml:space="preserve">
+    <value>{0} の空き容量が不足しています。</value>
+  </data>
+  <data name="Computer_NoSpace_Detail" xml:space="preserve">
+    <value>必要な容量は約{0}、空き容量は{1}です。</value>
+  </data>
+  <data name="Computer_NotReached" xml:space="preserve">
+    <value>{0} と直接つながりません。</value>
+  </data>
+  <data name="Computer_NotReached_Detail" xml:space="preserve">
+    <value>2台を同じネットワークに接続してください。ファイアウォールと、Mac ではシステム設定の「ローカルネットワーク」で、Beutl を許可する必要もあります。</value>
+  </data>
+  <data name="Computer_Unlinked" xml:space="preserve">
+    <value>{0} との接続が解除されました。</value>
+  </data>
+  <data name="Computer_Stopped" xml:space="preserve">
+    <value>{0} で停止されました。</value>
+  </data>
+  <data name="Computer_Gone" xml:space="preserve">
+    <value>{0} に、この書き出しが残っていません。もう一度書き出してください。</value>
+  </data>
+  <data name="Computer_FilesChanged" xml:space="preserve">
+    <value>送信中に、プロジェクトのファイルが変更されました。</value>
+  </data>
+  <data name="Computer_Failed" xml:space="preserve">
+    <value>{0} で書き出せませんでした。</value>
+  </data>
+  <data name="ExportOn_Tip" xml:space="preserve">
+    <value>他の PC を選ぶと、プロジェクトと素材、フォントを送って書き出し、できたファイルをこの PC の保存先に受け取ります。</value>
+  </data>
 </root>

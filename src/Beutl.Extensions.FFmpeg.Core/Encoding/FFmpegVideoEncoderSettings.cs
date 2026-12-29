@@ -193,9 +193,7 @@ public sealed class FFmpegVideoEncoderSettings : VideoEncoderSettings
         string? codecName = context.GetValue<string>(nameof(Codec));
         if (codecName != null)
         {
-            Codec.Value = VideoCodecChoicesProvider.GetChoices()
-                .Cast<CodecRecord>()
-                .FirstOrDefault(i => i.Name == codecName, CodecRecord.Default);
+            Codec.Value = CodecRecord.Find(VideoCodecChoicesProvider.GetChoices(), codecName);
         }
 
         SetOption(context, "Preset", "preset");

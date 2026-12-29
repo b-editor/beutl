@@ -39,9 +39,7 @@ public sealed class FFmpegAudioEncoderSettings : AudioEncoderSettings
         string? codecName = context.GetValue<string>(nameof(Codec));
         if (codecName != null)
         {
-            Codec.Value = AudioCodecChoicesProvider.GetChoices()
-                .Cast<CodecRecord>()
-                .FirstOrDefault(i => i.Name == codecName, CodecRecord.Default);
+            Codec.Value = CodecRecord.Find(AudioCodecChoicesProvider.GetChoices(), codecName);
         }
     }
 

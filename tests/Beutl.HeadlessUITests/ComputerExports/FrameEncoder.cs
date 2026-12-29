@@ -21,6 +21,9 @@ internal sealed class FrameEncoder : ControllableEncodingExtension
 
     public int PartCount { get; init; }
 
+    // The names of the many files, from that of the one that was asked for, without its ending.
+    public Func<string, int, string> PartName { get; init; } = static (name, i) => $"{name}_{i:0000}.parts";
+
     public override IEnumerable<string> SupportExtensions() => [".frames", ".samples", ".parts"];
 
     public override EncodingController CreateController(string file) => new Controller(file, this);
@@ -34,7 +37,8 @@ internal sealed class FrameEncoder : ControllableEncodingExtension
         public override AudioEncoderSettings AudioSettings { get; } = new();
 
         public override IReadOnlyList<string> OutputFiles => Path.GetExtension(OutputFile) != ".parts" ? base.OutputFiles
-            : [.. Enumerable.Range(0, owner.PartCount).Select(i => $"{Path.ChangeExtension(OutputFile, null)}_{i:0000}.parts")];
+            : [.. Enumerable.Range(0, owner.PartCount).Select(i => Path.Combine(
+                Path.GetDirectoryName(OutputFile)!, owner.PartName(Path.GetFileNameWithoutExtension(OutputFile), i)))];
 
         public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
         {

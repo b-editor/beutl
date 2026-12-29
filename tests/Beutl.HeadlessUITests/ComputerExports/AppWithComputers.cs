@@ -1,0 +1,119 @@
+﻿using System.Net;
+using System.Reactive.Disposables;
+using Avalonia;
+using Avalonia.Threading;
+using Beutl.Api;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Extensibility;
+using Beutl.RemoteControl;
+using Beutl.Services;
+using Beutl.Services.ComputerExports;
+using Beutl.Testing.Headless;
+
+namespace Beutl.HeadlessUITests.ComputerExports;
+
+// The app of the tests, signed in and on a relay with other computers of the account.
+internal sealed class AppWithComputers : IAsyncDisposable
+{
+    public const string Name = "MacBook Air";
+    // Brings the types of "[Karaoke]".
+    public const string KaraokePackage = "Karaoke Captions";
+    private readonly HttpClient _server = new(new NoServer());
+
+    private AppWithComputers()
+    {
+        Api = new BeutlApiApplication(_server, new ExtensionProvider(TestShell.Configuration.ExtensionConfig),
+            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
+        AccountTestSupport.SetAuthenticatedUser(Api);
+    }
+
+    public LinkedComputers Others { get; } = new();
+
+    public BeutlApiApplication Api { get; }
+
+    public RemoteControlService Service { get; private set; } = null!;
+
+    public SentExports Exports => Service.SentExports!;
+
+    // How it reaches the others.
+    public RemoteContentRoute? Route { get; private init; }
+
+    // What it keeps of the exports that other computers make for it.
+    public string SentDirectory => Path.Combine(Others.Directory, "app", "sent-exports");
+
+    public static async Task<AppWithComputers> StartAsync(RemoteContentRoute? route = null)
+    {
+        var app = new AppWithComputers { Route = route };
+        await app.StartServiceAsync();
+        return app;
+    }
+
+    // Also after it was stopped, as when Beutl is started again. While nobody is signed in, it does not get online.
+    public async Task StartServiceAsync(bool waitsUntilOnline = true)
+    {
+        Service = new RemoteControlService(Api, TestShell.Notifications, Path.Combine(Others.Directory, "app"),
+            exports: new ComputerExportServices(TestShell.Extensions, TestShell.FontManager, TestShell.Decoders, components: null, Show)
+            {
+                FindPackage = static type => type.StartsWith("[Karaoke]", StringComparison.Ordinal) ? KaraokePackage : null,
+            },
+            connectRelay: (key, _) => Others.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "macOS 27.2.0"),
+            configureHost: options =>
+            {
+                options.ContentRoute = Route ?? LinkedComputers.CreateRoute();
+                (options.MinRetryDelay, options.MaxRetryDelay) = (TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100));
+            });
+        ((TestApp)Application.Current!).RemoteControl = Service;
+        if (waitsUntilOnline)
+            await HeadlessTestHelpers.WaitUntilAsync(() => Service.Host.Status == RemoteRelayStatus.Online, TestLimits.Hang, "The app did not get online.");
+    }
+
+    public async Task StopServiceAsync()
+    {
+        ((TestApp)Application.Current!).RemoteControl = null;
+        await Service.DisposeAsync();
+    }
+
+    public async Task<LinkedComputer> AddAsync(
+        string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null)
+    {
+        LinkedComputer computer = await Others.StartAsync(name, route, encoder);
+        if (isLinked) Link(computer);
+        await WaitUntilSeenAsync(computer);
+        return computer;
+    }
+
+    public void Link(LinkedComputer computer)
+    {
+        Service.Store.Link(new RemoteTrustedDevice(computer.Key.Value, computer.Name, "Windows 10.0.26100.0", DateTimeOffset.UtcNow));
+        computer.Store.Link(new RemoteTrustedDevice(Service.Host.PublicKey!.Value, Name, "macOS 27.2.0", DateTimeOffset.UtcNow));
+    }
+
+    public Task WaitUntilSeenAsync(LinkedComputer computer) => HeadlessTestHelpers.WaitUntilAsync(
+        () => Service.Host.OnlinePeers.Any(peer => peer.Key == computer.Key.Value)
+              && computer.Host.OnlinePeers.Any(peer => peer.Key == Service.Host.PublicKey!.Value),
+        TestLimits.Hang, "The computers did not see each other.");
+
+    // In the only window, as AppRuntime does in all.
+    private static IDisposable Show(IRunningOutput output)
+    {
+        Dispatcher.UIThread.Post(() => TestShell.Editor.TrackRunningOutputOfAnyProject(output));
+        return Disposable.Create(() => Dispatcher.UIThread.Post(() => TestShell.Editor.ForgetRunningOutput(output)));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopServiceAsync();
+        await Api.DisposeAsync();
+        _server.Dispose();
+        await Others.DisposeAsync();
+        HeadlessTestHelpers.Settle();
+    }
+
+    // The names of the computers are those that they give themselves.
+    private sealed class NoServer : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+    }
+}

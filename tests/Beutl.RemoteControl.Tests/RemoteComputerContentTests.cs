@@ -233,6 +233,7 @@ public sealed class RemoteComputerContentTests
 
         Assert.That(studio.Contents.GetMissing(video.Content), Is.EqualTo(1000));
         Assert.That(connection.Session.IsClosed, Is.False, "the rest still works over the relay");
+        Assert.That(studio.Host.HasDirectConnections, Is.False);
     }
 
     [Test]
@@ -246,6 +247,26 @@ public sealed class RemoteComputerContentTests
         Assert.That(speed, Is.Null.Or.Positive, "not every system knows how fast the loopback is");
         await connection.SendAsync([CreateFile("video.mp4", 1000)]).WaitAsync(TestLimits.Hang);
         Assert.That(laptop.Connections, Is.EqualTo(1));
+    }
+
+    // It must not go to sleep then.
+    [Test]
+    public async Task AComputerKnowsWhileOthersAreConnectedToItDirectly()
+    {
+        var (laptop, studio) = await StartTwoAsync();
+        var told = new ConcurrentQueue<bool>();
+        studio.Host.DirectConnectionsChanged += (_, _) => told.Enqueue(studio.Host.HasDirectConnections);
+        Assert.That(studio.Host.HasDirectConnections, Is.False);
+
+        await using (RemoteComputerConnection connection = await ConnectAsync(laptop, studio))
+        {
+            await connection.SendAsync([CreateFile("video.mp4", 1000)]).WaitAsync(TestLimits.Hang);
+            Assert.That((studio.Host.HasDirectConnections, laptop.Host.HasDirectConnections), Is.EqualTo((true, false)));
+            await WaitUntilAsync(() => told.Count == 1);
+        }
+
+        Assert.That(await TestLimits.UntilAsync(() => !studio.Host.HasDirectConnections && told.Count == 2), Is.True);
+        Assert.That(told, Is.EqualTo(new[] { true, false }));
     }
 
     // What had been sent and did not arrive is sent again, and does not count twice.

@@ -6,7 +6,7 @@ Beutl keeps everything it writes for a user in one folder, `~/.beutl` or the fol
 |---|---|---|
 | `materials`, `templates`, `nodeTemplates`, `project-templates`, `luts`, `sideloads`, `proxies` | Files that users add or open | The user's files are gone |
 | `config` | Settings, preferences, shortcuts, output presets, dock layouts | Beutl starts with its defaults |
-| `state` | Agent threads, paired phones, the browser's profile, the state of settings sync, accepted licenses, exports made for linked computers | This computer's data is gone; it is of no use on another one |
+| `state` | Agent threads, paired phones, the browser's profile, the state of settings sync, accepted licenses, exports that linked computers make for this one and it for them | This computer's data is gone; it is of no use on another one |
 | `components` | CEF and Node.js | Beutl downloads them again |
 | `extensions/<package ID>` | What an extension keeps, from `BeutlEnvironment.GetExtensionDirectoryPath` | Up to the extension |
 | `packages`, `packageSource` | Installed extensions and their packages | They have to be installed again |

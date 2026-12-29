@@ -16,7 +16,8 @@ public abstract class EncodingController(string outputFile)
     /// their paths here. That folder may be a temporary one: each file reaches the folder the user chose under
     /// its own name. A failed or cancelled export puts back, as far as it can, the files it replaced there; the
     /// export's error names any file it could not put back and, when publishing failed, the folder that keeps the
-    /// new files. Files in other folders are refused.
+    /// new files. Files in other folders are refused. When another computer exports, several files only come back
+    /// under the name of <see cref="OutputFile"/> with a number before the ending, such as clip_0001.png.
     /// This is read after <see cref="Encode"/> returns, on any thread.
     /// </remarks>
     public virtual IReadOnlyList<string> OutputFiles => [OutputFile];

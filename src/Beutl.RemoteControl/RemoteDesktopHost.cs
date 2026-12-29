@@ -31,9 +31,9 @@ public sealed class RemoteDesktopHostOptions
     public Action<RemoteSession>? SessionInitialized { get; init; }
 
     // Waits between relay attempts: doubles from the first value up to the second.
-    public TimeSpan MinRetryDelay { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan MinRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
-    public TimeSpan MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan MaxRetryDelay { get; set; } = TimeSpan.FromMinutes(1);
 
     // Unknown phones waiting for approval, and as many computers that ask for the link. Further ones are refused until
     // one is answered, so a device that opens many keys cannot pile up notifications.
@@ -49,7 +49,7 @@ public sealed class RemoteDesktopHostOptions
     // Where the contents of files from linked computers are kept. Without it this computer takes none.
     public RemoteContentStore? Contents { get; init; }
 
-    internal RemoteContentRoute ContentRoute { get; init; } = new();
+    internal RemoteContentRoute ContentRoute { get; set; } = new();
 
     public Action<Exception>? OnError { get; init; }
 }

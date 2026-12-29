@@ -40,6 +40,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
+        .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<IEditorWindowHost>(() => this)
         .AddOwned<INotificationService>(() => new WindowNotificationService(
