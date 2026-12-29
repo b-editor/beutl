@@ -339,7 +339,7 @@
     <value>Önizlemede yeniden seç</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Eklemek için tıklayın, çıkarmak için {0}+tıklayın, bitirmek için Enter</value>
+    <value>Kalacak nesnelere tıklayın</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Nesne seçilemiyor</value>

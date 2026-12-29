@@ -7,6 +7,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
@@ -37,7 +38,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             return;
         }
 
-        FinishPickingSubjects();
+        EndPickingSubjects(ReferenceEquals(SubjectPicking.Value?.Effect, effect) ? SubjectPickEnd.HandsOver : SubjectPickEnd.Keeps);
         StopPuppetPinPlacement();
         EndEffectComparison();
         PointPick.Value?.Cancel();
@@ -45,6 +46,12 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         SelectPreviewTool(PreviewTool.Move);
         _pickingFailed.Value = null;
         _ = Pause();
+        // As where picking is tried again after a failure, which left every subject kept.
+        if (effect.Subjects.Value != BackgroundRemovalSubjects.Picked)
+        {
+            effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+            EditViewModel.HistoryManager.Commit(CommandNames.PickSubject);
+        }
 
         var session = new SubjectPickingSession(this, mattes, EditViewModel.HistoryManager, effect, element, _logger);
         session.Failed += () =>
@@ -65,7 +72,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             .DisposeWith(subscriptions);
         _editorSelection.SelectedObject.Skip(1)
             .Where(selected => !ReferenceEquals(FindElement(selected), element))
-            .Subscribe(_ => FinishPickingSubjects())
+            .Subscribe(_ => EndPickingSubjects(SubjectPickEnd.Keeps, isWithinChange: true))
             .DisposeWith(subscriptions);
         // A hand that is held for a moment to pan is no other tool.
         IsMoveMode.Where(move => !move && _toolAfterTemporaryHand is null)
@@ -86,9 +93,9 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         session.Refresh();
     }
 
-    public void FinishPickingSubjects() => EndPickingSubjects(takesPending: true);
+    public void FinishPickingSubjects() => EndPickingSubjects(SubjectPickEnd.Keeps);
 
-    private void EndPickingSubjects(bool takesPending)
+    private void EndPickingSubjects(SubjectPickEnd how, bool isWithinChange = false)
     {
         if (SubjectPicking.Value is not { } session) return;
 
@@ -96,17 +103,11 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
         _pickingSubscriptions = null;
         SubjectPicking.Value = null;
         _pickingSubjects.Value = null;
-        session.End(takesPending);
+        session.End(how, isWithinChange);
     }
 
     // Ends picking and takes back the clicks that it added.
-    internal void CancelPickingSubjects()
-    {
-        if (SubjectPicking.Value is not { } session) return;
-
-        session.Revert();
-        EndPickingSubjects(takesPending: false);
-    }
+    internal void CancelPickingSubjects() => EndPickingSubjects(SubjectPickEnd.TakesBack);
 
     private void CheckPickedEffect(SubjectPickingSession session)
     {
@@ -118,16 +119,17 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
 
         if (SubjectPicking.Value != session) return;
 
-        // With every subject kept again, or with the effect gone or behind another one, a click would do nothing.
-        if (session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked
-            || !ReferenceEquals(session.Effect.FindHierarchicalParent<Element>(), session.Element)
-            || !BackgroundRemovalFinder.CanPick(session.Effect)
+        if (!ReferenceEquals(session.Effect.FindHierarchicalParent<Element>(), session.Element)
             || Scene?.Children.Contains(session.Element) != true)
         {
-            // Where all are kept the clicks still count for later. Elsewhere there is nothing to take them.
-            EndPickingSubjects(
-                takesPending: session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked
-                    && session.Effect.FindHierarchicalParent<Element>() != null);
+            EndPickingSubjects(SubjectPickEnd.Leaves);
+            return;
+        }
+
+        // With every subject kept again, or with the effect behind another one, a click would do nothing.
+        if (session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked || !BackgroundRemovalFinder.CanPick(session.Effect))
+        {
+            EndPickingSubjects(SubjectPickEnd.Keeps, isWithinChange: true);
             return;
         }
 

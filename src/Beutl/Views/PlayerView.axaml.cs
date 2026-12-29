@@ -475,13 +475,15 @@ public partial class PlayerView : UserControl
                 if (frameOnly)
                 {
                     RevealMotion.SetIsShown(puppetPlacementHint, false);
+                    RevealMotion.SetIsShown(subjectPickBar, false);
                     framePanel.Cursor = null;
                     return;
                 }
 
-                RevealMotion.SetIsShown(puppetPlacementHint, puppet is not null || stage is not null || subjects is not null);
+                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && (puppet is not null || stage is not null));
+                RevealMotion.SetIsShown(subjectPickBar, subjects is not null);
                 if (subjects is not null)
-                    puppetPlacementMessage.Text = SubjectPickHint;
+                    subjectPickMessage.Text = GraphicsStrings.BackgroundRemoval_PickHint;
                 else if (puppet is not null)
                     puppetPlacementMessage.Text = ReferenceEquals(point?.LocalOwner, puppet)
                         ? GraphicsStrings.Puppet_PlacementHint

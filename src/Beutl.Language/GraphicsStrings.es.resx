@@ -339,7 +339,7 @@
     <value>Volver a elegir en la vista previa</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Clic para añadir, {0}+clic para quitar, Intro para terminar</value>
+    <value>Haz clic en los sujetos a conservar</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>No se pueden elegir sujetos</value>

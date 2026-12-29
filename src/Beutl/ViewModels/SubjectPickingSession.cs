@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Editor;
 using Beutl.Editor.Components.BackgroundMattes;
@@ -27,6 +28,19 @@ internal sealed record SubjectPickScene(
     BackgroundMatte? Hovered,
     IReadOnlyList<(float X, float Y, bool Adds)> Dots);
 
+// How picking ends.
+internal enum SubjectPickEnd
+{
+    // The clicks stay, also those that the model has yet to answer.
+    Keeps,
+    // The clicks of this picking are taken back.
+    TakesBack,
+    // Picking of the same effect starts again, so nothing is decided yet.
+    HandsOver,
+    // The effect or its element is gone, or the editor closes: nothing is written.
+    Leaves,
+}
+
 // Picks the subjects that one effect keeps, from the clicks on the preview. It runs on the UI thread. What it asks of the model waits
 // in line, so that each click sees what the ones before it have picked.
 internal sealed class SubjectPickingSession : IDisposable
@@ -39,8 +53,12 @@ internal sealed class SubjectPickingSession : IDisposable
     private readonly BackgroundRemovalPicks _picksAtStart;
     // The masks of the clicks on the picture that is shown, by those clicks.
     private readonly Dictionary<string, BackgroundMatte?> _masks = new(StringComparer.Ordinal);
-    // Clicks that the model has not answered yet, each with the frame it was made on.
-    private readonly List<(int Frame, float X, float Y, bool Adds)> _pending = [];
+    // Clicks that the model has not answered yet.
+    private readonly List<PendingClick> _pending = [];
+    // The steps of the history that the clicks of this picking made, each with the picks before it.
+    private readonly List<(HistoryTransaction Step, BackgroundRemovalPicks Before)> _clicks = [];
+    // The pickers that have not been closed.
+    private readonly HashSet<ISubjectPicker> _pickers = [];
     private Shown? _shown;
     private Matrix? _placement;
     private IReadOnlyList<(int Subject, BackgroundMatte Mask)> _picked = [];
@@ -58,6 +76,19 @@ internal sealed class SubjectPickingSession : IDisposable
     // The picture of one frame of the file, and the model's view of it.
     private sealed record Shown(
         BackgroundMatteSubject Subject, int Frame, PixelSize Size, ISubjectPicker Picker, WriteableBitmap Picture);
+
+    private sealed class PendingClick(int frame, float x, float y, bool adds)
+    {
+        public int Frame => frame;
+
+        public float X => x;
+
+        public float Y => y;
+
+        public bool Adds => adds;
+
+        public bool IsTakenBack { get; set; }
+    }
 
     public SubjectPickingSession(
         PlayerViewModel player, BackgroundRemovalSession mattes, HistoryManager history, BackgroundRemoval effect, Element element,
@@ -83,6 +114,12 @@ internal sealed class SubjectPickingSession : IDisposable
 
     // Raised where the model could not answer.
     public event Action? Failed;
+
+    // Whether there is a click of this picking to take back.
+    public bool CanUndo => !_isOver && (_pending.Count > 0 || FindLastClick() >= 0);
+
+    // Whether anything is picked, or a click that picks something is on its way.
+    public bool HasPicks => Effect.Picks.Value.Any(static pick => pick.Adds) || _pending.Any(static click => click.Adds);
 
     // Completes once the picture is up to date and every click and pointer so far has been answered, for tests.
     internal Task Settled { get; private set; } = Task.CompletedTask;
@@ -124,53 +161,121 @@ internal sealed class SubjectPickingSession : IDisposable
     {
         if (_isOver || _shown is not { } shown) return;
 
-        var pending = (shown.Frame, x, y, !(asksToTakeAway || SubjectPickMath.SubjectAt(_picked, x, y) != null));
-        _pending.Add(pending);
+        var click = new PendingClick(shown.Frame, x, y, !SubjectPickMath.TakesAway(_picked, x, y, asksToTakeAway));
+        _pending.Add(click);
         _hovered = null;
         Publish();
         Track(InLine(async () =>
         {
             try
             {
-                await ClickAsync(shown, x, y, asksToTakeAway);
+                await ClickAsync(shown, click, asksToTakeAway);
             }
             finally
             {
-                _pending.Remove(pending);
+                _pending.Remove(click);
                 Publish();
             }
         }));
     }
 
-    // Takes back the clicks that were added since picking started.
-    public void Revert()
+    // Takes back the last click of this picking, and nothing that was there before it.
+    public void UndoClick()
     {
-        if (Effect.Picks.Value.Equals(_picksAtStart)) return;
+        if (_isOver) return;
 
-        Effect.Picks.Value = _picksAtStart;
-        _history.Commit(CommandNames.CancelPickingSubjects);
+        if (_pending is [.., var waiting])
+        {
+            waiting.IsTakenBack = true;
+            _pending.Remove(waiting);
+            Publish();
+            return;
+        }
+
+        int last = FindLastClick();
+        if (last < 0) return;
+
+        (HistoryTransaction step, BackgroundRemovalPicks before) = _clicks[last];
+        if (ReferenceEquals(_history.PeekUndo(), step))
+        {
+            _history.Undo();
+        }
+        else
+        {
+            // Something else was edited since, which stays.
+            _clicks.RemoveAt(last);
+            Effect.Picks.Value = before;
+            _history.Commit(CommandNames.CancelPickingSubjects);
+        }
     }
 
-    // Ends picking. With takesPending, the clicks that the model has yet to answer are still taken.
-    public void End(bool takesPending)
+    // Ends picking. Where the end comes from a change that is being made, what it writes waits until that is done.
+    public void End(SubjectPickEnd how, bool isWithinChange = false)
     {
         if (_isOver) return;
 
         _isOver = true;
         Scene = null;
         Changed?.Invoke();
-        if (takesPending && _pending.Count > 0)
+        bool isTakenBack = false;
+        if (how == SubjectPickEnd.TakesBack)
+        {
+            foreach (PendingClick click in _pending)
+                click.IsTakenBack = true;
+            _pending.Clear();
+            if (!Effect.Picks.Value.Equals(_picksAtStart))
+            {
+                Effect.Picks.Value = _picksAtStart;
+                isTakenBack = true;
+            }
+        }
+
+        bool isSettled = how is SubjectPickEnd.Keeps or SubjectPickEnd.TakesBack;
+        if (how is SubjectPickEnd.Keeps or SubjectPickEnd.HandsOver && _pending.Count > 0)
         {
             Track(InLine(() =>
             {
+                if (isSettled) Settle(isTakenBack);
                 Dispose();
                 return Task.CompletedTask;
             }));
+            return;
         }
-        else
+
+        if (isSettled)
         {
-            Dispose();
+            if (isWithinChange)
+                Dispatcher.UIThread.Post(() => Settle(isTakenBack));
+            else
+                Settle(isTakenBack);
         }
+
+        Dispose();
+    }
+
+    // With nothing picked every subject is kept, which the switch then says, in one step with what was taken back.
+    private void Settle(bool isChanged)
+    {
+        if (Effect.Subjects.Value == BackgroundRemovalSubjects.Picked
+            && !Effect.Picks.Value.Any(static pick => pick.Adds)
+            && ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element)
+            && Element.HierarchicalParent != null
+            && !ReferenceEquals(_player.SubjectPicking.Value?.Effect, Effect))
+        {
+            Effect.Subjects.Value = BackgroundRemovalSubjects.All;
+            isChanged = true;
+        }
+
+        if (isChanged)
+            _history.Commit(CommandNames.CancelPickingSubjects);
+    }
+
+    private int FindLastClick()
+    {
+        if (_clicks.Count == 0) return -1;
+
+        HistoryTransaction[] steps = _history.GetUndoTransactionsSnapshot();
+        return _clicks.FindLastIndex(click => steps.Contains(click.Step));
     }
 
     public void Dispose()
@@ -179,9 +284,11 @@ internal sealed class SubjectPickingSession : IDisposable
 
         _isOver = true;
         _ended.Cancel();
+        foreach (ISubjectPicker picker in _pickers)
+            picker.Dispose();
+        _pickers.Clear();
         if (_shown is { } shown)
         {
-            shown.Picker.Dispose();
             _retired.Add(shown.Picture);
             _shown = null;
         }
@@ -286,10 +393,31 @@ internal sealed class SubjectPickingSession : IDisposable
         }
         else if (picture != null)
         {
-            using Bitmap shown = picture.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-            Replace(new Shown(
-                found.Shot.Subject, found.Shot.Frame, found.Size, _mattes.OpenPicker(picture), shown.ToAvaWriteableBitmap()));
+            // The picture can be large. Converting it for the screen and scaling it for the model stay off the UI thread.
+            Shown shown = await Task.Run(() => Open(found, picture));
+            _pickers.Add(shown.Picker);
+            if (_isOver)
+            {
+                Close(shown.Picker);
+                shown.Picture.Dispose();
+                return;
+            }
+
+            Replace(shown);
         }
+    }
+
+    private Shown Open(BackgroundRemovalPicture found, Bitmap picture)
+    {
+        using Bitmap converted = picture.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        ISubjectPicker picker = _mattes.OpenPicker(picture);
+        return new Shown(found.Shot.Subject, found.Shot.Frame, found.Size, picker, converted.ToAvaWriteableBitmap());
+    }
+
+    private void Close(ISubjectPicker picker)
+    {
+        if (_pickers.Remove(picker))
+            picker.Dispose();
     }
 
     private void Replace(Shown? next)
@@ -305,7 +433,7 @@ internal sealed class SubjectPickingSession : IDisposable
         // After what still waits for it.
         Track(InLine(() =>
         {
-            last.Picker.Dispose();
+            Close(last.Picker);
             return Task.CompletedTask;
         }));
     }
@@ -353,29 +481,39 @@ internal sealed class SubjectPickingSession : IDisposable
     private async Task<BackgroundMatte?> SelectAsync(Shown shown, BackgroundRemovalPick[] clicks)
     {
         string key = string.Join(';', clicks.Select(pick => FormattableString.Invariant($"{pick.X:R},{pick.Y:R},{pick.Adds}")));
-        if (_masks.TryGetValue(key, out BackgroundMatte? mask)) return mask;
+        // Those of the picture that is shown alone are kept.
+        if (ReferenceEquals(_shown, shown) && _masks.TryGetValue(key, out BackgroundMatte? mask)) return mask;
 
         mask = await shown.Picker.SelectAsync(clicks, _ended.Token);
         if (ReferenceEquals(_shown, shown)) _masks[key] = mask;
         return mask;
     }
 
-    private async Task ClickAsync(Shown shown, float x, float y, bool asksToTakeAway)
+    // It is taken on the frame that it was made on, whose picker stays open until what waits for it is done, also where the playhead
+    // has moved on.
+    private async Task ClickAsync(Shown shown, PendingClick click, bool asksToTakeAway)
     {
-        // The playhead moved on before the click was taken: it was on a picture that is gone.
-        if (!ReferenceEquals(_shown, shown)) return;
+        if (click.IsTakenBack) return;
+        (float x, float y) = (click.X, click.Y);
 
         IReadOnlyList<(int Subject, BackgroundMatte Mask)> picked = await FindPickedAsync(shown);
         bool takesAway = SubjectPickMath.TakesAway(picked, x, y, asksToTakeAway);
         BackgroundMatte? alone = takesAway ? null : await SelectAsync(shown, [new(shown.Frame, x, y, true, 0)]);
-        if (_ended.IsCancellationRequested) return;
+        if (_ended.IsCancellationRequested || click.IsTakenBack
+            || !ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element))
+        {
+            return;
+        }
 
-        BackgroundRemovalPicks? next = SubjectPickMath.Click(
-            Effect.Picks.Value, shown.Frame, x, y, asksToTakeAway, picked, alone);
+        BackgroundRemovalPicks before = Effect.Picks.Value;
+        BackgroundRemovalPicks? next = SubjectPickMath.Click(before, shown.Frame, x, y, asksToTakeAway, picked, alone);
         if (next == null) return;
 
+        HistoryTransaction? top = _history.PeekUndo();
         Effect.Picks.Value = next;
         _history.Commit(CommandNames.PickSubject);
+        if (_history.PeekUndo() is { } step && !ReferenceEquals(step, top))
+            _clicks.Add((step, before));
         await UpdatePickedAsync();
     }
 

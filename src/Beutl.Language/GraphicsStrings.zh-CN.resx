@@ -339,7 +339,7 @@
     <value>在预览中重新选择</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>单击添加，{0}+单击排除，按 Enter 完成</value>
+    <value>单击要保留的主体</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>无法选择主体</value>

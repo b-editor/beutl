@@ -335,7 +335,7 @@
     <value>プレビューで選び直す</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>クリックで追加、{0}+クリックで除外、Enterで完了</value>
+    <value>残す被写体をクリック</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>被写体を選べません</value>

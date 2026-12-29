@@ -258,7 +258,8 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     private BackgroundRemovalRow? DescribeRow(bool isPicked)
     {
         BackgroundRemovalEffectStatus? status = _session!.GetStatus(_effect!);
-        if (_showsSubjects.Value && (isPicked || IsPicking))
+        // A failure leaves every subject kept, and is told all the same.
+        if (_showsSubjects.Value && (isPicked || IsPicking || ReferenceEquals(_picker!.PickingFailed.Value, _effect)))
         {
             if (_session.PickerDownload is { } download)
                 return Describe(download);

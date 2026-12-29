@@ -339,7 +339,7 @@
     <value>Choisir à nouveau dans l'aperçu</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Clic pour ajouter, {0}+clic pour retirer, Entrée pour terminer</value>
+    <value>Cliquez sur les sujets à garder</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Impossible de choisir les sujets</value>

@@ -625,6 +625,60 @@
                                TextWrapping="Wrap" />
                 </Border>
 
+                <!--  What ends the picking of subjects, in the place of the hint above and with its frame and motion. Nothing under it is
+                      picked. Where the preview is narrow the buttons go to a second line.  -->
+                <Border Name="subjectPickBar"
+                        Padding="6"
+                        Margin="12"
+                        MaxWidth="420"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
+                    <Border.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Height" Value="28" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="MinWidth" Value="28" />
+                            <Setter Property="Padding" Value="10,0" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <!--  The keys of the preview keep working after a click.  -->
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </Border.Styles>
+                    <WrapPanel ItemSpacing="4" LineSpacing="4" ItemsAlignment="Center">
+                        <live:SafeLiveRegionTextBlock Name="subjectPickMessage"
+                                                      Margin="8,0,4,0"
+                                                      VerticalAlignment="Center"
+                                                      AutomationProperties.LiveSetting="Polite"
+                                                      TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Name="subjectPickUndoButton"
+                                    Padding="0"
+                                    Click="OnSubjectPickUndoClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Undo}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Undo}">
+                                <icons:FluentIcon FontSize="16" Icon="ArrowUndo" />
+                            </Button>
+                            <Button Name="subjectPickCancelButton"
+                                    Click="OnSubjectPickCancelClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    Content="{x:Static lang:Strings.Cancel}" />
+                            <Button Name="subjectPickDoneButton"
+                                    Classes="accent"
+                                    Click="OnSubjectPickDoneClick"
+                                    Content="{x:Static lang:Strings.Done}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
                 <Border Name="previewRenderWarning"
                         Margin="12"
                         Padding="10,7"

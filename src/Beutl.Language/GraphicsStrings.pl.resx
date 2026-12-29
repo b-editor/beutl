@@ -339,7 +339,7 @@
     <value>Wybierz ponownie w podglądzie</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Kliknij, aby dodać, {0}+klik, aby usunąć, Enter kończy</value>
+    <value>Kliknij obiekty, które mają zostać</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Nie można wybrać obiektów</value>

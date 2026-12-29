@@ -340,7 +340,7 @@
     <value>Pick again in preview</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Click to add, {0}+click to remove, Enter to finish</value>
+    <value>Click the subjects to keep</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Could not pick subjects</value>

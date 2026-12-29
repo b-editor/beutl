@@ -339,7 +339,7 @@
     <value>Выбрать заново в предпросмотре</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Щелчок — добавить, {0}+щелчок — убрать, Enter — готово</value>
+    <value>Щёлкните объекты, которые нужно оставить</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Не удалось выбрать объекты</value>

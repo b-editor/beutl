@@ -339,7 +339,7 @@
     <value>Scegli di nuovo nell'anteprima</value>
   </data>
   <data name="BackgroundRemoval_PickHint" xml:space="preserve">
-    <value>Clic per aggiungere, {0}+clic per rimuovere, Invio per terminare</value>
+    <value>Clicca i soggetti da tenere</value>
   </data>
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Impossibile scegliere i soggetti</value>

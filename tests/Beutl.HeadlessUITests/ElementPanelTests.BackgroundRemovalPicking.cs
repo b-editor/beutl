@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
+using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
@@ -16,6 +17,7 @@ using Beutl.Language;
 using Beutl.Matting;
 using Beutl.Media;
 using Beutl.Media.Mattes;
+using Beutl.Media.Pixel;
 using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
@@ -40,15 +42,15 @@ public sealed partial class ElementPanelTests
         using var picking = await Picking.OpenAsync();
         await CaptureAsync(picking.Panel, "picking-off");
 
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         Assert.Multiple(() =>
         {
             Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
             Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Not.Null);
             Assert.That(PickButton(picking.Panel).IsEffectivelyVisible, Is.True);
-            Assert.That(picking.Hint, Is.EqualTo(string.Format(
-                GraphicsStrings.BackgroundRemoval_PickHint, OperatingSystem.IsMacOS() ? "⌥" : "Alt")));
+            Assert.That(picking.Words, Is.EqualTo(GraphicsStrings.BackgroundRemoval_PickHint));
+            Assert.That(picking.Bar.IsEffectivelyVisible, Is.True);
         });
         await CaptureAsync(picking.Panel, "picking-on");
         picking.Capture("preview-picking");
@@ -97,7 +99,7 @@ public sealed partial class ElementPanelTests
     public async Task Enter_keeps_the_clicks_and_Escape_takes_back_those_of_this_picking()
     {
         using var picking = await Picking.OpenAsync();
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
         picking.Key(Key.Enter, PhysicalKey.Enter);
@@ -121,9 +123,9 @@ public sealed partial class ElementPanelTests
         });
 
         // The word that is taken, and the button, end picking when they are pressed again.
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
         picking.PressButton();
         await picking.ShownAsync();
@@ -131,8 +133,8 @@ public sealed partial class ElementPanelTests
         Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
 
         // All of them again keeps the clicks for later.
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
-        picking.PressSwitch(BackgroundRemovalSubjects.All);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.All);
         Assert.Multiple(() =>
         {
             Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
@@ -144,7 +146,7 @@ public sealed partial class ElementPanelTests
     public async Task Playing_another_element_and_another_tool_end_picking_and_keep_the_clicks()
     {
         using var picking = await Picking.OpenAsync();
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
         PlayerViewModel player = picking.Editor.Player;
@@ -175,7 +177,7 @@ public sealed partial class ElementPanelTests
     public async Task A_click_that_the_model_has_yet_to_answer_is_kept_by_Enter_and_dropped_by_Escape()
     {
         using var picking = await Picking.OpenAsync();
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         // The tracker is on its way, so the clicks wait for it.
         picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
@@ -186,10 +188,16 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
             Assert.That(picking.Effect.Picks.Value, Is.Empty);
+            // What is kept is only known once the click is answered.
+            Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
         });
         picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
         await picking.UntilAsync(() => session.Settled.IsCompleted);
-        Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+            Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.Picked));
+        });
 
         picking.PressButton();
         await picking.ShownAsync();
@@ -214,7 +222,7 @@ public sealed partial class ElementPanelTests
             video.FrameFit.Value = FrameFit.Fill;
             video.Transform.Value = new MatrixTransform(transform);
         });
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
 
         // The video is turned around its middle, which stays in the middle of the frame.
@@ -252,7 +260,7 @@ public sealed partial class ElementPanelTests
     {
         using var theme = new DarkBorderTheme();
         using var picking = await Picking.OpenAsync();
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
         await picking.AnalysedAsync();
@@ -285,7 +293,7 @@ public sealed partial class ElementPanelTests
         using var picking = await Picking.OpenAsync();
         for (int frame = 36; frame < 60; frame++)
             picking.Host.Models.Tracker.Hidden.Add(frame);
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         await picking.ShownAsync();
         await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
         picking.Key(Key.Enter, PhysicalKey.Enter);
@@ -311,7 +319,7 @@ public sealed partial class ElementPanelTests
         using var theme = new DarkBorderTheme();
         using var picking = await Picking.OpenAsync();
         picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
-        picking.PressSwitch(BackgroundRemovalSubjects.Picked);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         BackgroundRemovalRow downloading = await RowAsync(
             picking.Panel, row => row.Action == BackgroundRemovalAction.CancelPickerDownload);
         await CaptureAsync(picking.Panel, "tracker-downloading");
@@ -327,10 +335,11 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
             Assert.That(picking.Host.Models.TrackerState, Is.EqualTo(MatteModelDownloadState.Missing));
+            Assert.That(picking.Effect.Subjects.Value, Is.EqualTo(BackgroundRemovalSubjects.All));
         });
 
         picking.Host.Models.Failure = new RuntimeComponentFailure(RuntimeComponentFailureKind.Offline, "offline") { Host = "github.com" };
-        picking.PressButton();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
         picking.Host.Models.TrackerState = MatteModelDownloadState.Failed;
         BackgroundRemovalRow failed = await RowAsync(picking.Panel, row => row.Action == BackgroundRemovalAction.PickAgain);
         await CaptureAsync(picking.Panel, "tracker-download-failed");
@@ -372,6 +381,305 @@ public sealed partial class ElementPanelTests
         Assert.That(Model(behind).ShowsSubjects.Value, Is.False);
     }
 
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
+    public async Task The_bar_takes_back_the_clicks_of_this_picking_and_nothing_before_it()
+    {
+        using var theme = new DarkBorderTheme();
+        using var picking = await Picking.OpenAsync();
+        // A subject that was picked before.
+        picking.Effect.Subjects.Value = BackgroundRemovalSubjects.Picked;
+        picking.Effect.Picks.Value = new BackgroundRemovalPicks([new BackgroundRemovalPick(0, s_box.X, s_box.Y, true, 0)]);
+        picking.Editor.HistoryManager.Commit(CommandNames.PickSubject);
+        HeadlessTestHelpers.Render(4);
+        picking.PressButton();
+        await picking.ShownAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Undo.IsEffectivelyEnabled, Is.False, "This picking has added nothing.");
+            Assert.That(picking.Done.IsEffectivelyEnabled, Is.True);
+            Assert.That(Avalonia.Automation.AutomationProperties.GetName(picking.Undo), Is.EqualTo(Strings.Undo));
+            Assert.That(ToolTip.GetTip(picking.Undo), Is.EqualTo(Strings.Undo));
+        });
+        picking.Press(picking.Undo);
+        Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 2);
+        await picking.UntilAsync(() => picking.Undo.IsEffectivelyEnabled);
+        // Something else that is edited in between stays.
+        picking.Effect.Feather.Value = 3;
+        picking.Editor.HistoryManager.Commit(CommandNames.ChangeSceneSettings);
+        picking.Press(picking.Undo);
+        await picking.UntilAsync(() => picking.Effect.Picks.Value.Count == 1 && !picking.Undo.IsEffectivelyEnabled);
+        Assert.That(picking.Effect.Feather.Value, Is.EqualTo(3));
+
+        // Where the click is the last step, it is undone as with the key.
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 2);
+        int steps = picking.Editor.HistoryManager.UndoCount;
+        picking.Press(picking.Undo);
+        Assert.That(picking.Editor.HistoryManager.UndoCount, Is.EqualTo(steps - 1));
+        await picking.UntilAsync(() => !picking.Undo.IsEffectivelyEnabled);
+        // With the key as well the button has nothing left.
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 2);
+        picking.Editor.HistoryManager.Undo();
+        await picking.UntilAsync(() => !picking.Undo.IsEffectivelyEnabled);
+
+        // The keys of the preview still work after a click on the button.
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 2);
+        await picking.UntilAsync(() => picking.Undo.IsEffectivelyEnabled);
+        picking.Press(picking.Undo);
+        picking.Key(Key.Escape, PhysicalKey.Escape);
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
+            Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Cancel_of_the_bar_is_Escape_and_Done_is_Enter()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Done.IsEffectivelyEnabled, Is.False, "Nothing is picked.");
+            Assert.That(ToolTip.GetTip(picking.Cancel), Is.EqualTo($"{Strings.Cancel} (Esc)"));
+            Assert.That(ToolTip.GetTip(picking.Done), Is.EqualTo($"{Strings.Done} (Enter)"));
+        });
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        await picking.UntilAsync(() => picking.Done.IsEffectivelyEnabled);
+        picking.Press(picking.Done);
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
+            Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+        });
+
+        picking.PressButton();
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_box.X, s_box.Y, picks: 2);
+        picking.Press(picking.Cancel);
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Editor.Player.SubjectPicking.Value, Is.Null);
+            Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Nothing_under_the_bar_is_picked_or_hovered()
+    {
+        // Filling the frame, the video reaches under the bar.
+        using var picking = await Picking.OpenAsync(video => video.FrameFit.Value = FrameFit.Fill);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        AvaPoint words = picking.MiddleOf(picking.Message);
+        AvaPoint above = words.WithY(words.Y - picking.Bar.Bounds.Height - 8);
+        picking.Point(above);
+        await picking.UntilAsync(() => picking.Overlay.Scene?.Hovered != null);
+        picking.Point(words);
+        await picking.UntilAsync(() => picking.Overlay.Scene?.Hovered == null);
+        await picking.SettledAsync();
+        Assert.That(picking.Overlay.Scene!.Hovered, Is.Null);
+
+        picking.ClickAt(words);
+        await picking.SettledAsync();
+        Assert.That(picking.Effect.Picks.Value, Is.Empty);
+        // Just above it the video is.
+        picking.ClickAt(above);
+        await picking.UntilAsync(() => picking.Effect.Picks.Value.Count == 1);
+    }
+
+    [AvaloniaTest]
+    public async Task With_nothing_picked_the_end_of_picking_keeps_every_subject_again()
+    {
+        using var picking = await Picking.OpenAsync();
+        PlayerViewModel player = picking.Editor.Player;
+        HistoryManager history = picking.Editor.HistoryManager;
+        BackgroundRemovalSubjects Subjects() => picking.Effect.Subjects.Value;
+
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        picking.Key(Key.Enter, PhysicalKey.Enter);
+        Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.All));
+        history.Undo();
+        Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.Picked), "It is a step of its own.");
+        history.Undo();
+
+        // Taking the clicks back and the switch are one step.
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        picking.Key(Key.Escape, PhysicalKey.Escape);
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Effect.Picks.Value, Is.Empty);
+            Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.All));
+        });
+        history.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Effect.Picks.Value, Has.Count.EqualTo(1));
+            Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.Picked));
+        });
+        history.Undo();
+        history.Undo();
+        Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.All));
+
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        player.SelectPreviewTool(PreviewTool.Crop);
+        Assert.That(Subjects(), Is.EqualTo(BackgroundRemovalSubjects.All));
+        player.SelectPreviewTool(PreviewTool.Move);
+
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        ((IEditorSelection)picking.Editor.GetService(typeof(IEditorSelection))!).SelectOnly([]);
+        await picking.UntilAsync(() => Subjects() == BackgroundRemovalSubjects.All);
+        Assert.That(player.SubjectPicking.Value, Is.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task A_click_is_taken_on_the_frame_it_was_made_on_after_the_playhead_has_moved()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+        object first = picking.Overlay.Scene!.Picture;
+        // The tracker is on its way, so the click waits for it.
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        picking.Click(s_disc.X, s_disc.Y);
+        picking.Seek(1);
+        await picking.UntilAsync(() => picking.Overlay.Scene is { } shown && !ReferenceEquals(shown.Picture, first));
+        Assert.That(picking.Effect.Picks.Value, Is.Empty);
+
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.UntilAsync(() => session.Settled.IsCompleted && picking.Effect.Picks.Value.Count == 1);
+        Assert.That(picking.Effect.Picks.Value[0].Frame, Is.Zero);
+    }
+
+    // The group draws its video moved, turned and made smaller, which the preview has to see through. Where the disc is drawn is
+    // taken from the rendered frame.
+    [AvaloniaTest]
+    public async Task A_click_is_read_on_a_video_in_a_group_that_is_moved_turned_and_scaled()
+    {
+        await TestReset.ResetShellAsync();
+        using var host = new BackgroundRemovalTestHost(canPick: true);
+        host.Models.Open();
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("picking-group", 640, 480);
+        SourceVideo video = WithRemoval(host.CreatePeopleObject("grouped"));
+        var group = new DrawableGroup { Children = { video } };
+        group.Transform.Value = new MatrixTransform(
+            Matrix.CreateScale(0.7f, 0.7f) * Matrix.CreateRotation(0.4f) * Matrix.CreateTranslation(60, -30));
+        await TestShell.AddElementAsync(editor, () => group, MediaTime.Zero, MediaTime.FromSeconds(2));
+        ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(scene.Children.Single());
+        var effect = ((FilterEffectGroup)video.FilterEffect.Value!).Children.OfType<BackgroundRemoval>().Single();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 700, Height = 600 };
+        Beutl.Controls.ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
+        try
+        {
+            window.Show();
+            var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return session.IsSettled && session.GetActivities().Count == 0;
+            });
+            (double x, double y) = await FindDiscAsync(editor);
+
+            editor.Player.StartPickingSubjects(effect);
+            var overlay = view.FindControl<SubjectPickOverlay>("subjectPickOverlay")!;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return overlay.Scene != null && editor.Player.SubjectPicking.Value is { Settled.IsCompleted: true };
+            });
+            AvaPoint at = Avalonia.VisualExtensions.TranslatePoint(
+                view.image, view.ViewportTransform!.ToPreview(new AvaPoint(x, y)), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return effect.Picks.Value.Count == 1;
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(effect.Picks.Value[0].X, Is.EqualTo(s_disc.X).Within(0.01));
+                Assert.That(effect.Picks.Value[0].Y, Is.EqualTo(s_disc.Y).Within(0.01));
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The middle of the orange that the frame shows, in its pixels.
+    private static async Task<(double X, double Y)> FindDiscAsync(EditViewModel editor)
+    {
+        using Bitmap frame = await editor.Player.DrawFrameAtFullScale();
+        using Bitmap pixels = frame.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        double x = 0, y = 0;
+        int count = 0;
+        for (int row = 0; row < pixels.Height; row++)
+        {
+            Span<Bgra8888> line = pixels.GetRow<Bgra8888>(row);
+            for (int column = 0; column < line.Length; column++)
+            {
+                Bgra8888 pixel = line[column];
+                if (pixel.R > 120 && pixel.R > pixel.B * 2 && pixel.G > pixel.B)
+                {
+                    x += column + 0.5;
+                    y += row + 0.5;
+                    count++;
+                }
+            }
+        }
+
+        Assert.That(count, Is.GreaterThan(100), "The disc is drawn.");
+        return (x / count, y / count);
+    }
+
+    [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
+    public Task The_bar_fits_a_narrow_preview_in_Japanese() => BarFitsAsync("bar-narrow-ja");
+
+    [AvaloniaTest, SetCulture("de-DE"), SetUICulture("de-DE")]
+    public Task The_bar_fits_a_narrow_preview_in_German() => BarFitsAsync("bar-narrow-de");
+
+    private static async Task BarFitsAsync(string capture)
+    {
+        using var theme = new DarkBorderTheme();
+        using var picking = await Picking.OpenAsync(width: 320);
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+        // Until the bar has come in.
+        HeadlessTestHelpers.Settle();
+        picking.Capture(capture);
+
+        Avalonia.Rect Within(Control control) => new(
+            Avalonia.VisualExtensions.TranslatePoint(control, default, picking.Viewport)!.Value, control.Bounds.Size);
+        Avalonia.Rect bar = Within(picking.Bar);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bar.Left, Is.GreaterThanOrEqualTo(0));
+            Assert.That(bar.Right, Is.LessThanOrEqualTo(picking.Viewport.Bounds.Width));
+            Assert.That(picking.Message.TextLayout.Width, Is.LessThanOrEqualTo(picking.Message.Bounds.Width + 0.5), "No word is cut.");
+            foreach (Control control in new Control[] { picking.Message, picking.Undo, picking.Cancel, picking.Done })
+            {
+                Assert.That(bar.Inflate(0.5).Contains(Within(control)), Is.True, control.Name);
+                Assert.That(control.Bounds.Width, Is.GreaterThanOrEqualTo(control.DesiredSize.Width - control.Margin.Left
+                    - control.Margin.Right - 0.5), control.Name);
+            }
+        });
+    }
+
     private static Button PickButton(Panel_ panel)
         => View(panel).GetVisualDescendants().OfType<Button>().Single(button => button.Name == "pickButton");
 
@@ -382,12 +690,12 @@ public sealed partial class ElementPanelTests
         private readonly Window _window;
         private int _presses;
 
-        private Picking(BackgroundRemovalTestHost host, Panel_ panel)
+        private Picking(BackgroundRemovalTestHost host, Panel_ panel, double width)
         {
             Host = host;
             Panel = panel;
             _view = new PlayerView { DataContext = panel.EditorContext.Player };
-            _window = new Window { Content = _view, Width = 700, Height = 600 };
+            _window = new Window { Content = _view, Width = width, Height = 600 };
             Beutl.Controls.ControlConfiguration.SetConfiguration(_window, TestShell.Configuration);
             _window.Show();
             HeadlessTestHelpers.Render(4);
@@ -403,9 +711,35 @@ public sealed partial class ElementPanelTests
 
         public SubjectPickOverlay Overlay => _view.FindControl<SubjectPickOverlay>("subjectPickOverlay")!;
 
-        public string? Hint => _view.FindControl<Beutl.Controls.SafeLiveRegionTextBlock>("puppetPlacementMessage")!.Text;
+        public Border Bar => _view.FindControl<Border>("subjectPickBar")!;
 
-        public static async Task<Picking> OpenAsync(Action<SourceVideo>? arrange = null)
+        public Beutl.Controls.SafeLiveRegionTextBlock Message
+            => _view.FindControl<Beutl.Controls.SafeLiveRegionTextBlock>("subjectPickMessage")!;
+
+        public string? Words => Message.Text;
+
+        public Button Undo => _view.FindControl<Button>("subjectPickUndoButton")!;
+
+        public Button Cancel => _view.FindControl<Button>("subjectPickCancelButton")!;
+
+        public Button Done => _view.FindControl<Button>("subjectPickDoneButton")!;
+
+        public Grid Viewport => _view.FindControl<Grid>("previewViewport")!;
+
+        // Where a control of the preview has its middle in the window.
+        public AvaPoint MiddleOf(Control control) => Avalonia.VisualExtensions.TranslatePoint(
+            control, new AvaPoint(control.Bounds.Width / 2, control.Bounds.Height / 2), _window)!.Value;
+
+        // A press and a release of the mouse, as the user's, so that the focus goes where theirs would.
+        public void Press(Control control) => HeadlessTestHelpers.Click(control, move: true);
+
+        public void Point(AvaPoint at)
+        {
+            _window.MouseMove(at);
+            HeadlessTestHelpers.Render();
+        }
+
+        public static async Task<Picking> OpenAsync(Action<SourceVideo>? arrange = null, double width = 700)
         {
             var host = new BackgroundRemovalTestHost(canPick: true);
             host.Models.Open();
@@ -415,7 +749,7 @@ public sealed partial class ElementPanelTests
                 arrange?.Invoke(video);
                 return video;
             });
-            return new Picking(host, panel);
+            return new Picking(host, panel, width);
         }
 
         public AvaPoint AtFrame(double x, double y)
@@ -464,17 +798,18 @@ public sealed partial class ElementPanelTests
             HeadlessTestHelpers.Render();
         }
 
-        public void PressSwitch(BackgroundRemovalSubjects word)
+        public async Task PressSwitchAsync(BackgroundRemovalSubjects word)
         {
+            // A row about an analysis can come and go above the switch, and move it between where it is found and where it is
+            // pressed, so the press waits until nothing is on its way.
+            await UntilAsync(() => Session(Panel).IsSettled && Session(Panel).GetActivities().All(activity
+                => activity.Status.State is not (BackgroundMatteAnalysisState.Running or BackgroundMatteAnalysisState.Waiting)));
             BackgroundRemovalSubjectsEditor editor = View(Panel).GetVisualDescendants()
                 .OfType<BackgroundRemovalSubjectsEditor>().Single();
             TabStripItem item = editor.GetVisualDescendants().OfType<TabStripItem>().Single(item => word.Equals(item.Tag));
             // Not at the place of the press before, which would make two quick ones a double click.
             double aside = _presses++ % 2 == 0 ? -8 : 8;
-            AvaPoint at = Avalonia.VisualExtensions.TranslatePoint(
-                item, new AvaPoint((item.Bounds.Width / 2) + aside, item.Bounds.Height / 2), Panel.Window)!.Value;
-            Panel.Window.MouseDown(at, MouseButton.Left);
-            Panel.Window.MouseUp(at, MouseButton.Left);
+            HeadlessTestHelpers.Click(item, new AvaPoint((item.Bounds.Width / 2) + aside, item.Bounds.Height / 2), move: true);
             HeadlessTestHelpers.Render(4);
         }
 
