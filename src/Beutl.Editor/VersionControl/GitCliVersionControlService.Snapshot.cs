@@ -2,6 +2,9 @@
 
 internal sealed partial class GitCliVersionControlService
 {
+    // Says what a commit is for. One of the kind Sync names the commit whose files it has, too.
+    private const string SnapshotTrailer = "Beutl-Snapshot";
+
     private IReadOnlyList<string> CreateSnapshotExcludePathspecs(RepositoryInfo repository)
     {
         string prefix = repository.Pathspec == "."
@@ -222,6 +225,7 @@ internal sealed partial class GitCliVersionControlService
                 pathspecOptions,
                 cancellationToken)
             .ConfigureAwait(false);
+        await StageAsInHistoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         return await CommitStagedAsync(
                 repository,
                 runner,
@@ -276,7 +280,7 @@ internal sealed partial class GitCliVersionControlService
             "-m",
             message.Trim(),
             "-m",
-            $"Beutl-Snapshot: {kind.ToString().ToLowerInvariant()}",
+            $"{SnapshotTrailer}: {kind.ToString().ToLowerInvariant()}",
         };
         if (kind != SnapshotKind.Manual || !allowSigning)
         {

@@ -1,4 +1,6 @@
 ﻿using Avalonia.Threading;
+using Beutl.AgentHost;
+using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.VersionControl;
@@ -14,10 +16,16 @@ namespace Beutl.Services.ProjectSync;
 
 // The projects of Beutl, those that its windows have loaded among them.
 internal sealed class AppProjectSyncServices(
-    LoadedProjects ledger, GlobalConfiguration configuration, SharedMediaFolderService? sharedMediaFolders, FontManager fonts, ContentHashes hashes)
+    LoadedProjects ledger, GlobalConfiguration configuration, SharedMediaFolderService? sharedMediaFolders, FontManager fonts, ContentHashes hashes,
+    AgentThreadStore? threads = null)
     : ProjectSyncServices(fonts, hashes)
 {
     private readonly ILogger _logger = Log.CreateLogger<AppProjectSyncServices>();
+    private readonly GitInstallationLocator _git = new(configuration.VersionControlConfig);
+
+    public override AgentThreadStore? Threads => threads;
+
+    public override AgentPermissionMode ThreadPermission => AgentRuntimeConfiguration.ParsePermissionMode(configuration.AiAgentConfig.DefaultPermissionMode.Value);
 
     // A window that has a project, or that can keep it from being opened.
     private sealed record Window(ProjectSessionRegistry Registry, ProjectService Projects, EditorService Editors);
@@ -41,6 +49,10 @@ internal sealed class AppProjectSyncServices(
             configuration.ViewConfig.RecentProjects.Remove(file);
             configuration.ViewConfig.RecentFiles.Remove(file);
         });
+
+    public override async Task RenameProjectAsync(string file, string renamed)
+        => await Dispatcher.UIThread.InvokeAsync(
+            () => DocumentRenameHelpers.UpdateRecentPathsForProjectRename(configuration.ViewConfig, file, renamed, isFolder: false));
 
     public override async Task LookAtWindowsAsync(string file, Action<bool> tell)
         => await Dispatcher.UIThread.InvokeAsync(
@@ -99,7 +111,7 @@ internal sealed class AppProjectSyncServices(
         return true;
     }
 
-    public override Task<bool> ReplaceAsync(string file, Func<Task> change) => Dispatcher.UIThread.InvokeAsync(async () =>
+    public override Task<bool> ReplaceAsync(string file, Func<Task<string>> change) => Dispatcher.UIThread.InvokeAsync(async () =>
     {
         if (ledger.FindWindow(file) is null) return await TryChangeAsync(file, change);
         if (FindWindow(file) is not { } window) return false;
@@ -126,16 +138,17 @@ internal sealed class AppProjectSyncServices(
         if (window.Projects.Sessions.Find(file) is not null) return false;
 
         bool isDone = false;
+        string changed = file;
         try
         {
-            isDone = await ChangeAsync(window.Editors, file, change);
+            isDone = await ChangeAsync(window.Editors, file, async () => changed = await change());
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not change the files of a project. File: {File}", file);
         }
 
-        if (wasShown) await transition.OpenProjectAsync(file);
+        if (wasShown) await transition.OpenProjectAsync(changed);
         return isDone;
     });
 
@@ -145,18 +158,26 @@ internal sealed class AppProjectSyncServices(
             projects.ReadAgain(session, files);
     });
 
+    public override async Task<(bool HasGit, bool HasLfs)> FindGitAsync(CancellationToken cancellationToken)
+    {
+        GitAvailability git = await _git.LocateAsync(cancellationToken).ConfigureAwait(false);
+        return (git.State == GitAvailabilityState.Installed, git.LfsInstalled && configuration.VersionControlConfig.UseLfsWhenAvailable.Value);
+    }
+
+    public override Task<ProjectHistory?> OpenHistoryAsync(string file, CancellationToken cancellationToken)
+        => ProjectHistory.OpenAsync(file, _git, static git => new GitCliRunner(git), cancellationToken);
+
     public override async Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken)
     {
         string folder = Path.GetDirectoryName(file)!;
         try
         {
-            var installation = new GitInstallationLocator(configuration.VersionControlConfig);
-            using var discovery = new GitCliVersionControlService(installation, repository: null, watcher: null, static git => new GitCliRunner(git));
+            using var discovery = new GitCliVersionControlService(_git, repository: null, watcher: null, static git => new GitCliRunner(git));
             if ((await discovery.GetAvailabilityAsync(cancellationToken).ConfigureAwait(false)).State != GitAvailabilityState.Installed
                 || await discovery.DiscoverRepositoryAsync(folder, cancellationToken).ConfigureAwait(false) is not { } repository)
                 return false;
 
-            using var versions = new GitCliVersionControlService(installation, repository, watcher: null, static git => new GitCliRunner(git));
+            using var versions = new GitCliVersionControlService(_git, repository, watcher: null, static git => new GitCliRunner(git));
             string[] documents = [.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(folder, document))];
             return await versions.HasCommittedAsync(documents, cancellationToken).ConfigureAwait(false);
         }

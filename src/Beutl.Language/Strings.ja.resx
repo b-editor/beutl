@@ -2687,6 +2687,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>復元</value>
   </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>同期</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>{0} の版を使用</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>この PC の版を使用</value>
+  </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>復旧</value>
   </data>

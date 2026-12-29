@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Vengono inviati anche i file multimediali esterni al progetto: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Inviato a {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Puoi continuare su entrambi i computer.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>Ci sono anche la cronologia versioni e i thread. Puoi continuare su entrambi i computer.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Impossibile inviare a {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Impossibile copiare da {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Impossibile sincronizzare con {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Modifiche da {0} acquisite</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Il progetto è aggiornato.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Il progetto, la cronologia versioni e i thread sono aggiornati.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Impossibile ricevere la cronologia versioni di {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS non è su questo computer. Dopo averlo installato, la cronologia arriverà con la prossima sincronizzazione.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Scarica Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>Ci sono nuove modifiche su {0}</value></data>
   <data name="New_Message" xml:space="preserve"><value>Quando le acquisisci, il progetto viene riaperto.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Acquisisci</value></data>

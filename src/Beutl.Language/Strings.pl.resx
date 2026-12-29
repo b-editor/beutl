@@ -2692,6 +2692,15 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Przywrócono</value>
   </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Zsynchronizowano</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>Użyto wersji z: {0}</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Użyto wersji z tego komputera</value>
+  </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Odzyskano</value>
   </data>

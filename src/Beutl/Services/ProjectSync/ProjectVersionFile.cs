@@ -2,6 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Beutl.Editor;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
 
@@ -10,7 +11,10 @@ namespace Beutl.Services.ProjectSync;
 // Versions of projects as they go from one computer to another, and as they are kept.
 internal static class ProjectVersionFile
 {
-    public static async Task<RemoteContent> WriteAsync(string path, RemoteComputerProjectVersion version, CancellationToken cancellationToken)
+    public static Task<RemoteContent> WriteAsync(string path, RemoteComputerProjectVersion version, CancellationToken cancellationToken)
+        => WriteAsync<RemoteComputerProjectVersion>(path, version, cancellationToken);
+
+    private static async Task<RemoteContent> WriteAsync<T>(string path, T value, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
@@ -19,7 +23,7 @@ internal static class ProjectVersionFile
             await using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
             {
                 await using (var zip = new GZipStream(file, CompressionLevel.Fastest, leaveOpen: true))
-                    await JsonSerializer.SerializeAsync(zip, version, RemoteJson.Options, cancellationToken).ConfigureAwait(false);
+                    await JsonSerializer.SerializeAsync(zip, value, RemoteJson.Options, cancellationToken).ConfigureAwait(false);
                 file.Flush(flushToDisk: true);
             }
 
@@ -70,7 +74,8 @@ internal static class ProjectVersionFile
             // These get a name that this system allows.
             || version.Shared.Concat(version.Sources.SelectMany(source => source.Files)).Any(file => file.Path.Split('/').Any(part => part is "" or "." or ".."))
             || version.Files.Concat(version.Extras).Concat(version.Shared).Concat(version.Sources.SelectMany(source => source.Files)).Any(file => !file.Content.IsValid)
-            || version.Fonts.Any(font => !font.Content.IsValid))
+            || version.Fonts.Any(font => !font.Content.IsValid)
+            || version.History is { } history && (history.Branches is null || history.Deleted is null || history.Computers is null || history.Computer is null))
             throw new InvalidDataException("The version of the project is not valid.");
         return version;
     }
@@ -97,6 +102,27 @@ internal static class ProjectVersionFile
 
     // The same whatever files there are.
     public static string GetDocumentsHash(RemoteComputerProjectVersion version) => GetHash(version with { Files = [], Sources = [] });
+
+    // Another file of the same kind, in one piece. See WriteAsync.
+    public static Task<RemoteContent> WriteAsync(string path, RemoteComputerProjectThreads threads, CancellationToken cancellationToken)
+        => WriteAsync<RemoteComputerProjectThreads>(path, threads, cancellationToken);
+
+    public static async Task<RemoteComputerProjectThreads> ReadThreadsAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using FileStream file = File.OpenRead(path);
+            await using var zip = new GZipStream(file, CompressionMode.Decompress);
+            RemoteComputerProjectThreads? threads = await JsonSerializer.DeserializeAsync<RemoteComputerProjectThreads>(zip, RemoteJson.Options, cancellationToken).ConfigureAwait(false);
+            return threads is { Threads: not null, Computers: not null } && threads.Threads.All(thread => thread is { Changes: not null, Hash: not null, Origin: not null }
+                && thread.Files?.All(sent => sent is { IsValid: true }) != false)
+                ? threads : throw new InvalidDataException("These are no threads.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("These are no threads.", ex);
+        }
+    }
 
     // Of what makes up the project: its documents without what each computer writes into them by itself, and the files that they
     // name. Two copies that a user cannot tell apart have the same hash.

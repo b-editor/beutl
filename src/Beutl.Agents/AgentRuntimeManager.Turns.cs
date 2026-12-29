@@ -99,6 +99,13 @@ public sealed partial class AgentRuntimeManager
                 if (probe.ExecutablePath is not { } executable)
                     throw new FileNotFoundException(probe.Error);
 
+                if (thread.ContinuesOn is { } computer)
+                {
+                    var moved = new AgentThreadMoved(threadId, null, DateTimeOffset.UtcNow, computer);
+                    thread = await StoreAndPublishAsync(() => _store.ContinueHereAsync(projectPath, moved, linked.Token), moved, turn)
+                        .ConfigureAwait(false);
+                }
+
                 bool retried = false;
                 while (true)
                 {

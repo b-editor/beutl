@@ -28,5 +28,5 @@ internal static class ThreadFilePaths
     private static AgentReviewNote[]? Resolve(IReadOnlyList<AgentReviewNote>? notes)
         => notes?.Select(note => note.ImagePath is { } path ? note with { ImagePath = Resolve(path) } : note).ToArray();
 
-    private static string Resolve(string path) => HomeLayout.ResolveFormerPath(path, HomeLayout.AgentThreads);
+    public static string Resolve(string path) => HomeLayout.ResolveFormerPath(path, HomeLayout.AgentThreads);
 }

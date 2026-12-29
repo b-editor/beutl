@@ -2915,6 +2915,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>복원됨</value>
   </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>동기화됨</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>{0}의 버전 사용</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>이 컴퓨터의 버전 사용</value>
+  </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>복구됨</value>
   </data>

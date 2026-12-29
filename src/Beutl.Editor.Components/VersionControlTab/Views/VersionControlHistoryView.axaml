@@ -141,11 +141,16 @@
                                                     </StackPanel>
                                                 </ToolTip.Tip>
                                             </TextBlock>
-                                            <TextBlock Grid.Row="1"
+                                            <TextBlock x:Name="HistoryOriginText"
+                                                       Grid.Row="1"
                                                        Classes="secondary"
                                                        FontSize="12"
-                                                       Text="{Binding AuthorAndRelativeDate}"
-                                                       ToolTip.Tip="{Binding AbsoluteLocalDate}" />
+                                                       MaxLines="1"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding AbsoluteLocalDate}">
+                                                <!--  In one line, as a space between runs is a space in the text.  -->
+                                                <Run Text="{Binding AuthorAndRelativeDate}" /><Run Text="{Binding ComputerSeparator}" /><Run Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Commit.Computer}" />
+                                            </TextBlock>
                                             <Border Grid.Row="1"
                                                     Grid.Column="1"
                                                     Classes="kindBadge"

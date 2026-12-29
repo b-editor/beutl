@@ -110,10 +110,11 @@ internal sealed class ProjectWriter
             });
         }
 
-        // Something else can have the place of one that the project does not name any more.
+        // Something else can have the place of one that the project does not name any more. Until then, an earlier version finds it there.
         foreach ((string id, SyncedSource source) in _sources.ToArray())
         {
-            if (!used.ContainsKey(id) && SharedMediaFolders.IsBelow(_folder, source.Path)) _sources.Remove(id);
+            if (!used.ContainsKey(id) && SharedMediaFolders.IsBelow(_folder, source.Path) && (_taken.Contains(source.Path) || !File.Exists(source.Path)))
+                _sources.Remove(id);
         }
 
         ILookup<string, RemoteComputerProjectSource> sources = _version.Sources.ToLookup(source => source.Id);
@@ -125,14 +126,17 @@ internal sealed class ProjectWriter
             if (source is not null && source.Files[0].Path != name) throw new InvalidDataException("A document names a file that the version does not have.");
             if (_sources.TryGetValue(id, out SyncedSource? known) && known.Name == name
                 && (SharedMediaFolders.IsBelow(_folder, known.Path) || source is null || await IsSameAsync(known, source, cancellationToken).ConfigureAwait(false)))
+            {
                 // It stays there, also when the file is still to come.
                 Take(IsGroup(name, source) ? known.Root : known.Path);
+                if (known.Reference is null) _sources[id] = known with { Reference = source?.Reference };
+            }
             else
                 added.Add((id, name, source));
         }
 
         foreach ((string id, string name, RemoteComputerProjectSource? source) in added)
-            _sources[id] = await FindPlaceAsync(name, source, cancellationToken).ConfigureAwait(false);
+            _sources[id] = await FindPlaceAsync(name, source, cancellationToken).ConfigureAwait(false) with { Reference = source?.Reference };
     }
 
     // Also for one that is away with its drive.

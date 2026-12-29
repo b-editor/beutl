@@ -29,6 +29,11 @@ public sealed record AgentThreadMetadata(
     [JsonIgnore]
     public bool IsUnread => LastActivityAt is { } activity && (LastReadAt is null || activity > LastReadAt);
 
+    // What this computer is called, when the conversation has come from another one and nothing was sent here since. The next turn
+    // begins with an AgentThreadMoved then.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string? ContinuesOn { get; init; }
+
     // Members a newer build wrote, kept so that saving the thread here does not drop them.
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
@@ -100,6 +105,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentContextCleared), "contextCleared")]
 [JsonDerivedType(typeof(AgentThreadModelChanged), "threadModelChanged")]
 [JsonDerivedType(typeof(AgentThreadProviderChanged), "threadProviderChanged")]
+[JsonDerivedType(typeof(AgentThreadMoved), "threadMoved")]
 [JsonDerivedType(typeof(AgentTurnCompleted), "turnCompleted")]
 [JsonDerivedType(typeof(AgentTurnFailed), "turnFailed")]
 [JsonDerivedType(typeof(AgentTurnCancelled), "turnCancelled")]
@@ -234,6 +240,10 @@ public sealed record AgentThreadModelChanged(
 
 public sealed record AgentThreadProviderChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string PreviousProviderId, string ProviderId)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
+// From here on, the conversation goes on on another of the user's computers, in a new session. Computer is its name.
+public sealed record AgentThreadMoved(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Computer)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnCompleted(

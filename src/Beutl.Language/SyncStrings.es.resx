@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>También se envían los archivos multimedia que están fuera del proyecto: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Enviado a {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Puedes continuar en cualquiera de los dos equipos.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>El historial de versiones y las conversaciones también están allí. Puedes continuar en cualquiera de los dos equipos.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>No se puede enviar a {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>No se puede copiar desde {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>No se puede sincronizar con {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Se han incorporado los cambios de {0}</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>El proyecto está actualizado.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>El proyecto, su historial de versiones y sus conversaciones están actualizados.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>No se puede recibir el historial de versiones de {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS no está en este equipo. Cuando lo instales, el historial llegará con la próxima sincronización.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Descargar Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>Hay cambios nuevos en {0}</value></data>
   <data name="New_Message" xml:space="preserve"><value>Al incorporarlos, el proyecto se vuelve a abrir.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Incorporar</value></data>

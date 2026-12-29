@@ -717,6 +717,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>コンテキストをクリアしました</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>{0} で続行</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>バックグラウンド作業の結果を受けて続行</value>
   </data>

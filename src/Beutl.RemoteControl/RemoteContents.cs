@@ -26,10 +26,12 @@ public sealed record RemoteContent(
     [property: Description("Their size in bytes.")] long Size)
 {
     internal const int HashLength = 32;
+    // No drive has room for more, and the sizes of all the files of a project can still be added up.
+    private const long MaxSize = 1L << 44;
     private static readonly SearchValues<char> s_hex = SearchValues.Create("0123456789abcdef");
 
     // Checked for whatever comes from another computer: the hash becomes a file name.
-    public bool IsValid => Size >= 0 && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
+    public bool IsValid => Size is >= 0 and <= MaxSize && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
 }
 
 [Description("The parameters of contents/check: what the client is about to send.")]

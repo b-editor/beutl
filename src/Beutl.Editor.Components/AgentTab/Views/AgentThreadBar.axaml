@@ -56,7 +56,9 @@
                                                                 <icons:FluentIcon Icon="Pin" FontSize="12" VerticalAlignment="Center"
                                                                                   IsVisible="{Binding Thread.IsPinned}"
                                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                <!--  Threads of two computers differ only in how their titles end.  -->
                                                                 <TextBlock Grid.Column="1" Text="{Binding Thread.Title}" TextTrimming="CharacterEllipsis" FontSize="13"
+                                                                           TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding Thread.Title}"
                                                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                                                 <Ellipse Grid.Column="2" x:Name="ThreadUnreadDot" Width="6" Height="6" VerticalAlignment="Center"
                                                                          IsVisible="{Binding IsUnread}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"

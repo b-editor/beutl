@@ -71,6 +71,56 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    // The project is on two computers, and the thread has come from the other one.
+    [Test]
+    public async Task AThreadOfAnotherComputerGoesOnInANewSessionWithItsMessages()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var there = new AgentThreadStore(Path.Combine(directory.FullName, "there"));
+            var here = new AgentThreadStore(Path.Combine(directory.FullName, "here"));
+            var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await there.CreateAsync(project, claude.Id, "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            foreach (AgentTimelineEvent entry in new AgentTimelineEvent[]
+                     {
+                         new AgentTurnStarted(thread.Id, turn, DateTimeOffset.UtcNow),
+                         new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, "Add a title"),
+                         new AgentSessionStateChanged(thread.Id, turn, DateTimeOffset.UtcNow, AgentSessionState.Open, "session"),
+                         new AgentTurnCompleted(thread.Id, turn, DateTimeOffset.UtcNow)
+                     })
+                await there.AppendAsync(project, entry);
+            string transcript = AgentSharedTranscript.Create(await there.ReadLinesAsync(project, thread.Id, default));
+            await here.TakeSharedAsync(project, [new AgentSharedChange(thread.Id, AgentThreadStore.WithoutOwn((await there.GetAsync(project, thread.Id))!), transcript)],
+                "Studio PC", AgentPermissionMode.Auto, default);
+            await using var runtime = new AgentRuntimeManager(bridge, here);
+            var events = new List<AgentTimelineEvent>();
+            var callbacks = s_callbacks with { Timeline = events.Add };
+
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Change it", [], callbacks);
+            var first = (bridge.LastOpen, bridge.LastRequest);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Once more", [], callbacks);
+
+            Assert.Multiple(async () =>
+            {
+                Assert.That(transcript, Does.Contain("Add a title").And.Not.Contain("sessionStateChanged"));
+                Assert.That(first.LastOpen!.ExternalSessionId, Is.Null);
+                Assert.That(first.LastRequest!.PreviousMessages, Is.EqualTo(new[] { new AgentConversationMessage("user", "Add a title") }));
+                Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);
+                Assert.That(events[0], Is.TypeOf<AgentThreadMoved>().With.Property(nameof(AgentThreadMoved.Computer)).EqualTo("Studio PC"));
+                Assert.That(events.OfType<AgentThreadMoved>().Count(), Is.EqualTo(1));
+                Assert.That((await here.ReadTimelineAsync(project, thread.Id)).OfType<AgentThreadMoved>().Count(), Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task HandsOffTheFirstMessageAndTheLastOnesThatFitTheBudget()
     {

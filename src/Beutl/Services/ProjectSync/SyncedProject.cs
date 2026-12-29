@@ -51,11 +51,34 @@ internal sealed record SyncedPartner(bool IsAutomatic = true, RemoteComputerProj
     // What the computer lists the project by when that is not its ID. Another project there can have the same one, as after its folder was
     // copied.
     public string? ListedId { get; init; }
+
+    // What has come from there besides the documents.
+    public SyncedParts? Parts { get; init; }
+
+    // The end of the version history there and the threads there that this computer has looked at last. They do not come again.
+    public string? SeenCommit { get; init; }
+
+    public string? SeenThreads { get; init; }
+
+    // Media in Git LFS are of no use there.
+    public bool HasNoLfs { get; init; }
+
+    // Its history has some, and is of no use here for the same reason.
+    public bool NeedsLfs { get; init; }
+}
+
+// What has come from another computer and is not taken in yet: the commit that its version history ends with, with the contents of the
+// commits that are not here, and the threads, with their contents. Large ones can still be on their way.
+internal sealed record SyncedParts(string? Commit = null, RemoteContent? Commits = null, string? Threads = null, RemoteContent? Transcripts = null)
+{
+    [JsonIgnore]
+    public bool IsEmpty => Commit is null && Threads is null;
 }
 
 // What was in a project before a version of another computer took its place.
 internal sealed record PreviousVersion(
-    IReadOnlyDictionary<string, SyncedSource> Sources, IReadOnlyDictionary<string, RemoteContent> Awaited, string Computer, DateTimeOffset At);
+    IReadOnlyDictionary<string, SyncedSource> Sources, IReadOnlyDictionary<string, RemoteContent> Awaited, string Computer, DateTimeOffset At,
+    string? Commit = null);
 
 // A project that this computer keeps the same with others. A new object takes its place with each change. Copy is the ID of this copy.
 internal sealed record SyncedProject(Guid Id, string Copy, string Name, string? File = null)
@@ -80,6 +103,18 @@ internal sealed record SyncedProject(Guid Id, string Copy, string Name, string? 
     public IReadOnlyDictionary<string, RemoteContent> Awaited { get; init; } = new Dictionary<string, RemoteContent>();
 
     public IReadOnlyCollection<string> Foreign { get; init; } = [];
+
+    // The commit that the version history ends with. Null without one.
+    public string? Commit { get; init; }
+
+    // Media that only earlier versions have, by the places that they go to, while they are still to come.
+    public IReadOnlyDictionary<string, RemoteContent> Media { get; init; } = new Dictionary<string, RemoteContent>();
+
+    // The threads of the project, those that have been deleted among them.
+    public IReadOnlyDictionary<Guid, SyncedThread> Threads { get; init; } = new Dictionary<Guid, SyncedThread>();
+
+    // What the computers with the copies are called, as far as anybody has said so.
+    public IReadOnlyDictionary<string, string> Computers { get; init; } = new Dictionary<string, string>();
 
     // By their public keys.
     public IReadOnlyDictionary<string, SyncedPartner> Partners { get; init; } = new Dictionary<string, SyncedPartner>();
@@ -109,13 +144,18 @@ internal sealed class SyncedProjectStore(string directory)
 {
     private const string FileName = "project.json";
     private const string InFolder = "./";
-    private const string OfferSuffix = ".offer.gz";
+    private const string OfferSuffix = ".offer";
     private static readonly JsonSerializerOptions s_options = new(RemoteJson.Options) { WriteIndented = true };
 
     public string GetFolder(Guid project) => Path.Combine(directory, project.ToString("N"));
 
     // Where a version is that has come from a computer, that a computer gets, and that was there before the last one.
     public string GetArrivedPath(Guid project, RemotePublicKey computer) => Path.Combine(GetFolder(project), $"{computer.Fingerprint[..16]}.arrived.gz");
+
+    // The commits and the threads that have come with it.
+    public string GetCommitsPath(Guid project, RemotePublicKey computer) => Path.Combine(GetFolder(project), $"{computer.Fingerprint[..16]}.bundle");
+
+    public string GetTranscriptsPath(Guid project, RemotePublicKey computer) => Path.Combine(GetFolder(project), $"{computer.Fingerprint[..16]}.threads.gz");
 
     // Another one each time, as the one before can still be on its way.
     public string GetOfferPath(Guid project) => Path.Combine(GetFolder(project), $"{Guid.NewGuid():N}{OfferSuffix}");
@@ -171,6 +211,7 @@ internal sealed class SyncedProjectStore(string directory)
         {
             Sources = TranslateSources(project.Sources),
             Awaited = TranslateAwaited(project.Awaited),
+            Media = TranslateAwaited(project.Media),
             Previous = project.Previous is { } previous
                 ? previous with { Sources = TranslateSources(previous.Sources), Awaited = TranslateAwaited(previous.Awaited) }
                 : null,
@@ -193,6 +234,7 @@ internal sealed class SyncedProjectStore(string directory)
             Name = Path.GetFileNameWithoutExtension(file),
             Sources = project.Sources.ToDictionary(source => source.Key, source => source.Value with { Path = Rebase(source.Value.Path) }),
             Awaited = project.Awaited.ToDictionary(awaited => Rebase(awaited.Key), awaited => awaited.Value),
+            Media = project.Media.ToDictionary(media => Rebase(media.Key), media => media.Value),
             Previous = null,
         };
 

@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using Beutl.Agents;
+using Beutl.Media;
 using Beutl.Serialization;
 using Beutl.Services.ComputerExports;
 
@@ -42,6 +43,9 @@ internal abstract class ProjectSyncServices(FontManager fonts, ContentHashes has
 
     public abstract Task RemoveProjectAsync(string file);
 
+    // The project has another name now.
+    public abstract Task RenameProjectAsync(string file, string renamed);
+
     // Calls tell with whether a window shows the project, while no window begins or ends to.
     public abstract Task LookAtWindowsAsync(string file, Action<bool> tell);
 
@@ -50,12 +54,24 @@ internal abstract class ProjectSyncServices(FontManager fonts, ContentHashes has
     public abstract Task<bool> TryChangeAsync(string file, Func<Task> change);
 
     // The same, except that a window that has the project closes it for the change, and opens it again afterwards when it showed it.
-    // False when it could not be closed.
-    public abstract Task<bool> ReplaceAsync(string file, Func<Task> change);
+    // change returns the project file, which can have another name by then. False when it could not be closed.
+    public abstract Task<bool> ReplaceAsync(string file, Func<Task<string>> change);
 
     // These files of the project are there now, are other ones than before, or do not come any more. A window can have the project.
     public abstract void OnFilesArrived(string file, IReadOnlyList<string> files);
 
     // Whether what is in the project now can be brought back from its version history.
     public abstract Task<bool> IsInHistoryAsync(string file, CancellationToken cancellationToken);
+
+    // Whether Git is on this computer, without which there are no version histories, and Git LFS.
+    public abstract Task<(bool HasGit, bool HasLfs)> FindGitAsync(CancellationToken cancellationToken);
+
+    // The conversations that the user has with agents about the projects. Null where there are none.
+    public virtual AgentThreadStore? Threads => null;
+
+    // What agents may do in a conversation that is new on this computer.
+    public virtual AgentPermissionMode ThreadPermission => AgentPermissionMode.Supervised;
+
+    // See ProjectHistory.OpenAsync.
+    public abstract Task<ProjectHistory?> OpenHistoryAsync(string file, CancellationToken cancellationToken);
 }

@@ -969,7 +969,7 @@ public sealed class ProjectSyncTests
         await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
 
         await SyncedComputer.UntilAsync(() => Studio.HasProjects(2), () => "They did not arrive.");
-        Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip 2.bep") }));
+        Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip.bep") }));
         Assert.That(Studio.Drive.Services.Projects.Select(SyncedFolder.ReadText), Is.EquivalentTo(new[] { "One", "Two" }));
     }
 

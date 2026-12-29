@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Отправляются и медиафайлы вне папки проекта: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Отправлено на «{0}»</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Можно продолжать на любом из компьютеров.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>История версий и диалоги тоже там. Можно продолжать на любом из компьютеров.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Не удаётся отправить на «{0}»</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Не удаётся скопировать с «{0}»</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Не удаётся синхронизировать с «{0}»</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Получены изменения с «{0}»</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Проект обновлён.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Проект, история версий и диалоги обновлены.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Не удаётся получить историю версий с «{0}»</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>На этом компьютере нет Git LFS. После его установки история придёт при следующей синхронизации.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Скачать Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>На «{0}» есть новые изменения</value></data>
   <data name="New_Message" xml:space="preserve"><value>При получении проект откроется заново.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Получить</value></data>

@@ -29,7 +29,7 @@ internal sealed partial class GitCliVersionControlService
         await EnsureRepositoryHygieneCoreAsync(
                 repository,
                 runner,
-                lfsRequested && availability.LfsInstalled,
+                lfsRequested && availability.LfsInstalled && ReadSharedFiles(repository) is not { WithoutLfs: true },
                 // Every machine using this repository shares the block. Only turning the
                 // setting off while the project is open is a decision about it.
                 removeManagedLfs: !lfsRequested && _lastLfsRequested == true,

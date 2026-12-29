@@ -531,6 +531,8 @@ so compaction can move its position undetected.
   a subscribed thread. `threads/rewound` carries `threadId`, `rewoundTurnId` and `throughTurnId` (absent when no turn
   remains in the transcript). Drop `rewoundTurnId` and every later turn before applying subsequent events. Hosts do
   not send `threads/rewound` to clients that did not negotiate `threads.rewind`.
+- **Another computer:** a project can be on several computers of the user, with its threads. `threadMoved` says that the
+  conversation goes on on `computer` from there, in a new session of the agent.
 - **Size:** an event over 16 KiB has its large parts cut, such as a tool's input or outputs or a long text, and is
   marked `isCut`. `threads/toolOutput` returns a tool call's whole input and outputs, cut only where one message
   cannot hold them (`isComplete: false`).
@@ -813,7 +815,7 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
 | `computers/projects/exchange` | client → host | `RemoteComputerProjectNews` | `RemoteComputerProjectNews` |
 | `computers/projects/send` | client → host | `RemoteComputerProjectState` | none |
 | `computers/projects/join` | client → host | `RemoteComputerProjectJoinParams` | `RemoteComputerProjectState` |
-| `computers/projects/get` | client → host | `RemoteComputerProjectParams` | `RemoteComputerProjectOffer` |
+| `computers/projects/get` | client → host | `RemoteComputerProjectGetParams` | `RemoteComputerProjectOffer` |
 | `computers/projects/leave` | client → host | `RemoteComputerProjectParams` | none |
 
 - **Beginning:** `computers/projects/send` gives a project of the client to the host, which makes a copy, or takes its own
@@ -826,24 +828,48 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   the higher ones.
 - **Telling:** a computer calls `computers/projects/exchange` when it gets online, once the user has closed a project that has
   been changed, and before it opens one. Both learn how the copies are. Nothing is sent with it.
-- **Getting:** a computer that lacks something calls `computers/projects/get`. The host reads its copy as it is now and offers
-  a `RemoteComputerProjectVersion` with every file of it (see [Contents of files](#contents-of-files-contents)), until it is
-  asked again. The documents come first, so that the project can be opened, and then the files that are not on the client yet,
-  the small ones before the large ones. A computer tells in `missing` how much it still lacks, and in `problem` why it does not
-  get on, since whoever has sent the project is at the other one. It tries again after a while, and at once when a user of the
-  other computer asks for it (`isAsked`).
+- **Getting:** a computer that lacks something calls `computers/projects/get`. The host reads its copy as it is now and
+  offers a `RemoteComputerProjectVersion` with every file of it (see [Contents of files](#contents-of-files-contents)), until
+  it is asked again. With it come the versions and the threads that the client does not have. The documents come first, so
+  that the project can be opened, and then the files that are not on the client yet, the small ones before the large ones. A
+  computer tells in `missing` how much it still lacks, and in `problem` why it does not get on, since whoever has sent the
+  project is at the other one. It tries again after a while, and at once when a user of the other computer asks for it
+  (`isAsked`).
 - **Taking in:** Beutl writes a version into the folder only while no window has the project, and all documents or none. It
   keeps the version before for as long as the next one, so that the user can go back.
 - **Both have changed something:** nothing happens until the user chooses one version on either computer. The chosen one gets
   a higher number than both, so it is news for everyone. It names what it took the place of in `replaced`, and a computer that
   has such a version keeps it, in the history of the project or as another project, before it takes in the chosen one.
+- **Version history:** the computers have the same Git history. The client names the commits that its branches end with, and
+  the host gives a Git bundle with those that came after them. Where both have made versions, the client makes a merge
+  commit. It is the same one on both computers, except when a user has chosen between two versions: that one says which was
+  chosen (`Beutl-Snapshot: sync <commit>`). So every version of either computer stays, and can be brought back on both. Git
+  does not write the files of the project, which come as they are on the host; it only writes those that are no part of the
+  project, such as a text file next to it. The media that earlier versions have in Git LFS come as contents, after everything
+  else.
+- **What of a history is not sent:** tags, remotes and their settings. A history stays where it is, and the project goes
+  without it, when its repository has more than the project in it, lacks older commits, is in the middle of a merge, or has
+  links in it. The same goes for media in Git LFS and a client that has no Git LFS.
+- **What the history says of files elsewhere:** its documents have the names that the first computer had for them (`reference`
+  of a source). The others know in `.git/beutl/shared-files.json` where theirs are, so that nothing looks changed.
+  `.git/beutl/shared-computers.json` has the names of the computers that made the versions. Neither is in a commit, as a commit
+  can go to a server.
+- **Threads:** the transcripts of the agents' threads go along with the project, and nobody has to choose between two of
+  them. Every thread counts its changes by itself. Where both computers have gone on with a conversation, there are two threads
+  on both from then on: the one that began it keeps the thread, and what was said on the other one is in a new thread with the
+  name of that computer in its title. A deleted thread goes everywhere, unless somebody has gone on with it. The session of an
+  agent does not leave its computer, and neither does what the agent may do without asking. When the user goes on with a
+  thread on another one, a new session begins there, with the messages so far, after a `threadMoved` event.
+- **Files in messages:** pictures and pasted texts come with the thread. A message names them by their contents, and a file
+  of the project by its place in the folder. Any other file stays on its computer, and the message says where it was
+  (`beutl-sync:elsewhere/`).
 - **Documents** go as text and are the same files on both computers, except for files that are not in the folder of the
   project. Those have an ID that is the same everywhere (`beutl-sync:` in a document), and each computer knows where it keeps
   them. A computer that does not have such a file puts it into `resources/` in the folder of the project. It never writes over a
   file elsewhere.
-- **What a computer does not send:** files that only a document from another computer names, and which happen to be here; what
-  Beutl keeps for one computer (`.beutl/`), and the history (`.git/`). Files in a shared media folder only go to a computer that
-  has none under the name, and not at all when the project knows a repository for the folder.
+- **What a computer does not send:** files that only a document or a message from another computer names, and which happen to
+  be here; and what Beutl keeps for one computer (`.beutl/`). Files in a shared media folder only go to a computer that has
+  none under the name, and not at all when the project knows a repository for the folder.
 - **Ending:** `computers/projects/leave`, or the end of the link between the two. Both go on with what they have. A host that
   does not know the project any more says so in `left`.
 - **On each computer,** Beutl keeps what it knows of a project in `state/remote-control/projects/`, and what the other computers

@@ -1967,6 +1967,29 @@ public class VersionControlTabViewModelTests
     }
 
     [Test]
+    public async Task Versions_say_which_computer_they_are_from_and_which_of_two_was_used()
+    {
+        CommitInfo here = CreateCommit(1, SnapshotKind.Manual), there = CreateCommit(2, SnapshotKind.Close) with { Computer = "Studio PC" };
+        CommitInfo usedThere = CreateCommit(3, SnapshotKind.Sync) with { UsedCommit = there.Sha, UsedComputer = "Studio PC" };
+        CommitInfo usedHere = CreateCommit(4, SnapshotKind.Sync) with { Computer = "Studio PC", UsedCommit = here.Sha };
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        service.Setup(x => x.GetHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([usedHere, usedThere, there, here]);
+        using VersionControlTabViewModel viewModel = CreateViewModel(service.Object);
+
+        await viewModel.Initialization;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Commits.Select(commit => commit.DisplayMessage), Is.EqualTo(new[]
+            {
+                Strings.VersionControl_UsedVersionHere, string.Format(Strings.VersionControl_UsedVersion, "Studio PC"), there.Subject, here.Subject,
+            }));
+            Assert.That(viewModel.Commits.Take(2).Select(commit => commit.KindText), Is.All.EqualTo(Strings.VersionControl_SnapshotSync));
+            Assert.That(viewModel.Commits.Select(commit => commit.ComputerSeparator + commit.Commit.Computer), Is.EqualTo(new[] { " · Studio PC", "", " · Studio PC", "" }));
+        });
+    }
+
+    [Test]
     public async Task Only_safety_and_restore_snapshots_expose_a_badge_class_state()
     {
         SnapshotKind[] kinds =
@@ -1978,6 +2001,7 @@ public class VersionControlTabViewModelTests
             SnapshotKind.Restore,
             SnapshotKind.Recovery,
             SnapshotKind.Init,
+            SnapshotKind.Sync,
         ];
         Mock<IProjectVersionControlService> service = CreateServiceMock();
         service.Setup(x => x.GetHistoryAsync(

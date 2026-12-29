@@ -2915,6 +2915,15 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>已还原</value>
   </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>已同步</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>已使用 {0} 上的版本</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>已使用此电脑上的版本</value>
+  </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>已恢复</value>
   </data>
