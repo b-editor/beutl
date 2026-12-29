@@ -614,6 +614,8 @@ internal sealed class SubjectPickingSession : IDisposable
         _history.Commit(CommandNames.PickSubject);
         if (_history.PeekUndo() is { } step && !ReferenceEquals(step, top))
             _clicks.Add((step, before));
+        // From here on it is one of the project's, also while the model makes the mask of all of them.
+        _pending.Remove(click);
         await UpdatePickedAsync();
     }
 

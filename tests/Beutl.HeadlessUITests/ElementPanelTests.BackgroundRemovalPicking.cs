@@ -174,6 +174,35 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_click_that_was_taken_can_be_undone_while_its_mask_is_made()
+    {
+        using var picking = await Picking.OpenAsync();
+        await picking.PressSwitchAsync(BackgroundRemovalSubjects.Picked);
+        await picking.ShownAsync();
+        SubjectPickingSession session = picking.Editor.Player.SubjectPicking.Value!;
+        await picking.ClickAsync(s_disc.X, s_disc.Y, picks: 1);
+
+        // The model has answered the click by itself, and is held back from the mask of the two together.
+        using (picking.Effect.Picks.GetObservable().Subscribe(picks =>
+        {
+            if (picks.Count == 2) picking.Host.Models.TrackerState = MatteModelDownloadState.Downloading;
+        }))
+        {
+            // Without a pointer, as from a finger: where one hovers, the two together were looked at before the click.
+            session.Click(0.36f, 0.5f, asksToTakeAway: false);
+            await picking.UntilAsync(() => picking.Effect.Picks.Value.Count == 2);
+        }
+
+        int dots = session.Scene!.Dots.Count;
+        session.UndoClick();
+        int left = picking.Effect.Picks.Value.Count;
+        picking.Host.Models.TrackerState = MatteModelDownloadState.Ready;
+        await picking.SettledAsync();
+
+        Assert.That((dots, left, picking.Effect.Picks.Value.Count), Is.EqualTo((2, 1, 1)));
+    }
+
+    [AvaloniaTest]
     public async Task Resetting_the_effect_keeps_every_subject_again_in_one_step()
     {
         using var picking = await Picking.OpenAsync();
