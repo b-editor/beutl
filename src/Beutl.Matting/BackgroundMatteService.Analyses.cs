@@ -373,13 +373,13 @@ public sealed partial class BackgroundMatteService
     private void GoOn(Analysis analysis, bool afterFailure)
     {
         string? model;
+        bool needsModel;
         lock (_lock)
         {
             // An export's asking does not take back that the user stopped the analysis.
             if (!afterFailure)
                 analysis.IsStopped = false;
             analysis.Failure = null;
-            analysis.AskedForModel = false;
             // What a preview gave up on is tried again as well.
             if (analysis.Sources is { } sources)
             {
@@ -388,15 +388,17 @@ public sealed partial class BackgroundMatteService
             }
 
             model = analysis.Model ?? _models.GetName(analysis.Subject.Accuracy);
+            needsModel = model != null && _models.GetDownload(model).State != MatteModelDownloadState.Ready;
+            // Claimed before the download is asked for, so that the thread that analyses does not ask as well.
+            analysis.AskedForModel = needsModel;
         }
 
-        if (model != null && _models.GetDownload(model).State != MatteModelDownloadState.Ready)
+        if (needsModel)
         {
-            MatteModelDownload download = _models.Download(model, isAskedFor: true);
-            lock (_lock)
+            MatteModelDownload download = _models.Download(model!, isAskedFor: true);
+            if (download.State == MatteModelDownloadState.Failed)
             {
-                analysis.AskedForModel = download.State != MatteModelDownloadState.Ready;
-                if (download.State == MatteModelDownloadState.Failed)
+                lock (_lock)
                     Fail(analysis, download);
             }
         }
