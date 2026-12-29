@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -47,6 +48,10 @@ public partial class EditorHostFallback : UserControl
             : double.NaN;
     });
 
+    // The width of a line of the grid.
+    public static readonly IValueConverter ToGridWidth = new FuncValueConverter<double, double>(listWidth =>
+        listWidth > GridSideMargin * 2 ? listWidth - (GridSideMargin * 2) : double.NaN);
+
     private static readonly ILogger s_logger = Log.CreateLogger<EditorHostFallback>();
 
     private readonly ObservableCollection<RecentProjectItem> _recentItems = [];
@@ -74,7 +79,8 @@ public partial class EditorHostFallback : UserControl
     {
         _feed = new RecentProjectsFeed(_recentItems);
         InitializeComponent();
-        recentList.ItemsSource = _recentItems;
+        recentList.ItemsSource = _feed.Rows;
+        recentList.ContainerPrepared += (_, e) => ProjectListHeadingView.Prepare(e.Container, recentList.Items[e.Index]);
         recentList.AddHandler(PointerPressedEvent, OnRecentListPointerPressed, RoutingStrategies.Tunnel);
         recentList.AddHandler(PointerReleasedEvent, OnRecentListPointerReleased, RoutingStrategies.Tunnel);
         recentList.AddHandler(KeyDownEvent, OnRecentListKeyDown, RoutingStrategies.Tunnel);
@@ -245,7 +251,16 @@ public partial class EditorHostFallback : UserControl
     {
         if (sender is FAMenuFlyoutItem { DataContext: RecentProjectItem item })
         {
-            await OpenRecentProjectAsync(item);
+            await OpenRecentProjectAsync(item, isAsked: true);
+        }
+    }
+
+    private void RecentItemMenu_Opening(object? sender, EventArgs e)
+    {
+        if (sender is FAMenuFlyout { Target.DataContext: RecentProjectItem item } menu
+            && !ProjectSyncMenu.Update(menu, menu.Items.OfType<FAMenuFlyoutItem>().First(), item, (DataContext as MainViewModel)?.ProjectSync))
+        {
+            (e as CancelEventArgs)?.Cancel = true;
         }
     }
 
@@ -313,10 +328,27 @@ public partial class EditorHostFallback : UserControl
         }
     }
 
-    private async Task OpenRecentProjectAsync(RecentProjectItem item)
+    // isAsked is set when the user has read what is going to happen.
+    private async Task OpenRecentProjectAsync(RecentProjectItem item, bool isAsked = false)
     {
         if (OpeningFile != null)
         {
+            return;
+        }
+
+        // Making a copy of a project of another computer can take a while and fill the drive, so that is an item of the menu.
+        if (!isAsked && item is { Computer: { } elsewhere, Project: { } other }
+            && (DataContext as MainViewModel)?.ProjectSync?.Overview.FindCopy(elsewhere, other.Id) is null)
+        {
+            if (recentList.ContainerFromItem(item) is { ContextFlyout: FAMenuFlyout menu } row)
+                menu.ShowAt(row, showAtPointer: row.IsPointerOver);
+            return;
+        }
+
+        // The row tells how it goes, and meanwhile the user can open another project.
+        if (item is { Computer: { } computer, Project: { } project })
+        {
+            await ExecuteMainViewModelCommandAsync(viewModel => viewModel.ProjectSync?.OpenAsync(computer, project) ?? Task.CompletedTask);
             return;
         }
 

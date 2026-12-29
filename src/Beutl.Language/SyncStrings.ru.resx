@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>Синхронизировано с «{0}»</value></data>
+  <data name="New" xml:space="preserve"><value>Новые изменения на «{0}»</value></data>
+  <data name="Unsent" xml:space="preserve"><value>Ещё не отправлено на «{0}»</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>Будет отправлено, когда вы закроете проект.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>Будет отправлено, когда «{0}» появится в сети.</value></data>
+  <data name="Both" xml:space="preserve"><value>Конфликт изменений</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>Откройте проект, чтобы выбрать версию.</value></data>
+  <data name="Offline" xml:space="preserve"><value>«{0}» не в сети</value></data>
+  <data name="SendTo" xml:space="preserve"><value>Отправить на «{0}»</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>Синхронизировать сейчас с «{0}»</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Синхронизировать автоматически</value></data>
+  <data name="Leave" xml:space="preserve"><value>Прекратить синхронизацию</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>Скопировать на этот компьютер</value></data>
+  <data name="Sending" xml:space="preserve"><value>Отправка на «{0}»</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>Отправляются и медиафайлы вне папки проекта: {0} ({1}).</value></data>
+  <data name="Sent" xml:space="preserve"><value>Отправлено на «{0}»</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>Можно продолжать на любом из компьютеров.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>Не удаётся отправить на «{0}»</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>Не удаётся скопировать с «{0}»</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>Не удаётся синхронизировать с «{0}»</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>Получены изменения с «{0}»</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>Проект обновлён.</value></data>
+  <data name="New_Title" xml:space="preserve"><value>На «{0}» есть новые изменения</value></data>
+  <data name="New_Message" xml:space="preserve"><value>При получении проект откроется заново.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>Получить</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>Проект изменён на обоих компьютерах</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>После последней синхронизации он изменён на этом компьютере и на «{0}».</value></data>
+  <data name="Both_History" xml:space="preserve"><value>Неиспользованная версия останется в истории версий.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>Неиспользованная версия сохранится как отдельный проект.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>Взять версию с «{0}»</value></data>
+  <data name="UseThis" xml:space="preserve"><value>Взять версию с этого компьютера</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>Открыт и на «{0}»</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>Если менять его на обоих, позже придётся выбрать одну из версий.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>Продолжить здесь</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>Когда компьютеры соединятся, всё продолжится автоматически.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>На этом компьютере недостаточно свободного места.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>Beutl на этом компьютере слишком старый и не может открыть этот проект.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>Не удалось сохранить проект на этом компьютере.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>Beutl на «{0}» слишком старый и не может синхронизировать проекты.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>Не удалось сохранить проект на «{0}».</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>«{0}» не может прочитать файлы проекта.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>Не удаётся прочитать файлы проекта.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>Файл «{0}» находится вне папки проекта.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>Имя «{0}» допустимо не на всех компьютерах.</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>Другая копия этого проекта уже синхронизируется.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>Не удаётся прочитать «{0}».</value></data>
+  <data name="Arriving" xml:space="preserve"><value>Получение {0}: {1}</value></data>
+</root>

@@ -466,7 +466,7 @@
                                        VerticalAlignment="Center"
                                        ClipToBounds="True"
                                        Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                       Text="{Binding Name.Value}"
+                                       Text="{Binding ShownName.Value}"
                                        TextTrimming="CharacterEllipsis" />
                         </Border>
                         <TextBox x:Name="textBox"

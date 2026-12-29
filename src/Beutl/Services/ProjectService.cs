@@ -421,7 +421,7 @@ public sealed partial class ProjectService : IDisposable
         // A close requested while a project is still being created finds no session to target; the creation it
         // cancels brings its project up in the transition this waits for.
         bool creationWasRunning = target is null && CurrentTransition?.Owner is ProjectCreation;
-        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        long openAttemptsBefore = GetLastOpenRequest();
         // Cancel the opens that predate this close before the barrier wait: one can finish while the close waits,
         // and the later cancellation cannot remove an open that has already loaded its project.
         CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
@@ -464,7 +464,7 @@ public sealed partial class ProjectService : IDisposable
         bool closeProjectsOpenedWhileWaiting = false)
     {
         ProjectSession[] targets = Sessions.Sessions.ToArray();
-        long openAttemptsBefore = CurrentOpenAttemptSequence();
+        long openAttemptsBefore = GetLastOpenRequest();
         // Cancel the opens that predate this close before the barrier wait, as in CloseProjectAsync.
         CancelPendingOpenAttemptExcept(this, cancelPendingOpens: true, cancelOpenAttemptsThrough: openAttemptsBefore);
         await using ProjectTransitionScope transition = await BeginCloseTransitionAsync(
@@ -538,7 +538,7 @@ public sealed partial class ProjectService : IDisposable
             // The session the request targets, which can go away while its export finishes, and the open requests
             // made before this close; one requested meanwhile still shows its own project.
             ProjectSession? target = Sessions.Find(expectedProject);
-            long openAttemptsBefore = CurrentOpenAttemptSequence();
+            long openAttemptsBefore = GetLastOpenRequest();
 
             // Unloading a session the editor does not show must not cancel a request to open another project. Which
             // one it is can change while the close waits, as a switch running meanwhile deactivates the active

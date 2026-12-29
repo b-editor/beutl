@@ -330,6 +330,7 @@ public sealed partial class EditViewModel
         CaptureSavedMediaUris();
         ScheduleMediaFingerprints();
         NotifyMissingMedia();
+        FollowArrivingFiles();
         NotifyRecoveryProtectedElements();
         StartHtmlCompositions();
 

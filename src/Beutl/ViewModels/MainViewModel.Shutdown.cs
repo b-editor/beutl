@@ -239,7 +239,7 @@ public partial class MainViewModel
         // CompleteShutdownAsync wait up to five seconds for the package installer to go idle before the hand-off.
         try
         {
-            BindProjectSync(null);
+            BindProjectSync(null, null);
             _idleUnloader.Dispose();
         }
         catch (Exception ex)
