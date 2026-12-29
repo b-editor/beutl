@@ -25,6 +25,10 @@ public interface IPreviewPlayer
     /// </summary>
     IDisposable AcquireCleanPreview() => Disposable.Empty;
 
+    internal void RefreshNodePreview()
+    {
+    }
+
     IObservable<Unit> AfterRendered { get; }
 
     IReadOnlyReactiveProperty<bool> IsPlaying { get; }

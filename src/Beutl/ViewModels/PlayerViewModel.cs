@@ -463,6 +463,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     IDisposable IPreviewPlayer.AcquireCleanPreview() => AcquireCleanPreview();
 
+    void IPreviewPlayer.RefreshNodePreview()
+    {
+        Interlocked.Exchange(ref _nodePreviewPending, 1);
+        QueueRender();
+    }
+
     IObservable<Unit> IPreviewPlayer.AfterRendered => AfterRendered;
 
     IReadOnlyReactiveProperty<bool> IPreviewPlayer.IsPlaying => IsPlaying;

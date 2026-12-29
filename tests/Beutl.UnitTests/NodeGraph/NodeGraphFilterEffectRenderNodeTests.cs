@@ -370,7 +370,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         using NodeGraphFilterEffect.Resource resource = graph.Resource;
         resource.IsEnabled = false;
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(graph.Preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = graph.Preview.AcquirePreview();
         using Ref<Bitmap> previous = Ref<Bitmap>.Create(new Bitmap(1, 1));
         monitor.Value = previous;
         var source = new CountingOpaqueSourceRenderNode(bounds);
@@ -398,7 +398,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         var graph = BuildUtilityGraph(connectPreview: true);
         using NodeGraphFilterEffect.Resource resource = graph.Resource;
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(graph.Preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = graph.Preview.AcquirePreview();
         Ref<Bitmap> previous = Ref<Bitmap>.Create(new Bitmap(1, 1));
         monitor.Value = previous;
 
@@ -446,7 +446,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         var graph = BuildUtilityGraph(connectPreview: false);
         using NodeGraphFilterEffect.Resource resource = graph.Resource;
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(graph.Preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = graph.Preview.AcquirePreview();
         Ref<Bitmap> previous = Ref<Bitmap>.Create(new Bitmap(1, 1));
         monitor.Value = previous;
 
@@ -485,7 +485,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Connect(outputNode.InputPort, emptyNode.Output);
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
         Ref<Bitmap> previous = Ref<Bitmap>.Create(new Bitmap(1, 1));
         monitor.Value = previous;
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 16, 12));
@@ -535,7 +535,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         var graph = BuildUtilityGraph(connectPreview: true);
         using NodeGraphFilterEffect.Resource resource = graph.Resource;
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(graph.Preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = graph.Preview.AcquirePreview();
         using Ref<Bitmap> previous = Ref<Bitmap>.Create(new Bitmap(1, 1));
         Bitmap previousBitmap = previous.Value;
         monitor.Value = previous;
@@ -605,7 +605,7 @@ public class NodeGraphFilterEffectRenderNodeTests
 
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 20, 10));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
         using var renderer = CreatePreviewRenderer(pipeline);
@@ -737,7 +737,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Nodes.Add(preview);
         model.Connect(preview.Input, input.Output);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = preview.AcquirePreview();
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
@@ -770,7 +770,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Nodes.Add(preview);
         model.Connect(preview.Input, sourceNode.Output);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(preview);
-        monitor.IsEnabled.Value = true;
+        using var viewer = preview.AcquirePreview();
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
@@ -803,7 +803,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Connect(outputNode.InputPort, inputNode.Output);
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
 
         var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(
@@ -843,7 +843,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Connect(outputNode.InputPort, clearNode.Output);
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
         var source = new CountingOpaqueSourceRenderNode(new Rect(0, 0, 16, 12));
         using var pipeline = ScaleRecordingTestHelper.Pipeline(source, resource.CreateRenderNode());
         using var renderer = new RenderNodeRenderer(pipeline, new RenderNodeRenderRequest
@@ -888,7 +888,6 @@ public class NodeGraphFilterEffectRenderNodeTests
             model.Nodes.Add(previewNode);
             model.Connect(previewNode.Input, inputNode.Output);
             monitor = GetPreviewMonitor(previewNode);
-            monitor.IsEnabled.Value = true;
         }
         else
         {
@@ -896,6 +895,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             model.Nodes.Add(secondOutput);
             model.Connect(secondOutput.InputPort, inputNode.Output);
         }
+
+        using var viewer = model.Nodes.OfType<PreviewNode>().SingleOrDefault()?.AcquirePreview();
 
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var content = new Rect(60, 60, 80, 80);
@@ -972,7 +973,6 @@ public class NodeGraphFilterEffectRenderNodeTests
             var previewNode = new PreviewNode();
             model.Nodes.Add(previewNode);
             model.Connect(previewNode.Input, inputNode.Output);
-            GetPreviewMonitor(previewNode).IsEnabled.Value = true;
         }
         else
         {
@@ -980,6 +980,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             model.Nodes.Add(secondOutput);
             model.Connect(secondOutput.InputPort, inputNode.Output);
         }
+
+        using var viewer = model.Nodes.OfType<PreviewNode>().SingleOrDefault()?.AcquirePreview();
 
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var source = new CountingOpaqueSourceRenderNode(new Rect(3, 5, 24, 18));
@@ -1079,8 +1081,8 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Connect(firstPreview.Input, inputNode.Output);
         model.Connect(secondPreview.Input, inputNode.Output);
         model.Connect(outputNode.InputPort, inputNode.Output);
-        GetPreviewMonitor(firstPreview).IsEnabled.Value = true;
-        GetPreviewMonitor(secondPreview).IsEnabled.Value = true;
+        using var firstPreviewViewer = firstPreview.AcquirePreview();
+        using var secondPreviewViewer = secondPreview.AcquirePreview();
         using var resource = (NodeGraphFilterEffect.Resource)effect.ToResource(CompositionContext.Default);
         var bounds = new Rect(0, 0, 18, 12);
         var source = new CountingOpaqueSourceRenderNode(bounds);
@@ -1172,7 +1174,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Nodes.Add(previewNode);
         model.Connect(previewNode.Input, sourceNode.Output);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
         using var snapshot = new GraphSnapshot();
 
         var context = new CompositionContext(MediaTime.Zero)
@@ -1209,7 +1211,7 @@ public class NodeGraphFilterEffectRenderNodeTests
         model.Nodes.Add(previewNode);
         model.Connect(previewNode.Input, sourceNode.Output);
         NodeMonitor<Ref<Bitmap>?> monitor = GetPreviewMonitor(previewNode);
-        monitor.IsEnabled.Value = true;
+        using var viewer = previewNode.AcquirePreview();
         using var snapshot = new GraphSnapshot();
 
         var context = new CompositionContext(MediaTime.Zero)
@@ -1262,7 +1264,6 @@ public class NodeGraphFilterEffectRenderNodeTests
             var previewNode = new PreviewNode();
             model.Nodes.Add(previewNode);
             model.Connect(previewNode.Input, sourceNode.Output);
-            GetPreviewMonitor(previewNode).IsEnabled.Value = true;
         }
         else
         {
@@ -1270,6 +1271,8 @@ public class NodeGraphFilterEffectRenderNodeTests
             model.Nodes.Add(measureNode);
             model.Connect(measureNode.Input, sourceNode.Output);
         }
+
+        using var viewer = model.Nodes.OfType<PreviewNode>().SingleOrDefault()?.AcquirePreview();
 
         using var snapshot = new GraphSnapshot();
         var context = new CompositionContext(MediaTime.Zero)
