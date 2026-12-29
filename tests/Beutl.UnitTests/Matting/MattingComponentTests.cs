@@ -267,8 +267,9 @@ public sealed class MattingComponentTests
     [Test]
     public async Task A_download_that_the_user_canceled_waits_to_be_asked_for()
     {
-        var never = new TaskCompletionSource();
-        var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(_library, never.Task)));
+        // It never answers. What it has for the model would be the wrong file, which can fail before it is canceled.
+        var never = new TaskCompletionSource<HttpResponseMessage>();
+        var server = new FakeServer((_, token) => never.Task.WaitAsync(token));
         using MatteModels models = Models(server);
         models.Download(MatteModelNames.BiRefNet, isAskedFor: false);
 
