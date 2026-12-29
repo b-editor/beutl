@@ -84,6 +84,30 @@ public sealed class LibraryEntryMenuTests
         });
     }
 
+    // Avalonia opens a menu with it on Windows only, and the platform of the tests is like the others.
+    [AvaloniaTest]
+    public void Shift_F10_opens_the_menu_too()
+    {
+        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig, null);
+        library.SelectedKind.Value = LibraryKind.Effects;
+        using var host = new ControlHost(new LibraryTabView { DataContext = library }, 380, 480);
+        HeadlessTestHelpers.Render(3);
+        LibraryEntryControl control = Entries(host).First();
+        control.Focus(NavigationMethod.Tab);
+
+        Press(host, Key.F10);
+        Assert.That(Menu(host), Is.Empty);
+        Press(host, Key.F10, RawInputModifiers.Shift);
+        Choose(host, Strings.NewToolTab_Pinned);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(EntryOf(control).IsPinned.Value, Is.True);
+            Assert.That(Focused(host), Is.SameAs(control));
+            Assert.That(control.Classes, Does.Contain(":focus-visible"));
+        });
+    }
+
     // The pointer stays on the entry when the menu is a window of its own. Here the menu is drawn over the entry and takes the
     // pointer, so the entry is kept as it is under it.
     [AvaloniaTest]
@@ -287,10 +311,10 @@ public sealed class LibraryEntryMenuTests
 
     private static bool IsPinnedChecked(ControlHost host) => Menu(host).OfType<FAToggleMenuFlyoutItem>().Single().IsChecked;
 
-    private static void Press(ControlHost host, Key key)
+    private static void Press(ControlHost host, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
-        host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
-        host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+        host.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        host.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
         HeadlessTestHelpers.Render(3);
     }
 

@@ -182,6 +182,16 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
         await AddAsync();
     }
 
+    // Avalonia opens a menu with Shift+F10 on Windows only, and a Mac keyboard has no menu key.
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Handled || e.Key != Key.F10 || e.KeyModifiers != KeyModifiers.Shift || !ReferenceEquals(e.Source, this)) return;
+
+        e.Handled = true;
+        RaiseEvent(new ContextRequestedEventArgs());
+    }
+
     protected override async void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
