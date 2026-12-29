@@ -259,6 +259,48 @@ public sealed class BackgroundMatteServiceTests
     }
 
     [Test]
+    public void A_render_makes_the_matte_of_a_picture_again_that_is_damaged()
+    {
+        using Bitmap picture = Gray(3);
+        BackgroundMatteRequest request = Request(waits: true);
+        using (var models = new Models())
+        using (BackgroundMatteService service = Create(models))
+            service.FindForPicture(picture, request);
+        DamageMattes();
+
+        using var later = new Models();
+        using BackgroundMatteService again = Create(later);
+        BackgroundMatte? matte = again.FindForPicture(picture, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(matte?.Values[0], Is.EqualTo(Model.ValueOf(3)));
+            Assert.That(later.Seen, Is.EqualTo(new[] { 3 }));
+        });
+    }
+
+    [TestCase(MatteModelNames.BiRefNetForStandard)]
+    [TestCase(MatteModelNames.Vision)]
+    public void A_render_makes_the_matte_of_a_frame_again_that_is_damaged(string there)
+    {
+        BackgroundMatteRequest request = Request(waits: true, reducesFlicker: false);
+        using (var models = new Models { Standard = there })
+        using (BackgroundMatteService service = Create(models))
+            service.FindForFile(Frame(4), request);
+        DamageMattes();
+
+        using var later = new Models { Standard = MatteModelNames.BiRefNetForStandard };
+        using BackgroundMatteService again = Create(later);
+        BackgroundMatte? matte = again.FindForFile(Frame(4), request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(matte?.Values[0], Is.EqualTo(Model.ValueOf(4)));
+            Assert.That(later.Seen, Is.EqualTo(new[] { 4 }));
+        });
+    }
+
+    [Test]
     public void What_a_project_cannot_take_goes_to_the_cache()
     {
         using (var models = new Models())
@@ -388,6 +430,17 @@ public sealed class BackgroundMatteServiceTests
         var decoders = new DecoderRegistry(new());
         decoders.Register(new NumberedDecoder());
         return new BackgroundMatteService(models, () => decoders, Path.Combine(_folder, "cache"), time);
+    }
+
+    // The data of the only matte in each file, after the headers of the file and the matte.
+    private void DamageMattes()
+    {
+        foreach (string file in Directory.GetFiles(Path.Combine(ProjectFolder, ".beutl", "mattes")))
+        {
+            byte[] bytes = File.ReadAllBytes(file);
+            bytes.AsSpan(8 + 20).Fill(0xFF);
+            File.WriteAllBytes(file, bytes);
+        }
     }
 
     // Tells the number of a frame, which is its brightness.

@@ -117,12 +117,16 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         SKBitmap copy = MattePictures.Create(picture);
         UInt128 key = MattePictures.GetKey(copy);
         (MatteFile File, string? Model)? found = Choose(request, DrawnPictures, key);
-        if (found is not { } chosen || chosen.File.Contains(key))
+        if (found is not { } chosen)
         {
             copy.Dispose();
-            if (found == null && request.Waits)
-                throw new BackgroundMatteException("No model finds subjects on this computer.");
-            return found?.File.TryGet(key, out BackgroundMatte? there) == true ? there : null;
+            return request.Waits ? throw new BackgroundMatteException("No model finds subjects on this computer.") : null;
+        }
+
+        if (chosen.File.TryGet(key, out BackgroundMatte? matte))
+        {
+            copy.Dispose();
+            return matte;
         }
 
         // Only what is there already comes from a model that is not of this computer.
@@ -134,7 +138,7 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         }
 
         Wait(new Job(chosen.File, key, model, null, null, copy, new()), request);
-        return chosen.File.TryGet(key, out BackgroundMatte? matte) ? matte : null;
+        return chosen.File.TryGet(key, out matte) ? matte : null;
     }
 
     public void Dispose()
@@ -179,11 +183,13 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
     //
     // The models do not agree on every hair, so one video has the mattes of one of them. What another computer made with a model of its own
     // is used as long as nothing is missing in it that was asked for. Then all of the video is done here.
+    //
+    // The matte is read, not only looked up, since one that is damaged is missing as well.
     private (MatteFile File, string? Model)? Choose(in BackgroundMatteRequest request, string source, UInt128 key)
     {
         string? own = _models.GetName(request.Accuracy);
         MatteFile? ownFile = own == null ? null : GetFile(request.Folder, source, own);
-        if (ownFile?.Contains(key) == true)
+        if (ownFile?.TryGet(key, out _) == true)
             return (ownFile, own);
 
         // The same model makes the same mattes for the other accuracy.
@@ -191,11 +197,11 @@ public sealed class BackgroundMatteService : IBackgroundMatteProvider, IDisposab
         {
             string twin = own == MatteModelNames.BiRefNet ? MatteModelNames.BiRefNetForStandard : MatteModelNames.BiRefNet;
             MatteFile twinFile = GetFile(request.Folder, source, twin);
-            if (twinFile.Contains(key))
+            if (twinFile.TryGet(key, out _))
                 return (twinFile, twin);
         }
 
-        if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.Contains(key))
+        if (ownFile?.IsEmpty != false && GetForeignFile(request, source, own) is { } foreign && foreign.TryGet(key, out _))
             return (foreign, null);
         return ownFile == null ? null : (ownFile, own);
     }
