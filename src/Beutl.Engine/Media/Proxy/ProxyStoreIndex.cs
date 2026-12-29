@@ -8,7 +8,8 @@ public sealed record ProxyStoreIndex
     // 5: Media Foundation read non-square-pixel frames at their display size, so older proxies can contain distorted rows.
     // 6: Transfer interpretation uses the original color tags. Proxy entries also carry the deinterlace
     //    settings they were generated with, the original scan order and duration, and the effective processing status.
-    public const int CurrentVersion = 6;
+    // 7: Media Foundation missed color tags that only an H.264 stream carried, so older proxies can hold BT.601 colors.
+    public const int CurrentVersion = 7;
 
     public int Version { get; init; } = CurrentVersion;
 
