@@ -42,17 +42,18 @@ internal sealed partial class ProjectSynchronizer
 
     // ---- as the one that gives it
 
-    // What another computer gets of the history when it has the commits that are known there, or null when it cannot have one.
-    private async Task<(RemoteComputerProjectHistory? History, RemoteContentFile? Commits, IReadOnlyList<RemoteContentFile> Media)> ExportHistoryAsync(
+    // What another computer gets of the history when it has the commits that are known there, or null when it cannot have one. HasFailed is
+    // set when it can have one the next time.
+    private async Task<(RemoteComputerProjectHistory? History, RemoteContentFile? Commits, IReadOnlyList<RemoteContentFile> Media, bool HasFailed)> ExportHistoryAsync(
         Guid id, string file, IReadOnlyList<string>? known, CancellationToken cancellationToken)
     {
-        if (!ProjectHistory.IsThere(file)) return (null, null, []);
+        if (!ProjectHistory.IsThere(file)) return (null, null, [], false);
 
         string path = _files.GetOfferPath(id);
         try
         {
             using ProjectHistory? own = await _services.OpenHistoryAsync(file, cancellationToken).ConfigureAwait(false);
-            if (own is not { Exists: true }) return (null, null, []);
+            if (own is not { Exists: true }) return (null, null, [], false);
 
             SharedHistory? history = known is null ? null : await own.Git.ExportHistoryAsync(path, known, cancellationToken).ConfigureAwait(false);
             return (
@@ -64,13 +65,13 @@ internal sealed partial class ProjectSynchronizer
                     .. (history?.Media ?? await own.Git.FindMediaAsync(cancellationToken).ConfigureAwait(false))
                         .Select(media => (media.Value.Sha256, File: new FileInfo(media.Key))).Where(media => media.File.Exists)
                         .Select(media => new RemoteContentFile(new RemoteContent(media.Sha256, media.File.Length), media.File.FullName)).Where(file => file.Content.IsValid),
-                ]);
+                ], false);
         }
         catch (Exception ex) when (IsGitFailure(ex))
         {
             _logger.LogWarning(ex, "Could not give the version history of a project to another computer. File: {File}", file);
             Delete(path);
-            return (null, null, []);
+            return (null, null, [], true);
         }
     }
 

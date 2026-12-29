@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Agents;
+using Beutl.Editor.VersionControl;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -278,5 +279,7 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
     public override Task<(bool HasGit, bool HasLfs)> FindGitAsync(CancellationToken cancellationToken) => Task.FromResult((HasGit, HasGitLfs));
 
     public override Task<ProjectHistory?> OpenHistoryAsync(string file, CancellationToken cancellationToken)
-        => HasGit ? ProjectHistory.OpenAsync(file, TestGit.CreateLocator(HasGitLfs), TestGit.CreateRunner, cancellationToken) : Task.FromResult<ProjectHistory?>(null);
+        => HasGit ? ProjectHistory.OpenAsync(file, TestGit.CreateLocator(HasGitLfs), CreateRunner, cancellationToken) : Task.FromResult<ProjectHistory?>(null);
+
+    public Func<string, IGitCliRunner> CreateRunner { get; set; } = TestGit.CreateRunner;
 }

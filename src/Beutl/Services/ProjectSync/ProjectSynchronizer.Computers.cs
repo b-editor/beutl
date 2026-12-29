@@ -324,7 +324,7 @@ internal sealed partial class ProjectSynchronizer
 
             ProjectReading reading = await ReadCopyAsync(entry, _closing.Token).ConfigureAwait(false);
             SyncedProject info = entry.Info;
-            (RemoteComputerProjectHistory? history, RemoteContentFile? commits, IReadOnlyList<RemoteContentFile> media) =
+            (RemoteComputerProjectHistory? history, RemoteContentFile? commits, IReadOnlyList<RemoteContentFile> media, bool hasFailed) =
                 await ExportHistoryAsync(id, file, parameters.Commits, _closing.Token).ConfigureAwait(false);
             string path = _files.GetOfferPath(id);
             RemoteContent version = await ProjectVersionFile.WriteAsync(
@@ -350,8 +350,9 @@ internal sealed partial class ProjectSynchronizer
             }
 
             before?.Dispose();
-            // The user can have chosen a version meanwhile, and what is replaced by that is not in the offered one.
-            return new RemoteComputerProjectOffer(Describe(entry, computer, info), version, commits?.Content, transcripts?.Content);
+            // The user can have chosen a version meanwhile, and what is replaced by that is not in the offered one. With a commit and without
+            // a history, it would say that there will never be one.
+            return new RemoteComputerProjectOffer(Describe(entry, computer, hasFailed ? info with { Commit = null } : info), version, commits?.Content, transcripts?.Content);
         }
         catch (ProjectNotSyncableException ex)
         {
@@ -570,6 +571,7 @@ internal sealed partial class ProjectSynchronizer
         var files = new List<RemoteContentFile> { new(offer.Version, coming) };
         if (withCommits) files.Add(new RemoteContentFile(offer.Commits!, comingCommits));
         if (withThreads) files.Add(new RemoteContentFile(offer.Threads!, comingThreads));
+        if (isLater) EnsureRoom(path, files.Sum(GetMissing));
         await connection.ReceiveAsync(files, null, cancellationToken).ConfigureAwait(false);
         // One that cannot be read is no version.
         RemoteComputerProjectVersion version = await ProjectVersionFile.ReadAsync(coming, cancellationToken).ConfigureAwait(false);
@@ -831,7 +833,6 @@ internal sealed partial class ProjectSynchronizer
 
             if (hasLaterParts)
             {
-                EnsureRoom(_files.GetCommitsPath(entry.Id, partner.Key), (offer.Commits?.Size ?? 0) + (offer.Threads?.Size ?? 0));
                 // By now it can be a later version. Its documents are what the commits belong to.
                 await ReceiveVersionAsync(connection, entry, partner.Key, offer, offer.Commits is not null, offer.Threads is not null, hasGit: commits is not null, isLater: true, closing).ConfigureAwait(false);
                 Track(TakeInAsync(entry));

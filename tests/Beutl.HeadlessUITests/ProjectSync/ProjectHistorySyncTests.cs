@@ -354,6 +354,25 @@ public sealed class ProjectHistorySyncTests
         Assert.That(ProjectHistory.IsThere(there), Is.False);
     }
 
+    [Test]
+    public async Task A_history_that_cannot_be_had_at_the_moment_comes_the_next_time([Values("bundle", "read-tree")] string command)
+    {
+        (string here, string there) = await ShareAsync("One");
+        await UntilSameAsync(here, there);
+        SyncedComputer computer = command == "bundle" ? _all.Laptop : _all.Studio;
+        var failed = new TaskCompletionSource();
+        computer.Drive.Services.CreateRunner = git => new TestGit.FailingRunner(TestGit.CreateRunner(git), command, () => failed.TrySetResult());
+        await EditAsync(_all.Laptop, here, "Two");
+        await failed.Task.WaitAsync(TestLimits.Hang);
+        computer.Drive.Services.CreateRunner = TestGit.CreateRunner;
+
+        await _all.Studio.Sync.SynchronizeAsync(_all.Studio.Sync.Find(there)!.Id, _all.Laptop.Key, CancellationToken.None);
+
+        await SyncedComputer.UntilAsync(
+            () => _all.Studio.Sync.Find(there)!.Commit == _all.Laptop.Sync.Find(here)!.Commit, () => $"{Describe(_all.Laptop, here)}\n{Describe(_all.Studio, there)}");
+        Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("Two"));
+    }
+
     // The history has one name for the project file.
     [Test]
     public async Task A_new_name_of_a_project_comes_with_the_history()

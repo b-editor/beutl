@@ -36,6 +36,21 @@ internal static class TestGit
 
     public static IGitCliRunner CreateRunner(string git) => new GitCliRunner(git, TestLimits.Hang, s_environment);
 
+    // Fails once with a command, as while another program uses the repository.
+    public sealed class FailingRunner(IGitCliRunner runner, string command, Action onFailed) : IGitCliRunner
+    {
+        public Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository, IReadOnlyList<string> arguments, GitCommandOptions options, CancellationToken cancellationToken, IProgress<string>? stderrProgress = null)
+        {
+            if (arguments[0] != command) return runner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress);
+
+            onFailed();
+            throw new GitOperationException(128, "fatal: unable to create a file: File exists.");
+        }
+
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository) => runner.GetRecoverableRepositoryLock(repository);
+    }
+
     // Begins to record versions of a project.
     public static Task InitializeAsync(SyncedComputer computer, string file) => UseAsync(computer, file, git => git.InitializeAsync(
         new InitOptions(new RepositoryInfo(Path.GetDirectoryName(file)!, Path.GetDirectoryName(file)!), UseLfsWhenAvailable: false) { Identity = new GitIdentity($"User of {computer.Name}", "user@localhost") },

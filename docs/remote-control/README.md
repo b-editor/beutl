@@ -850,7 +850,8 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   else.
 - **What of a history is not sent:** tags, remotes and their settings. A history stays where it is, and the project goes
   without it, when its repository has more than the project in it, lacks older commits, is in the middle of a merge, or has
-  links in it. The same goes for media in Git LFS and a client that has no Git LFS.
+  links in it. The same goes for media in Git LFS and a client that has no Git LFS. When the host only cannot read the
+  history at the moment, the `state` of its answer has no `commit`, and the client asks for it again another time.
 - **What the history says of files elsewhere:** its documents have the names that the first computer had for them (`reference`
   of a source). The others know in `.git/beutl/shared-files.json` where theirs are, so that nothing looks changed.
   `.git/beutl/shared-computers.json` has the names of the computers that made the versions. Neither is in a commit, as a commit
