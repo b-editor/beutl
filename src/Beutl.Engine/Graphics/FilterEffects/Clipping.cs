@@ -117,13 +117,13 @@ public sealed partial class Clipping : FilterEffect
                     .WithY(target.Bounds.Y + thickness.Top - pointY);
                 if (thickness.Left > 0)
                 {
-                    newBounds = newBounds.WithX(target.Bounds.X + MathF.Floor(thickness.Left));
+                    newBounds = newBounds.WithX(target.Bounds.X + ToWholePixel(thickness.Left, w));
                     pointX = 0;
                 }
 
                 if (thickness.Top > 0)
                 {
-                    newBounds = newBounds.WithY(target.Bounds.Y + MathF.Floor(thickness.Top));
+                    newBounds = newBounds.WithY(target.Bounds.Y + ToWholePixel(thickness.Top, w));
                     pointY = 0;
                 }
 
@@ -153,6 +153,11 @@ public sealed partial class Clipping : FilterEffect
 
         data.edges.Trim(data.autoClip ? count : 0);
     }
+
+    // The start of the device pixel that a cut falls in. A margin counted in device pixels can come back from logical units
+    // just under the whole number it was, and is still that pixel.
+    private static float ToWholePixel(float cut, float w)
+        => CustomFilterEffectContext.StartPastRounding((int)MathF.Floor(cut * w), cut, w) / w;
 
     public new partial class Resource
     {
