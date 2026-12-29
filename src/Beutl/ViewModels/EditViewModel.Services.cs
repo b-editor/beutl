@@ -87,6 +87,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.Helpers.IFullScaleFrameRenderer>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewEyedropper>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
+        .Add<Beutl.Editor.Components.Helpers.IPreviewSubjectPicker>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
         .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.Helpers.IExtensionFinder>(() => EditorService.AppServices.GetService<AppRuntime>())

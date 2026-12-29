@@ -1,0 +1,157 @@
+﻿using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using Avalonia.Threading;
+using Beutl.Editor;
+using Beutl.Editor.Components.BackgroundMattes;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Rendering;
+using Beutl.Media;
+using Beutl.Media.Mattes;
+using Beutl.ProjectSystem;
+using Reactive.Bindings;
+
+namespace Beutl.ViewModels;
+
+public partial class PlayerViewModel : IPreviewSubjectPicker
+{
+    private readonly ReactivePropertySlim<BackgroundRemoval?> _pickingSubjects = new();
+    private readonly ReactivePropertySlim<BackgroundRemoval?> _pickingFailed = new();
+    private CompositeDisposable? _pickingSubscriptions;
+
+    // The picking that goes on, or null.
+    internal ReactivePropertySlim<SubjectPickingSession?> SubjectPicking { get; } = new();
+
+    IReadOnlyReactiveProperty<BackgroundRemoval?> IPreviewSubjectPicker.PickingSubjects => _pickingSubjects;
+
+    IReadOnlyReactiveProperty<BackgroundRemoval?> IPreviewSubjectPicker.PickingFailed => _pickingFailed;
+
+    public void StartPickingSubjects(BackgroundRemoval effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        if (_isDisposing || IsFrameOnlyView.Value
+            || EditViewModel.GetService(typeof(BackgroundRemovalSession)) is not BackgroundRemovalSession mattes
+            || effect.FindHierarchicalParent<Element>() is not { } element)
+        {
+            return;
+        }
+
+        FinishPickingSubjects();
+        StopPuppetPinPlacement();
+        EndEffectComparison();
+        PointPick.Value?.Cancel();
+        PathEditor.FigureContext.Value = null;
+        SelectPreviewTool(PreviewTool.Move);
+        _pickingFailed.Value = null;
+        _ = Pause();
+
+        var session = new SubjectPickingSession(this, mattes, EditViewModel.HistoryManager, effect, element, _logger);
+        session.Failed += () =>
+        {
+            if (SubjectPicking.Value != session) return;
+
+            FinishPickingSubjects();
+            _pickingFailed.Value = effect;
+        };
+        var subscriptions = new CompositeDisposable();
+        _pickingSubscriptions = subscriptions;
+        SubjectPicking.Value = session;
+        _pickingSubjects.Value = effect;
+
+        // Playing, another element and another tool end picking, and keep the clicks.
+        IsPlaying.Where(static playing => playing).Subscribe(_ => FinishPickingSubjects()).DisposeWith(subscriptions);
+        _editorSelection.SelectedObject.Skip(1)
+            .Where(selected => !ReferenceEquals(FindElement(selected), element))
+            .Subscribe(_ => FinishPickingSubjects())
+            .DisposeWith(subscriptions);
+        // A hand that is held for a moment to pan is no other tool.
+        IsMoveMode.Where(move => !move && _toolAfterTemporaryHand is null)
+            .Subscribe(_ => FinishPickingSubjects())
+            .DisposeWith(subscriptions);
+        IsFrameOnlyView.Where(static frameOnly => frameOnly).Subscribe(_ => FinishPickingSubjects()).DisposeWith(subscriptions);
+        CurrentFrame.Skip(1).Subscribe(_ => session.Refresh()).DisposeWith(subscriptions);
+        AfterRendered.Subscribe(_ => Dispatcher.UIThread.Post(session.Refresh)).DisposeWith(subscriptions);
+
+        EventHandler changed = (_, _) => CheckPickedEffect(session);
+        element.Edited += changed;
+        mattes.Changed += changed;
+        Disposable.Create(() =>
+        {
+            element.Edited -= changed;
+            mattes.Changed -= changed;
+        }).DisposeWith(subscriptions);
+        session.Refresh();
+    }
+
+    public void FinishPickingSubjects()
+    {
+        if (SubjectPicking.Value is not { } session) return;
+
+        _pickingSubscriptions?.Dispose();
+        _pickingSubscriptions = null;
+        SubjectPicking.Value = null;
+        _pickingSubjects.Value = null;
+        session.Dispose();
+    }
+
+    // Ends picking and takes back the clicks that it added.
+    internal void CancelPickingSubjects()
+    {
+        if (SubjectPicking.Value is not { } session) return;
+
+        session.Revert();
+        FinishPickingSubjects();
+    }
+
+    private void CheckPickedEffect(SubjectPickingSession session)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => CheckPickedEffect(session));
+            return;
+        }
+
+        if (SubjectPicking.Value != session) return;
+
+        // With every subject kept again, or with the effect gone or behind another one, a click would do nothing.
+        if (session.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked
+            || !ReferenceEquals(session.Effect.FindHierarchicalParent<Element>(), session.Element)
+            || !BackgroundRemovalFinder.CanPick(session.Effect)
+            || Scene?.Children.Contains(session.Element) != true)
+        {
+            FinishPickingSubjects();
+            return;
+        }
+
+        session.Refresh();
+    }
+
+    private static Element? FindElement(object? selected)
+        => selected as Element ?? (selected as IHierarchical)?.FindHierarchicalParent<Element>();
+
+    // Where the preview has the picture that effect gets, from the pixels that it is drawn by to those of the frame, or null while the
+    // frame shows none.
+    internal async Task<Matrix?> FindSubjectPlacementAsync(BackgroundRemoval effect)
+    {
+        if (effect.FindHierarchicalParent<Drawable>() is not { } drawable || Scene is not { } scene) return null;
+
+        SceneRenderer renderer = EditViewModel.Renderer.Value;
+        Size frame = scene.FrameSize.Value.ToSize(1);
+        return await RenderThread.Dispatcher.InvokeAsync<Matrix?>(() =>
+        {
+            if (renderer.IsDisposed) return null;
+
+            (FrameFit Fit, PixelSize Size)? source = renderer.TryGetRenderedDrawableResource(drawable) switch
+            {
+                SourceVideo.Resource { Source: { } video } resource => (resource.FrameFit, video.LogicalFrameSize),
+                SourceImage.Resource { Source: { } image } resource => (resource.FrameFit, image.FrameSize),
+                _ => null,
+            };
+            if (source is not { } picture || renderer.GetLocalBoundary(drawable) is not var (_, transform)) return null;
+
+            float scale = picture.Fit.CalculateScale(frame, picture.Size.ToSize(1));
+            return Matrix.CreateScale(scale, scale) * transform;
+        });
+    }
+}

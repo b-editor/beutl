@@ -124,6 +124,9 @@ internal static class BuiltInPropertyEditors
         Add<BackgroundRemovalAccuracy>(
             registry, p => new ValueEditorViewModel<BackgroundRemovalAccuracy>(p), () => new BackgroundRemovalAccuracyEditor(),
             surface => !surface.IsInNode());
+        Add<BackgroundRemovalSubjects>(
+            registry, p => new ValueEditorViewModel<BackgroundRemovalSubjects>(p), () => new BackgroundRemovalSubjectsEditor(),
+            surface => !surface.IsInNode());
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
         registry.Add(new PropertyEditorRegistration

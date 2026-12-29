@@ -329,6 +329,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Nessun soggetto trovato</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Il soggetto non si vede da {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Vai</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Scegli di nuovo nell'anteprima</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Clic per aggiungere, {0}+clic per rimuovere, Invio per terminare</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Impossibile scegliere i soggetti</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>

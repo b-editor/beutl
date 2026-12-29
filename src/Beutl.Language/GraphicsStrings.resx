@@ -330,6 +330,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>No subject found</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>The subject is not seen from {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Go to</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Pick again in preview</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Click to add, {0}+click to remove, Enter to finish</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Could not pick subjects</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma Key</value>
   </data>

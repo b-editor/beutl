@@ -329,6 +329,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>No se encontró ningún sujeto</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>El sujeto no se ve desde {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Ir</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Volver a elegir en la vista previa</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Clic para añadir, {0}+clic para quitar, Intro para terminar</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>No se pueden elegir sujetos</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Clave de luminancia</value>
   </data>

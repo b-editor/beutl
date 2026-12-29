@@ -329,6 +329,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Kein Motiv gefunden</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Ab {0} ist das Motiv nicht zu sehen</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>In der Vorschau neu wählen</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Klicken fügt hinzu, {0}+Klick entfernt, Enter beendet</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Motive nicht wählbar</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma-Key</value>
   </data>

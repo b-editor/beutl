@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -14,6 +15,8 @@ public abstract class SwitchEditor : PropertyEditor
 
     private TabStrip? _switch;
     private bool _isShowingValue;
+    // The word that was taken when the pointer went down on the switch.
+    private int _takenAtPress = -1;
 
     protected override Type StyleKeyOverride => typeof(SwitchEditor);
 
@@ -26,11 +29,17 @@ public abstract class SwitchEditor : PropertyEditor
     // Takes the word that the user chose, which is the Tag of its item.
     private protected abstract void Choose(object choice);
 
+    // The word that was taken already was clicked.
+    private protected virtual void ChooseAgain(object choice)
+    {
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
         _switch?.SelectionChanged -= OnSelectionChanged;
         _switch?.Tapped -= OnTapped;
+        _switch?.RemoveHandler(PointerPressedEvent, OnSwitchPressed);
         _switch = e.NameScope.Get<TabStrip>("PART_Switch");
         foreach (TabStripItem item in CreateItems())
         {
@@ -42,6 +51,8 @@ public abstract class SwitchEditor : PropertyEditor
         ShowValue();
         _switch.SelectionChanged += OnSelectionChanged;
         _switch.Tapped += OnTapped;
+        // Before the switch takes the word that is pressed.
+        _switch.AddHandler(PointerPressedEvent, OnSwitchPressed, RoutingStrategies.Tunnel);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -75,9 +86,14 @@ public abstract class SwitchEditor : PropertyEditor
         if (!_isShowingValue && _switch?.SelectedItem is TabStripItem { Tag: { } choice }) Choose(choice);
     }
 
+    private void OnSwitchPressed(object? sender, PointerPressedEventArgs e) => _takenAtPress = _switch?.SelectedIndex ?? -1;
+
     // The one that is taken already can be asked for again, as after the picture was moved.
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if ((e.Source as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true) is { Tag: { } choice }) Choose(choice);
+        if ((e.Source as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true) is not { Tag: { } choice } item) return;
+
+        Choose(choice);
+        if (_takenAtPress >= 0 && _switch?.Items.IndexOf(item) == _takenAtPress) ChooseAgain(choice);
     }
 }

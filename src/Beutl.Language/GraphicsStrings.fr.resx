@@ -329,6 +329,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Aucun sujet détecté</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Le sujet n'est plus visible à partir de {0}</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Aller</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Choisir à nouveau dans l'aperçu</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Clic pour ajouter, {0}+clic pour retirer, Entrée pour terminer</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Impossible de choisir les sujets</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Incrustation luma</value>
   </data>

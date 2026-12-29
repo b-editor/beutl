@@ -236,6 +236,12 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
+        if (HandleSubjectPickKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_mouseState is not null)
         {
             _mouseState.OnKeyDown(e);

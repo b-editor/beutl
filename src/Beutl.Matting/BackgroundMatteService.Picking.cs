@@ -59,10 +59,7 @@ public sealed partial class BackgroundMatteService
             if (mask.Presence <= 0 || !mask.Logits.Any(logit => logit > 0))
                 return null;
 
-            var values = new byte[ITrackerModel.MaskLength];
-            for (int i = 0; i < values.Length; i++)
-                values[i] = (byte)((255 / (1 + MathF.Exp(-mask.Logits[i]))) + 0.5f);
-            return new BackgroundMatte(ITrackerModel.MaskSide, ITrackerModel.MaskSide, values);
+            return ToMatte(mask.Logits);
         }
 
         public void Release()
@@ -71,6 +68,47 @@ public sealed partial class BackgroundMatteService
             _frame = null;
             picture.Dispose();
         }
+    }
+
+    // How sure the model is at each point of a mask.
+    private static BackgroundMatte ToMatte(float[] logits)
+    {
+        var values = new byte[ITrackerModel.MaskLength];
+        for (int i = 0; i < values.Length; i++)
+            values[i] = (byte)((255 / (1 + MathF.Exp(-logits[i]))) + 0.5f);
+        return new BackgroundMatte(ITrackerModel.MaskSide, ITrackerModel.MaskSide, values);
+    }
+
+    public IReadOnlyList<BackgroundMattePickedSubject> FindPickedSubjects(BackgroundMatteSubject subject, int frame)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        if (subject.Picks is not { } picks || _disposed.IsCancellationRequested)
+            return [];
+
+        string source;
+        try
+        {
+            source = _keys.Get(subject.Path, subject.Deinterlace);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "Could not read a video or an image to find its subjects");
+            return [];
+        }
+
+        var found = new List<BackgroundMattePickedSubject>();
+        foreach (IGrouping<int, BackgroundRemovalPick> number in picks.GroupBy(pick => pick.Subject).OrderBy(group => group.Key))
+        {
+            SubjectAnchors anchors = SubjectAnchors.Of(new BackgroundRemovalPicks(number), subject.IsStill);
+            if (anchors.IsEmpty)
+                continue;
+
+            SubjectAnchor anchor = anchors.Ruling(frame).Single();
+            if (GetTrackFile(subject.Folder, source, anchor).TryGet(frame, out TrackEntry? entry))
+                found.Add(new BackgroundMattePickedSubject(number.Key, entry!.IsThere ? ToMatte(entry.Logits) : null));
+        }
+
+        return found;
     }
 
     public bool CanPickSubjects => _models.HasTracker;

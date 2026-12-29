@@ -329,6 +329,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>Nie znaleziono obiektu</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Od {0} nie widać obiektu</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Przejdź</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>Wybierz ponownie w podglądzie</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Kliknij, aby dodać, {0}+klik, aby usunąć, Enter kończy</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Nie można wybrać obiektów</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>

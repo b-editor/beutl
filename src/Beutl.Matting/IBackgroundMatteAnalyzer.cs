@@ -89,6 +89,9 @@ public interface IBackgroundMatteAnalyzer
     // starts the download of the model that follows subjects, also again after it failed.
     ISubjectPicker OpenPicker(Bitmap picture);
 
+    // The masks of the picked subjects on a frame, as far as they have been followed to it. It reads the tracks from their files.
+    IReadOnlyList<BackgroundMattePickedSubject> FindPickedSubjects(BackgroundMatteSubject subject, int frame);
+
     void CancelPickerDownload();
 
     /// <summary>Gets the analysis of a file for a new owner, who then says which of its frames are wanted.</summary>
@@ -124,6 +127,9 @@ public interface IBackgroundMatteAnalysis : IDisposable
 
 // The download of the model that follows subjects, while it is fetched or after it failed.
 public sealed record BackgroundMattePickerDownload(long DownloadedBytes, long? DownloadSize, RuntimeComponentFailure? Failure);
+
+// One picked subject on a frame, as a matte like those of ISubjectPicker, or null where it is not on the frame.
+public sealed record BackgroundMattePickedSubject(int Subject, BackgroundMatte? Matte);
 
 // The subjects that clicks pick on one picture.
 public interface ISubjectPicker : IDisposable

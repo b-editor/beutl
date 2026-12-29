@@ -325,6 +325,21 @@
   <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
     <value>被写体が見つかりません</value>
   </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>{0}から被写体が見えません</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>プレビューで選び直す</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>クリックで追加、{0}+クリックで除外、Enterで完了</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>被写体を選べません</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>輝度キー</value>
   </data>

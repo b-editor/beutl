@@ -103,6 +103,83 @@ internal sealed class BackgroundRemovalSession : IDisposable
     // Whether the computer has two models, between which the accuracy chooses.
     public bool HasAccuracyChoice => _analyzer.HasAccuracyChoice;
 
+    // Whether this computer can follow picked subjects.
+    public bool CanPickSubjects => _analyzer.CanPickSubjects;
+
+    // The download that picking needs, while it is on its way or after it failed. Changed tells of it.
+    public BackgroundMattePickerDownload? PickerDownload => _analyzer.PickerDownload;
+
+    public void CancelPickerDownload() => _analyzer.CancelPickerDownload();
+
+    public ISubjectPicker OpenPicker(Bitmap picture) => _analyzer.OpenPicker(picture);
+
+    // The frame of the file that effect has at time, or null where element draws none with it then. See BackgroundRemovalFinder.
+    public async Task<BackgroundRemovalPicture?> FindPictureAsync(
+        Element element, MediaTime time, BackgroundRemoval effect, (BackgroundMatteSubject Subject, int Frame)? known,
+        CancellationToken cancellationToken)
+    {
+        if (_disposed.IsCancellationRequested)
+            return null;
+
+        return await RenderThread.Dispatcher.InvokeAsync(
+            () => _disposed.IsCancellationRequested ? null : _finder.FindPicture(element, time, effect, known, cancellationToken),
+            ct: cancellationToken);
+    }
+
+    // The picked subjects of a frame as far as they have been followed to it.
+    public Task<IReadOnlyList<BackgroundMattePickedSubject>> FindPickedSubjectsAsync(BackgroundMatteSubject subject, int frame)
+        => Task.Run(() => _analyzer.FindPickedSubjects(subject, frame));
+
+    // The first time of the scene at which effect shows a frame without one of its picked subjects, or null where none is known.
+    public MediaTime? FindFirstHidden(BackgroundRemoval effect)
+    {
+        MediaTime? first = null;
+        foreach (ElementFrames frames in _elements.Values)
+        {
+            foreach (Track track in frames.Tracks)
+            {
+                if (!ReferenceEquals(track.Effect, effect)
+                    || _analyses.GetValueOrDefault(track.Subject)?.Status.HiddenFrames is not { IsEmpty: false } hidden)
+                {
+                    continue;
+                }
+
+                int index = Array.FindIndex(track.Frames, frame => frame >= 0 && hidden.Contains(frame));
+                if (index >= 0 && (first == null || frames.TimeOf(index) < first))
+                    first = frames.TimeOf(index);
+            }
+        }
+
+        return first;
+    }
+
+    // Where the frames that have clicks are on element, as fractions of its length, or null where it has none.
+    public IReadOnlyList<double>? GetElementPicks(Element element)
+    {
+        if (!_elements.TryGetValue(element, out ElementFrames? frames) || element.Length.Value <= MediaTime.Zero)
+            return null;
+
+        double length = element.Length.Value.ToSeconds();
+        double start = element.Start.Value.ToSeconds();
+        var marks = new SortedSet<double>();
+        foreach (Track track in frames.Tracks)
+        {
+            if (track.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked)
+                continue;
+
+            var picked = track.Effect.Picks.Value.Select(pick => pick.Frame).ToHashSet();
+            for (int i = 0; i < frames.Count; i++)
+            {
+                // A frame that stays for a while, as with a freeze frame, has one mark, where it begins.
+                int frame = track.Frames[i];
+                if (picked.Contains(frame) && (i == 0 || track.Frames[i - 1] != frame))
+                    marks.Add(Math.Clamp((frames.TimeOf(i).ToSeconds() - start) / length, 0, 1));
+            }
+        }
+
+        return marks.Count == 0 ? null : [.. marks];
+    }
+
     public void Dispose()
     {
         if (_disposed.IsCancellationRequested)

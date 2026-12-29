@@ -243,15 +243,20 @@ public sealed partial class BackgroundMatteService
             MatteAdded?.Invoke(this, EventArgs.Empty);
     }
 
-    private string GetTrackPath(TrackPlan plan, SubjectAnchor anchor)
+    private string GetTrackPath(TrackPlan plan, SubjectAnchor anchor) => GetTrackPath(plan.Subject.Folder, plan.Sources.Source, anchor);
+
+    private string GetTrackPath(string? folder, string source, SubjectAnchor anchor)
     {
-        string name = $"{plan.Sources.Source}-{MatteModelNames.Tracker}-{anchor.Hash}{TrackExtension}";
-        return GetMatteFolder(plan.Subject.Folder) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
+        string name = $"{source}-{MatteModelNames.Tracker}-{anchor.Hash}{TrackExtension}";
+        return GetMatteFolder(folder) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
     }
 
     private TrackFile GetTrackFile(TrackPlan plan, SubjectAnchor anchor)
+        => GetTrackFile(plan.Subject.Folder, plan.Sources.Source, anchor);
+
+    private TrackFile GetTrackFile(string? folder, string source, SubjectAnchor anchor)
     {
-        string path = GetTrackPath(plan, anchor);
+        string path = GetTrackPath(folder, source, anchor);
         string cached = Path.Combine(_cacheFolder, Path.GetFileName(path));
         lock (_lock)
         {

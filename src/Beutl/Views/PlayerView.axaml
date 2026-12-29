@@ -532,6 +532,10 @@
                 <!--  What agents have just changed.  -->
                 <local:AgentMarkOverlay Name="agentMarkOverlay" />
 
+                <!--  The frame of the file and its subjects, while they are picked. It covers what the preview draws of the element and
+                      what is over it.  -->
+                <local:SubjectPickOverlay Name="subjectPickOverlay" />
+
                 <!--  What a click makes an input of the scene, and how many each element has given.  -->
                 <local:SceneInputPickOverlay Name="inputPickOverlay" />
 

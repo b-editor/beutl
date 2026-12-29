@@ -74,6 +74,16 @@
                          Maximum="1" />
         </StackPanel>
 
+        <ContentControl x:Name="subjects" IsVisible="False" />
+        <Button x:Name="pickButton"
+                Theme="{StaticResource PropertyActionButton}"
+                IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <icons:FluentIcon FontSize="16" Icon="CursorClick" />
+                <TextBlock VerticalAlignment="Center" Text="{x:Static lang:GraphicsStrings.BackgroundRemoval_PickAgain}" />
+            </StackPanel>
+        </Button>
+
         <ItemsControl x:Name="properties">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
