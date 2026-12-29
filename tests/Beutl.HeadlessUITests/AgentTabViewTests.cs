@@ -355,6 +355,77 @@ public sealed class AgentTabViewTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task NamedPlanStaysVisibleWhenUpdatedInLaterTurn()
+    {
+        using var theme = UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = CreateDockWindow(view, ThemeVariant.Dark, DockWidth, DockHeight);
+        try
+        {
+            window.Show();
+            int turnNumber = 0;
+            workspace.Bridge.Script = (request, _) =>
+            {
+                turnNumber++;
+                var now = DateTimeOffset.UtcNow;
+                if (turnNumber == 1)
+                {
+                    workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "inspect", "render_still", "beutl"));
+                    workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "inspect", AgentToolStatus.Completed));
+                    workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                        [new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
+                         new AgentPlanStep("Set the title fade", AgentPlanStepStatus.InProgress)], PlanId: "edit"));
+                    workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now,
+                        "I drafted the opening title plan."));
+                }
+                else
+                {
+                    workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "fade", "set_fade", "beutl"));
+                    workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "fade", AgentToolStatus.Completed));
+                    workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                        [new AgentPlanStep("Review the opening frame", AgentPlanStepStatus.Completed),
+                         new AgentPlanStep("Set the title fade", AgentPlanStepStatus.Completed),
+                         new AgentPlanStep("Check audio sync", AgentPlanStepStatus.InProgress)], PlanId: "edit"));
+                    workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now,
+                        "Applied the title fade and started checking audio sync."));
+                }
+                return Task.CompletedTask;
+            };
+
+            viewModel.Prompt = "Draft the opening title plan.";
+            await viewModel.SendAsync();
+            viewModel.Prompt = "Apply the title fade.";
+            await viewModel.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsRunning);
+            await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<MarkdownRenderer>()
+                .Count(renderer => renderer.DataContext is AgentAssistantItem && renderer.DocumentUpdate is not null) == 2);
+            FrameClock.SkipMotion(window);
+            HeadlessTestHelpers.Render(4);
+            HeadlessCapture.SaveIfRequested(view, string.Empty, "named-plan-multi-turn");
+
+            var workToggles = view.GetVisualDescendants().OfType<ToggleButton>()
+                .Where(toggle => toggle.Name == "TurnStatsToggle").ToArray();
+            bool Shows(string text) => view.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == text);
+            Assert.Multiple(() =>
+            {
+                Assert.That(workToggles, Has.Length.EqualTo(2));
+                Assert.That(workToggles.Select(toggle => toggle.IsChecked), Is.All.False);
+                Assert.That(Shows("Check audio sync"), Is.True);
+                Assert.That(Shows("2/3"), Is.True);
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
     private static async Task ExerciseTurnAsync(ThemeVariant variant)
     {
         using var theme = UseDockTheme(variant);
