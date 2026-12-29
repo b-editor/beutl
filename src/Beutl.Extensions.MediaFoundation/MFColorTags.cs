@@ -10,13 +10,39 @@ namespace Beutl.Extensions.MediaFoundation.Decoding;
 // Translates between Media Foundation's color attributes and Beutl's color tags.
 internal static class MFColorTags
 {
-    // The YUY2 output is 8-bit SDR, so HDR streams keep the whole untagged BT.601 limited-range sRGB reading.
+    internal static VideoColorTags Merge(VideoColorTags container, VideoColorTags stream)
+    {
+        // YUY2 is 8-bit SDR. Keep the HDR signal until the effective transfer is known.
+        var transfer = container.Transfer == BitmapColorTransfer.Unknown ? stream.Transfer : container.Transfer;
+        if (transfer is BitmapColorTransfer.Pq or BitmapColorTransfer.Hlg)
+            return default;
+
+        return new VideoColorTags(transfer,
+            container.Primaries == BitmapColorPrimaries.Unknown ? stream.Primaries : container.Primaries,
+            container.Matrix == VideoColorMatrix.Unknown ? stream.Matrix : container.Matrix,
+            container.Range == VideoColorRange.Unknown ? stream.Range : container.Range);
+    }
+
     internal static VideoColorTags Read(IMFMediaType type)
+    {
+        var container = ReadAttributes(type);
+        // The processed YUY2 type can drop a BT.2020 matrix and replace its transfer with BT.709.
+        // The MP4 source provides the original Annex B SPS and PPS on the native H.264 type.
+        if (type.GetGUID(MediaTypeAttributeKeys.Subtype, out Guid subtype).Success && subtype == VideoFormatGuids.H264
+            && type.GetBlobSize(MediaTypeAttributeKeys.MpegSequenceHeader, out uint size).Success && size > 0)
+        {
+            byte[] header = new byte[size];
+            if (type.GetBlob(MediaTypeAttributeKeys.MpegSequenceHeader, header).Success)
+                return Merge(container, H264ColorTags.Read(header));
+        }
+
+        return Merge(container, default);
+    }
+
+    private static VideoColorTags ReadAttributes(IMFMediaType type)
     {
         var transfer = (VideoTransferFunction)MediaFactory.MFGetAttributeUInt32(
             type, MediaTypeAttributeKeys.TransferFunction, 0);
-        if (transfer is VideoTransferFunction.Func2084 or VideoTransferFunction.FuncHlg)
-            return default;
 
         return new VideoColorTags(
             Matrix: ToMatrix((VideoTransferMatrix)MediaFactory.MFGetAttributeUInt32(
@@ -61,6 +87,8 @@ internal static class MFColorTags
 
     private static BitmapColorTransfer ToTransfer(VideoTransferFunction transfer) => transfer switch
     {
+        VideoTransferFunction.Func2084 => BitmapColorTransfer.Pq,
+        VideoTransferFunction.FuncHlg => BitmapColorTransfer.Hlg,
         VideoTransferFunction.Func10 => BitmapColorTransfer.Linear,
         VideoTransferFunction.Func22 => BitmapColorTransfer.TwoDotTwo,
         VideoTransferFunction.Func28 => BitmapColorTransfer.Gamma28,

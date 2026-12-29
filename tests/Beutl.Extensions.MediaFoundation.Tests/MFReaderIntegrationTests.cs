@@ -23,6 +23,60 @@ public class MFReaderIntegrationTests
 
     private static IDecoderInfo CreateDecoderInfo() => new MFDecoderInfo(new MFDecodingExtension());
 
+    [TestCase("709")]
+    [TestCase("matrix")]
+    [TestCase("full")]
+    [TestCase("conflict")]
+    [TestCase("none")]
+    [TestCase("pq")]
+    public void H264Vui_ReadsStreamColorWhenMissingFromContainer(string name)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", $"vui-{name}.mp4");
+        using var reader = CreateDecoderInfo().Open(path, new MediaOptions(MediaMode.Video));
+        Assert.That(reader!.ReadVideo(0, out var decoded), Is.True);
+        using (decoded)
+        {
+            var tags = reader.VideoInfo.ColorTags;
+            if (name is "none" or "pq")
+            {
+                Assert.That(tags, Is.EqualTo(default(VideoColorTags)));
+                return;
+            }
+
+            if (name == "conflict")
+            {
+                Assert.That(tags.Matrix, Is.EqualTo(VideoColorMatrix.Bt601));
+                Assert.That(tags.Primaries, Is.EqualTo(BitmapColorPrimaries.Smpte170M));
+                return;
+            }
+
+            Bitmap bitmap = decoded!.Value;
+            bool matrixOnly = name == "matrix";
+            var expected = new VideoColorTags(Matrix: VideoColorMatrix.Bt709,
+                Range: name == "full" ? VideoColorRange.Full : VideoColorRange.Limited,
+                Transfer: matrixOnly ? BitmapColorTransfer.Unknown : BitmapColorTransfer.Bt709,
+                Primaries: matrixOnly ? BitmapColorPrimaries.Unknown : BitmapColorPrimaries.Bt709);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tags, Is.EqualTo(expected));
+                Assert.That(bitmap.ColorSpace, Is.EqualTo(BitmapColorSpaceMapping.BuildTargetColorSpace(
+                    expected.Transfer, expected.Primaries)));
+                if (name == "full")
+                    return;
+
+                for (int patch = 0; patch < 3; patch++)
+                {
+                    int offset = (patch * 32 + 16) * 4;
+                    for (int channel = 0; channel < 3; channel++)
+                    {
+                        Assert.That(bitmap.GetRow(16)[offset + channel],
+                            Is.EqualTo(channel == 2 - patch ? 255 : 0).Within(5), $"Patch {patch}, BGRA channel {channel}");
+                    }
+                }
+            });
+        }
+    }
+
     [SetUp]
     public void SetUp()
     {
