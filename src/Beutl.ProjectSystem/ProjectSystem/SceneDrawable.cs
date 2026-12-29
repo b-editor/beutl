@@ -51,9 +51,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         while (child.HierarchicalParent is EngineObject parent)
         {
             if (child.IsTimeAnchor.Value) return false;
-            bool grouped = child is Drawable drawable &&
-                (parent is DrawableGroup group && group.Children.Contains(drawable)
-                 || parent is DrawableDecorator decorator && decorator.Children.Contains(drawable));
+            bool grouped = parent is INestedInputs container && container.NestedInputs.Contains(child);
             if (!grouped && !PaintInputs.Children(parent).Contains(child)) return false;
             child = parent;
         }
@@ -144,7 +142,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                     ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
                     : null;
 
-                // 3D containers (#6271) and particle drawables still keep their original offsets.
+                // Particle drawables still keep their original offsets.
                 // Hold their first picture only when the continued frame would be empty (#6276).
                 if (scene != null && context.ContinuesBefore(obj) && !SplitMovesOffset(obj)
                     && !obj.OffsetPosition.HasExpression
