@@ -385,6 +385,22 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task ClaudeFallsBackToModelWindowWhenFirstContextUsageRequestTimesOut()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var request = Turn(session, "phase4 usage timeout");
+        var response = await bridge.RunTurnAsync(request, _timeout.Token);
+
+        Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+        Assert.That(ReadMockLog(), Does.Contain("claude get_context_usage"));
+        var completed = entries.OfType<AgentTurnCompleted>().Single(entry => entry.TurnId == request.TurnId);
+        Assert.That(completed.ContextUsage, Is.EqualTo(new AgentContextUsage(118_000, 1_000_000, 113_000, 5_000, 20_000)));
+    }
+
+    [Test]
     public async Task ClaudeUsesTheEffectiveWindowForResultsAndStreamsPerModel()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
