@@ -487,7 +487,7 @@ internal sealed partial class ProjectSynchronizer
         if (problem is null) return;
 
         foreach (Entry entry in projects)
-            SetProblem(entry, problem, () => GetWanted(entry, partner.Key).Count > 0 || IsBehind(entry, partner.Key));
+            SetProblem(entry, problem, () => IsLacking(entry, partner.Key) || IsBehind(entry, partner.Key));
     }
 
     // Tells how the projects are here, hears how they are there, and gets the documents of those that have something new. isAsked is set
@@ -571,7 +571,13 @@ internal sealed partial class ProjectSynchronizer
         var files = new List<RemoteContentFile> { new(offer.Version, coming) };
         if (withCommits) files.Add(new RemoteContentFile(offer.Commits!, comingCommits));
         if (withThreads) files.Add(new RemoteContentFile(offer.Threads!, comingThreads));
-        if (isLater) EnsureRoom(path, files.Sum(GetMissing));
+        if (isLater)
+        {
+            // What an earlier attempt has left can be something else, and comes again anyway.
+            foreach (RemoteContentFile file in files) Delete(file.Path);
+            EnsureRoom(path, files.Sum(GetMissing));
+        }
+
         await connection.ReceiveAsync(files, null, cancellationToken).ConfigureAwait(false);
         // One that cannot be read is no version.
         RemoteComputerProjectVersion version = await ProjectVersionFile.ReadAsync(coming, cancellationToken).ConfigureAwait(false);
@@ -760,8 +766,11 @@ internal sealed partial class ProjectSynchronizer
     }
 
     private Entry? FindLacking(RemotePublicKey computer, IReadOnlySet<Guid>? waiting = null)
-        => GetEntries(computer).FirstOrDefault(entry => waiting?.Contains(entry.Id) != true && entry.Info.File is not null
-            && (GetWanted(entry, computer).Count > 0 || GetLaterParts(entry, computer).Count > 0 || GetMedia(entry, computer).Count > 0));
+        => GetEntries(computer).FirstOrDefault(entry => waiting?.Contains(entry.Id) != true && entry.Info.File is not null && IsLacking(entry, computer));
+
+    // Something of the version that has come, or of its history and its threads, is not here yet.
+    private bool IsLacking(Entry entry, RemotePublicKey computer)
+        => GetWanted(entry, computer).Count > 0 || GetLaterParts(entry, computer).Count > 0 || GetMedia(entry, computer).Count > 0;
 
     private static IReadOnlyDictionary<string, RemoteContent> GetMedia(Entry entry, RemotePublicKey computer)
         => entry.Info.Partners.GetValueOrDefault(computer.Value)?.Media ?? new Dictionary<string, RemoteContent>();

@@ -300,15 +300,49 @@ public sealed class ProjectHistorySyncTests
         string here = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
         string notes = Path.Combine(Path.GetDirectoryName(here)!, "notes.bin");
         await TestGit.InitializeAsync(_all.Laptop, here);
-        byte[] bytes = new byte[ProjectSynchronizer.MaxBytesAtOnce + 1];
-        new Random(1).NextBytes(bytes);
-        await File.WriteAllBytesAsync(notes, bytes);
+        await WriteLargeAsync(notes);
         await TestGit.CommitAsync(_all.Laptop, here, "Large");
 
         string there = await SendAsync(here);
 
         await AssertVersionsAsync(here, there, ["Large", "beutl: initialize version control"], [$"Large ({Laptop})", $"beutl: initialize version control ({Laptop})"]);
-        Assert.That(new FileInfo(Path.Combine(Path.GetDirectoryName(there)!, "notes.bin")).Length, Is.EqualTo(bytes.Length));
+        Assert.That(new FileInfo(Path.Combine(Path.GetDirectoryName(there)!, "notes.bin")).Length, Is.EqualTo(ProjectSynchronizer.MaxBytesAtOnce + 1));
+    }
+
+    // Too large to come together with the documents.
+    private static async Task WriteLargeAsync(string file)
+    {
+        byte[] bytes = new byte[ProjectSynchronizer.MaxBytesAtOnce + 1];
+        new Random(1).NextBytes(bytes);
+        await File.WriteAllBytesAsync(file, bytes);
+    }
+
+    // What an earlier attempt has left does not count as a part of it.
+    [Test]
+    public async Task A_large_history_waits_until_there_is_room()
+    {
+        _all.Studio.Drive.Services.FreeSpace = ProjectSynchronizer.ReservedSpace + 1_000_000;
+        _all.Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        string here = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        string notes = Path.Combine(Path.GetDirectoryName(here)!, "notes.bin");
+        await TestGit.InitializeAsync(_all.Laptop, here);
+        await WriteLargeAsync(notes);
+        await TestGit.CommitAsync(_all.Laptop, here, "Large");
+        File.Delete(notes);
+        await TestGit.CommitAsync(_all.Laptop, here, "Small");
+
+        string there = await SendAsync(here);
+        string left = new SyncedProjectStore(Path.Combine(_all.Studio.Drive.Path, "home", "projects")).GetCommitsPath(_all.Studio.Sync.Find(there)!.Id, _all.Laptop.Key) + ".later.tmp";
+        await File.WriteAllTextAsync(left + ".test", "another one");
+        File.Move(left + ".test", left);
+        await SyncedComputer.UntilAsync(() => !File.Exists(left), () => "There was no other attempt.");
+        await SyncedComputer.UntilAsync(() => _all.Laptop.GetStatus(here)?.ProblemThere == ProjectSyncProblem.StorageFull, () => $"The laptop hears {_all.Laptop.GetStatus(here)}.");
+        Assert.That(ProjectHistory.IsThere(there), Is.False);
+
+        _all.Studio.Drive.Services.FreeSpace = null;
+
+        await AssertVersionsAsync(
+            here, there, ["Small", "Large", "beutl: initialize version control"], [$"Small ({Laptop})", $"Large ({Laptop})", $"beutl: initialize version control ({Laptop})"]);
     }
 
     [Test]
