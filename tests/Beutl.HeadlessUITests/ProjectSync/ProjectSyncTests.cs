@@ -1080,9 +1080,18 @@ public sealed class ProjectSyncTests
         project["file"] = there;
         project["writing"] = Laptop.Key.Value;
         File.WriteAllText(record, project.ToJsonString());
-        Studio.Drive.Services.Preparing = null;
+
+        int tried = 0;
+        Studio.Drive.Services.Preparing = () =>
+        {
+            Interlocked.Increment(ref tried);
+            throw new IOException("Not now either.");
+        };
 
         await Studio.StartAsync();
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        await SyncedComputer.UntilAsync(() => Volatile.Read(ref tried) > 1, () => "Nobody tries it again.");
+        Studio.Drive.Services.Preparing = null;
 
         await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Contains(there), () => "Nobody has gone on with it.");
         Assert.That(SyncedFolder.ReadText(there), Is.EqualTo("One"));
@@ -1164,6 +1173,49 @@ public sealed class ProjectSyncTests
         {
             File.SetUnixFileMode(folder, mode);
         }
+    }
+
+    // They go on to the new place.
+    [AvaloniaTest]
+    public async Task A_project_that_is_moved_while_its_files_are_coming_leaves_nothing_behind()
+    {
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        Laptop.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        string here = await Laptop.CreateProjectAsync(
+            "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Studio.HasProjects(1) && Volatile.Read(ref asked) > 1, () => "Nobody asks for the files.");
+        string there = Studio.Drive.Services.Projects[0], moved = Studio.Drive.Get("projects/holiday/holiday.bep");
+        using (await Studio.Sync.HoldFilesAsync(there))
+        {
+            Directory.Move(Path.GetDirectoryName(there)!, Path.GetDirectoryName(moved)!);
+            File.Move(Studio.Drive.Get("projects/holiday/trip.bep"), moved);
+            Studio.Sync.OnMoved(there, moved);
+        }
+
+        held.SetResult();
+
+        await Studio.UntilAsync(moved, SyncedState.Same);
+        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadImages(moved).All(File.Exists), () => "The picture did not come.");
+        Assert.That(Path.GetDirectoryName(there), Does.Not.Exist);
+    }
+
+    [AvaloniaTest]
+    public async Task While_the_files_of_a_project_are_held_nobody_reads_them()
+    {
+        (string here, _) = await ShareAsync();
+        Task looking;
+        using (await Laptop.Sync.HoldFilesAsync(here))
+        {
+            looking = Laptop.Sync.LookAsync(here);
+            await Task.WhenAny(looking, Task.Delay(200));
+            Assert.That(looking.IsCompleted, Is.False);
+        }
+
+        await looking.WaitAsync(TestLimits.Hang);
+        Assert.That(await Laptop.Sync.HoldFilesAsync(Laptop.Drive.Get("projects/other/other.bep")), Is.Null);
     }
 
     [AvaloniaTest]

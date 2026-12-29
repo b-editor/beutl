@@ -25,9 +25,9 @@ internal enum SyncedState
 // What there is to say about a project and one of the computers that share it. Done and Total are bytes, while files are on their way.
 // Problem is why this computer does not get what the other one has, and ProblemThere why the other one does not get what is here.
 // Version stands for what the other computer has in its copy, and is empty until something is there. HasArrived is set when what is new
-// there is on this computer already.
+// there is on this computer already. ListedId is what the other computer lists the project by.
 internal sealed record SyncedStatus(
-    Guid Id, RemotePublicKey Computer, SyncedState State, bool IsOnline, bool IsAutomatic, bool IsOpenThere,
+    string ListedId, RemotePublicKey Computer, SyncedState State, bool IsOnline, bool IsAutomatic, bool IsOpenThere,
     long Done = 0, long Total = 0, ProjectSyncProblem? Problem = null, ProjectSyncProblem? ProblemThere = null, string Version = "",
     bool HasArrived = false);
 
@@ -101,10 +101,11 @@ internal sealed partial class ProjectSynchronizer
 
     private static SyncedStatus Describe(Entry entry, RemotePublicKey computer, SyncedPartner partner, bool isOnline)
     {
+        string listed = partner.ListedId ?? entry.Id.ToString();
         // It has just been asked to take the project.
-        if (partner.State is not { } there) return new SyncedStatus(entry.Id, computer, SyncedState.Unsent, isOnline, partner.IsAutomatic, IsOpenThere: false);
+        if (partner.State is not { } there) return new SyncedStatus(listed, computer, SyncedState.Unsent, isOnline, partner.IsAutomatic, IsOpenThere: false);
 
-        var status = new SyncedStatus(entry.Id, computer, SyncedState.Same, isOnline, partner.IsAutomatic, isOnline && there.IsOpen)
+        var status = new SyncedStatus(listed, computer, SyncedState.Same, isOnline, partner.IsAutomatic, isOnline && there.IsOpen)
         {
             Version = there.Contents,
             HasArrived = partner.Arrived is not null,
@@ -194,6 +195,7 @@ internal sealed partial class ProjectSynchronizer
                 RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Join, new RemoteComputerProjectJoinParams(id), cancellationToken).ConfigureAwait(false);
             await AcceptAsync(computer, state).ConfigureAwait(false);
             entry = FindEntry(state.Id)!;
+            if (id != state.Id.ToString()) Change(entry, project => project.With(computer.Value, partner => partner with { ListedId = id }));
         }
         finally
         {
@@ -480,6 +482,16 @@ internal sealed partial class ProjectSynchronizer
     // Reads what is in the project now.
     internal Task LookAsync(string file) => FindEntry(file) is { } entry ? RefreshAsync(entry, _closing.Token) : Task.CompletedTask;
 
+    // Nobody here reads or writes the documents and the media of the project until the result is disposed. For whoever moves them: on
+    // Windows, a folder stays where it is while somebody has one of its files open, and a project is read right after its window has left it.
+    public async Task<IDisposable?> HoldFilesAsync(string file)
+    {
+        if (FindEntry(file) is not { } entry) return null;
+
+        await entry.Files.WaitAsync().ConfigureAwait(false);
+        return Disposable.Create(() => entry.Files.Release());
+    }
+
     // The project is another file now.
     public void OnMoved(string before, string file)
     {
@@ -564,7 +576,7 @@ internal sealed partial class ProjectSynchronizer
         lock (_gate) entry.Offers.Remove(computer, out offer);
         offer?.Dispose();
         bool wasPartner = false;
-        SyncedProject info = Change(entry, project =>
+        Change(entry, project =>
         {
             wasPartner = project.Partners.ContainsKey(computer.Value);
             return wasPartner ? project with { Partners = project.Partners.Where(partner => partner.Key != computer.Value).ToDictionary() } : project;
@@ -572,17 +584,14 @@ internal sealed partial class ProjectSynchronizer
         // A computer that does not share the project has no say in it.
         if (!wasPartner) return;
 
-        Delete(_files.GetArrivedPath(entry.Id, computer));
+        // Its documents can be on their way into the folder right now, and by the time that they are there, the computer can share the
+        // project again. What has come from there since then stays.
+        await entry.Files.WaitAsync().ConfigureAwait(false);
+        SyncedProject info = entry.Info;
+        if (!info.Partners.ContainsKey(computer.Value)) Delete(_files.GetArrivedPath(entry.Id, computer));
+        if (info is { File: null, Partners.Count: 0 }) Remove(entry);
+        entry.Files.Release();
         if (info.Partners.Count > 0) return;
-
-        if (info.File is null || info.Writing is not null)
-        {
-            // Its documents can be on their way into the folder right now.
-            await entry.Files.WaitAsync().ConfigureAwait(false);
-            info = entry.Info;
-            if (info is { File: null, Partners.Count: 0 }) Remove(entry);
-            entry.Files.Release();
-        }
 
         // The rest stays, so that the two copies can be told apart when somebody begins anew. But when it was called back, what is here is
         // no use without the files that are still to come.

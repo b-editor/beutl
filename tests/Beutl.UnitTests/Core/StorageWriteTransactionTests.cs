@@ -73,6 +73,30 @@ public class StorageWriteTransactionTests
         Assert.That(CoreSerializer.RestoreFromUri<Element>(element.Uri).Name.Value, Is.EqualTo("after"));
     }
 
+    // Nobody has looked at what it has now, so a save must not take its place.
+    [Test]
+    [Platform("Win")]
+    public void StoreToUri_KeepsWhatSomebodyElseWritesMeanwhile()
+    {
+        string path = PathOf("edited.belm");
+        var element = new Element { Name = { Value = "before" }, Uri = new Uri(path) };
+        CoreSerializer.StoreToUri(element, element.Uri);
+        element.Name.Value = "after";
+        FileStream? writer = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
+               {
+                   if (step != StorageWriteStep.Retry || writer is null) return;
+
+                   writer.SetLength(0);
+                   writer.Write("Mine"u8);
+                   writer.Dispose();
+                   writer = null;
+               }))
+            Assert.Throws<UnauthorizedAccessException>(() => CoreSerializer.StoreToUri(element, element.Uri));
+
+        Assert.That(File.ReadAllText(path), Is.EqualTo("Mine"));
+    }
+
     [Test]
     [Platform("Win")]
     public void StoreToUri_GivesUpOnAFileThatStaysOpenOrIsReadOnly([Values] bool isReadOnly)
