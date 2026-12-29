@@ -153,12 +153,21 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, int> _viewers = [];
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
-    private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
+
+    private sealed class Edit(AgentDraft? draft)
+    {
+        public AgentDraft? Draft => draft;
+        public AgentDraftStore.SaveAttempt Attempt { get; } = new();
+        public Task? Save { get; set; }
+    }
+
+    private readonly Dictionary<string, Edit> _liveDrafts = [];
+    // Keep failed edits and their file references even after a later save has superseded them.
+    private readonly Dictionary<string, List<Edit>> _unwritten = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
     private readonly HashSet<Guid> _naming = [];
     // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
     private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
-    private readonly Dictionary<string, Task> _lastDraftSave = [];
     // How often unsent messages have gone back into each draft, for a tab that reads one meanwhile.
     private readonly Dictionary<string, int> _recoveries = [];
     private Task _leaving = Task.CompletedTask;
@@ -209,17 +218,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             FlushingDrafts?.Invoke();
             var recovery = Task.WhenAll(_controllers.Values.ToArray().Select(controller => controller.RecoverQueueAsync(reason)));
             await Task.WhenAll(recovery, CloseSessionsAsync());
-            // Only evict the version that reached disk. A later edit or a failed write still owns its files.
-            var saves = _lastDraftSave.ToArray();
             await _draftWrites;
-            foreach (var (key, save) in saves)
-            {
-                if (save.IsCompletedSuccessfully && _lastDraftSave.GetValueOrDefault(key) == save)
-                {
-                    _liveDrafts.Remove(key);
-                    _lastDraftSave.Remove(key);
-                }
-            }
+            // Once the project has left this window, none of its copies here is a source for the drafts any more.
+            foreach (string key in _liveDrafts.Keys.ToArray())
+                RetireEdit(key);
         }
         finally
         {
@@ -450,7 +452,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             await controller.ShutdownAsync();
             NotifyRunningChanged();
         }
-        _lastDraftSave.Remove(AgentDraftStore.Key(threadId));
+        _unwritten.Remove(AgentDraftStore.Key(threadId));
         _liveDrafts.Remove(AgentDraftStore.Key(threadId));
         MetadataChanged?.Invoke(threadId, null);
         await QueueDraftWrite(() => drafts.DeleteAsync(path, threadId));
@@ -485,19 +487,21 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             _draftSlotOwners.Remove(draftKey);
             if (draftKey != AgentDraftStore.DefaultDraftKey
                 && _liveDrafts.TryGetValue(draftKey, out var live)
-                && live is null)
+                && live.Draft is null)
                 _liveDrafts.Remove(draftKey);
         }
     }
 
     // Whether a draft published in this session still lists the file, which deleting it would break (#4930).
     public bool DraftsList(string path)
-        => _liveDrafts.Values.Any(draft => draft?.GetFilePaths().Contains(path, AgentThreadSessionHub.PathComparer) == true);
+        => _liveDrafts.Values.Concat(_unwritten.Values.SelectMany(edits => edits))
+            .Any(edit => edit.Draft?.GetFilePaths().Contains(path, AgentThreadSessionHub.PathComparer) == true);
 
     public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null)
     {
-        _lastDraftSave.Remove(draftKey);
-        _liveDrafts[draftKey] = draft;
+        if (_liveDrafts.TryGetValue(draftKey, out var previous) && previous.Save is { IsFaulted: true })
+            RememberUnwritten(draftKey, previous);
+        _liveDrafts[draftKey] = new(draft);
         DraftChanged?.Invoke(draftKey, draft, source);
     }
 
@@ -509,7 +513,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         await _leaving.WaitAsync(cancellationToken);
         await DraftWritesOfEveryWindow().WaitAsync(cancellationToken);
         var entry = await drafts.LoadByKeyAsync(path, draftKey, cancellationToken);
-        return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
+        var edit = _liveDrafts.GetValueOrDefault(draftKey)
+            ?? _unwritten.GetValueOrDefault(draftKey)?.LastOrDefault(candidate => !candidate.Attempt.Superseded);
+        return edit != null && !edit.Attempt.Superseded ? entry with { Draft = edit.Draft } : entry;
     }
 
     // What any window is still writing, such as the messages of a project that has just left it, or the last edit of a tab
@@ -520,19 +526,27 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)
     {
         PublishDraft(draftKey, draft, source);
-        return _lastDraftSave[draftKey] = QueueDraftWrite(() => drafts.SaveByKeyAsync(path, draftKey, draft));
+        var edit = _liveDrafts[draftKey];
+        return edit.Save = QueueDraftWrite(() => drafts.SaveEditAsync(path, draftKey, draft, edit.Attempt));
     }
 
     public int RecoveriesOf(string draftKey) => _recoveries.GetValueOrDefault(draftKey);
 
     // Puts messages that were never sent back into the draft of their thread, ahead of what it holds, and into the tabs
     // that show it in any window. False when the draft could not be written, so the messages stay queued.
-    internal async Task<bool> RecoverDraftAsync(Guid threadId, IReadOnlyList<AgentQueuedMessage> queue)
+    internal async Task<bool> RecoverDraftAsync(Guid threadId, IReadOnlyList<AgentQueuedMessage> queue, AgentDraft? predecessors)
     {
         string key = AgentDraftStore.Key(threadId);
         AgentDraft[] messages = [.. queue.Select(AgentDraftRecovery.ToDraft)];
         // What the open tabs have not written yet belongs to the draft too.
-        FlushingDrafts?.Invoke();
+        var projects = AgentThreadSessionHub.ProjectsOfEveryWindow();
+        foreach (var project in projects)
+        {
+            if (project._liveDrafts.GetValueOrDefault(key) is { Save: null })
+                project.FlushingDrafts?.Invoke();
+        }
+        var before = projects.ToDictionary(project => project, project => project._liveDrafts.GetValueOrDefault(key));
+        AgentDraft Merge(AgentDraft? draft) => AgentDraftRecovery.Join(messages, draft, predecessors);
         Task earlier = DraftWritesOfEveryWindow();
         AgentDraft? saved = null;
         try
@@ -542,7 +556,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             await QueueDraftWrite(async () =>
             {
                 await earlier.ConfigureAwait(false);
-                saved = await drafts.UpdateByKeyAsync(path, key, stored => AgentDraftRecovery.Join(messages, stored))
+                saved = await drafts.UpdateByKeyAsync(path, key, Merge)
                     .ConfigureAwait(false);
             });
         }
@@ -553,25 +567,35 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
 
         foreach (var project in AgentThreadSessionHub.ProjectsOfEveryWindow())
-            project.ShowRecovered(key, messages, saved);
+            project.ShowRecovered(key, before.GetValueOrDefault(project), Merge, saved);
         return true;
     }
 
-    // saved is the draft that the file holds now. What a tab holds lacks the messages and would drop them when saved, and
-    // so would a write that is still to come, so they go ahead of it. Otherwise memory has only an older copy of the file.
-    private void ShowRecovered(string draftKey, IReadOnlyList<AgentDraft> messages, AgentDraft? saved)
+    // The locked update already includes every successful save up to the snapshot. Only an edit published while
+    // that update was running can still replace it. The identity of an edit also distinguishes successive clears.
+    private void ShowRecovered(string draftKey, Edit? before, Func<AgentDraft?, AgentDraft> merge, AgentDraft? saved)
     {
         _recoveries[draftKey] = RecoveriesOf(draftKey) + 1;
-        if (_liveDrafts.TryGetValue(draftKey, out var live)
-            && (_editors.Count > 0 || _lastDraftSave.GetValueOrDefault(draftKey) is { IsCompletedSuccessfully: false }))
+        if (_liveDrafts.TryGetValue(draftKey, out var edit) && edit != before)
         {
-            _ = SaveDraftByKeyAsync(draftKey, AgentDraftRecovery.Join(messages, live));
+            _ = SaveDraftByKeyAsync(draftKey, merge(edit.Draft));
             return;
         }
-
-        _liveDrafts.Remove(draftKey);
-        _lastDraftSave.Remove(draftKey);
+        RetireEdit(draftKey);
         DraftChanged?.Invoke(draftKey, saved, null);
+    }
+
+    private void RetireEdit(string key)
+    {
+        if (_liveDrafts.Remove(key, out var edit) && edit.Save is { IsFaulted: true })
+            RememberUnwritten(key, edit);
+    }
+
+    private void RememberUnwritten(string key, Edit edit)
+    {
+        if (!_unwritten.TryGetValue(key, out var edits))
+            _unwritten[key] = edits = [];
+        edits.Add(edit);
     }
 
     public void RecordPrompt(Guid threadId, string prompt) =>

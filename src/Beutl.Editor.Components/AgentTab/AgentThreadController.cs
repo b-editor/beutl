@@ -365,29 +365,35 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         CancelSchedule();
         AgentQueuedMessage? steered = _active?.SteeredMessage;
-        Task recovery = RecoverAsync([.. _queue.Where(message => message != steered)]);
+        int position = steered == null ? -1 : _queue.IndexOf(steered);
+        var predecessors = position > 0
+            ? AgentDraftRecovery.Join([.. _queue.Take(position).Select(AgentDraftRecovery.ToDraft)], null)
+            : null;
+        Task<bool> recovery = RecoverAsync([.. _queue.Where(message => message != steered)]);
         await StopAsync(reason);
         if (_run is not null)
             await _run;
-        await recovery;
+        bool saved = await recovery;
         // An interrupted send puts its unpublished message back at the front of the queue.
-        await RecoverAsync([.. _queue]);
+        // A declined steer is still last among the remaining messages, but may have predecessors on disk.
+        await RecoverAsync([.. _queue], saved && steered != null && _queue.Contains(steered) ? predecessors : null);
         _project.ReleaseIfIdle(ThreadId);
     }
 
-    private async Task RecoverAsync(AgentQueuedMessage[] messages)
+    private async Task<bool> RecoverAsync(AgentQueuedMessage[] messages, AgentDraft? predecessors = null)
     {
         if (messages.Length == 0)
-            return;
+            return true;
 
         _queueHeld = true;
-        if (!await _project.RecoverDraftAsync(ThreadId, messages))
-            return;
+        if (!await _project.RecoverDraftAsync(ThreadId, messages, predecessors))
+            return false;
         foreach (var message in messages)
             _queue.Remove(message);
         if (messages.Contains(MessageWithoutNode))
             MessageWithoutNode = null;
         UpdateQueue();
+        return true;
     }
 
     public void CancelSchedule()

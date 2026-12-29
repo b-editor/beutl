@@ -12,8 +12,29 @@ internal static class AgentDraftRecovery
             message.Mentions, message.Notes);
 
     // messages, in the order in which they waited, ahead of what draft holds.
-    public static AgentDraft Join(IReadOnlyList<AgentDraft> messages, AgentDraft? draft)
+    public static AgentDraft Join(IReadOnlyList<AgentDraft> messages, AgentDraft? draft, AgentDraft? predecessors = null)
     {
+        // A steer can finish after its neighbours have already gone back. Split off only the prefix that is
+        // still there. A user may have cleared the draft or written something else while the turn stopped.
+        if (predecessors != null && draft != null && StartsWith(draft, predecessors))
+        {
+            int length = predecessors.Prompt?.Length ?? 0;
+            if (length > 0 && length < draft.Prompt?.Length)
+                length += 2;
+            int noteCount = predecessors.Notes?.Count ?? 0;
+            predecessors = predecessors with
+            {
+                Notes = draft.Notes?.Take(noteCount).ToArray(),
+                IncludeSceneContext = draft.IncludeSceneContext
+            };
+            messages = [.. messages.SkipLast(1), predecessors, messages[^1]];
+            draft = draft with
+            {
+                Prompt = draft.Prompt?[length..],
+                Notes = draft.Notes?.Skip(noteCount).ToArray()
+            };
+        }
+
         var taken = new Dictionary<string, AgentContextMention>(StringComparer.OrdinalIgnoreCase);
         AgentDraft[] parts = [.. (draft is null ? messages : [.. messages, draft]).Select(part => NameApart(part, taken))];
         string prompt = string.Join("\n\n", parts.Select(part => part.Prompt).Where(text => !string.IsNullOrEmpty(text)));
@@ -23,6 +44,14 @@ internal static class AgentDraftRecovery
             [.. parts.SelectMany(part => part.Attachments).DistinctBy(file => file.Path, AgentThreadSessionHub.PathComparer)],
             parts.Any(part => part.IncludeSceneContext), mentions.Length > 0 ? mentions : null, notes.Length > 0 ? notes : null);
     }
+
+    private static bool StartsWith(AgentDraft draft, AgentDraft prefix)
+        => (prefix.Prompt == null || draft.Prompt == prefix.Prompt
+                || draft.Prompt?.StartsWith(prefix.Prompt + "\n\n", StringComparison.Ordinal) == true)
+            && (draft.Notes ?? []).Take(prefix.Notes?.Count ?? 0).Select(note => note.Id)
+                .SequenceEqual((prefix.Notes ?? []).Select(note => note.Id))
+            && draft.Attachments.Take(prefix.Attachments.Count).SequenceEqual(prefix.Attachments)
+            && (draft.Mentions ?? []).Take(prefix.Mentions?.Count ?? 0).SequenceEqual(prefix.Mentions ?? []);
 
     // Each part named its mentions on its own. A token that an earlier part has for another target gets another name, in the
     // text as well as in the mention, as the composer does within one message.

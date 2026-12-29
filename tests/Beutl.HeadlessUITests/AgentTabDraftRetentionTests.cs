@@ -56,6 +56,159 @@ public sealed class AgentTabDraftRetentionTests
         Assert.That((await SavedDraftAsync(workspace, path, id))?.Prompt, Is.EqualTo(expected + " next"));
     }
 
+    // With every preset set up, no tab looks for the ones that are not, which takes most of the time of a case.
+    private static AgentTabTestWorkspace CombinationWorkspace() => new()
+    {
+        ProviderDescriptors =
+            [
+                AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! },
+                .. AgentProviderPresets.All.Select(preset => preset.ToDescriptor() with { Command = Environment.ProcessPath! })
+            ]
+    };
+
+    [AvaloniaTest]
+    [TestCase("newer")]
+    [TestCase(null)]
+    public async Task AFailedSaveCannotHideALaterSave(string? newer)
+    {
+        await using var workspace = CombinationWorkspace();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        Guid id = Guid.NewGuid();
+        string key = AgentDraftStore.Key(id);
+        await project.SaveDraftByKeyAsync(key, new("old", []));
+        string path = Directory.GetFiles(workspace.Root, "drafts.json", SearchOption.AllDirectories).Single();
+        var file = await workspace.SavePastedTextAsync("keep", default);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            await Assert.ThrowsAsync<IOException>(() => project.SaveDraftByKeyAsync(key, new("unsaved", [file])));
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+        await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+
+        var store = new AgentDraftStore(workspace.Root);
+        await store.SeedHistoryAsync(workspace.ProjectPath, id, ["history"]);
+        Assert.That((await project.LoadDraftByKeyAsync(key, default)).Draft?.Prompt, Is.EqualTo("unsaved"));
+        await store.SaveByKeyAsync(workspace.ProjectPath, key, newer == null ? null : new(newer, []));
+        Assert.That((await project.LoadDraftByKeyAsync(key, default)).Draft?.Prompt, Is.EqualTo(newer));
+        Assert.That(project.DraftsList(file.Path), Is.True);
+    }
+
+    [AvaloniaTest]
+    [TestCase("old", false, false, true)]
+    [TestCase("failed", false, false, false)]
+    [TestCase("old", true, true, true)]
+    [TestCase("failed", true, false, true)]
+    [TestCase("old", false, true, false)]
+    [TestCase("old", false, false, false)]
+    [TestCase("failed", false, true, true)]
+    [TestCase("failed", true, true, false)]
+    [TestCase("empty", false, false, true)]
+    [TestCase("empty", false, true, false)]
+    [TestCase("empty", true, true, true)]
+    public async Task ReturnBeforeStop(string source, bool clear, bool rename, bool reopen)
+        => await VerifyReturnBeforeStopAsync(source, clear, rename, reopen);
+
+    private static async Task VerifyReturnBeforeStopAsync(
+        string source, bool clear, bool rename, bool reopen, string? combination = null)
+    {
+        string label = $"source={source}, clear={clear}, rename={rename}, reopen={reopen}"
+            + (combination is null ? "" : $", {combination}");
+        await using var workspace = CombinationWorkspace();
+        await WriteProjectAsync(workspace.ProjectPath);
+        using var stopped = new Gate();
+        var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, true);
+        var left = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        string key = AgentDraftStore.Key(id);
+        model.Controller!.RemoveQueuedMessage(model.QueuedMessages.Single());
+        model.Dispose();
+        await left.SaveDraftByKeyAsync(key, new("old", []));
+        AgentAttachedFile? fileToKeep = null;
+        if (source == "empty")
+            await left.SaveDraftByKeyAsync(key, null);
+        if (source == "failed")
+        {
+            fileToKeep = await workspace.SavePastedTextAsync("keep", default);
+            string file = Directory.GetFiles(workspace.Root, "drafts.json", SearchOption.AllDirectories).Single();
+            using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                await Assert.ThrowsAsync<IOException>(() => left.SaveDraftByKeyAsync(key, new("unsaved", [fileToKeep])));
+        }
+        string path = rename ? Rename(workspace.ProjectPath) : workspace.ProjectPath;
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+        await using (var second = workspace.OpenSecondWindow())
+        {
+            using var there = new AgentTabViewModel(rename ? workspace : second, workspace.Editor, path);
+            await there.InitializeAsync().WaitAsync(s_timeout);
+            there.Prompt = clear ? null : "newer";
+        }
+        if (rename)
+        {
+            var renamed = workspace.ThreadSessions.ForProject(path);
+            workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "renamed back");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !renamed.IsLeaving, message: label);
+            File.Move(path, workspace.ProjectPath);
+        }
+        Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt,
+            Is.EqualTo(clear ? null : "newer"), label);
+        // Another tab of this project can attach an editor without ever loading this thread.
+        if (!reopen)
+            left.AttachEditor(workspace.Editor);
+        using var back = reopen ? workspace.CreateWorkspace(workspace.Editor) : null;
+        Task loading = back?.InitializeAsync() ?? Task.CompletedTask;
+        stopped.Release();
+        await run.WaitAsync(s_timeout);
+        await loading.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !left.IsLeaving, message: label);
+        string expected = clear ? "running" : "running\n\nnewer";
+        Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo(expected), label);
+        if (!reopen)
+            left.DetachEditor(workspace.Editor);
+        if (back != null)
+            Assert.That(back.Prompt, Is.EqualTo(expected), label);
+        if (fileToKeep != null)
+            Assert.That(left.DraftsList(fileToKeep.Path), Is.True, label);
+    }
+
+    [AvaloniaTest]
+    [TestCase(0, true, false)]
+    [TestCase(0, false, true)]
+    [TestCase(1, true, true)]
+    [TestCase(1, false, false)]
+    [TestCase(2, true, false)]
+    [TestCase(2, false, true)]
+    public async Task SteerDuringDeparture(int position, bool accepted, bool quitBetweenWrites)
+        => await VerifySteerDuringDepartureAsync(position, accepted, quitBetweenWrites);
+
+    private static async Task VerifySteerDuringDepartureAsync(
+        int position, bool accepted, bool quitBetweenWrites, string? combination = null)
+    {
+        string label = $"position={position}, accepted={accepted}, quit between writes={quitBetweenWrites}"
+            + (combination is null ? "" : $", {combination}");
+        await using var workspace = CombinationWorkspace();
+        using var stopped = new Gate();
+        using var steering = new Gate();
+        var (model, id, run) = await RunWithQueuedMessageAsync(workspace, stopped.Task, false);
+        model.Prompt = "middle";
+        await model.SendAsync();
+        model.Prompt = "last";
+        await model.SendAsync();
+        workspace.Bridge.SupportsSteer = accepted;
+        workspace.Bridge.BeforeSteer = steering.Task;
+        string[] original = [.. model.QueuedMessages.Select(message => message.Text)];
+        Task steer = model.PromoteQueuedMessageAsync(model.QueuedMessages[position]);
+        var controller = model.Controller!;
+        model.Dispose();
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "moved");
+        await HeadlessTestHelpers.WaitUntilAsync(() => controller.QueuedMessages.Count == 1, message: label);
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        Task quit = quitBetweenWrites ? workspace.ThreadSessions.DisposeAsync().AsTask()
+            : HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving, message: label);
+        steering.Release();
+        await steer.WaitAsync(s_timeout);
+        stopped.Release();
+        await run.WaitAsync(s_timeout);
+        await quit.WaitAsync(s_timeout);
+        var draft = await SavedDraftAsync(workspace, workspace.ProjectPath, id);
+        Assert.That(draft?.Prompt?.Split("\n\n"), Is.EqualTo(original.Where((_, i) => !accepted || i != position)), label);
+    }
+
     [AvaloniaTest]
     [TestCase(false, "old draft")]
     [TestCase(false, "")]
@@ -310,21 +463,44 @@ public sealed class AgentTabDraftRetentionTests
                 }
             }
         }
+
+        // No immediate batch, a project returned to before the stop completes or renamed back, a cleared draft, a
+        // destination that leaves after its edit or clear, and source saves that succeeded, failed or were cleared.
+        (string Source, bool Clear, bool Rename, bool Reopen)[] returns =
+        [
+            ("old", false, false, true),
+            ("failed", false, false, false),
+            ("old", true, true, true),
+            ("failed", true, false, true),
+            ("old", false, true, false),
+            ("old", false, false, false),
+            ("failed", false, true, true),
+            ("failed", true, true, false),
+            ("empty", false, false, true),
+            ("empty", false, true, false),
+            ("empty", true, true, true),
+        ];
+        foreach (var (source, clear, rename, reopen) in returns)
+            await VerifyReturnBeforeStopAsync(source, clear, rename, reopen, "return before stop");
+        // Accepted and declined steering at each queue position, with and without a quit between the two writes.
+        (int Position, bool Accepted, bool QuitBetween)[] steers =
+        [
+            (0, true, false),
+            (0, false, true),
+            (1, true, true),
+            (1, false, false),
+            (2, true, false),
+            (2, false, true),
+        ];
+        foreach (var (position, accepted, quitBetween) in steers)
+            await VerifySteerDuringDepartureAsync(position, accepted, quitBetween, "steer during departure");
     }
 
     private static async Task VerifyDepartureAsync(string hold, string departure, bool endsLate, string meanwhile, string payload)
     {
         string combination = $"hold={hold}, departure={departure}, turn ends {(endsLate ? "late" : "at once")}, "
             + $"meanwhile={meanwhile}, payload={payload}";
-        // With every preset set up, no tab looks for the ones that are not, which takes most of the time of a case.
-        await using var workspace = new AgentTabTestWorkspace
-        {
-            ProviderDescriptors =
-            [
-                AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! },
-                .. AgentProviderPresets.All.Select(preset => preset.ToDescriptor() with { Command = Environment.ProcessPath! })
-            ]
-        };
+        await using var workspace = CombinationWorkspace();
         await using var second = workspace.OpenSecondWindow();
         await WriteProjectAsync(workspace.ProjectPath);
         using var stopped = new Gate();
@@ -437,8 +613,18 @@ public sealed class AgentTabDraftRetentionTests
 
         // What the new place held when the user cleared it is gone for good.
         int Kept(string text) => meanwhile == "clears" && shown.Contains(text, StringComparison.Ordinal) ? 0 : 1;
+        List<string> order = [];
+        if (hold == "inFlight")
+            order.Add("first");
+        order.AddRange(messages.Where(message => message.Notes is not { Count: > 0 }).Select(message => message.Text.Split(' ')[0]));
+        if (payload == "draft")
+            order.Add("old");
+        if (meanwhile == "writes")
+            order.Add("more");
         Assert.Multiple(() =>
         {
+            Assert.That(saved.Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(part => part.Split(' ')[0]),
+                Is.EqualTo(order.Where(word => Kept(word) == 1)), combination);
             Assert.That(sent, Is.EqualTo(runs && hold != "inFlight" ? new[] { "first" } : []), combination);
             Assert.That(saved, Is.EqualTo(composer), $"The composer differs from the saved draft: {combination}");
             Assert.That(draft?.Notes?.Count ?? 0, Is.EqualTo(composerNotes), combination);

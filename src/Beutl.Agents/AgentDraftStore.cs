@@ -37,6 +37,18 @@ public sealed class AgentDraftStore(string? beutlHome = null)
         return entries.GetValueOrDefault(draftKey) ?? new(null, []);
     }
 
+    // A failed save is still useful in its window until another store saves this key, including a clear.
+    // Watch the project directory (stable across renames) under the same lock that orders the writes.
+    internal sealed class SaveAttempt
+    {
+        public volatile bool Superseded;
+    }
+
+    private static readonly List<(string Directory, string Key, WeakReference<SaveAttempt> Attempt)> s_failed = [];
+
+    internal Task SaveEditAsync(string projectPath, string key, AgentDraft? draft, SaveAttempt attempt)
+        => UpdateAsync(projectPath, key, entry => entry with { Draft = draft }, default, attempt: attempt);
+
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
 
@@ -54,12 +66,12 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public Task RecordPromptAsync(
         string projectPath, Guid threadId, string prompt, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), entry => entry.History.LastOrDefault() == prompt
-            ? entry : entry with { History = [.. entry.History.TakeLast(HistoryLimit - 1), prompt] }, cancellationToken);
+            ? entry : entry with { History = [.. entry.History.TakeLast(HistoryLimit - 1), prompt] }, cancellationToken, historyOnly: true);
 
     public Task SeedHistoryAsync(
         string projectPath, Guid threadId, IReadOnlyList<string> history, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), entry => entry.History.Length > 0
-            ? entry : entry with { History = [.. history.TakeLast(HistoryLimit)] }, cancellationToken);
+            ? entry : entry with { History = [.. history.TakeLast(HistoryLimit)] }, cancellationToken, historyOnly: true);
 
     public Task DeleteAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken);
@@ -67,11 +79,41 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public static string Key(Guid? threadId) => threadId?.ToString("D") ?? DefaultDraftKey;
 
     private async Task UpdateAsync(
-        string projectPath, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken)
+        string projectPath, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken,
+        bool historyOnly = false, SaveAttempt? attempt = null)
     {
         string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
-        string path = Path.Combine(directory, "drafts.json");
+        try
+        {
+            await WriteEntryAsync(Path.Combine(directory, "drafts.json"), key, update, cancellationToken).ConfigureAwait(false);
+        }
+        catch when (attempt != null)
+        {
+            lock (s_failed)
+                s_failed.Add((directory, key, new(attempt)));
+            throw;
+        }
+        if (!historyOnly)
+        {
+            lock (s_failed)
+            {
+                s_failed.RemoveAll(item =>
+                {
+                    if (!item.Attempt.TryGetTarget(out var failed))
+                        return true;
+                    if (item.Directory != directory || item.Key != key)
+                        return false;
+                    failed.Superseded = true;
+                    return true;
+                });
+            }
+        }
+    }
+
+    private static async Task WriteEntryAsync(
+        string path, string key, Func<AgentDraftEntry, AgentDraftEntry> update, CancellationToken cancellationToken)
+    {
         var entries = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
         var previous = entries.GetValueOrDefault(key) ?? new(null, []);
         var entry = update(previous);
