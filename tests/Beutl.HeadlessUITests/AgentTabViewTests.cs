@@ -53,6 +53,53 @@ public sealed class AgentTabViewTests
     }
 
     [AvaloniaTest]
+    public async Task AcpNestedRowsShowTitlesAndProgress()
+    {
+        using var theme = UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = (request, token) =>
+        {
+            AgentTabViewModelTests.EmitNestedRows(workspace, request, includeActivity: false);
+            return finish.Task.WaitAsync(token);
+        };
+        var view = new AgentTabView { DataContext = model };
+        var window = CreateDockWindow(view, ThemeVariant.Dark, 500, 850);
+        window.Show();
+        model.Prompt = "Review the scene";
+        var send = model.SendAsync();
+        try
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentAssistantItem>().Any());
+            FrameClock.SkipMotion(window);
+            var parent = view.GetVisualDescendants().OfType<Expander>()
+                .Single(row => row.Name == "WorkExpander" && row.DataContext is AgentToolItem { ToolName: "delegate" });
+            parent.IsExpanded = true;
+            FrameClock.SkipMotion(window);
+            var rows = parent.GetVisualDescendants().OfType<Expander>()
+                .Where(row => row.Name == "WorkExpander" && row.IsEffectivelyVisible).ToArray();
+            HeadlessCapture.SaveIfRequested(view, string.Empty, "nested-rows");
+            Assert.That(AutomationProperties.GetName(parent), Is.EqualTo("Review scene"));
+            Assert.That(rows.Select(row => AutomationProperties.GetName(row)), Is.EqualTo(new[] { "Check timing", AgentStrings.Subagent }));
+            Assert.That(rows.Select(row => AutomationProperties.GetHelpText(row)), Is.EqualTo(new[] { AgentStrings.Running, AgentStrings.Completed }));
+            foreach (var row in rows)
+            {
+                var labels = row.GetVisualDescendants().OfType<TextBlock>().Where(label => label.IsEffectivelyVisible).Select(label => label.Text);
+                Assert.That(labels, Does.Contain(AutomationProperties.GetName(row)).And.Contain(AutomationProperties.GetHelpText(row)));
+            }
+            Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Review in progress."));
+        }
+        finally
+        {
+            finish.SetResult();
+            await send;
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task EmptyStateStartsDraftsAndTheThreadSwitcherSearchesAndRenames()
     {
         using var theme = UseDockTheme(ThemeVariant.Dark);

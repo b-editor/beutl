@@ -494,12 +494,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         else if (description is not null)
             tool.Describe(description);
 
-        if (tool.Parent is null && !string.IsNullOrEmpty(parentId) && parentId != toolCallId)
+        if (!string.IsNullOrEmpty(parentId) && parentId != toolCallId && tool.Parent?.ToolCallId != parentId)
         {
             var parentKey = (entry.TurnId, parentId);
             if (_tools.TryGetValue(parentKey, out var parent))
-                AttachTool(tool, parent);
-            else
+                AttachTool(tool, parent, description?.Subagent is not null);
+            else if (tool.Parent is null)
             {
                 if (!_waitingTools.TryGetValue(parentKey, out var waiting))
                     _waitingTools.Add(parentKey, waiting = []);
@@ -520,14 +520,22 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         return tool;
     }
 
-    private void AttachTool(AgentToolItem child, AgentToolItem parent)
+    private void AttachTool(AgentToolItem child, AgentToolItem parent, bool canReparent = false)
     {
-        if (child.Parent is not null)
+        if (child.Parent is not null && !canReparent)
             return;
         for (var ancestor = parent; ancestor is not null; ancestor = ancestor.Parent)
         {
             if (ReferenceEquals(ancestor, child))
                 return;
+        }
+
+        // A nested session can be announced under its enclosing row before its delegating tool is known.
+        if (child.Parent is { } previous)
+        {
+            previous.Children.Remove(child);
+            UpdateGrouping(previous);
+            TrackBackgroundWork(previous);
         }
 
         child.Parent = parent;

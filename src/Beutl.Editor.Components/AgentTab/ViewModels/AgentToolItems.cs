@@ -168,11 +168,16 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         if (entry.Input is { } input)
             Input = input.ValueKind == JsonValueKind.String ? input.GetString() : ReadableJsonEncoder.Write(input);
         if (entry.Subagent is { } subagent)
-            _subagent = new AgentSubagent(subagent.Role ?? _subagent?.Role, subagent.Description ?? _subagent?.Description);
+            _subagent = new AgentSubagent(
+                MergeLabel(subagent.Role, _subagent?.Role), MergeLabel(subagent.Description, _subagent?.Description));
         _isBackground |= entry.IsBackground;
-        _backgroundTitle = entry.BackgroundTitle ?? _backgroundTitle;
+        _backgroundTitle = MergeLabel(entry.BackgroundTitle, _backgroundTitle);
         NotifyHierarchy();
     }
+
+    // A missing field preserves the previous label. An explicit clear restores the next fallback.
+    private static string? MergeLabel(string? value, string? previous)
+        => value is null ? previous : string.IsNullOrWhiteSpace(value) ? null : value;
 
     private void NotifyHierarchy()
     {

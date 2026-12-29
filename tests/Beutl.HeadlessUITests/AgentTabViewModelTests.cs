@@ -286,6 +286,86 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task AcpNestedRowsSurviveReplayAndReload()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        workspace.Bridge.Script = (request, _) =>
+        {
+            EmitNestedRows(workspace, request, includeActivity: true);
+            var (thread, turn, _, _) = request;
+            var now = DateTimeOffset.UtcNow;
+            var nested = new AgentToolCallStarted(thread, turn, now, "nested", "Subagent", ParentToolCallId: "a",
+                Subagent: new(), IsBackground: true);
+            workspace.Bridge.Emit(nested);
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "read", "Read", ParentToolCallId: "a"));
+            workspace.Bridge.Emit(nested with { ParentToolCallId = "read" });
+            return Task.CompletedTask;
+        };
+        model.Prompt = "Review the scene";
+        await model.SendAsync();
+        Check(model);
+        using var restored = workspace.CreateWorkspace(workspace.Editor);
+        await restored.InitializeAsync();
+        Check(restored);
+
+        static void Check(AgentTabViewModel model)
+        {
+            var parent = model.Timeline.OfType<AgentToolItem>().Single();
+            var children = parent.Children.OfType<AgentToolItem>().ToArray();
+            Assert.That(parent.Title, Is.EqualTo("Review scene"));
+            var read = children[0].Children.OfType<AgentToolItem>().ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(read.Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "read" }));
+                Assert.That(read.Single(tool => tool.ToolCallId == "read").Children.OfType<AgentToolItem>()
+                    .Select(tool => tool.ToolCallId), Is.EqualTo(new[] { "nested" }));
+                Assert.That(children.Select(child => child.Title), Is.EqualTo(new[] { "Check timing", AgentStrings.Subagent }));
+                Assert.That(children[1].WorkKindLabel, Is.EqualTo(AgentStrings.Subagent));
+            });
+            Assert.That(children[1].IsSuccessful, Is.True);
+            Assert.That(children[0].Children.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Timing checked"));
+            Assert.That(children[1].Children.OfType<AgentReasoningItem>().Single().Text, Is.EqualTo("Checking layers"));
+            Assert.That(model.Timeline.OfType<AgentReasoningItem>(), Is.Empty);
+            Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Review in progress."));
+        }
+    }
+
+    internal static void EmitNestedRows(AgentTabTestWorkspace workspace, AgentTurnRequest request, bool includeActivity)
+    {
+        var (thread, turn, _, _) = request;
+        var now = DateTimeOffset.UtcNow;
+        void Emit(AgentTimelineEvent entry) => workspace.Bridge.Emit(entry);
+        var first = new AgentToolCallStarted(thread, turn, now, "a", "Subagent",
+            Subagent: new("Timing", "Check timing"), IsBackground: true, BackgroundTitle: "Check timing");
+        Emit(first);
+        Emit(first);
+        Emit(new AgentToolCallStarted(thread, turn, now, "delegate", "delegate", BackgroundTitle: "Review scene"));
+        Emit(first with { ParentToolCallId = "delegate" });
+        Emit(first with { ParentToolCallId = "delegate" });
+        var second = first with
+        {
+            ToolCallId = "b",
+            ParentToolCallId = "delegate",
+            Subagent = new("Layers", "Check layers"),
+            BackgroundTitle = "Check layers"
+        };
+        Emit(second);
+        Emit(new AgentToolCallUpdated(thread, turn, now, "a", AgentToolStatus.Running, ParentToolCallId: "delegate"));
+        if (includeActivity)
+        {
+            Emit(new AgentAssistantTextDelta(thread, turn, now, "Timing checked", "shared", "a"));
+            Emit(new AgentReasoningDelta(thread, turn, now, "Checking layers", "b"));
+            Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Timing checked", "shared", "a"));
+        }
+        Emit(new AgentToolCallCompleted(thread, turn, now, "b", AgentToolStatus.Completed, ParentToolCallId: "delegate"));
+        Emit(second with { Subagent = new(" ", ""), BackgroundTitle = "" });
+        Emit(second with { Subagent = new(), BackgroundTitle = null });
+        Emit(new AgentAssistantMessageCompleted(thread, turn, now, "Review in progress.", "shared"));
+    }
+
+    [AvaloniaTest]
     public async Task SubagentTimelineScopesStreamsAndReparentsLateChildrenAfterReload()
     {
         await using var workspace = new AgentTabTestWorkspace();
