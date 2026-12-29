@@ -309,10 +309,12 @@ public partial class Scene
         using Activity? activity = BeutlApplication.ActivitySource.StartActivity("Scene.SyncronizeFiles");
 
         string sceneDirectory = Path.GetDirectoryName(Uri!.LocalPath)!;
+        FilePathComparison.ResolutionContext paths = FilePathComparison.CreateResolutionContext();
+        string root = ResolveDirectory(paths, sceneDirectory);
         var uriToElement = pathToElement.Select(path =>
         {
             string fullPath = Path.GetFullPath(Path.Combine(sceneDirectory, path));
-            if (!FilePathComparison.IsSameOrDescendant(sceneDirectory, fullPath))
+            if (!paths.IsSameOrDescendantOfCanonicalRoot(root, fullPath, out _))
                 throw new JsonException($"Element path escapes the scene directory: {path}");
             return UriHelper.CreateFromPath(fullPath);
         }).ToArray();
@@ -331,6 +333,20 @@ public partial class Scene
         activity?.SetTag("addCount", urisAdd.Length);
         activity?.SetTag("removeCount", elementsRemove.Length);
         activity?.SetTag("childrenCount", Children.Count);
+    }
+
+    // The folder of a scene, to tell what is inside it. Below a folder that cannot be listed nothing tells how it is really spelled,
+    // and the path as it is given is the best there is.
+    private static string ResolveDirectory(FilePathComparison.ResolutionContext paths, string directory)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(paths.ResolveCanonicalPath(directory));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        }
     }
 
     private void UpdateInclude(IReadOnlySet<string>? pendingFiles = null)
