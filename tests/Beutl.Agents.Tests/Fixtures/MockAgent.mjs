@@ -632,6 +632,7 @@ function claude(frame) {
         if (request.subtype === "interrupt") {
             mark("claude interrupt");
             respond({ still_queued: [] });
+            if (contextMax === null) return;
             claudeMessage("result", { subtype: "error_during_execution", is_error: true, errors: ["interrupted"], user_message_uuids: [interruptedPrompt] });
             return;
         }
@@ -661,7 +662,10 @@ function claude(frame) {
         if (request.subtype === "get_context_usage") {
             assert.equal(request.detail, "summary");
             mark("claude get_context_usage");
-            if (contextMax === null) return;
+            if (contextMax === null) {
+                writeFileSync("context-pending", "");
+                return;
+            }
             claudeMessage("control_response", { response: { subtype: "success", request_id, response: {
                 totalTokens: 20_000, maxTokens: contextMax, rawMaxTokens: 1_000_000, autoCompactThreshold: 390_000,
                 apiUsage: { input_tokens: 15_000, output_tokens: 2_000, cache_read_input_tokens: 3_000, cache_creation_input_tokens: 0 },

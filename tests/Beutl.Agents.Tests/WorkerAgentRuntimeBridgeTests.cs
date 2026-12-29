@@ -1056,8 +1056,32 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    private async Task WaitForPendingContextQuery()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        while (!File.Exists(Path.Combine(_directory.FullName, "context-pending")))
+            await timer.WaitForNextTickAsync(_timeout.Token);
+    }
+
     [Test]
-    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands()
+    public async Task ClaudeAnswersInputAcceptedDuringContextQuery()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "phase4 usage timeout");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await WaitForPendingContextQuery();
+
+        Assert.That(await bridge.SteerTurnAsync(turn with { Text = "say hello" }, _timeout.Token), Is.True);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Hello again"));
+    }
+
+    [TestCase("work until interrupted")]
+    [TestCase("phase4 usage timeout")]
+    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands(string prompt)
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
         var timeline = Capture(bridge);
@@ -1071,9 +1095,12 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var first = Turn(session, "leave a command running");
         await bridge.RunTurnAsync(first, _timeout.Token);
-        var stopped = Turn(session, "work until interrupted");
+        var stopped = Turn(session, prompt);
         var run = bridge.RunTurnAsync(stopped, _timeout.Token);
-        await working.Task.WaitAsync(_timeout.Token);
+        if (prompt == "phase4 usage timeout")
+            await WaitForPendingContextQuery();
+        else
+            await working.Task.WaitAsync(_timeout.Token);
         await bridge.CancelTurnAsync(session.ThreadId, stopped.TurnId, _timeout.Token);
         Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
 

@@ -220,6 +220,13 @@ export class ClaudeConnection {
         // The CLI answers a message that came in between in a turn of its own.
         if (!running.answers(message)) return;
         const result = await this.readResult(message, running, model);
+        if (this.running !== running) return;
+        if (running.turn.signal.aborted) {
+            this.finish({ status: "cancelled" });
+            return;
+        }
+        // A steer may have arrived while the context query was pending.
+        if (running.hasUnansweredInput) return;
         // Its subagents edit the scene and ask for approvals, and the CLI goes on when they end.
         if (this.events.hasRunningAgents) {
             running.idleResult = result;
@@ -240,8 +247,9 @@ export class ClaudeConnection {
         // The session may compact well before the model's advertised window.
         const current = typeof this.messages.getContextUsage === "function"
             ? await withTimeout(this.messages.getContextUsage({ detail: "summary" }), 1800,
-                "Claude Code did not report context usage.").catch(() => undefined)
+                "Claude Code did not report context usage.", turn.signal).catch(() => undefined)
             : undefined;
+        if (turn.signal.aborted) return { status: "cancelled" };
         const effective = current && Number.isSafeInteger(current.maxTokens) && current.maxTokens > 0
             ? current.maxTokens : undefined;
         if (model && effective) this.owner.effectiveWindows.set(model, effective);
@@ -325,6 +333,8 @@ class RunningTurn {
 
     constructor(readonly turn: Turn, readonly isManualCompact: boolean) {}
 
+    get hasUnansweredInput(): boolean { return this.unanswered.size > 0; }
+
     expect(messageId: string): void {
         this.unanswered.add(messageId);
     }
@@ -349,7 +359,7 @@ class RunningTurn {
             // Older CLIs report a single result without input IDs.
             this.unanswered.clear();
         }
-        return this.unanswered.size === 0;
+        return !this.hasUnansweredInput;
     }
 }
 
