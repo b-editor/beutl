@@ -128,6 +128,8 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         await _starting.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (!_store.IsLinked(computer)) throw NotLinked();
+
             if (Find(computer, parameters.Id) is { } known)
             {
                 // Asked for again, unless the one before came to nothing or was of something else.

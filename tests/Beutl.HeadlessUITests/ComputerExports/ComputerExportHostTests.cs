@@ -459,6 +459,10 @@ public sealed class ComputerExportHostTests
 
         RemoteComputerException? error = await Assert.ThrowsAsync<RemoteComputerException>(() => GetStatusAsync(connection, start.Id));
         Assert.That(error!.Error, Is.EqualTo(RemoteComputerError.NotLinked));
+        // The host doesn't have this job either, which it would name to a linked computer.
+        var unknown = new RemoteComputerExportStartParams(Guid.NewGuid(), start.Job with { Sha256 = new string('0', 64) });
+        error = await Assert.ThrowsAsync<RemoteComputerException>(() => StartAsync(connection, unknown));
+        Assert.That(error!.Error, Is.EqualTo(RemoteComputerError.NotLinked));
         // All that was told before the answer is here.
         Assert.That(news.Select(export => export.State), Does.Not.Contain(RemoteComputerExportState.Stopped));
     }
