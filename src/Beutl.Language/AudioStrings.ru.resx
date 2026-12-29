@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Обработанный сигнал (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Реверберация</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Время затухания (с)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Размер (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Демпфирование (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Предзадержка (мс)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Микс (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Группа</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Повторяет звук с настраиваемой задержкой (эхо, звуковая задержка / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Добавляет отражения звука в комнате или зале (реверб, реверберация, комната, зал, атмосфера / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Повышает или понижает уровень отдельных полос частот (эквалайзер, графический эквалайзер, тембр / EQ, graphic equalizer, tone control).</value>

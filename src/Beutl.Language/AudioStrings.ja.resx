@@ -31,6 +31,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>ウェットミックス (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>リバーブ</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>残響時間 (秒)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>部屋の広さ (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>減衰 (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>プリディレイ (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>ミックス (%)</value>
+  </data>
   <data name="AudioEffect" xml:space="preserve">
     <value>音声エフェクト</value>
   </data>
@@ -324,6 +342,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>指定した間隔で音を繰り返します（エコー、ディレイ / echo, audio delay）。</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>部屋やホールで響くような反射音を加えます（リバーブ、残響、ルーム、ホール、アンビエンス / reverb, reverberation, room, hall, ambience）。</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>周波数帯ごとの音量を上げ下げします（EQ、グラフィックイコライザー、音質調整 / EQ, graphic equalizer, tone control）。</value>

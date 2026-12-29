@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Effektanteil (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Hall</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Nachhallzeit (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Raumgröße (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Dämpfung (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Vorverzögerung (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Mischung (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Gruppe</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Wiederholt den Sound nach einer einstellbaren Verzögerung (Echo, Audio-Delay / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Fügt dem Klang die Reflexionen eines Raums oder Saals hinzu (Hall, Nachhall, Raum, Saal, Atmosphäre / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Hebt oder senkt den Pegel einzelner Frequenzbänder (EQ, grafischer Equalizer, Klangregelung / EQ, graphic equalizer, tone control).</value>

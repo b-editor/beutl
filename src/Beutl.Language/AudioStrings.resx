@@ -57,6 +57,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Wet Mix (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Reverb</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Decay (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Size (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Damping (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Pre-delay (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Mix (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Group</value>
   </data>
@@ -329,6 +347,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Repeats the sound after an adjustable delay (echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Adds room or hall reflections to the sound (reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Boosts or cuts the level of individual frequency bands (EQ, graphic equalizer, tone control).</value>

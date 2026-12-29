@@ -27,6 +27,22 @@ namespace Beutl.HeadlessUITests;
 public sealed class LibraryEffectCategoryTests
 {
     [AvaloniaTest]
+    public void Reverb_follows_delay_in_the_audio_library()
+    {
+        using var library = new LibraryService();
+        LibraryRegistrar.RegisterAll(library);
+        using var viewModel = new LibraryTabViewModel(TestShell.FontManager, library, TestShell.Configuration.EditorConfig);
+        viewModel.SelectedKind.Value = LibraryKind.Audio;
+        var items = viewModel.Kinds[(int)LibraryKind.Audio].Sections
+            .Single(s => s.Key.Id == KnownLibraryGroupIds.AudioEffectDelayAndModulation).Items;
+        var reverb = items.SkipWhile(item => item.Type != typeof(DelayEffect)).Skip(1).First();
+        Assert.That(reverb.Type, Is.EqualTo(typeof(ReverbEffect)));
+        Assert.That(reverb.DisplayName, Is.EqualTo(AudioStrings.ReverbEffect));
+        Assert.That(reverb.Description, Is.EqualTo(AudioStrings.ReverbEffect_LibraryDescription));
+        Assert.That(reverb.Drawing, Is.Not.Null);
+    }
+
+    [AvaloniaTest]
     public void The_Effects_tab_shows_categories_from_the_library_and_keeps_ungrouped_effects()
     {
         using var library = new LibraryService();

@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Islak karışım (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Yankılanma</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Sönüm süresi (sn)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Boyut (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Sönümleme (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Ön gecikme (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Karışım (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Grup</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Sesi ayarlanabilir bir gecikmeden sonra tekrarlar (yankı, ses gecikmesi / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Sese oda veya salon yansımaları ekler (yankılanma, oda, salon, ambiyans / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Tek tek frekans bantlarının düzeyini yükseltir veya kısar (EQ, grafik ekolayzer, ton kontrolü / EQ, graphic equalizer, tone control).</value>

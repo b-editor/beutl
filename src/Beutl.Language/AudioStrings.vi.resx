@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Tín hiệu hiệu ứng (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Âm vang</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Thời gian suy giảm (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Kích thước (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Độ giảm chấn (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Độ trễ ban đầu (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Tỷ lệ trộn (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Nhóm</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Lặp lại âm thanh sau một độ trễ điều chỉnh được (echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Thêm âm phản xạ trong phòng hoặc hội trường vào âm thanh (reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Tăng hoặc giảm mức của từng dải tần (EQ, graphic equalizer, tone control).</value>

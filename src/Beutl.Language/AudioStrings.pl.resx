@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Udział sygnału mokrego (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Pogłos</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Czas zaniku (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Wielkość (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Tłumienie (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Opóźnienie wstępne (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Miks (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Grupa</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Powtarza dźwięk po regulowanym opóźnieniu (echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Dodaje odbicia dźwięku charakterystyczne dla pokoju lub sali (reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Wzmacnia lub tłumi poziom poszczególnych pasm częstotliwości (EQ, graphic equalizer, tone control).</value>

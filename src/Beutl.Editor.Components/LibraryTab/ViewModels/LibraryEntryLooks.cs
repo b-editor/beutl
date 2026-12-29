@@ -82,6 +82,9 @@ internal static class LibraryEntryLooks
             CreateCurve(5, 29, t => Math.Sin(Math.Tau * 1.5 * t)) + CreateCurve(35, 59, t => Math.Sin(Math.Tau * 3.5 * t))),
         [typeof(ResamplingEffect)] = () => new("M5 18H11V11H17V7H23V11H29V18H35V25H41V29H47V25H53V18H59"),
         [typeof(DelayEffect)] = () => new("M12 5V31M25 10V26M38 14V22M51 16.5V19.5"),
+        [typeof(ReverbEffect)] = () => new(
+            "M6 5V31M13 8V28M17 11V25M21 9V27M25 12V24M29 13V23M33 12V24M37 14V22M41 15V21M45 15V21M49 16V20M53 16V20M57 17V19",
+            "M5 18H59"),
         [typeof(VibratoEffect)] = () => new(
             CreateCurve(5, 59, t => Math.Sin((Math.Tau * 5.5 * t) + (2.6 * Math.Sin(Math.Tau * 1.5 * t))))),
         [typeof(RingModulatorEffect)] = () => new(

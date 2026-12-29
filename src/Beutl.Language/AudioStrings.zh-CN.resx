@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>湿声混合 (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>混响</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>衰减时间 (秒)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>空间大小 (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>阻尼 (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>预延迟 (毫秒)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>混合 (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>组</value>
   </data>
@@ -328,6 +346,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>经过可调的延迟后重复播放声音（回声、音频延迟 / echo, audio delay）。</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>为声音添加房间或大厅中的反射声（混响、回响、房间、大厅、环境音 / reverb, reverberation, room, hall, ambience）。</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>提升或降低各个频段的电平（EQ、图形均衡器、音色控制 / EQ, graphic equalizer, tone control）。</value>
