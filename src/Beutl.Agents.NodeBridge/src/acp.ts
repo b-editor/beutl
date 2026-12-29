@@ -3,7 +3,8 @@ import {
     type CancelNotification, type ClientContext, type CloseSessionRequest, type DeleteSessionRequest, type InitializeRequest,
     type LoadSessionRequest, type NewSessionRequest, type PromptRequest, type SetSessionConfigOptionRequest, type SetSessionModeRequest,
     type McpServer, type PermissionOptionKind, type RequestPermissionRequest, type RequestPermissionResponse,
-    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState, type ToolCallStatus, type ToolCallUpdate,
+    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState,
+    type SessionOptionsRequest, type SessionOptionsResponse, type ToolCallStatus, type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { ProviderProcess } from "./process.js";
@@ -42,6 +43,8 @@ export class AcpAdapter implements Adapter {
     private configuredModel?: string;
     private configuredEffort?: string;
     private readonly effortDefaults = new Map<string | undefined, string>();
+    private canLoadSession = false;
+    private canPreviewOptions = false;
     private canCloseSession = false;
     private canDeleteSession = false;
     private active?: Turn;
@@ -55,6 +58,23 @@ export class AcpAdapter implements Adapter {
     constructor(private readonly host: AdapterHost) {}
 
     async open(): Promise<void> {
+        await this.startSession(await this.initialize());
+    }
+
+    async openForModelDiscovery(): Promise<void> {
+        const connection = await this.initialize();
+        if (this.canPreviewOptions) {
+            const request: SessionOptionsRequest = { cwd: this.host.options.workingDirectory };
+            const preview = await connection.request(methods.agent.session.options, request);
+            if (preview.configOptions?.some(option => option.type === "select" && option.category === "model")) {
+                this.applyInitialOptions(preview);
+                return;
+            }
+        }
+        await this.startSession(connection);
+    }
+
+    private async initialize(): Promise<ClientContext> {
         const options = this.host.options;
         const child = this.process = new ProviderProcess(this.host, options.executablePath, options.arguments ?? []);
         void child.closed.then(message => this.host.disconnected(message));
@@ -74,14 +94,19 @@ export class AcpAdapter implements Adapter {
         ]);
         if (initialized.protocolVersion !== PROTOCOL_VERSION)
             throw new Error("Unsupported ACP protocol version " + initialized.protocolVersion + ".");
+        this.canLoadSession = Boolean(initialized.agentCapabilities?.loadSession);
+        this.canPreviewOptions = Boolean(initialized.agentCapabilities?.sessionCapabilities?.options);
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
         this.canDeleteSession = !!initialized.agentCapabilities?.sessionCapabilities?.delete;
+        return connection;
+    }
 
+    private async startSession(connection: ClientContext): Promise<void> {
+        const options = this.host.options;
         const mcpServers = this.buildMcpServers();
         const request: NewSessionRequest = { cwd: options.workingDirectory, mcpServers };
-        const canLoadSession = Boolean(initialized.agentCapabilities?.loadSession);
         let session;
-        if (options.externalSessionId && canLoadSession) {
+        if (options.externalSessionId && this.canLoadSession) {
             this.sessionId = options.externalSessionId;
             const load: LoadSessionRequest = { ...request, sessionId: this.sessionId };
             session = await connection.request(methods.agent.session.load, load);
@@ -92,13 +117,17 @@ export class AcpAdapter implements Adapter {
         if (this.earlySuggestions?.sessionId === this.sessionId)
             this.setSuggestions(this.earlySuggestions.suggestions);
         this.earlySuggestions = undefined;
+        this.applyInitialOptions(session, (session as { models?: LegacyModels }).models);
+        this.host.saveSessionId(this.canLoadSession ? this.sessionId : undefined);
+        await this.setMode(options.permissionMode);
+    }
+
+    private applyInitialOptions(session: SessionOptionsResponse, legacyModels?: LegacyModels): void {
         this.modes = session.modes;
         this.configOptions = session.configOptions ?? [];
-        this.legacyModels = (session as { models?: LegacyModels }).models;
+        this.legacyModels = legacyModels;
         this.initialModel = this.config("model")?.currentValue ?? this.legacyModels?.currentModelId;
         this.rememberEffortDefault(this.initialModel);
-        this.host.saveSessionId(canLoadSession ? this.sessionId : undefined);
-        await this.setMode(options.permissionMode);
     }
 
     listModels(providerId: string): ModelDescriptor[] {

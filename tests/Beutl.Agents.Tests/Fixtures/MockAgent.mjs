@@ -29,6 +29,7 @@ const answer = process.env.BEUTL_MOCK_ANSWER;
 let active;
 let turnNumber = 0;
 let denyClaudeTool = false;
+const acpPreview = process.env.BEUTL_MOCK_ACP_PREVIEW;
 const acpConfig = [
     { id: "model-id", name: "Model", category: "model", type: "select", currentValue: "draft", options: [
         { group: "edit", name: "Editing", options: [{ value: "draft", name: "Draft" }, { value: "cinema", name: "Cinema" }] },
@@ -89,7 +90,24 @@ function acp(frame) {
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
-                ...(answer && { sessionCapabilities: { delete: {} } }) } });
+                ...(answer && { sessionCapabilities: { delete: {} } }),
+                ...(acpPreview && { sessionCapabilities: { close: {}, ...(acpPreview !== "unsupported" && { options: {} }) } }) } });
+            break;
+        case "session/options":
+            mark(method);
+            assert.equal(params.cwd, process.cwd());
+            assert.ok(params.sessionId == null);
+            if (acpPreview === "omitted") reply(id, {});
+            else if (acpPreview === "empty") reply(id, { configOptions: [] });
+            else if (acpPreview === "null") reply(id, { configOptions: null });
+            else if (acpPreview === "effort" || acpPreview === "legacy")
+                reply(id, { configOptions: [{ ...acpConfig[1], currentValue: "deep" }] });
+            else reply(id, { configOptions: acpConfig });
+            break;
+        case "session/close":
+            mark(method);
+            assert.equal(params.sessionId, sessionId);
+            reply(id, {});
             break;
         case "session/new":
         case "session/load": {
@@ -106,7 +124,9 @@ function acp(frame) {
             reply(id, {
                 ...(method === "session/new" ? { sessionId } : {}),
                 modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }, { id: "ask", name: "Ask" }] },
-                configOptions: acpConfig,
+                ...(acpPreview === "legacy" ? { models: { currentModelId: "second", availableModels: [
+                    { modelId: "first", name: "First" }, { modelId: "second", name: "Second" },
+                ] } } : { configOptions: acpConfig }),
             });
             break;
         }
