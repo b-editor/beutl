@@ -1121,20 +1121,37 @@ public sealed class AgentTabViewModelTests
 
 internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposable
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("beutl-agent-tab-");
+    private readonly DirectoryInfo _directory;
     private readonly AgentAttachmentStore _attachmentStore;
+    private readonly bool _isSecondWindow;
     private Guid? _revertibleTurn;
 
     public AgentTabTestWorkspace(IAgentNotificationSoundPlayer? soundPlayer = null, bool probeVersions = false)
     {
+        _directory = Directory.CreateTempSubdirectory("beutl-agent-tab-");
         _attachmentStore = new(Root);
+        Bridge = new();
         Runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(Root), new AgentBinaryLocator(probeVersions));
         ThreadSessions = new(Root, soundPlayer);
     }
 
+    private AgentTabTestWorkspace(AgentTabTestWorkspace first)
+    {
+        _directory = first._directory;
+        _attachmentStore = first._attachmentStore;
+        _isSecondWindow = true;
+        Bridge = first.Bridge;
+        Runtime = first.Runtime;
+        ThreadSessions = new(Root);
+        ProviderDescriptors = first.ProviderDescriptors;
+    }
+
+    // Another main window of the same process, with threads of its own over the same home, runtime and provider.
+    public AgentTabTestWorkspace OpenSecondWindow() => new(this);
+
     public AgentRuntimeManager Runtime { get; }
     public AgentThreadSessionHub ThreadSessions { get; }
-    public AgentTabTestBridge Bridge { get; } = new();
+    public AgentTabTestBridge Bridge { get; }
     public IEditorContext Editor { get; init; } = Mock.Of<IEditorContext>();
     public string Root => _directory.FullName;
     public string ProjectPath => Path.Combine(Root, "test.beutl");
@@ -1317,6 +1334,8 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public async ValueTask DisposeAsync()
     {
         await ThreadSessions.DisposeAsync();
+        if (_isSecondWindow)
+            return;
         await Runtime.DisposeAsync();
         _directory.Delete(recursive: true);
     }
@@ -1339,6 +1358,9 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<Guid, Guid, CancellationToken, Task<AgentCompactionResult>>? Compact { get; set; }
     public AgentSessionOpenRequest? OpenedSession { get; private set; }
     public Task BeforeTurn { get; set; } = Task.CompletedTask;
+    public Func<AgentTurnRequest, CancellationToken, Task>? BeforeUserMessage { get; set; }
+    // What a steered message waits for before the agent takes it.
+    public Task BeforeSteer { get; set; } = Task.CompletedTask;
     // What a session waits for to be open. A provider takes a while.
     public Task SessionOpening { get; set; } = Task.CompletedTask;
     // What a provider waits for before it reports its models. Its CLI takes seconds to start.
@@ -1370,6 +1392,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {
         await BeforeTurn.WaitAsync(cancellationToken);
+        if (BeforeUserMessage is { } beforeUserMessage)
+            await beforeUserMessage(request, cancellationToken);
         var (thread, turn, text, _) = request;
         Emit(new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) { IsContinuation = request.IsContinuation });
         if (!request.IsContinuation)
@@ -1434,12 +1458,13 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         await SessionOpening.WaitAsync(cancellationToken);
         return new AgentSessionInfo(request.ExternalSessionId);
     }
-    public Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
+    public async Task<bool> SteerTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {
+        await BeforeSteer;
         if (SupportsSteer)
             Emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
                 request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
-        return Task.FromResult(SupportsSteer);
+        return SupportsSteer;
     }
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
         Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)

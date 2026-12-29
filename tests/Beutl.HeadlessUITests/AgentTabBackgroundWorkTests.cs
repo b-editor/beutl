@@ -69,6 +69,147 @@ public sealed class AgentTabBackgroundWorkTests
     }
 
     [AvaloniaTest]
+    public async Task AScheduledMessageLetsTheHeldQueueGoOnOnceItsTimeComes(
+        [Values] bool fromComposer, [Values] bool ownTurnRefused)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, _) => Task.CompletedTask);
+        var bridge = workspace.Bridge;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool reached = false;
+        bool continued = false;
+        var resetsAt = DateTimeOffset.UtcNow.AddHours(1);
+        bridge.Script = (request, ct) =>
+        {
+            if (request.IsContinuation)
+            {
+                bridge.Emit(Work(thread));
+                continued = true;
+                return Task.CompletedTask;
+            }
+            if (request.Text == "A" && !reached)
+            {
+                reached = true;
+                return gate.Task.WaitAsync(ct);
+            }
+            return Task.CompletedTask;
+        };
+        Func<AgentTurnRequest, AgentTurnFailed?> refused = request =>
+        {
+            bridge.Emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new(100, 300, resetsAt, IsReached: true)]));
+            return new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "You've hit your usage limit.", AgentDiagnosticKind.RateLimited);
+        };
+        bridge.Failure = refused;
+
+        model.Prompt = "A";
+        Task run = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => reached);
+        model.Prompt = "B";
+        await model.SendAsync();
+        gate.SetResult();
+        await run.WaitAsync(s_timeout);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        if (fromComposer)
+            model.Prompt = "C";
+        await model.SendLimitedAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.QueuedMessages.Count == 2);
+
+        bridge.Failure = ownTurnRefused ? refused : null;
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => continued && !model.IsRunning);
+        Assert.That(model.QueuedMessages.Select(message => message.Text), Does.Contain("B"),
+            "A turn that the agent begins by itself before the time must not send held messages.");
+
+        bridge.Failure = null;
+        model.QueuedMessages.Single(message => message.SendAt is not null).SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        model.Controller!.SendScheduled();
+        // The queue goes on in the same run.
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+
+        Assert.That(workspace.Submissions.Select(item => item.Prompt).Where(prompt => prompt is "A" or "B" or "C"),
+            Is.EqualTo(new[] { "A", fromComposer ? "C" : "A", "B" }));
+    }
+
+    // A Stop after the user scheduled a message holds the queue past it.
+    [AvaloniaTest]
+    public async Task ALaterStopHoldsTheQueuePastAScheduledMessage()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, _) => Task.CompletedTask);
+        var bridge = workspace.Bridge;
+        bool reached = false;
+        bool continued = false;
+        bridge.Script = (request, ct) =>
+        {
+            if (request.IsContinuation)
+            {
+                bridge.Emit(Work(thread));
+                continued = true;
+            }
+            else if (request.Text == "A")
+                reached = true;
+            else
+                return Task.CompletedTask;
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        };
+
+        model.Prompt = "A";
+        Task run = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => reached);
+        model.Prompt = "B";
+        await model.SendAsync();
+        await model.StopAsync();
+        await run.WaitAsync(s_timeout);
+        await model.Controller!.SubmitAsync(new AgentQueuedMessage(workspace.Editor, workspace.ProviderDescriptors[0],
+            "C", true, [], [], null)
+        { SendAt = DateTimeOffset.UtcNow.AddHours(1) });
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => continued);
+        await model.StopAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+
+        model.QueuedMessages.Single(message => message.SendAt is not null).SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+        model.Controller!.SendScheduled();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+
+        Assert.That(model.QueuedMessages.Select(message => message.Text), Is.EqualTo(new[] { "B" }));
+    }
+
+    [AvaloniaTest]
+    public async Task AMessageThatGaveWayToASteeredOneGoesOutAfterIt()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var node = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.NodeDownload = node.Task;
+
+        model.Prompt = "A";
+        Task run = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        model.Prompt = "B";
+        await model.SendAsync();
+        await model.PromoteQueuedMessageAsync(model.QueuedMessages.Single());
+        node.SetResult();
+        await run.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages, Is.Empty);
+            Assert.That(model.Timeline.OfType<AgentUserItem>().Select(item => item.Text),
+                Is.EqualTo(new[] { "B", "A" }));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task TheAgentGoesOnByItselfOnceACommandInTheBackgroundHasEnded()
     {
         using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
