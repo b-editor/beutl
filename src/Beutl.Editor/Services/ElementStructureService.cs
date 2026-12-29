@@ -80,15 +80,12 @@ internal sealed class ElementStructureService : IElementStructureService
     {
         var groupUpdates = new Dictionary<ImmutableHashSet<Guid>, List<Guid>>(ReferenceEqualityComparer.Instance);
         var added = new List<Element>();
-        List<(Element Back, MediaTime Elapsed)>? portals = null;
         foreach (Element target in targets)
         {
             if (scene.IsElementLocked(target) || !LeavesAFrameOnEachSide(scene, target, at)) continue;
 
             Element backward = SplitElement(scene, target, at, decoders, batch, autoAdjustDuration);
             added.Add(backward);
-            if (backward.Objects.Any(static obj => obj is PortalObject))
-                (portals ??= []).Add((backward, at - target.Start.Value));
 
             if (scene.FindGroup(target.Id.Value) is { } group)
             {
@@ -101,10 +98,6 @@ internal sealed class ElementStructureService : IElementStructureService
                 newIds.Add(backward.Id.Value);
             }
         }
-
-        if (portals != null)
-            foreach (var (back, elapsed) in portals)
-                ContinuePortalControllers(back, elapsed, added);
 
         if (batch == null) InsertSplitGroups(scene, groupUpdates);
         else
@@ -153,45 +146,6 @@ internal sealed class ElementStructureService : IElementStructureService
         foreach (SplitSource source in sources)
             source.Source.NotifySplitted(false, MediaTime.Zero, -backwardDuration);
         return backward;
-    }
-
-    // Portal inputs have no owned source whose offset the split can advance. Keep the
-    // elapsed controller time instead. A group taking the flow owns its clock and
-    // already gets its grid from ContinueControllerFrames.
-    private static void ContinuePortalControllers(Element back, MediaTime elapsed, List<Element> added)
-    {
-        PortalObject? first = null;
-        bool hasDrawable = false;
-        foreach (EngineObject obj in back.Objects)
-        {
-            if (!obj.IsEnabled.Value) continue;
-            if (obj is PortalObject portal)
-            {
-                if (portal.Clear.Value)
-                {
-                    hasDrawable = false;
-                    first = null;
-                }
-                if (!hasDrawable && (portal.Count.HasExpression || portal.Count.Value > 0))
-                    first ??= portal;
-            }
-            else if (obj is Drawable drawable)
-            {
-                if (first != null && drawable is DrawableTimeController controller)
-                {
-                    var (from, to) = FlowInputDiagnostics.InputLayers(first);
-                    bool shared = added.Any(e => e.ZIndex.Value >= from && e.ZIndex.Value <= to);
-                    // A shared cut advances the target grid. Otherwise retain the controller's
-                    // earlier origin, even for a layer that happens to begin exactly at the cut.
-                    MediaTime previous = controller.GridOffset.Value;
-                    MediaTime total = elapsed + (previous < MediaTime.Zero ? -previous : previous);
-                    controller.GridOffset.Value = shared ? total : -total;
-                }
-                if (drawable is IFlowInputOperator input && (input.ConsumedInputs & FlowInputKind.Drawable) != 0)
-                    first = null;
-                hasDrawable = true;
-            }
-        }
     }
 
     // Whether a cut at the frame `at` leaves a frame on each side; a clip end within a tick of a frame counts as that frame.

@@ -16,9 +16,7 @@ internal sealed record FlowNode(EngineObject Object, IReadOnlyList<FlowNode> Inp
         // clip even when their authored ranges happen to match, so they still follow the mapped clock.
         return context.TimeRemappedTarget is { } target
             && (ReferenceEquals(target, Object)
-                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target))
-                || context.ContinuesBeforeStart && context.ControllerTarget == target
-                    && range.Start == target.Start && context.Time < range.Start);
+                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target)));
     }
 
     internal static IHierarchical GetClipOwner(EngineObject obj)
