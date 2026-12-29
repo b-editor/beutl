@@ -2696,7 +2696,7 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>Eşitlendi</value>
   </data>
   <data name="VersionControl_UsedVersion" xml:space="preserve">
-    <value>Kullanılan sürüm: {0}</value>
+    <value>{0} bilgisayarındaki sürüm kullanıldı</value>
   </data>
   <data name="VersionControl_UsedVersionHere" xml:space="preserve">
     <value>Bu bilgisayardaki sürüm kullanıldı</value>

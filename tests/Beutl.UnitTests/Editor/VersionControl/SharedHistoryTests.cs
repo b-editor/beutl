@@ -402,6 +402,73 @@ public class SharedHistoryTests : RealGitTestRepository
         });
     }
 
+    // The user works in several branches, and goes on in one of them on the other computer.
+    [Test]
+    public async Task Another_branch_does_not_become_part_of_this_one()
+    {
+        await ShareAsync(("movie.bep", "first"));
+        await RunStudioAsync("switch", "-q", "-c", "trailer");
+        await CommitThereAsync("movie.bep", "trailer", "trailer");
+        await CommitFileAsync("notes.txt", "a", "on the laptop");
+        Write(Root, "movie.bep", "trailer");
+
+        await SendAsync(_there, _here, Studio, Laptop, isTaken: true);
+        await SendAsync(_here, _there, Laptop, Studio, isTaken: false);
+
+        foreach (GitCliVersionControlService computer in new[] { _here, _there })
+        {
+            Assert.That((await computer.GetSharedTipAsync(default))!.Branch, Is.EqualTo("trailer"));
+            Assert.That((await GetVersionsAsync(computer)).Select(version => version.Subject), Is.EqualTo(new[] { "trailer", "first" }));
+            Assert.That((await computer.GetStatusAsync(default)).IsClean, Is.True);
+        }
+
+        Assert.That(await ReadBranchAsync(Root, "main"), Is.EqualTo("on the laptop"));
+        Assert.That(await ReadBranchAsync(_studio, "main"), Is.EqualTo("on the laptop"));
+    }
+
+    [Test]
+    public async Task Branches_that_nobody_has_open_keep_the_versions_of_both()
+    {
+        await ShareAsync(("movie.bep", "first"));
+        foreach ((string folder, string text) in new[] { (Root, "of the laptop"), (_studio, "of the studio") })
+        {
+            await RunAsync(folder, "switch", "-q", "-c", "trailer");
+            Write(folder, "movie.bep", text);
+            await RunAsync(folder, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-a", "-m", text);
+            await RunAsync(folder, "switch", "-q", "main");
+        }
+
+        string toStudio = Path.Combine(CreateTemporaryDirectory(), "bundle"), toLaptop = toStudio + "2";
+        SharedHistory here = (await _here.ExportHistoryAsync(toStudio, await _there.GetSharedCommitsAsync(default), default))!;
+        SharedHistory there = (await _there.ExportHistoryAsync(toLaptop, await _here.GetSharedCommitsAsync(default), default))!;
+        await TakeAsync(_there, here, toStudio, Laptop, Studio, isTaken: null, isChosen: false);
+        await TakeAsync(_here, there, toLaptop, Studio, Laptop, isTaken: null, isChosen: false);
+
+        Assert.That((await _here.GetSharedTipAsync(default))!.Branch, Is.EqualTo("main"));
+        Assert.That((await GetVersionsAsync(_here)).Select(version => version.Subject), Is.EqualTo(new[] { "first" }));
+        string joined = await RunAsync(Root, "rev-parse", "trailer");
+        Assert.That(await RunAsync(_studio, "rev-parse", "trailer"), Is.EqualTo(joined));
+        Assert.That((await RunAsync(Root, "log", "--format=%s", "trailer")).Split('\n'), Is.SupersetOf(new[] { "of the laptop", "of the studio", "first" }));
+    }
+
+    private async Task<string> RunAsync(string folder, params string[] arguments)
+        => (await CreateRunner().RunAsync(new RepositoryInfo(folder, folder), arguments, GitCommandOptions.Local, default)).Stdout.Trim();
+
+    private Task<string> RunStudioAsync(params string[] arguments) => RunAsync(_studio, arguments);
+
+    // What its last version says.
+    private Task<string> ReadBranchAsync(string folder, string branch) => RunAsync(folder, "log", "-1", "--format=%s", branch);
+
+    // Nobody has given that one to the other computer.
+    [Test]
+    public async Task A_history_with_another_project_stays_here()
+    {
+        await CommitFileAsync("movie.bep", "first", "first");
+        await CommitFileAsync("other/private.bep", "first", "another one");
+
+        Assert.That(await _here.ExportHistoryAsync(Path.Combine(CreateTemporaryDirectory(), "bundle"), [], default), Is.Null);
+    }
+
     [Test]
     public async Task Only_the_repository_of_a_project_alone_is_shared()
     {
@@ -658,6 +725,7 @@ public class SharedHistoryTests : RealGitTestRepository
     [TestCase("file:///D:/clip.mp4", "Scene/title.belm", "file:///D:/clip.mp4")]
     [TestCase("../clip.mp4", "movie.bep", "../clip.mp4")]
     [TestCase("clip.mp4", "Scene/title.belm", "Scene/clip.mp4")]
+    [TestCase("/Volumes/Media/clip.mp4", "Scene/title.belm", "/Volumes/Media/clip.mp4")]
     public void References_are_seen_from_the_folder_of_the_project(string reference, string document, string expected)
     {
         string[] folders = document.Split('/')[..^1];

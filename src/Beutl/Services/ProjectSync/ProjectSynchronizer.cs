@@ -116,6 +116,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
 
         public ProjectSyncProblem? Problem { get; set; }
 
+        // How often what a computer has could not be taken in since Beutl was started, by what it was.
+        public Dictionary<(RemotePublicKey Computer, string What), int> Failures { get; } = [];
+
         public Dictionary<RemotePublicKey, Offer> Offers { get; } = [];
 
         // The contents that the copy had when it was last read; null before that.
@@ -589,6 +592,13 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         Tell(entry);
         GetPartner(computer).Files.Set();
         return true;
+    }
+
+    // Something else can have been in the way, such as another program that uses the repository. After a few times, it waits for the next
+    // version of the other computer.
+    private bool IsForAnotherTime(Entry entry, RemotePublicKey computer, string what)
+    {
+        lock (_gate) return (entry.Failures[(computer, what)] = entry.Failures.GetValueOrDefault((computer, what)) + 1) < MaxAttempts;
     }
 
     private bool TellOf(Entry entry)

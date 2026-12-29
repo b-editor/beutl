@@ -248,14 +248,41 @@ public sealed class ProjectThreadSyncTests
     {
         Guid id = Guid.NewGuid();
         var details = new AgentThreadMetadata(id, "claude", "Title", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, AgentPermissionMode.Auto);
-        var deleted = new SyncedThread("laptop", new Dictionary<string, long> { ["laptop"] = 2 }, "");
-        var kept = new SharedThread(new SyncedThread("laptop", new Dictionary<string, long> { ["laptop"] = 2, ["studio"] = 1 }, "hash"), details, "text\n");
+        var deleted = new SyncedThread("laptop", "laptop", new Dictionary<string, long> { ["laptop"] = 2 }, "");
+        var kept = new SharedThread(new SyncedThread("laptop", "studio", new Dictionary<string, long> { ["laptop"] = 2, ["studio"] = 1 }, "hash"), details, "text\n");
 
         IReadOnlyList<ThreadChange> changes = await ThreadMerge.MergeAsync(
             new Dictionary<Guid, SyncedThread> { [id] = deleted }, new Dictionary<Guid, SharedThread> { [id] = kept }, _ => Task.FromResult<SharedThread?>(null), new Dictionary<string, string>());
 
         Assert.That(changes.Single().Thread.Transcript, Is.EqualTo("text\n"));
         Assert.That(changes.Single().Thread.State.Changes, Is.EqualTo(kept.State.Changes));
+    }
+
+    // Each of three computers has gone on with it while it was away, and each hears of the others in another order.
+    [Test]
+    public async Task Nothing_that_was_said_on_three_computers_gets_lost()
+    {
+        Guid id = Guid.NewGuid();
+        var details = new AgentThreadMetadata(id, "claude", "Title", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, AgentPermissionMode.Auto);
+        Dictionary<string, string> names = new() { ["a"] = "A", ["b"] = "B", ["c"] = "C" };
+        SharedThread Say(string copy, long change) => new(
+            new SyncedThread("a", copy, copy == "a" ? new Dictionary<string, long> { ["a"] = change } : new Dictionary<string, long> { ["a"] = 1, [copy] = change }, $"hash of {copy}"),
+            details, $"first\nof {copy}\n");
+        var all = new[] { "a", "b", "c" }.Select((copy, i) => new Dictionary<Guid, SharedThread> { [id] = Say(copy, (i + 1) * 10) }).ToArray();
+        foreach ((int from, int to) in new[] { (2, 0), (0, 1), (1, 0), (1, 2), (2, 1), (0, 2), (2, 0) })
+        {
+            Dictionary<Guid, SharedThread> here = all[to];
+            foreach (ThreadChange change in await ThreadMerge.MergeAsync(
+                         here.ToDictionary(thread => thread.Key, thread => thread.Value.State), all[from], known => Task.FromResult<SharedThread?>(here[known]), names))
+                here[change.Id] = change.Thread.Transcript is null ? here[change.Former ?? change.Id] with { State = change.Thread.State } : change.Thread;
+        }
+
+        foreach (Dictionary<Guid, SharedThread> here in all)
+        {
+            Assert.That(here[id].Transcript, Is.EqualTo("first\nof a\n"), "It stays with the one that began it.");
+            Assert.That(here.Values.Select(thread => thread.Transcript), Is.EquivalentTo(new[] { "first\nof a\n", "first\nof b\n", "first\nof c\n" }));
+            Assert.That(here.Values.Select(thread => thread.Details!.Title), Is.EquivalentTo(new[] { "Title", "Title (B)", "Title (C)" }));
+        }
     }
 
     // Neither changes the project, and both have files that come after everything else.

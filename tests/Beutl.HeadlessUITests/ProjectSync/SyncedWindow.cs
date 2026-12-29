@@ -40,14 +40,16 @@ internal sealed class SyncedWindow : IAsyncDisposable
 
     private static ViewConfig ViewConfig => TestShell.Configuration.ViewConfig;
 
-    public static async Task<SyncedWindow> OpenAsync(string studio = "Studio PC", int width = 1280, int height = 720, bool isShown = true)
+    // hasLfs is false for a laptop without Git LFS, whatever there is where the test runs.
+    public static async Task<SyncedWindow> OpenAsync(string studio = "Studio PC", int width = 1280, int height = 720, bool isShown = true, bool hasLfs = true)
     {
         await TestReset.ResetShellAsync();
         var window = new SyncedWindow();
         ViewConfig.RecentProjects.Clear();
         ViewConfig.IsProjectListExpanded.Value = true;
         window.All = await SyncedComputers.StartAsync(new AppProjectSyncServices(
-            LoadedProjects.Of(BeutlApplication.Current), TestShell.Configuration, sharedMediaFolders: null, TestShell.FontManager, new ContentHashes(null)), studio);
+            LoadedProjects.Of(BeutlApplication.Current), TestShell.Configuration, sharedMediaFolders: null, TestShell.FontManager, new ContentHashes(null),
+            git: hasLfs ? null : TestGit.CreateLocator(hasLfs: false)), studio);
         TestShell.Configuration.EditorConfig.DefaultProjectDirectory.Value = window.Laptop.Drive.Get("projects");
         await window.BeginSyncAsync();
         if (isShown)

@@ -17,11 +17,11 @@ namespace Beutl.Services.ProjectSync;
 // The projects of Beutl, those that its windows have loaded among them.
 internal sealed class AppProjectSyncServices(
     LoadedProjects ledger, GlobalConfiguration configuration, SharedMediaFolderService? sharedMediaFolders, FontManager fonts, ContentHashes hashes,
-    AgentThreadStore? threads = null)
+    AgentThreadStore? threads = null, GitInstallationLocator? git = null)
     : ProjectSyncServices(fonts, hashes)
 {
     private readonly ILogger _logger = Log.CreateLogger<AppProjectSyncServices>();
-    private readonly GitInstallationLocator _git = new(configuration.VersionControlConfig);
+    private readonly GitInstallationLocator _git = git ?? new(configuration.VersionControlConfig);
 
     public override AgentThreadStore? Threads => threads;
 
@@ -161,7 +161,7 @@ internal sealed class AppProjectSyncServices(
     public override async Task<(bool HasGit, bool HasLfs)> FindGitAsync(CancellationToken cancellationToken)
     {
         GitAvailability git = await _git.LocateAsync(cancellationToken).ConfigureAwait(false);
-        return (git.State == GitAvailabilityState.Installed, git.LfsInstalled && configuration.VersionControlConfig.UseLfsWhenAvailable.Value);
+        return (git.State == GitAvailabilityState.Installed, git.LfsInstalled);
     }
 
     public override Task<ProjectHistory?> OpenHistoryAsync(string file, CancellationToken cancellationToken)

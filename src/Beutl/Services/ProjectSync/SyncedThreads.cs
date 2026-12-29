@@ -6,10 +6,11 @@ using Beutl.Agents;
 
 namespace Beutl.Services.ProjectSync;
 
-// What is known of a thread of a project. Origin is the copy that it was begun in, and Changes is what it contains, as for the project itself.
+// What is known of a thread of a project. Origin is the copy that it was begun in, and Owner the one that has changed it last: Changes, which
+// is what it contains as for the project itself, also has what the copies know of each other.
 // Hash is what every computer knows this state by; it is empty when the thread has been deleted. Read is the hash that reading it here gave,
 // and empty until somebody has read it. As long as Stamp stays, so does that.
-internal sealed record SyncedThread(string Origin, IReadOnlyDictionary<string, long> Changes, string Hash, string Read = "", string Stamp = "")
+internal sealed record SyncedThread(string Origin, string Owner, IReadOnlyDictionary<string, long> Changes, string Hash, string Read = "", string Stamp = "")
 {
     [JsonIgnore]
     public bool IsDeleted => Hash.Length == 0;
@@ -86,13 +87,16 @@ internal static class ThreadMerge
         // Both computers have gone on with the conversation. The one that began it goes on with the thread, and the other one gets a new thread.
         void Split(Guid id, SharedThread mine, SharedThread theirs, Dictionary<string, long> merged)
         {
-            string myCopy = FindOwner(mine.State.Changes, theirs.State.Changes), theirCopy = FindOwner(theirs.State.Changes, mine.State.Changes);
-            bool isMine = myCopy == mine.State.Origin || (theirCopy != mine.State.Origin && string.CompareOrdinal(myCopy, theirCopy) < 0);
+            string myCopy = mine.State.Owner, theirCopy = theirs.State.Owner;
+            bool isMine = myCopy != theirCopy
+                ? myCopy == mine.State.Origin || (theirCopy != mine.State.Origin && string.CompareOrdinal(myCopy, theirCopy) < 0)
+                // It went another way on the same computer, as when somebody went back in it.
+                : mine.State.Changes[myCopy] > theirs.State.Changes[myCopy];
             (SharedThread stays, SharedThread goes, string copy) = isMine ? (mine, theirs, theirCopy) : (theirs, mine, myCopy);
             Guid other = CreateId(id, copy, goes.State.Changes[copy]);
             string title = goes.Details!.Title, computer = computers.GetValueOrDefault(copy, copy);
             var moved = new SharedThread(
-                new SyncedThread(copy, merged, Hash($"{goes.State.Hash}:{other}")),
+                new SyncedThread(copy, copy, merged, Hash($"{goes.State.Hash}:{other}")),
                 goes.Details with { Id = other, Title = title.Any(IsWide) ? $"{title}（{computer}）" : $"{title} ({computer})", HasAutomaticTitle = false, HasPlaceholderTitle = false },
                 AgentSharedTranscript.Reassign(goes.Transcript!, id, other));
             // What is still under the ID is read before it changes.
@@ -102,10 +106,6 @@ internal static class ThreadMerge
     }
 
     private static SharedThread With(SharedThread thread, Dictionary<string, long> changes) => thread with { State = thread.State with { Changes = changes, Read = "", Stamp = "" } };
-
-    // The copy that was changed last of those that the other computer does not know the changes of.
-    private static string FindOwner(IReadOnlyDictionary<string, long> changes, IReadOnlyDictionary<string, long> known)
-        => changes.Where(change => change.Value > known.GetValueOrDefault(change.Key)).OrderByDescending(change => change.Value).ThenBy(change => change.Key, StringComparer.Ordinal).First().Key;
 
     // The same on every computer.
     private static Guid CreateId(Guid id, string copy, long change) => new(SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{id}:{copy}:{change}"))).AsSpan(0, 16));

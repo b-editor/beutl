@@ -4158,6 +4158,10 @@
           "description": "The copy of the project that the thread was begun in.",
           "type": "string"
         },
+        "owner": {
+          "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
+          "type": "string"
+        },
         "details": {
           "default": null
         },
@@ -4202,7 +4206,8 @@
         "id",
         "changes",
         "hash",
-        "origin"
+        "origin",
+        "owner"
       ]
     },
     "RemoteComputerProjectThreads": {
@@ -4233,6 +4238,10 @@
               },
               "origin": {
                 "description": "The copy of the project that the thread was begun in.",
+                "type": "string"
+              },
+              "owner": {
+                "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
                 "type": "string"
               },
               "details": {
@@ -4279,7 +4288,8 @@
               "id",
               "changes",
               "hash",
-              "origin"
+              "origin",
+              "owner"
             ]
           }
         },

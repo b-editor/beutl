@@ -638,7 +638,7 @@ public sealed class ProjectSyncWindowTests
     public async Task Without_Git_LFS_the_user_hears_that_the_history_does_not_come()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: true, useLfsWhenAvailable: false);
-        _window = await SyncedWindow.OpenAsync();
+        _window = await SyncedWindow.OpenAsync(hasLfs: false);
         Studio.Drive.Services.HasGit = Studio.Drive.Services.HasGitLfs = true;
         Studio.Drive.Services.Name = StudioName;
         string there = await Studio.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));

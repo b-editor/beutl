@@ -114,7 +114,7 @@ internal static class ProjectVersionFile
             await using FileStream file = File.OpenRead(path);
             await using var zip = new GZipStream(file, CompressionMode.Decompress);
             RemoteComputerProjectThreads? threads = await JsonSerializer.DeserializeAsync<RemoteComputerProjectThreads>(zip, RemoteJson.Options, cancellationToken).ConfigureAwait(false);
-            return threads is { Threads: not null, Computers: not null } && threads.Threads.All(thread => thread is { Changes: not null, Hash: not null, Origin: not null }
+            return threads is { Threads: not null, Computers: not null } && threads.Threads.All(thread => thread is { Changes: not null, Hash: not null, Origin: not null, Owner: not null } && thread.Changes.ContainsKey(thread.Owner)
                 && thread.Files?.All(sent => sent is { IsValid: true }) != false)
                 ? threads : throw new InvalidDataException("These are no threads.");
         }

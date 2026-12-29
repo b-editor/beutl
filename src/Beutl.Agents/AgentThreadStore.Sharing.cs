@@ -34,11 +34,13 @@ public sealed partial class AgentThreadStore
     internal static AgentThreadMetadata WithoutOwn(AgentThreadMetadata thread)
         => thread with { ExternalSessionId = null, ForkFrom = null, RestorePreviousMessages = false, ContinuesOn = null, PermissionMode = default };
 
-    // computer is what this one is called, and permission is what agents may do in threads that are new here.
+    // computer is what this one is called, and permission is what agents may do in threads that are new here. When it does not get to its
+    // end, no conversation is lost, and a thread whose transcript is still another one than its details say does not go on in its session.
     internal Task TakeSharedAsync(
         string projectPath, IReadOnlyList<AgentSharedChange> changes, string computer, AgentPermissionMode permission, CancellationToken cancellationToken)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
+            var last = new List<Func<Task>>();
             foreach (var change in changes)
             {
                 int index = threads.FindIndex(thread => thread.Id == change.Id);
@@ -47,7 +49,11 @@ public sealed partial class AgentThreadStore
                 {
                     if (index >= 0)
                         threads.RemoveAt(index);
-                    File.Delete(TimelinePath(directory, change.Id));
+                    last.Add(() =>
+                    {
+                        File.Delete(TimelinePath(directory, change.Id));
+                        return Task.CompletedTask;
+                    });
                     continue;
                 }
 
@@ -64,8 +70,12 @@ public sealed partial class AgentThreadStore
                 };
                 if (change.Transcript is { } transcript)
                 {
-                    await WriteStagedAsync(TimelinePath(directory, change.Id), stream => stream.WriteAsync(Encoding.UTF8.GetBytes(transcript), cancellationToken).AsTask(),
-                        cancellationToken).ConfigureAwait(false);
+                    string path = TimelinePath(directory, change.Id);
+                    Task WriteAsync() => WriteStagedAsync(path, stream => stream.WriteAsync(Encoding.UTF8.GetBytes(transcript), cancellationToken).AsTask(), cancellationToken);
+                    if (File.Exists(path))
+                        last.Add(WriteAsync);
+                    else
+                        await WriteAsync().ConfigureAwait(false);
                 }
 
                 if (index >= 0)
@@ -75,6 +85,8 @@ public sealed partial class AgentThreadStore
             }
 
             await WriteIndexAsync(directory, threads, cancellationToken).ConfigureAwait(false);
+            foreach (var write in last)
+                await write().ConfigureAwait(false);
         }, cancellationToken);
 
     internal Task<AgentThreadMetadata> ContinueHereAsync(string projectPath, AgentThreadMoved marker, CancellationToken cancellationToken)

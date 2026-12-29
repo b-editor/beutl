@@ -551,20 +551,22 @@ internal sealed partial class ProjectSynchronizer
 
         RemoteComputerProjectVersion version = await ReceiveVersionAsync(
             connection, entry, computer, offer, hasCommit && offer.Commits is { Size: <= MaxBytesAtOnce }, hasThreads && offer.Threads is { Size: <= MaxBytesAtOnce },
-            cancellationToken).ConfigureAwait(false);
+            hasGit: commits is not null, isLater: false, cancellationToken).ConfigureAwait(false);
         if (hasContents) LookAhead(entry, computer, version);
         if (entry.Problem is ProjectSyncProblem.NoDirectConnection or ProjectSyncProblem.Unsupported or ProjectSyncProblem.Outdated) SetProblem(entry, null);
         GetPartner(computer).Files.Set();
     }
 
-    // Gets the documents of a version, and what comes with them. It takes the place of the one that has come before.
+    // Gets the documents of a version, and what comes with them. It takes the place of the one that has come before. isLater is set for the
+    // one of two that gets what is too large for an exchange, as both can be on their way at the same time.
     private async Task<RemoteComputerProjectVersion> ReceiveVersionAsync(
         RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, RemoteComputerProjectOffer offer, bool withCommits, bool withThreads,
-        CancellationToken cancellationToken)
+        bool hasGit, bool isLater, CancellationToken cancellationToken)
     {
-        string path = _files.GetArrivedPath(entry.Id, computer), coming = $"{path}.tmp";
-        string commits = _files.GetCommitsPath(entry.Id, computer), comingCommits = $"{commits}.tmp";
-        string threads = _files.GetTranscriptsPath(entry.Id, computer), comingThreads = $"{threads}.tmp";
+        string type = isLater ? ".later.tmp" : ".tmp";
+        string path = _files.GetArrivedPath(entry.Id, computer), coming = path + type;
+        string commits = _files.GetCommitsPath(entry.Id, computer), comingCommits = commits + type;
+        string threads = _files.GetTranscriptsPath(entry.Id, computer), comingThreads = threads + type;
         var files = new List<RemoteContentFile> { new(offer.Version, coming) };
         if (withCommits) files.Add(new RemoteContentFile(offer.Commits!, comingCommits));
         if (withThreads) files.Add(new RemoteContentFile(offer.Threads!, comingThreads));
@@ -587,6 +589,8 @@ internal sealed partial class ProjectSynchronizer
                 bool hasThreads = offer.State.Threads is { } told && told != ThreadMerge.GetHash(project.Threads) && told != partner.SeenThreads;
                 return partner with
                 {
+                    // A history that the other computer does not give is not asked for again.
+                    SeenCommit = hasGit && version.History is null && offer.State.Commit is { } own ? own : partner.SeenCommit,
                     Arrived = ProjectChanges.Compare(project.Changes, offer.State.Changes) is ProjectOrder.Same or ProjectOrder.Newer ? null : offer.State,
                     Parts = Without(new SyncedParts(
                         hasCommit ? offer.State.Commit : null, hasCommit ? offer.Commits : null, hasThreads ? offer.State.Threads : null, hasThreads ? offer.Threads : null)),
@@ -827,8 +831,9 @@ internal sealed partial class ProjectSynchronizer
 
             if (hasLaterParts)
             {
+                EnsureRoom(_files.GetCommitsPath(entry.Id, partner.Key), (offer.Commits?.Size ?? 0) + (offer.Threads?.Size ?? 0));
                 // By now it can be a later version. Its documents are what the commits belong to.
-                await ReceiveVersionAsync(connection, entry, partner.Key, offer, offer.Commits is not null, offer.Threads is not null, closing).ConfigureAwait(false);
+                await ReceiveVersionAsync(connection, entry, partner.Key, offer, offer.Commits is not null, offer.Threads is not null, hasGit: commits is not null, isLater: true, closing).ConfigureAwait(false);
                 Track(TakeInAsync(entry));
                 isAny = true;
             }
@@ -836,7 +841,7 @@ internal sealed partial class ProjectSynchronizer
             if (media.Length > 0)
             {
                 // The project is complete without them.
-                EnsureRoom(file, media.Sum(place => place.Value.Size));
+                EnsureRoom(file, media.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
                 await FetchMediaAsync(connection, entry, partner.Key, media, known, Show, size => done += size).ConfigureAwait(false);
                 isAny = true;
             }
@@ -908,11 +913,10 @@ internal sealed partial class ProjectSynchronizer
     }
 
     // How many bytes of the contents are not on the drive yet. What has come in part goes on where it has ended.
-    private static long GetMissing(string file, RemoteContent content)
-    {
-        var place = new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256));
-        return File.Exists(place.Path) ? 0 : new FileInfo(place.PartPath) is { Exists: true } part ? Math.Max(0, content.Size - part.Length) : content.Size;
-    }
+    private static long GetMissing(string file, RemoteContent content) => GetMissing(new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256)));
+
+    private static long GetMissing(RemoteContentFile place)
+        => File.Exists(place.Path) ? 0 : new FileInfo(place.PartPath) is { Exists: true } part ? Math.Max(0, place.Content.Size - part.Length) : place.Content.Size;
 
     private sealed class Progress(Action<RemoteContentProgress> report) : IProgress<RemoteContentProgress>
     {

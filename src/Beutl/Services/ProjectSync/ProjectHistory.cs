@@ -3,7 +3,7 @@
 namespace Beutl.Services.ProjectSync;
 
 // The version history of a project, for whoever keeps the project the same on several computers. CanUseLfs is false when media in Git LFS
-// would be of no use here.
+// would be of no use here. Whether Beutl is to use it for other projects does not matter: this one has some already.
 internal sealed class ProjectHistory : IDisposable
 {
     private ProjectHistory(GitCliVersionControlService git, bool canUseLfs)
@@ -39,7 +39,7 @@ internal sealed class ProjectHistory : IDisposable
 
         return new ProjectHistory(
             new GitCliVersionControlService(installation, repository, watcher: null, createRunner),
-            availability.LfsInstalled && installation.Config.UseLfsWhenAvailable.Value);
+            availability.LfsInstalled);
     }
 
     public void Dispose() => Git.Dispose();

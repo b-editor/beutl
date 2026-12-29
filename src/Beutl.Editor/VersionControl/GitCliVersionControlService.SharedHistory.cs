@@ -409,7 +409,7 @@ internal sealed partial class GitCliVersionControlService
                 IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
                 if (await GetSharedTipCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not { Commit: { } commit } tip) return null;
 
-                if (await HasLinksAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false)) return null;
+                if (!await CanBeSharedAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false)) return null;
 
                 Dictionary<string, string> branches = await ListBranchTipsAsync(repository, runner, "refs/heads/", cancellationToken).ConfigureAwait(false);
                 // Git does not know those that only the other computer has.
@@ -431,9 +431,15 @@ internal sealed partial class GitCliVersionControlService
             cancellationToken);
     }
 
-    // Not every system can have links. And one that another computer has put into the folder would lead what is written there to any place.
-    private static async Task<bool> HasLinksAsync(RepositoryInfo repository, IGitCliRunner runner, string tree, CancellationToken cancellationToken)
-        => (await ListFilesAsync(repository, runner, tree, cancellationToken).ConfigureAwait(false)).Values.Any(static file => !IsRegularFile(file.Mode));
+    // Not with another project in the folder, which nobody has given to the other computer. Not every system can have links, either, and one
+    // that another computer has put into the folder would lead what is written there to any place.
+    private static async Task<bool> CanBeSharedAsync(RepositoryInfo repository, IGitCliRunner runner, string tree, CancellationToken cancellationToken)
+    {
+        Dictionary<string, (string Mode, string Id)> files = await ListFilesAsync(repository, runner, tree, cancellationToken).ConfigureAwait(false);
+        return files.Values.All(static file => IsRegularFile(file.Mode)) && files.Keys.Count(IsProjectFile) <= 1;
+    }
+
+    private static bool IsProjectFile(string path) => path.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRegularFile(string mode) => mode is "100644" or "100755";
 
@@ -552,15 +558,15 @@ internal sealed partial class GitCliVersionControlService
                 (GitAvailability availability, IGitCliRunner runner) = await GetInstalledRuntimeCoreAsync(cancellationToken).ConfigureAwait(false);
                 if (await GetSharedTipCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is not { } tip
                     || (await FindCommitsAsync(repository, runner, [join.Commit], cancellationToken).ConfigureAwait(false)).Length == 0
-                    || await HasLinksAsync(repository, runner, join.Commit, cancellationToken).ConfigureAwait(false)
-                    || (tip.Commit is not null && await HasLinksAsync(repository, runner, tip.Commit, cancellationToken).ConfigureAwait(false)))
+                    || !await CanBeSharedAsync(repository, runner, join.Commit, cancellationToken).ConfigureAwait(false)
+                    || (tip.Commit is not null && !await CanBeSharedAsync(repository, runner, tip.Commit, cancellationToken).ConfigureAwait(false)))
                 {
                     return null;
                 }
 
                 await PrepareSharedRepositoryAsync(repository, runner, availability, join.Commit, cancellationToken).ConfigureAwait(false);
-                string result = tip.Commit is null
-                    ? join.Commit : await JoinCommitsAsync(repository, runner, $"refs/heads/{tip.Branch}", tip.Commit, join, cancellationToken).ConfigureAwait(false);
+                JoinedBranches goal = await JoinBranchesAsync(repository, runner, tip, join, cancellationToken).ConfigureAwait(false);
+                string result = goal.Commit;
                 // The branch goes last: somebody else can be using the index or one of the files, or this system cannot have a file with one of
                 // the names. The history is as it was then.
                 await runner.RunAsync(repository, ["read-tree", "-i", "-m", result], s_unbounded, cancellationToken).ConfigureAwait(false);
@@ -568,7 +574,7 @@ internal sealed partial class GitCliVersionControlService
                 try
                 {
                     missing = await WriteOtherFilesAsync(repository, runner, tip.Commit, result, join, cancellationToken).ConfigureAwait(false);
-                    await MoveBranchesAsync(repository, runner, tip, result, join, cancellationToken).ConfigureAwait(false);
+                    await MoveBranchesAsync(repository, runner, tip.Branch, goal, cancellationToken).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -580,8 +586,7 @@ internal sealed partial class GitCliVersionControlService
                 await TryQueueStatusChangedCoreAsync(cancellationToken).ConfigureAwait(false);
                 string[] projects =
                 [
-                    .. (await ListFilesAsync(repository, runner, result, cancellationToken).ConfigureAwait(false)).Keys
-                        .Where(static path => !path.Contains('/') && path.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase)),
+                    .. (await ListFilesAsync(repository, runner, result, cancellationToken).ConfigureAwait(false)).Keys.Where(static path => !path.Contains('/') && IsProjectFile(path)),
                 ];
                 return new SharedHistoryJoined(result, missing, projects is [var project] ? project : null);
             },
@@ -600,8 +605,7 @@ internal sealed partial class GitCliVersionControlService
                 await SetLocalConfigValueAsync(repository, runner, setting, "false", cancellationToken).ConfigureAwait(false);
         }
 
-        if (availability.LfsInstalled && _installationLocator.Config.UseLfsWhenAvailable.Value)
-            await TryInstallLfsLocallyAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        if (availability.LfsInstalled) await TryInstallLfsLocallyAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         if (await GetIdentityCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is null
             && await ReadIdentityAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false) is { } identity)
         {
@@ -618,18 +622,74 @@ internal sealed partial class GitCliVersionControlService
         return author.Stdout.TrimEnd('\r', '\n').Split('\0') is [{ Length: > 0 } name, { Length: > 0 } email] ? new GitIdentity(name, email) : null;
     }
 
-    // Returns the commit that has both histories.
-    private async Task<string> JoinCommitsAsync(
-        RepositoryInfo repository, IGitCliRunner runner, string branchRef, string own, SharedHistoryJoin join, CancellationToken cancellationToken)
+    // Where the project goes on, and what all branches end with, before and after.
+    private sealed record JoinedBranches(string Branch, string Commit, IReadOnlyDictionary<string, string> Before, IReadOnlyDictionary<string, string> After);
+
+    private async Task<JoinedBranches> JoinBranchesAsync(
+        RepositoryInfo repository, IGitCliRunner runner, SharedHistoryTip tip, SharedHistoryJoin join, CancellationToken cancellationToken)
     {
-        string other = join.Commit;
+        Dictionary<string, string> before = await ListBranchTipsAsync(repository, runner, "refs/heads/", cancellationToken).ConfigureAwait(false);
+        string[] here = await FindCommitsAsync(repository, runner, join.Branches.Values, cancellationToken).ConfigureAwait(false);
+        var theirs = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string name, string end) in join.Branches.Append(KeyValuePair.Create(join.Branch, join.Commit)))
+        {
+            if ((end == join.Commit || here.Contains(end)) && await CanHaveAsync(name).ConfigureAwait(false)) theirs[name] = end;
+        }
+
+        bool isKnown = theirs.ContainsKey(join.Branch);
+        string branch = tip.Branch, commit;
+        if (tip.Commit is null)
+        {
+            commit = join.Commit;
+            if (isKnown) branch = join.Branch;
+        }
+        else if (join.IsChosen || !isKnown || join.Branch == tip.Branch)
+        {
+            // The version that a user has not chosen stays in sight, whatever branch it is in.
+            commit = await JoinCommitsAsync(repository, runner, branch, tip.Commit, join.Commit, join.IsTaken, join.IsChosen, isInFolder: true, cancellationToken).ConfigureAwait(false);
+            if (isKnown && join.IsTaken != false && (!before.TryGetValue(join.Branch, out string? end) || await IsAncestorAsync(repository, runner, end, commit, cancellationToken).ConfigureAwait(false)))
+                branch = join.Branch;
+        }
+        else
+        {
+            // The project has gone on in another branch there. This computer follows, and each branch keeps its own versions.
+            if (join.IsTaken == true || (join.IsTaken is null && tip.Commit != join.Commit
+                    && await IsAncestorAsync(repository, runner, tip.Commit, join.Commit, cancellationToken).ConfigureAwait(false)))
+                branch = join.Branch;
+            commit = !before.TryGetValue(branch, out string? own) ? join.Commit
+                : !theirs.TryGetValue(branch, out string? other) ? own
+                : await JoinCommitsAsync(repository, runner, branch, own, other, join.IsTaken, isChosen: false, isInFolder: true, cancellationToken).ConfigureAwait(false);
+        }
+
+        var after = new Dictionary<string, string>(StringComparer.Ordinal) { [branch] = commit };
+        foreach ((string name, string other) in theirs.Where(their => their.Key != branch))
+        {
+            after[name] = !before.TryGetValue(name, out string? own) ? other
+                : await JoinCommitsAsync(repository, runner, name, own, other, isTaken: null, isChosen: false, isInFolder: false, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new JoinedBranches(branch, commit, before, after);
+
+        // Not every system tells names apart that differ only in case, and none has a branch in another one.
+        async Task<bool> CanHaveAsync(string name)
+            => before.ContainsKey(name)
+               || (IsValidLocalBranchRef($"refs/heads/{name}") && await IsValidInitialBranchNameAsync(repository, runner, name, cancellationToken).ConfigureAwait(false)
+                   && !before.Keys.Concat(theirs.Keys.Where(their => their != name)).Any(other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase)
+                       || other.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase) || name.StartsWith(other + "/", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // Returns the commit that has both histories. isInFolder is set for those of the project as it is in the folder.
+    private async Task<string> JoinCommitsAsync(
+        RepositoryInfo repository, IGitCliRunner runner, string branch, string own, string other, bool? isTaken, bool isChosen, bool isInFolder,
+        CancellationToken cancellationToken)
+    {
         if (own == other || await IsAncestorAsync(repository, runner, other, own, cancellationToken).ConfigureAwait(false)) return own;
         if (await IsAncestorAsync(repository, runner, own, other, cancellationToken).ConfigureAwait(false)) return other;
 
         // One of the two has combined its older versions. They do not come back by way of the other one.
-        if (await TryPlanCombinedHistoryAdoptionAsync(repository, runner, new CheckedOutBranchTip(branchRef, own), other, cancellationToken).ConfigureAwait(false)
+        if (await TryPlanCombinedHistoryAdoptionAsync(repository, runner, new CheckedOutBranchTip($"refs/heads/{branch}", own), other, cancellationToken).ConfigureAwait(false)
                 is { } plan
-            || (plan = await TryPlanCombinedHistoryAdoptionAsync(repository, runner, new CheckedOutBranchTip(branchRef, other), own, cancellationToken)
+            || (plan = await TryPlanCombinedHistoryAdoptionAsync(repository, runner, new CheckedOutBranchTip($"refs/heads/{branch}", other), own, cancellationToken)
                 .ConfigureAwait(false)) is not null)
         {
             return await RecreateUnpushedSnapshotsAsync(repository, runner, plan, cancellationToken).ConfigureAwait(false);
@@ -639,9 +699,9 @@ internal sealed partial class GitCliVersionControlService
         (long ownTime, long otherTime) = (ReadCommitTime(raw[own]), ReadCommitTime(raw[other]));
         // Both computers can do this at the same time without a user. Then they have to come to the same commit. The project is the same on
         // both, and the clocks of the computers need not be.
-        bool isOwn = join.IsTaken == false, isOther = join.IsTaken == true;
+        bool isOwn = isTaken == false, isOther = isTaken == true;
         // When both have joined the same two versions already, they have not come to the same answer.
-        if (join.IsTaken is null && !(ReadParents(raw[own]) is { Count: > 1 } joined && joined.SetEquals(ReadParents(raw[other]))))
+        if (isTaken is null && isInFolder && !(ReadParents(raw[own]) is { Count: > 1 } joined && joined.SetEquals(ReadParents(raw[other]))))
         {
             isOwn = await HasDocumentsOfAsync(repository, runner, own, cancellationToken).ConfigureAwait(false);
             isOther = await HasDocumentsOfAsync(repository, runner, other, cancellationToken).ConfigureAwait(false);
@@ -651,13 +711,13 @@ internal sealed partial class GitCliVersionControlService
             : ownTime != otherTime ? ownTime > otherTime ? own : other : string.CompareOrdinal(own, other) > 0 ? own : other;
         string identity = ReadHeader(raw[used], "author "u8) is { } author && author.LastIndexOf('>') is > 0 and var end ? author[..(end + 1)] : "Beutl <>";
         long time = Math.Max(ownTime, otherTime);
-        if (join.IsChosen)
+        if (isChosen)
         {
             if (await GetIdentityCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is { } user) identity = $"{user.Name} <{user.Email}>";
             time = Math.Max(time, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         }
 
-        string[] parents = join.IsChosen ? [own, other] : [.. new[] { own, other }.Order(StringComparer.Ordinal)];
+        string[] parents = isChosen ? [own, other] : [.. new[] { own, other }.Order(StringComparer.Ordinal)];
         string stamp = $"{identity} {time.ToString(CultureInfo.InvariantCulture)} +0000";
         string kind = nameof(SnapshotKind.Sync).ToLowerInvariant();
         byte[] content = Encoding.UTF8.GetBytes(
@@ -679,8 +739,7 @@ internal sealed partial class GitCliVersionControlService
         KeyValuePair<string, (string Mode, string Id)>[] documents = [.. (await ListFilesAsync(repository, runner, commit, cancellationToken).ConfigureAwait(false))
             .Where(static file => IsSharedDocument(file.Key) && Path.GetFileName(file.Key) != MediaFingerprintFile.FileName)];
         IReadOnlyDictionary<string, byte[]> projects = await ReadRawObjectsAsync(
-                repository, runner, documents.Where(static file => file.Key.EndsWith($".{EditorConstants.ProjectFileExtension}", StringComparison.OrdinalIgnoreCase)).Select(static file => file.Value.Id),
-                cancellationToken)
+                repository, runner, documents.Where(static file => IsProjectFile(file.Key)).Select(static file => file.Value.Id), cancellationToken)
             .ConfigureAwait(false);
         return documents.All(file =>
         {
@@ -707,38 +766,28 @@ internal sealed partial class GitCliVersionControlService
     private static long ReadCommitTime(byte[] commit)
         => ReadHeader(commit, "committer "u8)?.Split(' ') is [.., var time, _] && long.TryParse(time, CultureInfo.InvariantCulture, out long parsed) ? parsed : 0;
 
+    // All of them or none.
     private static async Task MoveBranchesAsync(
-        RepositoryInfo repository, IGitCliRunner runner, SharedHistoryTip tip, string result, SharedHistoryJoin join, CancellationToken cancellationToken)
+        RepositoryInfo repository, IGitCliRunner runner, string current, JoinedBranches goal, CancellationToken cancellationToken)
     {
-        Dictionary<string, string> own = await ListBranchTipsAsync(repository, runner, "refs/heads/", cancellationToken).ConfigureAwait(false);
-        string branch = tip.Branch;
-        // The project goes on in the branch that it has been in there, unless that one has something else here.
-        if (join.IsTaken != false && join.Branch != tip.Branch && await CanMoveAsync(join.Branch, result).ConfigureAwait(false)) branch = join.Branch;
-
-        await UpdateAsync(branch, result).ConfigureAwait(false);
-        if (branch != tip.Branch)
-            await runner.RunAsync(repository, ["symbolic-ref", "HEAD", $"refs/heads/{branch}"], GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
-
-        string[] here = await FindCommitsAsync(repository, runner, join.Branches.Values, cancellationToken).ConfigureAwait(false);
-        foreach ((string name, string commit) in join.Branches)
+        var moves = new StringBuilder();
+        foreach ((string name, string commit) in goal.After)
         {
-            if (name != branch && here.Contains(commit) && await CanMoveAsync(name, commit).ConfigureAwait(false)) await UpdateAsync(name, commit).ConfigureAwait(false);
+            // Nobody has moved it meanwhile.
+            if (!goal.Before.TryGetValue(name, out string? before)) moves.Append($"create refs/heads/{name}\0{commit}\0");
+            else if (before != commit) moves.Append($"update refs/heads/{name}\0{commit}\0{before}\0");
         }
 
-        async Task<bool> CanMoveAsync(string name, string commit)
-            => own.TryGetValue(name, out string? before)
-                ? before != commit && await IsAncestorAsync(repository, runner, before, commit, cancellationToken).ConfigureAwait(false)
-                : IsValidLocalBranchRef($"refs/heads/{name}") && await IsValidInitialBranchNameAsync(repository, runner, name, cancellationToken).ConfigureAwait(false)
-                  && !own.Keys.Any(other => other.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase) || name.StartsWith(other + "/", StringComparison.OrdinalIgnoreCase)
-                      || string.Equals(other, name, StringComparison.OrdinalIgnoreCase));
+        if (moves.Length > 0)
+        {
+            await runner.RunAsync(
+                    repository, ["update-ref", "-m", "beutl: the history of another computer", "--stdin", "-z"],
+                    GitCommandOptions.Local with { StandardInput = moves.ToString() }, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
-        Task UpdateAsync(string name, string commit)
-            => own.GetValueOrDefault(name) == commit
-                ? Task.CompletedTask
-                // Nobody has moved it meanwhile.
-                : runner.RunAsync(
-                    repository, ["update-ref", "-m", "beutl: the history of another computer", $"refs/heads/{name}", commit, own.GetValueOrDefault(name, "")],
-                    GitCommandOptions.Local, cancellationToken);
+        if (goal.Branch != current)
+            await runner.RunAsync(repository, ["symbolic-ref", "HEAD", $"refs/heads/{goal.Branch}"], GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
     }
 
     // Git writes the files that are no part of the project, such as notes in its folder, where nobody has changed them here. Returns those

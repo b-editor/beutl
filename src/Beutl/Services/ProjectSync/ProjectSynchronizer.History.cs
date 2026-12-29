@@ -15,6 +15,7 @@ internal sealed partial class ProjectSynchronizer
     // Commits and threads that are not larger come before the project is opened, and others when its files are there.
     internal const long MaxBytesAtOnce = 32_000_000;
     private const int MaxMedia = 100_000;
+    private const int MaxAttempts = 3;
     private const string SafetyMessage = "beutl: safety snapshot before the version of another computer";
     // Asked with every exchange, as the user can install them meanwhile. Without Git, nobody is asked for a history.
     private volatile bool _hasGit = true, _hasLfs;
@@ -184,7 +185,7 @@ internal sealed partial class ProjectSynchronizer
         if (parts.Commits is not null && !File.Exists(commits)) return null;
 
         Joined? joined = null;
-        bool isMade = false, needsLfs = false;
+        bool isMade = false, needsLfs = false, isAgain = false;
         try
         {
             using ProjectHistory? own = await _services.OpenHistoryAsync(file, _closing.Token).ConfigureAwait(false);
@@ -208,6 +209,7 @@ internal sealed partial class ProjectSynchronizer
                         new SharedHistoryJoin(commit, history.Branch, history.Branches, isTaken, isChosen, isOwn, changed, history.Deleted), from, _closing.Token)
                         .ConfigureAwait(false) is { } result)
                 {
+                    lock (_gate) entry.Failures.Remove((computer, nameof(SyncedParts.Commit)));
                     joined = new Joined(
                         result.ProjectFile is { } name ? RenameToHistory(file, name) : file, result.Commit,
                         result.Missing.Where(missing => new RemoteContent(missing.Value.Sha256, missing.Value.Size).IsValid).ToDictionary(
@@ -223,13 +225,13 @@ internal sealed partial class ProjectSynchronizer
         catch (Exception ex) when (IsGitFailure(ex))
         {
             _logger.LogWarning(ex, "The version history of another computer could not be taken in. File: {File}", file);
+            isAgain = IsForAnotherTime(entry, computer, nameof(SyncedParts.Commit));
         }
 
         if (joined is null && isMade) DeleteRepository(folder);
-        // When nothing came of it, the next version of the other computer is a new chance.
         Change(entry, project => project.With(computer.Value, partner => partner with
         {
-            SeenCommit = commit,
+            SeenCommit = isAgain ? partner.SeenCommit : commit,
             HasNoLfs = !history.HasLfs,
             NeedsLfs = needsLfs,
             Parts = partner.Parts is { } left && left.Commit == commit ? Without(left with { Commit = null, Commits = null }) : partner.Parts,
@@ -250,9 +252,19 @@ internal sealed partial class ProjectSynchronizer
         if (File.Exists(renamed) && !string.Equals(file, renamed, StringComparison.OrdinalIgnoreCase)) return file;
 
         File.Move(file, renamed);
-        string palettes = ProjectColorPaletteFile.GetPath(file);
-        if (File.Exists(palettes)) File.Move(palettes, ProjectColorPaletteFile.GetPath(renamed), overwrite: true);
-        return renamed;
+        try
+        {
+            string palettes = ProjectColorPaletteFile.GetPath(file);
+            if (File.Exists(palettes)) File.Move(palettes, ProjectColorPaletteFile.GetPath(renamed), overwrite: true);
+            return renamed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Both keep their names, or the project would have no colors.
+            _logger.LogWarning(ex, "Could not give a project the name that it has in its history. File: {File}", file);
+            File.Move(renamed, file);
+            return file;
+        }
     }
 
     // One that was just made and has got no history. Git keeps some of its files from being changed.

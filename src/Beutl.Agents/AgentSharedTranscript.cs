@@ -30,9 +30,9 @@ internal static class AgentSharedTranscript
         string? open = null;
         foreach (string line in lines)
         {
-            if (!line.StartsWith(Turn, StringComparison.Ordinal) || Parse(line) is not { } entry || entry["turnId"]?.GetValue<string>() is not { } turn)
+            if (!line.StartsWith(Turn, StringComparison.Ordinal) || Parse(line) is not { } entry || GetText(entry, "turnId") is not { } turn)
                 continue;
-            switch (entry["type"]!.GetValue<string>())
+            switch (GetText(entry, "type"))
             {
                 case "turnStarted":
                     open = turn;
@@ -87,7 +87,7 @@ internal static class AgentSharedTranscript
     }
 
     // Gives the files that were sent with messages other names. One without another name keeps its own. A message in which Beutl would read
-    // still other files is left out.
+    // still other files, or cannot read them, is left out.
     public static string Rename(string transcript, Func<string, string?> rename)
     {
         if (!transcript.Contains(UserMessage, StringComparison.Ordinal))
@@ -104,7 +104,7 @@ internal static class AgentSharedTranscript
             {
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 renamed = RenameFiles(line, rename, names);
-                if (!ReadFiles(renamed).All(names.Contains))
+                if (ReadFiles(renamed)?.All(names.Contains) != true)
                     continue;
             }
             text.Append(renamed).Append('\n');
@@ -112,13 +112,15 @@ internal static class AgentSharedTranscript
         return text.ToString();
     }
 
-    private static IEnumerable<string> ReadFiles(string line)
+    // Null when there is an entry without a file.
+    private static IReadOnlyList<string>? ReadFiles(string line)
     {
         try
         {
-            return JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions) is AgentUserMessage message
-                ? (message.Attachments ?? []).Select(file => file.Path).Concat((message.Notes ?? []).Select(note => note.ImagePath)).OfType<string>()
-                : [];
+            if (JsonSerializer.Deserialize<AgentTimelineEvent>(line, AgentJson.StoredOptions) is not AgentUserMessage message)
+                return [];
+            var (files, notes) = (message.Attachments ?? [], message.Notes ?? []);
+            return files.Any(file => file?.Path is null) || notes.Any(note => note is null) ? null : [.. files.Select(file => file.Path), .. notes.Select(note => note.ImagePath).OfType<string>()];
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
@@ -187,6 +189,8 @@ internal static class AgentSharedTranscript
         replaced.Write(json, copied, json.Length - copied);
         return Encoding.UTF8.GetString(replaced.GetBuffer(), 0, (int)replaced.Length);
     }
+
+    private static string? GetText(JsonObject entry, string member) => entry[member] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     private static JsonObject? Parse(string line)
     {

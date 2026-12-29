@@ -841,10 +841,11 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   a higher number than both, so it is news for everyone. It names what it took the place of in `replaced`, and a computer that
   has such a version keeps it, in the history of the project or as another project, before it takes in the chosen one.
 - **Version history:** the computers have the same Git history. The client names the commits that its branches end with, and
-  the host gives a Git bundle with those that came after them. Where both have made versions, the client makes a merge
-  commit. It is the same one on both computers, except when a user has chosen between two versions: that one says which was
-  chosen (`Beutl-Snapshot: sync <commit>`). So every version of either computer stays, and can be brought back on both. Git
-  does not write the files of the project, which come as they are on the host; it only writes those that are no part of the
+  the host gives a Git bundle with those that came after them. Where both have made versions in a branch, the client makes a
+  merge commit. It is the same one on both computers, except when a user has chosen between two versions: that one says which
+  was chosen (`Beutl-Snapshot: sync <commit>`). So every version of either computer stays, and can be brought back on both.
+  When the project has gone on in another branch there, the client follows, and each branch keeps its own versions. Git does
+  not write the files of the project, which come as they are on the host; it only writes those that are no part of the
   project, such as a text file next to it. The media that earlier versions have in Git LFS come as contents, after everything
   else.
 - **What of a history is not sent:** tags, remotes and their settings. A history stays where it is, and the project goes
@@ -855,11 +856,12 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   `.git/beutl/shared-computers.json` has the names of the computers that made the versions. Neither is in a commit, as a commit
   can go to a server.
 - **Threads:** the transcripts of the agents' threads go along with the project, and nobody has to choose between two of
-  them. Every thread counts its changes by itself. Where both computers have gone on with a conversation, there are two threads
-  on both from then on: the one that began it keeps the thread, and what was said on the other one is in a new thread with the
-  name of that computer in its title. A deleted thread goes everywhere, unless somebody has gone on with it. The session of an
-  agent does not leave its computer, and neither does what the agent may do without asking. When the user goes on with a
-  thread on another one, a new session begins there, with the messages so far, after a `threadMoved` event.
+  them. Every thread counts its changes by itself, and says which copy has changed it last (`owner`). Where both computers
+  have gone on with a conversation, there are two threads on both from then on: the one that began it keeps the thread, and
+  what was said on the other one is in a new thread with the name of that computer in its title. A deleted thread goes
+  everywhere, unless somebody has gone on with it. The session of an agent does not leave its computer, and neither does what
+  the agent may do without asking. When the user goes on with a thread on another one, a new session begins there, with the
+  messages so far, after a `threadMoved` event.
 - **Files in messages:** pictures and pasted texts come with the thread. A message names them by their contents, and a file
   of the project by its place in the folder. Any other file stays on its computer, and the message says where it was
   (`beutl-sync:elsewhere/`).

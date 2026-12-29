@@ -47,6 +47,21 @@ public sealed class AgentSharedTranscriptTests
         Assert.That(await TakeInAsync(transcript), Is.EqualTo(new[] { $"there:{Private}" }));
     }
 
+    // Nobody could read the thread any more, or give it to another computer.
+    [Test]
+    public async Task What_is_no_event_does_not_get_into_a_thread()
+    {
+        AgentUserMessage message = Say("Look", "/a.png");
+        string line = Write(message).TrimEnd('\n'), broken = line.Replace("[{", "[null,{", StringComparison.Ordinal);
+        Assert.That(broken, Is.Not.EqualTo(line));
+        string transcript = $"{broken}\n{{\"type\":\"turnStarted\",\"turnId\":1}}\nnothing\n{line}\n";
+
+        string taken = AgentSharedTranscript.Rename(AgentSharedTranscript.Check(transcript), name => $"there:{name}");
+
+        Assert.That(await TakeInAsync(transcript), Is.EqualTo(new[] { "there:/a.png" }));
+        Assert.That(() => AgentSharedTranscript.Create(taken.Split('\n', StringSplitOptions.RemoveEmptyEntries)), Throws.Nothing);
+    }
+
     [Test]
     public void Another_thread_has_its_own_ID_and_says_the_same()
     {

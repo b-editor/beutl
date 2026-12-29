@@ -141,6 +141,7 @@ public sealed record RemoteComputerProjectThread(
     [property: Description("What the thread contains, as in RemoteComputerProjectState: the ID of each copy of the project whose changes are in it, with a number that is higher after each change.")] IReadOnlyDictionary<string, long> Changes,
     [property: Description("Stands for what is in the thread; empty for one that has been deleted.")] string Hash,
     [property: Description("The copy of the project that the thread was begun in.")] string Origin,
+    [property: Description("The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.")] string Owner,
     [property: Description("What the list of threads shows and how the agent is set, as Beutl keeps it. Absent when the client has the same.")] JsonElement? Details = null,
     [property: Description("The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.")] string? Transcript = null,
     [property: Description("The contents of the files that were sent with messages.")] IReadOnlyList<RemoteContent>? Files = null);

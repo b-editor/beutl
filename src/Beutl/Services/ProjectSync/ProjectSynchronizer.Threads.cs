@@ -44,11 +44,11 @@ internal sealed partial class ProjectSynchronizer
                 string hash = read.State.Hash;
                 threads[thread.Id] = known is { IsDeleted: false } && (known.Read == hash || known.Read.Length == 0)
                     ? known with { Read = hash, Stamp = stamp }
-                    : new SyncedThread(known?.Origin ?? info.Copy, ProjectChanges.Add(known?.Changes ?? new Dictionary<string, long>(), info.Copy), hash, hash, stamp);
+                    : new SyncedThread(known?.Origin ?? info.Copy, info.Copy, ProjectChanges.Add(known?.Changes ?? new Dictionary<string, long>(), info.Copy), hash, hash, stamp);
             }
 
             foreach ((Guid id, SyncedThread known) in info.Threads.Where(known => !threads.ContainsKey(known.Key)))
-                threads[id] = known.IsDeleted ? known : new SyncedThread(known.Origin, ProjectChanges.Add(known.Changes, info.Copy), "");
+                threads[id] = known.IsDeleted ? known : new SyncedThread(known.Origin, info.Copy, ProjectChanges.Add(known.Changes, info.Copy), "");
             return threads;
         }
         catch (Exception ex) when (IsThreadFailure(ex))
@@ -85,7 +85,7 @@ internal sealed partial class ProjectSynchronizer
 
         string shared = AgentSharedTranscript.Rename(transcript, names.GetValueOrDefault);
         AgentThreadMetadata details = AgentThreadStore.WithoutOwn(thread);
-        return (new SharedThread(new SyncedThread("", new Dictionary<string, long>(), ThreadMerge.GetHash(details, shared)), details, shared), files, paths);
+        return (new SharedThread(new SyncedThread("", "", new Dictionary<string, long>(), ThreadMerge.GetHash(details, shared)), details, shared), files, paths);
 
         async Task<RemoteContent?> ReadSentAsync(string path)
         {
@@ -120,7 +120,7 @@ internal sealed partial class ProjectSynchronizer
             var files = new Dictionary<string, RemoteContentFile>(StringComparer.Ordinal);
             foreach ((Guid id, SyncedThread state) in info.Threads)
             {
-                var thread = new RemoteComputerProjectThread(id, state.Changes, state.Hash, state.Origin);
+                var thread = new RemoteComputerProjectThread(id, state.Changes, state.Hash, state.Origin, state.Owner);
                 if (!state.IsDeleted && known.GetValueOrDefault(id) != state.Hash && all.TryGetValue(id, out AgentThreadMetadata? details))
                 {
                     (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> sent, _) = await ReadThreadAsync(store, file, details, cancellationToken).ConfigureAwait(false);
@@ -169,22 +169,25 @@ internal sealed partial class ProjectSynchronizer
         string path = _files.GetTranscriptsPath(entry.Id, computer);
         if (parts.Transcripts is not null && !File.Exists(path)) return false;
 
+        bool isAgain = false;
         try
         {
             if (parts.Transcripts is not null)
             {
                 RemoteComputerProjectThreads theirs = await ProjectVersionFile.ReadThreadsAsync(path, _closing.Token).ConfigureAwait(false);
                 await MergeThreadsAsync(entry, computer, store, file, theirs).ConfigureAwait(false);
+                lock (_gate) entry.Failures.Remove((computer, nameof(SyncedParts.Threads)));
             }
         }
         catch (Exception ex) when (IsThreadFailure(ex))
         {
             _logger.LogWarning(ex, "The threads of another computer could not be taken in. File: {File}", file);
+            isAgain = ex is IOException or UnauthorizedAccessException && IsForAnotherTime(entry, computer, nameof(SyncedParts.Threads));
         }
 
         Change(entry, project => project.With(computer.Value, partner => partner with
         {
-            SeenThreads = told,
+            SeenThreads = isAgain ? partner.SeenThreads : told,
             Parts = partner.Parts is { } left && left.Threads == told ? Without(left with { Threads = null, Transcripts = null }) : partner.Parts,
         }));
         Delete(path);
@@ -257,7 +260,7 @@ internal sealed partial class ProjectSynchronizer
 
     private static SharedThread Import(RemoteComputerProjectThread thread)
     {
-        var state = new SyncedThread(thread.Origin, thread.Changes, thread.Hash);
+        var state = new SyncedThread(thread.Origin, thread.Owner, thread.Changes, thread.Hash);
         return thread is { Transcript: { } transcript, Details: { } details } && details.Deserialize<AgentThreadMetadata>(AgentTimelineJson.Options) is { } known
             ? new SharedThread(state, AgentThreadStore.WithoutOwn(known) with { Id = thread.Id }, AgentSharedTranscript.Check(transcript)) : new SharedThread(state);
     }

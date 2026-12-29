@@ -80,8 +80,8 @@ internal static class ProjectReference
         return string.Join('/', Enumerable.Repeat("..", folders.Count - common).Concat(parts[common..]));
     }
 
-    // It begins with a scheme, or with the letter of a drive.
-    private static bool IsAbsolute(string reference) => reference.IndexOf(':') is > 0 and var end && !reference.AsSpan(0, end).ContainsAny('/', '.', '%');
+    // It begins at the root, or with a scheme or the letter of a drive.
+    private static bool IsAbsolute(string reference) => reference.StartsWith('/') || reference.IndexOf(':') is > 0 and var end && !reference.AsSpan(0, end).ContainsAny('/', '.', '%');
 }
 
 // What the history of a copy ends with. Commit is null before its first version.
@@ -98,7 +98,7 @@ internal sealed record SharedHistory(
 }
 
 // How the history of another computer becomes one with that of this one. Commit is what the other one ends with, and Branch and Branches
-// are as in SharedHistory. IsTaken is set when the project has what the other computer had, and IsChosen when a user has decided between two
+// are as in SharedHistory. Branches that both have gone on with become one, too. IsTaken is set when the project has what the other computer had, and IsChosen when a user has decided between two
 // versions. Own are the files that the project has on this computer in any case, whatever the history says: Git does not touch them.
 // Changed are the files that somebody has changed here since the last version, or null when nobody knows: no file is replaced then. Deleted
 // are those that the other computer had no longer.
