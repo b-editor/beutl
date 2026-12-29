@@ -64,7 +64,8 @@ public sealed record FieldDescriptor(
     string Name,
     string ValueType,
     object? Default = null,
-    IReadOnlyList<string>? EnumValues = null);
+    IReadOnlyList<string>? EnumValues = null,
+    string? UsageHint = null);
 
 public sealed record PropertyDescriptor(
     string Name,

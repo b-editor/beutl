@@ -82,6 +82,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentToolCallUpdated), "toolCallUpdated")]
 [JsonDerivedType(typeof(AgentToolCallCompleted), "toolCallCompleted")]
 [JsonDerivedType(typeof(AgentPlanUpdated), "planUpdated")]
+[JsonDerivedType(typeof(AgentPlanRemoved), "planRemoved")]
 [JsonDerivedType(typeof(AgentPermissionRequested), "permissionRequested")]
 [JsonDerivedType(typeof(AgentPermissionResolved), "permissionResolved")]
 [JsonDerivedType(typeof(AgentUserQuestionRequested), "userQuestionRequested")]
@@ -144,8 +145,12 @@ public sealed record AgentToolCallCompleted(
     IReadOnlyList<AgentToolOutput>? Outputs = null, string? ParentToolCallId = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+public sealed record AgentPlanRemoved(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string PlanId)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
 public sealed record AgentPlanUpdated(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentPlanStep> Steps, string? Explanation = null)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentPlanStep> Steps, string? Explanation = null,
+    string? PlanId = null, string? Markdown = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentPermissionRequested(

@@ -49,6 +49,16 @@ public sealed class RuntimeComponentInstaller
     /// <summary>What the installer is doing now.</summary>
     public RuntimeComponentStatus Status => Volatile.Read(ref _status);
 
+    // From the moment in which an installation starts until it has ended. Status follows a moment later, as the installation tells it itself.
+    internal bool IsRunning
+    {
+        get
+        {
+            lock (_lock)
+                return _running != null;
+        }
+    }
+
     /// <summary>Raised when an installation or a removal starts, makes progress, ends or fails.</summary>
     public event Action<RuntimeComponentStatus>? StatusChanged;
 

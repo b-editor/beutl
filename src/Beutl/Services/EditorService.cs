@@ -22,6 +22,13 @@ public sealed partial class EditorService
         IProjectFileWriteAdmissionHost,
         IEditorWindowHost
 {
+    // The files of projects that are still on their way from another computer, by their full paths, with how much there is of each,
+    // from 0 to 1. Changes on the UI thread.
+    internal ReactivePropertySlim<IReadOnlyDictionary<string, double>> ArrivingFiles { get; } = new(new Dictionary<string, double>());
+
+    // The same as of now, on any thread, for one who cannot wait until ArrivingFiles has changed.
+    internal Func<IReadOnlyDictionary<string, double>>? FindArrivingFiles { get; set; }
+
     public bool IsFileInUse(string path, bool isDirectory) => IsAnyFileInUse([(path, isDirectory)]);
 
     // Looks at every loaded project and every editor, whether its project is active or in the background, in this

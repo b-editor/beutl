@@ -29,6 +29,30 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
+    private async Task<bool> HasCommittedCoreAsync(
+        IReadOnlyCollection<string> projectRelativePaths,
+        CancellationToken cancellationToken)
+    {
+        WorkspaceStatus status = await GetStatusCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (status is not { IsClean: true, HeadCommit: not null })
+        {
+            return false;
+        }
+
+        RepositoryInfo repository = GetRepository();
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+            .ConfigureAwait(false);
+        GitCommandResult result = await runner.RunAsync(
+                repository,
+                ["ls-files", "--full-name", "-z", "--", CreateSnapshotBasePathspec(repository)],
+                new GitCommandOptions(GitCommandExecutionKind.Local, UseLiteralPathspecs: false),
+                cancellationToken)
+            .ConfigureAwait(false);
+        HashSet<string> tracked = GitCliRunner.SplitNullSeparated(result.Stdout).ToHashSet(StringComparer.Ordinal);
+        string prefix = GetProjectPathPrefix(repository);
+        return projectRelativePaths.All(path => tracked.Contains(prefix + NormalizeGitPath(path)));
+    }
+
     internal static WorkspaceStatus ParseStatus(string output)
     {
         string? branch = null;

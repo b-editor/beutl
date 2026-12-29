@@ -168,7 +168,8 @@ export type AuthState = "authenticated" | "unauthenticated" | "notRequired" | "u
 export type TimelineEvent = ScopedEvent
     | { type: "authStatusChanged"; state: AuthState }
     | ({ type: "userMessage" } & UserMessage)
-    | { type: "planUpdated"; steps: PlanStep[]; explanation?: string }
+    | { type: "planUpdated"; planId?: string; steps: PlanStep[]; explanation?: string; markdown?: string }
+    | { type: "planRemoved"; planId: string }
     | { type: "permissionRequested"; request: Permission & { requestId: string; threadId: string; turnId: string } }
     | { type: "permissionResolved"; requestId: string; decision: Decision }
     | { type: "userQuestionRequested"; request: { requestId: string; threadId: string; turnId: string; questions: Question[] } }

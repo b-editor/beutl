@@ -11,6 +11,7 @@ using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
@@ -322,12 +323,13 @@ public sealed partial class SchemaGenerator
             .. baseProperties.Where(property => coreObject!.IsOwnField(property)).Select(ToField),
         ];
 
-        static FieldDescriptor ToField(IProperty property)
+        FieldDescriptor ToField(IProperty property)
             => new(
                 property.Name,
                 property.ValueType.FullName ?? property.ValueType.Name,
                 DocumentDefault(property),
-                EnumJsonValueNormalizer.GetEnumNames(property.ValueType));
+                EnumJsonValueNormalizer.GetEnumNames(property.ValueType),
+                CreateFieldUsageHint(type, property.Name));
     }
 
     // Documents show times as TimeSpan strings, while files hold flicks. Vector/Quaternion structs only have fields,
@@ -342,6 +344,12 @@ public sealed partial class SchemaGenerator
             Quaternion quaternion => System.Text.Json.JsonSerializer.SerializeToElement(quaternion, JsonHelper.SerializerOptions).GetString(),
             var value => value,
         };
+
+    // For a field whose values are not told by its type.
+    private static string? CreateFieldUsageHint(Type ownerType, string fieldName)
+        => ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Picks)
+            ? "Clicks that pick what to keep while Subjects is Picked, each {Frame, X, Y, Adds, Subject}: X and Y are fractions of the video's or image's own picture from its top left, not of the scene's frame, Frame is the frame of the file (0 for an image), Subject numbers the subject from 0, and Adds=false takes away. It works on a video or an image where this effect comes before every other one, and until a click adds something every subject is kept."
+            : null;
 
     private static IReadOnlyList<PropertyDescriptor> CreateProperties(Type type, ConcreteTypeLookup? concreteTypes)
     {

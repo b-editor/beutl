@@ -31,6 +31,7 @@ let turnNumber = 0;
 let unchecked = false;
 let contextMax = 200_000;
 let denyClaudeTool = false;
+const acpPreview = process.env.BEUTL_MOCK_ACP_PREVIEW;
 const acpConfig = [
     { id: "model-id", name: "Model", category: "model", type: "select", currentValue: "draft", options: [
         { group: "edit", name: "Editing", options: [{ value: "draft", name: "Draft" }, { value: "cinema", name: "Cinema" }] },
@@ -90,11 +91,39 @@ function acp(frame) {
         case "initialize":
             assert.equal(params.protocolVersion, 1);
             assert.equal(params.clientInfo.name, "beutl");
+            assert.deepEqual(params.clientCapabilities.plan, {});
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
                 ...(auth && { auth: { status: auth === "null" ? null : {} } }),
-                ...(answer && { sessionCapabilities: { delete: {} } }) } });
+                ...(answer && { sessionCapabilities: { delete: {} } }),
+                ...(acpPreview && { sessionCapabilities: { close: {}, ...(acpPreview !== "unsupported" && { options: {} }) } }) } });
+            break;
+        case "session/options":
+            mark(method);
+            assert.equal(params.cwd, process.cwd());
+            assert.ok(params.sessionId == null);
+            if (acpPreview === "method-not-found")
+                send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+            else if (acpPreview === "disconnect")
+                process.exit(1);
+            else if (acpPreview === "omitted") reply(id, {});
+            else if (acpPreview === "empty") reply(id, { configOptions: [] });
+            else if (acpPreview === "null") reply(id, { configOptions: null });
+            else if (acpPreview === "empty-model-options")
+                reply(id, { configOptions: [{ ...acpConfig[0], options: [] }, acpConfig[1]] });
+            else if (acpPreview === "empty-model-groups")
+                reply(id, { configOptions: [{ ...acpConfig[0], options: [{ group: "edit", name: "Editing", options: [] }] }, acpConfig[1]] });
+            else if (acpPreview === "empty-first-model")
+                reply(id, { configOptions: [{ ...acpConfig[0], id: "empty-model-id", options: [] }, acpConfig[0], acpConfig[1]] });
+            else if (acpPreview === "effort" || acpPreview === "legacy")
+                reply(id, { configOptions: [{ ...acpConfig[1], currentValue: "deep" }] });
+            else reply(id, { configOptions: acpConfig });
+            break;
+        case "session/close":
+            mark(method);
+            assert.equal(params.sessionId, sessionId);
+            reply(id, {});
             break;
         case "auth/status":
             mark(method);
@@ -119,7 +148,9 @@ function acp(frame) {
             reply(id, {
                 ...(method === "session/new" ? { sessionId } : {}),
                 modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }, { id: "ask", name: "Ask" }] },
-                configOptions: acpConfig,
+                ...(acpPreview === "legacy" ? { models: { currentModelId: "second", availableModels: [
+                    { modelId: "first", name: "First" }, { modelId: "second", name: "Second" },
+                ] } } : { configOptions: acpConfig }),
             });
             break;
         }
@@ -206,6 +237,16 @@ function acp(frame) {
             text("hello ", "acp-message");
             text("from ACP", "acp-message");
             update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } });
+            const items = planId => update({ sessionUpdate: "plan_update", plan: { type: "items", planId,
+                entries: [{ content: "Edit " + planId, priority: "high", status: "completed" }] } });
+            const markdown = planId => update({ sessionUpdate: "plan_update", plan: { type: "markdown", planId,
+                content: "**Review** " + planId, path: "/missing/private-plan.md" } });
+            items("a");
+            markdown("b");
+            markdown("a");
+            items("b");
+            update({ sessionUpdate: "plan_removed", planId: "a" });
+            update({ sessionUpdate: "plan_removed", planId: "unknown" });
             update({ sessionUpdate: "plan", entries: [{ content: "Run a tool", priority: "medium", status: "in_progress" }] });
             update({ sessionUpdate: "tool_call", toolCallId: "tool-1", title: "Edit", name: "mcp__beutl__edit", kind: "edit", status: "in_progress" });
             message("session/request_permission", {

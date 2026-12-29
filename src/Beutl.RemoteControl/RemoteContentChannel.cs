@@ -8,6 +8,9 @@ public sealed record RemoteContentFile(RemoteContent Content, string Path)
 {
     // Where the contents are while they arrive. What is there stays when the connection drops, for the next attempt.
     public string PartPath => RemotePartialContent.GetPath(Path, Content);
+
+    // A folder around the file that is not made anew when somebody has moved or deleted it.
+    public string? ExistingFolder { get; init; }
 }
 
 // Is told about contents that are being got.
@@ -132,6 +135,7 @@ internal sealed class RemoteContentChannel : IAsyncDisposable
         {
             await _slots.WaitAsync(_stop.Token).ConfigureAwait(false);
             hasSlot = true;
+            if (file.ExistingFolder is { } folder && !Directory.Exists(folder)) throw new DirectoryNotFoundException($"'{folder}' is not there any more.");
             partial = await RemotePartialContent.OpenAsync(file.Content, file.Path, _stop.Token).ConfigureAwait(false);
             target.Arrive(file, partial.Received);
             Task<bool> arrival = Task.FromResult(true);

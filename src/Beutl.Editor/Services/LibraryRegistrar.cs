@@ -250,6 +250,8 @@ internal static class LibraryRegistrar
                     .AddFilterEffect<Clipping>(GraphicsStrings.Clipping, GraphicsStrings.Clipping_LibraryDescription)
                     .AddFilterEffect<DiagonalClipping>(GraphicsStrings.DiagonalClipping,
                         GraphicsStrings.DiagonalClipping_LibraryDescription)
+                    .AddFilterEffect<BackgroundRemoval>(GraphicsStrings.BackgroundRemoval,
+                        GraphicsStrings.BackgroundRemoval_LibraryDescription)
                     .AddFilterEffect<ChromaKey>(GraphicsStrings.ChromaKey, GraphicsStrings.ChromaKey_LibraryDescription)
                     .AddFilterEffect<ColorKey>(GraphicsStrings.ColorKey, GraphicsStrings.ColorKey_LibraryDescription)
                     .AddFilterEffect<LumaKey>(GraphicsStrings.LumaKey, GraphicsStrings.LumaKey_LibraryDescription)

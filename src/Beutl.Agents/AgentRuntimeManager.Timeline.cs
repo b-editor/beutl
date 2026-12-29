@@ -173,6 +173,8 @@ public sealed partial class AgentRuntimeManager
             case AgentAssistantTextDelta
                 or AgentAssistantMessageCompleted
                 or AgentReasoningDelta
+                or AgentPlanUpdated
+                or AgentPlanRemoved
                 or AgentToolCallStarted
                 or AgentToolCallUpdated
                 or AgentToolCallCompleted:

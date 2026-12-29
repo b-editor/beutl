@@ -42,6 +42,8 @@ internal static class HomeLayout
 
     public const string Cef = "cef";
     public const string Node = "node";
+    public const string OnnxRuntime = "onnxruntime";
+    public const string MattingModels = "matting-models";
 
     public const string AgentModels = "agent-models";
     public const string JitProfiles = "jitProfiles";
@@ -51,6 +53,8 @@ internal static class HomeLayout
     public const string ExtensionUpdates = "extensionUpdates";
     public const string RemoteContents = "remote-contents";
     public const string ContentHashes = "content-hashes.json";
+    // Of what is in no project, and what is known about the models.
+    public const string Mattes = "mattes";
 
     private const string ConfigFolder = "config";
     private const string StateFolder = "state";
@@ -74,6 +78,8 @@ internal static class HomeLayout
         [AcceptedLicenses] = StateFolder,
         [Cef] = ComponentsFolder,
         [Node] = ComponentsFolder,
+        [OnnxRuntime] = ComponentsFolder,
+        [MattingModels] = ComponentsFolder,
         [AgentModels] = CacheFolder,
         [JitProfiles] = CacheFolder,
         [PackageApiChecks] = CacheFolder,
@@ -82,6 +88,7 @@ internal static class HomeLayout
         [ExtensionUpdates] = CacheFolder,
         [RemoteContents] = CacheFolder,
         [ContentHashes] = CacheFolder,
+        [Mattes] = CacheFolder,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     // The entries that are in their folders, by home. Read once: a process that saw a file move between two calls would

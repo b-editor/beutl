@@ -163,7 +163,9 @@ internal sealed class HostedExport : IRunningOutput
             {
                 string path = FindFile(file.Path);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                Link(path, contents.GetPath(file.Content));
+                // The project knows its files by name, and the store by their contents. The file stays while the export needs it,
+                // whatever becomes of the store.
+                FileCopies.Link(contents.GetPath(file.Content), path);
             }
         }
         catch (Exception ex)
@@ -176,21 +178,6 @@ internal sealed class HostedExport : IRunningOutput
     internal static RemoteRpcException Missing(IReadOnlyList<RemoteContent> contents) => new(
         RemoteErrorCodes.ContentsChanged, "The host does not have all the files of the export.",
         RemoteJson.ToElement(new RemoteContentsChanged([.. contents.Take(RemoteContentList.MaxCount).Select(content => content.Sha256)])));
-
-    // The project knows its files by name, and the store by their contents. A link takes no room, and the file stays while the
-    // export needs it, whatever becomes of the store.
-    private static void Link(string path, string stored)
-    {
-        try
-        {
-            File.CreateHardLink(path, stored);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            // Not over another file, which can be a link to other contents of the store.
-            File.Copy(stored, path);
-        }
-    }
 
     // The path comes from the other computer, whose system may allow names that this one does not.
     private string FindFile(string path)

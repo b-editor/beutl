@@ -51,6 +51,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private readonly CompositeDisposable _disposable = [];
     private readonly OutputProgressTracker _progress = new();
     private (string File, long Bytes)? _written;
+    private TimeSpan _preparation;
     // Of the run on another computer.
     private TaskCompletionSource _sent = new();
     private TaskCompletionSource _left = new();
@@ -192,6 +193,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     (string File, long Bytes)? IOutputRunReport.Written => _written;
 
+    TimeSpan IOutputRunReport.Preparation => _preparation;
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("export");
@@ -210,6 +213,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private async Task RunCoreAsync(CancellationToken cancellationToken)
     {
         _written = null;
+        _preparation = TimeSpan.Zero;
         _progress.Start();
         cancellationToken.ThrowIfCancellationRequested();
         if (Computer is { } computer)
@@ -271,6 +275,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 _editViewModel.GetRequiredService<Beutl.Media.FontManager>(), _editViewModel.GetRequiredService<DecoderRegistry>(),
                 _progress, cancellationToken);
             _written = (files[0], bytes);
+            _preparation = export.Preparation;
             _logger.LogInformation("Encoding process completed successfully.");
             ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }

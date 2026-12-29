@@ -3,7 +3,8 @@ import {
     type CancelNotification, type ClientContext, type CloseSessionRequest, type DeleteSessionRequest, type InitializeRequest,
     type LoadSessionRequest, type NewSessionRequest, type PromptRequest, type SetSessionConfigOptionRequest, type SetSessionModeRequest,
     type McpServer, type PermissionOptionKind, type RequestPermissionRequest, type RequestPermissionResponse,
-    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState, type ToolCallStatus, type ToolCallUpdate,
+    type SessionConfigOption, type SessionConfigSelectOption, type SessionNotification, type SessionModeState,
+    type SessionOptionsRequest, type SessionOptionsResponse, type ToolCallStatus, type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { ProviderProcess } from "./process.js";
@@ -31,11 +32,16 @@ function values(option?: ConfigSelect): SessionConfigSelectOption[] {
     return option?.options.flatMap(item => "options" in item ? item.options : [item]) ?? [];
 }
 
+function configOption(options: readonly SessionConfigOption[] | null | undefined, category: string): ConfigSelect | undefined {
+    return options?.find(option => option.type === "select" && option.category === category) as ConfigSelect | undefined;
+}
+
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
     private receivedAuthUpdate = false;
 
     private connection?: ClientContext;
+    private connectionSignal?: AbortSignal;
     private sessionId?: string;
     private modes?: SessionModeState | null;
     private configOptions: SessionConfigOption[] = [];
@@ -44,6 +50,8 @@ export class AcpAdapter implements Adapter {
     private configuredModel?: string;
     private configuredEffort?: string;
     private readonly effortDefaults = new Map<string | undefined, string>();
+    private canLoadSession = false;
+    private canPreviewOptions = false;
     private canCloseSession = false;
     private canDeleteSession = false;
     private active?: Turn;
@@ -57,22 +65,45 @@ export class AcpAdapter implements Adapter {
     constructor(private readonly host: AdapterHost) {}
 
     async open(): Promise<void> {
+        await this.startSession(await this.initialize());
+    }
+
+    async openForModelDiscovery(): Promise<void> {
+        const connection = await this.initialize();
+        if (this.canPreviewOptions) {
+            const request: SessionOptionsRequest = { cwd: this.host.options.workingDirectory };
+            try {
+                const preview = await connection.request(methods.agent.session.options, request);
+                if (values(configOption(preview.configOptions, "model")).length > 0) {
+                    this.applyInitialOptions(preview);
+                    return;
+                }
+            } catch (error) {
+                if (this.connectionSignal?.aborted) throw error;
+            }
+        }
+        await this.startSession(connection);
+    }
+
+    private async initialize(): Promise<ClientContext> {
         const options = this.host.options;
         const child = this.process = new ProviderProcess(this.host, options.executablePath, options.arguments ?? []);
         void child.closed.then(message => this.host.disconnected(message));
         const stream = ndJsonStream(Writable.toWeb(child.child.stdin), Readable.toWeb(child.child.stdout) as ReadableStream<Uint8Array>);
-        const connection = this.connection = client({ name: CLIENT_INFO.name })
+        const clientConnection = client({ name: CLIENT_INFO.name })
             .onRequest(methods.client.session.requestPermission, ({ params }) => this.permission(params))
             .onNotification(methods.client.session.update, ({ params }) => this.update(params))
             .onNotification(methods.client.auth.statusUpdate, ({ params }) => {
                 this.receivedAuthUpdate = true;
                 this.applyAuthStatus(params.state);
             })
-            .connect(stream).agent;
+            .connect(stream);
+        this.connectionSignal = clientConnection.signal;
+        const connection = this.connection = clientConnection.agent;
         const initialize: InitializeRequest = {
             protocolVersion: PROTOCOL_VERSION,
             clientInfo: CLIENT_INFO,
-            clientCapabilities: {},
+            clientCapabilities: { plan: {} },
         };
         const initialized = await Promise.race([
             connection.request(methods.agent.initialize, initialize),
@@ -80,26 +111,35 @@ export class AcpAdapter implements Adapter {
         ]);
         if (initialized.protocolVersion !== PROTOCOL_VERSION)
             throw new Error("Unsupported ACP protocol version " + initialized.protocolVersion + ".");
-        if (initialized.agentCapabilities?.auth?.status != null) {
-            try {
-                const response = await withTimeout(Promise.race([
-                    connection.request(methods.agent.auth.status, {}),
-                    child.closed.then(() => undefined),
-                ]), 1000, "ACP auth status timed out.");
-                // A notification is a newer snapshot. Only the state may leave the adapter.
-                if (response && !this.receivedAuthUpdate) this.applyAuthStatus(response.state);
-            } catch {
-                // An optional status check must never prevent session setup.
-            }
-        }
+        this.canLoadSession = Boolean(initialized.agentCapabilities?.loadSession);
+        this.canPreviewOptions = Boolean(initialized.agentCapabilities?.sessionCapabilities?.options);
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
         this.canDeleteSession = !!initialized.agentCapabilities?.sessionCapabilities?.delete;
+        if (initialized.agentCapabilities?.auth?.status != null)
+            await this.queryAuthStatus(connection, child);
+        return connection;
+    }
 
+    // Asked once for each process, and never again for a session that it starts afterwards.
+    private async queryAuthStatus(connection: ClientContext, child: ProviderProcess): Promise<void> {
+        try {
+            const response = await withTimeout(Promise.race([
+                connection.request(methods.agent.auth.status, {}),
+                child.closed.then(() => undefined),
+            ]), 1000, "ACP auth status timed out.");
+            // A notification is a newer snapshot. Only the state may leave the adapter.
+            if (response && !this.receivedAuthUpdate) this.applyAuthStatus(response.state);
+        } catch {
+            // An optional status check must never prevent session setup.
+        }
+    }
+
+    private async startSession(connection: ClientContext): Promise<void> {
+        const options = this.host.options;
         const mcpServers = this.buildMcpServers();
         const request: NewSessionRequest = { cwd: options.workingDirectory, mcpServers };
-        const canLoadSession = Boolean(initialized.agentCapabilities?.loadSession);
         let session;
-        if (options.externalSessionId && canLoadSession) {
+        if (options.externalSessionId && this.canLoadSession) {
             this.sessionId = options.externalSessionId;
             const load: LoadSessionRequest = { ...request, sessionId: this.sessionId };
             session = await connection.request(methods.agent.session.load, load);
@@ -110,13 +150,17 @@ export class AcpAdapter implements Adapter {
         if (this.earlySuggestions?.sessionId === this.sessionId)
             this.setSuggestions(this.earlySuggestions.suggestions);
         this.earlySuggestions = undefined;
+        this.applyInitialOptions(session, (session as { models?: LegacyModels }).models);
+        this.host.saveSessionId(this.canLoadSession ? this.sessionId : undefined);
+        await this.setMode(options.permissionMode);
+    }
+
+    private applyInitialOptions(session: SessionOptionsResponse, legacyModels?: LegacyModels): void {
         this.modes = session.modes;
         this.configOptions = session.configOptions ?? [];
-        this.legacyModels = (session as { models?: LegacyModels }).models;
+        this.legacyModels = legacyModels;
         this.initialModel = this.config("model")?.currentValue ?? this.legacyModels?.currentModelId;
         this.rememberEffortDefault(this.initialModel);
-        this.host.saveSessionId(canLoadSession ? this.sessionId : undefined);
-        await this.setMode(options.permissionMode);
     }
 
     private applyAuthStatus(state: unknown): void {
@@ -183,7 +227,7 @@ export class AcpAdapter implements Adapter {
     }
 
     private config(category: string): ConfigSelect | undefined {
-        return this.configOptions.find(option => option.type === "select" && option.category === category) as ConfigSelect | undefined;
+        return configOption(this.configOptions, category);
     }
 
     private async setConfig(option: ConfigSelect, value: string): Promise<void> {
@@ -357,6 +401,19 @@ export class AcpAdapter implements Adapter {
                 this.updateTool(turn, tool, tool.status);
                 break;
             }
+            case "plan_update": {
+                const plan = update.plan;
+                if (plan.type === "items") {
+                    turn.emit({ type: "planUpdated", planId: plan.planId,
+                        steps: plan.entries.map(entry => ({ text: entry.content, status: planStatus(entry.status) })) });
+                } else if (plan.type === "markdown") {
+                    turn.emit({ type: "planUpdated", planId: plan.planId, steps: [], markdown: plan.content });
+                }
+                break;
+            }
+            case "plan_removed":
+                turn.emit({ type: "planRemoved", planId: update.planId });
+                break;
             case "plan":
                 turn.emit({ type: "planUpdated", steps: update.entries.map(entry => ({ text: entry.content, status: planStatus(entry.status) })) });
                 break;

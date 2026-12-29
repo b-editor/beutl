@@ -19,7 +19,8 @@ public static class RemoteComputerExportMethods
     // Request: RemoteComputerExportStartParams; result: RemoteComputerExport. The same request again changes nothing, so
     // it can be repeated when the answer was lost. ContentsChanged names contents that the host does not have.
     public const string Start = "computers/exports/start";
-    // Request: RemoteComputerExportParams; result: RemoteComputerExport. ExportNotFound when there is none.
+    // Request: RemoteComputerExportParams; result: RemoteComputerExport. ExportNotFound when there is none, and
+    // CapabilityNotNegotiated when the computer that asks is not linked any more.
     public const string Status = "computers/exports/status";
     // Request: RemoteComputerExportParams; no result. Stops the export when it has not ended, and deletes what came of it.
     public const string Remove = "computers/exports/remove";

@@ -216,7 +216,8 @@ internal static class LibraryThumbnailRenderer
         DrawableGroup target;
         PixelSize frame;
         Size content;
-        if (subject?.EffectPicture is { } picture && !(subject.IsWholeFrame && recipe is { NeedsCutOut: true }))
+        if (subject?.EffectPicture is { } picture && recipe is not { SampleOnly: true }
+            && !(subject.IsWholeFrame && recipe is { NeedsCutOut: true }))
         {
             frame = FrameAround(subject.EffectArea);
             content = picture.Size;

@@ -296,6 +296,17 @@ internal static partial class BuiltInLibraryThumbnailRecipes
             context.Animate(effect.SaturationRange, p => 60 * Wave(p));
         });
 
+        // The background goes away as it does by the removal of backgrounds, which would need its model: a key on the screen of
+        // the sample stands in for it, so that the project's pictures are never handed to the model either.
+        LibraryThumbnailRecipes.Register<BackgroundRemoval>(
+            LibraryThumbnailSample.GreenScreen, needsCutOut: true, sampleOnly: true, (_, context) =>
+            {
+                var key = new ChromaKey { Color = { Value = ScreenKey } };
+                context.Animate(key.HueRange, p => 40 * Wave(p));
+                context.Animate(key.SaturationRange, p => 60 * Wave(p));
+                context.Subject!.FilterEffect.Value = key;
+            });
+
         // A color key removes what is as bright as its color. The yellow of the shapes is as bright as nothing else
         // there, so it goes alone, where a green screen would take a subject as bright as the green with it. The key
         // is a little brighter than the yellow, which a key at no range would otherwise remove in part.

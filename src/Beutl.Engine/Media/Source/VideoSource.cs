@@ -91,6 +91,8 @@ public sealed class VideoSource : MediaSource
 
         public bool IsOffline => _offlineBitmap != null;
 
+        internal VideoDeinterlaceOptions LoadedDeinterlace => _loadedDeinterlace;
+
         // Keep the original reader across traced frames. The regular preview continues using its proxy,
         // including when the file is unavailable and the proxy is the only picture left.
         internal Resource ForAlphaTrace()
@@ -295,7 +297,7 @@ public sealed class VideoSource : MediaSource
         {
             _reader?.Dispose();
             _reader = null;
-            _offlineBitmap = Ref<Bitmap>.Create(OfflineMediaPlaceholder.CreateBitmap());
+            _offlineBitmap = Ref<Bitmap>.Create(OfflineMediaPlaceholder.CreateBitmap(videoSource.Uri));
             FrameSize = LogicalFrameSize = OfflineMediaPlaceholder.Size;
             Duration = MediaTime.Zero;
             FrameRate = new Rational(30, 1);

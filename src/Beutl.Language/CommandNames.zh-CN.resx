@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>更改缓动</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>选择主体</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>取消选择主体</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>粘贴关键帧</value>
   </data>

@@ -41,6 +41,9 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Disegna le clip HTML</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Legge e scrive video e audio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Esegue gli agenti IA</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Esegue i modelli che rimuovono gli sfondi</value></data>
+  <data name="BiRefNet_Purpose" xml:space="preserve"><value>Trova persone e oggetti per rimuovere lo sfondo</value></data>
+  <data name="EdgeTam_Purpose" xml:space="preserve"><value>Segue i soggetti scelti nella rimozione dello sfondo</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installazioni</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Apri i componenti aggiuntivi</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Installazione in corso. Il file verrà aggiunto al termine.</value></data>

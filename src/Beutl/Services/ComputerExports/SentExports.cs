@@ -47,13 +47,7 @@ internal sealed class SentExports : IAsyncDisposable
         _notifications = notifications;
         Hashes = hashes;
         Services = services;
-        Connections = new ComputerConnections(host);
-        Connections.Told += (computer, news) =>
-        {
-            SentExport? export;
-            lock (_gate) export = _exports.Values.FirstOrDefault(export => export.Info.Id == news.Id && export.Key.Equals(computer));
-            export?.Hear(news);
-        };
+        Connections = new ComputerConnections(host, [RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability], Hear);
         ReadFolders();
     }
 
@@ -62,6 +56,15 @@ internal sealed class SentExports : IAsyncDisposable
     public ContentHashes Hashes { get; }
 
     public ComputerConnections Connections { get; }
+
+    private void Hear(RemotePublicKey computer, string method, JsonElement? parameters)
+    {
+        if (method != RemoteComputerExportMethods.Changed || RemoteJson.FromElement<RemoteComputerExport>(parameters) is not { } news) return;
+
+        SentExport? export;
+        lock (_gate) export = _exports.Values.FirstOrDefault(export => export.Info.Id == news.Id && export.Key.Equals(computer));
+        export?.Hear(news);
+    }
 
     // Canceled when Beutl closes.
     public CancellationToken Closing => _closing.Token;

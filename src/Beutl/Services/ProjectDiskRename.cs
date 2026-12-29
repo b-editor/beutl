@@ -133,7 +133,10 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             {
                 if (editorService.AgentWorkspaceHost is { } agents)
                     await agents.Runtime.CloseSessionsAsync(projectFile);
+                using IDisposable? files = await projectService.HoldSyncedFilesAsync(target.ProjectFile);
                 outcome = await Task.Run(() => RenameIfUnchanged(projectFile, target, newName, protectedFolders));
+                if (outcome == DocumentRenameOutcome.Renamed)
+                    projectService.Synchronizer?.OnMoved(target.ProjectFile, newProjectFile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {

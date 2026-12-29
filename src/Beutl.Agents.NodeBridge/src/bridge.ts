@@ -117,11 +117,12 @@ async function withDiscoveryAdapter<T>(
     timeoutMs: number,
     timeoutMessage: string,
     action: (adapter: Adapter) => T | Promise<T>,
+    openAcp: (adapter: AcpAdapter) => Promise<void> = adapter => adapter.open(),
 ): Promise<T> {
     const adapter = discoveryAdapter(provider);
     try {
         return await withTimeout((async () => {
-            if (adapter instanceof AcpAdapter) await adapter.open();
+            if (adapter instanceof AcpAdapter) await openAcp(adapter);
             return await action(adapter);
         })(), timeoutMs, timeoutMessage);
     } finally {
@@ -136,7 +137,8 @@ async function generateText({ instructions, prompt, ...provider }: TextRequest):
 
 async function listModels({ providerId, ...options }: ModelListOptions): Promise<ModelDescriptor[]> {
     return await listFromProvider(options, "The agent did not report its models.",
-        adapter => options.provider === "acp" && adapter instanceof AcpAdapter, adapter => adapter.listModels(providerId));
+        adapter => options.provider === "acp" && adapter instanceof AcpAdapter, adapter => adapter.listModels(providerId),
+        adapter => adapter.openForModelDiscovery());
 }
 
 async function listSuggestions(options: SuggestionListOptions): Promise<ComposerSuggestion[]> {
@@ -156,6 +158,7 @@ async function listFromProvider<T>(
     timeoutMessage: string,
     canReuse: (adapter: Adapter) => boolean,
     list: (adapter: Adapter) => T | Promise<T>,
+    openAcp?: (adapter: AcpAdapter) => Promise<void>,
 ): Promise<T> {
     assertAbsolutePaths(provider.executablePath, provider.workingDirectory);
 
@@ -163,7 +166,7 @@ async function listFromProvider<T>(
     if (session && !session.closing && canReuse(session.adapter))
         return await withTimeout(session.ready.then(() => list(session.adapter)), 6000, timeoutMessage);
 
-    return await withDiscoveryAdapter(provider, 6000, timeoutMessage, list);
+    return await withDiscoveryAdapter(provider, 6000, timeoutMessage, list, openAcp);
 }
 
 type DiscoveryOptions = Omit<SessionOptions, "threadId" | "permissionMode" | "mcpServers">;
