@@ -182,7 +182,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
             stillOnly: true,
             effect => ((LutEffect)effect).Source.Value = source,
             cancellationToken).ConfigureAwait(false);
-        return sheet?.Bitmap.ToAvaWriteableBitmap();
+        return sheet?.Bitmap.ToAvaBitmap();
     }
 
     public void Dispose()

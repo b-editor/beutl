@@ -330,10 +330,10 @@ internal sealed class LibraryThumbnailSet : IDisposable
     private static (Bitmap Still, Bitmap? Frames) ToImages(LibraryThumbnailSheet sheet, bool withFrames)
     {
         if (!withFrames)
-            return (sheet.Bitmap.ToAvaWriteableBitmap(), null);
+            return (sheet.Bitmap.ToAvaBitmap(), null);
 
         using BtlBitmap still = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(sheet.Layout.StillIndex));
-        return (still.ToAvaWriteableBitmap(), sheet.Bitmap.ToAvaWriteableBitmap());
+        return (still.ToAvaBitmap(), sheet.Bitmap.ToAvaBitmap());
     }
 
     private void RemoveRetired()

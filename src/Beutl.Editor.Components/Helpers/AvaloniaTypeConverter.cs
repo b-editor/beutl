@@ -341,7 +341,7 @@ public static partial class AvaloniaTypeConverter
     }
 
     // A piece of the brush in its own size, as wide as the window that shows it.
-    private static Avalonia.Media.Imaging.WriteableBitmap DrawPreview(Media.Brush.Resource brush)
+    private static Avalonia.Media.Imaging.Bitmap DrawPreview(Media.Brush.Resource brush)
     {
         const int Width = 304;
         const int Height = 120;
@@ -353,6 +353,6 @@ public static partial class AvaloniaTypeConverter
             canvas.DrawRect(0, 0, Width, Height, paint);
         }
 
-        return bitmap.ToAvaWriteableBitmap(null);
+        return bitmap.ToAvaBitmap();
     }
 }

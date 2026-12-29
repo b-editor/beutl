@@ -1,7 +1,9 @@
-﻿using Avalonia;
+﻿using System.Buffers;
+using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Beutl.Media;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using PixelSize = Avalonia.PixelSize;
 using Point = Avalonia.Point;
 
@@ -90,6 +92,50 @@ public static class AvaloniaTypeConverter
             {
                 Buffer.MemoryCopy(src + (long)y * srcRowBytes, dst + (long)y * dstRowBytes, copyBytes, copyBytes);
             }
+        }
+    }
+
+    // Recorded HDR overlays can be replayed after the UI releases the bitmap. An immutable
+    // image shares ownership of its pixels with Skia, including any picture that drew it.
+    internal static AvaBitmap ToAvaBitmap(this Media.Bitmap bitmap)
+    {
+        var pixelFormat = bitmap.ColorType.ToAvaPixelFormat();
+        var alphaFormat = bitmap.AlphaType.ToAvaAlphaFormat();
+        if (pixelFormat == null || alphaFormat == null)
+        {
+            using var converted = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            return converted.ToAvaBitmap();
+        }
+
+        return new AvaBitmap(pixelFormat.Value, alphaFormat.Value, bitmap.Data,
+            new PixelSize(bitmap.Width, bitmap.Height), new Vector(96, 96), bitmap.RowBytes);
+    }
+
+    internal static AvaBitmap ToImmutableBitmap(this WriteableBitmap bitmap)
+    {
+        using var locked = bitmap.Lock();
+        return new AvaBitmap(locked.Format, locked.AlphaFormat, locked.Address, locked.Size, locked.Dpi, locked.RowBytes);
+    }
+
+    internal static unsafe AvaBitmap ToImmutableBitmap(this RenderTargetBitmap bitmap)
+    {
+        var size = bitmap.PixelSize;
+        var format = bitmap.Format ?? PixelFormats.Bgra8888;
+        var alphaFormat = bitmap.AlphaFormat ?? AlphaFormat.Premul;
+        int stride = checked((size.Width * format.BitsPerPixel + 7) / 8);
+        int byteCount = checked(stride * size.Height);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(byteCount);
+        try
+        {
+            fixed (byte* ptr = buffer)
+            {
+                bitmap.CopyPixels(new Avalonia.PixelRect(size), (nint)ptr, byteCount, stride);
+                return new AvaBitmap(format, alphaFormat, (nint)ptr, size, bitmap.Dpi, stride);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 

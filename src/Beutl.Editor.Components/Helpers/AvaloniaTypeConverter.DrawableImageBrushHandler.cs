@@ -1,9 +1,9 @@
-﻿using Avalonia.Media.Imaging;
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Threading;
+using Bitmap = Avalonia.Media.Imaging.Bitmap;
 using Dispatcher = Avalonia.Threading.Dispatcher;
 using ImageBrush = Avalonia.Media.ImageBrush;
 
@@ -17,7 +17,7 @@ public static partial class AvaloniaTypeConverter
         private readonly DrawableBrush.Resource _drawableBrush;
         private readonly Beutl.Threading.Dispatcher _renderDispatcher;
         private readonly object _gate = new();
-        private WriteableBitmap? _bitmap;
+        private Bitmap? _bitmap;
         private CancellationTokenSource? _cts;
         private bool _disposeRequested;
 
@@ -67,7 +67,7 @@ public static partial class AvaloniaTypeConverter
 
         private void ClearPublishedBitmap()
         {
-            WriteableBitmap? published;
+            Bitmap? published;
             lock (_gate)
             {
                 published = _bitmap;
@@ -117,7 +117,7 @@ public static partial class AvaloniaTypeConverter
                 if (token.IsCancellationRequested || bitmap is null)
                     return;
 
-                WriteableBitmap published = bitmap.ToAvaWriteableBitmap(null);
+                Bitmap published = bitmap.ToAvaBitmap();
                 Stretch stretch = _drawableBrush.Stretch;
 
                 await Dispatcher.UIThread.InvokeAsync(
@@ -127,9 +127,9 @@ public static partial class AvaloniaTypeConverter
         }
 
         // Runs on the UI thread, where the brush may be read and its listeners run.
-        private void PublishThumbnail(WriteableBitmap published, Stretch stretch, CancellationToken token)
+        private void PublishThumbnail(Bitmap published, Stretch stretch, CancellationToken token)
         {
-            WriteableBitmap? previous;
+            Bitmap? previous;
             lock (_gate)
             {
                 // A superseding update or a disposal must win over work that was already queued here.
