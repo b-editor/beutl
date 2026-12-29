@@ -929,6 +929,9 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>此卡片由更新版本或不可用版本的 Beutl 创建。</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>请在 {0} 上解决此问题后重试。</value>
+  </data>
   <data name="ProviderElsewhere" xml:space="preserve">
     <value>{0} 上的 {1}</value>
   </data>

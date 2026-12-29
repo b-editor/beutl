@@ -32,6 +32,7 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
     private readonly Dictionary<Guid, AgentThreadMetadata> _threads = [];
     private readonly Dictionary<Guid, bool> _active = [];
     private RemoteAgentProviders? _providers;
+    private Task _loadingProviders = Task.CompletedTask;
 
     // projectPath is what the project is called here.
     public OtherProjectAgentRuntime(OtherProjectSession session, string projectPath)
@@ -69,9 +70,6 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
     // The other computer has taken a thread back to an earlier turn, so it has to be read again.
     public event Action<Guid>? Rewound;
-
-    // The agents are known, or have changed.
-    public event Action? ProvidersChanged;
 
     // The other computer installs it by itself.
     public RuntimeComponentStatus NodeStatus { get; } = RuntimeComponentStatus.Idle;
@@ -124,7 +122,13 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         RemoteAgentProviders providers = await RequestAsync<object?, RemoteAgentProviders>(
             RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.Providers, null, cancellationToken).ConfigureAwait(false);
         lock (_gate) _providers = providers;
-        ProvidersChanged?.Invoke();
+    }
+
+    // Whoever checks an agent again wants to hear what the other computer finds now.
+    public void RefreshSearchPath()
+    {
+        Task loading = LoadProvidersAsync(_leaving.Token);
+        lock (_gate) _loadingProviders = loading;
     }
 
     private static AgentProviderDescriptor Describe(RemoteAgentProvider provider)
@@ -144,11 +148,14 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         lock (_gate) return _providers?.Providers.FirstOrDefault(provider => provider.Id == id);
     }
 
-    public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
+    public async Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
+        Task loading;
+        lock (_gate) loading = _loadingProviders;
+        await loading.WaitAsync(cancellationToken).ConfigureAwait(false);
         RemoteAgentProvider? known = FindProvider(provider.Id);
-        return Task.FromResult(new AgentProviderProbeResult(
-            provider, known?.IsAvailable == true ? provider.Command : null, null, known?.IsAvailable == true ? null : AgentStrings.ProviderUnavailable, known?.Version));
+        return new AgentProviderProbeResult(
+            provider, known?.IsAvailable == true ? provider.Command : null, null, known?.IsAvailable == true ? null : AgentStrings.ProviderUnavailable, known?.Version);
     }
 
     public Task<IReadOnlyList<AgentModelDescriptor>> GetKnownModelsAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)

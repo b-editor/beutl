@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Language;
 using Beutl.RemoteControl;
@@ -229,6 +230,26 @@ public sealed class OtherProjectWindowTests
     }
 
     [AvaloniaTest]
+    public async Task The_tracks_have_the_names_that_they_have_over_there()
+    {
+        await OpenAsync();
+        await ShowAsync("Titles");
+        await ShowAsync("Captions");
+        await ShowAsync("");
+
+        async Task ShowAsync(string name)
+        {
+            RemoteTimelineTrack track = Operated.Timeline.Tracks[0];
+            Operated.Show(Operated.Timeline with { Tracks = [track with { Index = 2, Name = name }] });
+            (int, string)[] expected = name.Length > 0 ? [(2, name)] : [];
+            await SyncedWindow.UntilAsync(
+                () => Shown!.Timeline.Scene.Children.All(element => element.ZIndex.Value == 2)
+                    && Shown.Timeline.Scene.Layers.Select(layer => (layer.ZIndex.Value, layer.Name.Value)).SequenceEqual(expected),
+                $"The track is not called \"{name}\".");
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_message_goes_to_the_agent_over_there()
     {
         await OpenAsync();
@@ -439,6 +460,129 @@ public sealed class OtherProjectWindowTests
         await SyncedWindow.UntilAsync(() => Operated.GetThread(thread).State == RemoteAgentState.Idle, "It goes on over there.");
         await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not stop.");
         answer.SetResult();
+    }
+
+    // One that the other computer does not take, and one that goes wrong over there.
+    [AvaloniaTest]
+    public async Task What_goes_wrong_over_there_shows_here()
+    {
+        await OpenAsync();
+        Studio.Hold = method => method == RemoteThreadWriteMethods.Send
+            ? throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, "The thread is busy.") : Task.CompletedTask;
+        Agents.Prompt = "Cut the clips";
+        await Agents.SendAsync().WaitAsync(TestLimits.Hang);
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning && Agents.Diagnostic is not null, "Nothing tells that the thread is busy.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Agents.Diagnostic!.Issue.RawMessage, Is.EqualTo(AgentStrings.ThreadBusy));
+            Assert.That(Agents.QueuedMessages.Select(message => message.Text), Is.EqualTo(new[] { "Cut the clips" }), "It can be sent again.");
+        });
+
+        Studio.Hold = null;
+        Agents.Prompt = "Cut them now";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        // Also what only a newer Beutl knows, which this one passes over.
+        Operated.TellUnknown(thread);
+        Operated.SetState(thread, RemoteAgentState.Idle);
+        Operated.Tell(new AgentTurnFailed(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, "The model is overloaded."));
+        await sending.WaitAsync(TestLimits.Hang);
+        await SyncedWindow.UntilAsync(
+            () => Agents.Timeline.OfType<AgentNoticeItem>().Any(notice => notice.Message == "The model is overloaded."), "Nothing tells what went wrong.");
+        Assert.That(Agents.IsRunning, Is.False);
+    }
+
+    // Its user installs it, and nothing tells of that.
+    [AvaloniaTest]
+    public async Task An_agent_that_is_missing_over_there_is_looked_for_again()
+    {
+        await ListAsync();
+        RemoteAgentProviders providers = Operated.Providers;
+        Operated.Providers = providers with { Providers = [providers.Providers[0] with { IsAvailable = false }] };
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(() => Agents.Diagnostic is not null, "Nothing tells that the agent is missing.");
+        HeadlessTestHelpers.Render(2);
+        AgentDiagnosticCard card = _window.Window.GetVisualDescendants().OfType<AgentDiagnosticCard>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Agents.Diagnostic!.Description, Is.EqualTo(string.Format(AgentStrings.DiagnosticElsewhere, StudioName)));
+            Assert.That(card.FindControl<Button>("OpenDiagnosticSettings")!.IsEffectivelyVisible, Is.False, "Those are of this computer.");
+            Assert.That(card.FindControl<Button>("RecheckDiagnostic")!.IsEffectivelyVisible, Is.True);
+        });
+
+        await Agents.RecheckDiagnosticAsync();
+        Assert.That(Agents.Diagnostic, Is.Not.Null);
+        Operated.Providers = providers;
+        await Agents.RecheckDiagnosticAsync();
+        Assert.That(Agents.Diagnostic, Is.Null);
+        Agents.Prompt = "Cut the clips";
+        Assert.That(Agents.CanSend, Is.True);
+    }
+
+    // The commands that go on over there after a turn, and what the agent expects to be asked next.
+    [AvaloniaTest]
+    public async Task What_follows_a_turn_over_there_shows_here()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = System.Reactive.Disposables.Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        await OpenAsync();
+        Agents.Prompt = "Render the clip";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId), turn = Operated.GetTurn(thread);
+        Operated.Tell(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "1", "Bash", IsBackground: true));
+        Operated.Finish(thread, "It renders.");
+        await sending.WaitAsync(TestLimits.Hang);
+
+        Operated.Tell(new AgentBackgroundWorkChanged(thread, null, DateTimeOffset.UtcNow, [new AgentBackgroundCall(turn, "1")], WaitsForTurn: true));
+        Operated.Tell(new AgentNextMessagePredicted(thread, turn, DateTimeOffset.UtcNow, "Play it"));
+        await SyncedWindow.UntilAsync(() => Agents.PredictedMessage == "Play it", "The next message is not offered.");
+        await SyncedWindow.UntilAsync(() => Agents.BackgroundCommands.IsRunning, "The command does not show.");
+        Assert.That(Agents.IsRunning, Is.False, "The other computer goes on with it itself.");
+
+        Operated.Tell(new AgentBackgroundWorkChanged(thread, null, DateTimeOffset.UtcNow, [], WaitsForTurn: false));
+        await SyncedWindow.UntilAsync(() => !Agents.BackgroundCommands.IsRunning, "The command does not end.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_agent_the_model_and_the_permissions_change_over_there()
+    {
+        await ListAsync();
+        Operated.Providers = new RemoteAgentProviders(
+        [
+            new RemoteAgentProvider("claude-code", "Claude Code", true,
+                [new RemoteAgentModel("opus", "Claude Opus", [], IsDefault: true), new RemoteAgentModel("sonnet", "Claude Sonnet", ["low", "high"], "low")], "ClaudeCode"),
+            new RemoteAgentProvider("codex", "Codex", true, [new RemoteAgentModel("gpt", "GPT", [], IsDefault: true)], "Codex"),
+        ], "claude-code");
+        Guid thread = Operated.AddThread("Titles");
+        SyncedWindow.List.Open(SyncedWindow.GetItem(Trip, isElsewhere: true));
+        await UntilOpenAsync();
+        await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        (string, string?, string?) Read() => (Operated.GetThread(thread).Provider, Operated.GetThread(thread).Model, Operated.GetThread(thread).ReasoningEffort);
+
+        await Agents.SetPermissionModeAsync(Agents.PermissionModes.Single(choice => choice.Mode == AgentPermissionMode.Supervised));
+        await Agents.OpenModelPickerAsync();
+        await Agents.ChooseModelAsync(Agents.ModelRows.Single(row => row.Model.Id == "sonnet"));
+        await Agents.ChooseEffortAsync(Agents.ModelEfforts.Single(row => row.Value == "high"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Operated.GetThread(thread).PermissionMode, Is.EqualTo(RemotePermissionMode.Supervised));
+            Assert.That(Agents.SelectedPermissionMode.Mode, Is.EqualTo(AgentPermissionMode.Supervised));
+            Assert.That(Read(), Is.EqualTo(("claude-code", "sonnet", "high")));
+            Assert.That(Agents.ShortModelName, Is.EqualTo("Claude Sonnet"));
+        });
+
+        await Agents.BrowseModelsAsync(Agents.ModelProviders.Single(row => row.Provider.Descriptor.Id == "codex").Provider);
+        await Agents.ChooseModelAsync(Agents.ModelRows.Single(row => row.Model.Id == "gpt"));
+        await Agents.ToggleCurrentArchiveAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(), Is.EqualTo(("codex", "gpt", (string?)null)));
+            Assert.That(Operated.GetThread(thread).IsArchived, Is.True);
+        });
     }
 
     [AvaloniaTest]

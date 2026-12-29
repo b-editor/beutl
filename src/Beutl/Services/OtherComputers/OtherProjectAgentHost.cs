@@ -55,12 +55,9 @@ internal sealed class OtherProjectAgentHost(
 
     public IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => s_noOutputs;
 
-    public event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged;
+    public event EventHandler<PropertyChangedEventArgs>? RuntimeSettingsChanged { add { } remove { } }
 
     public event EventHandler? TurnHistoryChanged { add { } remove { } }
-
-    // On the UI thread, once the other computer has told of its agents.
-    public void OnProvidersChanged() => RuntimeSettingsChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
     public IReadOnlyList<AgentProviderDescriptor> GetProviders() => runtime.GetProviders();
 
