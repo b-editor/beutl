@@ -170,7 +170,7 @@ internal sealed class LibraryPage : UserControl
     {
         LibrarySectionView? view = Views.FirstOrDefault(view => view.Section!.IsPinned == section.IsPinned && view.Section.Key == section.Key);
         if (view is { Section.Items: { } items } && !items.Contains(entry))
-            entry = items[Math.Min(section.Items.TakeWhile(item => item != entry).Count(), items.Count - 1)];
+            entry = section.Items.SkipWhile(item => item != entry).FirstOrDefault(items.Contains) ?? items[^1];
         view ??= Views.FirstOrDefault(view => view.Section!.Items.Contains(entry));
 
         _scroll.UpdateLayout();

@@ -137,6 +137,28 @@ public sealed class LibraryEntryMenuTests
         }
     }
 
+    // Settings sync can unpin several at once.
+    [AvaloniaTest]
+    public void The_keyboard_goes_to_the_next_entry_that_is_still_pinned([Values] bool isLast)
+    {
+        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig, null);
+        library.SelectedKind.Value = LibraryKind.Effects;
+        LibraryEntryViewModel[] pinned = [.. library.Kinds[(int)LibraryKind.Effects].Entries.Take(isLast ? 3 : 5)];
+        foreach (LibraryEntryViewModel entry in pinned)
+            library.SetPinned(entry, true);
+        using var host = new ControlHost(new LibraryTabView { DataContext = library }, 380, 480);
+        HeadlessTestHelpers.Render(3);
+        Entries(host).ElementAt(2).Focus(NavigationMethod.Tab);
+
+        library.SetPinned(pinned[0], false);
+        library.SetPinned(pinned[2], false);
+        HeadlessTestHelpers.Render(3);
+
+        var control = (LibraryEntryControl)Focused(host)!;
+        Assert.That(EntryOf(control), Is.SameAs(pinned[isLast ? 1 : 3]));
+        Assert.That(control.FindAncestorOfType<LibrarySectionView>()!.Section!.IsPinned, Is.True);
+    }
+
     [AvaloniaTest]
     public void The_keyboard_stays_in_view_when_the_last_entry_is_unpinned()
     {
