@@ -112,6 +112,7 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
     internal sealed class TestModels(bool hasTwoModels) : IMatteModelSource
     {
         private readonly SemaphoreSlim _permits = new(0);
+        private int _made;
         private volatile bool _isOpen;
         private volatile MatteModelDownloadState _state = MatteModelDownloadState.Ready;
 
@@ -134,6 +135,9 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
                 DownloadChanged?.Invoke();
             }
         }
+
+        // The mattes that have been made.
+        public int Count => Volatile.Read(ref _made);
 
         // Lets the model make this many more mattes.
         public void Allow(int frames) => _permits.Release(frames);
@@ -172,6 +176,7 @@ internal sealed class BackgroundRemovalTestHost : IDisposable
                 if (owner.Fails)
                     throw new InvalidOperationException("The model fails.");
                 owner.Made?.Invoke();
+                Interlocked.Increment(ref owner._made);
                 return new BackgroundMatte(2, 1, [owner.FindsNothing ? (byte)0 : (byte)200, 0]);
             }
 
