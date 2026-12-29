@@ -843,7 +843,8 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   has none under the name, and not at all when the project knows a repository for the folder.
 - **Ending:** `computers/projects/leave`, or the end of the link between the two. Both go on with what they have. A host that
   does not know the project any more says so in `left`.
-- **On each computer,** Beutl keeps what it knows of a project in `state/remote-control/projects/`.
+- **On each computer,** Beutl keeps what it knows of a project in `state/remote-control/projects/`, and what the other computers
+  list, for as long as they are away, in `state/remote-control/projects-elsewhere/`.
 
 ## Changing the protocol
 

@@ -46,6 +46,7 @@ internal sealed class SyncedComputers : IAsyncDisposable
 internal sealed class SyncedComputer(SyncedComputers all, string name)
 {
     private ComputerConnections _connections = null!;
+    private RemoteMethods _methods = null!;
 
     public string Name => name;
 
@@ -56,6 +57,15 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
     public RemoteDesktopHost Host { get; private set; } = null!;
 
     public ProjectSynchronizer Sync { get; private set; } = null!;
+
+    // The projects of the other computer.
+    public OtherProjects Others { get; private set; } = null!;
+
+    // What the account knows of the other computer.
+    public DateTimeOffset? LastConnectedAt { get; set; }
+
+    // Those that this one lists for others, with their pictures.
+    public List<(RemoteProject Project, byte[] Picture)> Listed { get; } = [];
 
     public RemotePublicKey Key { get; private set; } = null!;
 
@@ -83,7 +93,13 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
     // Also after it was stopped, as when its Beutl is started again.
     public async Task StartAsync()
     {
-        var methods = new RemoteMethods();
+        RemoteMethods methods = _methods = new RemoteMethods();
+        methods.Add(RemoteProjectMethods.Capability, RemoteProjectMethods.List, (_, _) => Task.FromResult(new RemoteProjectList([.. Listed.Select(listed => listed.Project)])));
+        methods.Add<RemoteThumbnailParams, RemoteThumbnail>(RemoteProjectMethods.Capability, RemoteProjectMethods.Thumbnail, (_, parameters, _) =>
+        {
+            (RemoteProject project, byte[] picture) = Listed.Single(listed => listed.Project.Id == parameters.Id);
+            return Task.FromResult(new RemoteThumbnail(project.ThumbnailVersion!, 16, 9, Convert.ToBase64String(picture)));
+        });
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
             ConnectRelay = (key, _) => all.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "Test OS"),
@@ -116,7 +132,9 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
             MaxRetryDelay = TimeSpan.FromMilliseconds(100),
             PeerTimeout = TestLimits.Hang,
         });
-        _connections = new ComputerConnections(Host, ProjectSynchronizer.ConnectionCapabilities);
+        _connections = new ComputerConnections(
+            Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability], (key, method, parameters) => Others.Hear(key, method, parameters));
+        Others = new OtherProjects(Host, Store, _connections, GetComputers, Path.Combine(Drive.Path, "home", "elsewhere"));
         Sync = new ProjectSynchronizer(Host, Store, _connections, Path.Combine(Drive.Path, "home", "projects"), Services ?? Drive.Services);
         Sync.Register(methods, (id, _) => Task.FromResult(Drive.Services.Projects.First(file => ProjectReader.ReadId(file)?.ToString() == id)));
         Host.Start(allowControl: false);
@@ -131,9 +149,22 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
 
         IsRunning = false;
         await Sync.DisposeAsync();
+        await Others.DisposeAsync();
         await _connections.DisposeAsync();
         await Host.DisposeAsync();
     }
+
+    private IReadOnlyList<RemoteComputer> GetComputers() =>
+    [
+        .. Store.Computers.Select(computer => new RemoteComputer(
+            RemotePublicKey.Parse(computer.Key), computer.Name, computer.Platform, "", LastConnectedAt, IsLinked: true, IsPublished: true,
+            Host.OnlinePeers.Any(peer => peer.Key == computer.Key) ? RemoteComputerState.Online : RemoteComputerState.Offline)),
+    ];
+
+    // Tells the other computer what it has put into its list, and what it has taken out of it.
+    public void Tell(params string[] removed)
+        => _methods.Notify(RemoteProjectMethods.Capability, RemoteProjectMethods.Changed, new RemoteProjectsChanged(
+            [.. Listed.Select(listed => listed.Project)], removed, [.. Listed.Select(listed => listed.Project.Id)]));
 
     // A project that the user has here.
     public async Task<string> CreateProjectAsync(string project, params EngineObject[] objects)

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>Synced with {0}</value></data>
+  <data name="New" xml:space="preserve"><value>New changes on {0}</value></data>
+  <data name="Unsent" xml:space="preserve"><value>Not sent to {0} yet</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>It is sent when you close the project.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>It is sent when {0} is online.</value></data>
+  <data name="Both" xml:space="preserve"><value>Conflicting changes</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>Open the project to choose which version to use.</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} is offline</value></data>
+  <data name="SendTo" xml:space="preserve"><value>Send to {0}</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>Sync with {0} Now</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Sync Automatically</value></data>
+  <data name="Leave" xml:space="preserve"><value>Stop Syncing</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>Copy to This Computer</value></data>
+  <data name="Sending" xml:space="preserve"><value>Sending to {0}</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>Media files outside the project are sent too: {0} ({1}).</value></data>
+  <data name="Sent" xml:space="preserve"><value>Sent to {0}</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>You can continue on either computer.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>Cannot send to {0}</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>Cannot copy from {0}</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>Cannot sync with {0}</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>Updated with the changes from {0}</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>The project is up to date.</value></data>
+  <data name="New_Title" xml:space="preserve"><value>{0} has new changes</value></data>
+  <data name="New_Message" xml:space="preserve"><value>The project opens again when you get them.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>Get Changes</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Not Now</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>The project was changed on both computers</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>This computer and {0} have both changed it since the last sync.</value></data>
+  <data name="Both_History" xml:space="preserve"><value>The version you do not use stays in the version history.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>The version you do not use is kept as another project.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>Use the Version on {0}</value></data>
+  <data name="UseThis" xml:space="preserve"><value>Use the Version on This Computer</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>Also open on {0}</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>If you edit it on both, you have to choose one of the versions later.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>Continue Here</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>It continues by itself once the computers are connected.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>This computer does not have enough free space.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>Beutl on this computer is too old to open this project.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>The project could not be saved on this computer.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>Beutl on {0} is too old to sync projects.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>The project could not be saved on {0}.</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0} cannot read the files of the project.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>The files of the project cannot be read.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>“{0}” is not in the folder of the project.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>Not every computer can have a file named “{0}”.</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>Another copy of this project is synced already.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>“{0}” cannot be read.</value></data>
+  <data name="Arriving" xml:space="preserve"><value>Receiving {0}: {1}</value></data>
+</root>

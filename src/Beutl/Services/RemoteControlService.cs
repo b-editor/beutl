@@ -34,7 +34,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private string? _runningFor;
     private bool _disposed;
     private readonly IRemoteProjectSources? _projectSources;
-    // For the projects that are kept the same with other computers.
+    // For the projects of the other computers and what is kept the same with them.
     private readonly ComputerConnections? _projectConnections;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
@@ -214,9 +214,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
         }
         if (projectSync is not null && Projects is { } catalog)
         {
-            _projectConnections = new ComputerConnections(Host, ProjectSynchronizer.ConnectionCapabilities);
+            _projectConnections = new ComputerConnections(
+                Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability],
+                (computer, method, parameters) => OtherProjects?.Hear(computer, method, parameters));
+            OtherProjects = new OtherProjects(Host, Store, _projectConnections, Computers.GetComputers, Path.Combine(directory, "projects-elsewhere"));
             Synchronizer = new ProjectSynchronizer(Host, Store, _projectConnections, Path.Combine(directory, "projects"), projectSync(hashes));
             Synchronizer.Register(Methods, catalog.GetFileAsync);
+            ProjectOverview = new ProjectSyncOverview(Synchronizer, OtherProjects);
+            Computers.Changed += (_, _) => ProjectOverview.Refresh();
         }
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
@@ -258,8 +263,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
     // Those that others make for this one.
     internal SentExports? SentExports { get; }
 
+    // The projects that the linked computers list.
+    internal OtherProjects? OtherProjects { get; }
+
     // Keeps projects the same with other computers.
     internal ProjectSynchronizer? Synchronizer { get; }
+
+    // What the windows show of both.
+    internal ProjectSyncOverview? ProjectOverview { get; }
 
     public RemoteDesktopHost Host { get; }
 
@@ -472,7 +483,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
         Computers.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        if (ProjectOverview is not null) await ProjectOverview.DisposeAsync().ConfigureAwait(false);
         if (Synchronizer is not null) await Synchronizer.DisposeAsync().ConfigureAwait(false);
+        if (OtherProjects is not null) await OtherProjects.DisposeAsync().ConfigureAwait(false);
         if (_projectConnections is not null) await _projectConnections.DisposeAsync().ConfigureAwait(false);
         if (SentExports is not null) await SentExports.DisposeAsync().ConfigureAwait(false);
         if (ComputerExportHost is not null) await ComputerExportHost.DisposeAsync().ConfigureAwait(false);

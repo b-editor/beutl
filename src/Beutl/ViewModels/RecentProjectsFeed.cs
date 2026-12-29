@@ -8,7 +8,9 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
+using Beutl.RemoteControl;
 using Beutl.Services;
+using Beutl.Services.ProjectSync;
 using Beutl.Views.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,7 +20,7 @@ namespace Beutl.ViewModels;
 // The entries of a recent-projects list, kept in the list it is given: the recent project files, then the hosted
 // repositories of the signed-in account that no listed project is a clone of. The start screen and the project list each
 // keep one, the start screen only while it is shown. The start screen lists the files most recent first, and the project
-// list leaves each where it is.
+// list leaves each where it is. Rows has them with the projects of the linked computers below, each computer under a heading.
 internal sealed class RecentProjectsFeed : IDisposable
 {
     // Every picture stays decoded while it is listed, and the recent list has no end, so a list shows the most recent
@@ -30,6 +32,9 @@ internal sealed class RecentProjectsFeed : IDisposable
     private static readonly HashSet<(Guid RepositoryId, string AccountId)> s_sharedMediaMarks = [];
 
     private readonly ObservableCollection<RecentProjectItem> _items;
+    private readonly ObservableCollection<object> _rows = [];
+    // The projects of the linked computers that have any.
+    private readonly List<(RemotePublicKey Computer, List<RecentProjectItem> Items)> _others = [];
     private readonly int? _thumbnailDecodeWidth;
     private readonly bool _keepsPlaces;
     private readonly SemaphoreSlim _remoteThumbnailGate = new(4, 4);
@@ -44,6 +49,7 @@ internal sealed class RecentProjectsFeed : IDisposable
     private IReadOnlySet<Guid> _sharedMediaRepositories = new HashSet<Guid>();
     private SharedMediaFolderService? _sharedMediaFolders;
     private bool _deletingHostedRepository;
+    private ProjectSyncOverview? _overview;
 
     // thumbnailDecodeWidth, when given, is the width the entries hold their pictures at. keepsPlaces lists the projects in
     // the order of ViewConfig.ProjectListOrder instead of most recent first, so that opening one moves no entry.
@@ -53,7 +59,12 @@ internal sealed class RecentProjectsFeed : IDisposable
         _items = items;
         _thumbnailDecodeWidth = thumbnailDecodeWidth;
         _keepsPlaces = keepsPlaces;
+        Rows = new ReadOnlyObservableCollection<object>(_rows);
+        _items.CollectionChanged += (_, _) => SyncRows();
     }
+
+    // What a view lists: the entries, and headings (ProjectListHeading) between them as soon as another computer has projects.
+    public ReadOnlyObservableCollection<object> Rows { get; }
 
     // Test seam: replaces asking the server to mark a shared media repository as media.
     internal Func<Guid, Task>? SetRepositoryKindForTesting { get; set; }
@@ -75,7 +86,108 @@ internal sealed class RecentProjectsFeed : IDisposable
 
         _configuration = configuration;
         BindHostedProjects(owner);
+        BindOthers(configuration is null ? null : owner?.ProjectSync?.Overview);
         Sync();
+    }
+
+    // The projects of the linked computers, and what is said about those that they share.
+    private void BindOthers(ProjectSyncOverview? overview)
+    {
+        if (!ReferenceEquals(_overview, overview))
+        {
+            if (_overview is not null) _overview.Changed -= SyncOthers;
+            _overview = overview;
+            if (overview is not null) overview.Changed += SyncOthers;
+        }
+
+        SyncOthers();
+    }
+
+    private void SyncOthers()
+    {
+        IReadOnlyList<OtherComputer> computers = _overview?.Computers ?? [];
+        var before = _others.ToDictionary(other => other.Computer, other => other.Items);
+        _others.Clear();
+        foreach (OtherComputer computer in computers)
+        {
+            RemoteProject[] projects = [.. computer.Projects.Where(project => !project.IsMissing).DistinctBy(project => project.Id)];
+            if (projects.Length == 0) continue;
+
+            Dictionary<string, RecentProjectItem> known = before.GetValueOrDefault(computer.Key, []).ToDictionary(item => item.Project!.Id);
+            var items = new List<RecentProjectItem>();
+            foreach (RemoteProject project in projects)
+            {
+                // A project that has another name now is another row.
+                bool isNew = !known.TryGetValue(project.Id, out RecentProjectItem? item) || item.Name != project.Name;
+                if (isNew) item = new RecentProjectItem(computer, project, _thumbnailDecodeWidth);
+                else known.Remove(project.Id);
+                bool hasOtherPicture = item!.Show(computer, project);
+                if ((isNew || hasOtherPicture) && project.ThumbnailVersion is not null)
+                    _ = item.LoadPictureAsync(_overview!.Others, _remoteThumbnailGate);
+                item.Sync.Value = _overview!.IsPreparing(item.OpeningKey) ? ProjectSyncText.Preparing : null;
+                items.Add(item);
+            }
+
+            _others.Add((computer.Key, items));
+        }
+
+        SyncRows();
+        foreach (RecentProjectItem item in before.Values.SelectMany(items => items).Except(_others.SelectMany(other => other.Items))) item.Dispose();
+        foreach (RecentProjectItem item in _items) ShowSync(item);
+    }
+
+    private void ShowSync(RecentProjectItem item)
+    {
+        if (item.IsRemoteOnly) return;
+
+        IReadOnlyList<SyncedStatus> statuses = _overview?.GetStatuses(item.FullName) ?? [];
+        // Another path can lead to the same project.
+        if (statuses.Count == 0) statuses = _overview?.GetStatuses(item.CanonicalFile.Value) ?? [];
+        item.Sync.Value = _overview?.IsPreparing(item.FullName) == true ? ProjectSyncText.Preparing : ProjectSyncText.Describe(statuses, key => _overview!.GetName(key));
+    }
+
+    // Puts the rows into their order with as few changes as possible, so that those that stay do not flicker.
+    private void SyncRows()
+    {
+        List<object> rows = [];
+        // With nothing from another computer, there is nothing to tell apart.
+        if (_others.Count > 0 && _items.Count > 0) rows.Add(ProjectListHeading.Own);
+        rows.AddRange(_items);
+        foreach ((RemotePublicKey key, List<RecentProjectItem> items) in _others)
+        {
+            if (_overview?.FindComputer(key) is not { } computer) continue;
+
+            rows.Add(ProjectListHeading.Of(computer));
+            rows.AddRange(items);
+        }
+
+        var kept = rows.ToHashSet();
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            // A heading that says something else stays where it is.
+            if (!kept.Contains(_rows[i]) && !(_rows[i] is ProjectListHeading heading && rows.Exists(row => row is ProjectListHeading other && Equals(other.Computer, heading.Computer))))
+                _rows.RemoveAt(i);
+        }
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (i < _rows.Count && _rows[i].Equals(rows[i])) continue;
+
+            int current = FindRow(rows[i]);
+            if (current < 0) _rows.Insert(i, rows[i]);
+            else if (current != i) _rows.Move(current, i);
+            if (!_rows[i].Equals(rows[i])) _rows[i] = rows[i];
+        }
+    }
+
+    private int FindRow(object row)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Equals(row) || (_rows[i] is ProjectListHeading heading && row is ProjectListHeading other && Equals(heading.Computer, other.Computer))) return i;
+        }
+
+        return -1;
     }
 
     // Takes a change to the recent projects, which can also change which of them are clones of hosted repositories.
@@ -405,6 +517,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             if (current < 0)
             {
                 var item = _thumbnailDecodeWidth is { } width ? new RecentProjectItem(path, width) : new RecentProjectItem(path);
+                ShowSync(item);
                 _items.Insert(i, item);
                 _ = item.LoadAsync();
             }
