@@ -18,6 +18,7 @@ internal sealed partial class AgentComposerView : UserControl
     // In a card narrower than these the permission mode shows as its icon, whatever else the row under the prompt holds.
     private const double CompactPermissionThreshold = 330;
     private const double CompactPermissionThresholdWithScene = 420;
+    private readonly double _modelButtonMaxWidth;
     private AgentTabViewModel? _viewModel;
     private bool _isCardNarrow;
 
@@ -49,6 +50,7 @@ internal sealed partial class AgentComposerView : UserControl
     public AgentComposerView()
     {
         InitializeComponent();
+        _modelButtonMaxWidth = ModelButton.MaxWidth;
         BottomRow.Fitting = FitBottomRow;
         PromptBox.AddHandler(KeyDownEvent, OnPromptKeyDown, RoutingStrategies.Tunnel);
         PromptBox.PastingFromClipboard += OnPromptPasting;
@@ -191,8 +193,15 @@ internal sealed partial class AgentComposerView : UserControl
         bool tight = fit >= RowFit.Tight;
         bool hintWords = fit < RowFit.HintAsIcon;
         var separator = new Thickness(tight ? 0 : 6, 0);
+        var padding = new Thickness(tight ? 2 : 7, 3);
+        // The button's greatest width gives up what its padding does, as layout rounds it at this scale, so that the name has
+        // the same room in every stage and a wider tab never shortens it.
+        double scale = LayoutHelper.GetLayoutScale(ModelButton);
+        double maxWidth = _modelButtonMaxWidth
+            - 2 * (LayoutHelper.RoundLayoutValue(7, scale) - LayoutHelper.RoundLayoutValue(padding.Left, scale));
         if (PermissionPicker.IsCompact == modeAsIcon && SceneContextLabel.IsVisible == sceneName
-            && SceneContextSeparator.Margin == separator && ProviderSignInHintText.IsVisible == hintWords)
+            && SceneContextSeparator.Margin == separator && ProviderSignInHintText.IsVisible == hintWords
+            && ModelButton.MaxWidth == maxWidth)
         {
             return;
         }
@@ -200,7 +209,8 @@ internal sealed partial class AgentComposerView : UserControl
         PermissionPicker.IsCompact = modeAsIcon;
         SceneContextLabel.IsVisible = sceneName;
         SceneContextSeparator.Margin = separator;
-        ModelButton.Padding = new Thickness(tight ? 2 : 7, 3);
+        ModelButton.Padding = padding;
+        ModelButton.MaxWidth = maxWidth;
         ProviderSignInHintText.IsVisible = hintWords;
         ForgetBottomRowSizes();
     }
