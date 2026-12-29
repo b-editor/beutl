@@ -310,8 +310,16 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
 
         _disposed = true;
         CancelAll();
-        _channel.Writer.TryComplete();
-        _disposeCts.Cancel();
+        // Canceled before the channel ends: an EnqueueAsync that passed the check of _disposed either adds its item in time
+        // for the drain loop to retire it, or finds its token canceled and retires it itself.
+        try
+        {
+            _disposeCts.Cancel();
+        }
+        finally
+        {
+            _channel.Writer.TryComplete();
+        }
 
         try
         {
