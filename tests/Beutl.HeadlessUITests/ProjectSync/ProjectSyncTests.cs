@@ -301,6 +301,24 @@ public sealed class ProjectSyncTests
         Assert.That(Laptop.Drive.Services.Projects.Concat(Studio.Drive.Services.Projects).Count(), Is.EqualTo(2));
     }
 
+    // The studio finds out that both have the same when it is told of the change, and the laptop when it gets the answer. Each has to
+    // hear that the other one has found out.
+    [AvaloniaTest]
+    public async Task The_same_change_on_both_computers_is_none_when_only_one_of_them_tells_of_it()
+    {
+        (string here, string there) = await ShareAsync();
+        SyncedFolder.SetText(here, "Two");
+        SyncedFolder.SetText(there, "Two");
+        await Laptop.Sync.LookAsync(here);
+        await Studio.Sync.LookAsync(there);
+
+        Laptop.Close(here);
+
+        await SyncedComputer.UntilAsync(() => Laptop.Sync.Find(here)!.Changes.Count == 2, () => "The computers have not heard of each other.");
+        await Laptop.UntilAsync(here, SyncedState.Same);
+        await Studio.UntilAsync(there, SyncedState.Same);
+    }
+
     [AvaloniaTest]
     public async Task What_was_taken_in_can_be_taken_back()
     {

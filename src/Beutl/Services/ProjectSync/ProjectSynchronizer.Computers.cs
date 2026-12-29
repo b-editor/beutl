@@ -139,7 +139,7 @@ internal sealed partial class ProjectSynchronizer
     {
         if (FindEntry(state.Id) is not { } entry) return false;
 
-        bool isKnown = false;
+        bool isKnown = false, isMerged = false;
         Change(entry, project =>
         {
             if (!project.Partners.TryGetValue(computer.Value, out SyncedPartner? partner)) return project;
@@ -148,6 +148,7 @@ internal sealed partial class ProjectSynchronizer
             // The copies are the same, however they have become that.
             Dictionary<string, long>? merged = state.Contents == project.Contents && project.Contents.Length > 0
                 && ProjectChanges.Compare(project.Changes, state.Changes) != ProjectOrder.Same ? ProjectChanges.Merge(project.Changes, state.Changes) : null;
+            isMerged = merged is not null;
             if (merged is null && partner.State is { } last && IsSame(last, state)) return project;
 
             return (merged is null ? project : project with { Changes = merged }).With(computer.Value, known => known with
@@ -157,6 +158,8 @@ internal sealed partial class ProjectSynchronizer
                     ? null : known.Arrived,
             });
         });
+        // The other one takes this copy for one that lacks something until it hears of that, and has nothing to ask for.
+        if (isMerged) Tell(entry);
         return isKnown;
     }
 
