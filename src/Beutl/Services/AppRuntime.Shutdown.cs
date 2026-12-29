@@ -1,6 +1,7 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Helpers;
+using Beutl.Media.Source;
 using Beutl.ViewModels;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
@@ -166,6 +167,7 @@ internal sealed partial class AppRuntime
     public async ValueTask DisposeRemoteControlAsync()
     {
         if (RemoteControl.Synchronizer is { } synchronizer) await synchronizer.FinishAsync(s_sharing);
+        OfflineMediaPlaceholder.IsExpected = null;
         await RemoteControl.DisposeAsync();
         _keepsAwakeForComputers.Dispose();
     }

@@ -69,7 +69,7 @@ internal sealed partial class ProjectSynchronizer
         var arrivals = new Dictionary<string, double>(SyncedFiles.PathComparer);
         lock (_gate)
         {
-            foreach (Entry entry in _projects.Values.Where(entry => entry.Info.File is not null))
+            foreach (Entry entry in _projects.Values.Where(entry => entry.Info.Partners.Count > 0))
             {
                 foreach ((string place, RemoteContent content) in entry.Info.Awaited)
                 {
@@ -80,6 +80,13 @@ internal sealed partial class ProjectSynchronizer
         }
 
         return arrivals;
+    }
+
+    // A project here waits for the file.
+    public bool IsArriving(string file)
+    {
+        string path = Path.GetFullPath(file);
+        lock (_gate) return _projects.Values.Any(entry => entry.Info.Partners.Count > 0 && entry.Info.Awaited.Keys.Contains(path, SyncedFiles.PathComparer));
     }
 
     // Files are on their way to this computer.
@@ -568,7 +575,9 @@ internal sealed partial class ProjectSynchronizer
 
         // The rest stays, so that the two copies can be told apart when somebody begins anew. But when the one who sent it has thought
         // better of it, what is here is no use without the files that are still to come.
-        if (isTold && info is { IsUntouched: true, Awaited.Count: > 0, File: { } file } && IsKept(entry)) await DeleteAsync(entry, file).ConfigureAwait(false);
+        if (info is not { Awaited.Count: > 0, File: { } file } || !IsKept(entry)) return;
+        if (isTold && info.IsUntouched) await DeleteAsync(entry, file).ConfigureAwait(false);
+        else _services.OnFilesArrived(file, [.. info.Awaited.Keys]);
     }
 
     // Not when the user has opened it meanwhile, or when it is being sent again.

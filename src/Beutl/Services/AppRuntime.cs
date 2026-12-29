@@ -11,6 +11,7 @@ using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.RemoteControl;
 using Beutl.RuntimeComponents;
@@ -96,6 +97,7 @@ internal sealed partial class AppRuntime
         // Read one after another, so that the last one tells how it is.
         RemoteDesktopHost host = RemoteControl.Host;
         ProjectSynchronizer synchronizer = RemoteControl.Synchronizer!;
+        OfflineMediaPlaceholder.IsExpected = synchronizer.IsArriving;
         _keepsAwakeForComputers = new OutputSleepBlocker(
             Observable.FromEventPattern(h => host.DirectConnectionsChanged += h, h => host.DirectConnectionsChanged -= h).Select(_ => Unit.Default)
                 .Merge(Observable.FromEvent<Guid>(h => synchronizer.Changed += h, h => synchronizer.Changed -= h).Select(_ => Unit.Default))

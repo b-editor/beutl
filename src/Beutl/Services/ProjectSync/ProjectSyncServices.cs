@@ -53,7 +53,7 @@ internal abstract class ProjectSyncServices(FontManager fonts, ContentHashes has
     // False when it could not be closed.
     public abstract Task<bool> ReplaceAsync(string file, Func<Task> change);
 
-    // These files of the project are there now, or are other ones than before. A window can have the project.
+    // These files of the project are there now, are other ones than before, or do not come any more. A window can have the project.
     public abstract void OnFilesArrived(string file, IReadOnlyList<string> files);
 
     // Whether what is in the project now can be brought back from its version history.

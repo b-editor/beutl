@@ -727,6 +727,29 @@ public sealed class ProjectSyncTests
     }
 
     [AvaloniaTest]
+    public async Task Files_that_do_not_come_any_more_are_not_on_their_way()
+    {
+        int asked = 0;
+        Laptop.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? Task.Delay(Timeout.Infinite) : Task.CompletedTask;
+        string here = await Laptop.CreateProjectAsync(
+            "trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        await SyncedComputer.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, () => "The project did not arrive.");
+        string there = Studio.Drive.Services.Projects[0], picture = SyncedFolder.ReadImages(there).Single();
+        await Studio.OpenAsync(there);
+        Assert.That(Studio.Sync.IsArriving(picture), Is.True);
+        Assert.That(Studio.Sync.GetArrivals().Keys, Is.EqualTo(new[] { picture }));
+
+        await Studio.Sync.LeaveAsync(Studio.Sync.Find(there)!.Id, Laptop.Key);
+
+        Assert.That(Studio.Sync.IsArriving(picture), Is.False);
+        Assert.That(Studio.Sync.GetArrivals(), Is.Empty);
+        // The window looks at it again.
+        Assert.That(Studio.Drive.Services.Arrived, Is.EqualTo(new[] { picture }));
+        Assert.That(there, Does.Exist);
+    }
+
+    [AvaloniaTest]
     public async Task A_project_whose_files_are_still_to_go_is_not_the_same_after_a_restart()
     {
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -295,7 +295,7 @@ public sealed class VideoSource : MediaSource
         {
             _reader?.Dispose();
             _reader = null;
-            _offlineBitmap = Ref<Bitmap>.Create(OfflineMediaPlaceholder.CreateBitmap());
+            _offlineBitmap = Ref<Bitmap>.Create(OfflineMediaPlaceholder.CreateBitmap(videoSource.Uri));
             FrameSize = LogicalFrameSize = OfflineMediaPlaceholder.Size;
             Duration = MediaTime.Zero;
             FrameRate = new Rational(30, 1);
