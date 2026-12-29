@@ -384,6 +384,56 @@ public sealed class WorkerAgentRuntimeBridgeTests
         }
     }
 
+    [Test]
+    public async Task ClaudeUsesTheEffectiveWindowForResultsAndStreamsPerModel()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var entries = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        foreach (var (suffix, stream, result) in new[]
+        {
+            ("limited", 200_000, 400_000),
+            ("limited", 400_000, 400_000),
+            ("timeout", 400_000, 400_000),
+            ("switch", 200_000, 1_000_000)
+        })
+        {
+            var request = Turn(session, "phase4 usage " + suffix);
+            var response = await bridge.RunTurnAsync(request, _timeout.Token);
+            Assert.That(response.Status, Is.EqualTo(AgentTurnStatus.Completed), response.Error);
+            var turn = entries.Where(entry => entry.TurnId == request.TurnId);
+            Assert.That(turn.OfType<AgentContextUsageUpdated>().First().Usage.ContextWindowTokens, Is.EqualTo(stream), suffix);
+            Assert.That(turn.OfType<AgentTurnCompleted>().Single().ContextUsage,
+                Is.EqualTo(new AgentContextUsage(118_000, result, 113_000, 5_000, 20_000)), suffix);
+        }
+        Assert.That(ReadMockLog().Count(line => line == "claude get_context_usage"), Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task ClaudeAsksForUncheckedAutoCallsWithoutGrantingSessionAccess()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        AgentPermissionRequest? prompt = null;
+        bridge.PermissionHandler = (request, _) =>
+        {
+            prompt = request;
+            return Task.FromResult(AgentPermissionDecision.AllowAlways);
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = AgentPermissionMode.Auto };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "unchecked"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog(), Does.Contain("claude ask unchecked").And.Contain("updated=undefined"));
+            Assert.That(prompt?.Options?.Select(option => option.Decision), Is.EqualTo(new[]
+            {
+                AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce, AgentPermissionDecision.RejectAlways
+            }));
+        });
+    }
+
     [TestCase("phase4 usage", 150_000)]
     [TestCase("phase4 usage fallback", 200_000)]
     public async Task ClaudeMeasuresTheLatestAssistantRequestAndUpdatesTheWindowFromModelUsage(string text, int window)

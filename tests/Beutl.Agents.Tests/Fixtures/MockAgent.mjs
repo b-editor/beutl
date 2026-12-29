@@ -28,6 +28,8 @@ const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
 const answer = process.env.BEUTL_MOCK_ANSWER;
 let active;
 let turnNumber = 0;
+let unchecked = false;
+let contextMax = 200_000;
 let denyClaudeTool = false;
 const acpConfig = [
     { id: "model-id", name: "Model", category: "model", type: "select", currentValue: "draft", options: [
@@ -659,13 +661,16 @@ function claude(frame) {
         if (request.subtype === "get_context_usage") {
             assert.equal(request.detail, "summary");
             mark("claude get_context_usage");
+            if (contextMax === null) return;
             claudeMessage("control_response", { response: { subtype: "success", request_id, response: {
-                totalTokens: 20_000, maxTokens: 150_000,
+                totalTokens: 20_000, maxTokens: contextMax, rawMaxTokens: 1_000_000, autoCompactThreshold: 390_000,
                 apiUsage: { input_tokens: 15_000, output_tokens: 2_000, cache_read_input_tokens: 3_000, cache_creation_input_tokens: 0 },
             } } });
             return;
         }
         assert.equal(request.subtype, "initialize");
+        if (answer || discovering) assert.ok(!request.askWhenAutoModeCannotCheck);
+        else if (request.askWhenAutoModeCannotCheck) mark("claude ask unchecked");
         if (answer) {
             assert.equal(process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
             mark("asked in " + JSON.stringify({ args: args.filter(arg => /^--(model|effort|tools|max-turns|setting-sources|no-session|resume)/.test(arg)),
@@ -743,6 +748,8 @@ function claude(frame) {
             return;
         }
         if (content === "name the session") writeClaudeTitle("Kissa Mori opener");
+        contextMax = 200_000;
+        unchecked = content === "unchecked";
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
         claudeMessage("system", { subtype: "init", slash_commands: ["compact", "help"], skills: ["shot-review", "look-chain"] });
         if (content === "suggest a prompt") {
@@ -818,19 +825,23 @@ function claude(frame) {
             claudeResult({ user_message_uuids: [frame.uuid] });
             return;
         }
-        if (content === "phase4 usage" || content === "phase4 usage fallback") {
+        if (typeof content === "string" && content.startsWith("phase4 usage")) {
+            const model = content.endsWith("switch") ? "claude-sonnet-test" : "claude-opus-test";
+            const window = content.endsWith("fallback") ? 200_000 : content === "phase4 usage" ? 150_000 : 1_000_000;
+            contextMax = content.endsWith("timeout") ? null : content.endsWith("limited") ? 400_000 : window;
             claudeMessage("assistant", {
                 parent_tool_use_id: null,
-                message: { id: "phase4-assistant", model: "claude-opus-test", role: "assistant", content: [{ type: "text", text: "Ready" }],
+                message: { id: frame.uuid, model, role: "assistant", content: [{ type: "text", text: "Ready" }],
                     usage: { input_tokens: 90_000, output_tokens: 5_000, cache_read_input_tokens: 20_000, cache_creation_input_tokens: 3_000 } },
             });
             claudeMessage("result", { subtype: "success", is_error: false, result: "Ready", user_message_uuid: frame.uuid, num_turns: 2,
                 usage: { input_tokens: 210_000, output_tokens: 6_000, cache_read_input_tokens: 24_000, cache_creation_input_tokens: 3_000 },
-                modelUsage: { "claude-opus-test": content.endsWith("fallback") ? {} : { contextWindow: 150_000 } },
+                modelUsage: { [model]: content.endsWith("fallback") ? {} : { contextWindow: window } },
             });
             return;
         }
         if (content === "/compact") {
+            contextMax = 150_000;
             mark("claude /compact");
             claudeMessage("system", { subtype: "status", status: "compacting" });
             claudeMessage("system", { subtype: "compact_boundary", compact_metadata: { trigger: "manual", pre_tokens: 118_000 } });
@@ -901,7 +912,7 @@ function claude(frame) {
         claudeMessage("control_request", {
             request_id: "mock-permission",
             request: { subtype: "can_use_tool", tool_name: block.name, input: block.input, tool_use_id: block.id,
-                permission_suggestions: [{ type: "addRules", rules: [{ toolName: block.name }], behavior: "allow", destination: "session" }] },
+                auto_mode_unchecked: unchecked, permission_suggestions: [{ type: "addRules", rules: [{ toolName: block.name }], behavior: "allow", destination: "session" }] },
         });
     } else if (frame.type === "control_response") {
         if (frame.response.request_id === "mock-read") {
@@ -946,6 +957,7 @@ function claude(frame) {
             return;
         }
         assert.equal(frame.response.request_id, "mock-permission");
+        if (unchecked) mark("updated=" + JSON.stringify(frame.response.response.updatedPermissions));
         assert.equal(frame.response.response.behavior, denyClaudeTool ? "deny" : "allow");
         claudeMessage("user", {
             message: {
