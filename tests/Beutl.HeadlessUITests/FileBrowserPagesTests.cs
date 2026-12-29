@@ -115,6 +115,70 @@ public sealed class FileBrowserPagesTests
     }
 
     [AvaloniaTest]
+    public async Task A_project_without_media_opens_on_this_device_until_it_has_some()
+    {
+        using Scope scope = await OpenAsync();
+        var tabs = scope.View.FindControl<TabStrip>("PageTabs")!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places));
+            Assert.That(tabs.SelectedIndex, Is.EqualTo(1));
+        });
+
+        var json = new JsonObject();
+        scope.Browser.WriteToJson(json);
+        using (var reopened = new FileBrowserTabViewModel(CreateContext().Object))
+        {
+            reopened.ReadFromJson(json);
+            await HeadlessTestHelpers.WaitUntilAsync(() => reopened.Page.Value == FileBrowserPage.Places);
+        }
+
+        Image("a.png");
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.MediaFileItems.Count == 1);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places), "The page does not change while it is looked at.");
+
+        using (var reopened = new FileBrowserTabViewModel(CreateContext().Object))
+        {
+            reopened.ReadFromJson(json);
+            await HeadlessTestHelpers.WaitUntilAsync(() => reopened.Groups.Value.Count == 1);
+            Assert.That(reopened.Page.Value, Is.EqualTo(FileBrowserPage.Project));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_project_page_stays_when_it_is_chosen_without_media()
+    {
+        using Scope scope = await OpenAsync();
+        scope.Click(scope.View.FindControl<TabStrip>("PageTabs")!.ContainerFromIndex(0)!);
+        scope.Browser.Refresh();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !scope.Browser.IsLoadingMediaFiles.Value);
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
+            Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
+        });
+    }
+
+    [Test]
+    [Platform("MacOSX")]
+    [SupportedOSPlatform("macos")]
+    public void The_volumes_of_a_Mac_are_those_that_Finder_shows()
+    {
+        string[] volumes = [.. MacOSVolumes.Find().Select(volume => volume.Path)];
+        TestContext.Out.WriteLine(string.Join(", ", MacOSVolumes.Find()));
+        Assert.Multiple(() =>
+        {
+            Assert.That(volumes, Does.Contain("/"));
+            Assert.That(volumes, Has.All.Matches<string>(Directory.Exists));
+            Assert.That(
+                volumes.Select(Path.GetFileName),
+                Has.None.StartsWith(".").And.None.EqualTo("Recovery").And.None.EqualTo("com.apple.TimeMachine.localsnapshots"));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task The_device_tab_goes_back_to_the_folder_that_was_open()
     {
         Directory.CreateDirectory(Path.Combine(_root, "footage"));
@@ -134,6 +198,15 @@ public sealed class FileBrowserPagesTests
         Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
         scope.Click(tabs.ContainerFromIndex(1)!);
         Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(_root));
+
+        scope.Click(tabs.ContainerFromIndex(1)!);
+        Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places), "A click on the tab that is shown leaves the folder.");
+        scope.Browser.RootPath.Value = _root;
+        HeadlessTestHelpers.Render(3);
+        scope.Press(Key.Enter, tabs.ContainerFromIndex(1)!);
+        Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places));
+        scope.Browser.RootPath.Value = _root;
+        HeadlessTestHelpers.Render(3);
 
         scope.Press(Key.Back, scope.View.FindEntry(scope.Browser.Items.Single(item => item.FileName == "footage")));
         Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(Path.GetDirectoryName(_root)));
@@ -181,6 +254,8 @@ public sealed class FileBrowserPagesTests
     {
         string empty = Directory.CreateDirectory(Path.Combine(_root, "empty")).FullName;
         using Scope scope = await OpenAsync();
+        scope.Browser.ShowProject(null);
+        HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
             Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
@@ -485,6 +560,7 @@ public sealed class FileBrowserPagesTests
         using Scope scope = await OpenAsync(editor: "files-places", storage: storage.Object);
         scope.Browser.ShowPlaces();
         scope.Browser.SetUserFolders([(source, "Source", FluentIcons.Common.Icon.Folder), (target, "Target", FluentIcons.Common.Icon.Folder)]);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.Locations.Any(place => place.FullPath == target));
         HeadlessTestHelpers.Render(5);
 
         FileEntryControl[] rows = [.. scope.View.GetVisualDescendants().OfType<FileEntryControl>()
@@ -508,6 +584,7 @@ public sealed class FileBrowserPagesTests
         scope.Browser.ShowPlaces();
         scope.Browser.AddPathsToFavorites([favorite]);
         scope.Browser.SetUserFolders([(target, "Target", FluentIcons.Common.Icon.Folder)]);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.Locations.Any(place => place.FullPath == target));
         HeadlessTestHelpers.Render(5);
 
         try

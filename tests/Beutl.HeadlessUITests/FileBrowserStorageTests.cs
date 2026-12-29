@@ -50,6 +50,7 @@ public sealed class FileBrowserStorageTests
             Assert.That(second.Browsers, Is.Empty);
             var tabs = view.FindControl<TabStrip>("PageTabs")!;
             Assert.That(tabs.ItemsSource, Is.EqualTo(new[] { Strings.Project, Strings.LocalFiles, first.DisplayName, second.DisplayName }));
+            vm.NavigateToHome();
             Assert.That(tabs.SelectedIndex, Is.Zero);
             tabs.ContainerFromIndex(0)!.Focus();
             window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);

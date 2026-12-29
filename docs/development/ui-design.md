@@ -232,12 +232,13 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 ## The file tab
 
 - A tab stands for where files are: in the project, on this device, or in a storage. From 600 px on, a column beside the files has these places and the kinds of media in place of the tabs (`FileBrowserTabView`).
-- The project lists its media by kind, whatever folder they are in. Folders are only on the page of this device.
+- The project lists its media by kind, whatever folder they are in. Folders are only on the page of this device. While the project has no media, the tab opens on that page, where the first ones come from. It stays on the page that is open when media come or go. In an open folder, a click on the tab of this device goes back to its places.
 - A file is a picture with its name, as an entry of the library is, and goes to the playhead in the same ways: its button, a double click, Enter, or its menu. Opening it in another app is in the menu.
 - A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
 - The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
 - A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
 - A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.
+- The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 

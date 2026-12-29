@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -28,6 +29,8 @@ public partial class FileBrowserTabView : UserControl
     private readonly List<(Button Button, Func<FileBrowserTabViewModel, bool> IsShown)> _navigation = [];
     private CompositeDisposable? _subscriptions;
     private bool _selectingTab;
+    // Whether the pointer went down on the tab that is shown already, which its selection does not tell.
+    private bool _pressedShownTab;
 
     public FileBrowserTabView()
     {
@@ -35,6 +38,11 @@ public partial class FileBrowserTabView : UserControl
         StorageContent.ContentTemplate = new FuncDataTemplate<IFileBrowserStorageBrowser>(
             (browser, _) => browser?.CreateView());
         PageTabs.SelectionChanged += OnTabSelected;
+        PageTabs.AddHandler(PointerPressedEvent, (_, e) => _pressedShownTab = IsShownTab(e.Source), RoutingStrategies.Tunnel);
+        PageTabs.AddHandler(TappedEvent, OnTabTapped);
+        // The second of two quick clicks is one too: the first goes back to the folder, and the second leaves it.
+        PageTabs.AddHandler(DoubleTappedEvent, OnTabTapped);
+        PageTabs.AddHandler(KeyDownEvent, OnTabKeyDown, RoutingStrategies.Tunnel);
         TabScroll.AddHandler(PointerWheelChangedEvent, OnTabsWheelChanged, RoutingStrategies.Tunnel);
         Tabs.SizeChanged += (_, _) => FitTabs();
         InitializeInput();
@@ -351,6 +359,31 @@ public partial class FileBrowserTabView : UserControl
         }
 
         PageTabs.ContainerFromIndex(PageTabs.SelectedIndex)?.BringIntoView();
+    }
+
+    private static bool IsShownTab(object? source)
+        => (source as Visual)?.FindAncestorOfType<TabStripItem>(includeSelf: true) is { IsSelected: true };
+
+    private void OnTabTapped(object? sender, TappedEventArgs e)
+    {
+        if (_pressedShownTab && LeaveFolder())
+            e.Handled = true;
+        _pressedShownTab = false;
+    }
+
+    private void OnTabKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None && IsShownTab(e.Source) && LeaveFolder())
+            e.Handled = true;
+    }
+
+    // The tab of this device leads from an open folder back to the places.
+    private bool LeaveFolder()
+    {
+        if (ViewModel is not { Page.Value: FileBrowserPage.Folder } viewModel) return false;
+
+        viewModel.ShowPlaces();
+        return true;
     }
 
     private void OnTabsWheelChanged(object? sender, PointerWheelEventArgs e)

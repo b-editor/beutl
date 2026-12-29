@@ -17,6 +17,10 @@ public sealed partial class FileBrowserTabViewModel
     private bool _groupsQueued;
     // The folder that was open before the project's media came.
     private string? _lastFolder;
+    // Until the project's media have been looked for once: a project without any opens on this device, where the first come from.
+    private bool _choosesPage = true;
+    // Whether the tab went to the places by itself, and the user has not chosen a page since.
+    private bool _choseDevice;
     // From the first letter until the search in the folder starts.
     private bool _folderSearchPending;
 
@@ -73,6 +77,8 @@ public sealed partial class FileBrowserTabViewModel
     {
         Page.Skip(1).Subscribe(_ =>
         {
+            _choosesPage = false;
+            _choseDevice = false;
             // What is searched for in one place is seldom in the next.
             SearchText.Value = string.Empty;
             SelectedItems.Clear();
@@ -122,6 +128,17 @@ public sealed partial class FileBrowserTabViewModel
         ShowLocalFiles();
         ShowsPlaces.Value = true;
         IsHomeView.Value = true;
+        _choseDevice = false;
+    }
+
+    private void ChoosePage()
+    {
+        if (!_choosesPage || _disposed || _mediaSearcher.IsSearching.Value) return;
+
+        bool hasMedia = MediaFileItems.Count > 0;
+        ShowsPlaces.Value = !hasMedia;
+        _choosesPage = false;
+        _choseDevice = !hasMedia;
     }
 
     internal void ShowProject(FileKind? kind)
@@ -171,6 +188,7 @@ public sealed partial class FileBrowserTabViewModel
         Dispatcher.UIThread.Post(() =>
         {
             _groupsQueued = false;
+            ChoosePage();
             UpdateGroups();
         });
     }

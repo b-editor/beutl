@@ -258,6 +258,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                     // A file probed before its decoder registered cached a size-only placeholder and
                     // no thumbnail; rebuilding the items would just read those back.
                     _thumbnails.ClearCache();
+                    // What did not count as media before may do so now.
+                    _choosesPage |= _choseDevice;
                     Refresh();
                 }
             },
@@ -505,7 +507,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         json["RootPath"] = RootPath.Value;
         json["ViewMode"] = (int)ViewMode.Value;
         json["IsHomeView"] = IsHomeView.Value;
-        json["ShowsPlaces"] = ShowsPlaces.Value;
+        // Once the project has media, the tab opens on them, unless the user went to the places.
+        json["ShowsPlaces"] = ShowsPlaces.Value && !_choseDevice;
         json["ProjectSort"] = (int)ProjectSort.Value;
         json["FolderSort"] = (int)FolderSort.Value;
     }

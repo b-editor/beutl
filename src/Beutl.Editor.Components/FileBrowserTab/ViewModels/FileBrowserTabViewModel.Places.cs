@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using Beutl.Api;
+using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -194,8 +195,11 @@ public sealed partial class FileBrowserTabViewModel
             ];
         }
 
+        if (OperatingSystem.IsMacOS())
+            return [.. MacOSVolumes.Find().Select(volume => (volume.Path, volume.Name, Icon.HardDrive))];
+
         string user = Environment.UserName;
-        string[] roots = OperatingSystem.IsMacOS() ? ["/Volumes"] : [$"/media/{user}", $"/run/media/{user}"];
+        string[] roots = [$"/media/{user}", $"/run/media/{user}"];
         return
         [
             .. roots.Where(Directory.Exists).SelectMany(Directory.EnumerateDirectories)
