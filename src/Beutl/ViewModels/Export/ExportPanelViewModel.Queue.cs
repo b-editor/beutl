@@ -181,7 +181,7 @@ internal sealed partial class ExportPanelViewModel
     private void SaveEntries(Action save)
     {
         // The stand-in for a scene of another computer is that of another scene by now, which would get the entries.
-        if (Scene.Id.Value != _sceneId) return;
+        if (_elsewhere is not null && Scene.Id.Value != _sceneId) return;
 
         try
         {
