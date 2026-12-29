@@ -273,6 +273,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>High</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Subjects</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Selected</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>Expand Edges</value>
   </data>

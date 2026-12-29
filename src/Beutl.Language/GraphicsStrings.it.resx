@@ -272,6 +272,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>Alta</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Soggetti</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Tutti</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Selezionati</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>Espandi bordi</value>
   </data>

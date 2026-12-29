@@ -8,8 +8,16 @@ namespace Beutl.Media.Mattes;
 /// <param name="IsStill">Whether it is an image, whose one picture is the frame 0.</param>
 /// <param name="Folder">The folder of the project that the mattes are kept with, or <see langword="null"/> where there is none.</param>
 /// <param name="Accuracy">Which model finds the subjects.</param>
+/// <param name="Picks">
+/// The clicks that pick the subjects to keep, or <see langword="null"/> to keep every one that the model finds.
+/// </param>
 public readonly record struct BackgroundMatteSubject(
-    string Path, VideoDeinterlaceOptions Deinterlace, bool IsStill, string? Folder, BackgroundRemovalAccuracy Accuracy);
+    string Path,
+    VideoDeinterlaceOptions Deinterlace,
+    bool IsStill,
+    string? Folder,
+    BackgroundRemovalAccuracy Accuracy,
+    BackgroundRemovalPicks? Picks = null);
 
 /// <summary>The frames of a video or an image whose mattes are wanted.</summary>
 public readonly record struct BackgroundMatteWanted(BackgroundMatteSubject Subject, MatteFrameSet Frames);

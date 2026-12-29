@@ -268,6 +268,15 @@
   <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
     <value>高</value>
   </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>被写体</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>選択</value>
+  </data>
   <data name="BackgroundRemoval_Expansion" xml:space="preserve">
     <value>境界の拡張</value>
   </data>
