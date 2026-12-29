@@ -199,8 +199,9 @@ export interface AdapterHost {
     publishLimits(limits: UsageLimit[]): void;
     // Tells the name that the agent gave the session by itself.
     publishTitle(title: string): void;
-    // Tells what comes of a turn after it has ended, as from a call that goes on.
+    // Tells whether the user has to sign in to the provider, as the agent says it. Only the state, never an account.
     publishAuthStatus(state: AuthState): void;
+    // Tells what comes of a turn after it has ended, as from a call that goes on.
     publishLate(event: TimelineEvent, turnId: string): void;
     // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
     // do so in a moment.

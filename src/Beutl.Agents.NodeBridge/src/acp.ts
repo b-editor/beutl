@@ -39,7 +39,6 @@ function configOption(options: readonly SessionConfigOption[] | null | undefined
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
     private receivedAuthUpdate = false;
-
     private connection?: ClientContext;
     private connectionSignal?: AbortSignal;
     private sessionId?: string;
