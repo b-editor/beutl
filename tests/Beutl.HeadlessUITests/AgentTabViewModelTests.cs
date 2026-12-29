@@ -768,6 +768,31 @@ public sealed class AgentTabViewModelTests
         await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(first.Id) is null);
     }
 
+    // The end of a turn that somebody has started elsewhere releases its controller when no tab shows it.
+    [AvaloniaTest]
+    public async Task SelectsAThreadWhoseTurnEndsMeanwhile()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var thread = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath, workspace.GetProviders().Single(), "Opening title", AgentPermissionMode.Supervised);
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.NewThreadAsync();
+        var sessions = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(thread.Id) is null);
+
+        Task selecting = viewModel.SelectThreadAsync(thread);
+        while (!selecting.IsCompleted)
+        {
+            sessions.ReleaseIfIdle(thread.Id);
+            await Task.Yield();
+        }
+
+        await selecting;
+        Assert.That(viewModel.SelectedThread?.Id, Is.EqualTo(thread.Id));
+        Assert.That(sessions.Find(thread.Id), Is.Not.Null);
+    }
+
     [AvaloniaTest]
     public async Task FiltersProjectThreadsAndKeepsTheSelectionWhenEditingAnotherConversation()
     {
