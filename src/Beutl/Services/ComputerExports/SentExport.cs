@@ -55,6 +55,8 @@ internal sealed class SentExport : IRunningOutput
     private readonly SentExports _owner;
     private readonly SentExportRequest? _request;
     private readonly string _folder;
+    // The same however often the connection asks for it.
+    private readonly Guid _requestId = Guid.NewGuid();
     private readonly ReactivePropertySlim<OutputProgress> _progress = new(new OutputProgress(OutputStage.Running));
     private readonly TaskCompletionSource _sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<(string File, long Bytes)> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -237,7 +239,7 @@ internal sealed class SentExport : IRunningOutput
         _isThere = true;
         return await WatchAsync(connection, connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
             RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, new RemoteComputerExportSceneParams(
-                Info.Id, scene.Scene, settings.FileName, settings.Format, settings.WriteVideo(), settings.WriteAudio(), settings.FrameFit.ToString(),
+                Info.Id, _requestId, scene.Scene, settings.FileName, settings.Format, settings.WriteVideo(), settings.WriteAudio(), settings.FrameFit.ToString(),
                 settings.Supersampling, settings.SizeLimit), _token)).ConfigureAwait(false);
     });
 

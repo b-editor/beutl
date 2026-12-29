@@ -239,10 +239,13 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     {
         if (_session.Opened is { } opened)
         {
-            bool isNew = (opened.Scenes.FirstOrDefault(scene => scene.Path == opened.PreviewScene) ?? opened.Scenes.FirstOrDefault()) is { } scene
-                && _editor.Show(new ExportComputer(Computer, ComputerName), opened, scene, _home);
+            RemoteSceneInfo? scene = opened.Scenes.FirstOrDefault(scene => scene.Path == opened.PreviewScene) ?? opened.Scenes.FirstOrDefault();
+            bool isAnother = scene is not null && scene.Path != _editor.Elsewhere?.Path;
+            // It keeps its queue as that of the scene that shows.
+            if (isAnother) CloseExportPanel();
+            if (scene is not null) _editor.Show(new ExportComputer(Computer, ComputerName), opened, scene, _home);
             if (_session.Timeline is { } timeline) _editor.Show(timeline);
-            if (isNew) RenewExportPanel();
+            if (isAnother && _services.GetService<RemoteControlService>()?.SentExports is not null) ExportPanel.Value = new ExportPanelViewModel(_editor);
         }
 
         IsOpened.Value = true;
@@ -253,12 +256,11 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _beginning = BeginAgentsAsync(_beginning);
     });
 
-    // The panel and its queue are those of one scene.
-    private void RenewExportPanel()
+    private void CloseExportPanel()
     {
-        ExportPanelViewModel? before = ExportPanel.Value;
-        ExportPanel.Value = _services.GetService<RemoteControlService>()?.SentExports is null ? null : new ExportPanelViewModel(_editor);
-        before?.Dispose();
+        ExportPanelViewModel? panel = ExportPanel.Value;
+        ExportPanel.Value = null;
+        panel?.Dispose();
     }
 
     // What a conversation has come to meanwhile is not told on another connection, so everything is read again.
@@ -336,9 +338,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         Agents.Value = null;
         agents?.Dispose();
         if (_agentHost is not null) await _agentHost.DisposeAsync();
-        ExportPanelViewModel? exports = ExportPanel.Value;
-        ExportPanel.Value = null;
-        exports?.Dispose();
+        CloseExportPanel();
         Timeline.Dispose();
         await _editor.DisposeAsync();
         Bitmap? picture = Picture.Value;

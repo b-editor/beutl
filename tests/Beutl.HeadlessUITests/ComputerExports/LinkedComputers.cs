@@ -127,6 +127,9 @@ internal sealed class LinkedComputer
     // The methods that others have called here.
     public ConcurrentQueue<string> Answered { get; } = new();
 
+    // Keeps the other computer waiting that has called a method, once the answer is made.
+    public Func<string, Task>? HoldAnswer { get; set; }
+
     // Its own scenes that others can have it export, by their paths.
     public HostedTestScenes Scenes { get; } = new();
 
@@ -163,6 +166,7 @@ internal sealed class LinkedComputer
                     JsonElement? answer = method == RemoteComputerExportMethods.Check && Problems is { } problems
                         ? RemoteJson.ToElement(new RemoteComputerExportProblems(problems))
                         : await handle(current, method, parameters, token);
+                    if (HoldAnswer is { } hold) await hold(method);
                     Answered.Enqueue(method);
                     return answer;
                 };

@@ -160,11 +160,13 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         var settings = new HostedExportSettings(
             parameters.FileName, parameters.Format, parameters.VideoSettings, parameters.AudioSettings, parameters.FrameFit, parameters.Supersampling,
             parameters.SizeLimit);
-        return await StartAsync(computer, parameters.Id, job, export => export.Prepare(new OwnScene(settings, capture, parameters.Scene.Range))).ConfigureAwait(false);
+        return await StartAsync(computer, parameters.Id, job, export => export.Prepare(new OwnScene(settings, capture, parameters.Scene.Range)), parameters.Request)
+            .ConfigureAwait(false);
     }
 
-    // job stands for what is exported and how.
-    private async Task<RemoteComputerExport> StartAsync(RemotePublicKey computer, Guid id, RemoteContent job, Action<HostedExport> prepare)
+    // job stands for what is exported and how. request is there when the same one can come again with another job.
+    private async Task<RemoteComputerExport> StartAsync(
+        RemotePublicKey computer, Guid id, RemoteContent job, Action<HostedExport> prepare, Guid? request = null)
     {
         await _starting.WaitAsync().ConfigureAwait(false);
         try
@@ -173,10 +175,16 @@ internal sealed class ComputerExportHost : IAsyncDisposable
 
             if (Find(computer, id) is { } known)
             {
+                // Only the answer was lost.
+                if (request is not null && known.Request == request) return known.State;
+
                 // Asked for again, unless the one before came to nothing or was of something else.
                 if (known.Job == job
                     && known.State is { State: not (RemoteComputerExportState.Failed or RemoteComputerExportState.Stopped) } state)
+                {
+                    known.Request = request;
                     return state;
+                }
 
                 await RemoveAsync(known).ConfigureAwait(false);
             }
@@ -185,6 +193,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
             string folder = Path.Combine(_directory, Guid.NewGuid().ToString("N"));
             var export = new HostedExport(_services, Offer, folder, computer, _nameOf(computer), id, job)
             {
+                Request = request,
                 StoppedWithItsQueue = StopAll,
             };
             // That it stops with the link is no news: the end of the link is what the other computer has to show. In this

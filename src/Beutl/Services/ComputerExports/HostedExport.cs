@@ -77,6 +77,9 @@ internal sealed class HostedExport : IRunningOutput
 
     public RemoteContent Job { get; }
 
+    // The last one that asked for it, of those that have an ID.
+    public Guid? Request { get; set; }
+
     public DateTimeOffset? EndedAt { get; private set; }
 
     public RemoteComputerExport State { get { lock (_gate) return _state; } }
@@ -349,7 +352,7 @@ internal sealed class HostedExport : IRunningOutput
         try
         {
             Directory.CreateDirectory(_folder);
-            var record = new Record(Owner.Value, _computerName, Job, Name, State, EndedAt!.Value);
+            var record = new Record(Owner.Value, _computerName, Job, Name, State, EndedAt!.Value, Request);
             File.WriteAllBytes(Path.Combine(_folder, RecordFile), JsonSerializer.SerializeToUtf8Bytes(record, RemoteJson.Options));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -378,6 +381,7 @@ internal sealed class HostedExport : IRunningOutput
 
             var export = new HostedExport(services, offer, folder, computer, record.ComputerName, record.State.Id, record.Job)
             {
+                Request = record.Request,
                 _name = record.FileName,
                 _state = record.State,
                 EndedAt = record.EndedAt,
@@ -439,5 +443,5 @@ internal sealed class HostedExport : IRunningOutput
     }
 
     private sealed record Record(
-        string Computer, string ComputerName, RemoteContent Job, string FileName, RemoteComputerExport State, DateTimeOffset EndedAt);
+        string Computer, string ComputerName, RemoteContent Job, string FileName, RemoteComputerExport State, DateTimeOffset EndedAt, Guid? Request = null);
 }

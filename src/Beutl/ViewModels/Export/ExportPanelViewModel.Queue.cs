@@ -180,6 +180,9 @@ internal sealed partial class ExportPanelViewModel
     // The exports go on when their list cannot be saved, as on a disk that is full.
     private void SaveEntries(Action save)
     {
+        // The stand-in for a scene of another computer is that of another scene by now, which would get the entries.
+        if (Scene.Id.Value != _sceneId) return;
+
         try
         {
             save();

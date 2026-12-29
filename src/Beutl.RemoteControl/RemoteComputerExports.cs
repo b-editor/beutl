@@ -29,8 +29,8 @@ public static class RemoteComputerExportMethods
 
     // The host also exports the scenes that it has itself, and checks them: RemoteComputerExportNeeds.Scene.
     public const string SceneCapability = "computers.exports.scenes";
-    // Request: RemoteComputerExportSceneParams; result: RemoteComputerExport. The same request again changes nothing, unless the scene has
-    // changed since. From then on it is an export like the others.
+    // Request: RemoteComputerExportSceneParams; result: RemoteComputerExport. The same request again changes nothing. From then on it is an
+    // export like the others.
     public const string StartScene = "computers/exports/startScene";
 }
 
@@ -178,6 +178,7 @@ public sealed record RemoteComputerExportStartParams(
 [Description("The parameters of computers/exports/startScene. The host exports the scene as it is when it gets them.")]
 public sealed record RemoteComputerExportSceneParams(
     [property: Description("The export's ID, which the client chooses.")] Guid Id,
+    [property: Description("Another one each time that the user asks for the export. The same one again gets what has begun, also when the scene has changed since.")] Guid Request,
     [property: Description("The scene that is exported.")] RemoteComputerExportScene Scene,
     [property: Description("The name of the file that the export writes.")] string FileName,
     [property: Description("What the export writes.")] RemoteComputerExportFormat Format,

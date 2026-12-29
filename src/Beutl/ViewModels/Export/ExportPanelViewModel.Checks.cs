@@ -209,6 +209,7 @@ internal sealed partial class ExportPanelViewModel
 
             _answer = answer;
             Show(answer);
+            if (_elsewhere is not null && answer.Notices.Count > 0) _ = WaitForHelpAsync(version, computer, Draft.Value, controller, answer);
 
             void Show(ComputerAnswer said)
             {

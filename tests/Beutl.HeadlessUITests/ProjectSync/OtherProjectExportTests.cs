@@ -5,9 +5,11 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.HeadlessUITests.ComputerExports;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.RemoteControl;
+using Beutl.Services.OtherComputers;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
@@ -175,6 +177,10 @@ public sealed class OtherProjectExportTests
 
         Assert.That(_stage.Harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.Computer_NoMedia, StudioName, "sound.wav") }));
         Assert.That(Panel.CanExport.Value, Is.False);
+
+        // Nothing tells that it is back.
+        ComputerExportHostTests.WriteSound(_stage.Sound);
+        await _stage.UntilAsync(() => Panel.CanExport.Value && !_stage.Harness.Notices.Any(), "It does not go on.");
     }
 
     [AvaloniaTest]
@@ -238,6 +244,58 @@ public sealed class OtherProjectExportTests
         Panel.PastJobs.Single().Export();
         await _stage.Harness.WaitUntilIdleAsync();
         Assert.That((Panel.PastJobs.Single().IsCompleted.Value, _stage.StudioEncoder.Encoded.Count), Is.EqualTo((true, 2)));
+    }
+
+    // Its user goes on with the scene meanwhile.
+    [AvaloniaTest]
+    public async Task An_export_that_has_begun_there_is_not_asked_for_again()
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        await _stage.Harness.NameSoundAsync(File);
+        _stage.Studio.HoldAnswer = method => method == RemoteComputerExportMethods.StartScene ? Task.Delay(Timeout.Infinite) : Task.CompletedTask;
+        Panel.Export();
+        await _stage.UntilAsync(() => _stage.StudioEncoder.Encoded.Count == 1 && _stage.Studio.Outputs.Count == 0, "The studio does not export.");
+
+        _stage.StudioScene.Children[0].Length.Value = MediaTime.FromSeconds(0.5);
+        _stage.Studio.HoldAnswer = null;
+        await _stage.RestartStudioAsync();
+        await _stage.Harness.WaitUntilIdleAsync();
+
+        Assert.That(Panel.PastJobs.Single().IsCompleted.Value, Is.True, Panel.PastJobs.Single().Status.Value);
+        Assert.That(_stage.StudioEncoder.Encoded, Has.Count.EqualTo(1));
+    }
+
+    // As when its user goes to another scene while the two computers do not hear each other.
+    [AvaloniaTest]
+    public async Task The_exports_stay_with_their_scene([Values] bool isRunning)
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        TaskCompletionSource release = await StartExportAsync();
+        if (!isRunning)
+        {
+            release.SetResult();
+            await _stage.Harness.WaitUntilIdleAsync();
+        }
+
+        RemoteTimelineOverview scene = _stage.Operated.Timeline;
+        await ShowAsync(scene with { Scene = "C:\\Videos\\Summer trip\\Another\\Another.scene" });
+        Assert.That((Panel.ActiveJobs.Count, Panel.PastJobs.Count), Is.EqualTo((0, 0)));
+        await ShowAsync(scene);
+        Assert.That((Panel.ActiveJobs.Count, Panel.PastJobs.Count), Is.EqualTo(isRunning ? (1, 0) : (0, 1)));
+
+        release.TrySetResult();
+        await _stage.UntilAsync(() => Panel.PastJobs is [{ IsCompleted.Value: true }], "The export does not end.");
+
+        async Task ShowAsync(RemoteTimelineOverview timeline)
+        {
+            ExportPanelViewModel before = Panel;
+            _stage.Operated.Show(timeline);
+            _stage.Operated.End();
+            await _stage.UntilAsync(() => OtherProjectStage.Shown!.State.Value == OtherProjectState.Ended, "Nothing tells that it was ended.");
+            OtherProjectStage.Shown!.Notice.Value!.Action!();
+            await _stage.UntilAsync(() => TestShell.MainViewModel.ExportPanel.Value is { } now && now != before, "The panel is that of the other scene.");
+            await _stage.Harness.OpenPanelAsync();
+        }
     }
 
     // The queue shows how far it is, where nothing had to be sent first.

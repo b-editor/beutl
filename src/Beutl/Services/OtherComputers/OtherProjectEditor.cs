@@ -74,11 +74,11 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
     {
     }
 
-    // project is the one of the scene, on a computer that folder has what is kept of here. False when the scene is the one that shows already.
-    public bool Show(ExportComputer computer, RemoteProjectOpened project, RemoteSceneInfo scene, string folder)
+    // project is the one of the scene, on a computer that folder has what is kept of here.
+    public void Show(ExportComputer computer, RemoteProjectOpened project, RemoteSceneInfo scene, string folder)
     {
         Show(scene);
-        if (Elsewhere?.Path == scene.Path) return false;
+        if (Elsewhere?.Path == scene.Path) return;
 
         // The queue of its exports finds it by this again.
         Scene.Id.Value = new Guid(Hash($"{computer.Key.Value}\n{project.Project.Id}\n{scene.Path}").AsSpan(0, 16));
@@ -87,7 +87,6 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
         Elsewhere = new SceneElsewhere(
             computer, project.Project.Id, scene.Path, RemoteFilePaths.RemoveInvalidCharacters(name, "export"),
             Path.Combine(folder, $"{Convert.ToHexStringLower(Hash(project.Project.Id))[..16]}.exports.json"), _picture);
-        return true;
     }
 
     private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));

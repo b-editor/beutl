@@ -31,6 +31,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     private readonly IExportEditor _editor;
     // Where the scene is when that is another computer, which exports it then.
     private readonly SceneElsewhere? _elsewhere;
+    private readonly Guid _sceneId;
     private readonly OutputService _service;
     private readonly OutputQueue _queue;
     private readonly INotificationService _notifications;
@@ -42,6 +43,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     {
         _editor = editor;
         _elsewhere = editor.Elsewhere;
+        _sceneId = editor.Scene.Id.Value;
         _notifications = editor.GetRequiredService<INotificationService>();
         _queue = new OutputQueue(editor.GetRequiredService<IOutputRunHost>(), _notifications);
         _service = _elsewhere is null ? new OutputService(editor) : new OutputService(editor, _elsewhere.QueueFile);

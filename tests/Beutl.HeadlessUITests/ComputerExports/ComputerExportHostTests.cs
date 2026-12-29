@@ -794,12 +794,16 @@ public sealed class ComputerExportHostTests
         byte[] before = await ReceiveAsync(connection, export);
         Assert.That(before.Any(value => value != 0), Is.True);
 
-        // The same again gives what there is, and it is not the same any more.
+        // The answer can have been lost.
+        await StartAsync(connection, second);
+        Assert.That(encoder.Started, Is.EqualTo(2));
+        // Asked for anew, the export is made only when the scene has changed.
+        second = second with { Request = Guid.NewGuid() };
         await StartAsync(connection, second);
         export = await WaitUntilEndedAsync(connection, second.Id);
         Assert.That((await ReceiveAsync(connection, export)).All(value => value == 0), Is.True);
         Assert.That(encoder.Started, Is.EqualTo(3));
-        await StartAsync(connection, second);
+        await StartAsync(connection, second with { Request = Guid.NewGuid() });
         Assert.That(encoder.Started, Is.EqualTo(3));
     }
 
@@ -834,7 +838,7 @@ public sealed class ComputerExportHostTests
     }
 
     private static RemoteComputerExportSceneParams Describe(RemoteComputerExportScene named, Scene scene, FrameEncoder encoder, string type = ".frames")
-        => new(Guid.NewGuid(), named, "video" + type, ComputerExportFormats.Describe(encoder, CreateController(scene, encoder, "export" + type)));
+        => new(Guid.NewGuid(), Guid.NewGuid(), named, "video" + type, ComputerExportFormats.Describe(encoder, CreateController(scene, encoder, "export" + type)));
 
     private static Task<RemoteComputerExport> StartAsync(RemoteComputerConnection connection, RemoteComputerExportSceneParams start)
         => connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(

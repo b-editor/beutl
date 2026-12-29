@@ -229,7 +229,7 @@ public sealed class OtherProjectHostTests
             RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.SceneCapability);
         FrameEncoder encoder = _computers.Encoder;
         var start = new RemoteComputerExportSceneParams(
-            Guid.NewGuid(), new RemoteComputerExportScene(_computers.Session.Project.Id, scene, new RemoteComputerExportRange(0, 0.5)), "trip.samples",
+            Guid.NewGuid(), Guid.NewGuid(), new RemoteComputerExportScene(_computers.Session.Project.Id, scene, new RemoteComputerExportRange(0, 0.5)), "trip.samples",
             ComputerExportFormats.Describe(encoder, encoder.CreateController("trip.samples")));
         await connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
             RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, start).WaitAsync(TestLimits.Hang);

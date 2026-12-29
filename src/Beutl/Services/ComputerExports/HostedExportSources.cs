@@ -29,12 +29,12 @@ internal abstract class HostedExportSource(HostedExportSettings settings)
 internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.SceneCapture capture, RemoteComputerExportRange? range)
     : HostedExportSource(settings)
 {
-    // Stands for the export, so that the same request finds it again as long as the scene is the same.
+    // Stands for the export, so that it is not made again for another request as long as the scene is the same.
     public static RemoteContent Identify(RemoteComputerExportSceneParams parameters, SceneSnapshot.SceneCapture capture)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = 0;
-        Add(JsonSerializer.SerializeToUtf8Bytes(parameters, RemoteJson.Options));
+        Add(JsonSerializer.SerializeToUtf8Bytes(parameters with { Request = default }, RemoteJson.Options));
         Add(JsonSerializer.SerializeToUtf8Bytes(capture.Scene));
         foreach (SceneSnapshot.CapturedObject reference in capture.References) Add(JsonSerializer.SerializeToUtf8Bytes(reference.Json));
         return new RemoteContent(Convert.ToHexStringLower(hash.GetHashAndReset()), size);

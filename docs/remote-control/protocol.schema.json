@@ -3706,6 +3706,11 @@
           "type": "string",
           "format": "uuid"
         },
+        "request": {
+          "description": "Another one each time that the user asks for the export. The same one again gets what has begun, also when the scene has changed since.",
+          "type": "string",
+          "format": "uuid"
+        },
         "scene": {
           "description": "The scene that is exported.",
           "$ref": "#/$defs/RemoteComputerExportScene"
@@ -3745,6 +3750,7 @@
       },
       "required": [
         "id",
+        "request",
         "scene",
         "fileName",
         "format"

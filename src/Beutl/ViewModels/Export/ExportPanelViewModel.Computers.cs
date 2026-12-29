@@ -28,6 +28,8 @@ internal sealed partial class ExportPanelViewModel
 
     // Mostly the other computer answers sooner. What it said last stays until then.
     private static readonly TimeSpan s_answerDelay = TimeSpan.FromMilliseconds(300);
+    // How often a computer is asked whether something still stands in the way there.
+    private static readonly TimeSpan s_helpInterval = TimeSpan.FromSeconds(3);
 
     private readonly RemoteControlService? _remote;
     private readonly SerialDisposable _computerChanges;
@@ -180,6 +182,28 @@ internal sealed partial class ExportPanelViewModel
             _logger.LogWarning(ex, "Another computer did not answer about an export.");
             return new ComputerAnswer([], true, "");
         }
+    }
+
+    // What stands in the way of an export of a scene over there is put right over there, and nothing tells of it.
+    private async Task WaitForHelpAsync(int version, RemoteComputer computer, OutputViewModel draft, EncodingController controller, ComputerAnswer known)
+    {
+        ComputerAnswer now;
+        do
+        {
+            await Task.Delay(s_helpInterval);
+            if (IsOutdated()) return;
+
+            _forecast = null;
+            now = await AskComputerAsync(computer, draft, controller);
+            if (IsOutdated()) return;
+        }
+        while (now.CanExport == known.CanExport && now.Notices.Select(Read).SequenceEqual(known.Notices.Select(Read)));
+
+        Check(atOnce: true);
+
+        bool IsOutdated() => version != _checkVersion || _isDisposed || !IsOpen.Value;
+
+        static (string, string?) Read(ExportNoticeViewModel notice) => (notice.Text, notice.Detail);
     }
 
     // What the export needs of the scene. The settings that change nothing of it leave it alone.
