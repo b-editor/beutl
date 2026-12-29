@@ -121,8 +121,9 @@ internal sealed class RecentProjectsFeed : IDisposable
                 bool isNew = !known.TryGetValue(project.Id, out RecentProjectItem? item) || item.Name != project.Name;
                 if (isNew) item = new RecentProjectItem(computer, project, _thumbnailDecodeWidth);
                 else known.Remove(project.Id);
-                bool hasOtherPicture = item!.Show(computer, project);
-                if ((isNew || hasOtherPicture) && project.ThumbnailVersion is not null)
+                // What could not be had while the computer was away can be had now.
+                bool isBack = item!.IsAway.Value && computer.IsOnline;
+                if (item.Show(computer, project) || isNew || isBack)
                     _ = item.LoadPictureAsync(_overview!.Others, _remoteThumbnailGate);
                 item.Sync.Value = _overview!.IsPreparing(item.OpeningKey) ? ProjectSyncText.Preparing : null;
                 items.Add(item);

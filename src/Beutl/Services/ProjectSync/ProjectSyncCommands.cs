@@ -75,7 +75,7 @@ internal sealed class ProjectSyncCommands : IDisposable
         try
         {
             using IDisposable preparing = Overview.Prepare(file, ending.Cancel);
-            await SaveAsync(file);
+            if (!await SaveAsync(file)) return;
             elsewhere = await _synchronizer.SendAsync(file, computer, ending.Token);
         }
         catch (Exception ex)
@@ -118,6 +118,9 @@ internal sealed class ProjectSyncCommands : IDisposable
             }
 
             sending.IsSeen = true;
+            // Nobody can tell what of it is there while the other computer is away.
+            if (!status.IsOnline) continue;
+
             if (status.Version.Length > 0 && status.State != SyncedState.Sending && status.ProblemThere is null)
             {
                 End(sending);
@@ -180,8 +183,7 @@ internal sealed class ProjectSyncCommands : IDisposable
         string name = Overview.GetName(computer);
         try
         {
-            await SaveAsync(file);
-            if (_synchronizer.Find(file) is { } project) await _synchronizer.SynchronizeAsync(project.Id, computer, _closing.Token);
+            if (await SaveAsync(file) && _synchronizer.Find(file) is { } project) await _synchronizer.SynchronizeAsync(project.Id, computer, _closing.Token);
         }
         catch (Exception ex)
         {
@@ -200,13 +202,13 @@ internal sealed class ProjectSyncCommands : IDisposable
         if (_synchronizer.Find(file) is { } project) await _synchronizer.LeaveAsync(project.Id, computer);
     }
 
-    // What the user sees is what goes to the other computer.
-    private async Task SaveAsync(string file)
+    // What the user sees is what goes to the other computer. When it cannot be saved, the user is told so, and nothing goes.
+    private async Task<bool> SaveAsync(string file)
     {
-        if (_projects.Sessions.Find(file) is not { } session) return;
+        if (_projects.Sessions.Find(file) is not { } session) return true;
 
         EditorWorkspace workspace = _editors.WorkspaceFor(session);
-        if (workspace.HasUnsavedChanges) await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems);
+        return !workspace.HasUnsavedChanges || await workspace.SaveSceneEditorsBeforeCloseAsync(workspace.TabItems);
     }
 
     private void Report(Exception exception, string title, string computer, CancellationToken cancellationToken)

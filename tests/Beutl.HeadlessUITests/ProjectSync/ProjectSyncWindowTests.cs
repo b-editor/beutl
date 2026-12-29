@@ -170,6 +170,32 @@ public sealed class ProjectSyncWindowTests
         Assert.That(await _window.OpenMenuAsync(kept), Is.Null, "Nothing can be done with it.");
     }
 
+    [AvaloniaTest]
+    public async Task A_picture_that_could_not_be_had_comes_when_the_computer_is_back_and_goes_when_there_is_none_any_more()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        await OpenAsync(_window.CreateProject("trip", SyncedFolder.CreateText("One")));
+        byte[] picture = File.ReadAllBytes(Studio.Drive.WriteImage("picture.png", SKColors.Red));
+        int asked = 0;
+        Studio.Hold = method => method == RemoteProjectMethods.Thumbnail && Interlocked.Increment(ref asked) == 1
+            ? throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.") : Task.CompletedTask;
+        Studio.Listed.Add((Listed("game") with { ThumbnailVersion = "1" }, picture));
+        Studio.Tell();
+        await UntilAsync(() => Studio.Answered.Contains(RemoteProjectMethods.Thumbnail) || asked > 0, () => "Nobody asks for the picture.");
+        RecentProjectItem item = SyncedWindow.GetItem("game", isElsewhere: true);
+        await UntilAsync(() => item.HasNoThumbnail.Value, () => "The row waits for the picture.");
+
+        await Studio.StopAsync();
+        await UntilAsync(() => item.IsAway.Value, () => "The computer is still there.");
+        await Studio.StartAsync();
+
+        await UntilAsync(() => item.Thumbnail.Value is not null, () => "The picture did not come.");
+        Studio.Listed[0] = (Listed("game"), []);
+        Studio.Tell();
+        await UntilAsync(() => item.Thumbnail.Value is null && item.HasNoThumbnail.Value, () => "The picture is still there.");
+        Assert.That(SyncedWindow.GetItem("game", isElsewhere: true), Is.SameAs(item));
+    }
+
     // A heading is no project, whichever way one goes through the list.
     [AvaloniaTest]
     public async Task The_arrow_keys_go_over_the_headings()
@@ -247,6 +273,55 @@ public sealed class ProjectSyncWindowTests
         Choose(menu, SyncStrings.Leave);
         await SyncedWindow.UntilAsync(() => item.Sync.Value is null, "The row still says something about the other computer.");
         Assert.That(ReadMenu((await _window.OpenMenuAsync(item))!), Does.Contain(string.Format(SyncStrings.SendTo, StudioName)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_that_cannot_be_saved_is_not_sent()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        string trip = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
+        await OpenAsync(trip);
+        EditViewModel.IsAutoSaveSuppressedForTesting = true;
+        try
+        {
+            SyncedFolder.GetText(ShownScene).Text.Value = "Two";
+            ShownEditor.HistoryManager.Commit();
+            using (StorageWriteTransaction.InjectFaultsForTesting((step, _) =>
+                   {
+                       if (step == StorageWriteStep.Replace) throw new IOException("The drive is gone.");
+                   }))
+                await SyncedWindow.Commands.SendAsync(trip, Studio.Key);
+
+            await UntilAsync(() => Told.Any(bar => bar.Message == MessageStrings.FileSaveException), () => $"The user hears: {string.Join(" / ", Told.Select(bar => bar.Title))}");
+            Assert.That(Laptop.Sync.Projects, Is.Empty);
+            await SyncedWindow.Commands.SendAsync(trip, Studio.Key);
+            await SyncedWindow.UntilAsync(() => Studio.Drive.Services.Projects.Count == 1, "The project did not arrive.");
+            Assert.That(SyncedFolder.ReadText(Studio.Drive.Services.Projects[0]), Is.EqualTo("Two"));
+        }
+        finally
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = false;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_has_not_been_sent_while_the_other_computer_is_away_with_a_part_of_it()
+    {
+        _window = await SyncedWindow.OpenAsync();
+        string trip = _window.CreateProject("trip", SyncedFolder.CreateText("One"), SyncedFolder.CreateImage(Laptop.Drive.WriteImage("pictures/photo.png", SKColors.Red)));
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        Laptop.Hold = method => method == RemoteComputerProjectMethods.Get && Interlocked.Increment(ref asked) > 1 ? held.Task : Task.CompletedTask;
+        await SyncedWindow.Commands.SendAsync(trip, Studio.Key);
+        await SyncedWindow.UntilAsync(() => Laptop.GetStatus(trip) is { State: SyncedState.Sending, Version.Length: > 0 }, "The project did not arrive.");
+
+        await Studio.StopAsync();
+        await SyncedWindow.UntilAsync(() => SyncedWindow.GetItem("trip").Sync.Value?.Text == string.Format(SyncStrings.Offline, StudioName), "The row does not say that the computer is away.");
+        Assert.That(Told.Select(bar => bar.Title), Is.EqualTo(new[] { string.Format(SyncStrings.Sending, StudioName) }));
+        held.SetResult();
+        await Studio.StartAsync();
+
+        await UntilToldAsync(string.Format(SyncStrings.Sent, StudioName));
     }
 
     [AvaloniaTest]
