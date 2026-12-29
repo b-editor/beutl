@@ -165,6 +165,8 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
 - What an effect is still working out, such as the removal of a background, is a row above its fields (`BackgroundRemovalPropertiesView`): what happens, how far it is and about how long it takes, a thin bar, and the button that stops it, goes on, or tries again. There is no row once nothing is left to do.
+- Something that a result leaves out and that one may want to put right, such as the frames on which a picked subject is not seen, is told in that row too, as a warning with a link that moves the playhead there. It is only told once the work is done and nothing else has the row.
+- A choice that is made on the preview, such as which subjects stay (`BackgroundRemovalSubjects`), has a switch in the panel. Taking the choice starts it, and a button below the field starts it again. The field is only there where a click has an effect.
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
@@ -194,6 +196,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
 - Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found, such as a caret, has a thin edge in white or black as well, since the picture can have any color.
 - What is typed, dragged, or chosen is in the picture at once. A drag is one step of the history, and so is the editing of a text, from the first letter until it is left. While it goes on, the undo keys take back what was typed, a word at a time.
+- While subjects are picked (`SubjectPickOverlay`), the preview shows the frame of the file uncut where the element has it, with the handles and the bar away. A line at the bottom says what a click does. What is picked is tinted in the accent color, more weakly what a click at the pointer would pick, and each click leaves a dot, white where it adds and red where it takes away. Each click is one step of the history. Enter keeps the clicks, and Escape takes back those of this picking. Playback, another element, and another tool end it as Enter does.
 - A new text has letters, which are selected, so that what is typed takes their place. A text that is left without letters gets its old ones back, since it could not be found again.
 
 ## The timeline
@@ -202,6 +205,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The name stays at the left edge of the view while its element scrolls past it.
 - A keyframe is a filled diamond, and the outline of one is where a loop repeats a keyframe. In a graph, what a loop makes is dashed.
 - While something is still worked out for an element, such as the removal of its background, a thin line at its bottom shows which part of it is done (`ElementAnalysisLine`). The marks of keyframes move up to stand above it, and there is no line once all of it is done.
+- A frame that has something of its own, such as the clicks that pick a subject, has a round dot on the element (`ElementPickMarks`), above the line of the analysis and above the marks of keyframes where there are any.
 - The name of a marker is on a tag in the ruler, below the times, and ends before the next marker. The tag is a handle: a drag on it moves the marker.
 - A tag that has no room for more than an ellipsis is left out, or is a plain mark for a marker.
 - An element that is not rendered, because its layer is off or others are soloed, is dimmed, and so is one that is locked or disabled. Lay the ground of the timeline over it (`veil` in `ElementView.axaml`) in place of an opacity, which would show a waveform through the name.
