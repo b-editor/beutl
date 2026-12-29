@@ -19,7 +19,7 @@ internal static class FolderNames
 
     // A shared media folder that was named after the folder itself, which it is unless the user gave it a name.
     public static string OfSharedFolder(string name, string location)
-        => string.Equals(name, Path.GetFileName(Normalize(location)), StringComparison.OrdinalIgnoreCase) ? Find(location) ?? name : name;
+        => name == Path.GetFileName(Normalize(location)) ? Find(location) ?? name : name;
 
     private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 

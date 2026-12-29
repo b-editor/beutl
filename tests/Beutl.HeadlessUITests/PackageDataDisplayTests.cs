@@ -163,7 +163,7 @@ public sealed class PackageDataDisplayTests
     }
 
     [AvaloniaTest]
-    public void File_tab_shows_a_package_directory_by_the_package_name()
+    public async Task File_tab_shows_and_finds_a_package_directory_by_the_package_name()
     {
         string package = InstallTemplatePackage();
         WriteTemplate(Path.Combine(package, "Neon intro.json"));
@@ -193,6 +193,12 @@ public sealed class PackageDataDisplayTests
                     Is.EqualTo(new[] { folder, package }));
             });
             HeadlessCapture.SaveIfRequested(window, nameof(PackageDataDisplayTests), "file-tab-list");
+
+            vm.SearchText.Value = StoreName;
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Groups.Value.SelectMany(group => group.Items).Any(x => x.FullPath == package));
+            vm.SearchText.Value = string.Empty;
+            HeadlessTestHelpers.Render(5);
+            item = vm.Items.Single(x => x.FullPath == package);
 
             // Renaming works on the directory, so it starts from the name on disk.
             FAMenuFlyout menu = view.OpenMenu(view.FindEntry(item));

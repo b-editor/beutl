@@ -170,7 +170,11 @@ public sealed partial class FileBrowserTabViewModel
         }
 
         SearchWords words = SearchWords.Parse(SearchText.Value);
-        _folderSearcher.Search(RootPath.Value, entry => words.Match(entry.Name), preserveExisting: true);
+        // A folder is found by the name that it is shown with too.
+        _folderSearcher.Search(
+            RootPath.Value,
+            entry => words.Match(entry.Name) || entry is DirectoryInfo && FolderNames.Find(entry.FullName) is { } shown && words.Match(shown),
+            preserveExisting: true);
     }
 
     // The found files come from folders that are not watched, so what changes them says so.
