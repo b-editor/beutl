@@ -69,7 +69,8 @@ public sealed class OtherProjectPreviewTests
     {
         SyncedWindow.List.Open(SyncedWindow.GetItem("Summer trip", isElsewhere: true));
         await UntilAsync(() => TestShell.MainViewModel.OtherProject.Value is { State.Value: OtherProjectState.Open, Agents.Value: not null }, "The project does not open");
-        HeadlessTestHelpers.Render(3);
+        // The panes still slide to their places, and a click would go to where a button was a frame ago.
+        FrameClock.SkipMotion(_window.Window);
         if (!connects) return;
 
         await UntilShownAsync(1);
