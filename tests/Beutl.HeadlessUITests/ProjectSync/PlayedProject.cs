@@ -17,6 +17,7 @@ internal sealed class PlayedProject
     private Func<string> _getProject = null!;
     private PreviewTransport? _transport;
     private uint _time;
+    private byte _last = 1;
 
     // What it was asked to do, with its number.
     public ConcurrentQueue<string> Asked { get; } = new();
@@ -35,6 +36,11 @@ internal sealed class PlayedProject
 
     // The two do not reach each other, which it tells at once.
     public bool IsOutOfReach { get; set; }
+
+    // It has no picture when the two are connected.
+    public bool IsSlow { get; set; }
+
+    public bool IsConnected { get; private set; }
 
     // What the picture of a number looks like to whoever receives it.
     public Func<byte, Bitmap> Draw { get; set; } = static number => new Bitmap(number, 1);
@@ -143,6 +149,9 @@ internal sealed class PlayedProject
             _ => null,
         };
         if (signal is not null) Tell(signal);
+        IsConnected |= signal is { State: "connected" };
+        // Whoever comes gets the last picture, and once more when it was lost.
+        if (!IsSlow && (told.Kind == PreviewTransportEventKind.KeyFrame || signal is { State: "connected" })) _ = Task.Run(() => SendPicture(_last));
     }
 
     private void Tell(RemotePreviewSignal signal) => _methods.Notify(RemotePlaybackMethods.Capability, RemotePlaybackMethods.Signal, signal);
@@ -172,5 +181,8 @@ internal sealed class PlayedProject
         => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message, Component: component));
 
     // One that needs no other, a thirtieth of a second after the one before it. Whoever decodes it finds the number in its second byte.
-    public void SendPicture(byte number) => _transport?.SendMedia([0x10, number, .. new byte[100]], _time += 3000, video: true);
+    public void SendPicture(byte number)
+    {
+        lock (_gate) _transport?.SendMedia([0x10, _last = number, .. new byte[100]], _time += 3000, video: true);
+    }
 }

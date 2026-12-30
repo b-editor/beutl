@@ -16,6 +16,7 @@ internal enum OtherProjectStreamState
 {
     // Nobody has asked for it yet.
     None,
+    // Until the first picture is there, which the other computer may take some seconds to make.
     Connecting,
     Connected,
     // It does not get through. The user can try again.
@@ -63,6 +64,8 @@ internal sealed class OtherProjectStream : IAsyncDisposable
 
         // Since when the two are connected.
         public long? Connected { get; set; }
+
+        public bool HasPicture { get; set; }
 
         // Null once the other end has what the candidates belong to.
         public List<(string Candidate, string Mid)>? Found { get; set; } = [];
@@ -185,6 +188,10 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     {
         if (_attempt == attempt && PictureShown is { } shown) shown(picture);
         else picture.Dispose();
+        if (attempt.HasPicture) return;
+
+        attempt.HasPicture = true;
+        Post(attempt, () => State.Value = OtherProjectStreamState.Connected);
     }
 
     // Hands over what this end has found.
@@ -210,7 +217,6 @@ internal sealed class OtherProjectStream : IAsyncDisposable
                     break;
                 case PreviewTransportEventKind.State when value == "connected":
                     attempt.Connected = Stopwatch.GetTimestamp();
-                    State.Value = OtherProjectStreamState.Connected;
                     break;
                 case PreviewTransportEventKind.State when value == "failed":
                     Fail(attempt);

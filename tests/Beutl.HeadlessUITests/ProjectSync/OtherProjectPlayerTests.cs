@@ -244,7 +244,13 @@ public sealed class OtherProjectPlayerTests
         Assert.That(Player.IsPlaying.Value, Is.True);
         Assert.That(TakeAsked(), Is.EqualTo(new[] { "state", "offer", "seek 0.5" }));
 
+        // The encoder over there takes a while to start.
+        Playback.IsSlow = true;
         ready.SetResult();
+        await UntilAsync(() => Playback.IsConnected, "The two do not find each other");
+        HeadlessTestHelpers.Settle();
+        Assert.That((State, Playback.Asked.IsEmpty), Is.EqualTo((OtherProjectStreamState.Connecting, true)));
+        await UntilShownAsync(2);
         await UntilAsync(() => Player.Position.Value > MediaTime.FromSeconds(0.5), "It does not play");
         Assert.That(TakeAsked(), Is.EqualTo(new[] { "play" }));
     }

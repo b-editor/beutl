@@ -137,8 +137,11 @@ public sealed class OtherProjectPreviewTests
     [AvaloniaTest]
     public async Task The_frames_and_the_playhead_show_what_plays()
     {
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        There.Ready = ready.Task;
         await OpenAsync(connects: false);
         Assert.That(View.FindControl<Image>("Thumbnail")!.IsVisible, Is.True);
+        ready.SetResult();
         await UntilShownAsync(4);
         Assert.That(View.FindControl<Image>("Thumbnail")!.IsVisible, Is.False);
         TakeAsked();
@@ -322,10 +325,11 @@ public sealed class OtherProjectPreviewTests
         There.DecoderReady = decoder.Task;
         await OpenAsync(connects: false);
         Playback.TogglePlaying();
-        await UntilAsync(() => There.Asked.Contains("play"), "It does not play once the two are connected");
+        Assert.That(Playback.IsPlaying.Value, Is.True);
         decoder.SetException(new FFmpegLibrariesNotFoundException("There is no FFmpeg."));
         await UntilAsync(() => ReadNotice() == SyncStrings.Stream_NeedsFFmpeg, "Nobody says what is missing");
         Assert.That(Playback.IsPlaying.Value, Is.False);
+        Assert.That(There.Asked, Does.Not.Contain("play"));
     }
 
     [AvaloniaTest]
