@@ -18,10 +18,16 @@ public class XAudioLifetimeTests
 
     [TestCase("dispose-buffer-concurrently")]
     [TestCase("write-and-dispose-buffer")]
+    public Task Buffer_ConcurrentUse_DoesNotFreeNativeMemoryTwice(string scenario)
+    {
+        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
+    }
+
     [TestCase("finalize-incomplete-context")]
     [TestCase("use-disposed-source")]
     [TestCase("queue-disposed-source")]
-    public Task NativeLifetime_IsSafe(string scenario)
+    [Platform("Win")]
+    public Task ContextAndSource_LateCalls_DoNotUseReleasedNativeObjects(string scenario)
     {
         return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
     }
