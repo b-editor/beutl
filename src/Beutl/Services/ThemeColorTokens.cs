@@ -31,6 +31,7 @@ internal static class ThemeColorTokens
         ("TextFaintBrush", ["TextFillColorTertiaryBrush"]),
         ("TextDisabledBrush", ["TextFillColorDisabledBrush"]),
         ("AccentBrush", ["AccentFillColorDefaultBrush"]),
+        ("AccentMarkBrush", ["FocusStrokeColorOuterBrush"]),
         ("AccentTextBrush", ["AccentTextFillColorPrimaryBrush"]),
         ("OnAccentBrush", ["TextOnAccentFillColorPrimaryBrush"]),
         ("SuccessBrush", ["SystemFillColorSuccessBrush"]),
