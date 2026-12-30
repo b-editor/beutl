@@ -210,6 +210,7 @@ public sealed class OtherProjectPreviewTests
         HeadlessTestHelpers.Click(_window.Window, overview.TranslatePoint(new Point(overview.Bounds.Width / 2, overview.Bounds.Height - 5), _window.Window)!.Value);
         HeadlessTestHelpers.Settle();
         Assert.That(TakeAsked(), Is.Empty);
+        Assert.That(Playback.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
 
         Assert.That(Playback.TryParseTimecode("150f", out MediaTime target, out _), Is.True);
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(5)));

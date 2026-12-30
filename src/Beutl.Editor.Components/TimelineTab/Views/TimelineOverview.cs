@@ -318,6 +318,7 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         if (e.ClickCount == 2)
         {
             _toggleWhole?.Invoke(_beforePress ?? _viewModel.Options.Value);
+            if (e.Pointer.Type == PointerType.Touch) SetOpenAfter(false, s_touchCloseDelay);
             return;
         }
 
