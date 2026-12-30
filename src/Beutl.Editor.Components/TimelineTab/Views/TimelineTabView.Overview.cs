@@ -16,7 +16,11 @@ public sealed partial class TimelineTabView
     private void InitializeOverview()
     {
         // It lies over the timeline, which scrolls and zooms there as well.
-        Overview.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
+        Overview.AddHandler(PointerWheelChangedEvent, (sender, e) =>
+        {
+            Overview.StayShut();
+            ContentScroll_PointerWheelChanged(sender, e);
+        }, RoutingStrategies.Tunnel);
         Overview.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
 
         Thickness margin = selectionBar.Margin;
@@ -28,7 +32,7 @@ public sealed partial class TimelineTabView
     private void AttachOverview(TimelineTabViewModel viewModel)
     {
         _viewBeforeWhole = null;
-        Overview.Attach(viewModel, (scale, offsetX) => ShowFromOverview(viewModel, scale, offsetX), () => ToggleWholeTimeline(viewModel));
+        Overview.Attach(viewModel, (scale, offsetX) => ShowFromOverview(viewModel, scale, offsetX), shown => ToggleWholeTimeline(viewModel, shown));
     }
 
     private void ShowFromOverview(TimelineTabViewModel viewModel, float scale, double offsetX)
@@ -41,13 +45,12 @@ public sealed partial class TimelineTabView
     }
 
     // Shows all of the timeline, and what was shown before when it already does.
-    private void ToggleWholeTimeline(TimelineTabViewModel viewModel)
+    private void ToggleWholeTimeline(TimelineTabViewModel viewModel, TimelineOptions shown)
     {
-        TimelineOptions options = viewModel.Options.Value;
         (float scale, double offsetX) = TimelineHelper.FitRange(
             new TimeRange(MediaTime.Zero, viewModel.GetContentEnd()), ContentScroll.Viewport.Width, FitMargin);
-        if (Math.Abs(options.Scale - scale) > scale * 1e-3 || Math.Abs(options.Offset.X - offsetX) > 1)
-            _viewBeforeWhole = (options.Scale, options.Offset.X);
+        if (Math.Abs(shown.Scale - scale) > scale * 1e-3 || Math.Abs(shown.Offset.X - offsetX) > 1)
+            _viewBeforeWhole = (shown.Scale, shown.Offset.X);
         else if (_viewBeforeWhole is { } before)
             (scale, offsetX) = before;
 

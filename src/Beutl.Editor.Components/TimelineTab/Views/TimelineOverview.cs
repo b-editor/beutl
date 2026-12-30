@@ -41,6 +41,8 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
     internal const double MinFrameWidth = 26;
     // On both sides of an edge of the frame.
     private const double EdgeReach = 7;
+    // How far its end goes until the room behind the timeline is out of view.
+    private const double RoomReach = 40;
 
     // Long enough that the pointer can pass without opening it.
     internal static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(120);
@@ -58,7 +60,8 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         End,
     }
 
-    // Times are in pixels at scale 1. Free is how far the frame can go, and Rest the time that it leaves out.
+    // Times are in pixels at scale 1. Start and End are what the view shows, with the room behind the timeline. Free is how far
+    // the frame can go, and Rest the time that it leaves out.
     private readonly record struct FrameDrag(FramePart Part, double PressX, double Start, double End, double Free, double Rest);
 
     private readonly DispatcherTimer _timer = new();
@@ -67,7 +70,8 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
     private TimelineTabViewModel? _viewModel;
     private AgentEditMarks? _marks;
     private Action<float, double>? _show;
-    private Action? _toggleWhole;
+    private Action<TimelineOptions>? _toggleWhole;
+    private TimelineOptions? _beforePress;
     private FrameDrag? _drag;
     private double _pictureWidth;
     private double _openness;
@@ -127,8 +131,9 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
 
     internal bool IsAboutToOpen => _timer.IsEnabled && _opensNext;
 
-    // show takes a scale and a horizontal offset. toggleWhole shows all of the timeline, or what was there before that.
-    internal void Attach(TimelineTabViewModel viewModel, Action<float, double> show, Action toggleWhole)
+    // show takes a scale and a horizontal offset. toggleWhole shows all of the timeline, or what was there before that. It takes
+    // what was shown before the double click, whose first press can have moved the view.
+    internal void Attach(TimelineTabViewModel viewModel, Action<float, double> show, Action<TimelineOptions> toggleWhole)
     {
         Detach();
         _viewModel = viewModel;
@@ -156,6 +161,7 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         _marks = null;
         _show = null;
         _toggleWhole = null;
+        _beforePress = null;
         _picture.Clear();
         _isPictureValid = false;
         CloseAtOnce();
@@ -196,6 +202,12 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
     // There is nothing to see of a scene without elements.
     private bool CanOpen => _viewModel?.Scene.Children.Count > 0;
 
+    // The pointer is there to scroll.
+    internal void StayShut()
+    {
+        if (IsAboutToOpen) _timer.Stop();
+    }
+
     private void SetOpenAfter(bool open, TimeSpan delay)
     {
         _timer.Stop();
@@ -212,6 +224,8 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         if (_isOpen == open) return;
 
         _isOpen = open;
+        // Another color of an element is no edit of the scene.
+        if (open) InvalidatePicture();
         double from = _openness, to = open ? 1 : 0;
         if (UiMotion.IsReduced(this))
         {
@@ -303,10 +317,11 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         SetOpen(true);
         if (e.ClickCount == 2)
         {
-            _toggleWhole?.Invoke();
+            _toggleWhole?.Invoke(_beforePress ?? _viewModel.Options.Value);
             return;
         }
 
+        _beforePress = _viewModel.Options.Value;
         double length = GetLength();
         if (part == FramePart.None)
         {
@@ -316,7 +331,10 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
         }
 
         (double start, double end) = GetView(length);
-        _drag = new FrameDrag(part, x, start, end, Bounds.Width - GetFrame().Width, length - (end - start));
+        TimelineOptions options = _viewModel.Options.Value;
+        double shown = options.Offset.X / options.Scale;
+        _drag = new FrameDrag(part, x, shown, shown + (_viewModel.ViewportWidth.Value / options.Scale),
+            Bounds.Width - GetFrame().Width, length - (end - start));
         e.Pointer.Capture(this);
         UpdateCursor(x);
     }
@@ -349,7 +367,10 @@ internal sealed class TimelineOverview : Control, ICustomHitTest
                 Show(start, drag.End - start);
                 break;
             case FramePart.End:
-                double end = Math.Max(drag.Start + shortest, Math.Min(length, drag.End + time));
+                // The edge is where the timeline ends when the view goes on behind that.
+                double room = Math.Max(0, drag.End - length);
+                double left = room * Math.Clamp(1 + (moved / RoomReach), 0, 1);
+                double end = Math.Max(drag.Start + shortest, Math.Min(length, drag.End - room + time) + left);
                 Show(drag.Start, end - drag.Start);
                 break;
         }

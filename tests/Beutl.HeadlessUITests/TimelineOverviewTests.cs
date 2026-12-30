@@ -34,6 +34,11 @@ public class TimelineOverviewTests
         Assert.That(overview.IsAboutToOpen, Is.False);
         host.Window.MouseUp(At(host, 0.5), MouseButton.Left);
 
+        host.Window.MouseMove(At(host, 0.5));
+        Assert.That(overview.IsAboutToOpen, Is.True);
+        host.Window.MouseWheel(At(host, 0.5), new Vector(0, -1));
+        Assert.That(overview.IsAboutToOpen, Is.False, "It would be in the way of a scroll.");
+
         await HoverAsync(host);
         Assert.That(overview.HitTest(new Point(300, 5)), Is.True);
         host.Window.MouseMove(new Point(700, 250));
@@ -87,6 +92,21 @@ public class TimelineOverviewTests
 
         Drag(host, overview.GetFrame().Left / overview.Bounds.Width, 5 * second);
         Assert.That((StartSeconds(host), StartSeconds(host) + ViewSeconds(host)), Is.EqualTo((start + 5, end + 10)).Using(Near));
+
+        // The room behind the end stays in view, and goes little by little when it is the end that moves.
+        host.Model.Options.Value = host.Model.Options.Value with { Offset = new((float)MediaTime.FromSeconds(52).TimeToPixel(host.Model.Options.Value.Scale), 0) };
+        (start, end) = (52, 52 + ViewSeconds(host));
+        Assert.That(end, Is.GreaterThan(61));
+        Drag(host, overview.GetFrame().Left / overview.Bounds.Width, second);
+        Assert.That((StartSeconds(host), StartSeconds(host) + ViewSeconds(host)), Is.EqualTo((start + 1, end)).Using(Near));
+
+        Point press = At(host, 1) - new Point(2, 0);
+        host.Window.MouseDown(press, MouseButton.Left);
+        host.Window.MouseMove(press - new Point(1, 0), RawInputModifiers.LeftMouseButton);
+        Assert.That(StartSeconds(host) + ViewSeconds(host), Is.EqualTo(end).Within(0.3));
+        host.Window.MouseMove(press - new Point(45, 0), RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(press - new Point(45, 0), MouseButton.Left);
+        Assert.That((StartSeconds(host), StartSeconds(host) + ViewSeconds(host)), Is.EqualTo((start + 1, 60 - (45 / second))).Using(Near));
     }
 
     [AvaloniaTest]
@@ -98,7 +118,8 @@ public class TimelineOverviewTests
         await HoverAsync(host);
         (double left, double width) before = overview.GetFrame();
 
-        DoubleClick(host, (before.left + (before.width / 2)) / overview.Bounds.Width);
+        // Beside the frame, where the first of the two presses scrolls.
+        DoubleClick(host, 0.95);
         await HeadlessTestHelpers.WaitUntilAsync(() => Settle(overview.GetFrame() == (0, overview.Bounds.Width)), TestLimits.Hang);
         Assert.That(ViewSeconds(host), Is.GreaterThan(60));
 
