@@ -83,6 +83,8 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         RulerBar.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
         ContentScroll.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(RulerBar, OnSmartMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(ContentScroll, OnSmartMagnify);
         ContentScroll.GestureRecognizers.Add(new PinchGestureRecognizer());
         RulerBar.GestureRecognizers.Add(new PinchGestureRecognizer());
         ContentScroll.AddHandler(PinchEvent, ContentScroll_Pinch);
@@ -119,6 +121,12 @@ public sealed partial class TimelineTabView : UserControl
                 }
             };
         }
+    }
+
+    private void OnSmartMagnify(object? sender, PointerEventArgs e)
+    {
+        ViewModel?.FitAll.Execute();
+        e.Handled = true;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

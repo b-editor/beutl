@@ -63,6 +63,11 @@ public partial class NodeGraphView : UserControl
         zoomBorder.AddHandler(PointerWheelChangedEvent, OnGraphPointerWheelChanged, RoutingStrategies.Tunnel);
         // Register before ZoomBorder attaches its built-in magnify handler.
         zoomBorder.AddHandler(PointerTouchPadGestureMagnifyEvent, OnGraphMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(zoomBorder, (_, e) =>
+        {
+            ResetZoom();
+            e.Handled = true;
+        });
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
@@ -417,7 +422,9 @@ public partial class NodeGraphView : UserControl
             templatesMenu.Items.Add(new FAMenuFlyoutItem { Text = NodeGraphStrings.Template_None, IsEnabled = false });
     }
 
-    private void ResetZoomClick(object? sender, RoutedEventArgs e)
+    private void ResetZoomClick(object? sender, RoutedEventArgs e) => ResetZoom();
+
+    private void ResetZoom()
     {
         zoomBorder.Zoom(1, zoomBorder.OffsetX, zoomBorder.OffsetY);
     }

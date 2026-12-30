@@ -63,6 +63,9 @@ public partial class GraphEditorView : UserControl
         RulerBar.AddHandler(PointerTouchPadGestureMagnifyEvent, OnHorizontalRulerMagnify);
         graphPanel.AddHandler(PointerTouchPadGestureMagnifyEvent, OnPlotMagnify);
         verticalScale.AddHandler(PointerTouchPadGestureMagnifyEvent, OnVerticalRulerMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(RulerBar, OnSmartMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(graphPanel, OnSmartMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(verticalScale, OnSmartMagnify);
         scroll.ScrollChanged += OnScrollChanged;
 
         this.SubscribeDataContextChange<GraphEditorViewModel>(
@@ -72,6 +75,12 @@ public partial class GraphEditorView : UserControl
         views.ContainerPrepared += OnContainerPrepared;
         views.ContainerClearing += OnContainerClearing;
         Interaction.GetBehaviors(this).Add(new GraphEditorDragDropBehavior());
+    }
+
+    private void OnSmartMagnify(object? sender, PointerEventArgs e)
+    {
+        if (!IsGraphGestureActive) FitGraph(false);
+        e.Handled = true;
     }
 
     public ControlPointMoveState? ControlPointMoveState { get; set; }
