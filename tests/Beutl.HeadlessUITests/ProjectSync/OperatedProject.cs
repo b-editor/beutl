@@ -34,6 +34,9 @@ internal sealed class OperatedProject
     // Its Beutl offers threads.background to linked computers. Takes effect when the computer is started.
     public bool HasBackground { get; set; } = true;
 
+    // What it answers to a request to stop a command in the background.
+    public RemoteBackgroundStopResult StopAnswer { get; set; } = RemoteBackgroundStopResult.Unavailable;
+
     // How often others have the project open.
     public int OpenCount;
 
@@ -191,7 +194,7 @@ internal sealed class OperatedProject
                 RemoteThreadWriteMethods.BackgroundCapability, RemoteThreadWriteMethods.StopBackgroundTask, (_, parameters, _) =>
                 {
                     Asked.Enqueue(parameters);
-                    return Task.FromResult(RemoteBackgroundStopResult.Unavailable);
+                    return Task.FromResult(StopAnswer);
                 });
         }
     }
@@ -307,17 +310,22 @@ internal sealed class OperatedProject
 
     public void Rewind(Guid thread, Guid turn)
     {
+        Guid? through;
         lock (_gate)
         {
             string id = thread.ToString("D");
             List<AgentTimelineEvent> events = Find(id).Events;
             events.RemoveRange(events.FindIndex(entry => entry.TurnId == turn), events.Count - events.FindIndex(entry => entry.TurnId == turn));
+            through = events.LastOrDefault(entry => entry.TurnId is not null)?.TurnId;
             _prediction.Remove(id);
             _background.Remove(id);
         }
 
-        _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Rewound, new RemoteThreadRewound(thread.ToString("D"), turn.ToString("D")));
+        TellRewound(new RemoteThreadRewound(thread.ToString("D"), turn.ToString("D"), through?.ToString("D")));
     }
+
+    // Only the notification, also one that no Beutl can read. What it has in the thread stays.
+    public void TellRewound(RemoteThreadRewound? rewound) => _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Rewound, rewound);
 
     public void Show(RemoteTimelineOverview timeline)
     {

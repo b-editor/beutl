@@ -1461,6 +1461,54 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverThatFailsStopsNeitherTheTurnNorTheOtherObservers()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-failing-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            // Disposed only at the end of a test that passes: a runtime that has stopped handling events never finishes disposing.
+            var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(Work(request.ThreadId, [new AgentBackgroundCall(request.TurnId, "render")]));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Play it"));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            static void Fail(AgentTimelineEvent entry) => throw new InvalidOperationException("This observer fails.");
+            var seen = new ConcurrentQueue<AgentTimelineEvent>();
+            // The one that fails is told first.
+            using var failing = await manager.ObserveThreadAsync(project, thread.Id, Fail);
+            using var healthy = await manager.ObserveThreadAsync(project, thread.Id, seen.Enqueue);
+
+            var turn = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []).WaitAsync(TestLimits.Hang);
+            await manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"))
+                .WaitAsync(TestLimits.Hang);
+            // One that fails while it is told what goes on already watches all the same.
+            using var late = await manager.ObserveThreadAsync(project, thread.Id, Fail).WaitAsync(TestLimits.Hang);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(turn.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(late.Stored.OfType<AgentTurnCompleted>(), Is.Not.Empty);
+                Assert.That(seen.Where(entry => entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)).Select(entry => entry.GetType()),
+                    Is.EqualTo(late.Stored.Select(entry => entry.GetType())), "Everything that was stored is told.");
+                Assert.That(seen.Count(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted), Is.EqualTo(2));
+            });
+            await manager.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnObserverSeesARewindAndTheRetryTurnsEventsInOrder()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-observe-");
