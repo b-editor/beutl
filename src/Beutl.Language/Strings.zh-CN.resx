@@ -4696,6 +4696,51 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材偏移 {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>上一个编辑点</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>下一个编辑点</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>播放编辑点前后</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>取消选择编辑点</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>已到达素材开头</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>已到达素材末尾</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>无法再缩短</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>已触及相邻元素</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>已到达场景开头</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>链接的元素已锁定</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>相邻元素已锁定</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>比画面提前 {0}</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>比画面延后 {0}</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>比声音提前 {0}</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>比声音延后 {0}</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>项目</value>
   </data>

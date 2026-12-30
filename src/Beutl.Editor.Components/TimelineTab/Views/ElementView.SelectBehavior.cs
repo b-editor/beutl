@@ -96,12 +96,28 @@ public sealed partial class ElementView
                     _pressedWithModifier = false;
                     _collapseOnRelease = false;
                     _plainClick = false;
-                    if (e.ClickCount == 2)
+                    bool onEditPoint = obj._resizeBehavior?.IsOnEditPoint(e) == true && !IsAmongSeveralSelected(obj.ViewModel);
+                    bool changesLink = onEditPoint && timelineVm.IsEditPointLinked();
+                    obj._isDoubleClickTaken = false;
+                    // A transition does nothing for a sound, whose cut is the one that is moved alone.
+                    if (e.ClickCount == 2 && !(changesLink && obj.ViewModel.HasOnlySounds()) && obj.HandleTransitionDoubleClick(e))
                     {
-                        if (!obj.HandleTransitionDoubleClick(e) && obj.ViewModel is { IsEditable.Value: true })
+                        // The transition of a cut comes before what a second click does to its edit point.
+                        obj._isDoubleClickTaken = true;
+                    }
+                    else if (onEditPoint && (e.ClickCount != 2 || changesLink))
+                    {
+                        // A click there chooses the edit point, and not the element.
+                        timelineVm.FollowWithoutSelecting(obj.ViewModel.Model);
+                    }
+                    else if (e.ClickCount == 2)
+                    {
+                        if (obj.ViewModel is { IsEditable.Value: true })
                         {
                             obj.BeginRename();
                         }
+
+                        obj._isDoubleClickTaken = true;
                     }
                     else
                     {

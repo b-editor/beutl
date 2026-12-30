@@ -2888,6 +2888,7 @@ timeline.copy
 timeline.cut
 timeline.delete
 timeline.deselectAll
+timeline.deselectEditPoint
 timeline.duplicate
 timeline.exitRazorMode
 timeline.exitRollMode
@@ -2898,6 +2899,7 @@ timeline.fitSelection
 timeline.goToNextGap
 timeline.goToPreviousGap
 timeline.group
+timeline.nextEditPoint
 timeline.nudgeLeftFrame
 timeline.nudgeLeftLarge
 timeline.nudgeLeftSecond
@@ -2905,6 +2907,8 @@ timeline.nudgeRightFrame
 timeline.nudgeRightLarge
 timeline.nudgeRightSecond
 timeline.paste
+timeline.playAroundEditPoint
+timeline.previousEditPoint
 timeline.rename
 timeline.resetZoom
 timeline.saveAsTemplate

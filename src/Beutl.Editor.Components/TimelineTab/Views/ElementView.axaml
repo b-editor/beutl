@@ -565,6 +565,15 @@
                          IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
             </Panel>
 
+            <!--  The edges that the chosen edit point moves, over the border.  -->
+            <v:ElementEdgeMarks x:Name="edgeMarks"
+                                Margin="-1"
+                                Brush="{DynamicResource TextControlForeground}"
+                                CornerRadius="{Binding #border.CornerRadius}"
+                                IsVisible="{Binding !EdgeMark.Value.IsEmpty}"
+                                Mark="{Binding EdgeMark.Value}"
+                                StopBrush="{DynamicResource ErrorBrush}" />
+
             <!--  Which parts of a removed background are analyzed, along the bottom edge below the keyframe marks, which make room
                   for it. It is there only while something is missing.  -->
             <v:ElementAnalysisLine x:Name="analysisLine"

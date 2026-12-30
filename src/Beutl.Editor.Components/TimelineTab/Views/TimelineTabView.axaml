@@ -401,6 +401,7 @@
                                      ReadoutBackground="{DynamicResource SurfacePopupBrush}"
                                      ReadoutBorderBrush="{DynamicResource LineOutlineBrush}"
                                      ReadoutForeground="{DynamicResource TextPrimaryBrush}"
+                                     ReadoutStopBrush="{DynamicResource ErrorBrush}"
                                      SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                      SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                      SnapBarBrush="{DynamicResource AccentBrush}"

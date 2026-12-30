@@ -141,7 +141,7 @@ public static class TrimGroupCollector
         return lanes.Count == 0 ? null : lanes;
     }
 
-    private static Element? FindStartingAt(Scene scene, int zIndex, MediaTime start, Element exclude)
+    internal static Element? FindStartingAt(Scene scene, int zIndex, MediaTime start, Element exclude)
     {
         foreach (Element item in scene.Children)
         {
@@ -151,7 +151,7 @@ public static class TrimGroupCollector
         return null;
     }
 
-    private static Element? FindEndingAt(Scene scene, int zIndex, MediaTime end, Element exclude)
+    internal static Element? FindEndingAt(Scene scene, int zIndex, MediaTime end, Element exclude)
     {
         foreach (Element item in scene.Children)
         {

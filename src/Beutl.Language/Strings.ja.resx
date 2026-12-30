@@ -4691,6 +4691,51 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材オフセット {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>前の編集点</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>次の編集点</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>編集点の前後を再生</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>編集点の選択を解除</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>素材の先頭に達しました</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>素材の末尾に達しました</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>これ以上短くできません</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>隣の要素に接しています</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>シーンの先頭に達しました</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>リンクした要素がロックされています</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>隣の要素がロックされています</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>映像より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>映像より {0} 遅れ</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>音より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>音より {0} 遅れ</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>プロジェクト</value>
   </data>

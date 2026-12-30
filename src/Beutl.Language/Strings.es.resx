@@ -4696,6 +4696,51 @@ cuando el registro del historial está activado.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Desfase del medio {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Punto de edición anterior</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Punto de edición siguiente</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Reproducir alrededor del punto de edición</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Anular la selección del punto de edición</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Se alcanzó el inicio del medio</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Se alcanzó el final del medio</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>No se puede acortar más</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limitado por el elemento contiguo</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Se alcanzó el inicio de la escena</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Un elemento vinculado está bloqueado</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>El elemento contiguo está bloqueado</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} antes que la imagen</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} después que la imagen</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} antes que el sonido</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} después que el sonido</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Proyectos</value>
   </data>

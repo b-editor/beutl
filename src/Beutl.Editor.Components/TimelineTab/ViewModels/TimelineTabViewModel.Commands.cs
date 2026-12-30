@@ -20,6 +20,8 @@ public sealed partial class TimelineTabViewModel
                 if (isEnabled)
                 {
                     EnforceSingleToolMode(mode);
+                    // The other tools do something else at an edge.
+                    if (!ReferenceEquals(mode, IsRollMode)) ClearEditPoint();
                 }
 
                 RaiseCanExecuteChanged();
@@ -90,18 +92,17 @@ public sealed partial class TimelineTabViewModel
         Element[] targets = first.EditableTargets();
         if (targets.Length == 0) return;
 
-        Rational rate = Scene.GetFrameRate();
-        int frames = unit switch
-        {
-            NudgeUnit.Frame => direction,
-            NudgeUnit.Large => direction * 10,
-            NudgeUnit.Second => (int)MediaTime.FromSeconds(direction).ToFrame(rate, MidpointRounding.AwayFromZero),
-            _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unhandled NudgeUnit."),
-        };
-
         EditorContext.GetRequiredService<IElementNudgeService>()
-            .Nudge(Scene, targets, frames);
+            .Nudge(Scene, targets, GetNudgeFrames(direction, unit));
     }
+
+    private int GetNudgeFrames(int direction, NudgeUnit unit) => unit switch
+    {
+        NudgeUnit.Frame => direction,
+        NudgeUnit.Large => direction * 10,
+        NudgeUnit.Second => (int)MediaTime.FromSeconds(direction).ToFrame(Scene.GetFrameRate(), MidpointRounding.AwayFromZero),
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unhandled NudgeUnit."),
+    };
 
     internal void FlushPendingNudgeCommit()
     {

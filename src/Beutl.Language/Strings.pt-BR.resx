@@ -4695,6 +4695,51 @@ quando o registro do histórico está ativado.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Deslocamento da mídia {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Ponto de edição anterior</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Próximo ponto de edição</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Reproduzir ao redor do ponto de edição</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Desmarcar ponto de edição</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Início da mídia atingido</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Fim da mídia atingido</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Não é possível encurtar mais</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limitado pelo elemento adjacente</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Início da cena atingido</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Um elemento vinculado está bloqueado</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>O elemento adjacente está bloqueado</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} antes da imagem</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} depois da imagem</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} antes do som</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} depois do som</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projetos</value>
   </data>
