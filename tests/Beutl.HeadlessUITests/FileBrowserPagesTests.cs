@@ -259,8 +259,7 @@ public sealed class FileBrowserPagesTests
         action.Value = FileDoubleClickAction.OpenWithDefaultApp;
         try
         {
-            scope.Click(entry);
-            scope.Click(entry);
+            scope.DoubleClick(entry);
             Assert.That(opened, Is.EqualTo(new[] { image }));
             scope.Press(Key.Enter, entry);
             Assert.That(opened, Is.EqualTo(new[] { image, image }));
@@ -286,13 +285,11 @@ public sealed class FileBrowserPagesTests
         FileSystemItemViewModel project = scope.Browser.Locations[0];
         Assert.That(project.FullPath, Is.EqualTo(_root), "The folder of the project is the first location.");
         FileEntryControl place = scope.View.FindEntry(project);
-        scope.Click(place);
-        Assert.Multiple(() =>
+        scope.DoubleClick(place, () => Assert.Multiple(() =>
         {
             Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places), "One click selects a place.");
             Assert.That(place.IsSelected, Is.True);
-        });
-        scope.Click(place);
+        }));
         Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(_root), "Two open it.");
 
         scope.Click(tabs.ContainerFromIndex(0)!);
@@ -579,8 +576,7 @@ public sealed class FileBrowserPagesTests
                 scope.Click(entry.GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible));
                 break;
             case "double click":
-                scope.Click(entry);
-                scope.Click(entry);
+                scope.DoubleClick(entry);
                 break;
             case "enter":
                 scope.Press(Key.Enter, entry);
@@ -1114,6 +1110,9 @@ public sealed class FileBrowserPagesTests
             Window.MouseUp(point, MouseButton.Left, modifiers);
             HeadlessTestHelpers.Render(3);
         }
+
+        public void DoubleClick(Control control, Action? afterFirst = null)
+            => HeadlessTestHelpers.DoubleClick(Window, Center(control), ticks: 3, afterFirst: afterFirst);
 
         // Starts to drag the control, and does something while the drag goes on.
         public async Task WhileDraggingAsync(Control control, TaskCompletionSource<IStorageFolder?> data, Action action)

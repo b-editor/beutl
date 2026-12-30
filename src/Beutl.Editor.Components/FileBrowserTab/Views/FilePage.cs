@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
@@ -27,7 +28,7 @@ internal sealed class FilePage : UserControl
     private FileSystemItemViewModel? _anchor;
     // Pressed while it was selected with others, which stay selected for a drag and not for a click.
     private FileSystemItemViewModel? _pressedInSelection;
-    private bool _settingSelection;
+    private bool _selectionQueued;
 
     public FilePage()
     {
@@ -143,10 +144,19 @@ internal sealed class FilePage : UserControl
         }
     }
 
+    // All that is selected or left out at a time is shown once, as a folder of single frames can have tens of thousands.
     private void OnSelectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (!_settingSelection)
-            UpdateSelection();
+        if (_selectionQueued) return;
+
+        _selectionQueued = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _selectionQueued = false;
+                UpdateSelection();
+            },
+            DispatcherPriority.Render);
     }
 
     private void UpdateSelection()
@@ -241,20 +251,9 @@ internal sealed class FilePage : UserControl
     {
         if (_browser is not { } browser || browser.SelectedItems.SequenceEqual(items)) return;
 
-        // Shown once at the end, as a folder of single frames can have tens of thousands.
-        _settingSelection = true;
-        try
-        {
-            browser.SelectedItems.Clear();
-            foreach (FileSystemItemViewModel item in items)
-                browser.SelectedItems.Add(item);
-        }
-        finally
-        {
-            _settingSelection = false;
-        }
-
-        UpdateSelection();
+        browser.SelectedItems.Clear();
+        foreach (FileSystemItemViewModel item in items)
+            browser.SelectedItems.Add(item);
     }
 
     // The arrows select what they go to, as in the file managers of the systems.

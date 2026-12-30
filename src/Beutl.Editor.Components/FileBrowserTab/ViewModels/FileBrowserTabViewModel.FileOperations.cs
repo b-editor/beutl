@@ -112,8 +112,8 @@ public sealed partial class FileBrowserTabViewModel
     public async Task DeleteItemsAsync(IReadOnlyList<FileSystemItemViewModel> items)
     {
         // What is in a folder that goes too goes with it.
-        items = [.. items.Where(item => !items.Any(folder => folder.IsDirectory && item.FullPath.StartsWith(
-            Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar, PathBoundary.Comparison)))];
+        string[] folders = [.. items.Where(item => item.IsDirectory).Select(folder => Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar)];
+        items = [.. items.Where(item => !folders.Any(folder => item.FullPath.StartsWith(folder, PathBoundary.Comparison)))];
         if (items.Count == 0 || !CanMutateAll(items)) return;
         if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? trashWrite))
             return;

@@ -255,7 +255,7 @@
     <value>Nhấp đúp vào tệp</value>
   </data>
   <data name="FileDoubleClickAction_Description" xml:space="preserve">
-    <value>Việc nhấp đúp hoặc phím Enter làm với một tệp trong thẻ tệp.</value>
+    <value>Hành động khi nhấp đúp vào tệp hoặc nhấn Enter trong thẻ Tệp.</value>
   </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Định dạng hiển thị thời gian</value>
