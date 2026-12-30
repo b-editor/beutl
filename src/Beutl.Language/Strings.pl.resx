@@ -995,6 +995,21 @@
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>Otwórz w aplikacji domyślnej</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>W użyciu</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Tylko nieużywane</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Brak nieużywanych multimediów</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Zastąp multimedia zaznaczonego elementu</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Generuj proxy</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Wyświetlane pliki (pierwsze): {0}.</value>
   </data>

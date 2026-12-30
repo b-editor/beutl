@@ -109,6 +109,9 @@ public partial class FileBrowserTabView : UserControl
         viewModel.Groups.CombineLatest(viewModel.IsListing, viewModel.ListedLimit, (_, _, _) => 0)
             .Subscribe(_ => UpdateEmptyState(viewModel))
             .DisposeWith(_subscriptions);
+        viewModel.UsedFilesChanged += ShowUse;
+        Disposable.Create(() => viewModel.UsedFilesChanged -= ShowUse).DisposeWith(_subscriptions);
+        viewModel.ShowsUnusedOnly.Subscribe(_ => UpdateEmptyState(viewModel)).DisposeWith(_subscriptions);
         viewModel.TreeRootItems.CollectionChangedAsObservable()
             .Subscribe(_ => UpdateEmptyState(viewModel))
             .DisposeWith(_subscriptions);
@@ -120,6 +123,12 @@ public partial class FileBrowserTabView : UserControl
                 Dispatcher.UIThread.Post(() => MarkCurrentPlace(viewModel), DispatcherPriority.Loaded);
             })
             .DisposeWith(_subscriptions);
+    }
+
+    private void ShowUse()
+    {
+        foreach (FileEntryControl entry in this.GetVisualDescendants().OfType<FileEntryControl>())
+            entry.ShowUse();
     }
 
     private void ListPages(FileBrowserTabViewModel viewModel)
@@ -291,6 +300,12 @@ public partial class FileBrowserTabView : UserControl
         {
             Show(Icon.Search, string.Format(CultureInfo.CurrentCulture, Strings.Library_NoResults, viewModel.SearchText.Value?.Trim()), null, null);
         }
+        else if (page == FileBrowserPage.Project && viewModel.ShowsUnusedOnly.Value && viewModel.HasMedia)
+        {
+            var all = new Button { Name = "ShowAllButton", Content = Strings.ShowAllAnimations };
+            all.Click += (_, _) => viewModel.ShowsUnusedOnly.Value = false;
+            Show(Icon.CheckmarkCircle, Strings.FileBrowser_NoUnusedMedia, null, all);
+        }
         else if (page == FileBrowserPage.Folder)
         {
             Show(Icon.FolderOpen, Strings.FileBrowser_EmptyFolder, Strings.FileBrowser_DropToAdd, null);
@@ -301,6 +316,7 @@ public partial class FileBrowserTabView : UserControl
             {
                 FileKind.Image when viewModel.IsWide.Value => Icon.Image,
                 FileKind.Audio when viewModel.IsWide.Value => Icon.MusicNote1,
+                FileKind.Scene when viewModel.IsWide.Value => Icon.Filmstrip,
                 FileKind.Other when viewModel.IsWide.Value => Icon.Document,
                 _ => Icon.VideoClip,
             };
@@ -313,7 +329,7 @@ public partial class FileBrowserTabView : UserControl
             Empty.Title = title;
             Empty.Description = description;
             // The button stays while the state does, so that it keeps the focus.
-            if (action == null || Empty.Content == null)
+            if (action?.Name != (Empty.Content as Control)?.Name)
                 Empty.Content = action;
         }
     }

@@ -55,6 +55,14 @@ public partial class FileBrowserTabView
             AddSort(FileBrowserSort.Name, Strings.Name);
             AddSort(FileBrowserSort.Size, Strings.Size);
         }
+        if (viewModel.Page.Value == FileBrowserPage.Project && viewModel.KnowsUse)
+        {
+            menu.Items.Add(new FAMenuFlyoutSeparator());
+            var unused = new FAToggleMenuFlyoutItem { Text = Strings.FileBrowser_UnusedOnly, IsChecked = viewModel.ShowsUnusedOnly.Value, Tag = "UnusedOnly" };
+            UsageTracking.SetFeature(unused, "FileBrowser.UnusedOnly");
+            unused.Click += (_, _) => viewModel.ShowsUnusedOnly.Value = !viewModel.ShowsUnusedOnly.Value;
+            menu.Items.Add(unused);
+        }
 
         OpenedMenu = menu;
         menu.ShowAt(ViewModeButton);
@@ -157,6 +165,31 @@ public partial class FileBrowserTabView
             menu.Items.Add(CreateItem(
                 Strings.Library_AddAtPlayhead, () => _ = AddAsync(targets, entry), Icon.Add, "AddAtPlayhead", tag: "Add"));
         }
+
+        if (isSingle && viewModel.CanReplaceSelected(item))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.FileBrowser_ReplaceSelected, () => _ = viewModel.ReplaceSelectedAsync(item), Icon.ArrowSwap, "ReplaceSelected", tag: "ReplaceSelected"));
+        }
+
+        if (isSingle && item.Entry.Scene != null)
+            menu.Items.Add(CreateItem(Strings.Open, () => viewModel.OpenScene(item), Icon.Open, "OpenScene", tag: "OpenScene"));
+        if (isSingle && item.IsMissing.Value && viewModel.CanRelink)
+            menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(item), Icon.Link, "Relink", tag: "Relink"));
+        if (isSingle && viewModel.IsUsed(item))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.Scene3DTabShowOnTimeline, () => viewModel.ShowUsers(item), Icon.Timeline, "ShowOnTimeline", tag: "ShowOnTimeline"));
+        }
+
+        if (targets.Any(viewModel.CanGenerateProxy))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.FileBrowser_GenerateProxy, () => _ = viewModel.GenerateProxiesAsync(targets), Icon.VideoClipMultiple, "GenerateProxy", tag: "GenerateProxy"));
+        }
+
+        // What follows needs a file or a folder of the user.
+        if (targets.Any(target => !target.IsDirectory && !target.IsFile)) return menu;
 
         if (isSingle)
         {
