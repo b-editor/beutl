@@ -401,24 +401,29 @@ internal sealed class SentExport : IRunningOutput
         return new StagedOutputFile(Info.Destination);
     }
 
-    // A single file goes to the requested path unless the encoder added a frame number.
+    // A single file goes to the requested path unless the encoder added a frame number. Numbered files get the names that an export
+    // on this computer gives: the requested one with that number before its ending, and nothing else of what the other one says.
     private string[]? SequenceNames(IReadOnlyList<RemoteComputerExportFile> files)
     {
         string requested = Path.GetFileName(Info.Destination);
-        // For one file, look for the number on the name HostedExport.Prepare gave the encoder.
-        if (files.Count == 1)
-            requested = RemoteFilePaths.RemoveInvalidCharacters(requested, "export");
-
+        string cleaned = CleanUp(requested);
         var ofExport = new Regex(
-            $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(requested))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(requested))}\z",
+            $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(cleaned))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(cleaned))}\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (files is [var only])
-            return only.Path is { } name && ofExport.Match(name).Groups[1].Success ? [name] : null;
+        // The protocol separates folders with "/", so what has one is not the name of a file.
+        Match[] matches = [.. files.Select(file => file.Path is { } path && !path.Contains('/') ? ofExport.Match(CleanUp(path)) : Match.Empty)];
+        if (matches is [var only] && !only.Groups[1].Success) return null;
 
-        string[] names = [.. files.Select(file => RemoteFilePaths.RemoveInvalidCharacters(file.Path, "export"))];
-        if (!names.All(ofExport.IsMatch) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Length)
+        string stem = Path.GetFileNameWithoutExtension(requested), extension = Path.GetExtension(requested);
+        string[] names = [.. matches.Select(match => stem + match.Groups[1].Value + extension)];
+        if (!matches.All(match => match.Success) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Length)
             throw new InvalidDataException("The other computer names files that are not of this export.");
         return names;
+
+        // The other computer names its files after the requested name as cleaned up by the rules of its own system, which this one
+        // cannot know. Cleaned up by the strictest rules, the two can be compared.
+        static string CleanUp(string name)
+            => RemoteFilePaths.RemoveInvalidCharacters(PortableFileName.RemoveInvalidCharacters(name), "export");
     }
 
     private Task RemoveThereAsync(RemoteComputerConnection connection) => connection.RequestAsync(
