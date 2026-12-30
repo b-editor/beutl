@@ -305,12 +305,15 @@ public static partial class ProxySourceEnumerator
         // The holders of a placement's input values store media the placement carries, like its own properties do.
         if (obj is SceneDrawable { InputValues.Count: > 0 } placement)
         {
-            Scene? placed = ResolveExpressionValue<Scene>(placement, placement.ReferencedScene, walkContext: walkContext);
+            // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
+            // expression picks is not known here, so the files of every value count then.
+            bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
+            Scene? placed = leavesOut
+                ? ResolveExpressionValue<Scene>(placement, placement.ReferencedScene, walkContext: walkContext) : null;
             foreach (SceneInputValue value in placement.InputValues)
             {
-                // The frame leaves out a value whose input the scene no longer has, so it must not demand the file.
                 if (value.Holder.Value is not { } holder
-                    || (skipDisabledElements && (placed is null || value.FindInput(placed) is null)))
+                    || (leavesOut && (placed is null || value.FindInput(placed) is null)))
                 {
                     continue;
                 }

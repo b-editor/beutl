@@ -684,6 +684,10 @@ public class SceneInputValueTests
             string[] RenderedFiles() =>
                 [.. ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true).Select(source => Path.GetFileName(source.Uri.LocalPath))];
             string[] renderedWithoutInput = RenderedFiles();
+            IExpression<Scene?>? reference = drawable.ReferencedScene.Expression;
+            drawable.ReferencedScene.Expression = Expression.Create<Scene?>("null");
+            string[] renderedWithUnknownScene = RenderedFiles();
+            drawable.ReferencedScene.Expression = reference;
             SceneInput input = AddInput(inner, "Picture", new SourceImage(), nameof(SourceImage.Source));
             drawable.InputValues.Single().InputId.Value = input.Id.Value;
 
@@ -694,6 +698,7 @@ public class SceneInputValueTests
                 Assert.That(sceneFiles.Select(Path.GetFileName), Does.Contain("placement.png"));
                 Assert.That(elementFiles, Does.Contain("placement.png"));
                 Assert.That(renderedWithoutInput, Is.Empty);
+                Assert.That(renderedWithUnknownScene, Is.EqualTo(new[] { "placement.png" }));
                 Assert.That(RenderedFiles(), Is.EqualTo(new[] { "placement.png" }));
                 Assert.That(drawable.InputValues, Has.Count.EqualTo(1));
             });
