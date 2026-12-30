@@ -6,6 +6,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.PreviewStreaming;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
@@ -21,8 +22,9 @@ internal enum OtherProjectStreamState
     Failed,
     // This computer has no FFmpeg, which decodes it.
     NeedsFFmpeg,
-    // The other computer cannot make it.
+    // The other computer cannot make it, and without FFmpeg it would not either.
     FailedThere,
+    NeedsFFmpegThere,
 }
 
 // The pictures and the sound of a project on another computer, from the playback over there. The other computer tells what the two need to find
@@ -31,8 +33,6 @@ internal sealed class OtherProjectStream : IAsyncDisposable
 {
     // Tells either computer what its address looks like from outside, which is all that most networks need.
     private static readonly PreviewIceServer[] s_directServers = [new(["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])];
-    // A connection that has lasted for so long is good enough to be made again.
-    private static readonly TimeSpan s_steady = TimeSpan.FromSeconds(10);
 
     private readonly ILogger _logger = Log.CreateLogger<OtherProjectStream>();
     private readonly CancellationTokenSource _closing = new();
@@ -87,6 +87,9 @@ internal sealed class OtherProjectStream : IAsyncDisposable
 
     // How long the two may take to find each other: directly, and over a relay.
     internal (TimeSpan Direct, TimeSpan Relayed) Patience { get; set; } = (TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15));
+
+    // A connection that has lasted for so long is good enough to be made again.
+    internal TimeSpan Steady { get; init; } = TimeSpan.FromSeconds(10);
 
     // Whether the playback goes on over there, so that each picture has a time of its own.
     public bool IsPlaying
@@ -264,7 +267,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
                 break;
             case RemotePreviewSignalType.Error:
                 _logger.LogWarning("Another computer makes no preview stream: {Reason}", signal.Message);
-                GiveUp(OtherProjectStreamState.FailedThere);
+                GiveUp(signal.Component == ComputerExportServices.FFmpegId ? OtherProjectStreamState.NeedsFFmpegThere : OtherProjectStreamState.FailedThere);
                 break;
         }
     }
@@ -274,7 +277,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     {
         if (_attempt != attempt) return;
 
-        if (attempt.Connected is { } connected && Stopwatch.GetElapsedTime(connected) >= s_steady) Connect(attempt.IsRelayed);
+        if (attempt.Connected is { } connected && Stopwatch.GetElapsedTime(connected) >= Steady) Connect(attempt.IsRelayed);
         else if (!attempt.IsRelayed && _getRelayServers is not null) Connect(isRelayed: true);
         else GiveUp(OtherProjectStreamState.Failed);
     }

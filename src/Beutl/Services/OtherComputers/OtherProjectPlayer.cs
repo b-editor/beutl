@@ -248,7 +248,7 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
             _waitsForStream = false;
             _ = AskToPlayAsync();
         }
-        else if (state is OtherProjectStreamState.Failed or OtherProjectStreamState.FailedThere or OtherProjectStreamState.NeedsFFmpeg)
+        else if (state is not (OtherProjectStreamState.None or OtherProjectStreamState.Connecting or OtherProjectStreamState.Connected))
         {
             // Nobody sees or hears it.
             _ = PauseAsync();
@@ -291,7 +291,8 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
     {
         if (!heard.State.IsPlaying)
         {
-            Stay();
+            // Nobody has asked it to play yet when there is no stream.
+            if (!_waitsForStream) Stay();
             Position.Value = MediaTime.FromSeconds(heard.State.Position);
             return;
         }

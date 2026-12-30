@@ -1,4 +1,6 @@
 ﻿using System.Security.Cryptography;
+using Beutl.FFmpegIpc;
+using Beutl.Services.ComputerExports;
 
 namespace Beutl.PreviewStreaming;
 
@@ -82,7 +84,7 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
         ClientsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnEncodingFailed()
+    private void OnEncodingFailed(Exception error)
     {
         lock (_gate)
         {
@@ -93,7 +95,13 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
             // A viewer that signals directly has no such connection; it is told, and closes the stream.
             if (_directSignals is not null)
                 foreach (var client in _relayClients)
-                    SendToViewer(client.Id, new { type = "error", message = "encoding-failed" });
+                {
+                    SendToViewer(client.Id, new
+                    {
+                        type = "error", message = "encoding-failed",
+                        component = error is FFmpegLibrariesNotFoundException ? ComputerExportServices.FFmpegId : null,
+                    });
+                }
         }
     }
 

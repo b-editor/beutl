@@ -73,7 +73,8 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         State = new ReactivePropertySlim<OtherProjectState>().DisposeWith(_disposables);
         Playback = new OtherProjectPlayback(
             _editor, _projects.CreatePlayer(_session), ComputerName, State.Select(static state => state == OtherProjectState.Open),
-            services.GetRequiredService<GlobalConfiguration>().EditorConfig, services.GetService<RuntimeComponentManager>());
+            services.GetRequiredService<GlobalConfiguration>().EditorConfig, services.GetService<RuntimeComponentManager>(),
+            services.GetService<RemoteControlService>()?.SentExports is null ? null : InstallFFmpegThereAsync);
         Notice = new ReactivePropertySlim<OtherProjectNotice?>().DisposeWith(_disposables);
         Picture = new ReactivePropertySlim<Bitmap?>().DisposeWith(_disposables);
         Agents = new ReactivePropertySlim<AgentTabViewModel?>().DisposeWith(_disposables);
@@ -262,6 +263,11 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _ = LoadPictureAsync();
         _beginning = BeginAgentsAsync(_beginning);
     });
+
+    // As for an export there.
+    private async Task<bool> InstallFFmpegThereAsync()
+        => _services.GetService<RemoteControlService>()?.SentExports is { } exports
+           && (await exports.InstallAsync(Computer, package: null, _closing.Token)).State == RemoteComputerExportInstallState.Installed;
 
     private void CloseExportPanel()
     {

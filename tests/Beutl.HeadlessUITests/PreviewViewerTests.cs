@@ -79,7 +79,13 @@ public sealed class PreviewViewerTests
             });
             if (kind == PreviewTransportEventKind.Candidate) _candidates.Enqueue((value, mid));
             if (kind == PreviewTransportEventKind.State && value == "connected") Interlocked.Increment(ref ConnectedEnds);
+            if (kind == PreviewTransportEventKind.State && value == "failed") HasFailed = true;
         }
+
+        public volatile bool HasFailed;
+
+        // The other computer is gone.
+        public void Disconnect() => _host.Remove(Id);
 
         private readonly ConcurrentQueue<(string Candidate, string Mid)> _candidates = new();
 
@@ -215,6 +221,15 @@ public sealed class PreviewViewerTests
             return link.Shown.LastOrDefault() == 2;
         }, "The new picture does not show.");
         Assert.That(link.Pictures.Count(picture => picture[1] == 1), Is.LessThanOrEqualTo(PreviewViewer.MaxPictures));
+    }
+
+    [Test]
+    public async Task The_viewer_is_told_that_the_connection_is_lost()
+    {
+        await using var link = new Link();
+        await link.ConnectAsync();
+        link.Disconnect();
+        await UntilAsync(() => link.HasFailed, "Nobody tells it.");
     }
 
     // While something plays, each picture has its time, which nobody waits for after a pause.

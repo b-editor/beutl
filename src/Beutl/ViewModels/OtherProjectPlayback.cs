@@ -28,17 +28,23 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     private readonly OtherProjectPlayer _player;
     private readonly string _computerName;
     private readonly RuntimeComponentInstaller? _ffmpeg;
+    private readonly Func<Task<bool>>? _installThere;
     private readonly DispatcherTimer _patience;
     // The last frame that the window has not shown yet.
     private Ref<Bitmap>? _arrived;
     private bool _isShowing;
     private bool _wantsToPlay;
+    // The other computer is asked to install FFmpeg, or has not been able to.
+    private bool _isInstallingThere;
+    private bool _hasFailedThere;
     private bool _isDisposed;
 
-    // Owns the player. isOpen tells whether the other computer is there.
+    // Owns the player. isOpen tells whether the other computer is there, and installThere has it install FFmpeg.
     public OtherProjectPlayback(
-        OtherProjectEditor editor, OtherProjectPlayer player, string computerName, IObservable<bool> isOpen, EditorConfig config, RuntimeComponentManager? components)
+        OtherProjectEditor editor, OtherProjectPlayer player, string computerName, IObservable<bool> isOpen, EditorConfig config, RuntimeComponentManager? components,
+        Func<Task<bool>>? installThere = null)
     {
+        _installThere = installThere;
         _editor = editor;
         _player = player;
         _computerName = computerName;
@@ -210,7 +216,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     {
         if (state == OtherProjectStreamState.Connecting) _patience.Start();
         else _patience.Stop();
-        if (state == OtherProjectStreamState.Connected) _wantsToPlay = false;
+        if (state == OtherProjectStreamState.Connected) _wantsToPlay = _hasFailedThere = false;
         // Another try after a failure says so at once.
         ShowNotice(isPatient: Notice.Value is null);
     }
@@ -228,7 +234,10 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         OtherProjectStreamState.NeedsFFmpeg when _wantsToPlay && _ffmpeg is not null => new OtherProjectNotice(
             SyncStrings.Stream_NeedsFFmpeg, Icon.Warning, ActionText: _ffmpeg.IsRunning ? ExportStrings.Installing : ExportStrings.Install, Action: InstallFFmpeg),
         OtherProjectStreamState.NeedsFFmpeg when _wantsToPlay => new OtherProjectNotice(SyncStrings.Stream_NeedsFFmpeg, Icon.Warning),
-        OtherProjectStreamState.Failed or OtherProjectStreamState.FailedThere => new OtherProjectNotice(
+        OtherProjectStreamState.NeedsFFmpegThere when _installThere is not null => new OtherProjectNotice(
+            string.Format(_hasFailedThere ? ExportStrings.Computer_FFmpegNotInstalled : ExportStrings.Computer_NoFFmpeg, _computerName), Icon.Warning,
+            ActionText: _isInstallingThere ? ExportStrings.Installing : _hasFailedThere ? ExportStrings.Retry : ExportStrings.Install, Action: InstallThere),
+        OtherProjectStreamState.Failed or OtherProjectStreamState.FailedThere or OtherProjectStreamState.NeedsFFmpegThere => new OtherProjectNotice(
             string.Format(SyncStrings.Stream_Failed, _computerName), Icon.Warning, ActionText: ExportStrings.Retry, Action: _player.Stream.Connect),
         _ => null,
     };
@@ -249,6 +258,29 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         }
 
         if (!_isDisposed) ShowNotice();
+    }
+
+    private async void InstallThere()
+    {
+        if (_isInstallingThere) return;
+
+        (_isInstallingThere, _hasFailedThere) = (true, false);
+        ShowNotice();
+        try
+        {
+            _hasFailedThere = !await _installThere!();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Another computer could not be asked to install FFmpeg.");
+            _hasFailedThere = true;
+        }
+
+        _isInstallingThere = false;
+        if (_isDisposed || _player.Stream.State.Value != OtherProjectStreamState.NeedsFFmpegThere) return;
+
+        if (_hasFailedThere) ShowNotice();
+        else _player.Stream.Connect();
     }
 
     // Whoever has asked for it.

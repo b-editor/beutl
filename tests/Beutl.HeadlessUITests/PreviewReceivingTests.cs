@@ -253,6 +253,18 @@ public sealed class PreviewReceivingTests
         Assert.That(clock.GetDue(time).TotalMilliseconds, Is.EqualTo(120 * 1001).Within(61));
     }
 
+    // The window can stay open over night. Half of the 32 bits last for six and a half hours of the pictures.
+    [Test]
+    public void After_a_long_time_without_a_picture_the_next_one_is_due_when_it_comes([Values(1, 7, 14, 30)] int hours)
+    {
+        var clock = new RtpClock(90000, new StreamClock { Delay = TimeSpan.Zero });
+        var first = TimeSpan.FromSeconds(1000);
+        TimeSpan second = first + TimeSpan.FromHours(hours);
+        long before = clock.Add(unchecked((uint)(long)(first.TotalSeconds * 90000)), TimeSpan.Zero);
+        long time = clock.Add(unchecked((uint)(long)(second.TotalSeconds * 90000)), TimeSpan.FromHours(hours) + TimeSpan.FromMilliseconds(20));
+        Assert.That(time - before, Is.EqualTo(hours * 3600L * 90000));
+    }
+
     // Each comes later than it was sent by the time that it took to make, which is longer for a picture.
     [Test]
     public void A_picture_and_its_sound_are_due_together([Values] bool isPictureFirst)

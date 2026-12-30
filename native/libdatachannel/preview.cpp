@@ -41,8 +41,9 @@ static uint32_t nextSsrc() {
     return ++next;
 }
 
-// Kinds: 1 the local description, 2 a local candidate, 3 the connection's state.
-static std::unique_ptr<Peer> connect(int relayOnly, const IceServer *servers, int count, int64_t token, Callback callback) {
+// Kinds: 1 the local description, 2 a local candidate, 3 the connection's state. The peer that receives also tells when a connection
+// that has worked is lost; the viewers of the other one notice that themselves.
+static std::unique_ptr<Peer> connect(int relayOnly, const IceServer *servers, int count, int64_t token, Callback callback, bool receives) {
     rtc::Configuration config;
     config.disableAutoNegotiation = true;
     config.iceTransportPolicy = relayOnly ? rtc::TransportPolicy::Relay : rtc::TransportPolicy::All;
@@ -58,7 +59,8 @@ static std::unique_ptr<Peer> connect(int relayOnly, const IceServer *servers, in
     peer->pc->onLocalCandidate([=](rtc::Candidate candidate) { callback(token, 2, std::string(candidate).c_str(), candidate.mid().c_str()); });
     peer->pc->onStateChange([=](rtc::PeerConnection::State state) {
         if (state == rtc::PeerConnection::State::Connected) callback(token, 3, "connected", "");
-        if (state == rtc::PeerConnection::State::Failed) callback(token, 3, "failed", "");
+        if (state == rtc::PeerConnection::State::Failed || (receives && state == rtc::PeerConnection::State::Disconnected))
+            callback(token, 3, "failed", "");
     });
     return peer;
 }
@@ -67,7 +69,7 @@ API const char *beutl_rtc_error() { return lastError.c_str(); }
 API Peer *beutl_rtc_create(const char *sdp, int hdr, int relayOnly, const IceServer *servers,
                          int count, int64_t token, Callback callback) {
     try {
-        auto peer = connect(relayOnly, servers, count, token, callback);
+        auto peer = connect(relayOnly, servers, count, token, callback, false);
         rtc::Description offer(sdp, "offer");
         // The clocks of both tracks begin at the same second, so that the receiver can tell which picture belongs to a sound. At random,
         // as RFC 3550 asks, and with some hours left before the one of the video starts again from zero.
@@ -145,7 +147,7 @@ API Peer *beutl_rtc_create(const char *sdp, int hdr, int relayOnly, const IceSer
 API Peer *beutl_rtc_offer(int hdr, int relayOnly, const IceServer *servers, int count,
                         int64_t token, Callback callback, PacketCallback packet) {
     try {
-        auto peer = connect(relayOnly, servers, count, token, callback);
+        auto peer = connect(relayOnly, servers, count, token, callback, true);
         const auto receive = [&](rtc::Description::Media media, bool video) {
             media.addExtMap(rtc::Description::Entry::ExtMap(1, "urn:ietf:params:rtp-hdrext:sdes:mid"));
             // No media handler, so the packets come as they are.

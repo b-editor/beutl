@@ -1,7 +1,10 @@
-﻿using Avalonia.Input;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 using Brushes = Avalonia.Media.Brushes;
 using MouseFlags = Beutl.Editor.Components.Helpers.TimelineHelper.MouseFlags;
 
@@ -15,8 +18,6 @@ public sealed partial class TimelineTabView
     private const double ReadOnlyHeaderWidth = 96;
 
     private bool _isReadOnly;
-    // The first view of it needs no way there, which a playhead that moves would stop.
-    private bool _fitsAtOnce;
 
     private void MakeReadOnly(TimelineTabViewModel vm)
     {
@@ -32,8 +33,25 @@ public sealed partial class TimelineTabView
         vm.HeaderWidth.Value = ReadOnlyHeaderWidth;
         // There is no handle to take a layer by.
         LeftPanel.Classes.Add("read-only");
-        _fitsAtOnce = true;
-        vm.FitAll.Execute();
+        KeepFitted(vm);
+    }
+
+    // The whole scene shows until somebody zooms or scrolls, also when the window or the scene gets another size.
+    private void KeepFitted(TimelineTabViewModel viewModel)
+    {
+        TimelineOptions? fitted = null;
+        ContentScroll.GetObservable(ScrollViewer.ViewportProperty).Select(static viewport => viewport.Width)
+            .CombineLatest(viewModel.Scene.Duration.GetObservable(), static (width, length) => (Width: width, Length: length))
+            .Where(static size => size.Width > 0 && size.Length > MediaTime.Zero)
+            .DistinctUntilChanged()
+            .TakeWhile(_ => fitted is not { } last || (viewModel.Options.Value.Scale == last.Scale && viewModel.Options.Value.Offset.X == last.Offset.X))
+            .Subscribe(size =>
+            {
+                (float scale, double offset) = TimelineHelper.FitRange(new TimeRange(MediaTime.Zero, size.Length), size.Width, FitMargin);
+                ShowView(viewModel, scale, new Avalonia.Vector(offset, ContentScroll.Offset.Y));
+                fitted = viewModel.Options.Value;
+            })
+            .DisposeWith(_disposables);
     }
 
     private void PressReadOnlyRuler(TimelineTabViewModel viewModel, PointerPressedEventArgs e)

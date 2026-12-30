@@ -198,7 +198,7 @@ internal sealed partial class MobilePreviewServer
         {
             lock (_gate) _videoEncoderNeedsRestart = true;
             Log.CreateLogger<MobilePreviewServer>().LogError(ex, "Could not encode mobile preview.");
-            OnEncodingFailed();
+            OnEncodingFailed(ex);
         }
         finally
         {
