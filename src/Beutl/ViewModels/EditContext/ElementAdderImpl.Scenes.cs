@@ -44,7 +44,8 @@ internal sealed partial class ElementAdderImpl
         return new ElementMaterialization(
             pictureElement, [soundElement], [ImmutableHashSet.Create(pictureElement.Id.Value, soundElement.Id.Value)])
         {
-            KeepsArrangement = true
+            KeepsArrangement = true,
+            KeepsStart = true
         };
 
         // A scene fills a frame of its own, so it is in the middle of this one, wherever on the preview it was dropped.
