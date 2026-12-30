@@ -1315,6 +1315,152 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverGetsBackgroundWorkAndPredictionAndTheirPresentState()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-background-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            var turn = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            Task SettleAsync() => manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+
+            var before = new ConcurrentQueue<AgentTimelineEvent>();
+            using var first = await manager.ObserveThreadAsync(project, thread.Id, before.Enqueue);
+            var call = new AgentBackgroundCall(turn.TurnId, "render");
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: true));
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Play it"));
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: false));
+            await SettleAsync();
+            AgentTimelineEvent[] beforeStart = [.. before.Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            Assert.Multiple(() =>
+            {
+                Assert.That(beforeStart.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted), typeof(AgentBackgroundWorkChanged)
+                }));
+                Assert.That(((AgentBackgroundWorkChanged)beforeStart[0]).WaitsForTurn, Is.True);
+                Assert.That(((AgentNextMessagePredicted)beforeStart[1]).Text, Is.EqualTo("Play it"));
+            });
+
+            var later = new ConcurrentQueue<AgentTimelineEvent>();
+            using var second = await manager.ObserveThreadAsync(project, thread.Id, later.Enqueue);
+            var laterStart = later.ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(laterStart.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted)
+                }), "the present state first");
+                Assert.That(((AgentBackgroundWorkChanged)laterStart[0]).Running, Is.EqualTo(new[] { call }));
+                Assert.That(((AgentNextMessagePredicted)laterStart[1]).Text, Is.EqualTo("Play it"));
+                Assert.That(second.Stored.Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted), Is.Empty);
+            });
+
+            bridge.Emit(Work(thread.Id, []));
+            await SettleAsync();
+            var afterEnd = new ConcurrentQueue<AgentTimelineEvent>();
+            using var third = await manager.ObserveThreadAsync(project, thread.Id, afterEnd.Enqueue);
+            Assert.Multiple(() =>
+            {
+                Assert.That(afterEnd.Select(entry => entry.GetType()), Is.EqualTo(new[] { typeof(AgentNextMessagePredicted) }),
+                    "work that is over is not told");
+                Assert.That(((AgentNextMessagePredicted)afterEnd.Single()).Text, Is.EqualTo("Play it"));
+            });
+
+            int laterCount = later.Count, thirdCount = afterEnd.Count;
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: false));
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Again"));
+            await SettleAsync();
+            AgentTimelineEvent[] laterLive = [.. later.Skip(laterCount).Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            AgentTimelineEvent[] thirdLive = [.. afterEnd.Skip(thirdCount).Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            Assert.Multiple(() =>
+            {
+                var stored = manager.LoadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                var onDisk = store.ReadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                Assert.That(laterLive.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted)
+                }), "two observers at once, in order");
+                Assert.That(thirdLive.Select(entry => entry.GetType()), Is.EqualTo(laterLive.Select(entry => entry.GetType())));
+                Assert.That(((AgentNextMessagePredicted)laterLive[1]).Text, Is.EqualTo("Again"));
+                Assert.That(((AgentNextMessagePredicted)thirdLive[1]).Text, Is.EqualTo("Again"));
+                Assert.That(stored.Concat(onDisk).OfType<AgentBackgroundWorkChanged>(), Is.Empty, "neither is stored");
+                Assert.That(stored.Concat(onDisk).OfType<AgentNextMessagePredicted>(), Is.Empty);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task APredictionAfterTheNextTurnBeganIsToldToNobody()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-prediction-late-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            Task SettleAsync() => manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+            var seen = new ConcurrentQueue<AgentTimelineEvent>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id, seen.Enqueue);
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, first.TurnId, DateTimeOffset.UtcNow, "Before"));
+            await SettleAsync();
+
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnRunTurnAsync = async (request, emit, cancellationToken) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                started.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            Task<AgentTurnSummary> second = RunTurnAsync(manager, project, thread.Id, descriptor, "Second", []);
+            await started.Task.WaitAsync(TestLimits.Hang);
+            await SettleAsync();
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, first.TurnId, DateTimeOffset.UtcNow, "Late"));
+            await SettleAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(seen.OfType<AgentNextMessagePredicted>().Select(prediction => prediction.Text),
+                    Is.EqualTo(new[] { "Before" }), "told to nobody");
+                Assert.That(manager.GetPredictedMessage(thread.Id), Is.Null);
+            });
+            release.SetResult();
+            await second.WaitAsync(TestLimits.Hang);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnObserverSeesARewindAndTheRetryTurnsEventsInOrder()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-observe-");

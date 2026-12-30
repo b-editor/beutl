@@ -64,7 +64,7 @@ public sealed partial class AgentRuntimeManager
             if (current.ProviderId != providerId)
             {
                 await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-                session.PredictedMessage = null;
+                session.Prediction = null;
             }
             return await InTimelineAsync(async () =>
             {
@@ -80,7 +80,7 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-            session.PredictedMessage = null;
+            session.Prediction = null;
             var marker = new AgentContextCleared(threadId, null, DateTimeOffset.UtcNow);
             var thread = await StoreAndPublishAsync(() => _store.ResetContextAsync(projectPath, marker, false, ct), marker, null)
                 .ConfigureAwait(false);
@@ -122,7 +122,7 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-            session.PredictedMessage = null;
+            session.Prediction = null;
             return await InTimelineAsync(async () =>
             {
                 var rewound = await _store.RewindTurnAsync(projectPath, threadId, turnId, ct, keptEdits).ConfigureAwait(false);

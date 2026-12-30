@@ -31,6 +31,7 @@ internal sealed class OtherProjectSession : IAsyncDisposable
     [
         RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadMethods.PagingCapability, RemoteThreadMethods.RewindCapability,
         RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.SurfaceCapability, RemoteThreadWriteMethods.EditCapability,
+        RemoteThreadWriteMethods.BackgroundCapability,
         RemoteTimelineMethods.Capability, RemotePlaybackMethods.Capability,
     ];
 

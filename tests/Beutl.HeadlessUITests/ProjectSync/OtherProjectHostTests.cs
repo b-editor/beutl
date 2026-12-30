@@ -89,6 +89,143 @@ public sealed class OtherProjectHostTests
     }
 
     [AvaloniaTest]
+    public async Task What_follows_a_turn_over_there_shows_here()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        _computers.Bridge.Script = (request, _) =>
+        {
+            Answer(request, $"Answer to {request.Text}");
+            return Task.CompletedTask;
+        };
+        There.Prompt = "First";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+        Guid thread = There.SelectedThreadId!.Value;
+        await FollowAsync(Here, thread);
+        await UntilSameAsync();
+
+        _computers.Bridge.Script = (request, _) =>
+        {
+            _computers.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
+                IsBackground: true, BackgroundTitle: "Render the intro"));
+            _computers.Bridge.Emit(new AgentBackgroundWorkChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(request.TurnId, "render")], WaitsForTurn: false));
+            Answer(request, "It renders.");
+            _computers.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Play it"));
+            return Task.CompletedTask;
+        };
+        There.Prompt = "Render the clip";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+
+        await UntilAsync(() => Here.BackgroundCommands.IsRunning, "The command does not show here.");
+        await UntilAsync(() => Here.PredictedMessage == "Play it", "The next message is not offered here.");
+        await UntilAsync(() => !Here.IsRunning, "The turn does not end here.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Here.HasBackgroundWork, Is.True);
+            Assert.That(Here.BackgroundCommands.Items.Single().IsInProgress, Is.True);
+            Assert.That(Here.BackgroundCommands.Items.Single().CanStop, Is.True, "The command can be stopped after its turn.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task What_follows_a_turn_over_there_shows_when_the_thread_is_opened_later()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        _computers.Bridge.Script = (request, _) =>
+        {
+            _computers.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
+                IsBackground: true, BackgroundTitle: "Render the intro"));
+            _computers.Bridge.Emit(new AgentBackgroundWorkChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(request.TurnId, "render")], WaitsForTurn: false));
+            Answer(request, "It renders.");
+            _computers.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Play it"));
+            return Task.CompletedTask;
+        };
+        There.Prompt = "Render the clip";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+        Guid thread = There.SelectedThreadId!.Value;
+        await FollowAsync(Here, thread);
+
+        await UntilAsync(() => Here.BackgroundCommands.IsRunning, "The command does not show here.");
+        await UntilAsync(() => Here.PredictedMessage == "Play it", "The next message is not offered here.");
+        AgentToolItem command = Here.BackgroundCommands.Items.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Here.HasBackgroundWork, Is.True);
+            Assert.That((command.IsInProgress, command.CanStop), Is.EqualTo((true, true)));
+            Assert.That(Here.IsRunning, Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_prediction_goes_when_the_turn_is_rewound_over_there()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        _computers.Bridge.Script = (request, _) =>
+        {
+            Answer(request, "It renders.");
+            _computers.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Play it"));
+            return Task.CompletedTask;
+        };
+        There.Prompt = "Render the clip";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+        Guid thread = There.SelectedThreadId!.Value;
+        await FollowAsync(Here, thread);
+        await UntilAsync(() => Here.PredictedMessage == "Play it", "The next message is not offered here.");
+        Guid turn = There.Timeline.OfType<AgentUserItem>().Single().TurnId!.Value;
+
+        await _computers.RewindAsync(thread, turn).WaitAsync(TestLimits.Hang);
+        await UntilAsync(() => Here.PredictedMessage is null, "The next message stays after the rewind.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_stop_button_here_stops_the_command_over_there()
+    {
+        _computers.Bridge.Script = (request, _) =>
+        {
+            _computers.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
+                IsBackground: true, BackgroundTitle: "Render the intro"));
+            _computers.Bridge.Emit(new AgentBackgroundWorkChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(request.TurnId, "render")], WaitsForTurn: false));
+            Answer(request, "It renders.");
+            return Task.CompletedTask;
+        };
+        There.Prompt = "Render the clip";
+        await There.SendAsync().WaitAsync(TestLimits.Hang);
+        Guid thread = There.SelectedThreadId!.Value;
+        await FollowAsync(Here, thread);
+        await UntilAsync(() => Here.BackgroundCommands.IsRunning, "The command does not show here.");
+        AgentToolItem command = Here.BackgroundCommands.Items.Single();
+        Guid turn = command.TurnId!.Value;
+
+        var stopped = new TaskCompletionSource<(Guid Thread, Guid Turn, string ToolCall)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _computers.Bridge.StopTask = (stoppedThread, stoppedTurn, toolCall) =>
+        {
+            stopped.TrySetResult((stoppedThread, stoppedTurn, toolCall));
+            _computers.Bridge.Emit(new AgentToolCallCompleted(stoppedThread, stoppedTurn, DateTimeOffset.UtcNow, toolCall, AgentToolStatus.Cancelled));
+            _computers.Bridge.Emit(new AgentBackgroundWorkChanged(stoppedThread, null, DateTimeOffset.UtcNow, [], WaitsForTurn: false));
+            return AgentBackgroundStopResult.Requested;
+        };
+        await command.StopAsync();
+        (Guid Thread, Guid Turn, string ToolCall) request = await stopped.Task.WaitAsync(TestLimits.Hang);
+        await UntilAsync(() => !Here.BackgroundCommands.IsRunning && !There.BackgroundCommands.IsRunning,
+            "The command does not leave both tabs.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(request, Is.EqualTo((thread, turn, "render")));
+            Assert.That((command.IsInProgress, command.ShowStop), Is.EqualTo((false, false)));
+            Assert.That(There.BackgroundCommands.Items.All(item => !item.IsInProgress && !item.ShowStop), Is.True);
+            Assert.That((Here.IsRunning, There.IsRunning), Is.EqualTo((false, false)));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task A_message_from_here_runs_over_there_and_both_read_the_same()
     {
         AgentPermissionDecision? decision = null;
@@ -411,6 +548,9 @@ public sealed class OtherProjectHostTests
         public Task<RemoteComputerConnection> ConnectAsync(params string[] capabilities)
             => _laptop.ConnectAsync(_studio.Host.PublicKey!, capabilities, null).WaitAsync(TestLimits.Hang);
 
+        public Task RewindAsync(Guid thread, Guid turn)
+            => _agents.Host.Runtime.RewindTurnAsync(_project.Path, thread, turn);
+
         // Also after its session has ended.
         public async Task OpenAsync()
         {
@@ -420,7 +560,7 @@ public sealed class OtherProjectHostTests
             await UntilAsync(() => Session.State == OtherProjectState.Open, $"The project does not open: {Session.Failure}");
             string path = Path.Combine(_directory, "here", "project.bep");
             var runtime = new OtherProjectAgentRuntime(Session, path);
-            _host = new OtherProjectAgentHost(runtime, "Studio PC", new AiAgentConfig(), Path.Combine(_directory, "here"), soundPlayer: null, notifications: null);
+            _host = new OtherProjectAgentHost(runtime, "Studio PC", TestShell.Configuration.AiAgentConfig, Path.Combine(_directory, "here"), soundPlayer: null, notifications: null);
             await runtime.LoadProvidersAsync(CancellationToken.None);
             Here = new AgentTabViewModel(_host, Mock.Of<Extensibility.IEditorContext>(), path);
             await Here.InitializeAsync();

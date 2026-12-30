@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Reactive.Disposables;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -520,6 +521,189 @@ public sealed class OtherProjectWindowTests
         Assert.That(Agents.Diagnostic, Is.Null);
         Agents.Prompt = "Cut the clips";
         Assert.That(Agents.CanSend, Is.True);
+    }
+
+    // Both are told while the history of the thread is still on its way over.
+    [AvaloniaTest]
+    public async Task Background_work_and_prediction_told_while_the_thread_is_read_show()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        RecentProjectItem item = await ListAsync();
+        (Guid thread, Guid turn) = AddBackgroundTurn("Render the clip");
+        await OpenWhileHistoryIsReadAsync(item, () =>
+        {
+            Operated.Tell(new AgentBackgroundWorkChanged(thread, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(turn, "render")], WaitsForTurn: false));
+            Operated.Tell(new AgentNextMessagePredicted(thread, turn, DateTimeOffset.UtcNow, "Play it"));
+            return Task.CompletedTask;
+        });
+
+        await SyncedWindow.UntilAsync(() => Agents.BackgroundCommands.IsRunning, "The command does not show.");
+        await SyncedWindow.UntilAsync(() => Agents.PredictedMessage == "Play it", "The next message is not offered.");
+        AgentToolItem command = Agents.BackgroundCommands.Items.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Agents.HasBackgroundWork, Is.True);
+            Assert.That(command.CanStop, Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_prediction_that_a_turn_replaces_while_the_thread_is_read_is_not_shown()
+    {
+        RecentProjectItem item = await ListAsync();
+        (Guid thread, Guid turn) = AddTurn("Render the clip");
+        Guid next = Guid.NewGuid();
+        await OpenWhileHistoryIsReadAsync(item, () =>
+        {
+            Operated.Tell(new AgentNextMessagePredicted(thread, turn, DateTimeOffset.UtcNow, "Play it"));
+            Operated.Begin(thread, next, "Make it red");
+            return Task.CompletedTask;
+        });
+
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning, "The turn does not show.");
+        Assert.That(Agents.PredictedMessage, Is.Null);
+        Operated.Finish(thread, "Done.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+    }
+
+    [AvaloniaTest]
+    public async Task Background_work_that_ended_while_the_thread_was_read_is_not_shown_as_running()
+    {
+        RecentProjectItem item = await ListAsync();
+        (Guid thread, Guid turn) = AddBackgroundTurn("Render the clip");
+        await OpenWhileHistoryIsReadAsync(item, () =>
+        {
+            Operated.Tell(new AgentBackgroundWorkChanged(thread, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(turn, "render")], WaitsForTurn: false));
+            Operated.Tell(new AgentBackgroundWorkChanged(thread, null, DateTimeOffset.UtcNow, [], WaitsForTurn: false));
+            return Task.CompletedTask;
+        });
+
+        AgentToolItem tool = Agents.Timeline.OfType<AgentToolItem>().Single(item => item.ToolCallId == "render");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Agents.BackgroundCommands.IsRunning, Is.False);
+            Assert.That((tool.IsInProgress, tool.CanStop), Is.EqualTo((false, false)));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase("context")]
+    [TestCase("provider")]
+    public async Task A_prediction_goes_when_the_context_is_cleared_or_the_provider_changes(string change)
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        RecentProjectItem item = await ListAsync();
+        (Guid thread, Guid turn) = AddTurn("Render the clip");
+        SyncedWindow.List.Open(item);
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(() => Agents.SelectedThreadId == thread, "The thread is not shown.");
+
+        Operated.Tell(new AgentNextMessagePredicted(thread, turn, DateTimeOffset.UtcNow, "Play it"));
+        await SyncedWindow.UntilAsync(() => Agents.PredictedMessage == "Play it", "The next message is not offered.");
+        var changes = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        Agents.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not null)
+                changes.Enqueue(e.PropertyName);
+        };
+        Operated.Tell(change == "context"
+            ? new AgentContextCleared(thread, null, DateTimeOffset.UtcNow)
+            : new AgentThreadProviderChanged(thread, null, DateTimeOffset.UtcNow, "claude-code", "codex"));
+
+        await SyncedWindow.UntilAsync(() => Agents.PredictedMessage is null, "The next message stays.");
+        await SyncedWindow.UntilAsync(() => changes.Contains(nameof(AgentTabViewModel.PredictedMessage)),
+            "The screen is not told that the next message went.");
+    }
+
+    [AvaloniaTest]
+    public async Task Stopping_a_command_of_an_older_computer_stops_the_turn_instead()
+    {
+        RecentProjectItem item = await ListAsync();
+        Operated.HasBackground = false;
+        await Studio.StopAsync();
+        await Studio.StartAsync();
+        await SyncedWindow.UntilAsync(() => !SyncedWindow.GetItem(Trip, isElsewhere: true).IsAway.Value, "The studio is not there.");
+        SyncedWindow.List.Open(item);
+        await UntilOpenAsync();
+
+        Agents.Prompt = "Render the clip";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        Guid turn = Operated.GetTurn(thread);
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning, "The turn does not show.");
+        Operated.Tell(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "render", "Bash", IsBackground: true));
+        AgentToolItem? tool = null;
+        await SyncedWindow.UntilAsync(
+            () => (tool = Agents.Timeline.OfType<AgentToolItem>().SingleOrDefault(item => item.ToolCallId == "render")) is { CanStop: true },
+            "The command cannot be stopped.");
+        await tool!.StopAsync();
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not stop.");
+        await sending.WaitAsync(TestLimits.Hang);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Operated.Asked.OfType<RemoteThreadBackgroundStopParams>(), Is.Empty, "An older computer gets no stop request.");
+            Assert.That(Operated.Asked.OfType<RemoteThreadParams>().Select(asked => asked.ThreadId),
+                Is.EqualTo(new[] { thread.ToString("D") }), "The turn is stopped instead.");
+            Assert.That(Operated.GetThread(thread).State, Is.EqualTo(RemoteAgentState.Idle));
+        });
+    }
+
+    // Helpers for threads whose turns are already in the history of the computer over there.
+    private (Guid Thread, Guid Turn) AddTurn(string text)
+    {
+        Guid turn = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid thread = Operated.AddThread("Titles", "claude-code",
+            id => new AgentTurnStarted(id, turn, now),
+            id => new AgentUserMessage(id, turn, now, text),
+            id => new AgentAssistantMessageCompleted(id, turn, now, "Done.", "1"),
+            id => new AgentTurnCompleted(id, turn, now));
+        return (thread, turn);
+    }
+
+    private (Guid Thread, Guid Turn) AddBackgroundTurn(string text)
+    {
+        Guid turn = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid thread = Operated.AddThread("Titles", "claude-code",
+            id => new AgentTurnStarted(id, turn, now),
+            id => new AgentUserMessage(id, turn, now, text),
+            id => new AgentToolCallStarted(id, turn, now, "render", "Bash", IsBackground: true, BackgroundTitle: "Render the intro"),
+            id => new AgentTurnCompleted(id, turn, now));
+        return (thread, turn);
+    }
+
+    private async Task OpenWhileHistoryIsReadAsync(RecentProjectItem item, Func<Task> whileReading)
+    {
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method =>
+        {
+            if (method != RemoteThreadMethods.History)
+                return Task.CompletedTask;
+            reading.TrySetResult();
+            return release.Task;
+        };
+        SyncedWindow.List.Open(item);
+        try
+        {
+            await reading.Task.WaitAsync(TestLimits.Hang);
+            await whileReading();
+        }
+        finally
+        {
+            release.TrySetResult();
+            Studio.Hold = null;
+        }
+        await UntilOpenAsync();
     }
 
     // The commands that go on over there after a turn, and what the agent expects to be asked next.

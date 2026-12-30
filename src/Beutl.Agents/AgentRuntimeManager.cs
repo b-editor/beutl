@@ -57,7 +57,8 @@ public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposabl
 
     // An event that belongs to no running turn: what a command in the background came to after its turn had ended, an
     // AgentBackgroundWorkChanged or an AgentNextMessagePredicted. The first argument is the project path. Raised in order with
-    // the callbacks of the thread's turns, on the runtime's timeline thread, so a handler must not block.
+    // the callbacks of the thread's turns, on the runtime's timeline thread, so a handler must not block. Thread observers
+    // receive these two events as well.
     public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
 
     // The packages leave out Node.js, which runs the adapters of the agents, so it is installed when the first one is asked
@@ -84,7 +85,7 @@ public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposabl
 
     // What the agent expects the user to write next, since the thread's last turn has ended. Null when it has not told.
     public string? GetPredictedMessage(Guid threadId)
-        => _sessions.TryGetValue(threadId, out var session) ? session.PredictedMessage : null;
+        => _sessions.TryGetValue(threadId, out var session) ? session.Prediction?.Text : null;
 
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
@@ -345,7 +346,7 @@ public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposabl
         public volatile string? InstructionsVersion;
         // Whether it was last opened to tell what the user may write next, and what it told.
         public volatile bool PredictsNextMessage;
-        public volatile string? PredictedMessage;
+        public volatile AgentNextMessagePredicted? Prediction;
         public long LastUsed;
         // The completion source of the automatic idle close that holds Gate now; null when no close does.
         public TaskCompletionSource? ClosingIdle;

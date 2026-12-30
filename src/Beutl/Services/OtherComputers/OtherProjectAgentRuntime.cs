@@ -325,19 +325,23 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
             // It begins with all of the last turn. What was read of the turns that it tells of may be older.
             List<AgentTimelineEvent> told = conversation.Unread!;
             conversation.Unread = null;
+            history.RemoveAll(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted);
             HashSet<Guid?> begun = [last, .. told.Where(IsBeginning).Select(entry => entry.TurnId)];
             foreach (AgentTimelineEvent entry in told)
             {
+                ApplyState(conversation, entry);
                 if (IsBeginning(entry)) running = entry.TurnId;
                 if (IsEnd(entry) && entry.TurnId == running) running = null;
             }
 
             if (told.Count > 0) history.RemoveAll(entry => entry.TurnId is { } turn && begun.Contains(turn));
-            history.AddRange(told.Where(entry => entry.TurnId is null || entry.TurnId != running));
+            history.AddRange(told.Where(entry => entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)
+                && (entry.TurnId is null || entry.TurnId != running)));
             if (running is { } turnId)
             {
                 conversation.Waiting = turnId;
-                conversation.Missed.AddRange(told.Where(entry => entry.TurnId == running));
+                conversation.Missed.AddRange(told.Where(entry => entry.TurnId == running
+                    && entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)));
                 TurnStartedElsewhere?.Invoke(_projectPath, threadId, turnId);
             }
         }
@@ -413,12 +417,38 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                     if (news.Replace) conversation.Unread?.Clear();
                     foreach (AgentTimelineEvent entry in news.Events.Select(Read).OfType<AgentTimelineEvent>()) Take(threadId, conversation, entry);
                 }
-
                 break;
             case RemoteThreadMethods.Rewound:
-                if (Guid.TryParse(RemoteJson.FromElement<RemoteThreadRewound>(parameters)?.ThreadId, out Guid rewound)) Rewound?.Invoke(rewound);
+                if (Guid.TryParse(RemoteJson.FromElement<RemoteThreadRewound>(parameters)?.ThreadId, out Guid rewound))
+                {
+                    lock (_gate)
+                    {
+                        if (_conversations.TryGetValue(rewound, out Conversation? conversation)) conversation.Predicted = null;
+                    }
+                    Rewound?.Invoke(rewound);
+                }
                 break;
         }
+    }
+
+    // Under _gate. Applies what an event says about the conversation beyond its timeline, and returns what is shown.
+    private static AgentTimelineEvent ApplyState(Conversation conversation, AgentTimelineEvent entry)
+    {
+        switch (entry)
+        {
+            case AgentBackgroundWorkChanged background:
+                conversation.Background = background with { WaitsForTurn = false, MayGoOn = false };
+                return conversation.Background;
+            case AgentNextMessagePredicted predicted:
+                conversation.Predicted = predicted.Text;
+                break;
+            case AgentTurnStarted:
+            case AgentThreadProviderChanged:
+            case AgentContextCleared:
+                conversation.Predicted = null;
+                break;
+        }
+        return entry;
     }
 
     // Under _gate.
@@ -430,19 +460,8 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
             return;
         }
 
-        switch (entry)
-        {
-            // Whoever has started a turn over there is also told when it goes on by itself.
-            case AgentBackgroundWorkChanged background:
-                entry = conversation.Background = background with { WaitsForTurn = false, MayGoOn = false };
-                break;
-            case AgentNextMessagePredicted predicted:
-                conversation.Predicted = predicted.Text;
-                break;
-            case AgentTurnStarted:
-                conversation.Predicted = null;
-                break;
-        }
+        // Whoever has started a turn over there is also told when it goes on by itself.
+        entry = ApplyState(conversation, entry);
 
         // The next turn can begin before whoever goes along with this one has heard of its end.
         if (conversation.Turn is { IsOver: false } turn)
@@ -567,6 +586,28 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
     public Task CancelTurnAsync(Guid threadId, CancellationToken cancellationToken = default)
         => TellAsync(RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.CancelTurn, Name(threadId), cancellationToken);
+
+    public async Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(
+        Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            RemoteBackgroundStopResult result = await RequestAsync<RemoteThreadBackgroundStopParams, RemoteBackgroundStopResult>(
+                RemoteThreadWriteMethods.BackgroundCapability, RemoteThreadWriteMethods.StopBackgroundTask,
+                new RemoteThreadBackgroundStopParams(ProjectId, threadId.ToString("D"), turnId.ToString("D"), toolCallId),
+                cancellationToken).ConfigureAwait(false);
+            return result switch
+            {
+                RemoteBackgroundStopResult.Requested => AgentBackgroundStopResult.Requested,
+                RemoteBackgroundStopResult.Unsupported => AgentBackgroundStopResult.Unsupported,
+                _ => AgentBackgroundStopResult.Unavailable,
+            };
+        }
+        catch (OtherProjectException ex) when (ex.InnerException is RemoteComputerException { Error: RemoteComputerError.Unsupported })
+        {
+            return AgentBackgroundStopResult.Unsupported;
+        }
+    }
 
     // A turn that somebody here goes along with. Under _gate, but for the answers of the user.
     private sealed class Turn(OtherProjectAgentRuntime owner, AgentTurnRequest request, AgentTurnCallbacks callbacks) : IDisposable

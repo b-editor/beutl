@@ -27,6 +27,9 @@ internal sealed class OperatedProject
     // Its Beutl is one that does not let others use a project yet. Takes effect when the computer is started.
     public bool IsOld { get; set; }
 
+    // Its Beutl offers threads.background to linked computers. Takes effect when the computer is started.
+    public bool HasBackground { get; set; } = true;
+
     // How often others have the project open.
     public int OpenCount;
 
@@ -164,6 +167,15 @@ internal sealed class OperatedProject
             lock (_gate) _threads.RemoveAll(thread => thread.Summary.Id == parameters.ThreadId);
             return Task.FromResult<object?>(null);
         });
+        if (HasBackground)
+        {
+            methods.AddForComputers<RemoteThreadBackgroundStopParams, RemoteBackgroundStopResult>(
+                RemoteThreadWriteMethods.BackgroundCapability, RemoteThreadWriteMethods.StopBackgroundTask, (_, parameters, _) =>
+                {
+                    Asked.Enqueue(parameters);
+                    return Task.FromResult(RemoteBackgroundStopResult.Unavailable);
+                });
+        }
     }
 
     private (RemoteThreadSummary Summary, List<AgentTimelineEvent> Events) Find(string id)
@@ -172,7 +184,13 @@ internal sealed class OperatedProject
     private static RemoteTimelineEntry Write(AgentTimelineEvent entry) => new(JsonSerializer.SerializeToElement(entry, AgentTimelineJson.Options));
 
     private void Notify(string thread, AgentTimelineEvent[] events, bool replace = false)
-        => _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Event, new RemoteThreadEvents(thread, [.. events.Select(Write)], replace));
+    {
+        // The two events of threads.background go only to a linked computer that negotiated it.
+        string capability = events.Length > 0 && events.All(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)
+            ? RemoteThreadWriteMethods.BackgroundCapability
+            : RemoteThreadMethods.Capability;
+        _methods.Notify(capability, RemoteThreadMethods.Event, new RemoteThreadEvents(thread, [.. events.Select(Write)], replace));
+    }
 
     // ---- what happens over there
 
@@ -230,7 +248,9 @@ internal sealed class OperatedProject
         lock (_gate)
         {
             string id = entry.ThreadId.ToString("D");
-            Find(id).Events.Add(entry);
+            // Neither is stored, as on the computer that has the agents.
+            if (entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted))
+                Find(id).Events.Add(entry);
             if (_subscribed.Contains(id)) Notify(id, [entry]);
         }
     }

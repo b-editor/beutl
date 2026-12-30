@@ -173,6 +173,9 @@ internal sealed class RemoteControlService : IAsyncDisposable
                         (_, parameters, cancellationToken) => ThreadActions.EditAsync(parameters, cancellationToken));
                     Methods.AddForComputers<RemoteThreadParams, object?>(RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.Delete,
                         (_, parameters, cancellationToken) => ThreadActions.DeleteAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadBackgroundStopParams, RemoteBackgroundStopResult>(RemoteThreadWriteMethods.BackgroundCapability,
+                        RemoteThreadWriteMethods.StopBackgroundTask,
+                        (_, parameters, cancellationToken) => ThreadActions.StopBackgroundTaskAsync(parameters, cancellationToken));
                     Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
                     Methods.AddCapability(RemoteThreadWriteMethods.FilesCapability);
                 }
