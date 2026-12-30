@@ -481,6 +481,7 @@ public sealed partial class ElementView
             PointerPoint point = e.GetCurrentPoint(view.border);
             bool leftButton = point.Properties.IsLeftButtonPressed
                               && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Alt;
+            _pressedPoint = null;
 
             // Slide is a body-drag gesture (SlideTool_Description: "Drag a clip"), so it must
             // start on the clip body where the cursor is Arrow, not only on the resize edge.

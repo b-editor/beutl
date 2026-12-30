@@ -26,14 +26,39 @@ internal sealed partial class ElementResizeService
         }
 
         delta = ClampToFrame(scene, parts.Edges, atStart, delta);
+        delta = ClampTogether(scene, parts.Edges, atStart, delta, ripple);
         if (delta == MediaTime.Zero) return MediaTime.Zero;
 
         MediaTime before = point.Time;
-        ElementResizeRequest[] requests = [.. parts.Edges.Select(edge => atStart
+        ApplyResize(scene, CreateEdgeRequests(parts.Edges, atStart, delta), ripple);
+        return point.Time - before;
+    }
+
+    private static ElementResizeRequest[] CreateEdgeRequests(IReadOnlyList<Element> edges, bool atStart, MediaTime delta)
+        => [.. edges.Select(edge => atStart
             ? new ElementResizeRequest(edge, edge.Start.Value + delta, edge.Length.Value - delta, edge.ZIndex.Value)
             : new ElementResizeRequest(edge, edge.Start.Value, edge.Length.Value + delta, edge.ZIndex.Value))];
-        ApplyResize(scene, requests, ripple);
-        return point.Time - before;
+
+    // A resize stops each element where its own media end. Linked edges go as far as the first that stops, or they would no longer
+    // be at one time, which is what makes them one point.
+    private MediaTime ClampTogether(Scene scene, IReadOnlyList<Element> edges, bool atStart, MediaTime delta, bool ripple)
+    {
+        // Where media loop, less can be too much for another element, so it takes more than one look.
+        for (int i = 0; edges.Count > 1 && delta != MediaTime.Zero; i++)
+        {
+            var (prepared, rippleRanges) = PrepareResize(scene, CreateEdgeRequests(edges, atStart, delta), ripple);
+            MediaTime reached = prepared.Select(request =>
+                {
+                    TimeRange range = rippleRanges?[request.Element] ?? new TimeRange(request.NewStart, request.NewLength);
+                    return atStart ? range.Start - request.Element.Start.Value : range.End - request.Element.Range.End;
+                })
+                .MinBy(moved => Math.Abs(moved.Flicks));
+            if (reached == delta) break;
+
+            delta = i < 8 ? reached : MediaTime.Zero;
+        }
+
+        return delta;
     }
 
     // The start of an element whose linked elements stay moves like the cut of a roll, with its media in place. The media would

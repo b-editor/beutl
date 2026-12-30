@@ -158,6 +158,23 @@ public class TimelineEditPointTests
     }
 
     [AvaloniaTest]
+    public async Task Linked_ends_go_only_as_far_as_the_sound_has_media()
+    {
+        using Interview interview = await Interview.OpenAsync("edit-point-linked-end");
+        ((SourceSound)interview.SoundC.Objects.Single()).OffsetPosition.Value = Seconds(20) - interview.SoundC.Length.Value - Frames(5);
+        interview.Timeline.ChooseEditPoint(new EditPoint(interview.PictureC, EditPointSide.End, IsAlone: false));
+        MediaTime end = interview.PictureC.Range.End + Frames(5);
+        interview.Timeline.Nudge(1, NudgeUnit.Large);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(interview.PictureC.Range.End, Is.EqualTo(end));
+            Assert.That(interview.SoundC.Range.End, Is.EqualTo(end));
+            Assert.That(interview.Overlay.DragReadout?.Details, Is.EqualTo(Strings.EditPoint_MediaEnd));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task A_locked_sound_keeps_the_cut_until_the_picture_is_chosen_alone()
     {
         using Interview interview = await Interview.OpenAsync("edit-point-locked");
@@ -193,6 +210,25 @@ public class TimelineEditPointTests
 
         interview.Timeline.Nudge(1, NudgeUnit.Frame);
         Assert.That(interview.PictureA.Range.End, Is.EqualTo(cut + Frames(1)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_slide_does_not_choose_the_cut_that_was_clicked_before_it()
+    {
+        using Interview interview = await Interview.OpenAsync("edit-point-slide");
+        interview.Click(interview.PictureB, fromStart: 2);
+        interview.Timeline.IsSlideMode.Value = true;
+        Point press = interview.PointOn(interview.PictureB, fromStart: 60);
+        interview.Window.MouseMove(press);
+        interview.Window.MouseDown(press, MouseButton.Left);
+        Point release = press + new Vector(Frames(10).TimeToPixel(interview.Scale), 0);
+        interview.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
+        HeadlessTestHelpers.Render(4);
+        interview.Window.MouseUp(release, MouseButton.Left);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(interview.PictureB.Start.Value, Is.EqualTo(Interview.Cut + Frames(10)));
+        Assert.That(interview.Point, Is.Null);
     }
 
     [AvaloniaTest]
@@ -319,6 +355,10 @@ public class TimelineEditPointTests
         public Element PictureB => _shots[1].Picture;
 
         public Element SoundB => _shots[1].Sound;
+
+        public Element PictureC => _shots[2].Picture;
+
+        public Element SoundC => _shots[2].Sound;
 
         // Where the sound of the second shot starts in its file.
         public MediaTime OffsetB
