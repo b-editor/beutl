@@ -59,14 +59,7 @@ public sealed partial class GraphEditorTabViewModel
                         AppendValue(obj, null, "", roots, used, ancestors);
                     break;
                 case SceneInput input:
-                    IReadOnlyList<IProperty> values = input.GetValueProperties();
-                    foreach (IProperty property in values)
-                    {
-                        // An input can hold one of two joined properties, which then stands alone.
-                        PropertyPair? pair = PropertyPair.Find(property);
-                        AppendPropertyRow(property, pair?.Properties.SequenceEqual(values) == true ? pair : null, null,
-                            $"/input:{input.Id.Value}/property:{property.Name}", roots, used, ancestors, input.Name.Value);
-                    }
+                    AppendInputValue(input, input.Name.Value, null, "", roots, used, ancestors);
                     break;
             }
             Synchronize(TreeItems, roots);
@@ -192,8 +185,27 @@ public sealed partial class GraphEditorTabViewModel
             string path = $"{parent.Key}/property:{property.Name}";
             AppendPropertyRow(property, PropertyPair.Find(property), parent, path, children, used, ancestors);
         }
+        if (obj is SceneDrawable placement)
+        {
+            foreach ((SceneInputValue value, string name) in placement.GetNamedInputValues())
+                AppendInputValue(value, name, parent, parent.Key, children, used, ancestors);
+        }
+
         AppendCoreChildren(obj, parent, parent.Key, children, used, ancestors);
         Synchronize(parent.Children, children);
+    }
+
+    private void AppendInputValue(SceneInputContent input, string name, GraphEditorTreeItemViewModel? parent, string path,
+        List<GraphEditorTreeItemViewModel> result, HashSet<string> used, HashSet<object> ancestors)
+    {
+        IReadOnlyList<IProperty> values = input.GetValueProperties();
+        foreach (IProperty property in values)
+        {
+            // An input can hold one of two joined properties, which then stands alone.
+            PropertyPair? pair = PropertyPair.Find(property);
+            AppendPropertyRow(property, pair?.Properties.SequenceEqual(values) == true ? pair : null, parent,
+                $"{path}/input:{input.Id.Value}/property:{property.Name}", result, used, ancestors, name);
+        }
     }
 
     private void AppendPropertyRow(IProperty property, PropertyPair? pair, GraphEditorTreeItemViewModel? parent, string path,

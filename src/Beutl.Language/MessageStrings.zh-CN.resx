@@ -433,6 +433,9 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>已链接到场景输入“{0}”</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>仅在此处放置的场景中更改</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>单击要链接的属性即可添加输入。也可以在属性菜单中选择“链接到场景输入”。</value>
   </data>

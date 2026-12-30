@@ -433,6 +433,9 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modifié seulement dans ce placement de la scène</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Ajoutez une entrée en cliquant sur la propriété à lui lier. « Lier à une entrée de la scène », dans le menu d'une propriété, en ajoute une aussi.</value>
   </data>

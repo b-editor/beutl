@@ -82,6 +82,8 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? showConnectedPropertiesItem;
     private FAMenuFlyoutItem? renameSceneInputItem;
     private FAMenuFlyoutItem? deleteSceneInputItem;
+    private FAMenuFlyoutSeparator? fieldResetSeparator;
+    private FAMenuFlyoutItem? revertToSceneValueItem;
     private FAMenuFlyoutSeparator? htmlVariableSeparator;
     private FAMenuFlyoutItem? renameHtmlVariableItem;
     private FAMenuFlyoutItem? deleteHtmlVariableItem;
@@ -588,7 +590,14 @@ public sealed partial class PropertyEditorMenu : UserControl
         hostCommandItem = new FAMenuFlyoutItem { Name = nameof(hostCommandItem) };
         hostCommandItem.Click += (_, _) => (DataContext as PropertyEditorViewModel)?.HostCommand?.Run();
         resetItem!.IconSource = new FluentIconSource { Icon = Icon.ArrowReset };
-        var resetSeparator = new FAMenuFlyoutSeparator();
+        fieldResetSeparator = new FAMenuFlyoutSeparator();
+        revertToSceneValueItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(revertToSceneValueItem),
+            Text = Strings.RevertToSceneValue,
+            IconSource = new FluentIconSource { Icon = Icon.ArrowReset }
+        };
+        revertToSceneValueItem.Click += (_, _) => (EditableRow is { } row ? PlacedSceneInputCommandsOf(row) : null)?.Revert();
         allPropertiesSeparator = new FAMenuFlyoutSeparator();
         allPropertiesItem = new FAMenuFlyoutItem
         {
@@ -605,8 +614,9 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Remove(matchOtherElementsItem!);
         MenuFlyout.Items.Insert(0, startMovementItem);
         MenuFlyout.Items.Insert(1, hostCommandItem);
-        MenuFlyout.Items.Add(resetSeparator);
+        MenuFlyout.Items.Add(fieldResetSeparator);
         MenuFlyout.Items.Add(resetItem);
+        MenuFlyout.Items.Add(revertToSceneValueItem);
         MenuFlyout.Items.Add(matchOtherElementsItem!);
         MenuFlyout.Items.Add(allPropertiesSeparator);
         MenuFlyout.Items.Add(allPropertiesItem);
@@ -627,6 +637,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         hostCommandItem!.IsVisible = command is not null;
         hostCommandItem.Text = command?.Text ?? "";
         hostCommandItem.IsEnabled = model?.CanEditProperty.Value == true;
+        // What a placement shows for an input goes back to the scene's value, not to the default of the property.
+        PropertyEditorViewModel? own = model is null ? null : RowEditor(model);
+        IPlacedSceneInputCommands? placed = PlacedSceneInputCommandsOf(own);
+        resetItem!.IsVisible = placed is null;
+        revertToSceneValueItem!.IsVisible = placed is { IsChanged.Value: true };
+        revertToSceneValueItem.IsEnabled = own?.CanEditProperty.Value == true;
+        fieldResetSeparator!.IsVisible = resetItem.IsVisible || revertToSceneValueItem.IsVisible || matchOtherElementsItem!.IsVisible;
         bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
         allPropertiesSeparator!.IsVisible = hasList;
         allPropertiesItem!.IsVisible = hasList;
@@ -1022,7 +1039,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         loopItem!.IsVisible = supportsAnimation && !followsInput && LoopViewModel.IsOffered(model!);
         loopSeparator!.IsVisible = loopItem.IsVisible;
 
-        bool isEngineProperty = own?.PropertyAdapter.GetEngineProperty() != null;
+        IProperty? engineProperty = own?.PropertyAdapter.GetEngineProperty();
+        bool isEngineProperty = engineProperty != null;
         linkToAnotherPropertyItem!.IsVisible = supportsExpression && isEngineProperty
             && own is { EditsSeveralElements: false }
             && own.GetService<IPropertyLinkSelection>() != null
@@ -1043,7 +1061,11 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         RefreshHtmlVariableMenu(own);
 
-        bool asksWhichProperty = own?.EditedProperties.Count > 1 && !separated;
+        // Nothing can refer to a value that is not in the project.
+        bool canReferTo = engineProperty is null || !SceneInputValue.IsDraft(engineProperty);
+        bool asksWhichProperty = own?.EditedProperties.Count > 1 && !separated
+            && own.EngineProperties.All(property => !SceneInputValue.IsDraft(property));
+        isEngineProperty &= canReferTo;
         copyPropertyPathItem!.IsVisible = isEngineProperty;
         copyGetPropertyCodeItem!.IsVisible = isEngineProperty;
         copyPropertyPathSubItem!.IsVisible = asksWhichProperty;
@@ -1259,6 +1281,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         => own is { IsDisposed: false, EngineProperties: [var first, ..] properties }
            && SceneInput.Find(first)?.GetValueProperties().SequenceEqual(properties) == true
             ? own.GetService<ISceneInputCommands>()
+            : null;
+
+    // The same for the row of an input in the panel of a placement.
+    internal static IPlacedSceneInputCommands? PlacedSceneInputCommandsOf(PropertyEditorViewModel? own)
+        => own is { IsDisposed: false } && own.GetService<IPlacedSceneInputCommands>() is { } commands
+           && commands.Properties.SequenceEqual(own.EngineProperties)
+            ? commands
             : null;
 
     private ISceneInputCommands? SceneInputCommands

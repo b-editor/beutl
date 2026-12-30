@@ -433,6 +433,9 @@ Do you want to restart the application?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Linked to the scene input "{0}"</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Changed only in this placement of the scene</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Add an input by clicking the property to link to it. "Link to Scene Input" in the menu of a property adds one as well.</value>
   </data>

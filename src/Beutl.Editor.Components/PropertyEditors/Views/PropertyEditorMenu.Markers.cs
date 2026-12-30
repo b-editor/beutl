@@ -36,11 +36,14 @@ public sealed partial class PropertyEditorMenu
     private static Element? MarkedElement(PropertyEditorViewModel model)
         => model is { IsDisposed: false, EditsSeveralElements: false } ? model.GetService<Element>() : null;
 
-    // The properties the row edits. A marker on any of them shows on it, and one added from it goes on the first.
+    // The properties the row edits. A marker on any of them shows on it, and one added from it goes on the first. None can be on
+    // the scene's value in a placement.
     private static IProperty[] MarkedProperties(PropertyEditorViewModel model)
     {
-        if (model.PropertyAdapter.GetEngineProperty() is { } property) return [property];
-        return [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
+        IProperty[] properties = model.PropertyAdapter.GetEngineProperty() is { } property
+            ? [property]
+            : [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
+        return properties.Any(SceneInputValue.IsDraft) ? [] : properties;
     }
 
     private void SubscribeMarkers(PropertyEditorViewModel? dataContextModel)

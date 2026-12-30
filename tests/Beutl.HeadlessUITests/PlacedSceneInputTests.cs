@@ -1,0 +1,636 @@
+﻿using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
+using Beutl.Language;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
+
+namespace Beutl.HeadlessUITests;
+
+// The fields for the inputs of a scene in the panel of an element that shows the scene.
+[TestFixture]
+[NonParallelizable]
+public sealed class PlacedSceneInputTests
+{
+    [AvaloniaTest]
+    public async Task The_panel_has_the_inputs_of_the_scene_after_the_scene_and_shows_what_they_hold()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput width = host.AddInput("Bar width", host.Bar.Width);
+        host.AddInput("Name", host.Text.Text);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Fields.Select(field => field.RowName), Is.EqualTo(new[] { "Bar width", "Name" }));
+            Assert.That(host.Sections[1].Title, Is.EqualTo(Strings.SceneInputs));
+            Assert.That(host.Sections[2].Title, Is.EqualTo(GraphicsStrings.Placement));
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100));
+            Assert.That(host.IsMarked("Bar width"), Is.False);
+        });
+
+        PropertyEditorViewModel shown = host.Field("Bar width");
+        ((RectShape)width.Holder.Value!).Width.Value = 130;
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(130), "The scene's value shows until the placement has its own.");
+            Assert.That(host.Field("Bar width"), Is.SameAs(shown));
+            Assert.That(host.Placement.InputValues, Is.Empty, "Looking at it changes nothing.");
+            Assert.That(host.History.HasPendingOperations, Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_first_edit_gives_the_placement_its_own_value_as_one_step()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar width", host.Bar.Width);
+        SceneDrawable other = await host.PlaceAgainAsync();
+        int steps = host.History.UndoCount;
+
+        await host.TypeAsync("Bar width", "250");
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(250));
+            Assert.That(host.ShownWidth(other), Is.EqualTo(100));
+            Assert.That(((RectShape)input.Holder.Value!).Width.Value, Is.EqualTo(100), "The scene keeps its value.");
+            Assert.That(host.IsMarked("Bar width"), Is.True);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+            Assert.That(host.History.HasPendingOperations, Is.False);
+        });
+
+        await host.TypeAsync("Bar width", "300");
+        Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1), "The next edit changes the same value.");
+
+        host.History.Undo();
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100));
+            Assert.That(host.IsMarked("Bar width"), Is.False);
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(250));
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(250));
+            Assert.That(host.IsMarked("Bar width"), Is.True);
+        });
+
+        await host.TypeAsync("Bar width", "260");
+        Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(260), "The field edits the value that the redo brought back.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_goes_back_to_the_value_of_the_scene_where_it_was_changed()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.MenuItem("Bar width", "revertToSceneValueItem").IsVisible, Is.False);
+            Assert.That(host.MenuItem("Bar width", "resetItem").IsVisible, Is.False);
+            Assert.That(host.MenuItem("Bar width", "copyPropertyPathItem").IsVisible, Is.False, "It is not in the project yet.");
+            Assert.That(host.MenuItem("Bar width", "addMarkerItem").IsVisible, Is.False);
+        });
+
+        await host.TypeAsync("Bar width", "250");
+        int steps = host.History.UndoCount;
+        FAMenuFlyoutItem revert = host.MenuItem("Bar width", "revertToSceneValueItem");
+        Assert.Multiple(() =>
+        {
+            Assert.That(revert.IsVisible, Is.True);
+            Assert.That(host.MenuItem("Bar width", "resetItem").IsVisible, Is.False);
+            Assert.That(host.MenuItem("Bar width", "copyPropertyPathItem").IsVisible, Is.True);
+        });
+
+        revert.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100));
+            Assert.That(host.IsMarked("Bar width"), Is.False);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(250));
+    }
+
+    [AvaloniaTest]
+    public async Task A_preview_that_ends_where_it_began_leaves_the_value_to_the_scene()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        int steps = host.History.UndoCount;
+        NumberEditorViewModel<float> field = host.NumberOf("Bar width");
+
+        field.SetCurrentValueAndGetCoerced(180);
+        Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(180), "The preview is on the frame.");
+        field.SetValue(100, 100);
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.IsMarked("Bar width"), Is.False);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(host.NumberOf("Bar width"), Is.SameAs(field));
+        });
+
+        field.SetCurrentValueAndGetCoerced(180);
+        field.SetValue(100, 180);
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(180));
+            Assert.That(host.IsMarked("Bar width"), Is.True);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Keyframes_of_the_scene_are_edited_at_the_times_at_which_the_placement_shows_them()
+    {
+        using Host host = await Host.OpenAsync(start: 3);
+        host.Bar.Width.SetKeyFrameAnimation(Movement((1, 100), (3, 300)));
+        SceneInput input = host.AddInput("Bar width", host.Bar.Width);
+        host.Scene.Start.Value = MediaTime.FromSeconds(0.5);
+        host.Placement.OffsetPosition.Value = MediaTime.FromSeconds(0.5);
+        host.History.Commit("test setup");
+
+        // The first keyframe is a second into the scene, which is where the placement starts.
+        host.Seek(3);
+        Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100));
+        host.Seek(4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(200));
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(200));
+        });
+
+        await host.TypeAsync("Bar width", "250");
+        var own = (KeyFrameAnimation<float>)((RectShape)host.Placement.InputValues.Single().Holder.Value!).Width.GetKeyFrameAnimation()!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(own.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds()), Is.EqualTo(new[] { 0d, 1d, 2d }));
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(250));
+            Assert.That(((RectShape)input.Holder.Value!).Width.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+        });
+
+        host.Element.Start.Value = MediaTime.FromSeconds(5);
+        host.Seek(6);
+        Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(250), "They move with the element.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_move_of_the_element_or_of_the_scene_in_it_moves_the_scenes_keyframes_in_the_field()
+    {
+        using Host host = await Host.OpenAsync();
+        host.Bar.Width.SetKeyFrameAnimation(Movement((0, 100), (2, 300)));
+        host.AddInput("Bar width", host.Bar.Width);
+        host.Seek(1);
+        Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(200));
+
+        host.Placement.OffsetPosition.Value = MediaTime.FromSeconds(0.5);
+        Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(250));
+        host.Element.Start.Value = MediaTime.FromSeconds(0.5);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(200));
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(200));
+            Assert.That(host.Placement.InputValues, Is.Empty);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task An_input_that_an_expression_moves_is_followed_through_time()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar width", host.Bar.Width);
+        ((RectShape)input.Holder.Value!).Width.Expression = Expression.Create<float>("100 * Time");
+        host.Seek(1);
+        Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100).Within(0.01));
+        host.Seek(1.5);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(150).Within(0.01));
+            Assert.That(host.Placement.InputValues, Is.Empty);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_fields_follow_the_list_of_the_scene_and_the_choice_of_the_scene()
+    {
+        using Host host = await Host.OpenAsync();
+        Assert.That(host.Sections.Select(section => section.Title), Has.None.EqualTo(Strings.SceneInputs), "Without inputs there is no section.");
+
+        SceneInput width = host.AddInput("Bar width", host.Bar.Width);
+        SceneInput height = host.AddInput("Bar height", host.Bar.Height);
+        PropertyEditorViewModel kept = host.Field("Bar height");
+        width.Name.Value = "Wide";
+        host.Scene.Inputs.Move(0, 1);
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Fields.Select(field => field.RowName), Is.EqualTo(new[] { "Bar height", "Wide" }));
+            Assert.That(host.Field("Bar height"), Is.SameAs(kept));
+        });
+
+        await host.TypeAsync("Bar height", "70");
+        host.Scene.Inputs.Remove(height);
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Fields.Select(field => field.RowName), Is.EqualTo(new[] { "Wide" }));
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1), "Its value stays for when the input comes back.");
+        });
+        host.Scene.Inputs.Insert(0, height);
+        host.Render();
+        Assert.That(((NumberEditorViewModel<float>)host.Field("Bar height")).Value.Value, Is.EqualTo(70));
+
+        IExpression<Scene?>? reference = host.Placement.ReferencedScene.Expression;
+        host.Placement.ReferencedScene.Expression = null;
+        host.Render();
+        Assert.That(host.Sections.Select(section => section.Title), Has.None.EqualTo(Strings.SceneInputs), "Without a scene there is none either.");
+        host.Placement.ReferencedScene.Expression = reference;
+        host.Render();
+        Assert.That(host.Fields.Select(field => field.RowName), Is.EqualTo(new[] { "Bar height", "Wide" }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_joined_input_is_one_field_and_a_placement_in_a_group_has_the_fields_too()
+    {
+        var inGroup = new SceneDrawable();
+        using Host host = await Host.OpenAsync(placement: inGroup, outer: new DrawableGroup { Children = { inGroup } });
+        host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        using var fields = new ObjectFieldsViewModel(inGroup, host.Tab);
+        var section = (PlacedSceneInputsSectionViewModel)fields.Sections.Single(item => item.Title == Strings.SceneInputs);
+
+        var field = (PropertyEditorViewModel)section.Fields.Single();
+        Assert.That(field.EngineProperties.Select(property => property.Name), Is.EqualTo(new[] { nameof(RectShape.Width), nameof(RectShape.Height) }));
+        ((CombinedEditorViewModel<float, Size, (float, float)>)field).SetValue(new Size(100, 100), new Size(210, 100));
+        Assert.Multiple(() =>
+        {
+            Assert.That(inGroup.InputValues, Has.Count.EqualTo(1));
+            Assert.That(((RectShape)inGroup.InputValues.Single().Holder.Value!).Width.Value, Is.EqualTo(210));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Several_placements_have_no_fields_and_those_of_a_locked_element_take_no_edits()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        await host.TypeAsync("Bar width", "250");
+
+        host.Element.IsLocked.Value = true;
+        host.Render();
+        FAMenuFlyoutItem revert = host.MenuItem("Bar width", "revertToSceneValueItem");
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Field("Bar width").CanEdit.Value, Is.False);
+            Assert.That(revert.IsVisible, Is.True);
+            Assert.That(revert.IsEnabled, Is.False);
+        });
+        revert.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
+        host.Element.IsLocked.Value = false;
+
+        SceneDrawable other = await host.PlaceAgainAsync();
+        var selection = host.Editor.GetRequiredService<IEditorSelection>();
+        selection.Select(host.Element);
+        selection.SelectedElements.Add(other.FindHierarchicalParent<Element>()!);
+        HeadlessTestHelpers.Settle();
+        using var both = new ElementPropertyTabViewModel(host.Editor);
+        both.Element.Value = host.Element;
+        Assert.Multiple(() =>
+        {
+            Assert.That(both.GetService(typeof(IPropertyEditorMirror)), Is.Not.Null);
+            Assert.That(both.Items[0].Fields.Sections.Select(section => section.Title), Has.None.EqualTo(Strings.SceneInputs));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_graph_editor_and_the_timeline_name_the_keyframes_of_a_placement_after_the_input()
+    {
+        using Host host = await Host.OpenAsync();
+        host.Bar.Width.SetKeyFrameAnimation(Movement((0, 100), (2, 300)));
+        host.AddInput("Bar width", host.Bar.Width);
+
+        KeyFrameEditing.OpenGraphEditor(host.Field("Bar width"));
+        host.Render();
+        GraphEditorTabViewModel graph = host.Editor.FindToolTab<GraphEditorTabViewModel>()!;
+        SceneInputValue value = host.Placement.InputValues.Single();
+        IKeyFrameAnimation own = ((RectShape)value.Holder.Value!).Width.GetKeyFrameAnimation()!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.Element.Value, Is.SameAs(host.Element));
+            Assert.That(graph.SelectedTreeItem.Value?.Name.Value, Is.EqualTo("Bar width"));
+            Assert.That(graph.SelectedTreeItem.Value?.Animation, Is.SameAs(own), "The scene's own keyframes are not edited.");
+            Assert.That(host.History.HasPendingOperations, Is.False);
+            Assert.That(ElementAnimations.ReadMenu(host.Element).Select(item => item.Label), Has.Some.EndsWith("Bar width"));
+        });
+    }
+
+    [AvaloniaTest]
+    [SetUICulture("ja-JP")]
+    public async Task Captures_show_the_fields_as_the_scene_has_them_changed_and_narrow()
+    {
+        CultureInfo.CurrentUICulture = new CultureInfo("ja-JP");
+        using var theme = new DarkBorderTheme();
+        string folder = Directory.CreateTempSubdirectory("placed-inputs").FullName;
+        try
+        {
+            using Host host = await Host.OpenAsync(name: "人物紹介", width: 400);
+            var picture = new SourceImage { Source = { Value = ImageSource.Open(WritePicture(folder, "yamada.png", 60, 80, 110)) } };
+            host.AddToScene(picture);
+            var fill = (SolidColorBrush)host.Bar.Fill.Value!;
+            host.Text.Text.Value = "山田 花子";
+            host.Text.Opacity.SetKeyFrameAnimation(Movement((0, 0), (1, 100)));
+            host.AddInput("名前", host.Text.Text);
+            host.AddInput("写真", picture.Source);
+            host.AddInput("帯の色", fill.Color);
+            host.AddInput("帯の大きさ", host.Bar.Width, host.Bar.Height);
+            host.AddInput("名前の不透明度", host.Text.Opacity);
+            host.Seek(0.6);
+            await host.CaptureAsync("same");
+
+            string other = WritePicture(folder, "sato.png", 120, 70, 60);
+            ((StringEditorViewModel)host.Field("名前")).SetValue("山田 花子", "佐藤 健");
+            ((ImageSourceEditorViewModel)host.Field("写真")).SetValue(picture.Source.Value, ImageSource.Open(other));
+            ((ColorEditorViewModel)host.Field("帯の色")).SetValue(fill.Color.Value, Color.FromArgb(255, 226, 108, 60));
+            ((CombinedEditorViewModel<float, Size, (float, float)>)host.Field("帯の大きさ")).SetValue(new Size(100, 100), new Size(510, 90));
+            host.NumberOf("名前の不透明度").SetValue(60, 36);
+            await host.CaptureAsync("changed");
+            Assert.That(host.Fields.Select(field => host.IsMarked(field.RowName!)), Is.All.True);
+
+            PropertyEditor photo = host.Control("写真");
+            Assert.That(photo.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+                Is.SupersetOf(new[] { "写真", "sato.png" }), "Two pictures cannot be told apart without the name of the input.");
+
+            host.OpenMenu("帯の色");
+            await host.CaptureAsync("menu");
+            host.CloseMenus();
+            host.Window.Width = 260;
+            await host.CaptureAsync("narrow");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static string WritePicture(string folder, string name, byte r, byte g, byte b)
+    {
+        string path = Path.Combine(folder, name);
+        using var bitmap = new SKBitmap(320, 320);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(new SKColor(r, g, b));
+            using var paint = new SKPaint { Color = new SKColor(225, 200, 175), IsAntialias = true };
+            canvas.DrawCircle(160, 125, 62, paint);
+            canvas.DrawOval(new SKRect(40, 205, 280, 420), paint);
+        }
+
+        using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+        return path;
+    }
+
+    private static KeyFrameAnimation<float> Movement(params (double Time, float Value)[] keys)
+    {
+        var animation = new KeyFrameAnimation<float>();
+        foreach ((double time, float value) in keys)
+        {
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = MediaTime.FromSeconds(time) },
+                Value = { Value = value },
+                Easing = { Value = new LinearEasing() }
+            });
+        }
+
+        return animation;
+    }
+
+    // The property tab with an element that shows another scene of the project, whose bar and text the inputs are made of.
+    private sealed class Host : IDisposable
+    {
+        private readonly string _name;
+
+        private Host(string name, EditViewModel editor, Scene scene, Element element, SceneDrawable placement, RectShape bar, TextBlock text, double width)
+        {
+            _name = name;
+            Editor = editor;
+            Scene = scene;
+            Element = element;
+            Placement = placement;
+            Bar = bar;
+            Text = text;
+            Tab = new ElementPropertyTabViewModel(editor);
+            Tab.Element.Value = element;
+            Window = new Window { Content = new ElementPropertyTabView { DataContext = Tab }, Width = width, Height = 900 };
+            Window.Show();
+            Render();
+        }
+
+        public EditViewModel Editor { get; }
+
+        // The scene that the placement shows.
+        public Scene Scene { get; }
+
+        public Element Element { get; }
+
+        public SceneDrawable Placement { get; }
+
+        public RectShape Bar { get; }
+
+        public TextBlock Text { get; }
+
+        public ElementPropertyTabViewModel Tab { get; }
+
+        public Window Window { get; }
+
+        public HistoryManager History => Editor.HistoryManager;
+
+        public IReadOnlyList<PropertySectionViewModel> Sections => Tab.Items[0].Fields.Sections;
+
+        public PropertyEditorViewModel[] Fields
+            => [.. Sections.OfType<PlacedSceneInputsSectionViewModel>().Single().Fields.Cast<PropertyEditorViewModel>()];
+
+        public static async Task<Host> OpenAsync(
+            double start = 0, SceneDrawable? placement = null, Drawable? outer = null, string name = "placed", double width = 400)
+        {
+            await TestReset.ResetShellAsync();
+            (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("outer", duration: MediaTime.FromSeconds(10));
+            var bar = new RectShape { Fill = { Value = new SolidColorBrush(Color.FromArgb(255, 37, 99, 235)) } };
+            var text = new TextBlock { Text = { Value = "Name" } };
+            var scene = new Scene(640, 360, name)
+            {
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.scene")),
+                Duration = { Value = MediaTime.FromSeconds(8) },
+            };
+            AddTo(scene, bar);
+            AddTo(scene, text);
+
+            project.Items.Add(scene);
+            placement ??= new SceneDrawable();
+            placement.ReferencedScene.Expression = Expression.CreateReference<Scene?>(scene.Id.Value);
+            Element element = (await TestShell.AddElementAsync(
+                editor, () => outer ?? placement, MediaTime.FromSeconds(start), MediaTime.FromSeconds(4))).Elements.Single();
+            editor.GetRequiredService<IEditorSelection>().Select(element);
+            HeadlessTestHelpers.Settle();
+            return new Host(name, editor, scene, element, placement, bar, text, width);
+        }
+
+        public void AddToScene(Drawable content) => AddTo(Scene, content);
+
+        private static void AddTo(Scene scene, Drawable content)
+        {
+            var element = new Element { Length = { Value = MediaTime.FromSeconds(8) }, ZIndex = { Value = scene.Children.Count } };
+            element.AddObject(content);
+            scene.Children.Add(element);
+        }
+
+        public async Task<SceneDrawable> PlaceAgainAsync()
+        {
+            var placement = new SceneDrawable();
+            placement.ReferencedScene.Expression = Expression.CreateReference<Scene?>(Scene.Id.Value);
+            await TestShell.AddElementAsync(Editor, () => placement, Element.Start.Value, MediaTime.FromSeconds(4), 5);
+            return placement;
+        }
+
+        public SceneInput AddInput(string name, params IProperty[] properties)
+        {
+            SceneInput input = SceneInputOperations.Create(Scene, properties, MediaTime.Zero);
+            input.Name.Value = name;
+            SceneInputOperations.Link(input, properties);
+            History.Commit("test setup");
+            Render();
+            return input;
+        }
+
+        public PropertyEditorViewModel Field(string name) => Fields.Single(field => field.RowName == name);
+
+        public NumberEditorViewModel<float> NumberOf(string name) => (NumberEditorViewModel<float>)Field(name);
+
+        public PropertyEditor Control(string name)
+            => Window.GetVisualDescendants().OfType<PropertyEditor>()
+                .First(editor => ReferenceEquals(editor.DataContext, Field(name)) && editor.IsEffectivelyVisible);
+
+        // Whether the field has the dot that says it was changed, and tells it.
+        public bool IsMarked(string name)
+        {
+            PropertyEditor control = Control(name);
+            bool hasDot = control.GetVisualDescendants().OfType<Ellipse>().Any(dot => dot.IsEffectivelyVisible && dot.Parent is PropertyFieldPanel);
+            Assert.That(control.HeaderTooltip?.Contains(MessageStrings.SceneInput_ChangedInPlacement) == true, Is.EqualTo(hasDot));
+            return hasDot;
+        }
+
+        public async Task TypeAsync(string name, string text)
+        {
+            await PropertyLinkTestSupport.TypeNumberAsync(Window, Control(name), text);
+            Render();
+        }
+
+        public FAMenuFlyout OpenMenu(string name)
+        {
+            PropertyEditor control = Control(name);
+            var menu = (FAMenuFlyout)control.ContextFlyout!;
+            menu.ShowAt(control);
+            Render();
+            return menu;
+        }
+
+        public FAMenuFlyoutItem MenuItem(string name, string item)
+        {
+            FAMenuFlyout menu = OpenMenu(name);
+            FAMenuFlyoutItem found = menu.Items.OfType<FAMenuFlyoutItem>().Single(entry => entry.Name == item);
+            menu.Hide();
+            return found;
+        }
+
+        public void CloseMenus()
+        {
+            foreach (Popup popup in Window.OpenedPopups.ToArray())
+                popup.Close();
+            Render();
+        }
+
+        public void Seek(double seconds)
+        {
+            Editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(seconds));
+            Render();
+        }
+
+        // The width of the bar in what the placement draws at the playhead.
+        public float ShownWidth(SceneDrawable placement)
+        {
+            using var compositor = new SceneCompositor(Editor.Scene, Editor.GetRequiredService<SceneRenderServices>());
+            var frame = compositor.EvaluateGraphics(Editor.GetRequiredService<IEditorClock>().CurrentTime.Value);
+            SceneDrawable.Resource shown = frame.Objects.OfType<SceneDrawable.Resource>()
+                .Single(resource => ReferenceEquals(resource.GetOriginal(), placement));
+            return shown.Frame!.Value.Objects.OfType<RectShape.Resource>().Single(resource => ReferenceEquals(resource.GetOriginal(), Bar)).Width;
+        }
+
+        public void Render() => HeadlessTestHelpers.Render(3);
+
+        public async Task CaptureAsync(string state)
+        {
+            if (!HeadlessCapture.IsRequested) return;
+
+            Window.SetRenderScaling(2);
+            // Until pictures are read and what moves has come to rest.
+            for (int i = 0; i < 25; i++)
+            {
+                Render();
+                await Task.Delay(20);
+            }
+
+            HeadlessCapture.SaveIfRequested(Window, nameof(PlacedSceneInputTests), state);
+        }
+
+        public void Dispose()
+        {
+            CloseMenus();
+            Window.Close();
+            Tab.Dispose();
+        }
+    }
+}
