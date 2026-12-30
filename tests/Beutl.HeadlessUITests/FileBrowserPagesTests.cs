@@ -17,6 +17,7 @@ using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Language;
@@ -815,7 +816,15 @@ public sealed class FileBrowserPagesTests
         scope.Press(Key.C, entry, command);
         HeadlessTestHelpers.Settle();
         scope.Press(Key.V, entry, command);
-        await HeadlessTestHelpers.WaitUntilAsync(() => File.Exists(Path.Combine(_root, "clip (2).txt")));
+        // The copy is there before the paste has let go of the project files, and a paste is refused while they are held.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                if (!File.Exists(Path.Combine(_root, "clip (2).txt"))) return false;
+                using IProjectFileWriteLease? write = editor.Workspace.TryBeginProjectFileWrite();
+                return write is not null;
+            },
+            message: "The first paste was expected to make clip (2).txt and let go of the project files.");
 
         scope.Browser.NavigateToHome();
         HeadlessTestHelpers.Render(3);
