@@ -43,8 +43,9 @@ public static class MergePatch
                 }
                 else
                 {
+                    // Read from the original owner so an earlier field (such as $type) cannot change validation.
                     result[pair.Key] = Apply(
-                        result.TryGetPropertyValue(pair.Key, out JsonNode? current) ? current : null,
+                        targetObject?[pair.Key],
                         pair.Value,
                         $"{path}/{pair.Key}",
                         mintedIds)?.DeepClone();
@@ -151,7 +152,7 @@ public static class MergePatch
 
             JsonObject currentItem = (JsonObject)result[currentIndex]!;
             ValidateTypeMatch(currentItem, patchItem, id);
-            ValidateInputHolder(target, patchItem, path, id);
+            ValidateInputHolder(target, currentItem, patchItem, path, id);
             JsonObject nextItem = (JsonObject)Apply(currentItem, patchItem, $"{path}[Id={id}]", mintedIds)!;
             RemoveDirectives(nextItem);
             result[currentIndex] = nextItem;
@@ -269,10 +270,11 @@ public static class MergePatch
         }
     }
 
-    private static void ValidateInputHolder(JsonArray target, JsonObject patch, string path, Guid id)
+    private static void ValidateInputHolder(JsonArray target, JsonObject current, JsonObject patch, string path, Guid id)
     {
         // A merge removes null members, so the input applier would see an omitted Holder and keep the old value.
-        if (!patch.TryGetPropertyValue(nameof(SceneInputContent.Holder), out JsonNode? holder) || holder is not null)
+        if (!patch.TryGetPropertyValue(nameof(SceneInputContent.Holder), out JsonNode? holder) || holder is not null
+            || current[nameof(SceneInputContent.Holder)] is null)
             return;
 
         bool isPlacement = target.Parent is JsonObject owner
