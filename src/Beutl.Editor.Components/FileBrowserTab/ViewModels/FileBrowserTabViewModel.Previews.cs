@@ -85,7 +85,8 @@ public sealed partial class FileBrowserTabViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to play {Name}", name);
-            if (!_disposed)
+            // Of one that was left for another sound, nobody waits to hear.
+            if (!_disposed && ReferenceEquals(_listening?.Playback, playback))
                 _editorContext.GetRequiredService<INotificationService>().ShowError(name, MessageStrings.AudioPlaybackException);
         }
 

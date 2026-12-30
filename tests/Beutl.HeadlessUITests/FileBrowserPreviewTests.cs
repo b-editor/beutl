@@ -116,8 +116,11 @@ public sealed class FileBrowserPreviewTests
             Assert.That(b.Classes, Does.Not.Contain(":heard"));
         });
 
-        // The end of the sound does the same.
-        tab.Press(Key.Space, b);
+        // A key that is held down counts once. The end of the sound stops it too.
+        for (int i = 0; i < 3; i++) tab.Window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+        tab.Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
+        Assert.That(_player.Playbacks, Has.Count.EqualTo(3));
+        Assert.That(_player.Playbacks[2].IsClosed, Is.False);
         _player.Playbacks[2].End();
         await HeadlessTestHelpers.WaitUntilAsync(() => !b.Classes.Contains(":heard"));
     }
