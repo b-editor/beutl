@@ -248,7 +248,7 @@
         <Style Selector="^:used /template/ Border#PART_Used, ^:missing /template/ icons|FluentIcon#PART_Warning">
             <Setter Property="IsVisible" Value="True" />
         </Style>
-        <Style Selector="^:missing /template/ controls|TrimmedTextBlock#PART_Name">
+        <Style Selector="^:missing /template/ TextBlock#PART_Name">
             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
         <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image">

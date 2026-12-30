@@ -91,7 +91,10 @@ public class FileSystemItemViewModel : IDisposable
     internal ReactivePropertySlim<bool> IsMissing { get; } = new();
 
     // Null for a folder and for a file that cannot be put on the timeline.
-    internal FileKind? Kind => IsDirectory ? null : _kind ??= FileKinds.Find(_thumbnails, FullPath);
+    internal FileKind? Kind => IsDirectory ? null : _kind ??= Entry.Scene != null ? FileKind.Scene : FileKinds.Find(_thumbnails, FullPath);
+
+    // Whether it stands for a file that is there, which can be copied, renamed and deleted. The one of a scene is the project's.
+    internal bool IsFile => !IsDirectory && !IsMissing.Value && Entry.Scene == null;
 
     public string FullPath { get; }
 
@@ -114,7 +117,7 @@ public class FileSystemItemViewModel : IDisposable
     internal string FileName { get; }
 
     // The name below a picture, which says what kind of file it is.
-    internal string Title => Kind != null ? Path.GetFileNameWithoutExtension(FileName) : Name.Value;
+    internal string Title => Kind is not (null or FileKind.Scene) ? Path.GetFileNameWithoutExtension(FileName) : Name.Value;
 
     public ReactiveProperty<bool> IsExpanded { get; } = new(false);
 
@@ -132,7 +135,7 @@ public class FileSystemItemViewModel : IDisposable
     // folder can hold thousands of videos that are never scrolled to.
     internal void ShowDetails()
     {
-        if (_showsDetails || _disposed || IsDirectory) return;
+        if (_showsDetails || _disposed || IsDirectory || Entry.Scene != null) return;
 
         _showsDetails = true;
         ReloadDetailsIfChanged();

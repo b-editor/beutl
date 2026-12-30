@@ -166,6 +166,14 @@ public partial class FileBrowserTabView
                 Strings.Library_AddAtPlayhead, () => _ = AddAsync(targets, entry), Icon.Add, "AddAtPlayhead", tag: "Add"));
         }
 
+        if (isSingle && viewModel.CanReplaceSelected(item))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.FileBrowser_ReplaceSelected, () => _ = viewModel.ReplaceSelectedAsync(item), Icon.ArrowSwap, "ReplaceSelected", tag: "ReplaceSelected"));
+        }
+
+        if (isSingle && item.Entry.Scene != null)
+            menu.Items.Add(CreateItem(Strings.Open, () => viewModel.OpenScene(item), Icon.Open, "OpenScene", tag: "OpenScene"));
         if (isSingle && item.IsMissing.Value && viewModel.CanRelink)
             menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(), Icon.Link, "Relink", tag: "Relink"));
         if (isSingle && viewModel.IsUsed(item))
@@ -174,8 +182,14 @@ public partial class FileBrowserTabView
                 Strings.Scene3DTabShowOnTimeline, () => viewModel.ShowUsers(item), Icon.Timeline, "ShowOnTimeline", tag: "ShowOnTimeline"));
         }
 
-        // What follows needs the file.
-        if (targets.Any(target => target.IsMissing.Value)) return menu;
+        if (targets.Any(viewModel.CanGenerateProxy))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.FileBrowser_GenerateProxy, () => _ = viewModel.GenerateProxiesAsync(targets), Icon.VideoClipMultiple, "GenerateProxy", tag: "GenerateProxy"));
+        }
+
+        // What follows needs a file or a folder of the user.
+        if (targets.Any(target => !target.IsDirectory && !target.IsFile)) return menu;
 
         if (isSingle)
         {

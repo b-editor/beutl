@@ -57,6 +57,7 @@ public sealed partial class FileBrowserTabViewModel
     {
         _mediaUse?.Changed -= OnUseChanged;
         FileSystemEnumerator.DisposeAndClear(OtherUsedItems);
+        FileSystemEnumerator.DisposeAndClear(SceneItems);
     }
 
     // rescan looks for the files again, also when the project uses the same ones as before.
@@ -64,6 +65,8 @@ public sealed partial class FileBrowserTabViewModel
     {
         if (_disposed || _mediaUse is not { } use) return;
 
+        RefreshScenes();
+        QueueGroups();
         string[] files = [.. use.GetUses().Select(item => item.Path).Distinct(s_paths)];
         if (!rescan && _askedFiles?.SequenceEqual(files) == true) return;
 

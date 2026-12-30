@@ -1004,6 +1004,12 @@
   <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
     <value>Nessun file multimediale non usato</value>
   </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Sostituisci il file dell’elemento selezionato</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Genera proxy</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Sono visualizzati i primi {0} file.</value>
   </data>

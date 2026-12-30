@@ -2762,6 +2762,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
     <value>没有未使用的素材</value>
   </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>替换所选元素的素材</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>生成代理</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>正在显示前 {0} 个文件。</value>
   </data>

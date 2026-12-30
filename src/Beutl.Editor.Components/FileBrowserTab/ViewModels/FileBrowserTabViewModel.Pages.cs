@@ -132,7 +132,7 @@ public sealed partial class FileBrowserTabViewModel
     }
 
     // Whether there is anything for the page of the project, shown or not.
-    internal bool HasMedia => MediaFileItems.Count > 0 || OtherUsedItems.Count > 0;
+    internal bool HasMedia => MediaFileItems.Count > 0 || OtherUsedItems.Count > 0 || SceneItems.Count > 0;
 
     private void ChoosePage()
     {
@@ -235,7 +235,9 @@ public sealed partial class FileBrowserTabViewModel
     {
         SearchWords words = SearchWords.Parse(SearchText.Value);
         IReadOnlyList<FileSystemItemViewModel> items = Sort(
-            MediaFileItems.Concat(OtherUsedItems).Where(item => words.Match(item.FileName) && (!ShowsUnusedOnly.Value || !IsUsed(item))),
+            MediaFileItems.Concat(OtherUsedItems).Where(item => words.Match(item.FileName) && (!ShowsUnusedOnly.Value || !IsUsed(item)))
+                // Which scenes are used in others is not looked for.
+                .Concat(SceneItems.Where(item => words.Match(item.Name.Value) && !ShowsUnusedOnly.Value)),
             ProjectSort.Value);
         bool isRows = ViewMode.Value != FileBrowserViewMode.Icon;
         if (IsWide.Value)

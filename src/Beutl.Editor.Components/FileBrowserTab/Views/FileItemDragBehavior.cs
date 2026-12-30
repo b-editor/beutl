@@ -68,7 +68,8 @@ public class FileItemDragBehavior : Behavior<Control>
             return;
 
         if (e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
-            && sender is Control { DataContext: FileSystemItemViewModel item })
+            && sender is Control { DataContext: FileSystemItemViewModel item }
+            && (item.IsDirectory || item.IsFile))
         {
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);

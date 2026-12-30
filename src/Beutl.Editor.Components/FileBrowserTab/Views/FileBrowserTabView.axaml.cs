@@ -316,6 +316,7 @@ public partial class FileBrowserTabView : UserControl
             {
                 FileKind.Image when viewModel.IsWide.Value => Icon.Image,
                 FileKind.Audio when viewModel.IsWide.Value => Icon.MusicNote1,
+                FileKind.Scene when viewModel.IsWide.Value => Icon.Filmstrip,
                 FileKind.Other when viewModel.IsWide.Value => Icon.Document,
                 _ => Icon.VideoClip,
             };

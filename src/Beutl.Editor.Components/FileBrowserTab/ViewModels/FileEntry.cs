@@ -1,4 +1,6 @@
-﻿namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
+﻿using Beutl.ProjectSystem;
+
+namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
 // What a listing says about a file or a folder, read where the folder is enumerated.
 internal readonly record struct FileEntry(string Path, bool IsDirectory, DateTime AddedUtc = default, long Size = 0)
@@ -8,6 +10,9 @@ internal readonly record struct FileEntry(string Path, bool IsDirectory, DateTim
 
     // Used by the project, and not there.
     public bool IsMissing { get; init; }
+
+    // The scene that the file holds, of the project that is open.
+    public Scene? Scene { get; init; }
 
     public static FileEntry Place(string path) => new(path, true) { IsPlace = true };
 

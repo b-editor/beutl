@@ -11,6 +11,7 @@ internal enum FileKind
     Video,
     Image,
     Audio,
+    Scene,
     Other,
 }
 
@@ -33,6 +34,7 @@ internal static class FileKinds
         FileKind.Video => Strings.Video,
         FileKind.Image => MissingMediaStrings.Image,
         FileKind.Audio => Strings.Audio,
+        FileKind.Scene => Strings.Scene,
         _ => Strings.Others,
     };
 }

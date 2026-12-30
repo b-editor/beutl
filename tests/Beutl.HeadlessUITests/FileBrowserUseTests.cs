@@ -6,14 +6,18 @@ using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Language;
+using Beutl.Media.Proxy;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
@@ -124,6 +128,99 @@ public sealed class FileBrowserUseTests
         HeadlessTestHelpers.Settle();
         Assert.That(
             editor.GetRequiredService<IEditorSelection>().SelectedElements.Select(element => element.ZIndex.Value), Is.EquivalentTo(new[] { 0, 1 }));
+    }
+
+    [AvaloniaTest]
+    public async Task The_selected_element_gets_another_file_in_one_step()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("use-replace");
+        string first = Image(TestShell.ProjectRoot(editor), "first.png");
+        string second = Image(TestShell.ProjectRoot(editor), "second.png");
+        await AddAsync(editor, first);
+        Element element = scene.Children.Single();
+        using var tab = new Tab(editor);
+        await tab.WaitForUseAsync(first, true);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        selection.Select(null);
+        Assert.That(tab.Browser.CanReplaceSelected(tab.Item(second)), Is.False, "Nothing is selected.");
+
+        selection.Select(element);
+        Assert.That(tab.Browser.CanReplaceSelected(tab.Item(second)), Is.True);
+        MediaTime length = element.Length.Value;
+        await tab.Browser.ReplaceSelectedAsync(tab.Item(second));
+        SourceImage image = element.Objects.OfType<SourceImage>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(second));
+            Assert.That(element.Length.Value, Is.EqualTo(length));
+        });
+        editor.HistoryManager.Undo();
+        Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(first));
+
+        element.IsLocked.Value = true;
+        Assert.That(tab.Browser.CanReplaceSelected(tab.Item(second)), Is.False, "The element is locked.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_proxy_is_offered_for_a_video_without_one()
+    {
+        string video = Path.Combine(_outside, "clip.mp4");
+        await File.WriteAllBytesAsync(video, new byte[64]);
+        string image = Image(_outside, "still.png");
+        var queue = new Mock<IProxyJobQueue>();
+        var store = new Mock<IProxyStore>();
+        queue.Setup(x => x.Pending()).Returns([]);
+        store.Setup(x => x.Enumerate()).Returns([]);
+        Mock<IEditorContext> context = TestShell.CreateEditorContextMock();
+        context.Setup(x => x.GetService(typeof(IProxyJobQueue))).Returns(queue.Object);
+        context.Setup(x => x.GetService(typeof(IProxyStore))).Returns(store.Object);
+        using var browser = new FileBrowserTabViewModel(context.Object);
+        browser.RootPath.Value = _outside;
+        FileSystemItemViewModel clip = browser.Items.Single(item => item.FullPath == video);
+        FileSystemItemViewModel still = browser.Items.Single(item => item.FullPath == image);
+        Assert.Multiple(() =>
+        {
+            Assert.That(browser.CanGenerateProxy(clip), Is.True);
+            Assert.That(browser.CanGenerateProxy(still), Is.False);
+        });
+
+        await browser.GenerateProxiesAsync([clip, still]);
+        queue.Verify(
+            x => x.EnqueueAsync(It.Is<ProxyFingerprint>(source => source.AbsolutePath == ProxyFingerprint.ResolveComparableKey(video)), It.IsAny<ProxyPreset>(), 1, default, default), Times.Once);
+        Assert.That(queue.Invocations.Count(call => call.Method.Name == nameof(IProxyJobQueue.EnqueueAsync)), Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task Another_scene_of_the_project_can_be_put_at_the_playhead()
+    {
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("use-scenes");
+        string root = TestShell.ProjectRoot(editor);
+        var opening = new Scene(320, 240, "Opening") { Uri = new Uri(Path.Combine(root, "opening", "opening.scene")), Duration = { Value = MediaTime.FromSeconds(10) } };
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(opening);
+        using var tab = new Tab(editor);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.Browser.Groups.Value.Any(group => group.Title == Strings.Scene));
+        HeadlessTestHelpers.Render(3);
+
+        FileSystemItemViewModel item = tab.Browser.SceneItems.Single();
+        FAMenuFlyout menu = tab.View.CreateFileMenu(tab.Browser, item, tab.View.FindEntry(item));
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Title, Is.EqualTo("Opening"));
+            Assert.That(item.DurationText.Value, Is.EqualTo("0:10"));
+            Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(entry => entry.Tag), Is.EqualTo(new[] { "Add", "OpenScene" }));
+        });
+
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
+        await tab.Browser.AddAsync([item], tab.View, new Beutl.Editor.Components.Helpers.CaptionTemplateChooser());
+        Element element = scene.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+            Assert.That(
+                ((ReferenceExpression<Scene?>)element.Objects.OfType<SceneDrawable>().Single().ReferencedScene.Expression!).ObjectId, Is.EqualTo(opening.Id.Value));
+        });
     }
 
     private static async Task AddAsync(EditViewModel editor, string image, int layer = 0)

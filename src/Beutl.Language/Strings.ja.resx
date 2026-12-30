@@ -999,6 +999,12 @@
   <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
     <value>未使用の素材はありません</value>
   </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>選択中の要素の素材を差し替え</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>プロキシを生成</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>最初の {0} 件を表示しています。</value>
   </data>
