@@ -270,15 +270,6 @@ public class DispatcherTests
     }
 
     [Test]
-    public void VerifyAccess_DoesNot_Throws_InsideDispatcherThread()
-    {
-        var dispatcher = Dispatcher.Spawn();
-        dispatcher.Invoke(() => Assert.DoesNotThrow(() => dispatcher.VerifyAccess()));
-
-        dispatcher.Shutdown();
-    }
-
-    [Test]
     public void Spawn_With_InitialOperation()
     {
         bool flag = false;

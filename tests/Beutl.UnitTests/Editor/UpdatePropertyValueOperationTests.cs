@@ -165,24 +165,26 @@ public class UpdatePropertyValueOperationTests
         Assert.That(engineObj.FloatValue.Value, Is.EqualTo(50f));
     }
 
-    [Test]
-    public void Apply_WithEnginePropertyAnimation_ShouldSetAnimation()
+    [TestCase("FloatValue.Animation")]
+    [TestCase("Parent.Child.FloatValue.Animation")]
+    public void Apply_WithAnimationPath_ShouldSetAnimation(string propertyPath)
     {
         var engineObj = new TestAnimatableEngineObject();
         var animation = new KeyFrameAnimation<float>();
-        var op = CreateOp<KeyFrameAnimation<float>?>(engineObj, "FloatValue.Animation", animation, null);
+        var op = CreateOp<KeyFrameAnimation<float>?>(engineObj, propertyPath, animation, null);
 
         op.Apply();
 
         Assert.That(engineObj.FloatValue.GetKeyFrameAnimation(), Is.SameAs(animation));
     }
 
-    [Test]
-    public void Apply_WithEnginePropertyExpression_ShouldSetExpression()
+    [TestCase("FloatValue.Expression")]
+    [TestCase("Parent.Child.FloatValue.Expression")]
+    public void Apply_WithExpressionPath_ShouldSetExpression(string propertyPath)
     {
         var engineObj = new TestAnimatableEngineObject();
         var expression = new TestExpression<float>(100f);
-        var op = CreateOp<IExpression<float>?>(engineObj, "FloatValue.Expression", expression, null);
+        var op = CreateOp<IExpression<float>?>(engineObj, propertyPath, expression, null);
 
         op.Apply();
 
@@ -343,32 +345,6 @@ public class UpdatePropertyValueOperationTests
     #endregion
 
     #region PropertyPath Parsing Tests
-
-    [Test]
-    public void Apply_WithDeeplyNestedAnimationPath_ShouldParseCorrectly()
-    {
-        // "Parent.Child.FloatValue.Animation" should identify "FloatValue" as property name
-        var engineObj = new TestAnimatableEngineObject();
-        var animation = new KeyFrameAnimation<float>();
-        var op = CreateOp<KeyFrameAnimation<float>?>(engineObj, "Parent.Child.FloatValue.Animation", animation, null);
-
-        op.Apply();
-
-        Assert.That(engineObj.FloatValue.GetKeyFrameAnimation(), Is.SameAs(animation));
-    }
-
-    [Test]
-    public void Apply_WithDeeplyNestedExpressionPath_ShouldParseCorrectly()
-    {
-        // "Parent.Child.FloatValue.Expression" should identify "FloatValue" as property name
-        var engineObj = new TestAnimatableEngineObject();
-        var expression = new TestExpression<float>(100f);
-        var op = CreateOp<IExpression<float>?>(engineObj, "Parent.Child.FloatValue.Expression", expression, null);
-
-        op.Apply();
-
-        Assert.That(engineObj.FloatValue.Expression, Is.SameAs(expression));
-    }
 
     #endregion
 

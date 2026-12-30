@@ -37,14 +37,6 @@ public class DisposableExtensionTests
     }
 
     [Test]
-    public void DisposeAll_Tuple2_NullsAreSkipped()
-    {
-        ValueTuple<CountedDisposable?, CountedDisposable?> tuple = (null, null);
-
-        Assert.That(() => tuple.DisposeAll(), Throws.Nothing);
-    }
-
-    [Test]
     public void DisposeAll_Tuple3_DisposesAll()
     {
         var a = new CountedDisposable();

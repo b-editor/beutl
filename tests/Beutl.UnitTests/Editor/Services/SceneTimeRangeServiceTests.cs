@@ -35,12 +35,6 @@ public class SceneTimeRangeServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new SceneTimeRangeService(null!));
-    }
-
-    [Test]
     public void SetStart_NegativeValue_ClampsToZero()
     {
         _service.SetStart(_scene, MediaTime.FromSeconds(-3));

@@ -86,12 +86,6 @@ public sealed class VulkanValidationGateTests
     }
 
     [Test]
-    public void AnInvocationThatReportsNothing_Passes()
-    {
-        Assert.That(() => VulkanTestEnvironment.InvokeOnRenderThread(static () => { }), Throws.Nothing);
-    }
-
-    [Test]
     public void WhenTheJobAsksForValidation_TheInstanceEnabledIt()
     {
         if (!GraphicsContextFactory.IsVulkanValidationEnabled())

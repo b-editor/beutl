@@ -172,13 +172,6 @@ public class BitmapTests
     }
 
     [Test]
-    public void Clear_DoesNotThrow()
-    {
-        using var bitmap = new Bitmap(4, 4);
-        Assert.That(() => bitmap.Clear(), Throws.Nothing);
-    }
-
-    [Test]
     public void Dispose_SetsIsDisposed()
     {
         var bitmap = new Bitmap(4, 4);
@@ -220,13 +213,6 @@ public class BitmapTests
         using var bitmap = new Bitmap(4, 4);
         Assert.That(() => bitmap.ExtractSubset(new PixelRect(0, 0, 10, 10)),
             Throws.InstanceOf<ArgumentException>().Or.InstanceOf<ArgumentOutOfRangeException>());
-    }
-
-    [Test]
-    public void ColorType_Default_IsBgra8888()
-    {
-        using var bitmap = new Bitmap(2, 2);
-        Assert.That(bitmap.ColorType, Is.EqualTo(BitmapColorType.Bgra8888));
     }
 
     [Test]

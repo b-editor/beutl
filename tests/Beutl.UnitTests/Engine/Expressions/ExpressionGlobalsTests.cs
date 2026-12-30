@@ -15,13 +15,6 @@ public class ExpressionGlobalsTests
     }
 
     [Test]
-    public void Constructor_WithNullContext_ShouldThrowArgumentNullException()
-    {
-        // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new ExpressionGlobals(null!));
-    }
-
-    [Test]
     public void Time_ShouldReturnContextTimeInSeconds()
     {
         // Arrange

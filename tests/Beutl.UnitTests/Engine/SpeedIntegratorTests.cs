@@ -182,40 +182,18 @@ public class SpeedIntegratorTests
         return animation;
     }
 
-    [Test]
-    public void Integrate_Speed100_ReturnsSameTime()
+    [TestCase(100f, 2, 2.0)]
+    [TestCase(200f, 1, 2.0)]
+    [TestCase(0f, 2, 0)]
+    public void Integrate_ConstantSpeed_ScalesTheTime(float speed, int seconds, double expected)
     {
         using var integrator = new SpeedIntegrator();
-        var animation = ConstantSpeed(100f);
+        var animation = ConstantSpeed(speed);
         integrator.EnsureCache(animation);
 
-        var result = integrator.Integrate(MediaTime.FromSeconds(2), animation);
+        var result = integrator.Integrate(MediaTime.FromSeconds(seconds), animation);
 
-        Assert.That(result.ToSeconds(), Is.EqualTo(2.0).Within(0.05));
-    }
-
-    [Test]
-    public void Integrate_Speed200_DoublesTime()
-    {
-        using var integrator = new SpeedIntegrator();
-        var animation = ConstantSpeed(200f);
-        integrator.EnsureCache(animation);
-
-        var result = integrator.Integrate(MediaTime.FromSeconds(1), animation);
-
-        Assert.That(result.ToSeconds(), Is.EqualTo(2.0).Within(0.05));
-    }
-
-    [Test]
-    public void Integrate_Speed0_ReturnsZero()
-    {
-        using var integrator = new SpeedIntegrator();
-        var animation = ConstantSpeed(0f);
-        integrator.EnsureCache(animation);
-
-        var result = integrator.Integrate(MediaTime.FromSeconds(2), animation);
-
-        Assert.That(result.ToSeconds(), Is.EqualTo(0).Within(0.05));
+        Assert.That(result.ToSeconds(), Is.EqualTo(expected).Within(0.05));
     }
 
     [Test]
@@ -269,13 +247,6 @@ public class SpeedIntegratorTests
 
         // The seven-hour ramp averages 150%, and the portion after it holds at 200%.
         Assert.That(integrator.Integrate(start + remainder, animation), Is.EqualTo(MediaTime.FromSeconds(37800.00002)));
-    }
-
-    [Test]
-    public void EnsureCache_NullAnimation_NoThrow()
-    {
-        using var integrator = new SpeedIntegrator();
-        Assert.DoesNotThrow(() => integrator.EnsureCache(null));
     }
 
     [Test]

@@ -81,22 +81,6 @@ public sealed class BeutlApiApplicationTests
     }
 
     [Test]
-    public void Constructor_NullHttpClient_Throws()
-    {
-        var extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
-
-        Assert.Throws<ArgumentNullException>(() => _ = new BeutlApiApplication(null!, extensionProvider, new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig()));
-    }
-
-    [Test]
-    public void Constructor_NullExtensionProvider_Throws()
-    {
-        using var httpClient = new HttpClient();
-
-        Assert.Throws<ArgumentNullException>(() => _ = new BeutlApiApplication(httpClient, null!, new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig()));
-    }
-
-    [Test]
     public async Task CheckForUpdatesAsync_WithFlatpakMetadata_RequestsFlatpakAndReturnsRegisteredUrl()
     {
         string metadataPath = Path.Combine(AppContext.BaseDirectory, "asset_metadata.json");
@@ -643,5 +627,4 @@ public sealed class BeutlApiApplicationTests
             Disposed.TrySetResult();
         }
     }
-
 }

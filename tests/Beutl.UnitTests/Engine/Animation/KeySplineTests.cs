@@ -171,18 +171,12 @@ public class KeySplineTests
         Assert.That(isValid, Is.False);
     }
 
-    [Test]
-    public void GetSplineProgress_AtZero_IsZero()
+    [TestCase(0f, 1e-6)]
+    [TestCase(1f, 1e-3)]
+    public void GetSplineProgress_AtAnEnd_ReturnsTheEnd(float progress, double tolerance)
     {
         var keySpline = new KeySpline(0.42f, 0f, 0.58f, 1f);
-        Assert.That(keySpline.GetSplineProgress(0f), Is.EqualTo(0f).Within(1e-6));
-    }
-
-    [Test]
-    public void GetSplineProgress_AtOne_IsOne()
-    {
-        var keySpline = new KeySpline(0.42f, 0f, 0.58f, 1f);
-        Assert.That(keySpline.GetSplineProgress(1f), Is.EqualTo(1f).Within(1e-3));
+        Assert.That(keySpline.GetSplineProgress(progress), Is.EqualTo(progress).Within(tolerance));
     }
 
     [TestCase(-0.25f, 0f)]

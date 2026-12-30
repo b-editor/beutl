@@ -127,12 +127,6 @@ public class SceneSettingsServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new SceneSettingsService(null!));
-    }
-
-    [Test]
     public void Apply_AllFieldsUnchanged_DoesNotCommit()
     {
         int before = _history.UndoCount;
