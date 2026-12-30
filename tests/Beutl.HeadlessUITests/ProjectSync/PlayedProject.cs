@@ -39,8 +39,8 @@ internal sealed class PlayedProject
     // What the picture of a number looks like to whoever receives it.
     public Func<byte, Bitmap> Draw { get; set; } = static number => new Bitmap(number, 1);
 
-    // Why nothing can be decoded, if so.
-    public Exception? DecoderFailure { get; set; }
+    // Nothing is decoded before that, and nothing at all when it fails.
+    public Task DecoderReady { get; set; } = Task.CompletedTask;
 
     // The end of the computer that uses the project, which has neither a decoder nor a sound device.
     public OtherProjectStream CreateStream(OtherProjectSession session) => new(session)
@@ -54,8 +54,7 @@ internal sealed class PlayedProject
 
     private sealed class Decoder(PlayedProject project) : IPreviewDecoder
     {
-        public Task PrepareAsync(CancellationToken cancellationToken)
-            => project.DecoderFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+        public Task PrepareAsync(CancellationToken cancellationToken) => project.DecoderReady.WaitAsync(cancellationToken);
 
         public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken) => Task.FromResult<Bitmap?>(project.Draw(packet[1]));
 

@@ -98,7 +98,8 @@ internal sealed partial class MobilePreviewServer : IAsyncDisposable
                 {
                     SendToViewer(client.Id, new
                     {
-                        type = "error", message = "encoding-failed",
+                        type = "error",
+                        message = "encoding-failed",
                         component = error is FFmpegLibrariesNotFoundException ? ComputerExportServices.FFmpegId : null,
                     });
                 }

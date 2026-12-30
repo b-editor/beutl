@@ -33,6 +33,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     // The last frame that the window has not shown yet.
     private Ref<Bitmap>? _arrived;
     private bool _isShowing;
+    // The last thing that the user has asked for, which this computer may not be able to do.
     private bool _wantsToPlay;
     // The other computer is asked to install FFmpeg, or has not been able to.
     private bool _isInstallingThere;
@@ -67,10 +68,11 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         editor.Sought += Seek;
 
         PlayPause = isOpen.ToReactiveCommandSlim().WithSubscribe(() => _ = PlayPauseAsync()).DisposeWith(_disposables);
-        Next = isOpen.ToReactiveCommandSlim().WithSubscribe(() => _ = player.StepAsync(1)).DisposeWith(_disposables);
-        Previous = isOpen.ToReactiveCommandSlim().WithSubscribe(() => _ = player.StepAsync(-1)).DisposeWith(_disposables);
-        Start = isOpen.ToReactiveCommandSlim().WithSubscribe(() => Seek(MediaTime.Zero)).DisposeWith(_disposables);
-        End = isOpen.ToReactiveCommandSlim().WithSubscribe(() => Seek(player.LastFrame)).DisposeWith(_disposables);
+        // The playhead moves also while the other computer is away. The frame there shows once it is back.
+        Next = new ReactiveCommandSlim().WithSubscribe(() => _ = player.StepAsync(1)).DisposeWith(_disposables);
+        Previous = new ReactiveCommandSlim().WithSubscribe(() => _ = player.StepAsync(-1)).DisposeWith(_disposables);
+        Start = new ReactiveCommandSlim().WithSubscribe(() => Seek(MediaTime.Zero)).DisposeWith(_disposables);
+        End = new ReactiveCommandSlim().WithSubscribe(() => Seek(player.LastFrame)).DisposeWith(_disposables);
 
         player.Stream.PictureShown += OnPictureShown;
         player.Stream.State.Subscribe(OnStreamChanged).DisposeWith(_disposables);
@@ -175,9 +177,10 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     {
         try
         {
+            // It can take until after this to find out that FFmpeg is missing.
+            _wantsToPlay = !_player.IsPlaying.Value;
             if (_player.Stream.State.Value == OtherProjectStreamState.NeedsFFmpeg)
             {
-                _wantsToPlay = true;
                 ShowNotice();
                 // It may have been installed without Beutl.
                 if (FFmpeg is { } installer && await installer.FindInstalledAsync() is null || _isDisposed) return;
@@ -217,7 +220,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     {
         if (state == OtherProjectStreamState.Connecting) _patience.Start();
         else _patience.Stop();
-        if (state == OtherProjectStreamState.Connected) _wantsToPlay = _hasFailedThere = false;
+        if (state == OtherProjectStreamState.Connected) _hasFailedThere = false;
         // Another try after a failure says so at once.
         ShowNotice(isPatient: Notice.Value is null);
     }

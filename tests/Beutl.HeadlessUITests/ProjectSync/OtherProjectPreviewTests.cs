@@ -182,10 +182,13 @@ public sealed class OtherProjectPreviewTests
         await UntilAskedAsync("seek 6");
         _window.Window.MouseMove(At(8), RawInputModifiers.LeftMouseButton);
         await UntilAskedAsync("seek 8");
-        _window.Window.MouseUp(At(8), MouseButton.Left);
+        // The way can go on beside the ruler, and end there.
+        _window.Window.MouseMove(At(7) + new Point(0, 60), RawInputModifiers.LeftMouseButton);
+        await UntilAskedAsync("seek 7");
+        _window.Window.MouseUp(At(7) + new Point(0, 60), MouseButton.Left);
         _window.Window.MouseMove(At(2));
         HeadlessTestHelpers.Settle();
-        Assert.That(Playback.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(8)));
+        Assert.That(Playback.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
         // Beside the ruler, nothing can be moved or picked.
         _window.Window.MouseDown(At(2) + new Point(0, 60), MouseButton.Left);
         _window.Window.MouseUp(At(2) + new Point(0, 60), MouseButton.Left);
@@ -287,7 +290,7 @@ public sealed class OtherProjectPreviewTests
         TestShell.Components.Register(ffmpeg);
         try
         {
-            There.DecoderFailure = new FFmpegLibrariesNotFoundException("There is no FFmpeg.");
+            There.DecoderReady = Task.FromException(new FFmpegLibrariesNotFoundException("There is no FFmpeg."));
             await OpenAsync(connects: false);
             await UntilAsync(() => There.Asked.Contains("close"), "Nobody notices");
             Assert.That(ReadNotice(), Is.EqualTo(SyncStrings.ViewOnly));
@@ -299,7 +302,7 @@ public sealed class OtherProjectPreviewTests
             Shown.Notice.Value.Action!();
             await UntilAsync(() => Shown.Notice.Value?.ActionText == ExportStrings.Installing, "Nobody installs it");
 
-            There.DecoderFailure = null;
+            There.DecoderReady = Task.CompletedTask;
             release.SetResult();
             await UntilAsync(() => ReadNotice() == SyncStrings.ViewOnly, "It still says so");
             await UntilShownAsync(3);
@@ -309,6 +312,20 @@ public sealed class OtherProjectPreviewTests
         {
             TestShell.Components.Unregister(ffmpeg);
         }
+    }
+
+    // The user can be faster than this computer finds out.
+    [AvaloniaTest]
+    public async Task FFmpeg_is_asked_for_also_when_the_user_has_played_at_once()
+    {
+        var decoder = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        There.DecoderReady = decoder.Task;
+        await OpenAsync(connects: false);
+        Playback.TogglePlaying();
+        await UntilAsync(() => There.Asked.Contains("play"), "It does not play once the two are connected");
+        decoder.SetException(new FFmpegLibrariesNotFoundException("There is no FFmpeg."));
+        await UntilAsync(() => ReadNotice() == SyncStrings.Stream_NeedsFFmpeg, "Nobody says what is missing");
+        Assert.That(Playback.IsPlaying.Value, Is.False);
     }
 
     [AvaloniaTest]
@@ -344,6 +361,12 @@ public sealed class OtherProjectPreviewTests
         Assert.That(ReadCenter().G, Is.InRange(100, 150), "It is half of the light ground behind it.");
         Assert.That(Playback.Frame.Value?.Value.Width, Is.EqualTo(2));
         Assert.That(Playback.PlayPause.CanExecute(), Is.False);
+        // The frame there shows once the computer is back.
+        TakeAsked();
+        Press("PART_NextButton");
+        Assert.That(Shown.Timeline.CurrentTime.Value.ToSeconds(), Is.EqualTo(1 / 30.0).Within(1e-6));
+        await _window.Studio.StartAsync();
+        await UntilAsync(() => There.Asked.Contains("seek 0.033"), "Nobody asks for the frame at the playhead");
 
         (int R, int G, int B) ReadCenter()
         {
