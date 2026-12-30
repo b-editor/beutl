@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -186,6 +187,61 @@ public sealed partial class ElementPanelTests
         linear.EndPoint.Value = At(1, 0);
         HeadlessTestHelpers.Render(3);
         Assert.That(window.Text(GraphicsStrings.Angle), Is.EqualTo("0"), "The field follows the points.");
+    }
+
+    // #6485: each step of a drag of the angle writes the two points, and the first one adds their keyframes on frame 22,
+    // where the spline of each passes its end.
+    [AvaloniaTest]
+    public async Task A_drag_of_the_angle_next_to_where_the_spline_passes_its_end_ends_as_typing_its_last_angle_does()
+    {
+        using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        float angle = 0;
+        float[] dragged = await TurnAsync((panel, window) =>
+        {
+            Drag(panel, HeadlessTestHelpers.Center(window.Field(GraphicsStrings.Angle), panel.Window), new Vector(60, 0));
+            angle = ((NumberEditorViewModel<float>)window.Field(GraphicsStrings.Angle).DataContext!).Value.Value;
+        });
+        float[] typed = await TurnAsync((panel, window) => panel.Type(window.Field(GraphicsStrings.Angle), $"{angle}"));
+
+        Assert.That(dragged, Is.EqualTo(typed).Within(1e-3));
+
+        // Turns the line of a gradient, and gives the points of its keyframes and the shares of their easings.
+        async Task<float[]> TurnAsync(Action<Panel_, BrushWindow> turn)
+        {
+            static KeyFrameAnimation<RelativePoint> Moving(RelativePoint from, RelativePoint to) => new()
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<RelativePoint> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = from } },
+                    new KeyFrame<RelativePoint>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = to },
+                        Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f) },
+                    },
+                },
+            };
+            var linear = WithStops(new LinearGradientBrush());
+            linear.StartPoint.SetKeyFrameAnimation(Moving(At(0, 0), At(0, 0.5f)));
+            linear.EndPoint.SetKeyFrameAnimation(Moving(At(1, 1), At(1, 0.5f)));
+            using Panel_ panel = await Panel_.OpenAsync(() => Filled(linear));
+            Beutl.Controls.ControlConfiguration.SetConfiguration(panel.Window, TestShell.Configuration);
+            panel.Clock.Seek(MediaTime.FromFrames(22, new Rational(30, 1)));
+            HeadlessTestHelpers.Settle();
+            var window = new BrushWindow(panel);
+            int steps = panel.History.UndoCount;
+
+            turn(panel, window);
+
+            Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
+            return
+            [
+                .. new[] { linear.StartPoint, linear.EndPoint }
+                    .SelectMany(property => property.GetKeyFrameAnimation()!.KeyFrames.Cast<KeyFrame<RelativePoint>>())
+                    .SelectMany(key => new[] { key.Value.Value.Point.X, key.Value.Value.Point.Y }
+                        .Concat(key.Easing.Value is SplineEasing easing ? [easing.Y1, easing.Y2] : Array.Empty<float>())),
+            ];
+        }
     }
 
     [AvaloniaTest]
