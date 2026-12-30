@@ -75,6 +75,30 @@ public class SceneInputValueTests
     }
 
     [Test]
+    public void A_value_for_one_of_two_joined_properties_leaves_the_other_to_the_scene()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 }, Height = { Value = 20 } };
+        SceneInput input = AddInput(inner, "Size", sceneHolder, nameof(RectShape.Width), nameof(RectShape.Height));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) },
+            Height = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Height)) },
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+            [CreateValue(input.Id.Value, new RectShape { Width = { Value = 111 }, Height = { Value = 222 } }, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        RectShape.Resource shown = ShapeResource(
+            DrawableResource(compositor.EvaluateGraphics(MediaTime.Zero), drawable).Frame!.Value, follower);
+
+        Assert.That((shown.Width, shown.Height), Is.EqualTo((111f, 20f)));
+    }
+
+    [Test]
     public void Placement_value_keyframes_count_from_the_start_of_the_placed_element()
     {
         Scene inner = NewScene("inner", start: Seconds(5));
@@ -656,6 +680,12 @@ public class SceneInputValueTests
             IReadOnlySet<string> sceneFiles = ProxySourceEnumerator.EnumerateFileSources(outer);
             IEnumerable<string> elementFiles = ProxySourceEnumerator.EnumerateFileSources(element)
                 .Select(source => Path.GetFileName(source.Uri.LocalPath));
+            // The frame leaves a value out until the scene has its input.
+            string[] RenderedFiles() =>
+                [.. ProxySourceEnumerator.EnumerateFileSources(element, skipDisabledElements: true).Select(source => Path.GetFileName(source.Uri.LocalPath))];
+            string[] renderedWithoutInput = RenderedFiles();
+            SceneInput input = AddInput(inner, "Picture", new SourceImage(), nameof(SourceImage.Source));
+            drawable.InputValues.Single().InputId.Value = input.Id.Value;
 
             Assert.Multiple(() =>
             {
@@ -663,6 +693,8 @@ public class SceneInputValueTests
                     valueHolder.Id.Value, nameof(SourceImage.Source), imageSource.Uri)));
                 Assert.That(sceneFiles.Select(Path.GetFileName), Does.Contain("placement.png"));
                 Assert.That(elementFiles, Does.Contain("placement.png"));
+                Assert.That(renderedWithoutInput, Is.Empty);
+                Assert.That(RenderedFiles(), Is.EqualTo(new[] { "placement.png" }));
                 Assert.That(drawable.InputValues, Has.Count.EqualTo(1));
             });
         }

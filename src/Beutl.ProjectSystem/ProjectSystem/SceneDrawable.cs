@@ -42,6 +42,10 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
 
+    // Hidden, but a list like any other for what edits the drawable.
+    internal override bool IsBaseField(IProperty property)
+        => !ReferenceEquals(property, InputValues) && base.IsBaseField(property);
+
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
@@ -206,15 +210,12 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         {
             if (obj.InputValues.Count == 0) return null;
 
-            Dictionary<Guid, CoreObject>? standIns = null;
+            Dictionary<Guid, IReadOnlyList<IProperty>>? standIns = null;
             foreach (SceneInputValue value in obj.InputValues)
             {
                 // The scene's own value shows where it has no such input, and while the type of this holder is missing.
-                if (value.Holder.Value is { } standIn and not IFallback
-                    && scene.Inputs.FirstOrDefault(input => input.Id.Value == value.InputId.Value)?.Holder.Value is { } holder)
-                {
-                    (standIns ??= []).TryAdd(holder.Id.Value, standIn);
-                }
+                if (value.GetValueProperties() is { Count: > 0 } properties && value.FindInput(scene)?.Holder.Value is { } holder)
+                    (standIns ??= []).TryAdd(holder.Id.Value, properties);
             }
 
             return standIns is null ? null : new ObjectSubstitution(standIns, timeOffset, outer);

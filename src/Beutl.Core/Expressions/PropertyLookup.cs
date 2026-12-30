@@ -83,12 +83,10 @@ public class PropertyLookup(ICoreObject root)
         return TryReadValue(FindProperty(coreObject, propertyName), context, out value);
     }
 
-    // What an expression gets that refers to a property of an object that another one stands in for, or false when none does.
+    // What an expression gets that refers to a property that another one stands in for, or false when none does.
     internal static bool TryReadStandIn<T>(Guid id, string propertyName, EvaluationContext context, out T? value)
     {
-        if (context.Substitution is { } substitution
-            && substitution.TryGetStandIn(id, out CoreObject standIn)
-            && FindProperty(standIn, propertyName) is { } property)
+        if (context.Substitution is { } substitution && substitution.FindStandIn(id, propertyName) is { } property)
         {
             var standInContext = new EvaluationContext(context.Time + substitution.TimeOffset) { Substitution = substitution.Outer };
             return TryReadValue(property, standInContext, out value);

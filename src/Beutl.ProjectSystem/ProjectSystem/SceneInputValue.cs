@@ -12,4 +12,7 @@ public sealed partial class SceneInputValue : SceneInputContent
 
     // The Id of the SceneInput whose value this gives the scene.
     public IProperty<Guid> InputId { get; } = Property.CreateValue(Guid.Empty);
+
+    // That input, or null where scene has none.
+    internal SceneInput? FindInput(Scene scene) => scene.Inputs.FirstOrDefault(input => input.Id.Value == InputId.Value);
 }
