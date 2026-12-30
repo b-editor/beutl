@@ -22,6 +22,10 @@
         <Style Selector="Grid.line.caution">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
+        <!-- As ProjectListView, which sets the class, colors the other texts of such a row. -->
+        <Style Selector="views|ProjectListView.highContrast ListBoxItem:selected Grid.line, views|ProjectListView.highContrast ListBoxItem:pointerover Grid.line, views|ProjectListView.highContrast ListBoxItem:pressed Grid.line">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
         <Style Selector="views|CutTextPanel > TextBlock">
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="TextWrapping" Value="NoWrap" />
