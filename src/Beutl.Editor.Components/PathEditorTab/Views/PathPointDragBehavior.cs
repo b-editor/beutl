@@ -475,9 +475,9 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         {
             (KeyFrame<BtlPoint>? previous, KeyFrame<BtlPoint>? next) =
                 AnimationOperations.FindKeyFramePair(animation, viewTime, rate);
-            return new(property, segment, previous, next);
+            return new(property, segment, previous, next, rate);
         }
 
-        return new(property, segment, null, null, viewTime);
+        return new(property, segment, null, null, rate, viewTime);
     }
 }

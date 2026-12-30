@@ -170,11 +170,14 @@ public partial class PlayerView
         }
 
         // キーフレームがない場合はfalseを返す
-        private static bool SetKeyFrameValue<T>(KeyFrameState<T>? keyframes, Func<T, T> add)
+        private bool SetKeyFrameValue<T>(KeyFrameState<T>? keyframes, Func<T, T> add)
         {
             if (keyframes?.Components is { } components)
             {
-                components.TransformValues(add, keyframes.Time);
+                if (components is IFrameComponentAnimation<T> onFrame)
+                    onFrame.TransformValuesOnFrame(add, keyframes.Time, EditViewModel.Scene.GetFrameRate());
+                else
+                    components.TransformValues(add, keyframes.Time);
                 return true;
             }
 

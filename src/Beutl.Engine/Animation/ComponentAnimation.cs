@@ -9,8 +9,8 @@ namespace Beutl.Animation;
 
 // A hierarchical container, not an EngineObject: its tracks inherit the owning object's time origin.
 public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IComponentAnimation,
-    IComponentAnimation<T>, IComponentKeyFrames<T>, IKeyFrameExpression, IComponentInterpolator<TComponent>,
-    ILoopContinuation<T>
+    IComponentAnimation<T>, IFrameComponentAnimation<T>, IComponentKeyFrames<T>, IKeyFrameExpression,
+    IComponentInterpolator<TComponent>, ILoopContinuation<T>
 {
     private static readonly ComponentSet<T, TComponent> s_set = ComponentAnimations.GetComponentSet<T, TComponent>();
     private readonly AnimatableProperty<TComponent>[] _components;
@@ -132,6 +132,12 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
 
     // Canvas drags shift both adjacent keys, as they do for an unsplit vector or point.
     public void TransformValues(Func<T, T> transform, MediaTime time)
+        => TransformValues(transform, time, null);
+
+    void IFrameComponentAnimation<T>.TransformValuesOnFrame(Func<T, T> transform, MediaTime time, Rational rate)
+        => TransformValues(transform, time, rate);
+
+    private void TransformValues(Func<T, T> transform, MediaTime time, Rational? rate)
     {
         T basis = EvaluateAt(time);
         for (int i = 0; i < _components.Length; i++)
@@ -141,8 +147,20 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
             TComponent Apply(TComponent value) => definition.Get(transform(definition.Set(basis, value)));
             if (component.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation)
             {
-                var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
-                if (after?.KeyTime.Value == animation.ToLocal(time)) before = null;
+                MediaTime local = animation.ToLocal(time);
+                if (rate is { } frameRate)
+                {
+                    MediaTime frame = local.RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
+                    if (animation.KeyFrames.FindKeyFrameOnFrame(frame, frameRate) is KeyFrame<TComponent> onFrame)
+                    {
+                        onFrame.Value.Value = Apply(onFrame.Value.Value!);
+                        continue;
+                    }
+                    local = frame;
+                }
+
+                var (before, after) = animation.GetPreviousAndNextKeyFrame(local);
+                if (after?.KeyTime.Value == local) before = null;
                 if (before is KeyFrame<TComponent> previous) previous.Value.Value = Apply(previous.Value.Value!);
                 if (after is KeyFrame<TComponent> next) next.Value.Value = Apply(next.Value.Value!);
             }

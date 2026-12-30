@@ -1115,7 +1115,10 @@ public partial class PlayerViewModel
 
         if (edited.GetPropertyAnimation() is IComponentAnimation<T> components)
         {
-            components.TransformValues(add, globalKeyTime);
+            if (components is IFrameComponentAnimation<T> onFrame)
+                onFrame.TransformValuesOnFrame(add, globalKeyTime, rate);
+            else
+                components.TransformValues(add, globalKeyTime);
             return;
         }
 

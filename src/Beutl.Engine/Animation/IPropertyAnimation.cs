@@ -32,6 +32,13 @@ public interface IComponentAnimation<T> : IComponentAnimation, IPropertyAnimatio
     void TransformValues(Func<T, T> transform, MediaTime time);
 }
 
+// Separated components moved at a timeline time by an editor: each track changes the keyframes of the frame its
+// time rounds to on its own clock, as a single keyframe animation does.
+internal interface IFrameComponentAnimation<T>
+{
+    void TransformValuesOnFrame(Func<T, T> transform, MediaTime time, Rational rate);
+}
+
 // Separated components read and written in the keyframes that an editor picks, as it finds them by the frames of its
 // scene and can add one.
 internal interface IComponentKeyFrames<T>

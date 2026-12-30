@@ -17,8 +17,10 @@ public sealed class PathPointDragState
         PathSegment target,
         KeyFrame<BtlPoint>? previous,
         KeyFrame<BtlPoint>? next,
+        Rational rate,
         MediaTime time = default)
     {
+        _rate = rate;
         _time = time;
         _startValue = property.Evaluate(new EvaluationContext(time));
         Previous = previous;
@@ -31,6 +33,7 @@ public sealed class PathPointDragState
         Animation = property.GetKeyFrameAnimation() as KeyFrameAnimation<BtlPoint>;
     }
 
+    private readonly Rational _rate;
     private readonly MediaTime _time;
     private readonly BtlPoint _startValue;
 
@@ -63,7 +66,10 @@ public sealed class PathPointDragState
         if (Property.GetPropertyAnimation() is IComponentAnimation<BtlPoint> components)
         {
             BtlVector change = PathEditorHelper.Round(_startValue + delta) - GetInterpolatedValue(_time);
-            components.TransformValues(value => value + change, _time);
+            if (components is IFrameComponentAnimation<BtlPoint> onFrame)
+                onFrame.TransformValuesOnFrame(value => value + change, _time, _rate);
+            else
+                components.TransformValues(value => value + change, _time);
         }
         else if (Previous == null && Next == null)
             Property.Value = PathEditorHelper.Round(OldValue + delta);
@@ -78,7 +84,10 @@ public sealed class PathPointDragState
     {
         if (Property.GetPropertyAnimation() is IComponentAnimation<BtlPoint> components)
         {
-            components.TransformValues(value => PathEditorHelper.Round(value + delta), _time);
+            if (components is IFrameComponentAnimation<BtlPoint> onFrame)
+                onFrame.TransformValuesOnFrame(value => PathEditorHelper.Round(value + delta), _time, _rate);
+            else
+                components.TransformValues(value => PathEditorHelper.Round(value + delta), _time);
         }
         else if (Previous == null && Next == null)
         {

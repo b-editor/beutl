@@ -112,7 +112,10 @@ public partial class PlayerView
             if (_keyFrames?.Components is { } components)
             {
                 BtlPoint offset = delta - _appliedDelta;
-                components.TransformValues(value => value + offset, _time);
+                if (components is IFrameComponentAnimation<BtlPoint> onFrame)
+                    onFrame.TransformValuesOnFrame(value => value + offset, _time, model.GetFrameRate());
+                else
+                    components.TransformValues(value => value + offset, _time);
                 _appliedDelta = delta;
             }
             else if (!KeyFrameDeltaHelper.ApplyDelta(_keyFrames?.Previous, _keyFrames?.Next,

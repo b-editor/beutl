@@ -32,6 +32,14 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class PreviewFrameToolTests
 {
+    private static async Task WaitForFrameRateChangeAsync(PlayerViewModel player)
+    {
+        // The scene's rate subscription hands its pause to the UI dispatcher; settle it first so the wait does not
+        // finish before that pause has started.
+        HeadlessTestHelpers.Settle();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaybackActive);
+    }
+
     [AvaloniaTest]
     public async Task PathEditorFollowsTheDisplayedFrameAcrossACut()
     {
@@ -51,6 +59,7 @@ public sealed class PreviewFrameToolTests
             foreach (Rational rate in new[] { new Rational(24), new Rational(30000, 1001) })
             {
                 scene.FrameRate.Value = rate;
+                await WaitForFrameRateChangeAsync(editor.Player);
                 MediaTime cut = MediaTime.FromFrames(3, rate);
                 path.Start.Value = cut;
                 path.Length.Value = cut;
@@ -127,6 +136,7 @@ public sealed class PreviewFrameToolTests
         foreach (Rational rate in new[] { new Rational(24), new Rational(30000, 1001) })
         {
             scene.FrameRate.Value = rate;
+            await WaitForFrameRateChangeAsync(editor.Player);
             MediaTime cut = MediaTime.FromFrames(3, rate);
             outgoing.Length.Value = incoming.Start.Value = incoming.Length.Value = cut;
             foreach (var (raw, displayed) in Samples(rate))
@@ -166,6 +176,7 @@ public sealed class PreviewFrameToolTests
         foreach (Rational rate in new[] { new Rational(24), new Rational(30000, 1001) })
         {
             scene.FrameRate.Value = rate;
+            await WaitForFrameRateChangeAsync(editor.Player);
             MediaTime cut = MediaTime.FromFrames(3, rate);
             outgoing.Length.Value = incoming.Start.Value = incoming.Length.Value = cut;
             foreach (var (raw, displayed) in Samples(rate))
@@ -198,6 +209,7 @@ public sealed class PreviewFrameToolTests
         var clock = editor.GetRequiredService<IEditorClock>();
         var rate = new Rational(30000, 1001);
         scene.FrameRate.Value = rate;
+        await WaitForFrameRateChangeAsync(editor.Player);
         MediaTime cut = MediaTime.FromFrames(3, rate);
         Element outgoing = scene.Children.Single();
         outgoing.Length.Value = cut;
@@ -215,6 +227,11 @@ public sealed class PreviewFrameToolTests
             editor.Player.IsMoveMode.Value = false;
             editor.Player.IsCameraMode.Value = true;
             HeadlessTestHelpers.Render(3);
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return view.ViewportTransform is not null;
+            });
             var center = view.image.TranslatePoint(new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2), fixture.Window)!.Value;
             using var assertions = Assert.EnterMultipleScope();
             foreach (var (raw, displayed) in Samples(rate))
@@ -262,6 +279,7 @@ public sealed class PreviewFrameToolTests
         foreach (Rational rate in new[] { new Rational(24), new Rational(30000, 1001) })
         {
             editor.Scene.FrameRate.Value = rate;
+            await WaitForFrameRateChangeAsync(editor.Player);
             start.GetEndPoint().SetKeyFrameAnimation(Motion(rate, new BtlPoint(60, 40), new BtlPoint(60, 120)));
             curve.ControlPoint.SetKeyFrameAnimation(Motion(rate, new BtlPoint(160, 140), new BtlPoint(160, 220)));
             transform.X.SetKeyFrameAnimation(Motion(rate, 0f, 30f));
@@ -357,6 +375,7 @@ public sealed class PreviewFrameToolTests
                     foreach (bool isLight in new[] { false, true })
                     {
                         editor.Scene.FrameRate.Value = rate;
+                        await WaitForFrameRateChangeAsync(editor.Player);
                         var position = isLight ? light.Position : cube.Position;
                         position.SetKeyFrameAnimation(Motion(rate, new Vector3(10, 20, 30), new Vector3(40, 50, 60)));
                         editor.HistoryManager.Commit();
