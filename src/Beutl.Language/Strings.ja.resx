@@ -1008,6 +1008,9 @@
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>プロキシを生成</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>試聴</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>最初の {0} 件を表示しています。</value>
   </data>

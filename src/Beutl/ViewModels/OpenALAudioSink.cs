@@ -4,8 +4,8 @@ using AudioContext = Beutl.Audio.Platforms.OpenAL.AudioContext;
 
 namespace Beutl.ViewModels;
 
-// Plays through an OpenAL streaming source with two buffers. The context is current per thread,
-// and the refill loop continues on pool threads after each await, so every call binds it first.
+// Plays through an OpenAL streaming source with two buffers. Another sound can have made its own context the current one
+// since the last call, so every call binds this one first, and keeps it bound until it is done.
 internal sealed class OpenALAudioSink : IAudioSink, IDisposable
 {
     private readonly AudioContext _context;
@@ -21,7 +21,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
     public OpenALAudioSink(AudioContext context, AudioChannelLayout projectLayout)
     {
         _context = context;
-        context.MakeCurrent();
+        using Lock.Scope scope = context.Use();
         (_outputLayout, _outputMatrix) = AudioPlaybackOutput.Create(projectLayout, context.DeviceLayout);
         _buffers = context.GenBuffers(2);
         _source = context.GenSource();
@@ -33,7 +33,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
     {
         get
         {
-            _context.MakeCurrent();
+            using Lock.Scope scope = _context.Use();
             _context.GetSource(_source, GetSourceInteger.SampleOffset, out int sampleOffset);
             return _totalProcessedSamples + sampleOffset;
         }
@@ -43,7 +43,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
     {
         get
         {
-            _context.MakeCurrent();
+            using Lock.Scope scope = _context.Use();
             _context.GetSource(_source, GetSourceInteger.BuffersProcessed, out int processed);
             return processed;
         }
@@ -54,7 +54,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
     {
         get
         {
-            _context.MakeCurrent();
+            using Lock.Scope scope = _context.Use();
             return _context.GetSourceState(_source) == SourceState.Playing;
         }
     }
@@ -64,13 +64,13 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
         if (_nextUnqueued >= _buffers.Length)
             throw new InvalidOperationException("Every buffer is already queued.");
 
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         Queue(_buffers[_nextUnqueued++], audio);
     }
 
     public void RequeueProcessedBuffer(AudioBuffer? audio)
     {
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         uint buffer = _context.SourceUnqueueBuffer(_source);
         Queue(buffer, audio);
         // The oldest entry is the reused buffer's; Queue added the new one behind it.
@@ -79,7 +79,7 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
 
     public void ReleaseProcessedBuffers()
     {
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         _context.GetSource(_source, GetSourceInteger.BuffersProcessed, out int processed);
         while (processed > 0 && _queuedBufferSamples.Count > 0)
         {
@@ -91,19 +91,19 @@ internal sealed class OpenALAudioSink : IAudioSink, IDisposable
 
     public void Play()
     {
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         _context.SourcePlay(_source);
     }
 
     public void Stop()
     {
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         _context.SourceStop(_source);
     }
 
     public void Dispose()
     {
-        _context.MakeCurrent();
+        using Lock.Scope scope = _context.Use();
         // https://hamken100.blogspot.com/2014/04/aldeletebuffersalinvalidoperation.html
         _context.Source(_source, SourceInteger.Buffer, 0);
         _context.DeleteBuffers(_buffers);

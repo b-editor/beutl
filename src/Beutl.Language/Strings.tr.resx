@@ -1013,6 +1013,9 @@
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Proxy oluştur</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Dinle</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>İlk {0} dosya gösteriliyor.</value>
   </data>

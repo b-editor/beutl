@@ -38,6 +38,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
 
     private EditorServiceRegistry CreateServices() => new EditorServiceRegistry()
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
+        .Add<ISoundFilePlayer>(() => EditorService.AppServices.GetService<ISoundFilePlayer>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
         .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
