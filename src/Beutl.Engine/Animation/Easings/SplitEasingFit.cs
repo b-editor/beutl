@@ -1,6 +1,4 @@
-﻿using Beutl.Animation.Easings;
-
-namespace Beutl.Editor.Services;
+﻿namespace Beutl.Animation.Easings;
 
 // Adding a keyframe splits a spline in two, and the control points of each part are shares of what that part rises by. A
 // part that hardly rose, as one where the spline passes the value of a keyframe, has huge shares, which would swing the

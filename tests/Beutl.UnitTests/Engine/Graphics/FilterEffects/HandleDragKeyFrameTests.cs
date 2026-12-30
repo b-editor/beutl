@@ -1,0 +1,506 @@
+﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.ProjectSystem;
+using Beutl.UnitTests.TestInfrastructure;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Beutl.UnitTests.Engine.Graphics.FilterEffects;
+
+// #6486: a handle of a corner pin, a mesh warp or a puppet pin that adds a keyframe keeps the movement, as the property
+// panel does.
+[TestFixture]
+public sealed class HandleDragKeyFrameTests
+{
+    // The pair that the keyframe is added between, 60 frames apart.
+    private const int First = 30;
+    private const int Next = 90;
+    private const int Last = 120;
+
+    private static readonly Rect s_bounds = new(10, 20, 100, 80);
+    private static readonly Rational s_rate = new(30, 1);
+
+    // One keyframe before the pair and one after it. The value is what the handle moves, relative to the bounds.
+    private static readonly (int Frame, Point Value)[] s_keys =
+        [(0, new(0, 0)), (First, new(0.1f, 0.2f)), (Next, new(0.5f, 0.4f)), (Last, new(0.3f, 0.7f))];
+
+    public enum Target
+    {
+        CornerRelative,
+        CornerAbsolute,
+        MeshPoint,
+        PuppetPin,
+    }
+
+    // A handle that is dragged away and back changes nothing at any frame: the parts on both sides of the keyframe that the
+    // drag adds move as the whole did.
+    [Test]
+    public void DraggingAwayAndBack_LeavesTheValueAtEveryFrameAsItWas()
+    {
+        Easing[] easings =
+        [
+            EaseInOut(), EaseOutBack(), new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f), new LinearEasing(), new HoldEasing(),
+        ];
+        double worst = 0, worstPanel = 0;
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                foreach (Easing easing in easings)
+                {
+                    foreach (int frame in new[] { First + 1, First + 15, First + 30, Next - 1 })
+                    {
+                        foreach (Rational rate in new[] { s_rate, new Rational(24, 1) })
+                        {
+                            string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}, "
+                                + $"frame {frame - First} of 60 at {rate.Numerator} fps";
+                            var rig = new Rig(target, separate, easing.Copy(), rate);
+                            float[][] before = rig.Sample();
+                            Point home = rig.Handle(frame);
+                            Action<Point> drag = rig.BeginDrag(frame);
+
+                            drag(home + new Point(12, -9));
+                            drag(home);
+
+                            Assert.That(rig.Tracks.Select(track => track.KeyFrames.Count), Is.All.EqualTo(s_keys.Length + 1),
+                                combination);
+                            double deviation = Deviation(before, rig.Sample());
+                            var panel = new Rig(target, separate, easing.Copy(), rate);
+                            panel.InsertAsThePanel(frame);
+                            double panelDeviation = Deviation(before, panel.Sample());
+                            worst = Math.Max(worst, deviation / rig.Move);
+                            worstPanel = Math.Max(worstPanel, panelDeviation / rig.Move);
+                            Assert.That(deviation, Is.LessThanOrEqualTo(panelDeviation + rig.Tolerance),
+                                $"{combination}: off by {deviation}, and the panel's split by {panelDeviation}.");
+                        }
+                    }
+                }
+            }
+        }
+
+        TestContext.Out.WriteLine($"Off by {worst:P4} of the pair's move at most, the panel's split by {worstPanel:P4}.");
+    }
+
+    // An easing that is no spline cannot be cut in two, so both parts get the whole of it, as the panel does.
+    [Test]
+    public void AnEasingThatCannotBeSplit_IsCopiedToBothParts()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                foreach (Easing easing in new Easing[] { new CubicEaseInOut(), new SpringEasing(1, 100, 12) })
+                {
+                    string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
+                    var rig = new Rig(target, separate, easing.Copy(), s_rate);
+                    Easing[] own = [.. rig.Tracks.Select(track => track.KeyFrames[2].Easing.Value)];
+                    int frame = First + 15;
+                    Point home = rig.Handle(frame);
+                    Action<Point> drag = rig.BeginDrag(frame);
+
+                    drag(home + new Point(12, -9));
+                    drag(home);
+
+                    for (int i = 0; i < rig.Tracks.Count; i++)
+                    {
+                        IKeyFrame added = rig.Tracks[i].KeyFrames[2];
+                        Assert.That(added.KeyTime.Value, Is.EqualTo(rig.At(frame)), combination);
+                        Assert.That(added.Easing.Value.ValuesEqual(own[i]), Is.True, combination);
+                        // A stateless easing has one instance for all who use it, which Copy gives.
+                        Assert.That(added.Easing.Value,
+                            easing is SpringEasing ? Is.Not.SameAs(own[i]) : Is.SameAs(own[i].Copy()), combination);
+                        Assert.That(rig.Tracks[i].KeyFrames[3].Easing.Value, Is.SameAs(own[i]), combination);
+                    }
+
+                    var panel = new Rig(target, separate, easing.Copy(), s_rate);
+                    panel.InsertAsThePanel(frame);
+                    Assert.That(Deviation(panel.Sample(), rig.Sample()), Is.LessThanOrEqualTo(rig.Tolerance), combination);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void WithHoldEasing_TheValueHoldsUpToTheNewKeyframe()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                string combination = $"{target}{(separate ? ", separated" : "")}";
+                var rig = new Rig(target, separate, new HoldEasing(), s_rate);
+                float[][] before = rig.Sample();
+                int frame = First + 15;
+                Point moved = rig.Handle(frame) + new Point(10, 0);
+
+                rig.BeginDrag(frame)(moved);
+
+                AssertAt(rig.Handle(frame), moved, combination);
+                float[] held = rig.Read(rig.At(frame));
+                for (int i = First; i < Next; i++)
+                {
+                    Assert.That(rig.Read(rig.At(i)), Is.EqualTo(i < frame ? before[Index(First)] : held),
+                        $"{combination}, frame {i}");
+                }
+
+                Assert.That(rig.Read(rig.At(Next)), Is.EqualTo(before[Index(Next)]), combination);
+            }
+        }
+    }
+
+    // The reset button of a mesh writes through the same path as a handle.
+    [Test]
+    public void ResettingAMesh_AddsItsKeyframeAsAHandleDoes()
+    {
+        var rig = new Rig(Target.MeshPoint, false, new HoldEasing(), s_rate);
+        float[][] before = rig.Sample();
+        int frame = First + 15;
+        int edited = 0;
+        rig.Effect.Edited += (_, _) => edited++;
+
+        ((MeshWarp)rig.Effect).ResetMesh(rig.At(frame));
+
+        float[] rest = [.. MeshWarpGrid.CreateIdentity(1, 1).Points.SelectMany(point => new[] { point.X, point.Y })];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(edited, Is.Positive);
+            for (int i = First; i < Next; i++)
+                Assert.That(rig.Read(rig.At(i)), Is.EqualTo(i < frame ? before[Index(First)] : rest), $"frame {i}");
+        }
+    }
+
+    // The preview renders again on Edited, so the first move has to raise it once the value can be read.
+    [Test]
+    public void TheFirstMoveThatAddsAKeyframe_RaisesEditedWithTheNewValue()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                foreach (Easing easing in new Easing[] { new LinearEasing(), EaseInOut() })
+                {
+                    string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
+                    var rig = new Rig(target, separate, easing, s_rate);
+                    int frame = First + 15;
+                    Point moved = rig.Handle(frame) + new Point(10, 5);
+                    var seen = new List<Point>();
+                    rig.Effect.Edited += (_, _) => seen.Add(rig.Handle(frame));
+
+                    rig.BeginDrag(frame)(moved);
+
+                    Assert.That(seen, Is.Not.Empty, combination);
+                    if (seen.Count > 0) AssertAt(seen[^1], moved, combination);
+                }
+            }
+        }
+    }
+
+    // #6485: an overshooting spline passes the value of its end between frames 22 and 23 of 60. A mesh is not here, as its
+    // grid has no rise to fit an easing by, so it swings there the same as when the panel writes it.
+    [TestCase(22)]
+    [TestCase(23)]
+    public void DraggingBesideWhereTheSplinePassesItsEnd_DoesNotSwingAndMovesAsThePanelDoes(int offset)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles().Where(item => item.Target != Target.MeshPoint))
+            {
+                string combination = $"{target}{(separate ? ", separated" : "")}, frame {offset} of 60";
+                var rig = new Rig(target, separate, EaseOutBack(), s_rate);
+                float[][] before = rig.Sample();
+                int frame = First + offset;
+                float[] shown = rig.Read(rig.At(frame));
+
+                rig.BeginDrag(frame)(rig.Handle(frame) + new Point(4, 4));
+
+                float[][] after = rig.Sample();
+                float[] written = rig.Read(rig.At(frame));
+                for (int i = 0; i < written.Length; i++)
+                {
+                    // Within what it covered before, widened by no more than the drag moved the value.
+                    double moved = Math.Abs(written[i] - shown[i]) + rig.Tolerance;
+                    Assert.That(after.Min(value => value[i]), Is.GreaterThanOrEqualTo(before.Min(value => value[i]) - moved),
+                        $"{combination}, number {i}");
+                    Assert.That(after.Max(value => value[i]), Is.LessThanOrEqualTo(before.Max(value => value[i]) + moved),
+                        $"{combination}, number {i}");
+                }
+
+                var panel = new Rig(target, separate, EaseOutBack(), s_rate);
+                panel.TypeAsThePanel(rig, frame);
+                Assert.That(Deviation(panel.Sample(), after), Is.LessThanOrEqualTo(rig.Tolerance), combination);
+            }
+        }
+    }
+
+    [Test]
+    public void SeveralMoves_LeaveTheSameEasingsAsOneMoveToTheEnd()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                foreach ((Easing easing, int offset) in new (Easing, int)[] { (EaseInOut(), 15), (EaseOutBack(), 22) })
+                {
+                    string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
+                    var stepped = new Rig(target, separate, easing.Copy(), s_rate);
+                    var direct = new Rig(target, separate, easing.Copy(), s_rate);
+                    Easing[] own = [.. stepped.Tracks.Select(track => track.KeyFrames[2].Easing.Value)];
+                    int frame = First + offset;
+                    Point home = stepped.Handle(frame);
+                    Action<Point> drag = stepped.BeginDrag(frame);
+
+                    foreach (Point step in new Point[] { new(14, 10), new(-6, 3), new(4, -5) })
+                        drag(home + step);
+                    direct.BeginDrag(frame)(home + new Point(4, -5));
+
+                    // The spline was split: the keyframe after the new one has an easing of another part.
+                    for (int i = 0; i < stepped.Tracks.Count; i++)
+                        Assert.That(stepped.Tracks[i].KeyFrames[3].Easing.Value, Is.Not.SameAs(own[i]), combination);
+                    Assert.That(stepped.Easings(), Has.Length.EqualTo(direct.Easings().Length), combination);
+                    foreach ((Easing one, Easing other) in stepped.Easings().Zip(direct.Easings()))
+                        Assert.That(one.ValuesEqual(other), Is.True, $"{combination}: {Describe(one)}, {Describe(other)}");
+                    Assert.That(Deviation(stepped.Sample(), direct.Sample()), Is.Zero, combination);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void UndoAndRedo_GiveBackTheKeyframesAndTheEasings()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((Target target, bool separate) in Handles())
+            {
+                foreach (Easing easing in new Easing[] { EaseInOut(), new HoldEasing(), new CubicEaseInOut() })
+                {
+                    string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
+                    var rig = new Rig(target, separate, easing, s_rate);
+                    using var harness = new HistoryHarness(rig.Effect);
+                    (IKeyFrame, Easing, object?)[] keys = rig.KeyFrames();
+                    Easing[] own = [.. rig.Tracks.Select(track => track.KeyFrames[2].Easing.Value)];
+                    float[][] before = rig.Sample();
+                    int frame = First + 15;
+                    Point home = rig.Handle(frame);
+                    Action<Point> drag = rig.BeginDrag(frame);
+
+                    drag(home + new Point(12, -9));
+                    drag(home + new Point(5, 5));
+                    harness.History.Commit("Drag");
+                    (IKeyFrame, Easing, object?)[] editedKeys = rig.KeyFrames();
+                    float[][] edited = rig.Sample();
+
+                    // Something of the easings to give back: a spline was split, and another easing copied.
+                    for (int i = 0; i < rig.Tracks.Count; i++)
+                    {
+                        Easing added = rig.Tracks[i].KeyFrames[2].Easing.Value;
+                        Easing next = rig.Tracks[i].KeyFrames[3].Easing.Value;
+                        if (easing is SplineEasing) Assert.That(next, Is.Not.SameAs(own[i]), combination);
+                        else Assert.That(added.ValuesEqual(own[i]), Is.True, combination);
+                    }
+
+                    Assert.That(harness.History.Undo(), Is.True, combination);
+                    Assert.That(rig.KeyFrames(), Is.EqualTo(keys), combination);
+                    Assert.That(Deviation(before, rig.Sample()), Is.Zero, combination);
+
+                    Assert.That(harness.History.Redo(), Is.True, combination);
+                    Assert.That(rig.KeyFrames(), Is.EqualTo(editedKeys), combination);
+                    Assert.That(Deviation(edited, rig.Sample()), Is.Zero, combination);
+                    Assert.That(editedKeys, Has.Length.EqualTo(keys.Length + rig.Tracks.Count), combination);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<(Target Target, bool Separate)> Handles()
+    {
+        foreach (Target target in Enum.GetValues<Target>())
+        {
+            yield return (target, false);
+            // A mesh has no X and Y to separate.
+            if (target != Target.MeshPoint) yield return (target, true);
+        }
+    }
+
+    private static SplineEasing EaseInOut() => new(0.42f, 0, 0.58f, 1);
+
+    private static SplineEasing EaseOutBack() => new(0.34f, 1.56f, 0.64f, 1);
+
+    private static string Describe(Easing easing)
+        => easing is SplineEasing spline
+            ? $"({spline.X1}, {spline.Y1}, {spline.X2}, {spline.Y2})"
+            : easing.GetType().Name;
+
+    // The sample of a frame, which starts five before the first keyframe.
+    private static int Index(int frame) => frame + 5;
+
+    private static double Deviation(float[][] expected, float[][] actual)
+        => expected.Zip(actual, (a, b) => a.Zip(b, (x, y) => Math.Abs((double)x - y)).Max()).Max();
+
+    private static void AssertAt(Point actual, Point expected, string message)
+    {
+        Assert.That(actual.X, Is.EqualTo(expected.X).Within(1e-3f), message);
+        Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(1e-3f), message);
+    }
+
+    // One handle of an effect of its own, with the keyframes of s_keys on what it moves and easing on the one at Next.
+    private sealed class Rig
+    {
+        private readonly string _id;
+        private readonly Rational _rate;
+        private readonly Func<MediaTime, float[]> _read;
+
+        public Rig(Target target, bool separate, Easing easing, Rational rate)
+        {
+            _rate = rate;
+            switch (target)
+            {
+                case Target.CornerRelative:
+                case Target.CornerAbsolute:
+                    var corner = new CornerPin();
+                    corner.TopLeft.SetKeyFrameAnimation(Animate(rate, easing, value => target == Target.CornerRelative
+                        ? new RelativePoint(value, RelativeUnit.Relative)
+                        : new RelativePoint(
+                            new Point(value.X * s_bounds.Width, value.Y * s_bounds.Height), RelativeUnit.Absolute)));
+                    (Effect, _id, Property) = (corner, "top-left", corner.TopLeft);
+                    _read = time =>
+                    {
+                        Point value = corner.TopLeft.Evaluate(new EvaluationContext(time)).Point;
+                        return [value.X, value.Y];
+                    };
+                    // The bounds that a relative value goes by, or one unit of an absolute one.
+                    Move = target == Target.CornerRelative ? 0.4 : 0.4 * s_bounds.Width;
+                    break;
+                case Target.MeshPoint:
+                    var mesh = new MeshWarp { Rows = { Value = 1 }, Columns = { Value = 1 } };
+                    MeshWarpGrid identity = MeshWarpGrid.CreateIdentity(1, 1);
+                    mesh.Mesh.SetKeyFrameAnimation(Animate(rate, easing, value => identity.WithPoint(0, value)));
+                    (Effect, _id, Property) = (mesh, "0", mesh.Mesh);
+                    _read = time => [.. mesh.Mesh.Evaluate(new EvaluationContext(time))!.Points
+                        .SelectMany(point => new[] { point.X, point.Y })];
+                    Move = 0.4;
+                    break;
+                default:
+                    var pin = new PuppetPin();
+                    pin.Position.SetKeyFrameAnimation(Animate(rate, easing, value => value));
+                    (Effect, _id, Property) = (new Puppet { Pins = { pin } }, pin.Id.Value.ToString(), pin.Position);
+                    _read = time =>
+                    {
+                        Point value = pin.Position.Evaluate(new EvaluationContext(time));
+                        return [value.X, value.Y];
+                    };
+                    Move = 0.4;
+                    break;
+            }
+
+            if (separate) ComponentAnimations.Separate(Property);
+            ((IModifiableHierarchical)new FrameRateRoot(rate)).AddChild(Effect);
+        }
+
+        public FilterEffect Effect { get; }
+
+        public IProperty Property { get; }
+
+        // How far the value moves between the pair, at most in one of its numbers.
+        public double Move { get; }
+
+        // What float leaves of a value that was turned into a position and back.
+        public double Tolerance => Move * 1e-4;
+
+        public IReadOnlyList<IKeyFrameAnimation> Tracks
+            => Property.GetPropertyAnimation() is IComponentAnimation components
+                ? [.. components.Components.Select(component => component.GetKeyFrameAnimation()!)]
+                : [(IKeyFrameAnimation)Property.GetPropertyAnimation()!];
+
+        public MediaTime At(int frame) => MediaTime.FromFrames(frame, _rate);
+
+        public float[] Read(MediaTime time) => _read(time);
+
+        // The value at every frame, from before the first keyframe to after the last one.
+        public float[][] Sample()
+            => [.. Enumerable.Range(-5, Last + 11).Select(frame => Read(At(frame)))];
+
+        public Point Handle(int frame)
+            => ((IEditingHandleProvider)Effect).GetEditingHandles(Query(frame)).Single(handle => handle.Id == _id).Position;
+
+        public Action<Point> BeginDrag(int frame)
+            => ((IEditingHandleProvider)Effect).BeginEditingHandleDrag(_id, Query(frame));
+
+        public (IKeyFrame, Easing, object?)[] KeyFrames()
+            => [.. Tracks.SelectMany(track => track.KeyFrames).Select(key => (key, key.Easing.Value, key.Value))];
+
+        public Easing[] Easings() => [.. Tracks.SelectMany(track => track.KeyFrames).Select(key => key.Easing.Value)];
+
+        // Adds a keyframe at frame as the property panel does.
+        public void InsertAsThePanel(int frame)
+        {
+            foreach (IKeyFrameAnimation track in Tracks)
+                AnimationOperations.InsertKeyFrame(track, null, At(frame), NullLogger.Instance, fallbackScene: NewScene());
+        }
+
+        // Writes the value that source has at frame as the property panel does.
+        public void TypeAsThePanel(Rig source, int frame)
+        {
+            var context = new EvaluationContext(At(frame));
+            switch (Property, source.Property)
+            {
+                case (IExpressionProperty<RelativePoint> own, IExpressionProperty<RelativePoint> other):
+                    SetAsThePanel(own, other.Evaluate(context), frame);
+                    break;
+                case (IExpressionProperty<Point> own, IExpressionProperty<Point> other):
+                    SetAsThePanel(own, other.Evaluate(context), frame);
+                    break;
+                default:
+                    throw new InvalidOperationException("The rigs are of different effects.");
+            }
+        }
+
+        private void SetAsThePanel<T>(IExpressionProperty<T> property, T value, int frame)
+            => AnimationOperations.SetEditingValue(
+                property.GetPropertyAnimation()!, value, At(frame), new AddedKeyFrames(), NullLogger.Instance, NewScene());
+
+        // A scene gives the panel the frame rate.
+        private Scene NewScene() => new(100, 100, string.Empty) { FrameRate = { Value = _rate } };
+
+        private EditingHandleQuery Query(int frame) => new(At(frame)) { FallbackBounds = s_bounds };
+
+        private static KeyFrameAnimation<T> Animate<T>(Rational rate, Easing easing, Func<Point, T> convert)
+        {
+            var animation = new KeyFrameAnimation<T>();
+            foreach ((int frame, Point value) in s_keys)
+            {
+                var key = new KeyFrame<T>
+                {
+                    KeyTime = { Value = MediaTime.FromFrames(frame, rate) },
+                    Value = { Value = convert(value) },
+                };
+                // The other keyframes move by easings of their own, which no drag touches.
+                key.Easing.Value = frame switch
+                {
+                    Next => easing,
+                    First => new SplineEasing(0.25f, 0.1f, 0.75f, 0.9f),
+                    _ => new CubicEaseOut(),
+                };
+                animation.KeyFrames.Add(key, out _);
+            }
+
+            return animation;
+        }
+    }
+
+    private sealed class FrameRateRoot(Rational rate) : Hierarchical, IHierarchicalRoot, IFrameRateSource
+    {
+        public event EventHandler<IHierarchical>? DescendantAttached;
+
+        public event EventHandler<IHierarchical>? DescendantDetached;
+
+        public Rational GetFrameRate() => rate;
+
+        public void OnDescendantAttached(IHierarchical descendant) => DescendantAttached?.Invoke(this, descendant);
+
+        public void OnDescendantDetached(IHierarchical descendant) => DescendantDetached?.Invoke(this, descendant);
+    }
+}
