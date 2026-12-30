@@ -4,6 +4,7 @@ internal enum PreviewTransportEventKind
 {
     Error,
     // These values match the callback kinds in native/libdatachannel/preview.cpp.
+    // The description of this end: the answer, or the offer of a PreviewConnection.
     Answer = 1,
     Candidate = 2,
     State = 3,
