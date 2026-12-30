@@ -66,16 +66,17 @@ public sealed partial class FileBrowserTabViewModel
     {
         if (_disposed || _mediaUse is not { } use) return;
 
-        RefreshScenes();
-        QueueGroups();
-        string[] files = [.. use.GetUses().Select(item => item.Path).Distinct(s_paths)];
-        if (!rescan && _askedFiles?.SequenceEqual(files) == true) return;
-
-        _askedFiles = files;
-        int request = ++_useRequest;
-        string? directory = _projectDirectory;
+        int request = 0;
         try
         {
+            RefreshScenes();
+            QueueGroups();
+            string[] files = [.. use.GetUses().Select(item => item.Path).Distinct(s_paths)];
+            if (!rescan && _askedFiles?.SequenceEqual(files) == true) return;
+
+            _askedFiles = files;
+            request = ++_useRequest;
+            string? directory = _projectDirectory;
             // A file can be on a drive that is asleep, or in a network that is gone.
             (ILookup<string, string> used, List<FileEntry> others) = await Task.Run(() => FindUsedFiles(files, directory));
             if (_disposed || request != _useRequest) return;

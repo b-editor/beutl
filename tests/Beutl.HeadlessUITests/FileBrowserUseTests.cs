@@ -123,6 +123,25 @@ public sealed class FileBrowserUseTests
     }
 
     [AvaloniaTest]
+    public async Task What_a_scene_uses_can_be_asked_for_while_it_is_added()
+    {
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("use-added");
+        string image = Image(_outside, "added.png");
+        var added = new Scene(320, 240, "Added") { Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "added", "added.scene")) };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "added", "a.belm")) };
+        element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(image) } });
+        added.Children.Add(element);
+        // Heard of before the service is, which begins to follow the project when it is asked for.
+        ProjectMediaUse? use = null;
+        IReadOnlyList<MediaUse> uses = [];
+        project.Items.CollectionChanged += (_, _) => uses = use!.GetUses();
+        use = new ProjectMediaUse(editor.Workspace);
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(added);
+        Assert.That(uses, Is.EqualTo(new[] { new MediaUse(image, added, element) }));
+    }
+
+    [AvaloniaTest]
     public async Task A_file_that_is_gone_from_another_scene_leads_to_that_scene()
     {
         (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("use-gone-elsewhere");

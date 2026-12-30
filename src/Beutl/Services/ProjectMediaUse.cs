@@ -45,7 +45,7 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
         {
             IReadOnlyList<MediaReference> references = editors.TryGetValue(scene, out EditViewModel? editor)
                 ? ((IMediaRepairHost)editor).GetMediaReferencesForRepair()
-                : _scenes[scene].References ??= Scan(scene);
+                : FollowScene(scene).References ??= Scan(scene);
             foreach (MediaReference reference in references)
             {
                 if (MissingMediaService.GetUri(reference.Value) is { IsFile: true } uri)
@@ -82,14 +82,21 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
         }
 
         foreach (Scene scene in scenes)
-        {
-            if (_scenes.ContainsKey(scene)) continue;
-
-            _scenes[scene] = new SceneUse(this);
-            scene.Edited += _scenes[scene].OnEdited;
-        }
+            FollowScene(scene);
 
         Changed?.Invoke();
+    }
+
+    // Also from GetUses: the editor of a scene that was just added can ask before this has heard of the scene.
+    private SceneUse FollowScene(Scene scene)
+    {
+        if (!_scenes.TryGetValue(scene, out SceneUse? use))
+        {
+            _scenes[scene] = use = new SceneUse(this);
+            scene.Edited += use.OnEdited;
+        }
+
+        return use;
     }
 
     // The sender of Scene.Edited is what was edited, so each scene has a handler of its own.
