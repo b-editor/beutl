@@ -134,6 +134,88 @@ public sealed class SceneInputApplyTests
         });
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(true, true, true)]
+    [TestCase(true, true, false)]
+    public void Apply_edit_input_holder_distinguishes_null_from_omission(
+        bool placement, bool populated, bool? typeFirst = null)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+        var input = new SceneInput { Holder = { Value = new TextBlock { Text = { Value = "hello" } } } };
+        input.PropertyNames.Add(nameof(TextBlock.Text));
+        session.Scene.Inputs.Add(input);
+        (Element element, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        SceneInputContent entry = placement ? AddPlacementValue(drawable, input.Id.Value) : input;
+        var holder = (TextBlock)entry.Holder.Value!;
+        if (!populated) entry.Holder.Value = null;
+        string list = placement ? nameof(SceneDrawable.InputValues) : nameof(Scene.Inputs);
+        JsonObject item = new() { ["Id"] = entry.Id.Value.ToString(), ["Holder"] = null };
+        string original = session.Scene.Name.Value;
+        JsonObject patch = new() { ["Name"] = "Changed" };
+        if (placement)
+        {
+            JsonObject obj = new() { ["Id"] = drawable.Id.Value.ToString(), [list] = new JsonArray(item) };
+            // Removing $type before InputValues must not hide the existing drawable's type from validation.
+            if (typeFirst.HasValue) obj.Insert(typeFirst.Value ? 1 : 2, "$type", null);
+            patch["Elements"] = new JsonArray(new JsonObject
+            {
+                ["Id"] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(obj),
+            });
+        }
+        else
+        {
+            patch[list] = new JsonArray(item);
+        }
+
+        var undo = session.History.PeekUndo();
+        ToolResult<ApplyEditResponse> Apply() => tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = Apply();
+        if (!populated)
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(session.Scene.Name.Value, Is.EqualTo("Changed"));
+            Assert.That(entry.Holder.Value, Is.Null);
+            return;
+        }
+
+        Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That(result.Error!.Target, Does.Contain(list).And.EndWith("/Holder"));
+        Assert.That(result.Error.Hint, Does.Contain("$delete").And.Contain(list));
+
+        string path = Path.Combine(TestWorkspace.CreateDirectory(), "patch.json");
+        File.WriteAllText(path, patch.ToJsonString());
+        var mixed = tools.ApplyEdit(patchPath: path, schemaVersion: SchemaVersion.Current);
+        Assert.That(mixed.Error, Is.EqualTo(result.Error));
+        Assert.That(session.Scene.Name.Value, Is.EqualTo(original));
+        Assert.That(session.History.PeekUndo(), Is.SameAs(undo));
+        Assert.That(entry.Holder.Value, Is.SameAs(holder));
+
+        if (typeFirst.HasValue) return;
+
+        item.Remove("Holder");
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(session.Scene.Name.Value, Is.EqualTo("Changed"));
+        Assert.That(entry.Holder.Value, Is.SameAs(holder));
+        Assert.That(holder.Text.Value, Is.EqualTo("hello"));
+
+        item["Holder"] = new JsonObject { ["Text"] = "Updated" };
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(holder.Text.Value, Is.EqualTo("Updated"));
+
+        item.Remove("Holder");
+        item["$delete"] = true;
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(placement ? drawable.InputValues.Count : session.Scene.Inputs.Count, Is.Zero);
+    }
+
     // A patch merges into the document, which holds the inputs, so leaving them out of the patch keeps them.
     [TestCase(false)]
     [TestCase(true)]
