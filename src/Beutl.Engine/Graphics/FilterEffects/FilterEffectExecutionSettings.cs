@@ -65,6 +65,9 @@ internal sealed record FilterEffectExecutionSettings
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
     public FilterEffectInstance? Instance { get; init; }
 
+    /// <summary>The clock time of the effect that owns the running continuation, if any.</summary>
+    public MediaTime? ContinuationSourceTime { get; init; }
+
     // Per call: the graphics context may first answer after the settings are made.
     public BufferDimensionBudget ResolveBudget()
         => Budget ?? BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation);

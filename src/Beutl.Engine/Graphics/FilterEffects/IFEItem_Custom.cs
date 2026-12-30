@@ -6,6 +6,9 @@ internal interface IFEItem_Custom : IFEItem
 
     CustomFilterEffectOptions Options { get; }
 
+    /// <summary>The clock time of the resource that recorded this continuation, if it was recorded from one.</summary>
+    MediaTime? SourceEvaluationTime { get; }
+
     void Accepts(CustomFilterEffectContext context);
 
     /// <summary>Whether the callback declares where it reads, so that it may be given only part of a value.</summary>

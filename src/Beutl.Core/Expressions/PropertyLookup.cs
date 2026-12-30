@@ -95,10 +95,11 @@ public class PropertyLookup(ICoreObject root)
             if (!TryReadValue(property, standInContext, out value))
                 return false;
 
-            if (value is not null && value is not string && !value.GetType().IsValueType)
+            if (EvaluationContext.IsStandInClockValue(value))
             {
-                context.StandInClock = standInContext.StandInClock
+                StandInClock clock = standInContext.GetStandInClock(value)
                     ?? new StandInClock(standInContext.Time, standInContext.Substitution);
+                context.SetStandInClock(value!, clock);
             }
             return true;
         }

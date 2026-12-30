@@ -49,13 +49,16 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         IProperty previousProperty = expressionContext.CurrentProperty;
         expressionContext.CurrentProperty = property;
         expressionContext.BeginEvaluation(property);
-        bool evaluated = false;
         try
         {
             T result = RequireFinite(Expression.Evaluate(expressionContext));
             ClearError();
             value = coerce(property, result);
-            evaluated = true;
+            if (created && EvaluationContext.IsStandInClockValue(value)
+                && expressionContext.GetStandInClock(value) is { } clock)
+            {
+                context.SetStandInClock(value!, clock);
+            }
             return true;
         }
         catch (ExpressionException ex)
@@ -68,10 +71,6 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         {
             expressionContext.EndEvaluation(property);
             expressionContext.CurrentProperty = previousProperty;
-            if (!evaluated)
-                expressionContext.StandInClock = null;
-            if (created)
-                context.StandInClock = expressionContext.StandInClock;
         }
     }
 

@@ -10,11 +10,13 @@ public sealed class FilterEffectContinuation
 {
     private readonly CustomFilterEffectContext _owner;
     private readonly IFEItem[] _items;
+    private readonly MediaTime? _sourceEvaluationTime;
 
-    internal FilterEffectContinuation(CustomFilterEffectContext owner, IFEItem[] items)
+    internal FilterEffectContinuation(CustomFilterEffectContext owner, IFEItem[] items, MediaTime? sourceEvaluationTime)
     {
         _owner = owner;
         _items = items;
+        _sourceEvaluationTime = sourceEvaluationTime;
     }
 
     public bool IsEmpty => _items.Length == 0;
@@ -38,7 +40,7 @@ public sealed class FilterEffectContinuation
             context.ApplyTransactional(head);
         context.AppendItems(_items);
         using var builder = new SKImageFilterBuilder();
-        using var executor = _owner.CreateExecutor(targets, builder, instance);
+        using var executor = _owner.CreateContinuationExecutor(targets, builder, instance, _sourceEvaluationTime);
         executor.Apply(context);
         executor.Flush();
     }

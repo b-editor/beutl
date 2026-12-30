@@ -252,7 +252,7 @@ public partial class DelayAnimationEffect : FilterEffect
                 || oldConditions.PreferredProxyPreset != _conditions.PreferredProxyPreset
                 || !ReferenceEquals(oldConditions.Fonts, _conditions.Fonts)
                 || !ReferenceEquals(oldConditions.Decoders, _conditions.Decoders)
-                || !ReferenceEquals(oldChildConditions.Substitution, _childConditions.Substitution)
+                || !ObjectSubstitution.AreEquivalent(oldChildConditions.Substitution, _childConditions.Substitution)
                 || oldFontRevision != _fontRevision;
             if (!versionBumped && (oldTime != _globalTime || oldChildTime != _childGlobalTime || selectionChanged))
             {

@@ -11,17 +11,16 @@ public static class ResourceReconciler
     internal static TValue EvaluateValue<TValue>(
         CompositionContext context, IProperty<TValue> property, out StandInClock? standInClock)
     {
-        StandInClock? previous = context.StandInClock;
-        context.StandInClock = null;
+        Dictionary<object, StandInClock>? previous = context.ExchangeStandInClocks(null);
         try
         {
             TValue value = context.Get(property);
-            standInClock = context.StandInClock;
+            standInClock = context.GetStandInClock(value);
             return value;
         }
         finally
         {
-            context.StandInClock = previous;
+            context.ExchangeStandInClocks(previous);
         }
     }
 
@@ -115,7 +114,7 @@ public static class ResourceReconciler
         EngineObject.Resource owner, CompositionContext context, IProperty<TValue> property,
         ref TValue field, ref bool versionBumped)
     {
-        TValue newValue = context.Get(property);
+        TValue newValue = EvaluateValue(context, property, out _);
         TValue oldValue = field;
         field = newValue;
         if (versionBumped)

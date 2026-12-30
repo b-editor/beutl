@@ -107,6 +107,8 @@ public class CustomFilterEffectContext
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
     public FilterEffectInstance? Instance => _settings.Instance;
 
+    internal MediaTime? ContinuationSourceTime => _settings.ContinuationSourceTime;
+
     /// <summary>Renders dependencies through the active request, or null when the effect runs outside the renderer.</summary>
     public RenderExecutionContext? ExecutionContext => _settings.ExecutionContext;
 
@@ -726,5 +728,22 @@ public class CustomFilterEffectContext
         ArgumentNullException.ThrowIfNull(builder);
 
         return new FilterEffectExecutor(targets, builder, _settings with { Instance = instance });
+    }
+
+    internal FilterEffectExecutor CreateContinuationExecutor(
+        EffectTargets targets,
+        SKImageFilterBuilder builder,
+        FilterEffectInstance? instance,
+        MediaTime? sourceEvaluationTime)
+    {
+        ThrowIfCallbackEnded();
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return new FilterEffectExecutor(targets, builder, _settings with
+        {
+            Instance = instance,
+            ContinuationSourceTime = sourceEvaluationTime,
+        });
     }
 }

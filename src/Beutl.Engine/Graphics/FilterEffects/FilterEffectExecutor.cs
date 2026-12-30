@@ -359,7 +359,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
         if (_settings.RenderTargetLeaseSession?.ContentDropObserved != true)
             customContext.InputSource = inputSource;
         if (continuation is not null)
-            customContext.Continuation = new FilterEffectContinuation(customContext, continuation);
+            customContext.Continuation = new FilterEffectContinuation(
+                customContext, continuation, custom.SourceEvaluationTime ?? _settings.ContinuationSourceTime);
         if (execution is { CanAccessTarget: true })
             customContext.TargetAccess = new CompositionTargetAccess(execution);
         using RenderExecutionCallbackGuard.Scope guard = ExecutionContext is null
