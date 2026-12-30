@@ -404,8 +404,13 @@ internal sealed class SentExport : IRunningOutput
     // A single file goes to the requested path unless the encoder added a frame number.
     private string[]? SequenceNames(IReadOnlyList<RemoteComputerExportFile> files)
     {
+        string requested = Path.GetFileName(Info.Destination);
+        // For one file, look for the number on the name HostedExport.Prepare gave the encoder.
+        if (files.Count == 1)
+            requested = RemoteFilePaths.RemoveInvalidCharacters(requested, "export");
+
         var ofExport = new Regex(
-            $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(Info.Destination))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(Info.Destination))}\z",
+            $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(requested))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(requested))}\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (files is [var only])
             return only.Path is { } name && ofExport.Match(name).Groups[1].Success ? [name] : null;

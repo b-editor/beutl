@@ -48,15 +48,16 @@ public sealed class SentExportsTests
     }
 
     [AvaloniaTest]
-    [TestCase("frame.parts", "frame_0.parts")]
-    [TestCase("frame.parts", "frame-0001.parts")]
-    [TestCase("frame.parts", "frame.02.parts")]
-    [TestCase("frame.parts", "frame 3.parts")]
-    [TestCase("2026.parts", "20260004.parts")]
-    public async Task A_sequence_of_one_keeps_its_number(string requested, string numbered)
+    [TestCase("frame.parts", "_0", "frame_0.parts")]
+    [TestCase(" frame.parts", "_0000", "frame_0000.parts")]
+    [TestCase("frame.parts", "-0001", "frame-0001.parts")]
+    [TestCase("frame.parts", ".02", "frame.02.parts")]
+    [TestCase("frame.parts", " 3", "frame 3.parts")]
+    [TestCase("2026.parts", "0004", "20260004.parts")]
+    public async Task A_sequence_of_one_keeps_its_number(string requested, string suffix, string numbered)
     {
         await using AppWithComputers app = await AppWithComputers.StartAsync();
-        var encoder = new FrameEncoder { PartCount = 1, PartName = (_, _) => numbered };
+        var encoder = new FrameEncoder { PartCount = 1, PartName = (stem, _) => $"{stem}{suffix}.parts" };
         LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
         Directory.CreateDirectory(Destination);
         string original = Path.Combine(Destination, requested);
@@ -65,9 +66,9 @@ public sealed class SentExportsTests
         SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, requested));
         (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
 
+        Assert.That(File.ReadAllText(original), Is.EqualTo("earlier"));
         Assert.That((file, bytes), Is.EqualTo((Path.Combine(Destination, numbered), 10)));
         Assert.That(File.ReadAllText(file), Is.EqualTo(numbered[^10..]));
-        Assert.That(File.ReadAllText(original), Is.EqualTo("earlier"));
     }
 
     [AvaloniaTest]
