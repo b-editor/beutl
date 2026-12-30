@@ -42,8 +42,8 @@ public static class CollectionReconciler
             bool isNewSubtree = false;
             // Converter-backed values such as Easing carry a discriminator but have no identity.
             // Minting an Id for them would make every unchanged containing object compare unequal.
-            // Direct members of concrete identity lists such as Markers and Inputs omit $type (their types are sealed)
-            // and still need minted Ids so inserts stay deterministic and appear in createdIds.
+            // Direct members of concrete identity lists such as Markers, Inputs and InputValues omit $type (their types are
+            // sealed) and still need minted Ids so inserts stay deterministic and appear in createdIds.
             if (!obj.ContainsKey(nameof(CoreObject.Id))
                 && (isIdentityItem
                     || (obj.ContainsKey("$type")
@@ -63,7 +63,7 @@ public static class CollectionReconciler
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj.ToArray())
             {
-                if ((pair.Key is "Markers" or "Inputs") && pair.Value is JsonArray identityArray)
+                if ((pair.Key is "Markers" or "Inputs" or "InputValues") && pair.Value is JsonArray identityArray)
                 {
                     for (int i = 0; i < identityArray.Count; i++)
                     {

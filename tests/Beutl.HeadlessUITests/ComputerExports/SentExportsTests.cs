@@ -47,6 +47,29 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    // As when this one is away from home: neither has an address for the other one, and they find each other with WebRTC.
+    [AvaloniaTest]
+    public async Task A_computer_in_another_network_makes_the_export()
+    {
+        static RemoteContentRoute CreateRoute() => new()
+        {
+            OnlyAddress = IPAddress.Loopback,
+            CanDial = false,
+            ListenTimeout = TimeSpan.FromMilliseconds(50),
+            PeerTimeout = TestLimits.Hang,
+        };
+        var peers = new WebRtcPeers { Servers = [] };
+        await using AppWithComputers app = await AppWithComputers.StartAsync(CreateRoute(), peers: peers);
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder, route: CreateRoute(), peers: peers);
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "song.samples", seconds: 5));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That(bytes, Is.Positive.And.EqualTo(new FileInfo(file).Length));
+        Assert.That(studio.Contents.Contains(await ContentHashes.ComputeAsync(Media, CancellationToken.None)), Is.True);
+    }
+
     // As with an export on this computer, nothing is left half new.
     [AvaloniaTest]
     public async Task A_sequence_that_cannot_be_put_in_place_changes_nothing()

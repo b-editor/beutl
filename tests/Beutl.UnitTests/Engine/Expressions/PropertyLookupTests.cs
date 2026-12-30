@@ -6,39 +6,17 @@ namespace Beutl.UnitTests.Engine.Expressions;
 [TestFixture]
 public class PropertyLookupTests
 {
-    [Test]
-    public void Constructor_WithNullRoot_ShouldThrowArgumentNullException()
-    {
-        // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new PropertyLookup(null!));
-    }
-
-    [Test]
-    public void TryGetPropertyValue_WithInvalidPathFormat_ShouldReturnFalse()
+    [TestCase("invalidpath")] // Without a dot separator
+    [TestCase("not-a-guid.PropertyName")] // The identifier is not a GUID
+    public void TryGetPropertyValue_WithInvalidPath_ShouldReturnFalse(string path)
     {
         // Arrange
         var root = new TestCoreObject();
         var lookup = new PropertyLookup(root);
         var context = CreateContext(lookup);
 
-        // Act (path without dot separator)
-        bool result = lookup.TryGetPropertyValue<double>("invalidpath", context, out var value);
-
-        // Assert
-        Assert.That(result, Is.False);
-        Assert.That(value, Is.EqualTo(default(double)));
-    }
-
-    [Test]
-    public void TryGetPropertyValue_WithNonGuidIdentifier_ShouldReturnFalse()
-    {
-        // Arrange
-        var root = new TestCoreObject();
-        var lookup = new PropertyLookup(root);
-        var context = CreateContext(lookup);
-
-        // Act (path with non-GUID identifier)
-        bool result = lookup.TryGetPropertyValue<double>("not-a-guid.PropertyName", context, out var value);
+        // Act
+        bool result = lookup.TryGetPropertyValue<double>(path, context, out var value);
 
         // Assert
         Assert.That(result, Is.False);

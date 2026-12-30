@@ -183,6 +183,9 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
+- An element that shows another scene has a field for each input of that scene (`PlacedSceneInputsSectionViewModel`), right after the choice of the scene. It shows the scene's value until an edit gives this element one of its own. Without inputs there is no section.
+- A dot in the accent color right behind the name of a field (`PropertyEditor.NameMark`) says that its value is not the one it would have without a change here, and the tooltip says which that is. The menu then has the way back, such as **Revert to Scene Value**, in the place of **Reset**.
+- The field of a file that a person has named, as an input of a scene, has that name first and the name of the file below it.
 - The words of a switch are never cut. In a narrow panel the switch moves below its name, in the same box, as the text of a field for text is.
 - A video that is added fits the frame, and so does an image that is larger than the frame (`InitialFrameFit`). The fit stays with the picture and follows the size of the scene, so its scale starts at 100%.
 
@@ -254,6 +257,8 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The folders for materials and templates in the Beutl home, and those of a package, are shown with a name for people in place of the one on the disk (`FolderNames`).
 - The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
+- What the project uses has a check mark, in every listing (`IProjectMediaUse`). Used media from outside the project's folder are listed with its own, and those that are gone with a warning in place of the picture and their name in the color of one. A double click on one of those opens the tab that finds it.
+- The other scenes of the project are a kind of media. They go to the playhead as files do, and what is for files only, such as renaming, is not in their menu.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 
 ## Interaction

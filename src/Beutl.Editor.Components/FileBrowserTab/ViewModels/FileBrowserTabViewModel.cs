@@ -68,6 +68,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         InitializeProjectAssets();
         InitializePages();
         InitializePlaces();
+        InitializeUse();
 
         _favoritesManager.Changed += OnFavoritesChanged;
 
@@ -485,6 +486,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         RefreshSharedFolders();
         RefreshLocations();
+        RefreshUse(rescan: true);
         _mediaSearcher.Search(
             _projectDirectory,
             entry => entry is FileInfo && FileKinds.Find(_thumbnails, entry.FullName) != null,
@@ -565,6 +567,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;
         PackageDisplayNames.Default.Changed -= OnPackageDisplayNamesChanged;
         StopFollowingPlaces();
+        DisposeUse();
         _mediaSearcher.Dispose();
         _folderSearcher.Dispose();
         _favoritesManager.Dispose();

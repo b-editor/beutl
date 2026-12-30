@@ -1118,6 +1118,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>场景输入</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>恢复为场景的值</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>已连接的属性…</value>
   </data>
@@ -2752,6 +2755,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>使用默认应用打开</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>仅未使用</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>没有未使用的素材</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>替换所选元素的素材</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>生成代理</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>正在显示前 {0} 个文件。</value>

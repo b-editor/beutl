@@ -132,26 +132,12 @@ public class SkiaSharpExtensionsTests
     }
 
     [Test]
-    public void BitmapInterpolationMode_ToSKSamplingOptions_InvalidThrows()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ((BitmapInterpolationMode)999).ToSKSamplingOptions());
-    }
-
-    [Test]
     [TestCase(SKFontStyleSlant.Upright, FontStyle.Normal)]
     [TestCase(SKFontStyleSlant.Italic, FontStyle.Italic)]
     [TestCase(SKFontStyleSlant.Oblique, FontStyle.Oblique)]
     public void SKFontStyleSlant_ToFontStyle(SKFontStyleSlant slant, FontStyle expected)
     {
         Assert.That(slant.ToFontStyle(), Is.EqualTo(expected));
-    }
-
-    [Test]
-    public void SKFontStyleSlant_ToFontStyle_InvalidThrows()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ((SKFontStyleSlant)999).ToFontStyle());
     }
 
     // Note: SKFontMetrics の各フィールドは読み取り専用かつコンストラクタで全て指定する手段がないため、

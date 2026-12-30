@@ -1,5 +1,6 @@
 ﻿using Beutl.Animation;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.ProjectSystem;
@@ -22,7 +23,7 @@ internal static class KeyFrameEditing
             return;
         }
 
-        editor.PrepareToEditAnimation();
+        PrepareToEdit(editor);
 
         var animation = property.Animation as IKeyFrameAnimation;
         // The value of an input, or a property of an object that is its value.
@@ -48,7 +49,7 @@ internal static class KeyFrameEditing
             return;
         }
 
-        editor.PrepareToEditAnimation();
+        PrepareToEdit(editor);
 
         if (property.Animation is IKeyFrameAnimation
             && editor.InlineProperty is { } inlineProperty
@@ -56,6 +57,13 @@ internal static class KeyFrameEditing
         {
             timeline.AttachInline(inlineProperty, element);
         }
+    }
+
+    private static void PrepareToEdit(PropertyEditorViewModel editor)
+    {
+        editor.PrepareToEditAnimation();
+        // Both show what the element has, which the scene's own keyframes are not.
+        editor.GetService<IPlacedSceneInputCommands>()?.Keep();
     }
 
     // The inline view lives in the timeline, so a closed timeline is opened first, the way the graph editor's tab is.

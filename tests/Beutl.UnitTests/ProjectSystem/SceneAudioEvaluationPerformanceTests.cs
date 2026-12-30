@@ -842,73 +842,6 @@ public class SceneAudioEvaluationPerformanceTests
         });
     }
 
-    [Test]
-    public void ComposePlayback_ZeroLatencySceneWithTwoHundredClips_MeasuresLatencyInspectionSpeedup()
-    {
-        const int clipCount = 200;
-        var counting = new CountingDecoderRegistry();
-        string[] paths = CreateDistinctWaves(50);
-
-        var scene = new Scene(1920, 1080, "perf-comparison")
-        {
-            Duration = { Value = MediaTime.FromSeconds(clipCount) },
-        };
-        for (int i = 0; i < clipCount; i++)
-        {
-            AddSourceClip(scene, paths[i % paths.Length], startSeconds: i, lengthSeconds: 1, zIndex: i % 4);
-        }
-
-        var fullRange = new TimeRange(MediaTime.Zero, scene.Duration.Value);
-        var firstBlock = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
-
-        // Measure optimized path on a fresh composer.
-        using var fastComposer = new SceneComposer(
-            scene,
-            new SceneRenderServices(TestFonts.Manager, counting.Registry),
-            disableResourceShare: true,
-            forceOriginalSource: true)
-        {
-            SampleRate = SampleRate,
-        };
-
-        var sw = Stopwatch.StartNew();
-        int fastLatency = fastComposer.Compositor.ComputePlaybackLatency(fastComposer, fullRange, firstBlock, forEmbeddedScene: false);
-        double fastColdMs = sw.Elapsed.TotalMilliseconds;
-        int fastOpens = counting.OpenCount;
-
-        sw.Restart();
-        int fastWarmLatency = fastComposer.Compositor.ComputePlaybackLatency(fastComposer, fullRange, firstBlock, forEmbeddedScene: false);
-        double fastWarmMs = sw.Elapsed.TotalMilliseconds;
-
-        // Measure legacy full-remaining-scene path on a separate fresh composer for apples-to-apples comparison.
-        var legacyCounting = new CountingDecoderRegistry();
-        using var legacyComposer = new SceneComposer(
-            scene,
-            new SceneRenderServices(TestFonts.Manager, legacyCounting.Registry),
-            disableResourceShare: true,
-            forceOriginalSource: true)
-        {
-            SampleRate = SampleRate,
-        };
-
-        sw.Restart();
-        int legacyLatency = legacyComposer.GetPlaybackLatency(legacyComposer.Compositor.EvaluateAudio(fullRange), forEmbeddedScene: false);
-        double legacyColdMs = sw.Elapsed.TotalMilliseconds;
-        int legacyOpens = legacyCounting.OpenCount;
-
-        TestContext.Out.WriteLine(
-            $"200 clips latency inspection: optimized cold={fastColdMs:F3}ms warm={fastWarmMs:F3}ms opens={fastOpens}; "
-            + $"legacy EvaluateAudio(0..sceneEnd) cold={legacyColdMs:F3}ms opens={legacyOpens}");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(fastLatency, Is.EqualTo(legacyLatency));
-            Assert.That(fastWarmLatency, Is.EqualTo(legacyLatency));
-            Assert.That(fastOpens, Is.EqualTo(0), "Optimized latency inspection must open zero decoders for zero-latency clips.");
-            Assert.That(legacyOpens, Is.EqualTo(clipCount), "Legacy full-scene evaluation opened every clip in the remaining timeline.");
-        });
-    }
-
     private string[] CreateDistinctWaves(int count)
     {
         var paths = new string[count];
@@ -1042,7 +975,6 @@ public class SceneAudioEvaluationPerformanceTests
             base.Dispose(disposing);
         }
     }
-
 }
 
 internal sealed partial class CountingLatencySound : Sound

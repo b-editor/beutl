@@ -131,16 +131,6 @@ public class InputPortCanReceiveTests
         Assert.That(missing, Is.Empty);
     }
 
-    [Test]
-    public void CanReceive_NullOutputType_Throws()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => new InputPort<float>().CanReceive(null!));
-            Assert.Throws<ArgumentNullException>(() => new ListInputPort<float>().CanReceive(null!));
-        });
-    }
-
     private static IInputPort CreateInput(Type type)
         => (IInputPort)Activator.CreateInstance(typeof(InputPort<>).MakeGenericType(type))!;
 

@@ -16,16 +16,20 @@ public class XAudioLifetimeTests
         return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-buffer-twice");
     }
 
-    [Test]
-    public Task Buffer_ConcurrentDisposal_DoesNotFreeNativeMemoryTwice()
+    [TestCase("dispose-buffer-concurrently")]
+    [TestCase("write-and-dispose-buffer")]
+    public Task Buffer_ConcurrentUse_DoesNotFreeNativeMemoryTwice(string scenario)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-buffer-concurrently");
+        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
     }
 
-    [Test]
-    public Task Buffer_ConcurrentDataReplacementAndDisposal_LeavesNoNativeDescriptor()
+    [TestCase("finalize-incomplete-context")]
+    [TestCase("use-disposed-source")]
+    [TestCase("queue-disposed-source")]
+    [Platform("Win")]
+    public Task ContextAndSource_LateCalls_DoNotUseReleasedNativeObjects(string scenario)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "write-and-dispose-buffer");
+        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
     }
 
     [Test]
@@ -137,12 +141,6 @@ public class XAudioLifetimeTests
         }
     }
 
-    [Test, Platform("Win")]
-    public Task Context_FinalizingIncompleteConstruction_DoesNotTerminateTheProcess()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "finalize-incomplete-context");
-    }
-
     [TestCase(false), TestCase(true), Platform("Win")]
     public Task Context_FailedNativeInitialization_DoesNotTerminateTheProcess(bool useDeviceDefaults)
     {
@@ -197,18 +195,6 @@ public class XAudioLifetimeTests
     public Task Source_DisposeTwice_DestroysNativeVoiceOnce()
     {
         return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-source-twice");
-    }
-
-    [Test, Platform("Win")]
-    public Task Source_AfterDispose_StateAndPlaybackCallsDoNotUseDestroyedVoice()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "use-disposed-source");
-    }
-
-    [Test, Platform("Win")]
-    public Task Source_QueueBufferAfterDispose_ThrowsObjectDisposedException()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "queue-disposed-source");
     }
 
     [TestCase("create"), TestCase("submit"), Platform("Win")]

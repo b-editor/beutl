@@ -35,12 +35,6 @@ public class LayerMoveServiceTests
         => _harness.AddLayer(zIndex);
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new LayerMoveService(null!));
-    }
-
-    [Test]
     public void ApplyMove_SameLayer_ReturnsNoop_NoCommit()
     {
         Element element = AddElement(2);

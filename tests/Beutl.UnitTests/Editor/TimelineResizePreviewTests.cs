@@ -6,30 +6,18 @@ namespace Beutl.UnitTests.Editor;
 [TestFixture]
 public class TimelineResizePreviewTests
 {
-    [Test]
-    public void CalculateRightResizeX_RippleOff_ClampsToNextElement()
+    [TestCase(false, 50)]
+    [TestCase(true, 70)]
+    public void CalculateRightResizeX_StopsAtTheNextElementUnlessRippling(bool ripple, int expected)
     {
         double x = ElementView.CalculateRightResizeX(
             pointerX: 70,
             afterStartX: 50,
             leftX: 0,
             originalDurationWidth: null,
-            ripple: false);
+            ripple: ripple);
 
-        Assert.That(x, Is.EqualTo(50));
-    }
-
-    [Test]
-    public void CalculateRightResizeX_RippleOn_AllowsPointerPastNextElement()
-    {
-        double x = ElementView.CalculateRightResizeX(
-            pointerX: 70,
-            afterStartX: 50,
-            leftX: 0,
-            originalDurationWidth: null,
-            ripple: true);
-
-        Assert.That(x, Is.EqualTo(70));
+        Assert.That(x, Is.EqualTo(expected));
     }
 
     [Test]
@@ -45,28 +33,17 @@ public class TimelineResizePreviewTests
         Assert.That(x, Is.EqualTo(50));
     }
 
-    [Test]
-    public void CalculateLeftResizeX_RippleOff_ClampsToBeforeElement()
+    [TestCase(false, 40)]
+    [TestCase(true, 10)]
+    public void CalculateLeftResizeX_StopsAtTheElementBeforeUnlessRippling(bool ripple, int expected)
     {
         double x = ElementView.CalculateLeftResizeX(
             pointerX: 10,
             beforeEndX: 40,
             rippleFloorX: 0,
-            ripple: false);
+            ripple: ripple);
 
-        Assert.That(x, Is.EqualTo(40));
-    }
-
-    [Test]
-    public void CalculateLeftResizeX_RippleOn_AllowsPastBeforeDownToFloor()
-    {
-        double x = ElementView.CalculateLeftResizeX(
-            pointerX: 10,
-            beforeEndX: 40,
-            rippleFloorX: 0,
-            ripple: true);
-
-        Assert.That(x, Is.EqualTo(10));
+        Assert.That(x, Is.EqualTo(expected));
     }
 
     [Test]

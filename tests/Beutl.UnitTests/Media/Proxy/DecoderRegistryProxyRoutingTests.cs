@@ -185,29 +185,12 @@ public class DecoderRegistryProxyRoutingTests
         });
     }
 
-    [Test]
-    public void OpenMediaFile_WhenResolverThrows_FallsBackToOriginal()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OpenMediaFile_WhenTheResolverThrows_FallsBackToOriginal(bool throwOnPin)
     {
         string original = CreateTestVideoFileWithBytes(100, 100);
-        _decoders.ProxyResolver = new ThrowingProxyResolver(throwOnPin: false);
-
-        using MediaReader? reader = _decoders.OpenMediaFile(
-            original,
-            new MediaOptions(MediaMode.Video) { PreferProxy = true });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(reader, Is.Not.Null);
-            Assert.That(reader!.VideoInfo.FrameSize, Is.EqualTo(new PixelSize(100, 100)));
-            Assert.That(reader.ProxyResolution, Is.Null);
-        });
-    }
-
-    [Test]
-    public void OpenMediaFile_WhenPinThrows_FallsBackToOriginal()
-    {
-        string original = CreateTestVideoFileWithBytes(100, 100);
-        _decoders.ProxyResolver = new ThrowingProxyResolver(throwOnPin: true);
+        _decoders.ProxyResolver = new ThrowingProxyResolver(throwOnPin: throwOnPin);
 
         using MediaReader? reader = _decoders.OpenMediaFile(
             original,

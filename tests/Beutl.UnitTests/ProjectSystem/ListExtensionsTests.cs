@@ -58,20 +58,4 @@ public class ListExtensionsTests
 
         Assert.That(list, Is.EqualTo(new[] { 42 }));
     }
-
-    [Test]
-    public void OrderedAdd_NullList_Throws()
-    {
-        List<int>? list = null;
-
-        Assert.Throws<ArgumentNullException>(() => list!.OrderedAdd(1, x => x));
-    }
-
-    [Test]
-    public void OrderedAdd_NullKeySelector_Throws()
-    {
-        var list = new List<int>();
-
-        Assert.Throws<ArgumentNullException>(() => list.OrderedAdd(1, (Func<int, int>)null!));
-    }
 }

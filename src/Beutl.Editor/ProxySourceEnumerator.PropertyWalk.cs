@@ -213,11 +213,23 @@ public static partial class ProxySourceEnumerator
         EngineObject owner, IExpression? expression, TimeRange? localRange, bool skipDisabledElements, HashSet<EngineObject> visitedValues,
         TimeRange? sceneWindow = null, HashSet<IProperty>? visitedExpressionProps = null, ObjectWalkContext? walkContext = null)
     {
-        if (expression is not IReferenceExpression reference
-            || ReferenceScope.Find(owner, reference.ObjectId) is not EngineObject target)
+        if (expression is not IReferenceExpression reference)
+            yield break;
+
+        if (FindStandIn(reference, walkContext, out EngineObject? standInOwner) is { } standIn)
         {
+            // It is read outside the scene, at the time there.
+            TimeRange? outerWindow = sceneWindow?.AddStart(walkContext!.Placed!.TimeOffset);
+            foreach (FileSourceUse source in EnumerateReferencedPropertySources(
+                         standInOwner!, standIn, localRange is null ? null : outerWindow?.SubtractStart(standInOwner!.Start), skipDisabledElements,
+                         visitedValues, outerWindow, visitedExpressionProps, LeavePlacement(walkContext, outerWindow)))
+                yield return source;
+
             yield break;
         }
+
+        if (ReferenceScope.Find(owner, reference.ObjectId) is not EngineObject target)
+            yield break;
 
         // The keyframes of the target count from its own start, those of a scene input from the scene's.
         if (localRange is not null)
@@ -237,38 +249,56 @@ public static partial class ProxySourceEnumerator
         // hidden in the target's animation/expression, not just its current value.
         IProperty? property = target.Properties.FirstOrDefault(
             p => string.Equals(p.Name, reference.PropertyPath, StringComparison.OrdinalIgnoreCase));
-        if (property is not null)
-        {
-            if (walkContext?.ConnectedNodeInputs?.Contains(property) == true) yield break;
-            // A cyclic reference chain (Target.Expression -> Target) would recurse forever; the render's
-            // IsEvaluating guard breaks the cycle to DefaultValue, contributing no sources, so stop
-            // descending on a re-visited property.
-            visitedExpressionProps ??= new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
-            if (!visitedExpressionProps.Add(property))
-                yield break;
-
-            foreach (FileSourceUse source in EnumerateExpressionFileSources(target, (property as IExpressionProperty)?.Expression, localRange, skipDisabledElements, visitedValues, sceneWindow, visitedExpressionProps, walkContext))
-                yield return source;
-
-            bool targetExpressionOverrides = localRange is not null && HasActiveExpression(property, walkContext);
-            bool targetBaseOverridden = localRange is not null && (targetExpressionOverrides || AnimationSuppliesValue(property.GetKeyFrameAnimation()));
-            if (!targetBaseOverridden)
-            {
-                foreach (FileSourceUse source in EnumeratePropertyValueFileSources(property.Value, localRange, skipDisabledElements, visitedValues, walkContext))
-                    yield return source;
-            }
-
-            if (!targetExpressionOverrides)
-            {
-                // The target property renders through PropertyLookup at scene time, so a global-clock
-                // source animation on it is windowed by sceneWindow just like a direct property.
-                foreach (FileSourceUse source in EnumerateAnimatedFileSources(property.GetKeyFrameAnimation(), localRange, skipDisabledElements, visitedValues, sceneWindow, walkContext))
-                    yield return source;
-            }
-
+        if (property is null)
             yield break;
+
+        foreach (FileSourceUse source in EnumerateReferencedPropertySources(
+                     target, property, localRange, skipDisabledElements, visitedValues, sceneWindow, visitedExpressionProps, walkContext))
+            yield return source;
+    }
+
+    private static IEnumerable<FileSourceUse> EnumerateReferencedPropertySources(
+        EngineObject target, IProperty property, TimeRange? localRange, bool skipDisabledElements, HashSet<EngineObject> visitedValues,
+        TimeRange? sceneWindow, HashSet<IProperty>? visitedExpressionProps, ObjectWalkContext? walkContext)
+    {
+        if (walkContext?.ConnectedNodeInputs?.Contains(property) == true) yield break;
+        // A cyclic reference chain (Target.Expression -> Target) would recurse forever; the render's
+        // IsEvaluating guard breaks the cycle to DefaultValue, contributing no sources, so stop
+        // descending on a re-visited property.
+        visitedExpressionProps ??= new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
+        if (!visitedExpressionProps.Add(property))
+            yield break;
+
+        foreach (FileSourceUse source in EnumerateExpressionFileSources(target, (property as IExpressionProperty)?.Expression, localRange, skipDisabledElements, visitedValues, sceneWindow, visitedExpressionProps, walkContext))
+            yield return source;
+
+        bool targetExpressionOverrides = localRange is not null && HasActiveExpression(property, walkContext);
+        bool targetBaseOverridden = localRange is not null && (targetExpressionOverrides || AnimationSuppliesValue(property.GetKeyFrameAnimation()));
+        if (!targetBaseOverridden)
+        {
+            foreach (FileSourceUse source in EnumeratePropertyValueFileSources(property.Value, localRange, skipDisabledElements, visitedValues, walkContext))
+                yield return source;
+        }
+
+        if (!targetExpressionOverrides)
+        {
+            // The target property renders through PropertyLookup at scene time, so a global-clock
+            // source animation on it is windowed by sceneWindow just like a direct property.
+            foreach (FileSourceUse source in EnumerateAnimatedFileSources(property.GetKeyFrameAnimation(), localRange, skipDisabledElements, visitedValues, sceneWindow, walkContext))
+                yield return source;
         }
     }
+
+    // The property that a placement has in place of the one that reference names, or null.
+    private static IProperty? FindStandIn(IReferenceExpression reference, ObjectWalkContext? walkContext, out EngineObject? owner)
+    {
+        IProperty? standIn = reference.HasPropertyPath ? walkContext?.Placed?.FindStandIn(reference.ObjectId, reference.PropertyPath) : null;
+        owner = standIn?.GetOwnerObject() as EngineObject;
+        return owner is null ? null : standIn;
+    }
+
+    private static ObjectWalkContext LeavePlacement(ObjectWalkContext walkContext, TimeRange? outerWindow)
+        => walkContext with { Placed = walkContext.Placed?.Outer, SceneWindow = outerWindow, FrameGrid = null };
 
     // The base value goes unused only when every keyframe is non-null. When in doubt it is counted, so a
     // file the render falls back to is never omitted.
@@ -293,6 +323,9 @@ public static partial class ProxySourceEnumerator
 
         if (property is IExpressionProperty { Expression: IReferenceExpression reference })
         {
+            if (FindStandIn(reference, walkContext, out EngineObject? standInOwner) is { } standIn)
+                return ResolveExpressionValue<T>(standInOwner!, standIn, visited, LeavePlacement(walkContext!, null));
+
             if (ReferenceScope.Find(owner, reference.ObjectId) is { } resolved)
             {
                 if (!reference.HasPropertyPath)

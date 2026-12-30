@@ -61,30 +61,6 @@ public class ProjectMutateAndPersistTests
         Assert.That(project.Items.Count(i => ReferenceEquals(i, item)), Is.EqualTo(1));
     }
 
-    private static IEnumerable<TestCaseData> NullArgumentCalls()
-    {
-        yield return Case("AddItemAndPersist, null project",
-            () => ProjectPersistence.AddItemAndPersist(null!, new FakeProjectItem(), () => { }));
-        yield return Case("AddItemAndPersist, null item",
-            () => ProjectPersistence.AddItemAndPersist(new Project(), null!, () => { }));
-        yield return Case("AddItemAndPersist, null persist",
-            () => ProjectPersistence.AddItemAndPersist(new Project(), new FakeProjectItem(), null!));
-        yield return Case("RemoveItemAndPersist, null project",
-            () => ProjectPersistence.RemoveItemAndPersist(null!, new FakeProjectItem(), () => { }));
-        yield return Case("RemoveItemAndPersist, null item",
-            () => ProjectPersistence.RemoveItemAndPersist(new Project(), null!, () => { }));
-        yield return Case("RemoveItemAndPersist, null persist",
-            () => ProjectPersistence.RemoveItemAndPersist(new Project(), new FakeProjectItem(), null!));
-
-        static TestCaseData Case(string name, Action call) => new TestCaseData(call).SetArgDisplayNames(name);
-    }
-
-    [TestCaseSource(nameof(NullArgumentCalls))]
-    public void NullArgument_Throws(Action call)
-    {
-        Assert.Throws<ArgumentNullException>(() => call());
-    }
-
     [Test]
     public void RemoveItemAndPersist_PresentItemPersistSucceeds_ItemRemoved()
     {

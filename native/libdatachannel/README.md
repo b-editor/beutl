@@ -17,6 +17,9 @@ playback does not send periodic messages through the signaling Durable Object.
 Remote control frames (`docs/remote-control/README.md`) use the negotiated
 `beutl-control` DataChannel (ID 1). They are end-to-end encrypted above this layer.
 
+`channel.cpp` is a line of bytes between two computers in different networks, for the contents of files that linked
+computers send each other (`WebRtcPeers`). It has no media, and a receive callback that waits makes the other end wait.
+
 `source.json` pins source commits; `runtimes` contains prebuilt libraries, source
 pins and SHA-256 manifests. `THIRD-PARTY-NOTICES.txt` contains the bundled licenses.
 Normal .NET builds do not download or compile native code. macOS is universal;

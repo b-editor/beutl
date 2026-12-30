@@ -53,11 +53,12 @@ public class AnimatorInterpolateTests
         Assert.That(animator.Interpolate(0.5f, (short)0, (short)100), Is.EqualTo((short)50));
     }
 
-    [Test]
-    public void Int64Animator_Midpoint()
+    [TestCase(1000L, 500L)]
+    [TestCase(100_000_000_000L, 50_000_000_000L)] // More digits than a float holds
+    public void Int64Animator_Midpoint(long end, long midpoint)
     {
         var animator = new Int64Animator();
-        Assert.That(animator.Interpolate(0.5f, 0L, 1000L), Is.EqualTo(500L));
+        Assert.That(animator.Interpolate(0.5f, 0L, end), Is.EqualTo(midpoint));
     }
 
     [Test]
@@ -128,14 +129,6 @@ public class AnimatorInterpolateTests
         var animator = new Int64Animator();
         Assert.That(animator.Interpolate(1f, 0L, long.MaxValue), Is.EqualTo(long.MaxValue));
         Assert.That(animator.Interpolate(0f, long.MaxValue, 0L), Is.EqualTo(long.MaxValue));
-    }
-
-    [Test]
-    public void Int64Animator_PreservesPrecisionForLargeValues()
-    {
-        var animator = new Int64Animator();
-        // Normalizing through float rounded this result off by 1024.
-        Assert.That(animator.Interpolate(0.5f, 0L, 100_000_000_000L), Is.EqualTo(50_000_000_000L));
     }
 
     [Test]

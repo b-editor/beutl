@@ -99,6 +99,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     [GeneratedStyledProperty]
     public partial object? NameContent { get; set; }
 
+    // What the dot right behind the name of the field style stands for, which the tooltip tells. Without it there is no dot.
+    [GeneratedStyledProperty]
+    public partial string? NameMark { get; set; }
+
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextBox))]
     public partial bool IsReadOnly { get; set; }
 
@@ -351,7 +355,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         {
             UpdateKeyFrameProperty();
         }
-        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty
+        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty || change.Property == NameMarkProperty
             || change.Property == HeaderProperty && IsNameCut)
         {
             UpdateHeaderTooltip();
@@ -392,7 +396,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
 
     private protected void UpdateHeaderTooltip()
     {
-        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip, NameMark }.OfType<string>().Where(line => line.Length > 0)];
         SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 

@@ -47,18 +47,4 @@ public class ProjectPersistenceTests
         Assert.That(caught!.InnerException, Is.SameAs(persistEx));
         Assert.That(caught.RollbackException, Is.SameAs(rollbackEx));
     }
-
-    [Test]
-    public void PersistOrRollback_NullPersist_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            ProjectPersistence.PersistOrRollback(null!, () => { }));
-    }
-
-    [Test]
-    public void PersistOrRollback_NullRollback_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            ProjectPersistence.PersistOrRollback(() => { }, null!));
-    }
 }

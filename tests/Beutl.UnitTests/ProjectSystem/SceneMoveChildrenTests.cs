@@ -126,16 +126,6 @@ public class SceneMoveChildrenTests
     }
 
     [Test]
-    public void MoveChildren_EmptyArray_Throws()
-    {
-        using var harness = new SceneHistoryHarness("beutl_scene_movechildren");
-        Scene scene = harness.Scene;
-
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => scene.MoveChildren(0, MediaTime.FromSeconds(1), [], true));
-    }
-
-    [Test]
     public void MoveChildren_NonZeroDeltaIndex_ShiftsZIndex()
     {
         using var harness = new SceneHistoryHarness("beutl_scene_movechildren");

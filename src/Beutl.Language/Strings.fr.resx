@@ -995,6 +995,21 @@
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>Ouvrir avec l’application par défaut</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Utilisé</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Inutilisés uniquement</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Aucun média inutilisé</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Remplacer le média de l’élément sélectionné</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Générer un proxy</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Affichage des {0} premiers fichiers.</value>
   </data>
@@ -1243,6 +1258,9 @@
   </data>
   <data name="SceneInputs" xml:space="preserve">
     <value>Entrées de la scène</value>
+  </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Revenir à la valeur de la scène</value>
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Propriétés connectées…</value>

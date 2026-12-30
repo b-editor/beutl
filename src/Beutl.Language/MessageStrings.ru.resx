@@ -433,6 +433,9 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Связано с входом сцены «{0}»</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Изменено только в этом размещении сцены</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Добавьте вход, щёлкнув свойство, которое нужно с ним связать. Можно также выбрать «Связать с входом сцены» в меню свойства.</value>
   </data>

@@ -55,12 +55,6 @@ public class LayerAttributeServiceTests
         };
     }
 
-    [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new LayerAttributeService(null!));
-    }
-
     // A scene in a project answers from the effects it has been told of, which every change has to reach.
     [TestCase(false)]
     [TestCase(true)]

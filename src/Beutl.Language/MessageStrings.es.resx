@@ -433,6 +433,9 @@ Podrás seguir editando cuando termine.</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Cambiado solo en esta colocación de la escena</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Añade una entrada haciendo clic en la propiedad que se vinculará a ella. También puedes usar «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
   </data>

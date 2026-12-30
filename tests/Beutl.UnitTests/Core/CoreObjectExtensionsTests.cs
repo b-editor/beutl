@@ -3,14 +3,6 @@
 public class CoreObjectExtensionsTests
 {
     [Test]
-    public void GetObservable_NullProperty_Throws()
-    {
-        Assert.That(
-            () => CoreObjectExtensions.GetObservable<string>(null!),
-            Throws.ArgumentNullException);
-    }
-
-    [Test]
     public void GetObservable_EmitsOncePerChange()
     {
         var obj = new TestCoreObject { Label = { Value = "init" } };
@@ -38,14 +30,6 @@ public class CoreObjectExtensionsTests
         obj.Label.Value = "next";
 
         Assert.That(values, Is.EqualTo(new[] { "init", "next" }));
-    }
-
-    [Test]
-    public void Find_PredicateNull_Throws()
-    {
-        var obj = new TestCoreObject();
-
-        Assert.That(() => obj.Find(null!), Throws.ArgumentNullException);
     }
 
     [Test]

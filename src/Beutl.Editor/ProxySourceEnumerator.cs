@@ -150,7 +150,8 @@ public static partial class ProxySourceEnumerator
         TimeRange? localRange = null,
         TimeRange? sceneWindow = null,
         Rational? frameRate = null,
-        ExportFrames? frameGrid = null)
+        ExportFrames? frameGrid = null,
+        ObjectSubstitution? placed = null)
     {
         foreach (EngineObject obj in element.Objects)
         {
@@ -174,7 +175,8 @@ public static partial class ProxySourceEnumerator
                 sceneWindow)
             {
                 FrameRate = frameRate,
-                FrameGrid = frameGrid
+                FrameGrid = frameGrid,
+                Placed = placed
             };
             foreach (FileSourceUse source in EnumerateObjectFileSources(obj, walkContext, skipDisabledElements, localRange))
             {
@@ -237,9 +239,15 @@ public static partial class ProxySourceEnumerator
                         graphicsGrid = walkContext.FrameGrid?.Shifted(shift - sceneDrawable.Start);
                     }
 
+                    // The frame does not open what the scene has where the placement has a value of its own. Every other walk
+                    // finds both. Without a shift there is no window either, so the offset does not matter then.
+                    ObjectSubstitution? placed = skipDisabledElements
+                        ? sceneDrawable.CreateSubstitution(
+                            referencedScene, sceneDrawable.Start - (graphicsShift ?? MediaTime.Zero), walkContext.Placed)
+                        : null;
                     foreach (FileSourceUse source in EnumerateReferencedSceneSources(
                         referencedScene, walkContext.VisitedScenes, skipDisabledElements, CompositionTarget.Graphics,
-                        graphicsWindow, graphicsWindow, walkContext.FrameRate, graphicsGrid))
+                        graphicsWindow, graphicsWindow, walkContext.FrameRate, graphicsGrid, placed))
                         yield return source;
 
                     break;
@@ -299,6 +307,28 @@ public static partial class ProxySourceEnumerator
                     }
 
                     break;
+            }
+        }
+
+        // The holders of a placement's input values store media the placement carries, like its own properties do.
+        if (obj is SceneDrawable { InputValues.Count: > 0 } placement)
+        {
+            // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
+            // expression picks is not known here, so the files of every value count then.
+            bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
+            Scene? placed = leavesOut
+                ? ResolveExpressionValue<Scene>(placement, placement.ReferencedScene, walkContext: walkContext) : null;
+            foreach (SceneInputValue value in placement.InputValues)
+            {
+                if (value.Holder.Value is not { } holder
+                    || (leavesOut && (placed is null || value.FindInput(placed) is null)))
+                {
+                    continue;
+                }
+
+                foreach (FileSourceUse source in EnumeratePropertyFileSources(
+                    holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
+                    yield return source;
             }
         }
 
@@ -368,7 +398,7 @@ public static partial class ProxySourceEnumerator
     private static IEnumerable<FileSourceUse> EnumerateReferencedSceneSources(
         Scene scene, HashSet<(Scene, CompositionTarget?)> visitedScenes, bool skipDisabledElements, CompositionTarget? renderTarget,
         TimeRange? referencedSceneWindow = null, TimeRange? outerSceneWindow = null,
-        Rational? frameRate = null, ExportFrames? frameGrid = null)
+        Rational? frameRate = null, ExportFrames? frameGrid = null, ObjectSubstitution? placed = null)
     {
         // Scene references are user-constructible and can cycle. Guard with a recursion STACK, not a
         // global visited set: dedup only scenes currently on the descent path (remove on exit) so a
@@ -385,7 +415,7 @@ public static partial class ProxySourceEnumerator
             if (skipDisabledElements && renderTarget is { } target)
             {
                 foreach (FileSourceUse source in EnumerateRenderableSceneSourceUses(
-                             scene, visitedScenes, target, referencedSceneWindow, frameRate, frameGrid))
+                             scene, visitedScenes, target, referencedSceneWindow, frameRate, frameGrid, placed))
                     yield return source;
                 yield break;
             }
@@ -408,7 +438,7 @@ public static partial class ProxySourceEnumerator
                 // referenced scene's own clock (outerSceneWindow, unshifted by child.Start).
                 TimeRange? childWindow = referencedSceneWindow?.SubtractStart(child.Start.Value);
                 foreach (FileSourceUse source in EnumerateElementFileSources(child, visitedScenes, skipDisabledElements, renderTarget,
-                             childWindow, outerSceneWindow, frameRate, frameGrid))
+                             childWindow, outerSceneWindow, frameRate, frameGrid, placed))
                     yield return source;
             }
         }
@@ -427,13 +457,13 @@ public static partial class ProxySourceEnumerator
 
     private static IEnumerable<FileSourceUse> EnumerateRenderableSceneSourceUses(
         Scene scene, HashSet<(Scene, CompositionTarget?)> visitedScenes, CompositionTarget target,
-        TimeRange? window, Rational? frameRate, ExportFrames? frameGrid)
+        TimeRange? window, Rational? frameRate, ExportFrames? frameGrid, ObjectSubstitution? placed = null)
     {
         foreach ((Element child, TimeRange? active, ExportFrames? childGrid) in SceneLayerSkipModel.EnumerateRenderableElements(
                      scene, target, window, frameRate, frameGrid))
         {
             foreach (FileSourceUse source in EnumerateElementFileSources(child, visitedScenes, true, target,
-                         active?.SubtractStart(child.Start.Value), active, frameRate, childGrid))
+                         active?.SubtractStart(child.Start.Value), active, frameRate, childGrid, placed))
                 yield return source;
         }
     }
@@ -464,6 +494,9 @@ public static partial class ProxySourceEnumerator
 
         // The export's frames in this scene's time; null where they are not known.
         public ExportFrames? FrameGrid { get; init; }
+
+        // What the placement that draws this scene gives in place of the scene's inputs, as a frame reads them.
+        public ObjectSubstitution? Placed { get; init; }
     }
 
     // The SceneSound audio graph is a pass-through (no time remap) only when Shift and Speed are both

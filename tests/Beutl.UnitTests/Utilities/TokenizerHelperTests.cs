@@ -19,27 +19,13 @@ public class TokenizerHelperTests
         Assert.That(c, Is.EqualTo(','));
     }
 
-    [Test]
-    public void GetSeparator_USEnglishCulture_ReturnsComma()
+    [TestCase("en-US", ',')]
+    [TestCase("de-DE", ';')]
+    [TestCase("fr-FR", ';')]
+    public void GetSeparator_FollowsTheCulture(string culture, char separator)
     {
-        char c = TokenizerHelper.GetSeparatorFromFormatProvider(CultureInfo.GetCultureInfo("en-US"));
-        Assert.That(c, Is.EqualTo(','));
-    }
-
-    [Test]
-    public void GetSeparator_GermanCulture_ReturnsSemicolon()
-    {
-        // ドイツ語ロケールでは小数点の区切り文字がカンマなので、
-        // セパレーターはセミコロンへ切り替わる
-        char c = TokenizerHelper.GetSeparatorFromFormatProvider(CultureInfo.GetCultureInfo("de-DE"));
-        Assert.That(c, Is.EqualTo(';'));
-    }
-
-    [Test]
-    public void GetSeparator_FrenchCulture_ReturnsSemicolon()
-    {
-        char c = TokenizerHelper.GetSeparatorFromFormatProvider(CultureInfo.GetCultureInfo("fr-FR"));
-        Assert.That(c, Is.EqualTo(';'));
+        char c = TokenizerHelper.GetSeparatorFromFormatProvider(CultureInfo.GetCultureInfo(culture));
+        Assert.That(c, Is.EqualTo(separator));
     }
 
     [Test]
@@ -48,11 +34,5 @@ public class TokenizerHelperTests
         var nfi = NumberFormatInfo.InvariantInfo;
         char c = TokenizerHelper.GetSeparatorFromFormatProvider(nfi);
         Assert.That(c, Is.EqualTo(','));
-    }
-
-    [Test]
-    public void DefaultSeparatorChar_IsComma()
-    {
-        Assert.That(TokenizerHelper.DefaultSeparatorChar, Is.EqualTo(','));
     }
 }

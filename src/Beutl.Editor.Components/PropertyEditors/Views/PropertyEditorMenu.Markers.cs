@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
@@ -29,6 +30,7 @@ public sealed partial class PropertyEditorMenu
     // What RefreshMarkerItems put after addMarkerItem, which the next opening replaces.
     private readonly List<object> _markerItems = [];
     private IDisposable? _markerSubscription;
+    private IDisposable? _placedSubscription;
     private ElementMarker[] _markers = [];
 
     // The element whose markers the menu shows. None where the editor edits no element, or edits the copy that stands for
@@ -36,18 +38,30 @@ public sealed partial class PropertyEditorMenu
     private static Element? MarkedElement(PropertyEditorViewModel model)
         => model is { IsDisposed: false, EditsSeveralElements: false } ? model.GetService<Element>() : null;
 
-    // The properties the row edits. A marker on any of them shows on it, and one added from it goes on the first.
+    // The properties the row edits. A marker on any of them shows on it, and one added from it goes on the first. None can be on
+    // the scene's value in a placement.
     private static IProperty[] MarkedProperties(PropertyEditorViewModel model)
     {
-        if (model.PropertyAdapter.GetEngineProperty() is { } property) return [property];
-        return [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
+        IProperty[] properties = model.PropertyAdapter.GetEngineProperty() is { } property
+            ? [property]
+            : [.. model.EditedProperties.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>()];
+        return properties.Any(SceneInputValue.IsDraft) ? [] : properties;
     }
 
     private void SubscribeMarkers(PropertyEditorViewModel? dataContextModel)
     {
         _markerSubscription?.Dispose();
         _markerSubscription = null;
+        _placedSubscription?.Dispose();
+        _placedSubscription = null;
         PropertyEditorViewModel? model = dataContextModel is not null ? RowEditor(dataContextModel) : null;
+        if (model is { IsDisposed: false } && model.GetService<IPlacedSceneInputCommands>() is { } placed)
+        {
+            // The same editor stays when the value becomes the placement's, which a marker can be on.
+            _placedSubscription = placed.IsChanged.Skip(1).Subscribe(_ => SubscribeMarkers(dataContextModel));
+            dataContextModel!.Own(_placedSubscription);
+        }
+
         if (model is null || MarkedElement(model) is not { } element
             || MarkedProperties(model) is not { Length: > 0 } properties)
         {

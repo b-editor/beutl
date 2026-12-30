@@ -44,24 +44,49 @@
             <ControlTemplate x:DataType="vm:FileSystemItemViewModel">
                 <Border Background="{TemplateBinding Background}">
                     <DockPanel>
-                        <local:FileNameText Height="16"
+                        <local:FileNameText Name="PART_Name"
+                                            Height="16"
                                             Margin="0,4,0,0"
                                             DockPanel.Dock="Bottom"
                                             Text="{Binding Title}" />
                         <Panel Name="PART_Frame">
-                            <local:FilePicture>
+                            <!--  A double click has both clicks on the same control, so what comes with the details of the file takes none.  -->
+                            <local:FilePicture IsHitTestVisible="False">
                                 <Border Background="{DynamicResource PropertyFieldBackground}"
                                         ClipToBounds="True"
                                         CornerRadius="{DynamicResource ControlCornerRadius}">
                                     <Panel>
-                                        <icons:FluentIcon FontSize="24"
+                                        <icons:FluentIcon Name="PART_Icon"
+                                                          FontSize="24"
                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                           Icon="{Binding IconSymbol.Value}"
                                                           IsVisible="{Binding !HasThumbnail.Value}" />
-                                        <Image Source="{Binding Thumbnail.Value}" Stretch="Uniform" />
+                                        <Image Name="PART_Image"
+                                               Source="{Binding Thumbnail.Value}"
+                                               Stretch="Uniform" />
+                                        <icons:FluentIcon Name="PART_Warning"
+                                                          FontSize="24"
+                                                          Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                          Icon="Warning"
+                                                          IsVisible="False" />
                                     </Panel>
                                 </Border>
                             </local:FilePicture>
+                            <!--  Over a picture of any color.  -->
+                            <Border Name="PART_Used"
+                                    Width="20"
+                                    Height="20"
+                                    Margin="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Background="#CC0E0E0F"
+                                    CornerRadius="4"
+                                    IsVisible="False"
+                                    ToolTip.Tip="{x:Static lang:Strings.FileBrowser_InUse}">
+                                <icons:FluentIcon FontSize="14"
+                                                  Foreground="#EAEBED"
+                                                  Icon="Checkmark" />
+                            </Border>
                             <!--  Over a picture of any color.  -->
                             <Border Margin="4"
                                     Padding="4,0"
@@ -69,6 +94,7 @@
                                     VerticalAlignment="Bottom"
                                     Background="#CC0E0E0F"
                                     CornerRadius="4"
+                                    IsHitTestVisible="False"
                                     IsVisible="{Binding DurationText.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <TextBlock FontSize="10"
                                            Foreground="#EAEBED"
@@ -106,6 +132,15 @@
         <Style Selector="^:addable:pointerover /template/ Button#PART_AddButton, ^:addable:focus-visible /template/ Button#PART_AddButton">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+        <Style Selector="^:used /template/ Border#PART_Used, ^:missing /template/ icons|FluentIcon#PART_Warning">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:missing /template/ local|FileNameText#PART_Name">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="FileRowTheme"
@@ -122,8 +157,9 @@
                         Padding="{TemplateBinding Padding}"
                         Background="{TemplateBinding Background}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                    <Grid ColumnDefinitions="Auto,*,Auto,22">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,22">
                         <Border Name="PART_Picture"
+                                IsHitTestVisible="False"
                                 Width="40"
                                 Height="22.5"
                                 VerticalAlignment="Center"
@@ -132,11 +168,19 @@
                                 CornerRadius="4"
                                 IsVisible="{Binding !IsDirectory}">
                             <Panel>
-                                <icons:FluentIcon FontSize="14"
+                                <icons:FluentIcon Name="PART_Icon"
+                                                  FontSize="14"
                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                   Icon="{Binding IconSymbol.Value}"
                                                   IsVisible="{Binding !HasThumbnail.Value}" />
-                                <Image Source="{Binding Thumbnail.Value}" Stretch="Uniform" />
+                                <Image Name="PART_Image"
+                                       Source="{Binding Thumbnail.Value}"
+                                       Stretch="Uniform" />
+                                <icons:FluentIcon Name="PART_Warning"
+                                                  FontSize="14"
+                                                  Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                  Icon="Warning"
+                                                  IsVisible="False" />
                             </Panel>
                         </Border>
                         <!--  As wide as a picture, so that the names begin on one line.  -->
@@ -145,11 +189,23 @@
                                 IsVisible="{Binding IsDirectory}">
                             <icons:FluentIcon FontSize="18" Icon="{Binding IconSymbol.Value}" />
                         </Border>
-                        <controls:TrimmedTextBlock Grid.Column="1"
+                        <controls:TrimmedTextBlock Name="PART_Name"
+                                                   Grid.Column="1"
                                                    Margin="8,0,0,0"
                                                    VerticalAlignment="Center"
                                                    Text="{Binding Name.Value}" />
-                        <TextBlock Grid.Column="2"
+                        <Border Name="PART_Used"
+                                Grid.Column="2"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Background="Transparent"
+                                IsVisible="False"
+                                ToolTip.Tip="{x:Static lang:Strings.FileBrowser_InUse}">
+                            <icons:FluentIcon FontSize="14"
+                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                              Icon="Checkmark" />
+                        </Border>
+                        <TextBlock Grid.Column="3"
                                    MinWidth="34"
                                    Margin="8,0,4,0"
                                    VerticalAlignment="Center"
@@ -159,7 +215,7 @@
                                    Text="{Binding DurationText.Value}"
                                    TextAlignment="Right" />
                         <Button Name="PART_AddButton"
-                                Grid.Column="3"
+                                Grid.Column="4"
                                 AutomationProperties.Name="{x:Static lang:Strings.Library_AddAtPlayhead}"
                                 IsVisible="False"
                                 Theme="{StaticResource FileRowButtonTheme}"
@@ -191,6 +247,15 @@
         </Style>
         <Style Selector="^:addable:pointerover /template/ Button#PART_AddButton, ^:addable:focus-visible /template/ Button#PART_AddButton">
             <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:used /template/ Border#PART_Used, ^:missing /template/ icons|FluentIcon#PART_Warning">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:missing /template/ TextBlock#PART_Name">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        </Style>
+        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image">
+            <Setter Property="Opacity" Value="0" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

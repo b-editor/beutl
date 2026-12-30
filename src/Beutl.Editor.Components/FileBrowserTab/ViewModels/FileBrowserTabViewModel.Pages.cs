@@ -131,11 +131,14 @@ public sealed partial class FileBrowserTabViewModel
         _choseDevice = false;
     }
 
+    // Whether there is anything for the page of the project, shown or not.
+    internal bool HasMedia => MediaFileItems.Count > 0 || OtherUsedItems.Count > 0 || SceneItems.Count > 0;
+
     private void ChoosePage()
     {
-        if (!_choosesPage || _disposed || _mediaSearcher.IsSearching.Value) return;
+        if (!_choosesPage || _disposed || _mediaSearcher.IsSearching.Value || !_isUseKnown) return;
 
-        bool hasMedia = MediaFileItems.Count > 0;
+        bool hasMedia = HasMedia;
         ShowsPlaces.Value = !hasMedia;
         _choosesPage = false;
         _choseDevice = !hasMedia;
@@ -231,7 +234,11 @@ public sealed partial class FileBrowserTabViewModel
     private IEnumerable<FileGroup> CreateProjectGroups()
     {
         SearchWords words = SearchWords.Parse(SearchText.Value);
-        IReadOnlyList<FileSystemItemViewModel> items = Sort(MediaFileItems.Where(item => words.Match(item.FileName)), ProjectSort.Value);
+        IReadOnlyList<FileSystemItemViewModel> items = Sort(
+            MediaFileItems.Concat(OtherUsedItems).Where(item => words.Match(item.FileName) && (!ShowsUnusedOnly.Value || !IsUsed(item)))
+                // Which scenes are used in others is not looked for.
+                .Concat(SceneItems.Where(item => words.Match(item.Name.Value) && !ShowsUnusedOnly.Value)),
+            ProjectSort.Value);
         bool isRows = ViewMode.Value != FileBrowserViewMode.Icon;
         if (IsWide.Value)
         {

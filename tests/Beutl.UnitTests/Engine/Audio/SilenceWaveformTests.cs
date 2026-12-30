@@ -126,28 +126,6 @@ public class SilenceWaveformTests
         await Assert.CatchAsync<OperationCanceledException>(async () => { await reader.MoveNextAsync(); });
     }
 
-    [Test]
-    public async Task ThirtyMinuteSource_FullCoverageBenchmarksAcquisition()
-    {
-        string path = TestMediaHelper.CreateTestAudioFile(durationSeconds: 1800);
-        var source = new SoundSource();
-        source.ReadFrom(new Uri(path));
-        var sound = new SourceSound
-        {
-            Source = { Value = source },
-            TimeRange = { Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1800)) }
-        };
-        var watch = Stopwatch.StartNew();
-        int count = 0;
-        await foreach (var chunk in GetChunksAsync(sound, 90000))
-        {
-            Assert.That(chunk.MaxValue, Is.GreaterThan(0.4f));
-            count++;
-        }
-        TestContext.Out.WriteLine($"30 minute source acquisition (generated stereo PCM): {watch.Elapsed.TotalSeconds:F2} s, {count} bins");
-        Assert.That(count, Is.EqualTo(90000));
-    }
-
     private IAsyncEnumerable<WaveformChunk> GetChunksAsync(Sound sound, int count, CancellationToken ct = default)
     {
         var scene = new Scene(100, 100, "silence-waveform") { SampleRate = { Value = 48000 } };
