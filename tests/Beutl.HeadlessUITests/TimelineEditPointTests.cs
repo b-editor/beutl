@@ -40,9 +40,12 @@ public class TimelineEditPointTests
         foreach (Element back in (Element[])[interview.PictureB, interview.SoundB])
             Assert.That(interview.MarkOf(back).Chosen, Is.EqualTo(ElementEdges.Start));
 
-        for (int i = 0; i < 6; i++)
-            interview.Press(Key.OemComma, PhysicalKey.Comma, ",");
-        interview.Capture("both");
+        interview.Press(Key.OemComma, PhysicalKey.Comma, ",");
+        Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut - Frames(1)));
+        interview.Timeline.FlushPendingNudgeCommit();
+        // Nothing runs between these, so they are within the time that makes repeated keys one step, and the readout is still there.
+        for (int i = 0; i < 5; i++)
+            interview.Timeline.Nudge(-1, NudgeUnit.Frame);
 
         MediaTime cut = Interview.Cut - Frames(6);
         Assert.Multiple(() =>
@@ -53,8 +56,11 @@ public class TimelineEditPointTests
             Assert.That(interview.Overlay.DragReadout?.Change, Is.EqualTo("-6f"));
             Assert.That(interview.Overlay.DragReadout?.Details, Is.EqualTo(string.Format(Strings.TimelineDrag_RollLengths, "84f", "126f")));
         });
+        interview.Capture("both");
 
         interview.Timeline.FlushPendingNudgeCommit();
+        interview.Undo();
+        Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut - Frames(1)));
         interview.Undo();
         Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut));
         Assert.That(interview.Point?.Time, Is.EqualTo(Interview.Cut), "The point goes back with its cut.");
@@ -72,7 +78,6 @@ public class TimelineEditPointTests
         interview.Timeline.Nudge(-1, NudgeUnit.Large);
         interview.Timeline.Nudge(-1, NudgeUnit.Frame);
         interview.Timeline.Nudge(-1, NudgeUnit.Frame);
-        interview.Capture("sound-only");
 
         Assert.Multiple(() =>
         {
@@ -82,6 +87,7 @@ public class TimelineEditPointTests
             Assert.That(interview.Scene.FindGroup(interview.SoundB.Id.Value), Does.Contain(interview.PictureB.Id.Value));
             Assert.That(interview.Overlay.DragReadout?.Details, Is.EqualTo(string.Format(Strings.EditPoint_AheadOfPicture, "12f")));
         });
+        interview.Capture("sound-only");
 
         interview.Click(interview.SoundB, fromStart: 2);
         Assert.That(interview.Point?.IsAlone, Is.False, "The next click takes what is linked again.");
@@ -145,7 +151,6 @@ public class TimelineEditPointTests
         interview.OffsetB = Frames(5);
         interview.Click(interview.PictureA, fromEnd: 2);
         interview.Timeline.Nudge(-1, NudgeUnit.Large);
-        interview.Capture("media-start");
 
         Assert.Multiple(() =>
         {
@@ -155,6 +160,7 @@ public class TimelineEditPointTests
             Assert.That(interview.Overlay.IsReadoutStopped);
             Assert.That(interview.MarkOf(interview.PictureA).IsStopped);
         });
+        interview.Capture("media-start");
     }
 
     [AvaloniaTest]
@@ -181,9 +187,9 @@ public class TimelineEditPointTests
         interview.SoundB.IsLocked.Value = true;
         interview.Click(interview.PictureA, fromEnd: 2);
         interview.Timeline.Nudge(-1, NudgeUnit.Frame);
-        interview.Capture("locked");
         Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut));
         Assert.That(interview.Overlay.DragReadout?.Details, Is.EqualTo(Strings.EditPoint_LinkedLocked));
+        interview.Capture("locked");
 
         interview.Timeline.ChooseEditPoint(interview.Point! with { IsAlone = true });
         interview.Timeline.Nudge(-1, NudgeUnit.Frame);
