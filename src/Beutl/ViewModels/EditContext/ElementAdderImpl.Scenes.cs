@@ -42,7 +42,10 @@ internal sealed partial class ElementAdderImpl
         var sound = new SceneSound { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(placed.Id.Value) } };
         Element soundElement = CreateElement(sound, description.Layer + 1);
         return new ElementMaterialization(
-            pictureElement, [soundElement], [ImmutableHashSet.Create(pictureElement.Id.Value, soundElement.Id.Value)]);
+            pictureElement, [soundElement], [ImmutableHashSet.Create(pictureElement.Id.Value, soundElement.Id.Value)])
+        {
+            KeepsArrangement = true
+        };
 
         // A scene fills a frame of its own, so it is in the middle of this one, wherever on the preview it was dropped.
         Element CreateElement(EngineObject content, int layer)
