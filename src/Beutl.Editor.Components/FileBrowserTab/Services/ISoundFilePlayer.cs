@@ -3,6 +3,7 @@
 // Plays a sound file as it is, without an element or the project. The app has the sound device.
 internal interface ISoundFilePlayer
 {
+    // In place of the sound that was played last, whose playback ends.
     ISoundFilePlayback Play(string path);
 }
 

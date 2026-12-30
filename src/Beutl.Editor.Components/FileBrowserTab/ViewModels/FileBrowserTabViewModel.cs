@@ -563,7 +563,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (_disposed) return;
         _disposed = true;
         _transferCancellation.Cancel();
-        _ = CloseFilesAsync();
+        StopListening();
+        StopScrubbing();
         CloseProjectAssets();
         CloseStorageBrowser();
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;

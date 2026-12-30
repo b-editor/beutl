@@ -25,6 +25,7 @@ internal sealed class VideoScrubber : IAsyncDisposable
     private readonly string _path;
     private readonly int _size;
     private readonly Action<Bitmap> _show;
+    private readonly Dictionary<int, Bitmap> _read = [];
     private readonly Task _reading;
     private int _place = -1;
 
@@ -62,14 +63,13 @@ internal sealed class VideoScrubber : IAsyncDisposable
             double last = Math.Max(0, Math.Floor(length * video.FrameRate.ToDouble()) - 1);
             // Of a long video a picture nearby does, which comes much sooner.
             bool allowsKeyframe = length / Places >= 2;
-            var read = new Dictionary<int, Bitmap>();
             for (int shown = -1; ;)
             {
                 await _sought.WaitAsync(token).ConfigureAwait(false);
                 int place = Volatile.Read(ref _place);
                 if (place == shown) continue;
 
-                if (!read.TryGetValue(place, out Bitmap? picture))
+                if (!_read.TryGetValue(place, out Bitmap? picture))
                 {
                     if (!reader.ReadVideoThumbnail((int)Math.Round(last * place / Places), allowsKeyframe, out Ref<Media.Bitmap>? frame))
                         continue;
@@ -78,7 +78,7 @@ internal sealed class VideoScrubber : IAsyncDisposable
                         picture = FileThumbnailService.ToThumbnail(frame.Value.SKBitmap, _size, token);
                     if (picture is null) continue;
 
-                    read[place] = picture;
+                    _read[place] = picture;
                 }
 
                 shown = place;
@@ -95,10 +95,12 @@ internal sealed class VideoScrubber : IAsyncDisposable
         }
     }
 
+    // Nothing may show its pictures any more.
     public async ValueTask DisposeAsync()
     {
         await _cancellation.CancelAsync().ConfigureAwait(false);
         await _reading.ConfigureAwait(false);
+        foreach (Bitmap picture in _read.Values) picture.Dispose();
         _cancellation.Dispose();
         _sought.Dispose();
     }

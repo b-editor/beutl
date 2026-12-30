@@ -15,7 +15,14 @@ namespace Beutl.Services;
 // Plays a file with its own sample rate, in stereo and as loud as an element that nothing was changed on.
 internal sealed class SoundFilePlayer(DecoderRegistry decoders, Func<PreviewSoundDevice>? open = null) : ISoundFilePlayer
 {
-    public ISoundFilePlayback Play(string path) => new Playback(decoders, open ?? PreviewSoundDevice.Open, path);
+    private Playback? _last;
+
+    // Several tabs can list files, also in other windows. One sound is heard at a time.
+    public ISoundFilePlayback Play(string path)
+    {
+        Interlocked.Exchange(ref _last, null)?.Stop();
+        return _last = new Playback(decoders, open ?? PreviewSoundDevice.Open, path);
+    }
 
     private sealed class Playback : ISoundFilePlayback
     {
@@ -82,11 +89,12 @@ internal sealed class SoundFilePlayer(DecoderRegistry decoders, Func<PreviewSoun
             return panner;
         }
 
+        public void Stop() => _cancellation.Cancel();
+
         public async ValueTask DisposeAsync()
         {
             await _cancellation.CancelAsync().ConfigureAwait(false);
             await Completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            _cancellation.Dispose();
         }
     }
 }

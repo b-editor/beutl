@@ -162,6 +162,33 @@ public sealed class FileBrowserPreviewTests
         tab.Editor.Player.IsPlaying.Value = true;
         await HeadlessTestHelpers.WaitUntilAsync(() => _player.Playbacks[2].IsClosed);
         tab.Editor.Player.IsPlaying.Value = false;
+
+        // A tree gives way to the list of what is found.
+        tab.Browser.RootPath.Value = tab.Root;
+        tab.Browser.ViewMode.Value = FileBrowserViewMode.Tree;
+        HeadlessTestHelpers.Render(3);
+        tab.Browser.ToggleListening(tab.Browser.TreeRootItems.Single(entry => entry.FileName == "a.wav"));
+        tab.Browser.Refresh();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(_player.Playbacks[3].IsClosed, Is.False);
+        tab.Browser.SearchText.Value = "nothing";
+        Assert.That(_player.Playbacks[3].IsClosed, Is.True);
+    }
+
+    // Its picture is still being read.
+    [AvaloniaTest]
+    [Platform("Win")]
+    public async Task A_file_that_is_about_to_be_closed_is_renamed_then()
+    {
+        using Tab tab = await Tab.OpenAsync("preview-wait", root => WriteWave(Path.Combine(root, "a.wav"), 1));
+        FileSystemItemViewModel item = tab.Item("a.wav");
+        await HeadlessTestHelpers.WaitUntilAsync(() => item.SoundPeaks.Value != null);
+        FileStream reading = File.OpenRead(item.FullPath);
+        Task renaming = tab.Browser.RenameItemAsync(item, "b.wav");
+        Assert.That(renaming.IsCompleted, Is.False);
+        await reading.DisposeAsync();
+        await renaming;
+        Assert.That(File.Exists(Path.Combine(tab.Root, "b.wav")), Is.True);
     }
 
     [AvaloniaTest]
@@ -221,7 +248,8 @@ public sealed class FileBrowserPreviewTests
             });
         }
 
-        // The first picture comes back, and the file is closed.
+        // The first picture comes back, and the file and the pictures are let go of.
+        Avalonia.Media.Imaging.Bitmap last = item.ScrubbedPicture.Value!;
         tab.Window.MouseMove(new Point(1, 1));
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
@@ -229,7 +257,7 @@ public sealed class FileBrowserPreviewTests
             Assert.That(item.ScrubbedPicture.Value, Is.Null);
             Assert.That(line.IsEffectivelyVisible, Is.False);
         });
-        await HeadlessTestHelpers.WaitUntilAsync(() => _videos.OpenReaders == 0);
+        await HeadlessTestHelpers.WaitUntilAsync(() => _videos.OpenReaders == 0 && IsDisposed(last));
 
         // A press is for a click or a drag.
         tab.Move(area, 0.5);
@@ -286,6 +314,32 @@ public sealed class FileBrowserPreviewTests
         }
     }
 
+    // As from another tab.
+    [Test]
+    public async Task A_sound_ends_the_one_that_was_played_before_it()
+    {
+        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"two-{Guid.NewGuid():N}.wav");
+        WriteWave(path, 30);
+        var sinks = new ConcurrentQueue<Sink>();
+        var player = new SoundFilePlayer(CreateDecoders(), () =>
+        {
+            sinks.Enqueue(new Sink());
+            return new PreviewSoundDevice(sinks.Last());
+        });
+        ISoundFilePlayback first = player.Play(path);
+        Assert.That(await TestLimits.UntilAsync(() => sinks.Count == 1), Is.True);
+        ISoundFilePlayback second = player.Play(path);
+        await first.Completion.WaitAsync(TestLimits.Hang);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sinks.First().HasStopped, Is.True);
+            Assert.That(second.Completion.IsCompleted, Is.False);
+        });
+        await first.DisposeAsync();
+        await second.DisposeAsync();
+        File.Delete(path);
+    }
+
     [Test]
     public async Task A_file_is_closed_once_its_playback_is_disposed()
     {
@@ -303,6 +357,18 @@ public sealed class FileBrowserPreviewTests
         ISoundFilePlayback missing = new SoundFilePlayer(CreateDecoders(), () => new PreviewSoundDevice(new Sink())).Play(path);
         Assert.That(async () => await missing.Completion, Throws.Exception);
         await missing.DisposeAsync();
+    }
+
+    private static bool IsDisposed(Avalonia.Media.Imaging.Bitmap picture)
+    {
+        try
+        {
+            return picture.PixelSize == default;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
     }
 
     private static DecoderRegistry CreateDecoders()

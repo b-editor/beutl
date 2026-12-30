@@ -29,15 +29,21 @@ public sealed partial class FileBrowserTabViewModel
                 ViewMode.Skip(1).Select(_ => 0))
             .Subscribe(_ => StopListening())
             .AddTo(_disposables);
-        Groups.Skip(1).Subscribe(groups =>
-        {
-            if (_listening is { Path: var path } && ViewMode.Value != FileBrowserViewMode.Tree
-                && !groups.Any(group => group.Items.Any(item => item.FullPath == path)))
-            {
-                StopListening();
-            }
-        }).AddTo(_disposables);
+        Groups.Skip(1).Select(_ => 0).Merge(SearchText.Skip(1).Select(_ => 0))
+            .Subscribe(_ => StopListeningToUnlisted())
+            .AddTo(_disposables);
         _playerWatch.AddTo(_disposables);
+    }
+
+    private void StopListeningToUnlisted()
+    {
+        // The tree is not listed in groups, but what is searched for in it is.
+        bool showsTree = Page.Value == FileBrowserPage.Folder && ViewMode.Value == FileBrowserViewMode.Tree && !IsSearching;
+        if (_listening is { Path: var path } && !showsTree
+            && !Groups.Value.Any(group => group.Items.Any(item => item.FullPath == path)))
+        {
+            StopListening();
+        }
     }
 
     internal bool CanListen(FileSystemItemViewModel item)
@@ -127,24 +133,29 @@ public sealed partial class FileBrowserTabViewModel
         CloseLater(scrubbing.Scrubber);
     }
 
-    // Lets go of the files that are looked at or listened to, which cannot be moved or deleted on Windows while they are open, and
-    // opens none until the returned handle is disposed, as the pointer is often still over the file.
-    private async Task<IDisposable> CloseFilesAsync()
+    // Lets go of the files that are looked at or listened to, as Windows neither moves nor deletes paths while they are open, and opens
+    // none until the returned handle is disposed, as the pointer is often still over the file.
+    private async Task<IDisposable> CloseFilesAsync(IEnumerable<string> paths)
     {
         _closed++;
-        string?[] open = [_listening?.Path, _scrubbing?.Item.FullPath];
         StopListening();
         StopScrubbing();
         await _closing;
-        foreach (string path in open.OfType<string>())
-            await WaitUntilClosedAsync(path);
+        if (OperatingSystem.IsWindows())
+        {
+            long start = Stopwatch.GetTimestamp();
+            foreach (string path in paths)
+                await WaitUntilClosedAsync(path, start);
+        }
+
         return Disposable.Create(() => _closed--);
     }
 
-    // A decoder in another process lets go of the file a little later.
-    private static async Task WaitUntilClosedAsync(string path)
+    // A decoder in another process lets go of the file a little later, and its picture can still be read. What another app keeps open is
+    // not waited for any longer than that takes.
+    private static async Task WaitUntilClosedAsync(string path, long start)
     {
-        for (int i = 0; i < 20 && OperatingSystem.IsWindows(); i++)
+        while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(1))
         {
             try
             {

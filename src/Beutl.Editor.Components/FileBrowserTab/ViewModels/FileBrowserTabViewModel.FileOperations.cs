@@ -115,7 +115,7 @@ public sealed partial class FileBrowserTabViewModel
         string[] folders = [.. items.Where(item => item.IsDirectory).Select(folder => Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar)];
         items = [.. items.Where(item => !folders.Any(folder => item.FullPath.StartsWith(folder, PathBoundary.Comparison)))];
         if (items.Count == 0 || !CanMutateAll(items)) return;
-        using IDisposable closed = await CloseFilesAsync();
+        using IDisposable closed = await CloseFilesAsync(items.Select(item => item.FullPath));
         if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? trashWrite))
             return;
 
@@ -264,7 +264,7 @@ public sealed partial class FileBrowserTabViewModel
             return;
         }
 
-        using IDisposable closed = await CloseFilesAsync();
+        using IDisposable closed = await CloseFilesAsync([item.FullPath]);
         if (!TryBeginProjectFileWrite(Strings.Rename, out IProjectFileWriteLease? fileWrite))
             return;
 
@@ -501,7 +501,7 @@ public sealed partial class FileBrowserTabViewModel
             return;
 
         // The document can have begun to use one of the files while the menu was open.
-        (string, bool)[] atStake =
+        (string Path, bool IsDirectory)[] atStake =
         [
             .. move ? entries : [],
             .. destinations.Values.Where(file => file.Replaces).Select(file => (Path.Combine(plannedTargetDir, file.Name), false)),
@@ -509,7 +509,7 @@ public sealed partial class FileBrowserTabViewModel
         if (atStake.Length > 0 && !CanMutateAll(atStake))
             return;
 
-        using IDisposable? closed = atStake.Length > 0 ? await CloseFilesAsync() : null;
+        using IDisposable? closed = atStake.Length > 0 ? await CloseFilesAsync(atStake.Select(file => file.Path)) : null;
 
         var notMoved = new List<string>();
         Func<IReadOnlyList<(string LocalPath, bool IsDirectory)>, string, CancellationToken, int> transfer = move
