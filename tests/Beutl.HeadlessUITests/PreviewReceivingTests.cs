@@ -232,7 +232,7 @@ public sealed class PreviewReceivingTests
     [Test]
     public void The_packets_that_take_the_least_time_say_when_the_others_are_due()
     {
-        var clock = new RtpClock(1000) { Delay = TimeSpan.FromMilliseconds(100) };
+        var clock = new RtpClock(1000, new StreamClock { Delay = TimeSpan.FromMilliseconds(100) });
         // Sent every 20 ms from a time that ends the 32 bits, and here after 50 ms, or up to 40 ms later.
         long first = clock.Add(uint.MaxValue - 9, TimeSpan.FromMilliseconds(90));
         long second = clock.Add(10, TimeSpan.FromMilliseconds(70));
@@ -246,11 +246,39 @@ public sealed class PreviewReceivingTests
     [Test]
     public void A_clock_that_drifts_is_followed()
     {
-        var clock = new RtpClock(1000) { Delay = TimeSpan.Zero };
+        var clock = new RtpClock(1000, new StreamClock { Delay = TimeSpan.Zero });
         long time = 0;
         // The other computer's clock is one in a thousand slower, so that everything seems to take longer.
         for (int i = 0; i <= 120; i++) time = clock.Add((uint)(i * 1000), TimeSpan.FromMilliseconds(i * 1001));
         Assert.That(clock.GetDue(time).TotalMilliseconds, Is.EqualTo(120 * 1001).Within(61));
+    }
+
+    // Each comes later than it was sent by the time that it took to make, which is longer for a picture.
+    [Test]
+    public void A_picture_and_its_sound_are_due_together([Values] bool isPictureFirst)
+    {
+        var stream = new StreamClock();
+        RtpClock pictures = new(90000, stream), sounds = new(48000, stream);
+        var sent = TimeSpan.FromSeconds(12345);
+        long picture = 0, sound = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            if (i == (isPictureFirst ? 0 : 1)) picture = pictures.Add((uint)(sent.TotalSeconds * 90000), TimeSpan.FromMilliseconds(80));
+            else sound = sounds.Add((uint)(sent.TotalSeconds * 48000), TimeSpan.FromMilliseconds(15));
+        }
+
+        Assert.That(pictures.GetDue(picture), Is.EqualTo(TimeSpan.FromMilliseconds(15) + StreamClock.UsualDelay));
+        Assert.That(sounds.GetDue(sound), Is.EqualTo(pictures.GetDue(picture)));
+    }
+
+    [Test]
+    public void Tracks_that_count_from_other_moments_are_due_when_they_come()
+    {
+        var stream = new StreamClock();
+        RtpClock pictures = new(90000, stream), sounds = new(48000, stream);
+        long picture = pictures.Add(4_000_000_000, TimeSpan.FromMilliseconds(80)), sound = sounds.Add(7, TimeSpan.FromMilliseconds(15));
+        Assert.That(pictures.GetDue(picture), Is.EqualTo(TimeSpan.FromMilliseconds(80) + StreamClock.UsualDelay));
+        Assert.That(sounds.GetDue(sound), Is.EqualTo(TimeSpan.FromMilliseconds(15) + StreamClock.UsualDelay));
     }
 
     // ---- the sound
@@ -314,7 +342,7 @@ public sealed class PreviewReceivingTests
     {
         const int rate = 48000, packet = 960;
         long now = 0;
-        var clock = new RtpClock(rate);
+        var clock = new RtpClock(rate, new StreamClock());
         var sink = new FakeSink();
         int opened = 0;
         await using var sound = new PreviewSound(clock, () => TimeSpan.FromMilliseconds(Interlocked.Read(ref now)), () =>

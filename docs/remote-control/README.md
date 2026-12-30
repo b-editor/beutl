@@ -646,7 +646,9 @@ project that is not loaded is refused with `-32017`.
   device TURN credentials for some hours. With `relayOnly` the host keeps to the relayed settings, as it does for a
   TURN viewer of the Mobile Preview tab. Frames are rendered only while a stream is open; the phone's stream carries
   its video and, unless its quality is `background`, the scene's audio composed for the phone's own playhead. Pausing,
-  seeking and playing again start the audio at the phone's playhead instead of the desktop's.
+  seeking and playing again start the audio at the phone's playhead instead of the desktop's. The RTP timestamps of both
+  tracks count from the same second, and say when the playhead is at a picture or a sound, so what has the same time
+  belongs together.
   `preview/close` ends the stream and keeps the playhead.
 - **Quality:** `preview/setQuality` chooses between three. A switch takes effect at the next frame, from a key frame,
   and the audio plays on through one between `full` and `reduced`.

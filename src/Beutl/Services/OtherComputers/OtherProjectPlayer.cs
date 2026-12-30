@@ -322,7 +322,8 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
 
         TimeSpan played = Stopwatch.GetElapsedTime(playing.At) - Stream.Delay;
         MediaTime position = played > TimeSpan.Zero ? playing.Position + MediaTime.FromTimeSpan(played) : playing.Position, last = LastFrame;
-        Position.Value = position > last ? last : position.RoundToFrame(FrameRate.Value, MidpointRounding.ToZero);
+        position = position.RoundToFrame(FrameRate.Value, MidpointRounding.AwayFromZero);
+        Position.Value = position > last ? last : position;
     }
 
     // Before the session, which ends the playback over there.

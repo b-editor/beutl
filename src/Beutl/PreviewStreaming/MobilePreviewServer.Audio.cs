@@ -53,6 +53,10 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    // Called with _gate held. Null when the frame belongs to no playback whose clock is known.
+    private (double Time, double Clock)? PlaybackClockOf(PendingFrame? frame)
+        => frame is not null && _playbackClockId == frame.PlaybackId ? (_playbackClockTime, _playbackClockAt) : null;
+
     // Anchors a playback's scene time to the media clock. Unlike a video frame, this clock keeps
     // advancing while a frame renders or between low-rate frames, so audio stays on the playhead.
     internal void SetPlaybackClock(long playbackId, double time)
@@ -92,11 +96,8 @@ internal sealed partial class MobilePreviewServer
                     }
                     playbackId = frame.PlaybackId;
                     audioVersion = _audioVersion;
-                    (double Time, double Clock)? playbackClock = _playbackClockId == playbackId
-                        ? (_playbackClockTime, _playbackClockAt)
-                        : null;
                     sampled = SampleCurrentAudio(_audio, frame, clock, ref nextSample,
-                        MemoryMarshal.Cast<byte, float>(packet.AsSpan()), playbackClock);
+                        MemoryMarshal.Cast<byte, float>(packet.AsSpan()), PlaybackClockOf(frame));
                 }
                 if (!sampled) continue;
                 encoder ??= new PreviewEncoder(0, 0, false, audio: true);

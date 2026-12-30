@@ -48,13 +48,14 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private long _skipped = -1;
 
     // told gets what the connection tells (PreviewConnection), show the pictures, which it owns, and fail why there are none any more. All
-    // of them are called on other threads. A test sets another delay (RtpClock).
+    // of them are called on other threads. A test sets another delay (StreamClock).
     public PreviewViewer(
         IEnumerable<PreviewIceServer> servers, bool relayOnly, Action<PreviewTransportEventKind, string, string> told, Action<Bitmap> show,
         Action<Exception> fail, Func<PreviewSoundDevice>? openSound = null, Func<bool, IPreviewDecoder>? createDecoder = null, TimeSpan? delay = null)
     {
-        _pictureClock = new RtpClock(90000) { Delay = delay ?? RtpClock.UsualDelay };
-        _soundClock = new RtpClock(48000) { Delay = delay ?? RtpClock.UsualDelay };
+        var clock = new StreamClock { Delay = delay ?? StreamClock.UsualDelay };
+        _pictureClock = new RtpClock(90000, clock);
+        _soundClock = new RtpClock(48000, clock);
         _show = show;
         _fail = fail;
         _createDecoder = createDecoder ?? (static audio => new Decoder(audio));

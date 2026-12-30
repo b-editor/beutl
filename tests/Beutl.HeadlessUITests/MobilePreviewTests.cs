@@ -497,6 +497,18 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
+    public void A_frame_that_plays_is_stamped_with_its_place_in_the_scene_and_a_still_one_with_the_time_now()
+    {
+        // The playhead was at 1 s when the media clock was at 10 s.
+        (double, double) playback = (1, 10);
+        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None, 0, true, 1.5, 7, 10.56);
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, playback, 10.6, 0), Is.EqualTo(10.5 * 90000));
+        Assert.That(MobilePreviewServer.GetTimestamp(frame with { Playing = false }, playback, 10.6, 0), Is.EqualTo(10.6 * 90000));
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, null, 10.6, 0), Is.EqualTo(10.6 * 90000), "Nobody knows where its playhead was.");
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, playback, 10.6, 945000), Is.EqualTo(945001), "It is another picture.");
+    }
+
+    [Test]
     public void Playback_clock_keeps_audio_on_the_playhead_when_a_frame_renders_late()
     {
         var blocks = new[] {

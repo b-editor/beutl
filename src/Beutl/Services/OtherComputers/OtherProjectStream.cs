@@ -83,7 +83,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     internal Func<PreviewSoundDevice>? OpenSound { get; init; }
 
     // How much later than it comes something shows.
-    internal TimeSpan Delay { get; init; } = RtpClock.UsualDelay;
+    internal TimeSpan Delay { get; init; } = StreamClock.UsualDelay;
 
     // How long the two may take to find each other: directly, and over a relay.
     internal (TimeSpan Direct, TimeSpan Relayed) Patience { get; set; } = (TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15));
