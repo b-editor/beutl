@@ -13,7 +13,7 @@ namespace Beutl.Editor.Components.FileBrowserTab.Views;
 // A file or a folder: a tile, a row, or a row of the places, as its theme says. What a click, a key or a drag does is up to
 // the tab, which finds the entry below the pointer.
 [TemplatePart("PART_AddButton", typeof(Button))]
-[PseudoClasses(":selected", ":addable")]
+[PseudoClasses(":selected", ":addable", ":used", ":missing")]
 internal sealed partial class FileEntryControl : TemplatedControl
 {
     public static readonly RoutedEvent<RoutedEventArgs> AddRequestedEvent =
@@ -74,9 +74,22 @@ internal sealed partial class FileEntryControl : TemplatedControl
 
         item.ShowDetails();
         AutomationProperties.SetName(this, item.Name.Value);
+        IsSelected = Browser?.SelectedItems.Contains(item) == true;
+        ShowUse();
+    }
+
+    // Whether the project uses the file, and whether the file is there, which both can change while it is shown.
+    internal void ShowUse()
+    {
+        if (Item is not { } item) return;
+
         FileBrowserTabViewModel? browser = Browser;
-        IsSelected = browser?.SelectedItems.Contains(item) == true;
+        bool isMissing = item.IsMissing.Value;
+        bool isUsed = browser?.IsUsed(item) == true;
         PseudoClasses.Set(":addable", browser?.CanAdd(item) == true);
+        PseudoClasses.Set(":missing", isMissing);
+        PseudoClasses.Set(":used", isUsed);
+        AutomationProperties.SetItemStatus(this, isMissing ? MissingMediaStrings.Missing : isUsed ? Strings.FileBrowser_InUse : null);
     }
 
     private void OnAddClick(object? sender, RoutedEventArgs e)

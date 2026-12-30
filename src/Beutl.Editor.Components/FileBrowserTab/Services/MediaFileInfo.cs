@@ -12,9 +12,10 @@ public sealed record MediaFileInfo(
     long FileSize)
 {
     // How long it plays, such as 1:35.
-    internal string? DurationText => Duration is { } duration
-        ? duration.ToString(duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture)
-        : null;
+    internal string? DurationText => Duration is { } duration ? FormatDuration(duration) : null;
+
+    internal static string FormatDuration(TimeSpan duration)
+        => duration.ToString(duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 
     public string ToDisplayString()
     {

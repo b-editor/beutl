@@ -257,6 +257,8 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The folders for materials and templates in the Beutl home, and those of a package, are shown with a name for people in place of the one on the disk (`FolderNames`).
 - The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
+- What the project uses has a check mark, in every listing (`IProjectMediaUse`). Used media from outside the project's folder are listed with its own, and those that are gone with a warning in place of the picture and their name in the color of one. A double click on one of those opens the tab that finds it.
+- The other scenes of the project are a kind of media. They go to the playhead as files do, and what is for files only, such as renaming, is not in their menu.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 
 ## Interaction

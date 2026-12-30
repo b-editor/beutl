@@ -2756,6 +2756,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>기본 앱으로 열기</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>사용 중</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>사용하지 않는 항목만</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>사용하지 않는 미디어가 없습니다</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>선택한 요소의 미디어 교체</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>프록시 생성</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>처음 {0}개 파일을 표시하고 있습니다.</value>
   </data>

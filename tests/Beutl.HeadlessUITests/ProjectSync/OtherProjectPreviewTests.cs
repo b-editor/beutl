@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Controls;
@@ -170,7 +171,7 @@ public sealed class OtherProjectPreviewTests
     }
 
     [AvaloniaTest]
-    public async Task The_seek_bar_the_ruler_and_a_written_time_move_the_playhead()
+    public async Task The_seek_bar_the_timeline_and_a_written_time_move_the_playhead()
     {
         await OpenAsync();
         Player.Value = 3;
@@ -192,9 +193,20 @@ public sealed class OtherProjectPreviewTests
         _window.Window.MouseMove(At(2));
         HeadlessTestHelpers.Settle();
         Assert.That(Playback.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(7)));
-        // Beside the ruler, nothing can be moved or picked.
-        _window.Window.MouseDown(At(2) + new Point(0, 60), MouseButton.Left);
-        _window.Window.MouseUp(At(2) + new Point(0, 60), MouseButton.Left);
+        // An element takes no press for itself, and the rest of the timeline does the same as the ruler.
+        ElementView element = timeline.GetVisualDescendants().OfType<ElementView>().Single();
+        var row = new Point(0, element.TranslatePoint(new Point(0, element.Bounds.Height / 2), _window.Window)!.Value.Y - At(0).Y);
+        _window.Window.MouseDown(At(2) + row, MouseButton.Left);
+        await UntilAskedAsync("seek 2");
+        _window.Window.MouseMove(At(4) + row + new Point(0, element.Bounds.Height * 2), RawInputModifiers.LeftMouseButton);
+        await UntilAskedAsync("seek 4");
+        _window.Window.MouseUp(At(4) + row, MouseButton.Left);
+        _window.Window.MouseMove(At(5) + row);
+        Assert.That(Shown.Timeline.Scene.Children.Single().Start.Value, Is.EqualTo(MediaTime.Zero));
+        Assert.That(Shown.Timeline.SelectedElements, Is.Empty);
+        // Its scroll bar only scrolls.
+        HeadlessTestHelpers.Click(timeline.FindControl<ScrollViewer>("ContentScroll")!.GetVisualDescendants().OfType<ScrollBar>()
+            .Single(bar => bar.Orientation == Orientation.Horizontal));
         HeadlessTestHelpers.Settle();
         Assert.That(TakeAsked(), Is.Empty);
 

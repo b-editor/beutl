@@ -59,7 +59,11 @@ public partial class FileBrowserTabView
     {
         if (ViewModel is not { } viewModel) return;
 
-        if (!item.IsDirectory && viewModel.AddsOnDoubleClick && viewModel.CanAdd(item))
+        if (item.IsMissing.Value)
+            await viewModel.RelinkAsync(item);
+        else if (item.Entry.Scene != null && !viewModel.AddsOnDoubleClick)
+            viewModel.OpenScene(item);
+        else if (!item.IsDirectory && viewModel.AddsOnDoubleClick && viewModel.CanAdd(item))
             await AddAsync([item], target);
         else
             viewModel.OpenItem(item);
@@ -148,7 +152,7 @@ public partial class FileBrowserTabView
                 e.Handled = true;
                 viewModel.Refresh();
                 break;
-            case Key.F2 when plain && !isPlace && entry?.Item is { } item:
+            case Key.F2 when plain && !isPlace && entry?.Item is { } item && (item.IsDirectory || item.IsFile):
                 e.Handled = true;
                 StartRename(item, entry);
                 break;
@@ -156,7 +160,7 @@ public partial class FileBrowserTabView
             case Key.Back when command && OperatingSystem.IsMacOS() && !isPlace:
                 // Kept from the timeline also when nothing is selected here.
                 e.Handled = true;
-                await viewModel.DeleteItemsAsync([.. viewModel.SelectedItems]);
+                await viewModel.DeleteItemsAsync([.. viewModel.SelectedItems.Where(item => item.IsDirectory || item.IsFile)]);
                 break;
             case Key.Back when plain:
             case Key.Up when e.KeyModifiers == KeyModifiers.Alt || command && OperatingSystem.IsMacOS():
@@ -165,7 +169,7 @@ public partial class FileBrowserTabView
                 break;
             case Key.C when command:
                 e.Handled = true;
-                await CopyAsync([.. viewModel.SelectedItems]);
+                await CopyAsync([.. viewModel.SelectedItems.Where(item => item.IsDirectory || item.IsFile)]);
                 break;
             case Key.V when command:
                 e.Handled = true;
