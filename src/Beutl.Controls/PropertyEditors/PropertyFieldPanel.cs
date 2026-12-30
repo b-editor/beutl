@@ -102,7 +102,7 @@ public sealed partial class PropertyFieldPanel : Panel
                 Width = MarkSize,
                 Height = MarkSize,
                 IsHitTestVisible = false,
-                [!Shape.FillProperty] = new DynamicResourceExtension("AccentFillColorDefaultBrush"),
+                [!Shape.FillProperty] = new DynamicResourceExtension("AccentBrush"),
             };
             LogicalChildren.Add(_mark);
             VisualChildren.Add(_mark);
