@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections;
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -14,6 +15,7 @@ using Beutl.Language;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using FluentIcons.Common;
 using Moq;
 using Reactive.Bindings;
 
@@ -451,6 +453,170 @@ public sealed class AgentTabViewModelTests
         Assert.That(reopened.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.Answered));
         var stored = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
         Assert.That(stored.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
+    }
+
+    private static AgentQuestionItem QuestionCard()
+        => new(new AgentUserQuestionRequest("question", Guid.NewGuid(), Guid.NewGuid(),
+        [
+            new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]),
+            new AgentQuestion("secret", "Secret?", IsSecret: true),
+        ]));
+
+    [Test]
+    public async Task A_second_answer_leaves_a_question_answered_here_as_it_was()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        Assert.That(card.IsPending, Is.False);
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]>
+        {
+            ["color"] = ["Blue"],
+            ["secret"] = ["another-secret"],
+        });
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The second answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public async Task A_null_answer_after_a_question_answered_here_leaves_its_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(null);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The null answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public void An_answer_after_a_question_answered_elsewhere_leaves_it_without_a_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Complete(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(answer.IsCompleted, Is.False);
+        });
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]> { ["color"] = ["Blue"] });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The late answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(answer.IsCompleted, Is.False, "The late answer was sent back.");
+        });
+    }
+
+    [Test]
+    public async Task A_second_answer_while_the_first_is_applied_leaves_the_card_to_the_first()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+        bool secondLeftCardUntouched = false;
+        var first = new Dictionary<string, string[]> { ["color"] = ["Red"], ["secret"] = ["first-secret"] };
+        var second = new Dictionary<string, string[]> { ["color"] = ["Blue"], ["secret"] = ["second-secret"] };
+        var answers = new AnswersThatCallBack(first, () =>
+        {
+            notifications.Clear();
+            card.Complete(second);
+            secondLeftCardUntouched = card.IsPending
+                && !card.WasAnswered
+                && card.ResolutionText is null
+                && card.Questions[1].Text == "hunter2"
+                && notifications.Count == 0;
+        });
+
+        card.Complete(answers);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondLeftCardUntouched, Is.True, "The second answer changed the pending card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "first-secret" }));
+        });
+    }
+
+    private sealed class AnswersThatCallBack(IReadOnlyDictionary<string, string[]> answers, Action onCount) : IReadOnlyDictionary<string, string[]>
+    {
+        private bool _called;
+
+        public int Count
+        {
+            get
+            {
+                if (!_called)
+                {
+                    _called = true;
+                    onCount();
+                }
+                return answers.Count;
+            }
+        }
+
+        public string[] this[string key] => answers[key];
+        public IEnumerable<string> Keys => answers.Keys;
+        public IEnumerable<string[]> Values => answers.Values;
+        public bool ContainsKey(string key) => answers.ContainsKey(key);
+        public bool TryGetValue(string key, out string[] value) => answers.TryGetValue(key, out value!);
+        public IEnumerator<KeyValuePair<string, string[]>> GetEnumerator() => answers.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => answers.GetEnumerator();
     }
 
     [AvaloniaTest]
