@@ -2117,8 +2117,10 @@ public class ProjectListTests
                 Application.Current!.RequestedThemeVariant = theme;
                 foreach (ProjectSyncLine? line in lines)
                 {
-                    Entry(selected).Sync.Value = line;
-                    Entry(other).Sync.Value = line;
+                    // ProjectSyncOverview reads in the background how the projects are, and the list then puts what it says in place
+                    // of these lines.
+                    using IDisposable keptOnSelected = Keep(Entry(selected), line);
+                    using IDisposable keptOnOther = Keep(Entry(other), line);
                     window.MouseMove(new Point(150, 590));
                     HeadlessTestHelpers.Render(2);
                     CaptureIfRequested(window, $"contrast-{theme.Key}-{line?.Text ?? "folder"}");
@@ -2172,6 +2174,8 @@ public class ProjectListTests
         ];
 
         static Color ColorOf(Control control) => ((ISolidColorBrush)control.GetValue(TextElement.ForegroundProperty)!).Color;
+
+        static IDisposable Keep(RecentProjectItem item, ProjectSyncLine? line) => item.Sync.Subscribe(_ => item.Sync.Value = line);
     }
 
     private static FAMenuFlyoutItem[] OpenMenu(ListBox list, RecentProjectItem entry, out FAMenuFlyout menu)
