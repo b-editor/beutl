@@ -296,6 +296,7 @@ public sealed class FileBrowserUseTests
         {
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+            Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedElements, Is.EqualTo(new[] { element }));
             Assert.That(
                 ((ReferenceExpression<Scene?>)element.Objects.OfType<SceneDrawable>().Single().ReferencedScene.Expression!).ObjectId, Is.EqualTo(opening.Id.Value));
         });

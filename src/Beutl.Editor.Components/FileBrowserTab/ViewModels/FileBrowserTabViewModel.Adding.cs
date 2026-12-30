@@ -2,6 +2,7 @@
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,8 +31,12 @@ public sealed partial class FileBrowserTabViewModel
         if (files.Length == 0) return;
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(_editorContext, scene);
-        await SceneFileDrop.AddAsync(
+        SceneFileImportResult? result = await SceneFileDrop.AddAsync(
             _editorContext, scene, files, start, layer, target, captionChooser, _editorContext.FindToolTab<TimelineTabViewModel>());
+        // The properties then show the inputs of a scene, which are what is set next.
+        Element[] placed = [.. result?.AddResult.Items.Select(item => item.PrimaryElement).Where(element => element.Objects.Any(content => content is SceneDrawable)) ?? []];
+        if (placed.Length > 0)
+            _editorContext.GetRequiredService<IEditorSelection>().SelectedElements.Replace(placed);
     }
 
     internal Task ImportMediaAsync(Control target, CaptionTemplateChooser captionChooser)
