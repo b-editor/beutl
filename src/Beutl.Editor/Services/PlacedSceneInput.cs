@@ -108,7 +108,7 @@ internal sealed class PlacedSceneInput : IDisposable
                     _placement.InputValues.Insert(Math.Min(index, _placement.InputValues.Count), item);
             }
 
-            CopyRoot.Hold(value, _placement);
+            // The dismissed copy stays detached: a root again would keep an expression that read it alive.
             SetCovered(covered);
             ClearRestore();
         }
@@ -177,6 +177,8 @@ internal sealed class PlacedSceneInput : IDisposable
 
     private void UpdateWatchedValues()
     {
+        if (_isDisposed) return;
+
         for (int i = _watchedValues.Count - 1; i >= 0; i--)
         {
             (
@@ -285,9 +287,19 @@ internal sealed class PlacedSceneInput : IDisposable
         SceneInputValue copy = CreateContents(covered);
         CopyRoot.Hold(copy, _placement);
         // An edit can still come after the row is gone, as when a property to link to is picked elsewhere.
+        // Writes replayed by history target a dismissed copy too: reset it to what it shows rather than keeping it.
         copy.Edited += (_, _) =>
         {
-            if (!_takesSceneValue) Keep(copy);
+            if (_takesSceneValue) return;
+
+            if (HistoryReplay.IsReplaying)
+            {
+                if (copy.DraftFor is not null && ReferenceEquals(copy, Value))
+                    TakeValue(copy, _covered, copyPlacement: _covered is not null);
+                return;
+            }
+
+            Keep(copy);
         };
         return copy;
     }

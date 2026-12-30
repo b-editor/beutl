@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Reactive.Linq;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -1400,6 +1401,223 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
+    public async Task Dismissing_a_preview_and_undoing_keeps_the_placement_as_it_was()
+    {
+        string[] forms = ["none", "width", "height", "reversed", "unusable-before", "complete"];
+        foreach (string form in forms)
+        {
+            using Host host = await Host.OpenAsync();
+            SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+            var sceneHolder = (RectShape)input.Holder.Value!;
+            sceneHolder.Width.Value = 100;
+            sceneHolder.Height.Value = 40;
+            SceneInput opacityInput = host.AddInput("Bar opacity", host.Bar.Opacity);
+            ((RectShape)opacityInput.Holder.Value!).Opacity.Value = 60;
+            host.History.Commit("test setup");
+
+            SceneInputValue? value = null;
+            if (form == "unusable-before")
+            {
+                host.Placement.InputValues.Add(new SceneInputValue
+                {
+                    InputId = { Value = input.Id.Value },
+                    Holder = { Value = new RectShape() },
+                });
+            }
+            if (form != "none")
+            {
+                var holder = new RectShape();
+                value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+                switch (form)
+                {
+                    case "width":
+                    case "unusable-before":
+                        holder.Width.Value = 111;
+                        value.PropertyNames.Add(nameof(RectShape.Width));
+                        break;
+                    case "height":
+                        holder.Height.Value = 77;
+                        value.PropertyNames.Add(nameof(RectShape.Height));
+                        break;
+                    case "reversed":
+                        holder.Width.Value = 111;
+                        holder.Height.Value = 77;
+                        value.PropertyNames.Add(nameof(RectShape.Height));
+                        value.PropertyNames.Add(nameof(RectShape.Width));
+                        break;
+                    default:
+                        holder.Width.Value = 111;
+                        holder.Height.Value = 77;
+                        value.PropertyNames.Add(nameof(RectShape.Width));
+                        value.PropertyNames.Add(nameof(RectShape.Height));
+                        break;
+                }
+                host.Placement.InputValues.Add(value);
+            }
+
+            host.History.Commit("test setup");
+            host.Editor.Scene.Duration.Value = MediaTime.FromSeconds(11);
+            host.History.Commit("setup after");
+            host.Render();
+
+            Size baselineField = ShownSize(host.Field("Bar size"));
+            Size baselineFrame = host.ShownSize(host.Placement);
+            int baselineCount = host.Placement.InputValues.Count;
+            string baselineJson = CoreSerializer.SerializeToJsonObject(host.Placement).ToJsonString();
+
+            void AssertBaseline(string stage)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(CoreSerializer.SerializeToJsonObject(host.Placement).ToJsonString(), Is.EqualTo(baselineJson),
+                        $"{form}: saved placement {stage}");
+                    Assert.That(host.Placement.InputValues.Count, Is.EqualTo(baselineCount), $"{form}: value count {stage}");
+                    Assert.That(host.ShownSize(host.Placement), Is.EqualTo(baselineFrame), $"{form}: frame {stage}");
+                    Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(baselineField), $"{form}: field {stage}");
+                });
+            }
+
+            void DismissPreview(string stage)
+            {
+                var currentField = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+                Size shown = ShownSize(currentField);
+                currentField.SetCurrentValueAndGetCoerced(new Size(shown.Width, shown.Height + 100), relative: false);
+                host.Render();
+                currentField.SetValue(shown, shown);
+                host.Render();
+                AssertBaseline(stage);
+            }
+
+            DismissPreview($"{form}: after dismissal before immediate undo");
+            host.History.Undo();
+            host.Render();
+            AssertBaseline($"{form}: after immediate undo");
+
+            DismissPreview($"{form}: after second dismissal");
+            NumberEditorViewModel<float> opacity = host.NumberOf("Bar opacity");
+            float opacityBefore = opacity.Value.Value;
+            opacity.SetValue(opacityBefore, opacityBefore + 10);
+            host.Render();
+            string editedJson = CoreSerializer.SerializeToJsonObject(host.Placement).ToJsonString();
+            int editedCount = host.Placement.InputValues.Count;
+            Size editedFrame = host.ShownSize(host.Placement);
+            Size editedField = ShownSize(host.Field("Bar size"));
+
+            void AssertEdited(string stage)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(CoreSerializer.SerializeToJsonObject(host.Placement).ToJsonString(), Is.EqualTo(editedJson),
+                        $"{form}: saved placement {stage}");
+                    Assert.That(host.Placement.InputValues.Count, Is.EqualTo(editedCount), $"{form}: value count {stage}");
+                    Assert.That(host.ShownSize(host.Placement), Is.EqualTo(editedFrame), $"{form}: frame {stage}");
+                    Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(editedField), $"{form}: field {stage}");
+                });
+            }
+
+            host.History.Undo();
+            host.Render();
+            AssertBaseline($"{form}: after undo of another edit");
+            host.History.Redo();
+            host.Render();
+            AssertEdited($"{form}: after redo of another edit");
+            host.History.Undo();
+            host.Render();
+            AssertBaseline($"{form}: after final undo of another edit");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_reference_from_the_same_element_reads_the_placement_value_after_a_dismissed_preview()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 40;
+        host.History.Commit("test setup");
+
+        var holder = new RectShape { Width = { Value = 150 } };
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(RectShape.Width));
+        host.Placement.InputValues.Add(value);
+
+        var follower = new RectShape();
+        follower.Height.Expression = new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Width));
+        host.Element.AddObject(follower);
+        host.History.Commit("test setup");
+        host.Render();
+
+        float FollowerHeight() => follower.Height.Evaluate(new EvaluationContext(MediaTime.Zero));
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        Size shown = ShownSize(field);
+        field.SetCurrentValueAndGetCoerced(new Size(shown.Width, shown.Height + 100), relative: false);
+        host.Render();
+        Assert.That(FollowerHeight(), Is.EqualTo(150f), "the expression reads the draft during the preview");
+
+        field.SetValue(shown, shown);
+        host.Render();
+        host.ClosePanel();
+
+        holder.Width.Value = 222;
+        host.History.Commit("outside");
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(222f), "the frame uses the changed value");
+            Assert.That(FollowerHeight(), Is.EqualTo(222f), "the expression reads the changed value");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_closed_panel_does_not_watch_the_value_again_after_an_edit()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar width", host.Bar.Width);
+        var field = (NumberEditorViewModel<float>)host.Field("Bar width");
+        var draftWidth = (IProperty<float>)field.EngineProperties.Single(property => property.Name == nameof(RectShape.Width));
+        host.ClosePanel();
+        var control = new SceneInputValue
+        {
+            InputId = { Value = Guid.NewGuid() },
+            Holder = { Value = new RectShape() },
+        };
+        host.Placement.InputValues.Add(control);
+
+        draftWidth.Value = 180;
+        host.Render();
+
+        SceneInputValue value = host.Placement.InputValues.Single(candidate => candidate.InputId.Value == input.Id.Value);
+        Assert.Multiple(() =>
+        {
+            Assert.That(HandlerCount(value.Holder, "ValueChanged"), Is.EqualTo(HandlerCount(control.Holder, "ValueChanged")),
+                "the closed panel left a holder subscription on the value");
+            Assert.That(PropertyNamesHandlerCount(value), Is.EqualTo(PropertyNamesHandlerCount(control)),
+                "the closed panel left a property name subscription on the value");
+        });
+    }
+
+    private static int HandlerCount(object target, string eventName)
+    {
+        for (Type? type = target.GetType(); type is not null; type = type.BaseType)
+        {
+            FieldInfo? field = type.GetField(eventName, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (field is not null && typeof(Delegate).IsAssignableFrom(field.FieldType))
+                return (field.GetValue(target) as Delegate)?.GetInvocationList().Length ?? 0;
+        }
+        return 0;
+    }
+
+    private static int PropertyNamesHandlerCount(SceneInputValue value)
+    {
+        FieldInfo? items = typeof(ListProperty<string>).GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic);
+        object list = items!.GetValue(value.PropertyNames)!;
+        return HandlerCount(list, "CollectionChanged");
+    }
+
+    [AvaloniaTest]
     public async Task The_menu_goes_back_from_a_partial_value_to_the_scene_and_undo_brings_it_back()
     {
         using Host host = await Host.OpenAsync();
@@ -1550,6 +1768,7 @@ public sealed class PlacedSceneInputTests
     private sealed class Host : IDisposable
     {
         private readonly string _name;
+        private bool _closed;
 
         private Host(string name, EditViewModel editor, Scene scene, Element element, SceneDrawable placement, RectShape bar, TextBlock text, double width)
         {
@@ -1732,11 +1951,18 @@ public sealed class PlacedSceneInputTests
             HeadlessCapture.SaveIfRequested(Window, nameof(PlacedSceneInputTests), state);
         }
 
-        public void Dispose()
+        public void ClosePanel()
         {
+            if (_closed) return;
+            _closed = true;
             CloseMenus();
             Window.Close();
             Tab.Dispose();
+        }
+
+        public void Dispose()
+        {
+            ClosePanel();
         }
     }
 }
