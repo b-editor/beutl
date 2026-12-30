@@ -317,12 +317,17 @@
                                              Text="{TemplateBinding Text, Mode=TwoWay}" />
                                 </local:PropertyFieldPanel>
 
-                                <ContentPresenter Name="PART_MenuContentPresenter"
-                                                  Grid.Column="1"
-                                                  Margin="0,3,0,0"
-                                                  VerticalAlignment="Top"
-                                                  Content="{TemplateBinding MenuContent}"
-                                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                                <!--  In the middle of a text of one line, whose height goes with its font, and beside the
+                                      first line of a longer one.  -->
+                                <Grid Grid.Column="1">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" MaxHeight="37" />
+                                    </Grid.RowDefinitions>
+                                    <ContentPresenter Name="PART_MenuContentPresenter"
+                                                      VerticalAlignment="Center"
+                                                      Content="{TemplateBinding MenuContent}"
+                                                      ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                                </Grid>
                             </Grid>
                         </Border>
                     </ControlTemplate>

@@ -161,7 +161,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | A context menu with many items, a few of which are wanted most of the time | `NearestFirstMenuFlyout`, with the group of those items first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
-| Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
+| Things of several computers, or of the cloud, in one list | A heading with the name of the computer, or **Cloud**, above those of each (`ProjectListHeadingView`), with a dot while another computer is there. What the heading says is not said again on each of them. With only those of this computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 | A project that stays on another computer | `OtherProjectView`, in the place of the editor and with its parts: the same tabs, Agent tab, timeline and export panel. What needs the project here is left out and not disabled. A bar above the picture says what can be done, and in the color of a warning when that computer is away. What was there last stays, dimmed, until it is back |
 
@@ -290,7 +290,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 
 - `UiMotion.Fast` (83 ms) is for feedback and small fades, `UiMotion.Normal` (167 ms) for what appears, and `UiMotion.Slow` (250 ms) for what an expander opens. A change of height takes `MotionSpring`, as in `RevealHost`, `SmoothHeight`, and `SwapPanel`.
 - What a change displaces moves in the same frames and on the same curve (`ImplicitMotion`, `RevealHost`). Where that is not possible, the change shows at once: one part that glides while its neighbors jump looks worse than no motion.
-- The mark of what is selected, such as the line under a tab of the dock or the fill in a `SegmentedTabStrip`, slides to what is selected next. What that shows is there at once.
+- The mark of what is selected, such as the line under a tab, in the dock or in a tool tab, or the fill in a `SegmentedTabStrip`, slides to what is selected next. What that shows is there at once.
 - With Reduce motion on (`UiMotion.IsReduced`), nothing travels or changes its size over time. What appears still fades in, in place.
 
 ## Before a pull request

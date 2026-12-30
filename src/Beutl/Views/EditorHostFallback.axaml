@@ -71,16 +71,17 @@
             </Style>
         </ControlTheme>
 
+        <!-- That a project here is a copy of one in the cloud. -->
         <DataTemplate x:Key="RepositorySourceTemplate" x:DataType="vm:RecentProjectItem">
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <icons:FluentIcon FontSize="13"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                  Icon="{CompiledBinding RepositoryIcon}" />
+                                  Icon="HardDrive" />
                 <TextBlock VerticalAlignment="Center"
                            FontSize="12"
                            Foreground="{DynamicResource TextSecondaryBrush}"
-                           Text="{CompiledBinding RepositoryLabel.Value}" />
+                           Text="{x:Static lang:Strings.HostedGit_ClonedProject}" />
             </StackPanel>
         </DataTemplate>
 
@@ -134,7 +135,7 @@
                                         Margin="0,0,10,0"
                                         Content="{CompiledBinding}"
                                         ContentTemplate="{StaticResource RepositorySourceTemplate}"
-                                        IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        IsVisible="{CompiledBinding IsLocalCopy.Value}" />
                         <!-- The line gets what the time leaves. -->
                         <Grid HorizontalAlignment="Left" ColumnDefinitions="*,Auto">
                             <local:ProjectSyncLineView Margin="0,0,10,0"
@@ -179,12 +180,13 @@
                     <TextBlock Text="{CompiledBinding Name}"
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap" />
-                    <DockPanel>
+                    <!-- One in the cloud has no folder, so that its name is in the middle. -->
+                    <DockPanel IsVisible="{CompiledBinding !IsInCloud}">
                         <ContentControl DockPanel.Dock="Left"
                                         Margin="0,0,10,0"
                                         Content="{CompiledBinding}"
                                         ContentTemplate="{StaticResource RepositorySourceTemplate}"
-                                        IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        IsVisible="{CompiledBinding IsLocalCopy.Value}" />
                         <Panel>
                             <TextBlock VerticalAlignment="Center"
                                        FontSize="12"
@@ -493,9 +495,14 @@
                                     <ui:FAMenuFlyoutSeparator />
                                     <ui:FAMenuFlyoutItem Click="DeleteRecentProjectFromDisk_Click"
                                                          IsVisible="{CompiledBinding !IsRemoteOnly}" Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
-                                    <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
-                                                         IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                         Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
+                                    <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click" Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}">
+                                        <ui:FAMenuFlyoutItem.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                                <xaml:CompiledBindingExtension Path="IsInCloud" />
+                                                <xaml:CompiledBindingExtension Path="IsLocalCopy.Value" />
+                                            </MultiBinding>
+                                        </ui:FAMenuFlyoutItem.IsVisible>
+                                    </ui:FAMenuFlyoutItem>
                                 </ui:FAMenuFlyout>
                             </Setter>
                         </Style>

@@ -289,7 +289,7 @@
         <Grid RowDefinitions="Auto,*,Auto">
             <!--  The pages  -->
             <Border BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,0,0,1">
-                <Grid Margin="8,0,13,0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="20">
+                <Grid Margin="8,0,6,0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="20">
                     <Button x:Name="exportTab"
                             Classes="tab"
                             Classes.selected="{Binding IsExportTab.Value}"
@@ -536,7 +536,9 @@
                                                    DockPanel.Dock="Right"
                                                    FontSize="13"
                                                    Text="{x:Static lang:ExportStrings.Details}" />
-                                        <TextBlock VerticalAlignment="Center"
+                                        <!--  From where the names in the fields above start.  -->
+                                        <TextBlock Margin="11,0,0,0"
+                                                   VerticalAlignment="Center"
                                                    Classes="small"
                                                    Text="{Binding Summary.Value}"
                                                    TextTrimming="CharacterEllipsis"

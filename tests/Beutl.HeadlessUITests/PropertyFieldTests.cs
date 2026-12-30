@@ -113,6 +113,24 @@ public sealed class PropertyFieldTests
         }
     }
 
+    // More lines leave it beside the first one.
+    [AvaloniaTest]
+    public void The_button_of_a_text_is_in_the_middle_of_its_only_line([Values("Title", "タイトル")] string text, [Values] bool isCode)
+    {
+        var button = new Border { Width = 24, Height = 24 };
+        var editor = new StringEditor { Header = "Text", Text = text, EditorStyle = PropertyEditorStyle.Field, Classes = { "multiline" }, MenuContent = button };
+        editor.Classes.Set("code", isCode);
+        using var host = new FieldHost(editor, 300);
+        double top = Top();
+        Assert.That(top, Is.EqualTo((editor.Bounds.Height - 24) / 2).Within(0.5));
+
+        editor.Text = $"{text}\n{text}\n{text}";
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Top(), Is.EqualTo(top).Within(3));
+
+        double Top() => button.TranslatePoint(default, editor)!.Value.Y;
+    }
+
     [AvaloniaTest]
     public void A_text_stands_for_values_that_differ_until_the_field_is_edited()
     {

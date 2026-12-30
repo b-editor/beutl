@@ -18,8 +18,8 @@
                           VerticalAlignment="Center"
                           DockPanel.Dock="Left"
                           FontSize="14"
-                          Icon="Desktop" />
-        <!-- Where there is no room for everything, the name of the computer counts more than the rest, and the dot stays. -->
+                          Icon="{Binding Icon}" />
+        <!-- Where there is no room for everything, the name counts more than the rest, and the dot stays. -->
         <Grid DockPanel.Dock="Left" ColumnDefinitions="*,Auto">
             <controls:TrimmedTextBlock VerticalAlignment="Center" Text="{Binding Name}" />
             <Ellipse Grid.Column="1"

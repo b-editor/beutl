@@ -25,7 +25,7 @@
             <!-- The background makes the whole message a hover surface, the gap between the bubble and its footer included,
                  so the footer does not come and go as the pointer crosses it. -->
             <StackPanel Classes="agent-message" Background="Transparent" HorizontalAlignment="Right" Margin="30,0,0,0" Spacing="2">
-                <Border x:Name="SentUserBubble" Classes="agent-card" HorizontalAlignment="Right" Padding="10,8">
+                <Border x:Name="SentUserBubble" Classes="agent-card agent-bubble" HorizontalAlignment="Right" Padding="10,8">
                     <StackPanel Spacing="6">
                         <views:AgentMarkdownRenderer x:Name="SentUserMarkdown" StaticMarkdown="{Binding Text}" IsVisible="{Binding HasText}" />
                         <ItemsControl x:Name="SentNotes" ItemsSource="{Binding Notes}" IsVisible="{Binding !!Notes.Count}">
@@ -61,8 +61,8 @@
                                         </Button>
                                         <Border x:Name="SentFileChip" IsVisible="{Binding !HasPreview}" Padding="7,5" MaxWidth="208" VerticalAlignment="Top"
                                                 CornerRadius="5" BorderThickness="1" ToolTip.Tip="{Binding Path}"
-                                                Background="{DynamicResource BlockFillBrush}"
-                                                BorderBrush="{DynamicResource LineDividerBrush}">
+                                                Background="Transparent"
+                                                BorderBrush="{DynamicResource LineOutlineBrush}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                                 <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" VerticalAlignment="Center"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
