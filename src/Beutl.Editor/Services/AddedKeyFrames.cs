@@ -28,8 +28,8 @@ internal sealed class AddedKeyFrames
         bool split = previous is not null && next is not null && !ReferenceEquals(next.Easing.Value, easing);
         _entries.Add(new Entry(
             animation, keyFrame, keyFrame.Value, easing,
-            split ? new Part(previous!, keyFrame) : null,
-            split ? new Part(keyFrame, next!) : null));
+            split ? new Part(animation, previous!, keyFrame) : null,
+            split ? new Part(animation, keyFrame, next!) : null));
         return keyFrame;
     }
 
@@ -101,8 +101,8 @@ internal sealed class AddedKeyFrames
         public bool IsUnchanged => Equals(KeyFrame.Value, Value);
     }
 
-    // What a split left between Start and End: End's easing, and the values the two keyframes had then.
-    private sealed class Part(IKeyFrame start, IKeyFrame end)
+    // What a split left between Start and End of an animation: End's easing, and the values the two keyframes had then.
+    private sealed class Part(IKeyFrameAnimation animation, IKeyFrame start, IKeyFrame end)
     {
         private readonly object? _startValue = start.Value;
         private readonly object? _endValue = end.Value;
@@ -125,8 +125,8 @@ internal sealed class AddedKeyFrames
                 // A keyframe in another unit than it had.
                 || ComponentAnimations.FindRise(oldStart, newStart) is null
                 || ComponentAnimations.FindRise(oldEnd, newEnd) is null
-                || ComponentAnimations.FindRise(oldStart, oldEnd) is not { } before
-                || ComponentAnimations.FindRise(newStart, newEnd) is not { } now)
+                || ComponentAnimations.FindRise(animation, oldStart, oldEnd) is not { } before
+                || ComponentAnimations.FindRise(animation, newStart, newEnd) is not { } now)
             {
                 return false;
             }

@@ -322,6 +322,82 @@ public class AddedKeyFramesTests
         static byte ToByte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
     }
 
+    // The tracks of a separated color's channels are bytes, which its animator blends in linear light: that is where a part
+    // rises, and where its control points reach.
+    [Test]
+    public void ASeparatedColorChannel_ReachesNoFurtherInLightThanRightAfterTheSplit()
+    {
+        (byte From, byte To)[] moves = [(200, 20), (255, 40), (220, 60), (20, 200), (40, 255), (60, 220)];
+        for (int channel = 0; channel < 3; channel++)
+        {
+            foreach ((byte from, byte to) in moves)
+            {
+                // The frames around where the spline passes its end.
+                for (int frame = 15; frame <= 30; frame++)
+                {
+                    foreach (byte typed in new byte[] { 200, 0, 128, 255, from, to })
+                    {
+                        // Typed into the field of the channel, and picked as a whole color.
+                        foreach (bool throughTrack in new[] { true, false })
+                        {
+                            string combination = $"channel {channel}, {from} to {to}, frame {frame}, {typed} "
+                                + (throughTrack ? "into the channel" : "into the color");
+                            var brush = new SolidColorBrush();
+                            brush.Color.SetKeyFrameAnimation(
+                                CreateAnimation(WithChannel(channel, from), WithChannel(channel, to), EaseOutBack()));
+                            var color = (IComponentAnimation<Color>)ComponentAnimations.Separate(brush.Color);
+                            var track = (KeyFrameAnimation<byte>)color.Components[channel].GetKeyFrameAnimation()!;
+                            var added = new AddedKeyFrames();
+                            added.Add(track, Frame(frame), NullLogger.Instance, scene: null);
+                            double[][] atSplit = Reaches(track, value => [Light(value)]);
+
+                            if (throughTrack)
+                            {
+                                Write(track, typed, Frame(frame), added);
+                            }
+                            else
+                            {
+                                Color shown = AnimationOperations.GetEditingValue<Color>(color, Frame(frame), scene: null);
+                                AnimationOperations.SetEditingValue(
+                                    color, Replace(shown, channel, typed), Frame(frame), added, NullLogger.Instance, scene: null);
+                            }
+
+                            double[][] now = Reaches(track, value => [Light(value)]);
+                            for (int part = 0; part < 2; part++)
+                            {
+                                if (now[part][0] > atSplit[part][0] + 1e-6)
+                                    Assert.Fail($"{combination}, part {part}: reaches {now[part][0]} in light, against {atSplit[part][0]}.");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A byte of any other property is blended as the number it is, which its part's reach goes by.
+        KeyFrameAnimation<byte> plain = CreateAnimation<byte>(200, 20, EaseOutBack());
+        var keyed = new AddedKeyFrames();
+        keyed.Add(plain, Frame(19), NullLogger.Instance, scene: null);
+        double before = Reaches(plain, value => [value])[1][0];
+
+        Write(plain, (byte)200, Frame(19), keyed);
+
+        Assert.That(before, Is.GreaterThan(1));
+        Assert.That(Reaches(plain, value => [value])[1][0], Is.EqualTo(before).Within(before * 1e-5));
+
+        static Color WithChannel(int channel, byte value) => Replace(Color.FromRgb(100, 100, 100), channel, value);
+
+        static Color Replace(Color color, int channel, byte value)
+            => channel switch
+            {
+                0 => Color.FromArgb(color.A, value, color.G, color.B),
+                1 => Color.FromArgb(color.A, color.R, value, color.B),
+                _ => Color.FromArgb(color.A, color.R, color.G, value),
+            };
+
+        static double Light(byte value) => Color.FromRgb(value, value, value).ToLinear().X;
+    }
+
     // A vector has one easing for its components, which is fitted to their rises together.
     [TestCase(10f, 0f, 0f)]
     [TestCase(10f, 10f, -10f)]
