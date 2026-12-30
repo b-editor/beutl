@@ -348,13 +348,30 @@ internal sealed partial class RegionAnalyzer
 
             if (requirement.IsEmpty)
             {
-                for (int inputIndex = 0; inputIndex < reference.Inputs.Length; inputIndex++)
+                // The callback runs although nothing of the command is drawn, so an input it reads back is needed in full.
+                if (reference.Payload is TargetCommandRenderFragmentPayload command)
                 {
-                    changed |= UnionRequirement(
-                        fragmentRequirements,
-                        GetIndex(reference.Inputs[inputIndex]),
-                        RequiredRegion.Empty);
+                    for (int inputIndex = 0; inputIndex < reference.Inputs.Length; inputIndex++)
+                    {
+                        changed |= UnionRequirement(
+                            fragmentRequirements,
+                            GetIndex(reference.Inputs[inputIndex]),
+                            command.InputReadbacks[inputIndex].RequiresAnyReadback
+                                ? RequiredRegion.Full
+                                : RequiredRegion.Empty);
+                    }
                 }
+                else
+                {
+                    for (int inputIndex = 0; inputIndex < reference.Inputs.Length; inputIndex++)
+                    {
+                        changed |= UnionRequirement(
+                            fragmentRequirements,
+                            GetIndex(reference.Inputs[inputIndex]),
+                            RequiredRegion.Empty);
+                    }
+                }
+
                 continue;
             }
 

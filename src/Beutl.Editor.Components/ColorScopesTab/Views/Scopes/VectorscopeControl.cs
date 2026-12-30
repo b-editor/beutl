@@ -132,7 +132,7 @@ public class VectorscopeControl : ScopeControlBase
         DrawVectorscopeGridOnContext(context, offsetX, offsetY, squareSize);
         DrawColorTargetsOnContext(context, offsetX, offsetY, squareSize);
 
-        var bitmap = RenderedBitmap;
+        var bitmap = DisplayBitmap;
         if (bitmap != null)
         {
             var destRect = new Rect(offsetX, offsetY, squareSize, squareSize);

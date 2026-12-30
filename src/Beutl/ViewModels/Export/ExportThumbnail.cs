@@ -70,7 +70,7 @@ internal sealed class ExportThumbnail(EditViewModel editor) : IDisposable
 
                 return ExportPicture.Draw(_renderer, time, output, fit);
             });
-            return picture.ToAvaWriteableBitmap();
+            return picture.ToAvaBitmap();
         }
         catch (Exception ex)
         {
