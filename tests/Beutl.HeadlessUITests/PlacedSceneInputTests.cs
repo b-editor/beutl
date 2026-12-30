@@ -255,6 +255,61 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
+    public async Task An_input_that_reads_another_one_shows_what_the_placement_gives_to_that_one()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput width = host.AddInput("Bar width", host.Bar.Width);
+        SceneInput height = host.AddInput("Bar height", host.Bar.Height);
+        ((RectShape)height.Holder.Value!).Height.Expression
+            = new ReferenceExpression<float>(width.Holder.Value!.Id.Value, nameof(RectShape.Width));
+        host.Render();
+
+        await host.TypeAsync("Bar width", "250");
+        Assert.That(host.NumberOf("Bar height").Value.Value, Is.EqualTo(250));
+        await host.TypeAsync("Bar width", "300");
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.NumberOf("Bar height").Value.Value, Is.EqualTo(300), "Also when the value is there already.");
+            Assert.That(host.IsMarked("Bar height"), Is.False);
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Keyframes_in_the_field_follow_an_offset_that_an_expression_moves()
+    {
+        using Host host = await Host.OpenAsync();
+        host.Bar.Width.SetKeyFrameAnimation(Movement((0, 100), (4, 500)));
+        host.AddInput("Bar width", host.Bar.Width);
+        host.Placement.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(Time)");
+        foreach ((double time, float expected) in new[] { (0.5, 200f), (1, 300), (1.5, 400) })
+        {
+            host.Seek(time);
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(expected).Within(0.01));
+                Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(expected).Within(0.01));
+            });
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_marker_shows_on_the_field_from_the_first_edit_on()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        await host.TypeAsync("Bar width", "250");
+        host.Element.Markers.Add(new ElementMarker
+        {
+            ObjectId = { Value = host.Placement.InputValues.Single().Holder.Value!.Id.Value },
+            PropertyName = { Value = nameof(RectShape.Width) },
+        });
+        host.Render();
+        Assert.That(host.Control("Bar width").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+            .Any(badge => badge is { Name: "markerBadge", IsVisible: true }), Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task The_fields_follow_the_list_of_the_scene_and_the_choice_of_the_scene()
     {
         using Host host = await Host.OpenAsync();

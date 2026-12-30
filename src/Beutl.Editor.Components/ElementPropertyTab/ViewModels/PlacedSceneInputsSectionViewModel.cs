@@ -26,6 +26,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         placement.ReferencedScene.Edited += OnReferenceChanged;
         placement.OffsetPosition.Edited += OnTimingEdited;
         placement.InputValues.CollectionChanged += OnValuesChanged;
+        placement.InputValues.Edited += OnValuesEdited;
         if (_project is not null) _project.Items.CollectionChanged += OnReferenceChanged;
         FollowClock();
         FollowScene();
@@ -51,6 +52,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         _placement.ReferencedScene.Edited -= OnReferenceChanged;
         _placement.OffsetPosition.Edited -= OnTimingEdited;
         _placement.InputValues.CollectionChanged -= OnValuesChanged;
+        _placement.InputValues.Edited -= OnValuesEdited;
         if (_project is not null) _project.Items.CollectionChanged -= OnReferenceChanged;
         _clock.Dispose();
         LeaveScene();
@@ -61,11 +63,16 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
     }
 
     private void FollowClock()
-        => _clock.Disposable = _services.GetService<IEditorClock>()?.CurrentTime.Subscribe(_ =>
-        {
-            foreach (PlacedSceneInputViewModel input in _inputs)
-                input.OnTimeChanged();
-        });
+        => _clock.Disposable = _services.GetService<IEditorClock>()?.CurrentTime.Subscribe(_ => RefreshDerived());
+
+    // An input can read another one, whose value here is the placement's.
+    private void OnValuesEdited(object? sender, EventArgs e) => RefreshDerived();
+
+    private void RefreshDerived()
+    {
+        foreach (PlacedSceneInputViewModel input in _inputs)
+            input.RefreshDerived();
+    }
 
     private void OnReferenceChanged(object? sender, EventArgs e)
     {

@@ -62,7 +62,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public void Refresh() => _input.Refresh();
 
-    public void OnTimeChanged() => _input.OnTimeChanged();
+    public void RefreshDerived() => _input.RefreshDerived();
 
     // Lets the field take its services again, once those of the panel come from elsewhere.
     public void TakeServices() => Editor?.Accept(new ChildVisitor(this));

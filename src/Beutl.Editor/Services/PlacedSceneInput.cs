@@ -40,8 +40,11 @@ internal sealed class PlacedSceneInput : IDisposable
     // Whether the placement has a value of its own.
     public bool IsChanged => Value.DraftFor is null;
 
-    // Whether the scene's value can change with the time in other ways than by keyframes.
-    private bool FollowsTime => Input.GetValueProperties().Any(property => property is IExpressionProperty { HasExpression: true });
+    // Whether what the scene's value shows here depends on more than its own keyframes: on the time and on other inputs, or on a
+    // place in the scene that moves.
+    private bool IsDerived
+        => _placement.OffsetPosition.HasExpression
+           || Input.GetValueProperties().Any(property => property is IExpressionProperty { HasExpression: true });
 
     // Makes the value the placement's, also without an edit, for a place that shows nothing but what is in the project.
     public void Keep() => Keep(Value);
@@ -79,9 +82,10 @@ internal sealed class PlacedSceneInput : IDisposable
         if (!IsChanged) TakeSceneValue(Value);
     }
 
-    public void OnTimeChanged()
+    // Shows it again after the time or another value of the placement changed, where it depends on these.
+    public void RefreshDerived()
     {
-        if (!IsChanged && FollowsTime) TakeSceneValue(Value);
+        if (!IsChanged && IsDerived) TakeSceneValue(Value);
     }
 
     public void Dispose()
