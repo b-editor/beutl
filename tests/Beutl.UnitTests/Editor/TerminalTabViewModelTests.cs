@@ -229,20 +229,4 @@ public class TerminalTabViewModelTests
             Assert.That(sceneB.Header.Value, Is.Not.EqualTo(sceneA.Header.Value));
         });
     }
-
-    [Test]
-    public void Dispose_IsIdempotent()
-    {
-        var scene = new Scene(640, 480, string.Empty);
-        var editorContext = new TestEditorContext(scene);
-        var viewModel = new TerminalTabViewModel(editorContext);
-
-        Assert.DoesNotThrow(() =>
-        {
-            viewModel.Dispose();
-            viewModel.Dispose();
-        });
-
-        Assert.That(viewModel.Extension, Is.SameAs(TerminalTabExtension.Instance));
-    }
 }

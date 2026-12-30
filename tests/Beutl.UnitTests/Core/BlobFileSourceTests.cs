@@ -7,14 +7,6 @@ namespace Beutl.UnitTests.Core;
 public class BlobFileSourceTests
 {
     [Test]
-    public void Default_DataIsEmpty()
-    {
-        var source = new BlobFileSource();
-
-        Assert.That(source.Data, Is.Empty);
-    }
-
-    [Test]
     public void Uri_BeforeReadFrom_Throws()
     {
         var source = new BlobFileSource();

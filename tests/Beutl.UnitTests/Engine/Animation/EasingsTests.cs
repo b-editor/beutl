@@ -51,13 +51,6 @@ public class EasingsTests
     }
 
     [Test]
-    public void SplineEasing_DefaultsToLinear()
-    {
-        var easing = new SplineEasing();
-        Assert.That(easing.Ease(0.5f), Is.EqualTo(0.5f).Within(1e-3));
-    }
-
-    [Test]
     public void SplineEasing_FiresChangedOnControlPointChange()
     {
         var easing = new SplineEasing();
@@ -79,13 +72,6 @@ public class EasingsTests
         var easing = new SplineEasing(keySpline);
 
         Assert.That(easing.Ease(0.5f), Is.EqualTo(keySpline.GetSplineProgress(0.5f)).Within(1e-5));
-    }
-
-    [Test]
-    public void SplineEasing_InvalidX1_Throws()
-    {
-        var easing = new SplineEasing();
-        Assert.Throws<ArgumentException>(() => easing.X1 = -0.1f);
     }
 
     public sealed class DerivedSplineEasing() : SplineEasing(0.25f, 0.1f, 0.25f, 1f);

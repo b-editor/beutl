@@ -288,41 +288,16 @@ public sealed class FileEditingSessionTests
         });
     }
 
-    [Test]
-    public void SaveAs_keeps_element_sidecar_relative_subpaths()
+    [TestCase("sub")]
+    [TestCase("..assets")] // Starts with two dots but is not outside
+    public void SaveAs_keeps_element_sidecar_relative_subpaths(string folder)
     {
         string root = TestWorkspace.CreateDirectory();
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
             Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
         Scene scene = session.Project.Items.OfType<Scene>().Single();
-        string relativePath = Path.Combine("sub", "clip.belm");
-        var element = new Element
-        {
-            Name = { Value = "clip" },
-            Length = { Value = MediaTime.FromSeconds(1) },
-            Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, relativePath)),
-        };
-        scene.Children.Add(element);
-        session.Save(skipConflictCheck: true);
-
-        session.SaveAs(Path.Combine(root, "copy.bep"), skipConflictCheck: true);
-
-        string newSceneDirectory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
-        Assert.That(
-            Path.GetRelativePath(newSceneDirectory, element.Uri!.LocalPath),
-            Is.EqualTo(relativePath));
-    }
-
-    [Test]
-    public void SaveAs_keeps_element_sidecar_subpaths_starting_with_two_dots()
-    {
-        string root = TestWorkspace.CreateDirectory();
-        using var source = new FileSessionSource(TestFonts.Manager);
-        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
-            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
-        Scene scene = session.Project.Items.OfType<Scene>().Single();
-        string relativePath = Path.Combine("..assets", "clip.belm");
+        string relativePath = Path.Combine(folder, "clip.belm");
         var element = new Element
         {
             Name = { Value = "clip" },

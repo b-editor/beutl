@@ -23,7 +23,10 @@ internal sealed partial class DeclarativeDocumentApplier
 
             if (desired.TryGetPropertyValue(listProperty.Name, out JsonNode? node))
             {
-                ApplyIdentityList(listProperty, listProperty.ElementType, listProperty.Name, RequireArrayMember(node, listProperty.Name), target);
+                JsonArray items = listProperty.ElementType.IsAssignableTo(typeof(SceneInputContent))
+                    ? RequireInputContentArray(node, listProperty.Name)
+                    : RequireArrayMember(node, listProperty.Name);
+                ApplyIdentityList(listProperty, listProperty.ElementType, listProperty.Name, items, target);
             }
             else if (!isNew)
             {

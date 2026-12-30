@@ -433,6 +433,9 @@ Riavviare l'applicazione?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Collegato all'input della scena "{0}"</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modificato solo in questo posizionamento della scena</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Aggiungi un input facendo clic sulla proprietà da collegare. Puoi usare anche "Collega all'input della scena" nel menu di una proprietà.</value>
   </data>

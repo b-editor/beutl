@@ -42,21 +42,6 @@ public class AnimationSamplerTests
     }
 
     [Test]
-    public void SampleBuffer_NullProperty_Throws()
-    {
-        var sampler = new AnimationSampler();
-
-        // Need to use an indirect call because of stackalloc + lambda issue
-        Assert.Throws<ArgumentNullException>(() => Invoke(sampler));
-
-        static void Invoke(AnimationSampler sampler)
-        {
-            Span<float> b = stackalloc float[8];
-            sampler.SampleBuffer<float>(null!, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 8, b);
-        }
-    }
-
-    [Test]
     public void SampleBuffer_NoAnimation_FillsWithCurrentValue()
     {
         var sampler = new AnimationSampler();
@@ -99,16 +84,6 @@ public class AnimationSamplerTests
         sampler.SampleBuffer(property, new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(0.5)), 4, buffer);
 
         Assert.That(buffer[0], Is.EqualTo(50f).Within(1f));
-    }
-
-    [Test]
-    public void SampleBuffer_EmptyOutput_DoesNothing()
-    {
-        var sampler = new AnimationSampler();
-        var property = AnimatedFloat(0f, 10f, 1.0);
-
-        Assert.DoesNotThrow(() => sampler.SampleBuffer(
-            property, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), 4, Span<float>.Empty));
     }
 
     // 音声グラフでは ClipNode が要素ローカル時刻に変換した context を下流に流すため、

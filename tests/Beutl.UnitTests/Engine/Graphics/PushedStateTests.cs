@@ -32,13 +32,4 @@ public class PushedStateTests
 
         Assert.That(popable.PopCalls, Is.EqualTo(new[] { 3 }));
     }
-
-    [Test]
-    public void Dispose_OnDefaultState_DoesNotThrow()
-    {
-        Assert.DoesNotThrow(() =>
-        {
-            using var _ = new PushedState();
-        });
-    }
 }

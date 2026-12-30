@@ -32,7 +32,8 @@ internal static class SceneInputOperations
         {
             if (property is not IExpressionProperty { IsReference: false } || HoldsObject(property.ValueType)) return false;
 
-            if (property.GetOwnerObject() is not IHierarchical owner
+            // The copy that a placement shows of its scene's value goes to the placement with the link.
+            if ((SceneInputValue.FindDraftPlacement(property) ?? property.GetOwnerObject()) is not IHierarchical owner
                 || !ReferenceEquals(owner.FindHierarchicalParent<Scene>(includeSelf: true), scene))
             {
                 return false;
@@ -239,7 +240,7 @@ internal static class SceneInputOperations
     }
 
     // What property shows at time, by its keyframes, its expression, or its value.
-    public static object? Evaluate(IProperty property, MediaTime time) => EvaluateProperty(property, time);
+    public static object? Evaluate(IProperty property, MediaTime time) => EvaluateProperty(property, new EvaluationContext(time));
 
     // Adds an input that holds what properties show at time, and their keyframes. It does not link them. rowName is what
     // the row that shows them is called, if not by the properties.
@@ -303,11 +304,31 @@ internal static class SceneInputOperations
         }
     }
 
+    // Gives value what input shows in the placement at time, and the input's keyframes at the times at which they show there.
+    public static void TakeSceneValue(SceneDrawable placement, Scene scene, SceneInput input, SceneInputValue value, MediaTime time)
+    {
+        ArgumentNullException.ThrowIfNull(placement);
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(value);
+
+        EvaluationContext context = placement.CreateInputContext(scene, time);
+        // The keyframes of the scene count from its beginning, those of the placement from the start of its element.
+        MediaTime delta = time - placement.Start - context.Time;
+        foreach ((IProperty from, IProperty to) in input.GetValueProperties().Zip(value.GetValueProperties()))
+            TakeValue(from, to, context, delta, usesOwnClock: true);
+    }
+
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)
+        => TakeValue(from, to, new EvaluationContext(time), StartOf(from) - StartOf(to));
+
+    // usesOwnClock moves keyframes that count from the beginning of the scene they are in, whose time is another one for to.
+    private static void TakeValue(
+        IProperty from, IProperty to, EvaluationContext context, MediaTime delta, bool usesOwnClock = false)
     {
         if (from is IExpressionProperty { HasExpression: true })
         {
-            object? value = ObjectRegeneration.CopyOwnedValue(EvaluateProperty(from, time));
+            object? value = ObjectRegeneration.CopyOwnedValue(EvaluateProperty(from, context));
             to.SetPropertyAnimation(null);
             to.Value = value;
             return;
@@ -317,11 +338,16 @@ internal static class SceneInputOperations
         IPropertyAnimation? animationCopy = from.GetPropertyAnimation() is { } animation
             ? (IPropertyAnimation?)ObjectRegeneration.CopyOwnedValue(animation)
             : null;
-        MediaTime delta = StartOf(from) - StartOf(to);
-        if (valueCopy is not null)
-            ElementStructureService.ShiftLocalKeyFrames(valueCopy, delta);
-        if (animationCopy is not null)
-            ElementStructureService.ShiftLocalKeyFrames(animationCopy, delta);
+        foreach (object copy in new[] { valueCopy, animationCopy }.OfType<object>())
+        {
+            if (usesOwnClock)
+            {
+                foreach (IKeyFrameAnimation keyFrames in ChildObjects.Walk(copy, static obj => obj is ProjectItem).OfType<IKeyFrameAnimation>())
+                    keyFrames.UseGlobalClock.Value = false;
+            }
+
+            ElementStructureService.ShiftLocalKeyFrames(copy, delta);
+        }
 
         to.SetPropertyAnimation(animationCopy);
         to.Value = valueCopy;
@@ -330,12 +356,12 @@ internal static class SceneInputOperations
     private static MediaTime StartOf(IProperty property)
         => (property.GetOwnerObject() as EngineObject)?.Start ?? MediaTime.Zero;
 
-    private static object? EvaluateProperty(IProperty property, MediaTime time)
+    private static object? EvaluateProperty(IProperty property, EvaluationContext context)
         => s_evaluate.MakeGenericMethod(property.ValueType)
-            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [property, time], null);
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [property, context], null);
 
-    private static object? EvaluateProperty<T>(IProperty property, MediaTime time)
-        => ((IExpressionProperty<T>)property).Evaluate(new EvaluationContext(time));
+    private static object? EvaluateProperty<T>(IProperty property, EvaluationContext context)
+        => ((IExpressionProperty<T>)property).Evaluate(context);
 
     private static void SetReference<T>(IProperty property, Guid objectId, string propertyName)
         => ((IExpressionProperty<T>)property).Expression = new ReferenceExpression<T>(objectId, propertyName);

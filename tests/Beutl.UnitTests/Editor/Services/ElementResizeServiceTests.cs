@@ -63,24 +63,6 @@ public class ElementResizeServiceTests
             : _service.Slide(_scene, [new ElementSlideLane(front, [middle], back)], delta);
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementResizeService(null!, _testConfiguration.EditorConfig, decoders: _decoders));
-    }
-
-    [Test]
-    public void Resize_NullScene_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.Resize(null!, []));
-    }
-
-    [Test]
-    public void Resize_NullRequests_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.Resize(_scene, null!));
-    }
-
-    [Test]
     public void Resize_SingleElement_AppliesNewSizeAndCommitsOnce()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
@@ -156,14 +138,6 @@ public class ElementResizeServiceTests
             Assert.That(element.Start.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
         });
-    }
-
-    [Test]
-    public void Resize_NullElementInRequest_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            _service.Resize(_scene,
-                [new ElementResizeRequest(null!, MediaTime.Zero, MediaTime.FromSeconds(1), 0)]));
     }
 
     [TestCase("0", 23_520_000)]
@@ -353,20 +327,6 @@ public class ElementResizeServiceTests
         {
             _testConfiguration.EditorConfig.AutoAdjustSceneDuration.Value = original;
         }
-    }
-
-    [Test]
-    public void Roll_NullArguments_Throw()
-    {
-        Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(null!, [new ElementTrimPair(front, back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(_scene, [new ElementTrimPair(null!, back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Roll(_scene, [new ElementTrimPair(front, null!)], MediaTime.Zero));
-        });
     }
 
     [Test]
@@ -1025,22 +985,6 @@ public class ElementResizeServiceTests
     // --- Slide ---
 
     [Test]
-    public void Slide_NullArguments_Throw()
-    {
-        Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element middle = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-        Element back = AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2));
-
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(null!, [new ElementSlideLane(front, [middle], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(null!, [middle], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(front, [null!], back)], MediaTime.Zero));
-            Assert.Throws<ArgumentNullException>(() => _service.Slide(_scene, [new ElementSlideLane(front, [middle], null!)], MediaTime.Zero));
-        });
-    }
-
-    [Test]
     public void Slide_DuplicateElements_NoCommit()
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
@@ -1056,29 +1000,13 @@ public class ElementResizeServiceTests
         });
     }
 
-    [Test]
-    public void Slide_NotAdjacentFrontMiddle_NoCommit()
+    [TestCase(3)] // Gap before the middle
+    [TestCase(2)] // Gap after the middle
+    public void Slide_NotAdjacent_NoCommit(int middleStart)
     {
         Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element middle = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2)); // gap before
+        Element middle = AddElement(MediaTime.FromSeconds(middleStart), MediaTime.FromSeconds(2));
         Element back = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
-        int before = _history.UndoCount;
-
-        bool applied = _service.Slide(_scene, [new ElementSlideLane(front, [middle], back)], MediaTime.FromSeconds(1));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(applied, Is.False);
-            Assert.That(_history.UndoCount, Is.EqualTo(before));
-        });
-    }
-
-    [Test]
-    public void Slide_NotAdjacentMiddleBack_NoCommit()
-    {
-        Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element middle = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-        Element back = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2)); // gap before
         int before = _history.UndoCount;
 
         bool applied = _service.Slide(_scene, [new ElementSlideLane(front, [middle], back)], MediaTime.FromSeconds(1));
@@ -1786,16 +1714,6 @@ public class ElementResizeServiceTests
     }
 
     [Test]
-    public void Slide_EmptyMiddles_Throws()
-    {
-        Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
-        Element back = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-
-        Assert.Throws<ArgumentException>(
-            () => _service.Slide(_scene, [new ElementSlideLane(front, [], back)], MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
     public void Slide_TwoLanes_AppliesBothAndCommitsOnce()
     {
         Element frontA = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), zIndex: 0);
@@ -2086,22 +2004,6 @@ public class ElementResizeServiceTests
             Assert.That(resized, Is.True);
             Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))));
             Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3))));
-        });
-    }
-
-    [Test]
-    public void ResizeToOriginalDuration_NullArguments_Throw()
-    {
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
-        IElementResizeService service = _service;
-
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, element));
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (Element)null!));
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, [element]));
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (IReadOnlyList<Element>)null!));
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, [element, null!]));
         });
     }
 

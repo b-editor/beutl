@@ -17,13 +17,13 @@ internal abstract class PropertySectionViewModel(string? title) : IDisposable
 }
 
 // Fields one after the other.
-internal sealed class FieldsSectionViewModel(string? title, IReadOnlyList<IPropertyEditorContext> fields)
+internal class FieldsSectionViewModel(string? title, IReadOnlyList<IPropertyEditorContext> fields)
     : PropertySectionViewModel(title)
 {
     // Those that show now.
     public CoreList<IPropertyEditorContext> Fields { get; } = [.. fields];
 
-    public void Show(Func<IPropertyEditorContext, bool> shows) => Fields.Update([.. fields.Where(shows)]);
+    public virtual void Show(Func<IPropertyEditorContext, bool> shows) => Fields.Update([.. fields.Where(shows)]);
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
         => EngineObjectPropertyViewModel.FindEditor(Fields, target, propertyName);

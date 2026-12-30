@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Delete Scene Input</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Revert to Scene Value</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Move Scene Input</value>
   </data>

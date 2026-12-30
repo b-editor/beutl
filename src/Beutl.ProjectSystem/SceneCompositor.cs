@@ -260,8 +260,8 @@ public sealed partial class SceneCompositor : ICompositor
         => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate, htmlPrefetchAhead: htmlPrefetchAhead);
 
     /// <summary>Evaluates a nested scene while inheriting its caller's evaluation conditions.</summary>
-    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
-        => EvaluateGraphics(time, null, null, conditions);
+    internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions, ObjectSubstitution? substitution)
+        => EvaluateGraphics(time, null, null, conditions, substitution: substitution);
 
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
@@ -270,7 +270,7 @@ public sealed partial class SceneCompositor : ICompositor
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,
         CompositionContext? conditions = null, CancellationToken cancellationToken = default, Rational? frameRate = null,
-        FilterEffect? bypassedFilterEffect = null, int htmlPrefetchAhead = 0)
+        FilterEffect? bypassedFilterEffect = null, int htmlPrefetchAhead = 0, ObjectSubstitution? substitution = null)
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
@@ -291,6 +291,8 @@ public sealed partial class SceneCompositor : ICompositor
             _htmlGroups.Clear();
             ctx.HtmlGroups = _htmlGroups;
         }
+        // What stands in for the objects of the caller's scene says nothing about those of a nested one.
+        ctx.Substitution = substitution;
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
         if (conditions is null)

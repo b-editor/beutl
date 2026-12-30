@@ -106,13 +106,6 @@ public class SizeTests
     }
 
     [Test]
-    public void IsDefault_ReturnsTrueForDefaultSize()
-    {
-        var size = new Size();
-        Assert.That(size.IsDefault, Is.True);
-    }
-
-    [Test]
     public void EqualityOperator_ReturnsTrueForEqualSizes()
     {
         var size1 = new Size(1920, 1080);

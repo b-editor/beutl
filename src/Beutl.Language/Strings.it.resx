@@ -1244,6 +1244,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Input della scena</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Ripristina il valore della scena</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Proprietà collegate…</value>
   </data>

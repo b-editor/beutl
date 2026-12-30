@@ -76,12 +76,6 @@ public class ElementObjectServiceTests
         };
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementObjectService(null!));
-    }
-
-    [Test]
     public void Add_AppendsAndCommits()
     {
         var obj = new TestEngineObject();

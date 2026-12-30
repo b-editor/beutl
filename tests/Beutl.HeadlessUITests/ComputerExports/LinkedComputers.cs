@@ -40,9 +40,10 @@ internal sealed class LinkedComputers : IAsyncDisposable
 
     // register is what the computer lets others do besides exports.
     public async Task<LinkedComputer> StartAsync(
-        string name, RemoteContentRoute? route, ControllableEncodingExtension[] encoders, string platform = "Test OS", Action<RemoteMethods>? register = null)
+        string name, RemoteContentRoute? route, ControllableEncodingExtension[] encoders, string platform = "Test OS", Action<RemoteMethods>? register = null,
+        IRemotePeers? peers = null)
     {
-        var computer = new LinkedComputer(this, name, encoders) { Route = route, Platform = platform, Register = register };
+        var computer = new LinkedComputer(this, name, encoders) { Route = route, Peers = peers, Platform = platform, Register = register };
         _computers.Add(computer);
         await computer.StartAsync();
         return computer;
@@ -112,6 +113,8 @@ internal sealed class LinkedComputer
     // How it reaches the others.
     public RemoteContentRoute? Route { get; init; }
 
+    public IRemotePeers? Peers { get; init; }
+
     public string Platform { get; init; } = "Test OS";
 
     // What it says that it lacks for an export, in place of what it finds itself.
@@ -173,6 +176,7 @@ internal sealed class LinkedComputer
             },
             Contents = Contents,
             ContentRoute = Route ?? LinkedComputers.CreateRoute(),
+            Peers = Peers,
             MinRetryDelay = TimeSpan.FromMilliseconds(20),
             MaxRetryDelay = TimeSpan.FromMilliseconds(100),
             PeerTimeout = TestLimits.Hang,

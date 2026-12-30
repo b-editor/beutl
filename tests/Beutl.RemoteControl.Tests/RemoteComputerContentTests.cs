@@ -1,6 +1,7 @@
 ﻿using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Beutl.RemoteControl;
@@ -45,8 +46,48 @@ public sealed class RemoteComputerContentTests
         public RemotePublicKey Key => Host.PublicKey!;
     }
 
+    // Two ends that find each other without an address, as with WebRTC. Here the answer is the port at which the other one waits.
+    private sealed class Peers : IRemotePeers
+    {
+        public int Offers;
+
+        public Task<IRemotePeer> OfferAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Offers);
+            return Task.FromResult<IRemotePeer>(new Peer("offer", listener: null));
+        }
+
+        public Task<IRemotePeer> AnswerAsync(string offer, CancellationToken cancellationToken)
+        {
+            if (offer != "offer") throw new IOException("That is no offer.");
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            return Task.FromResult<IRemotePeer>(new Peer($"{((IPEndPoint)listener.LocalEndpoint).Port}", listener));
+        }
+
+        private sealed class Peer(string description, TcpListener? listener) : IRemotePeer
+        {
+            public string Description => description;
+
+            public async Task<Stream> ConnectAsync(string? answer, CancellationToken cancellationToken)
+            {
+                if (listener is not null) return (await listener.AcceptTcpClientAsync(cancellationToken)).GetStream();
+
+                var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, int.Parse(answer!), cancellationToken);
+                return client.GetStream();
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                listener?.Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
     private async Task<Computer> StartAsync(string name, bool canDial = true, TimeSpan? listenTimeout = null, bool takesContents = true,
-        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null, params string[] capabilities)
+        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null, IRemotePeers? peers = null, TimeSpan? peersMemory = null, params string[] capabilities)
     {
         Computer computer = null!;
         var store = new RemoteDeviceStore(Path.Combine(_directory, name));
@@ -63,12 +104,15 @@ public sealed class RemoteComputerContentTests
                 Contents = takesContents ? contents : null,
                 SessionInitialized = sessionInitialized,
                 ComputerCapabilities = capabilities,
+                Peers = peers,
                 ContentRoute = new RemoteContentRoute
                 {
                     OnlyAddress = IPAddress.Loopback,
                     CanDial = canDial,
                     DialTimeout = TestLimits.Hang,
                     ListenTimeout = listenTimeout ?? TestLimits.Hang,
+                    PeerTimeout = TestLimits.Hang,
+                    PeersMemory = peersMemory ?? TimeSpan.FromMinutes(10),
                     Wrap = stream =>
                     {
                         Interlocked.Increment(ref computer.Connections);
@@ -234,6 +278,93 @@ public sealed class RemoteComputerContentTests
         Assert.That(studio.Contents.GetMissing(video.Content), Is.EqualTo(1000));
         Assert.That(connection.Session.IsClosed, Is.False, "the rest still works over the relay");
         Assert.That(studio.Host.HasDirectConnections, Is.False);
+    }
+
+    private async Task<(Computer Laptop, Computer Studio)> StartTwoWithoutAddressesAsync(
+        IRemotePeers? laptopPeers, IRemotePeers? studioPeers, TimeSpan? peersMemory = null)
+    {
+        // short wait: nobody comes
+        Computer laptop = await StartAsync(
+            "MacBook Air", canDial: false, listenTimeout: TimeSpan.FromMilliseconds(100), peers: laptopPeers, peersMemory: peersMemory);
+        Computer studio = await StartAsync("Studio PC", canDial: false, peers: studioPeers);
+        await LinkAsync(laptop, studio);
+        return (laptop, studio);
+    }
+
+    // As behind the routers of two homes.
+    [Test]
+    public async Task TwoComputersWithoutAnAddressForEachOtherFindEachOther()
+    {
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(new Peers(), new Peers());
+        RemoteContentFile video = CreateFile("video.mp4", 6_000_000), result = CreateFile("result.mp4", 1_000_000, 2);
+        using IDisposable offer = studio.Host.OfferContents(laptop.Key, [result]);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+        studio.Next = stream => new MeddlingStream(stream) { ReadUntil = 4_000_000 };
+
+        await connection.SendAsync([video]).WaitAsync(TestLimits.Hang);
+        var received = new RemoteContentFile(result.Content, Path.Combine(_directory, "received.mp4"));
+        await connection.ReceiveAsync([received]).WaitAsync(TestLimits.Hang);
+
+        AssertHas(studio, video);
+        Assert.That(File.ReadAllBytes(received.Path), Is.EqualTo(File.ReadAllBytes(result.Path)));
+        Assert.That(laptop.Connections, Is.EqualTo(2), "The first one was cut off.");
+        Assert.That(await connection.ReachAsync(), Is.Null, "Nobody knows how fast the lines between the two are.");
+    }
+
+    // The ways that do not work take some seconds each.
+    [Test]
+    public async Task TheWayThatWorkedIsTriedFirstTheNextTime()
+    {
+        var peers = new Peers();
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(peers, new Peers());
+        Assert.That(laptop.Host.RecallWay(studio.Key), Is.Null);
+        for (int i = 1; i <= 2; i++)
+        {
+            await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+            await connection.ReachAsync().WaitAsync(TestLimits.Hang);
+            Assert.That(peers.Offers, Is.EqualTo(i));
+            Assert.That(laptop.Host.RecallWay(studio.Key), Is.EqualTo(RemoteContentWay.Peers));
+        }
+
+        // It can come back in another network.
+        await studio.Host.StopAsync();
+        await WaitUntilAsync(() => laptop.Host.RecallWay(studio.Key) is null);
+    }
+
+    // They may work by then, as once the user has allowed Beutl in the firewall.
+    [Test]
+    public async Task TheFasterWaysAreTriedAgainAfterAWhile()
+    {
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(new Peers(), new Peers(), peersMemory: TimeSpan.Zero);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+
+        await connection.ReachAsync().WaitAsync(TestLimits.Hang);
+
+        Assert.That(laptop.Host.RecallWay(studio.Key), Is.Null);
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task BothHaveToLookForEachOther(bool laptopLooks, bool studioLooks)
+    {
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(laptopLooks ? new Peers() : null, studioLooks ? new Peers() : null);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+
+        Assert.That((await FailAsync(() => connection.ReachAsync())).Error, Is.EqualTo(RemoteComputerError.NoDirectConnection));
+    }
+
+    [TestCase("nonsense", RemoteErrorCodes.NoDirectConnection)]
+    [TestCase("offer, and much more", RemoteErrorCodes.InvalidParams)]
+    public async Task AnOfferThatCannotBeIsRefused(string offer, int expected)
+    {
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(new Peers(), new Peers());
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+        if (expected == RemoteErrorCodes.InvalidParams) offer = offer.PadRight(RemoteContentConnectParams.MaxOfferLength + 1);
+
+        RemoteRpcException? refused = await Assert.ThrowsAsync<RemoteRpcException>(() => connection.Session.RequestAsync(
+            RemoteContentMethods.Connect, RemoteJson.ToElement(new RemoteContentConnectParams(Offer: offer))).WaitAsync(TestLimits.Hang));
+
+        Assert.That(refused!.Code, Is.EqualTo(expected));
     }
 
     [Test]

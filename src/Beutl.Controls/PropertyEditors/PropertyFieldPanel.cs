@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -23,7 +24,14 @@ public sealed partial class PropertyFieldPanel : Panel
     // How much of the room behind a name a long value may take before the name is cut short.
     private const double NameMarginSlack = 4;
 
+    // The dot behind a name, which begins in the room that the name leaves, and what it moves the rest by.
+    private const double MarkSize = 6;
+    private const double MarkOverlap = 2;
+    private const double MarkWidth = 12;
+
     private TextBlock? _mixedText;
+    private PropertyEditor? _editor;
+    private Ellipse? _mark;
 
     // What the field shows in place of its value while the things it stands for hold different ones, until it is edited.
     [GeneratedAttachedProperty(Inherits = true)]
@@ -57,6 +65,53 @@ public sealed partial class PropertyFieldPanel : Panel
 
     private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
 
+    // What the dot takes behind the name, or nothing without one. It needs no room behind it where nothing follows.
+    private double MarkRoom
+        => _mark is not { IsVisible: true } ? 0 : Children.Count == 1 ? MarkSize - MarkOverlap : MarkWidth;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _editor = this.FindAncestorOfType<PropertyEditor>();
+        if (_editor is not null) _editor.PropertyChanged += OnEditorPropertyChanged;
+        UpdateMark();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_editor is not null) _editor.PropertyChanged -= OnEditorPropertyChanged;
+        _editor = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnEditorPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == PropertyEditor.NameMarkProperty) UpdateMark();
+    }
+
+    private void UpdateMark()
+    {
+        // A field can have another panel for its value alone.
+        bool shows = _editor?.NameMark is not null && Children is [TextBlock, ..];
+        if (shows == _mark is { IsVisible: true }) return;
+
+        if (_mark is null)
+        {
+            _mark = new Ellipse
+            {
+                Width = MarkSize,
+                Height = MarkSize,
+                IsHitTestVisible = false,
+                [!Shape.FillProperty] = new DynamicResourceExtension("AccentBrush"),
+            };
+            LogicalChildren.Add(_mark);
+            VisualChildren.Add(_mark);
+        }
+
+        _mark.IsVisible = shows;
+        InvalidateMeasure();
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -73,7 +128,8 @@ public sealed partial class PropertyFieldPanel : Panel
         availableSize = availableSize.WithWidth(Math.Max(availableSize.Width - start, 0));
         Size unbounded = availableSize.WithWidth(double.PositiveInfinity);
         double height = 0;
-        double needed = 0;
+        double needed = MarkRoom;
+        _mark?.Measure(unbounded);
         foreach (Control child in Children)
         {
             child.Measure(unbounded);
@@ -93,7 +149,7 @@ public sealed partial class PropertyFieldPanel : Panel
                 // A text that wraps is higher in the width there is.
                 if (Children.Count == 1 && needed > availableSize.Width)
                 {
-                    Children[0].Measure(availableSize);
+                    Children[0].Measure(availableSize.WithWidth(Math.Max(availableSize.Width - MarkRoom, 0)));
                     height = Children[0].DesiredSize.Height;
                 }
             }
@@ -117,7 +173,9 @@ public sealed partial class PropertyFieldPanel : Panel
         double x = GetGripWidth(this);
         if (Children.Count == 1)
         {
-            Children[0].Arrange(new Rect(x, 0, Math.Max(finalSize.Width - x, 0), finalSize.Height));
+            double single = Math.Max(finalSize.Width - x - MarkRoom, 0);
+            Children[0].Arrange(new Rect(x, 0, single, finalSize.Height));
+            ArrangeMark(x + Math.Min(Children[0].DesiredSize.Width, single), finalSize.Height);
             return finalSize;
         }
 
@@ -127,6 +185,11 @@ public sealed partial class PropertyFieldPanel : Panel
             double width = i == 0 ? nameWidth : Children[i].DesiredSize.Width;
             Children[i].Arrange(new Rect(x, 0, width, finalSize.Height));
             x += width;
+            if (i == 0)
+            {
+                ArrangeMark(x, finalSize.Height);
+                x += MarkRoom;
+            }
         }
 
         double valueStart = StretchesValue ? x : Math.Max(x - NameMarginSlack, finalSize.Width - valueWidth);
@@ -135,6 +198,9 @@ public sealed partial class PropertyFieldPanel : Panel
         _mixedText?.Arrange(value);
         return finalSize;
     }
+
+    private void ArrangeMark(double nameEnd, double height)
+        => _mark?.Arrange(new Rect(nameEnd - MarkOverlap, (height - MarkSize) / 2, MarkSize, MarkSize));
 
     private void TellNameCut(bool isCut)
     {
@@ -155,7 +221,7 @@ public sealed partial class PropertyFieldPanel : Panel
     // The widths of the name and the value in what the children between them leave.
     private (double Name, double Value) Share(double width)
     {
-        double free = width;
+        double free = width - MarkRoom;
         for (int i = 1; i < Children.Count - 1; i++)
             free -= Children[i].DesiredSize.Width;
 

@@ -28,22 +28,17 @@ public class ViewFrustumTests
         Assert.That(MayContain(CreatePerspectiveCamera(), Box(new Vector3(-20, 0, 0), 0.5f)), Is.False);
     }
 
-    [Test]
-    public void Perspective_BoxRight_IsCulled()
+    [TestCase(20, 0)]
+    [TestCase(0, 20)]
+    public void Perspective_BoxBesideTheView_IsCulled(int x, int y)
     {
-        Assert.That(MayContain(CreatePerspectiveCamera(), Box(new Vector3(20, 0, 0), 0.5f)), Is.False);
+        Assert.That(MayContain(CreatePerspectiveCamera(), Box(new Vector3(x, y, 0), 0.5f)), Is.False);
     }
 
     [Test]
     public void Perspective_BoxAbove_IsCulled()
     {
         Assert.That(MayContain(CreatePerspectiveCamera(), Box(new Vector3(0, -20, 0), 0.5f)), Is.False);
-    }
-
-    [Test]
-    public void Perspective_BoxBelow_IsCulled()
-    {
-        Assert.That(MayContain(CreatePerspectiveCamera(), Box(new Vector3(0, 20, 0), 0.5f)), Is.False);
     }
 
     [Test]
@@ -83,22 +78,17 @@ public class ViewFrustumTests
         Assert.That(MayContain(CreateOrthographicCamera(), Box(new Vector3(-20, 0, 0), 0.5f)), Is.False);
     }
 
-    [Test]
-    public void Orthographic_BoxRight_IsCulled()
+    [TestCase(20, 0)]
+    [TestCase(0, 20)]
+    public void Orthographic_BoxBesideTheView_IsCulled(int x, int y)
     {
-        Assert.That(MayContain(CreateOrthographicCamera(), Box(new Vector3(20, 0, 0), 0.5f)), Is.False);
+        Assert.That(MayContain(CreateOrthographicCamera(), Box(new Vector3(x, y, 0), 0.5f)), Is.False);
     }
 
     [Test]
     public void Orthographic_BoxAbove_IsCulled()
     {
         Assert.That(MayContain(CreateOrthographicCamera(), Box(new Vector3(0, -20, 0), 0.5f)), Is.False);
-    }
-
-    [Test]
-    public void Orthographic_BoxBelow_IsCulled()
-    {
-        Assert.That(MayContain(CreateOrthographicCamera(), Box(new Vector3(0, 20, 0), 0.5f)), Is.False);
     }
 
     [Test]

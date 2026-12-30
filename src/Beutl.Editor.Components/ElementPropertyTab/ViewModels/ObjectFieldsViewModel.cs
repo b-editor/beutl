@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,6 +72,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
             context.Accept(this);
         foreach (PlacementSectionViewModel placement in _sections.OfType<PlacementSectionViewModel>())
             placement.TakeServices();
+        foreach (PlacedSceneInputsSectionViewModel inputs in _sections.OfType<PlacedSceneInputsSectionViewModel>())
+            inputs.TakeServices();
     }
 
     // The editors nested in the fields are shown as fields too, so they ask for the surface.
@@ -143,6 +146,17 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 shared.AddRange(group);
             else
                 sections.Add(new FieldsSectionViewModel(GroupName(group.First()), [.. group]));
+        }
+
+        // What a placed scene is given comes right after which scene it is. Several placements have no values in common yet.
+        if (Target is SceneDrawable placed && this.GetService<IPropertyEditorMirror>() is null)
+        {
+            var inputs = new PlacedSceneInputsSectionViewModel(placed, this);
+            inputs.FieldsChanged += (_, _) =>
+            {
+                if (!_isDisposed) UpdateSections();
+            };
+            sections.Add(inputs);
         }
 
         if (placement.OfType<TransformEditorViewModel>().FirstOrDefault() is { } transform)

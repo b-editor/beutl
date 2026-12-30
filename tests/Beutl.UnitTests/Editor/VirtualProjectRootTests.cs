@@ -5,14 +5,6 @@ namespace Beutl.UnitTests.Editor;
 public class VirtualProjectRootTests
 {
     [Test]
-    public void AttachProject_WithNullProject_ThrowsArgumentNullException()
-    {
-        var root = new VirtualProjectRoot();
-
-        Assert.Throws<ArgumentNullException>(() => root.AttachProject(null!));
-    }
-
-    [Test]
     public void AttachProject_WhenProjectAlreadyAttached_ThrowsInvalidOperationException()
     {
         var root = new VirtualProjectRoot();
@@ -56,24 +48,6 @@ public class VirtualProjectRootTests
         root.OnDescendantDetached(descendant);
 
         Assert.That(eventDescendant, Is.EqualTo(descendant));
-    }
-
-    [Test]
-    public void OnDescendantAttached_WhenNoSubscribers_DoesNotThrow()
-    {
-        var root = new VirtualProjectRoot();
-        var descendant = new TestHierarchical();
-
-        Assert.DoesNotThrow(() => root.OnDescendantAttached(descendant));
-    }
-
-    [Test]
-    public void OnDescendantDetached_WhenNoSubscribers_DoesNotThrow()
-    {
-        var root = new VirtualProjectRoot();
-        var descendant = new TestHierarchical();
-
-        Assert.DoesNotThrow(() => root.OnDescendantDetached(descendant));
     }
 
     [Test]

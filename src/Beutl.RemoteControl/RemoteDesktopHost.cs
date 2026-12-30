@@ -49,6 +49,9 @@ public sealed class RemoteDesktopHostOptions
     // Where the contents of files from linked computers are kept. Without it this computer takes none.
     public RemoteContentStore? Contents { get; init; }
 
+    // Reaches computers in other networks. Without it, contents only go to those in the same network or VPN.
+    public IRemotePeers? Peers { get; set; }
+
     internal RemoteContentRoute ContentRoute { get; set; } = new();
 
     public Action<Exception>? OnError { get; init; }
@@ -376,6 +379,7 @@ public sealed partial class RemoteDesktopHost : IAsyncDisposable
                 relay.TransportOpened += transport => _ = AcceptAsync(transport);
                 relay.PeersChanged += () =>
                 {
+                    ForgetWays();
                     PeersChanged?.Invoke(this, EventArgs.Empty);
                     TellUnlinkedComputers();
                 };

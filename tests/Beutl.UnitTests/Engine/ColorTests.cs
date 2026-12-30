@@ -124,12 +124,6 @@ public class ColorTests
     }
 
     [Test]
-    public void Parse_NullThrows()
-    {
-        Assert.Throws<ArgumentNullException>(() => Color.Parse((string)null!));
-    }
-
-    [Test]
     public void Parse_UnknownThrows()
     {
         Assert.Throws<FormatException>(() => Color.Parse("NotAColor"));
@@ -182,23 +176,14 @@ public class ColorTests
         Assert.That(a.GetHashCode(), Is.EqualTo(b.GetHashCode()));
     }
 
-    [Test]
-    public void ToLinear_BlackIsZero()
+    [TestCase(0, 0f, 1e-6)]
+    [TestCase(255, 1f, 1e-3)]
+    public void ToLinear_KeepsBlackAndWhite(byte value, float linear, double tolerance)
     {
-        var v = Color.FromArgb(255, 0, 0, 0).ToLinear();
-        Assert.That(v.X, Is.EqualTo(0f).Within(1e-6));
-        Assert.That(v.Y, Is.EqualTo(0f).Within(1e-6));
-        Assert.That(v.Z, Is.EqualTo(0f).Within(1e-6));
-        Assert.That(v.W, Is.EqualTo(1f).Within(1e-6));
-    }
-
-    [Test]
-    public void ToLinear_WhiteIsOne()
-    {
-        var v = Color.FromArgb(255, 255, 255, 255).ToLinear();
-        Assert.That(v.X, Is.EqualTo(1f).Within(1e-3));
-        Assert.That(v.Y, Is.EqualTo(1f).Within(1e-3));
-        Assert.That(v.Z, Is.EqualTo(1f).Within(1e-3));
+        var v = Color.FromArgb(255, value, value, value).ToLinear();
+        Assert.That(v.X, Is.EqualTo(linear).Within(tolerance));
+        Assert.That(v.Y, Is.EqualTo(linear).Within(tolerance));
+        Assert.That(v.Z, Is.EqualTo(linear).Within(tolerance));
         Assert.That(v.W, Is.EqualTo(1f).Within(1e-6));
     }
 

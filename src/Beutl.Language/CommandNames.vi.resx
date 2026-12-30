@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Xóa đầu vào của cảnh</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Trở về giá trị của cảnh</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Di chuyển đầu vào của cảnh</value>
   </data>

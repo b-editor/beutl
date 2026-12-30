@@ -1118,6 +1118,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>장면 입력</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>장면 값으로 되돌리기</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>연결된 속성…</value>
   </data>

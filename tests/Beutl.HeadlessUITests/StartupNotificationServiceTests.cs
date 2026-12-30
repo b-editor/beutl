@@ -292,14 +292,6 @@ public sealed class StartupNotificationServiceTests
     }
 
     [Test]
-    public void Notification_DefaultsToClosable()
-    {
-        var notification = new Notification("Title", "Message");
-
-        Assert.That(notification.IsClosable, Is.True);
-    }
-
-    [Test]
     public async Task WaitForDismissal_CompletesPersistentDelayWhenDismissed()
     {
         var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

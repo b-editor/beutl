@@ -309,6 +309,20 @@
                 </ControlTemplate>
             </Setter>
 
+            <!--  One that a person has named has the name first, in place of what is in the file.  -->
+            <Style Selector="^.named">
+                <Style Selector="^ /template/ local|PropertyFieldPanel#NameRow">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+                <Style Selector="^ /template/ TextBlock#PreviewFileName">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                </Style>
+                <Style Selector="^ /template/ TextBlock#Details">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </Style>
+
             <!--  The file is gone.  -->
             <Style Selector="^:error">
                 <Style Selector="^ /template/ TextBlock#FileName">
@@ -339,7 +353,16 @@
                                         Margin="8,0"
                                         VerticalAlignment="Center"
                                         Spacing="2">
-                                <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                <local:PropertyFieldPanel Name="NameRow" IsVisible="False">
+                                    <TextBlock Name="PART_HeaderTextBlock"
+                                               Margin="0,0,8,0"
+                                               Foreground="{DynamicResource PropertyFieldNameForeground}"
+                                               Text="{TemplateBinding Header}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </local:PropertyFieldPanel>
+                                <TextBlock Name="PreviewFileName"
+                                           Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}"
+                                           TextTrimming="CharacterEllipsis" />
                                 <TextBlock Name="Details"
                                            FontSize="12"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
@@ -380,7 +403,16 @@
                             <Grid ColumnDefinitions="*,Auto,Auto">
                                 <StackPanel VerticalAlignment="Center"
                                             Spacing="2">
-                                    <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                    <local:PropertyFieldPanel Name="NameRow" IsVisible="False">
+                                        <TextBlock Name="PART_HeaderTextBlock"
+                                                   Margin="0,0,8,0"
+                                                   Foreground="{DynamicResource PropertyFieldNameForeground}"
+                                                   Text="{TemplateBinding Header}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </local:PropertyFieldPanel>
+                                    <TextBlock Name="PreviewFileName"
+                                               Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}"
+                                               TextTrimming="CharacterEllipsis" />
                                     <TextBlock Name="Details"
                                                FontSize="12"
                                                Foreground="{DynamicResource TextSecondaryBrush}"

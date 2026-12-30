@@ -1118,6 +1118,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Entradas de la escena</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Volver al valor de la escena</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Propiedades conectadas…</value>
   </data>

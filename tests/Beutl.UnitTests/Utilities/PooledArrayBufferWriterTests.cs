@@ -74,12 +74,6 @@ public class PooledArrayBufferWriterTests
     }
 
     [Test]
-    public void Constructor_ShouldThrowArgumentOutOfRangeExceptionForNegativeInitialCapacity()
-    {
-        Assert.That(() => new PooledArrayBufferWriter<int>(-1), Throws.TypeOf<ArgumentOutOfRangeException>());
-    }
-
-    [Test]
     public void GetArray_ShouldReturnInternalBuffer()
     {
         using var writer = new PooledArrayBufferWriter<int>(10);

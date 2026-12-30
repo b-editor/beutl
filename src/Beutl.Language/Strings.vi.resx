@@ -1244,6 +1244,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Đầu vào của cảnh</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Trở về giá trị của cảnh</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Thuộc tính được kết nối…</value>
   </data>

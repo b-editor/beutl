@@ -135,37 +135,17 @@ public class GotoTimecodeParserTests
         Assert.That((ok, error), Is.EqualTo((false, GotoTimecodeError.InvalidFormat)));
     }
 
-    [Test]
-    public void TryParse_RelativeSeconds_AddsToCurrent()
+    [TestCase(10, "+5s", 15)]
+    [TestCase(10, "-3s", 7)]
+    [TestCase(60, "+2m", 180)]
+    public void TryParse_RelativeTime_OffsetsCurrent(int currentSeconds, string text, int expectedSeconds)
     {
-        MediaTime current = MediaTime.FromSeconds(10);
+        MediaTime current = MediaTime.FromSeconds(currentSeconds);
         bool ok = GotoTimecodeParser.TryParse(
-            "+5s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
+            text, FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(15)));
-    }
-
-    [Test]
-    public void TryParse_RelativeNegativeSeconds_SubtractsFromCurrent()
-    {
-        MediaTime current = MediaTime.FromSeconds(10);
-        bool ok = GotoTimecodeParser.TryParse(
-            "-3s", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
-
-        Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(7)));
-    }
-
-    [Test]
-    public void TryParse_RelativeMinutes_AddsToCurrent()
-    {
-        MediaTime current = MediaTime.FromSeconds(60);
-        bool ok = GotoTimecodeParser.TryParse(
-            "+2m", FrameRate, current, EmptyMarkers, TimeDisplayFormat.Time, out MediaTime result, out _);
-
-        Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(180)));
+        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(expectedSeconds)));
     }
 
     [Test]
@@ -190,36 +170,24 @@ public class GotoTimecodeParserTests
         Assert.That(error, Is.EqualTo(GotoTimecodeError.OutOfRange));
     }
 
-    [Test]
-    public void TryParse_MarkerByName_ReturnsMarkerTime()
+    [TestCase(2, "Intro", 10, "Outro", "@outro", 10)] // By name
+    [TestCase(2, "Intro", 5, "Interlude", "@in", 2)] // By prefix
+    [TestCase(10, "Interlude", 2, "Intro", "@in", 10)] // The declaration order decides, not the time
+    [TestCase(1, "", 5, "Outro", "@outro", 5)] // A marker without a name is skipped
+    public void TryParse_Marker_FindsTheFirstDeclaredMatch(
+        int firstSeconds, string firstName, int secondSeconds, string secondName, string text, int expectedSeconds)
     {
         var markers = new[]
         {
-            new SceneMarker(MediaTime.FromSeconds(2), "Intro"),
-            new SceneMarker(MediaTime.FromSeconds(10), "Outro"),
+            new SceneMarker(MediaTime.FromSeconds(firstSeconds), firstName),
+            new SceneMarker(MediaTime.FromSeconds(secondSeconds), secondName),
         };
 
         bool ok = GotoTimecodeParser.TryParse(
-            "@outro", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
+            text, FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
 
         Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(10)));
-    }
-
-    [Test]
-    public void TryParse_MarkerByPrefix_MatchesFirstHit()
-    {
-        var markers = new[]
-        {
-            new SceneMarker(MediaTime.FromSeconds(2), "Intro"),
-            new SceneMarker(MediaTime.FromSeconds(5), "Interlude"),
-        };
-
-        bool ok = GotoTimecodeParser.TryParse(
-            "@in", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
-
-        Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(expectedSeconds)));
     }
 
     [Test]
@@ -237,24 +205,6 @@ public class GotoTimecodeParserTests
         Assert.That(error, Is.EqualTo(GotoTimecodeError.MarkerNotFound));
     }
 
-    [Test]
-    public void TryParse_MarkerByPrefix_TimeOrderDoesNotOverrideDeclarationOrder()
-    {
-        // Tie-breaker contract: when multiple markers share a prefix, the first
-        // in declaration order wins regardless of which has the earlier Time.
-        var markers = new[]
-        {
-            new SceneMarker(MediaTime.FromSeconds(10), "Interlude"),
-            new SceneMarker(MediaTime.FromSeconds(2), "Intro"),
-        };
-
-        bool ok = GotoTimecodeParser.TryParse(
-            "@in", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
-
-        Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(10)));
-    }
-
     [TestCase("@INTRO")]
     [TestCase("@Intro")]
     [TestCase("@intro")]
@@ -267,22 +217,6 @@ public class GotoTimecodeParserTests
 
         Assert.That(ok, Is.True);
         Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(2)));
-    }
-
-    [Test]
-    public void TryParse_MarkerWithEmptyName_IsSkipped()
-    {
-        var markers = new[]
-        {
-            new SceneMarker(MediaTime.FromSeconds(1), ""),
-            new SceneMarker(MediaTime.FromSeconds(5), "Outro"),
-        };
-
-        bool ok = GotoTimecodeParser.TryParse(
-            "@outro", FrameRate, MediaTime.Zero, markers, TimeDisplayFormat.Time, out MediaTime result, out _);
-
-        Assert.That(ok, Is.True);
-        Assert.That(result, Is.EqualTo(MediaTime.FromSeconds(5)));
     }
 
     [TestCase("")]
