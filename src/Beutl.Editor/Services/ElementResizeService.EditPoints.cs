@@ -173,7 +173,35 @@ internal sealed partial class ElementResizeService
                     : EditPointStop.Neighbor;
             }
         }
+        else if (FindRippleStop(scene, parts.Edges, atStart, requested - moved) is var stop and not EditPointStop.None)
+        {
+            return stop;
+        }
 
         return IsStartTrimInPlace(point) ? EditPointStop.MediaStart : EditPointStop.MediaEnd;
+    }
+
+    // What ripple moves along can stop the edge as well: a locked element in its way, or the start of the scene.
+    private static EditPointStop FindRippleStop(Scene scene, IReadOnlyList<Element> edges, bool atStart, MediaTime rest)
+    {
+        MediaTime frame = GetMinimumLength(scene);
+        foreach (ElementResizeRequest request in CreateEdgeRequests(edges, atStart, rest))
+        {
+            Element edge = request.Element;
+            if (atStart)
+            {
+                if (ClampRippleStart(scene, request, edges, frame).Start != edge.Start.Value) continue;
+
+                return scene.Children.Any(other => other.ZIndex.Value == edge.ZIndex.Value && other.Range.End <= edge.Start.Value
+                                                   && scene.IsElementLocked(other))
+                    ? EditPointStop.NeighborLocked
+                    : EditPointStop.SceneStart;
+            }
+
+            if (ClampRippleEnd(scene, request, request.NewStart, request.NewLength, edges) == edge.Length.Value)
+                return EditPointStop.NeighborLocked;
+        }
+
+        return EditPointStop.None;
     }
 }

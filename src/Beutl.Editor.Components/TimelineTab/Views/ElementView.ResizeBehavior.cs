@@ -482,6 +482,7 @@ public sealed partial class ElementView
             bool leftButton = point.Properties.IsLeftButtonPressed
                               && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Alt;
             _pressedPoint = null;
+            _pressPosition = e.GetPosition(view);
 
             // Slide is a body-drag gesture (SlideTool_Description: "Drag a clip"), so it must
             // start on the clip body where the cursor is Arrow, not only on the resize edge.
@@ -507,10 +508,9 @@ public sealed partial class ElementView
                     return;
                 }
 
-                Point timelinePosition = e.GetPosition(view);
+                Point timelinePosition = _pressPosition;
                 TimelineTabViewModel timeline = viewModel.Timeline;
                 timeline.HoveredEditPoint.Value = null;
-                _pressPosition = timelinePosition;
                 bool atStart = _resizeType == AlignmentX.Left;
                 _pressedPoint = IsAmongSeveralSelected(viewModel) ? null : timeline.FindDraggedEditPoint(viewModel.Model, atStart, _isOnCut);
                 if (_isOnCut)
@@ -959,6 +959,8 @@ public sealed partial class ElementView
                         handleWidth = minWidth / 2;
                     }
 
+                    // On a narrow element the nearer edge takes the pointer.
+                    handleWidth = Math.Min(handleWidth, border.Bounds.Width / 2);
                     if (horizon < handleWidth)
                     {
                         view.Cursor = Cursors.SizeWestEast;

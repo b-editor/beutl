@@ -13,6 +13,7 @@ public sealed partial class TimelineTabView
 {
     // The readout of a key stays until it is read, as there is no release that ends it.
     private readonly DispatcherTimer _editPointReadout = new() { Interval = TimeSpan.FromSeconds(2.2) };
+    private object? _shownEditPointMove;
 
     private void ShowEditPointMoves(TimelineTabViewModel vm)
     {
@@ -20,18 +21,24 @@ public sealed partial class TimelineTabView
         Disposable.Create(() => vm.EditPointMoved -= OnEditPointMoved).DisposeWith(_disposables);
         vm.EditPoint.Subscribe(_ => EndEditPointReadout()).DisposeWith(_disposables);
 
-        void OnEditPointMoved(EditPointMove move)
+        async void OnEditPointMoved(EditPointMove move)
         {
-            float scale = vm.Options.Value.Scale;
-            double x = move.Point.Time.TimeToPixel(scale);
+            object shown = _shownEditPointMove = new object();
+            double x = move.Point.Time.TimeToPixel(vm.Options.Value.Scale);
             int layer = LowestLayer(vm, move.Point);
-            double y = vm.CalculateLayerTop(layer) + vm.LayerRowHeight.Value;
-            if (x < ContentScroll.Offset.X || x > ContentScroll.Offset.X + ContentScroll.Viewport.Width)
-            {
-                _scrollTask = ScrollTimelinePosition(new TimeRange(move.Point.Time, new MediaTime(1)), layer);
-                x = Math.Clamp(x, ContentScroll.Offset.X, ContentScroll.Offset.X + ContentScroll.Viewport.Width);
-            }
+            bool isInView = x >= ContentScroll.Offset.X && x <= ContentScroll.Offset.X + ContentScroll.Viewport.Width;
+            if (!isInView) _scrollTask = ScrollTimelinePosition(new TimeRange(move.Point.Time, new MediaTime(1)), layer);
+            Show(move, x, layer);
+            if (isInView) return;
 
+            await _scrollTask;
+            if (ViewModel == vm && _shownEditPointMove == shown) Show(move, x, layer);
+        }
+
+        void Show(EditPointMove move, double x, int layer)
+        {
+            double y = vm.CalculateLayerTop(layer) + vm.LayerRowHeight.Value;
+            x = Math.Clamp(x, ContentScroll.Offset.X, ContentScroll.Offset.X + ContentScroll.Viewport.Width);
             string change = vm.FormatTime(move.Change < MediaTime.Zero ? -move.Change : move.Change);
             string sign = move.Change < MediaTime.Zero ? "-" : move.Change > MediaTime.Zero ? "+" : "";
             _dragReadoutOwner = null;
@@ -54,6 +61,7 @@ public sealed partial class TimelineTabView
     private void EndEditPointReadout()
     {
         _editPointReadout.Stop();
+        _shownEditPointMove = null;
         if (_dragReadoutOwner is not null) return;
 
         overlay.SetDragReadout(null);

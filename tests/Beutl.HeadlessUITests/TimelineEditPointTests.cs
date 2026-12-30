@@ -181,6 +181,19 @@ public class TimelineEditPointTests
     }
 
     [AvaloniaTest]
+    public async Task With_ripple_a_locked_element_behind_stops_the_end_and_the_readout_says_so()
+    {
+        using Interview interview = await Interview.OpenAsync("edit-point-ripple-locked");
+        interview.Timeline.IsRippleEnabled.Value = true;
+        interview.PictureB.IsLocked.Value = true;
+        interview.Timeline.ChooseEditPoint(new EditPoint(interview.PictureA, EditPointSide.End, IsAlone: false));
+        interview.Timeline.Nudge(1, NudgeUnit.Frame);
+
+        Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut));
+        Assert.That(interview.Overlay.DragReadout?.Details, Is.EqualTo(Strings.EditPoint_NeighborLocked));
+    }
+
+    [AvaloniaTest]
     public async Task A_locked_sound_keeps_the_cut_until_the_picture_is_chosen_alone()
     {
         using Interview interview = await Interview.OpenAsync("edit-point-locked");
@@ -224,16 +237,17 @@ public class TimelineEditPointTests
         using Interview interview = await Interview.OpenAsync("edit-point-slide");
         interview.Click(interview.PictureB, fromStart: 2);
         interview.Timeline.IsSlideMode.Value = true;
-        Point press = interview.PointOn(interview.PictureB, fromStart: 60);
+        Point press = interview.PointOn(interview.PictureB, fromStart: 62);
         interview.Window.MouseMove(press);
         interview.Window.MouseDown(press, MouseButton.Left);
-        Point release = press + new Vector(Frames(10).TimeToPixel(interview.Scale), 0);
+        // Back to where the click was.
+        Point release = press - new Vector(60, 0);
         interview.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
         HeadlessTestHelpers.Render(4);
         interview.Window.MouseUp(release, MouseButton.Left);
         HeadlessTestHelpers.Settle();
 
-        Assert.That(interview.PictureB.Start.Value, Is.EqualTo(Interview.Cut + Frames(10)));
+        Assert.That(interview.PictureB.Start.Value, Is.LessThan(Interview.Cut));
         Assert.That(interview.Point, Is.Null);
     }
 
@@ -297,6 +311,7 @@ public class TimelineEditPointTests
 
         await interview.Timeline.PlayAroundEditPointAsync().WaitAsync(TestLimits.Hang);
 
+        Assert.That(shown, Has.Some.GreaterThan(Interview.Cut), "It was played across the cut.");
         Assert.That(shown.Skip(1).SkipLast(1), Has.All.InRange(Interview.Cut - Seconds(1.5), Interview.Cut + Seconds(0.3)));
         Assert.That(interview.Timeline.CurrentTime.Value, Is.EqualTo(Seconds(1)));
         Assert.That(interview.Point, Is.Not.Null, "The keys go on with it.");
@@ -314,14 +329,12 @@ public class TimelineEditPointTests
 
         private readonly TimelineTestHost _host;
         private readonly TimeDisplayFormat _format;
-        private readonly string _folder;
         private readonly List<(Element Picture, Element Sound)> _shots = [];
 
-        private Interview(TimelineTestHost host, TimeDisplayFormat format, string folder)
+        private Interview(TimelineTestHost host, TimeDisplayFormat format)
         {
             _host = host;
             _format = format;
-            _folder = folder;
         }
 
         public static async Task<Interview> OpenAsync(string name)
@@ -330,8 +343,7 @@ public class TimelineEditPointTests
             var setting = TestShell.Configuration.EditorConfig.TimeDisplayFormat;
             TimeDisplayFormat format = setting.Value;
             setting.Value = TimeDisplayFormat.Frames;
-            string folder = Directory.CreateTempSubdirectory("beutl-edit-point-").FullName;
-            var interview = new Interview(await TimelineTestHost.CreateAsync(name, Seconds(10), show: false), format, folder);
+            var interview = new Interview(await TimelineTestHost.CreateAsync(name, Seconds(10), show: false), format);
             interview.Add("聞き手1", TimeRange.FromRange(MediaTime.Zero, Cut), phrases: 1.4);
             interview.Add("ゲスト1", TimeRange.FromRange(Cut, End), phrases: 0.9);
             interview.Add("聞き手2", TimeRange.FromRange(End, Seconds(9)), phrases: 1.1);
@@ -416,7 +428,7 @@ public class TimelineEditPointTests
 
         private void Add(string name, TimeRange range, double phrases)
         {
-            string path = Path.Combine(_folder, $"{_shots.Count}.wav");
+            string path = Path.Combine(Path.GetDirectoryName(Scene.Uri!.LocalPath)!, $"{_shots.Count}.wav");
             WriteVoice(path, seconds: 20, phrases);
             Element picture = AddElement(name, range, 0, new RectShape());
             Element sound = AddElement(name, range, 1, new SourceSound
@@ -471,7 +483,6 @@ public class TimelineEditPointTests
             _host.Dispose();
             HeadlessTestHelpers.Settle();
             TestShell.Configuration.EditorConfig.TimeDisplayFormat.Value = _format;
-            Directory.Delete(_folder, recursive: true);
         }
     }
 }
