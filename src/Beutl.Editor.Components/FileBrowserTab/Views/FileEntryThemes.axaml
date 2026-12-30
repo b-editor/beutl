@@ -187,7 +187,7 @@
         <Style Selector="^:missing /template/ local|FileNameText#PART_Name">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
-        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image">
+        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image, ^:missing /template/ local|SoundBars#PART_Bars">
             <Setter Property="Opacity" Value="0" />
         </Style>
     </ControlTheme>
@@ -342,7 +342,7 @@
         <Style Selector="^:missing /template/ TextBlock#PART_Name">
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
-        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image">
+        <Style Selector="^:missing /template/ icons|FluentIcon#PART_Icon, ^:missing /template/ Image#PART_Image, ^:missing /template/ local|SoundBars#PART_Bars">
             <Setter Property="Opacity" Value="0" />
         </Style>
     </ControlTheme>

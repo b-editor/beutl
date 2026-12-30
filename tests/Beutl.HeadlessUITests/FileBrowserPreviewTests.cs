@@ -65,6 +65,16 @@ public sealed class FileBrowserPreviewTests
             Assert.That(Part<SoundBars>(entry, "PART_Bars").IsEffectivelyVisible, Is.True);
             Assert.That(Part<Control>(entry, "PART_Icon").IsEffectivelyVisible, Is.False);
         });
+
+        // A warning takes its place once the file is gone.
+        item.Entry = item.Entry with { IsMissing = true };
+        entry.ShowUse();
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Part<SoundBars>(entry, "PART_Bars").Opacity, Is.Zero);
+            Assert.That(Part<Control>(entry, "PART_Warning").IsEffectivelyVisible, Is.True);
+        });
     }
 
     [AvaloniaTest]
