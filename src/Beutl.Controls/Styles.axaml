@@ -86,8 +86,8 @@
                     <ResourceDictionary.MergedDictionaries>
                         <ResourceInclude Source="/Styling/TextOnAccentColors.axaml" />
                     </ResourceDictionary.MergedDictionaries>
-                    <!--  The surfaces part the title bar from the panels. The border theme matches this to its dock splitter.  -->
-                    <SolidColorBrush x:Key="TitleBarBottomBorderBrush" Color="Transparent" />
+                    <!--  The title bar and the tabs lie on the same gray. The border theme matches this to its dock splitter.  -->
+                    <SolidColorBrush x:Key="TitleBarBottomBorderBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <ResourceDictionary.MergedDictionaries>

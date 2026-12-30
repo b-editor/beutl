@@ -120,7 +120,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 
 - Take the token by its meaning, also where two of them look alike now. A warning is not a keyframe, and a tool that cuts is not a failure.
 - `ItemSelectedPointerOverBrush`, `ItemSelectedPressedBrush`, `AccentPointerOverBrush`, and `AccentPressedBrush` are the states of their tokens. `AccentMarkBrush` is the accent color for thin parts on a surface, such as a slider.
-- The dark theme has one ground, with lines between the panels. The light theme has white panels on a gray window, without lines. So give a panel `SurfacePanelBrush` and what lies between panels `SurfaceWindowBrush`, although they look alike in the dark theme.
+- The dark theme has one ground, with lines between the panels. The light theme has white panels on a gray window, with a line below the title bar only. So give a panel `SurfacePanelBrush` and what lies between panels `SurfaceWindowBrush`, although they look alike in the dark theme.
 - A new color is a new token in all four themes. Add one only for a meaning that none of these has.
 - The controls of FluentAvalonia and Dock follow the tokens. `FluentColorResources` has a table of their keys and the token that each takes, and `ControlFillResources` one for boxes, buttons, and switches, so a plain `TextBox`, `ComboBox`, or `Button` has the right colors already. Do not use the keys of FluentAvalonia, such as `TextFillColorSecondaryBrush`, in a view.
 - Colors that an agent draws over pictures and elements of any color are in `AgentEditMarks.Colors`, one for each agent that works at the same time.
