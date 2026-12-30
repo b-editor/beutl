@@ -683,6 +683,7 @@ public class ExportTests
         File.WriteAllText(sound, "held");
         await TestShell.AddElementAsync(harness.Editor, () => SoundElement(sound),
             MediaTime.Zero, MediaTime.FromSeconds(2));
+        await harness.Editor.WaitForMissingMediaAsync();
         string destination = harness.PathOf("existing.wav");
         File.WriteAllText(destination, "old");
         using var output = new OutputViewModel(harness.Editor);
@@ -695,7 +696,15 @@ public class ExportTests
         try
         {
             Task run = output.RunAsync(cancellation.Token);
-            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount == 1, TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => run.IsCompleted || (gate.OpenCount > 0 && MediaCheck.FreePlacesForTest < MediaCheck.MaxDecoders),
+                TestLimits.Hang);
+            if (run.IsCompleted)
+            {
+                await run;
+                Assert.Fail("The export finished before the decoder was released.");
+            }
+
             cancellation.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(() => run.WaitAsync(TestLimits.Hang));
             Assert.That(run.IsCanceled, Is.True);
