@@ -406,7 +406,8 @@ public partial class PlayerViewModel
             return;
         }
 
-        var context = new CompositionContext(DisplayedTime);
+        // After playback the seek bar can notify the HUD before the clock follows CurrentFrame.
+        var context = new CompositionContext(CurrentFrame.Value.RoundToFrame(GetFrameRate(), MidpointRounding.AwayFromZero));
         if (light is not null)
         {
             Vector3 value = light switch

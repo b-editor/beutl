@@ -179,6 +179,8 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
 
     public IReactiveProperty<bool> Separately { get; } = new ReactiveProperty<bool>(false);
 
+    internal MediaTime PreviewTime => DisplayedTime(_clock.CurrentTime.Value);
+
     private MediaTime DisplayedTime(MediaTime time)
         => time.RoundToFrame(_scene.GetFrameRate(), MidpointRounding.AwayFromZero);
 
@@ -187,7 +189,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         // 図形の編集用エディターを展開する。
         context.ExpandForEditing();
 
-        var shapeResource = shape.ToResource(new CompositionContext(DisplayedTime(_clock.CurrentTime.Value)) { Fonts = EditorContext.GetRequiredService<FontManager>(), Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext) });
+        var shapeResource = shape.ToResource(new CompositionContext(PreviewTime) { Fonts = EditorContext.GetRequiredService<FontManager>(), Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext) });
         Avalonia.Matrix matrix = CalculateMatrix(shapeResource).ToAvaMatrix();
         if (matrix.TryInvert(out Avalonia.Matrix inverted)
             && shapeResource is GeometryShape.Resource { Data: PathGeometry.Resource pathData } geometryShapeResource

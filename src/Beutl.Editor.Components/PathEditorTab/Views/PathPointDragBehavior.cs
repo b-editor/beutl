@@ -145,8 +145,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         if (tag is not string name) return null;
         var property = PathEditorHelper.GetControlPointProperties(segment).FirstOrDefault(p => p.Name == name);
         if (property == null) return null;
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        var composition = new CompositionContext(clock.CurrentTime.Value);
+        var composition = new CompositionContext(viewModel.GetViewTime());
         bool Connected(PathSegment anchor) => PathPointProperties.Get(figure, anchor, composition)
             .Any(p => p.Role != PathPointPropertyRole.Position && ReferenceEquals(p.Property, property));
         if (viewModel.SelectedOperation.Value is { } active && Connected(active)) return active;
@@ -183,8 +182,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && AssociatedObject.Classes.Contains("control")
             && GetAnchor(viewModel, figure, segment, AssociatedObject.Tag) is { } snapAnchor)
         {
-            var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-            BtlPoint origin = snapAnchor.GetEndPoint().Evaluate(new CompositionContext(clock.CurrentTime.Value));
+            BtlPoint origin = snapAnchor.GetEndPoint().Evaluate(new CompositionContext(viewModel.GetViewTime()));
             Point initial = parent.Matrix.Invert().Transform(_startThumbPosition / parent.Scale);
             BtlPoint desired = new((float)initial.X + delta.X, (float)initial.Y + delta.Y);
             BtlPoint snapped = PathEditingOperations.SnapAngle(origin, desired);
@@ -196,8 +194,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         void UpdatePosition(PathPointDragState state)
         {
             if (state.Thumb is not { } thumb) return;
-            var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-            Point point = state.GetInterpolatedValue(clock.CurrentTime.Value).ToAvaPoint();
+            Point point = state.GetInterpolatedValue(viewModel.GetViewTime()).ToAvaPoint();
             PathEditorHelper.SetCanvasPosition(thumb, parent.Matrix.Transform(point) * parent.Scale);
         }
 
@@ -265,14 +262,12 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                     Set(c.Previous);
                     Set(c.Next);
 
-                    var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
                     UpdateThumbPosition(c.Thumb,
-                        c.GetInterpolatedValue(clock.CurrentTime.Value));
+                        c.GetInterpolatedValue(viewModel.GetViewTime()));
                 }
                 else
                 {
-                    var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                    MediaTime time = clock.CurrentTime.Value;
+                    MediaTime time = viewModel.GetViewTime();
                     BtlPoint newValue = Mirror(anchor.GetEndPoint().Evaluate(new CompositionContext(time)),
                         _dragState!.GetInterpolatedValue(time), c.GetInterpolatedValue(time), viewModel.Symmetry.Value);
 
@@ -434,8 +429,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         PathFigure figure,
         PathSegment segment)
     {
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var property in PathPointProperties.Get(figure, segment, new CompositionContext(clock.CurrentTime.Value)))
+        foreach (var property in PathPointProperties.Get(figure, segment, new CompositionContext(viewModel.GetViewTime())))
         {
             if (property.Role == PathPointPropertyRole.Position) continue;
             PathPointDragState state = CreateThumbDragState(viewModel, property.Owner, property.Property);
@@ -454,8 +448,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IExpressionProperty<BtlPoint> property)
     {
         if (GetAnchor(viewModel, figure, segment, property.Name) is not { } anchor) return;
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var related in PathPointProperties.Get(figure, anchor, new CompositionContext(clock.CurrentTime.Value)))
+        foreach (var related in PathPointProperties.Get(figure, anchor, new CompositionContext(viewModel.GetViewTime())))
         {
             if (related.Role == PathPointPropertyRole.Position || ReferenceEquals(related.Property, property)) continue;
             PathPointDragState state = CreateThumbDragState(viewModel, related.Owner, related.Property);
@@ -466,8 +459,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
     internal static bool IsClosed(IPathEditorContext context, PathFigure figure)
     {
-        var clock = context.EditorContext.GetRequiredService<IEditorClock>();
-        return figure.IsClosed.Evaluate(new CompositionContext(clock.CurrentTime.Value));
+        return figure.IsClosed.Evaluate(new CompositionContext(context.GetViewTime()));
     }
 
     internal static PathPointDragState CreateThumbDragState(

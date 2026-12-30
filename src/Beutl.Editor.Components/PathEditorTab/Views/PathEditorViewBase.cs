@@ -118,7 +118,7 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
                 _canvas,
                 viewModel.SelectedOperation.Value,
                 viewModel.PathFigure.Value,
-                new CompositionContext(viewModel.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value));
+                new CompositionContext(viewModel.GetViewTime()));
         }
     }
 
@@ -131,8 +131,7 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
             if (SkipUpdatePosition) return;
             if (DataContext is IPathEditorContext viewModel)
             {
-                var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                PathEditorHelper.UpdateThumbPositions(_canvas, this, new CompositionContext(clock.CurrentTime.Value));
+                PathEditorHelper.UpdateThumbPositions(_canvas, this, new CompositionContext(viewModel.GetViewTime()));
                 _interaction.RefreshOverlays();
                 HdrOverlay.InvalidateVisual(_view);
             }

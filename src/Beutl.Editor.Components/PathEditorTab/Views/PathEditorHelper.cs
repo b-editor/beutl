@@ -6,6 +6,7 @@ using Avalonia.Xaml.Interactivity;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.PathEditorTab.Services;
+using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -20,6 +21,12 @@ namespace Beutl.Editor.Components.PathEditorTab.Views;
 
 public static class PathEditorHelper
 {
+    // Match the time used by each view's geometry resource. Only the player rounds to a frame.
+    internal static MediaTime GetViewTime(this IPathEditorContext context)
+        => context is PathEditorViewModel preview
+            ? preview.PreviewTime
+            : context.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value;
+
     internal static void UpdateThumbPositions(Panel canvas, IPathEditorView view, CompositionContext context)
     {
         foreach (Thumb thumb in canvas.Children.OfType<Thumb>())
@@ -99,13 +106,12 @@ public static class PathEditorHelper
         if (context.PathFigure.Value is { } figure
             && context.FigureContext.Value is IPathFigureEditorContext figureContext)
         {
-            var clock = context.EditorContext.GetRequiredService<IEditorClock>();
             int index = figure.Segments.Count;
             BtlPoint lastPoint = default;
             if (index > 0)
             {
                 lastPoint = PathEditingOperations.EndPoint(figure, index - 1)
-                    .Evaluate(new CompositionContext(clock.CurrentTime.Value));
+                    .Evaluate(new CompositionContext(context.GetViewTime()));
             }
 
             BtlPoint point = (click / scale).ToBtlPoint();

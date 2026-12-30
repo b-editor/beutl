@@ -1,12 +1,21 @@
-﻿using Avalonia;
+﻿using System.Reactive.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PathEditorTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
@@ -14,6 +23,8 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using BtlPoint = Beutl.Graphics.Point;
+using Vector3 = System.Numerics.Vector3;
 
 namespace Beutl.HeadlessUITests;
 
@@ -225,6 +236,179 @@ public sealed class PreviewFrameToolTests
         {
             view.DataContext = null;
         }
+    }
+
+
+    [AvaloniaTest]
+    public async Task AnimatedPathPointsHandlesAndPenFollowThePreview()
+    {
+        var figure = new PathFigure();
+        var start = new LineSegment(60, 40);
+        var curve = new QuadraticBezierSegment(new(160, 140), new(260, 40));
+        figure.Segments.Add(start);
+        figure.Segments.Add(curve);
+        using var fixture = await PathEditorInteractionTests.Fixture.Create(pathFigure: figure);
+        EditViewModel editor = fixture.Editor;
+        var clock = editor.GetRequiredService<IEditorClock>();
+        var transform = new TranslateTransform();
+        editor.Scene.Children.Single().Objects.OfType<GeometryShape>().Single().Transform.Value = transform;
+        fixture.Window.Height = 560;
+        var overlay = fixture.UsePreviewOverlay();
+        overlay.Tool = PathEditorTool.Pen;
+        var canvas = overlay.FindControl<Canvas>("canvas")!;
+        var outline = overlay.FindControl<PathGeometryControl>("view")!;
+        var points = canvas.Children.OfType<Thumb>().ToArray();
+        Assert.That(points, Has.Length.EqualTo(3));
+        foreach (Rational rate in new[] { new Rational(24), new Rational(30000, 1001) })
+        {
+            editor.Scene.FrameRate.Value = rate;
+            start.GetEndPoint().SetKeyFrameAnimation(Motion(rate, new BtlPoint(60, 40), new BtlPoint(60, 120)));
+            curve.ControlPoint.SetKeyFrameAnimation(Motion(rate, new BtlPoint(160, 140), new BtlPoint(160, 220)));
+            transform.X.SetKeyFrameAnimation(Motion(rate, 0f, 30f));
+            editor.HistoryManager.Commit();
+            foreach (var (raw, displayed) in Samples(rate))
+            {
+                string label = $"{rate} at {raw.Flicks}";
+                var expected = Sample(displayed);
+                var actual = Sample(raw);
+                Assert.That(expected.Count, Is.EqualTo(2), label);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(actual.Points, Is.EqualTo(expected.Points), label);
+                    Assert.That(actual.Handles, Is.EqualTo(expected.Handles), label);
+                    Assert.That(actual.Points, Is.EquivalentTo(actual.Handles), label);
+                    Assert.That(actual.Count, Is.EqualTo(expected.Count), label);
+                    Assert.That(clock.CurrentTime.Value, Is.EqualTo(raw), label);
+                });
+            }
+        }
+
+        (Point[] Points, Point[] Handles, int Count) Sample(MediaTime time)
+        {
+            clock.Seek(time);
+            editor.Player.PathEditor.SelectedOperation.Value = curve;
+            RenderThreadDrain.DrainEvaluations();
+            overlay.Refresh();
+            HeadlessTestHelpers.Render();
+            var handles = new List<Point>();
+            Assert.That(outline.GeometryResource!.Value.Read(geometry =>
+            {
+                var segments = geometry.Figures[0].Segments;
+                var quadratic = (QuadraticBezierSegment.Resource)segments[1];
+                foreach (var point in new[] { segments[0].GetEndPoint()!.Value, quadratic.ControlPoint, quadratic.EndPoint })
+                    handles.Add(outline.Matrix.Transform(new Point(point.X, point.Y)) * outline.Scale);
+            }), Is.True);
+            Point[] positions = points.Select(PathEditorHelper.GetCanvasPosition).ToArray();
+            // A pen click on this animated edge cannot split it. A miss appends a segment.
+            Point middle = (handles[0] + handles[1] * 2 + handles[2]) / 4;
+            if (time.Flicks == MediaTime.FromFrames(5, new Rational(24)).Flicks / 2 - 1)
+                Capture(fixture.Window, "animated-path");
+            fixture.WaitForCanvasHit(canvas, middle);
+            fixture.Click(middle.X, middle.Y);
+            return (positions, handles.ToArray(), figure.Segments.Count);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task AnimatedGizmoFollowsClockAndSeekBarAcrossPlayback()
+    {
+        TestGpu.RequireAnyDevice();
+        using var fixture = await PathEditorInteractionTests.Fixture.Create();
+        EditViewModel editor = fixture.Editor;
+        var player = editor.Player;
+        var clock = editor.GetRequiredService<IEditorClock>();
+        var scene = new Scene3D { RenderWidth = { Value = 160 }, RenderHeight = { Value = 120 } };
+        var cube = new Cube3D();
+        var light = new PointLight3D();
+        scene.Objects.Add(cube);
+        scene.Lights.Add(light);
+        editor.Scene.Children.Single().AddObject(scene);
+        var view = new PlayerView { DataContext = player };
+        fixture.Window.Width = 1000;
+        fixture.Window.Height = 800;
+        fixture.Window.Content = view;
+        try
+        {
+            player.IsMoveMode.Value = false;
+            player.IsCameraMode.Value = true;
+            player.Set3DSelection(scene, [cube]);
+            HeadlessTestHelpers.Render(3);
+            var bar = view.Player.GetVisualDescendants().OfType<PlayerSeekBar>().Single();
+            var hud = view.FindControl<Vector3Editor<float>>("gizmoHudEditor")!;
+            Rational originalRate = player.GetFrameRate();
+            using var assertions = Assert.EnterMultipleScope();
+            foreach (bool played in new[] { false, true })
+            {
+                if (played)
+                {
+                    // Changing the scene rate also queues a pause. Let that drain before starting playback.
+                    await player.Pause();
+                    // Playback detaches the seek subscription before publishing the buffer start.
+                    clock.Seek(MediaTime.FromSeconds(1));
+                    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    using var subscription = editor.BufferStatus.StartTime.Where(t => t > MediaTime.Zero)
+                        .Subscribe(_ => started.TrySetResult());
+                    player.Play();
+                    Assert.That(player.IsPlaying.Value, Is.True);
+                    await started.Task.WaitAsync(TestLimits.Hang);
+                    await player.Pause();
+                }
+                foreach (Rational rate in new[] { originalRate, new Rational(30000, 1001) })
+                    foreach (bool isLight in new[] { false, true })
+                    {
+                        editor.Scene.FrameRate.Value = rate;
+                        var position = isLight ? light.Position : cube.Position;
+                        position.SetKeyFrameAnimation(Motion(rate, new Vector3(10, 20, 30), new Vector3(40, 50, 60)));
+                        editor.HistoryManager.Commit();
+                        if (isLight) player.Set3DLightSelection(scene, light);
+                        else player.Set3DSelection(scene, [cube]);
+                        HeadlessTestHelpers.Render();
+                        foreach (bool slider in new[] { false, true })
+                            foreach (var (raw, displayed) in Samples(rate))
+                            {
+                                string label = $"{rate} at {raw.Flicks}, played={played}, light={isLight}, slider={slider}";
+                                clock.Seek(displayed);
+                                Vector3 expected = position.Evaluate(new EvaluationContext(displayed));
+                                Assert.That(Read(), Is.EqualTo(expected), label);
+                                clock.Seek(displayed == MediaTime.FromFrames(2, rate) ? MediaTime.FromFrames(3, rate) : MediaTime.FromFrames(2, rate));
+                                if (slider) bar.SetCurrentValue(RangeBase.ValueProperty, raw.ToSeconds());
+                                else clock.Seek(raw);
+                                Vector3 actual = Read();
+                                if (played && slider && !isLight && rate == originalRate && displayed == MediaTime.FromFrames(2, rate))
+                                    Capture(fixture.Window, "animated-gizmo");
+                                hud.RaiseEvent(new PropertyEditorValueChangedEventArgs<(float, float, float)>(
+                                    (120, actual.Y, actual.Z), (actual.X, actual.Y, actual.Z), PropertyEditor.ValueConfirmedEvent));
+                                Vector3 edited = position.Evaluate(new EvaluationContext(displayed));
+                                Assert.That(actual, Is.EqualTo(expected), label);
+                                Assert.That(edited, Is.EqualTo(expected with { X = 120 }), label);
+                                Assert.That(clock.CurrentTime.Value, Is.EqualTo(raw), label);
+                                editor.HistoryManager.Undo();
+                            }
+
+                        Vector3 Read() => new(hud.FirstValue, hud.SecondValue, hud.ThirdValue);
+                    }
+            }
+        }
+        finally
+        {
+            await player.Pause();
+            view.DataContext = null;
+        }
+    }
+
+    private static KeyFrameAnimation<T> Motion<T>(Rational rate, T from, T to)
+    {
+        var animation = new KeyFrameAnimation<T>();
+        animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromFrames(2, rate) }, Value = { Value = from } });
+        animation.KeyFrames.Add(new KeyFrame<T> { KeyTime = { Value = MediaTime.FromFrames(3, rate) }, Value = { Value = to } });
+        return animation;
+    }
+
+    private static void Capture(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BEUTL_PLAYER_INPUT_CAPTURE") is not { Length: > 0 } directory) return;
+        using var image = window.CaptureRenderedFrame();
+        image!.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 
 

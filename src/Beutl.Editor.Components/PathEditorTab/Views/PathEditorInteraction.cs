@@ -141,7 +141,7 @@ internal sealed partial class PathEditorInteraction
 
     // The path stays as it is while its clip is locked or recovery keeps its file.
     private bool CanEdit => ElementEditability.IsEditable(Context?.Element.Value);
-    private CompositionContext Composition => new(Context!.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+    private CompositionContext Composition => new(Context!.GetViewTime());
     private IEnumerable<Thumb> Anchors => _canvas.Children.OfType<Thumb>().Where(t => !t.Classes.Contains("control"));
 
     public PathEditorTool Tool
