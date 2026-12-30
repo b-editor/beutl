@@ -56,6 +56,7 @@ internal sealed class RtpClock(int rate, StreamClock stream)
     private readonly object _gate = new();
     private StreamClock _stream = stream;
     private uint _last;
+    private TimeSpan _lastAt;
     private long? _time;
 
     public int Rate => rate;
@@ -67,12 +68,21 @@ internal sealed class RtpClock(int rate, StreamClock stream)
     {
         lock (_gate)
         {
-            long time = _time is { } before ? before + (int)(timestamp - _last) : Begin(timestamp, now);
+            long time = _time is { } before ? before + GetStep(timestamp, now) : Begin(timestamp, now);
             _time = time;
             _last = timestamp;
+            _lastAt = now;
             _stream.Add(ToTimeSpan(time), now);
             return time;
         }
+    }
+
+    // The timestamps start again from zero after some hours, for as long as which nothing may have come.
+    private long GetStep(uint timestamp, TimeSpan now)
+    {
+        const long all = 1L << 32;
+        long step = (int)(timestamp - _last);
+        return step + (long)Math.Round(((now - _lastAt).TotalSeconds * rate - step) / all) * all;
     }
 
     private long Begin(uint timestamp, TimeSpan now)

@@ -46,9 +46,11 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private TaskCompletionSource _playingChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _isPlaying;
     private volatile bool _isHeld;
-    // The time of the last picture that has come, and of the last one that is not shown any more.
+    // The time of the last picture and of the last sound that have come, and of the last ones that are not shown and heard any more.
     private long _received = -1;
     private long _skipped = -1;
+    private long _receivedSound = -1;
+    private long _skippedSound = -1;
 
     // told gets what the connection tells (PreviewConnection), show the pictures, which it owns, and fail why there are none any more. All
     // of them are called on other threads. A test sets another delay (StreamClock).
@@ -94,6 +96,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
     public void Skip()
     {
         Volatile.Write(ref _skipped, Volatile.Read(ref _received));
+        Volatile.Write(ref _skippedSound, Volatile.Read(ref _receivedSound));
         _sound.Stop();
         Hurry();
     }
@@ -164,7 +167,9 @@ internal sealed class PreviewViewer : IAsyncDisposable
             {
                 if (!isVideo)
                 {
-                    _sounds.Writer.TryWrite((packet.Payload.ToArray(), _soundClock.Add(packet.Timestamp, at)));
+                    long time = _soundClock.Add(packet.Timestamp, at);
+                    Volatile.Write(ref _receivedSound, time);
+                    _sounds.Writer.TryWrite((packet.Payload.ToArray(), time));
                 }
                 else if (frames.Add(packet) is { } frame)
                 {
@@ -222,7 +227,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
         await foreach ((byte[] data, long time) in _sounds.Reader.ReadAllAsync(token).ConfigureAwait(false))
         {
             float[] samples = await decoder.DecodeSoundAsync(data, token).ConfigureAwait(false);
-            if (IsPlaying) _sound.Add(time, samples);
+            if (IsPlaying && time > Volatile.Read(ref _skippedSound)) _sound.Add(time, samples);
         }
     }
 

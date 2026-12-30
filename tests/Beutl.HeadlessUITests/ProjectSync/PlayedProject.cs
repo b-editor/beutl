@@ -31,6 +31,9 @@ internal sealed class PlayedProject
     // It answers an offer only then.
     public Task Ready { get; set; } = Task.CompletedTask;
 
+    // The two do not reach each other, which it tells at once.
+    public bool IsOutOfReach { get; set; }
+
     private RemotePlaybackState State => new(_getProject(), "Main.scene", IsPlaying, Position, Duration, "30", Resolution, [], RemotePreviewQuality.Full, true);
 
     // Also when the computer is started again, which has forgotten everything then.
@@ -55,10 +58,16 @@ internal sealed class PlayedProject
             capability, RemotePlaybackMethods.Seek, (_, parameters, _) => ChangeAsync($"seek {parameters.Time:0.###}", () => Position = parameters.Time));
         methods.Add<RemotePlaybackResolutionParams, RemotePlaybackState>(
             capability, RemotePlaybackMethods.SetResolution, (_, parameters, _) => ChangeAsync($"{parameters.Resolution}", () => Resolution = parameters.Resolution));
-        methods.Add<RemotePreviewOfferParams, object?>(capability, RemotePlaybackMethods.Offer, async (_, parameters, _) =>
+        methods.Add<RemotePreviewOfferParams, object?>(capability, RemotePlaybackMethods.Offer, async (_, parameters, token) =>
         {
             Asked.Enqueue(parameters.RelayOnly ? "relayed" : "offer");
-            await Ready;
+            await Ready.WaitAsync(token);
+            if (IsOutOfReach)
+            {
+                Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.State, parameters.ConnectionId, State: "failed"));
+                return null;
+            }
+
             lock (_gate) _transport ??= new PreviewTransport(OnTold);
             _transport?.Offer(Viewer, parameters.ConnectionId, parameters.Sdp, parameters.Hdr, [], parameters.RelayOnly);
             return null;
@@ -123,6 +132,9 @@ internal sealed class PlayedProject
 
     // Somebody has made the scene longer or shorter.
     public void ChangeDuration(double seconds) => Change(() => Duration = seconds);
+
+    // The connection is lost, as when a cable is pulled out.
+    public void Disconnect() => _transport?.Remove(Viewer);
 
     // Its encoder has stopped, for example.
     public void Fail(string message) => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message));

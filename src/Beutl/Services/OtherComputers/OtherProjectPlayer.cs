@@ -291,7 +291,8 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
     {
         if (!heard.State.IsPlaying)
         {
-            Stay();
+            // Nobody has asked it to play yet when there is no stream.
+            if (!_waitsForStream) Stay();
             Position.Value = MediaTime.FromSeconds(heard.State.Position);
             return;
         }

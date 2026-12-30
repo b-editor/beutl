@@ -87,6 +87,7 @@ public sealed class OtherProjectPlayerTests
             OpenSound = () => throw new InvalidOperationException("There is no sound device."),
             Delay = TimeSpan.FromMilliseconds(20),
             Patience = (TestLimits.Hang, TestLimits.Hang),
+            Steady = TimeSpan.Zero,
         };
         stream.PictureShown += picture =>
         {
@@ -233,37 +234,57 @@ public sealed class OtherProjectPlayerTests
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Playback.Ready = ready.Task;
         Start();
-        await UntilAsync(() => State == OtherProjectStreamState.Connecting, "Nobody asks for a stream");
+        await UntilAsync(() => Playback.Asked.Contains("offer"), "Nobody asks for a stream");
         await Player.PlayAsync();
         Assert.That(Player.IsPlaying.Value, Is.True);
         await Player.PauseAsync();
         Assert.That(Player.IsPlaying.Value, Is.False);
         await Player.PlayAsync();
-        Assert.That(TakeAsked(), Does.Not.Contain("play"));
+        await Player.SeekAsync(MediaTime.FromSeconds(0.5));
+        Assert.That(Player.IsPlaying.Value, Is.True);
+        Assert.That(TakeAsked(), Is.EqualTo(new[] { "state", "offer", "seek 0.5" }));
 
         ready.SetResult();
-        await UntilAsync(() => Player.Position.Value > MediaTime.Zero, "It does not play");
+        await UntilAsync(() => Player.Position.Value > MediaTime.FromSeconds(0.5), "It does not play");
         Assert.That(TakeAsked(), Is.EqualTo(new[] { "play" }));
     }
 
     [AvaloniaTest]
     public async Task When_the_two_do_not_reach_each_other_a_relay_is_tried_and_the_user_can_try_again()
     {
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Playback.Ready = ready.Task;
+        Playback.IsOutOfReach = true;
         Start();
-        Player.Stream.Patience = (TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(50));
         await UntilAsync(() => State == OtherProjectStreamState.Failed, "It does not fail");
         await UntilAsync(() => Playback.Asked.Contains("close"), "The other computer goes on");
         Assert.That(TakeAsked(), Is.EqualTo(new[] { "state", "offer", "relayed", "close" }));
         Assert.That(_relayServers, Is.EqualTo(1));
 
-        Playback.Ready = Task.CompletedTask;
-        Player.Stream.Patience = (TestLimits.Hang, TestLimits.Hang);
+        Playback.IsOutOfReach = false;
         await Player.PlayAsync();
         await UntilAsync(() => Player.Position.Value > MediaTime.Zero, "It does not play");
         Assert.That(TakeAsked(), Is.EqualTo(new[] { "offer", "play" }));
-        ready.SetResult();
+    }
+
+    [AvaloniaTest]
+    public async Task Nobody_waits_for_ever_for_an_answer()
+    {
+        Playback.Ready = new TaskCompletionSource().Task;
+        Start();
+        Player.Stream.Patience = (TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(50));
+        await UntilAsync(() => State == OtherProjectStreamState.Failed, "It does not fail");
+    }
+
+    [AvaloniaTest]
+    public async Task A_connection_that_is_lost_is_made_again()
+    {
+        await StartConnectedAsync();
+        await UntilShownAsync(1);
+        await Player.PlayAsync();
+        TakeAsked();
+        Playback.Disconnect();
+        await UntilAsync(() => Playback.Asked.Contains("offer") && State == OtherProjectStreamState.Connected, "It is not made again");
+        Assert.That(Player.IsPlaying.Value, Is.True);
+        await UntilShownAsync(2);
     }
 
     [AvaloniaTest]
@@ -305,8 +326,10 @@ public sealed class OtherProjectPlayerTests
         await _studio.StopAsync();
         await _studio.StartAsync();
 
-        await UntilAsync(() => Playback.Asked.Contains("offer") && State == OtherProjectStreamState.Connected, "The stream does not come back");
-        Assert.That(TakeAsked(), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter", "offer" }));
+        await UntilAsync(() => Playback.Asked.LastOrDefault() == "offer" && Playback.Asked.Contains("Quarter") && State == OtherProjectStreamState.Connected,
+            "The stream does not come back");
+        // The lost connection may have been asked for again before the project was open.
+        Assert.That(TakeAsked().SkipWhile(asked => asked == "offer"), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter", "offer" }));
         Assert.That(Player.Position.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         await UntilShownAsync(5);
     }

@@ -567,7 +567,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
     }
 
     // How long before its time a frame may be rendered. Timers are not exact.
-    private static MediaTime EarlyBy(Rational rate) => MediaTime.FromSeconds(0.25 / rate.ToDouble());
+    private static MediaTime EarlyBy(Rational rate) => MediaTime.FromSeconds(Math.Min(0.01, 0.25 / rate.ToDouble()));
 
     // Returns early when something changes.
     private async Task WaitUntilPlayedAsync(MediaTime time, long playbackId, CancellationToken token)

@@ -31,8 +31,6 @@ internal sealed class OtherProjectStream : IAsyncDisposable
 {
     // Tells either computer what its address looks like from outside, which is all that most networks need.
     private static readonly PreviewIceServer[] s_directServers = [new(["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])];
-    // A connection that has lasted for so long is good enough to be made again.
-    private static readonly TimeSpan s_steady = TimeSpan.FromSeconds(10);
 
     private readonly ILogger _logger = Log.CreateLogger<OtherProjectStream>();
     private readonly CancellationTokenSource _closing = new();
@@ -87,6 +85,9 @@ internal sealed class OtherProjectStream : IAsyncDisposable
 
     // How long the two may take to find each other: directly, and over a relay.
     internal (TimeSpan Direct, TimeSpan Relayed) Patience { get; set; } = (TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(15));
+
+    // A connection that has lasted for so long is good enough to be made again.
+    internal TimeSpan Steady { get; init; } = TimeSpan.FromSeconds(10);
 
     // Whether the playback goes on over there, so that each picture has a time of its own.
     public bool IsPlaying
@@ -274,7 +275,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     {
         if (_attempt != attempt) return;
 
-        if (attempt.Connected is { } connected && Stopwatch.GetElapsedTime(connected) >= s_steady) Connect(attempt.IsRelayed);
+        if (attempt.Connected is { } connected && Stopwatch.GetElapsedTime(connected) >= Steady) Connect(attempt.IsRelayed);
         else if (!attempt.IsRelayed && _getRelayServers is not null) Connect(isRelayed: true);
         else GiveUp(OtherProjectStreamState.Failed);
     }
