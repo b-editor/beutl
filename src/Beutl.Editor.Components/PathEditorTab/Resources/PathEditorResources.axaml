@@ -3,7 +3,7 @@
     <ControlTheme x:Key="PathEditorControlPointThumbTheme" TargetType="Thumb">
         <!-- Keep a generous hit area while drawing a compact, zoom-independent anchor. -->
         <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1.5" />
         <Setter Property="CornerRadius" Value="1" />
         <Setter Property="Width" Value="20" />
@@ -29,7 +29,7 @@
             <Setter Property="BorderThickness" Value="2.5" />
         </Style>
         <Style Selector="^.selected">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="^.control">
             <Setter Property="CornerRadius" Value="8" />

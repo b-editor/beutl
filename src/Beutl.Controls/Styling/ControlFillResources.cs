@@ -6,14 +6,32 @@ using FluentAvalonia.Styling;
 namespace Beutl.Controls.Styling;
 
 // Gives the boxes, buttons and switches of every screen the look of the fields in the property panel, a faint fill and no
-// border, by answering for FluentAvalonia's keys with the brushes of ControlFills.axaml. A theme that brings a key of its own
-// keeps it, and high contrast keeps all of FluentAvalonia's, which draw borders.
+// border, by answering for FluentAvalonia's keys with the color tokens of the theme. A theme that brings a key of its own keeps
+// it, and high contrast keeps all of FluentAvalonia's, which draw borders.
 internal sealed class ControlFillResources : ResourceProvider
 {
-    private const string Field = "PropertyFieldBackground";
-    private const string Heading = "PropertyHeadingBackground";
+    private const string Rest = "FillRestBrush";
+    private const string PointerOver = "FillHoverBrush";
+    private const string Weak = "FillPressedBrush";
     private const string Off = "SwitchOffBackground";
     private const string NoBorder = "PropertyFieldBorderBrush";
+
+    // The names that the views and the themes use for the parts of the property panel.
+    private static readonly Dictionary<string, string> s_names = new()
+    {
+        ["PropertyFieldNameForeground"] = "TextFieldNameBrush",
+        ["PropertyFieldBackground"] = Rest,
+        ["PropertyFieldBackgroundPointerOver"] = PointerOver,
+        ["PropertyFieldBackgroundDisabled"] = Weak,
+        ["PropertyHeadingBackground"] = Rest,
+        ["PropertyHeadingBackgroundPointerOver"] = PointerOver,
+        ["PropertyHeadingBackgroundPressed"] = Weak,
+        ["PropertyHeadingBackgroundDisabled"] = Weak,
+        [Off] = "FillOffBrush",
+        ["SliderTrackBackground"] = "FillOffBrush",
+        // Not the token, as a theme can replace FluentAvalonia's brush alone.
+        ["BeutlSelectionIndicatorBrush"] = "AccentFillColorDefaultBrush",
+    };
 
     private static readonly Dictionary<string, string> s_brushes = CreateBrushes();
 
@@ -28,11 +46,7 @@ internal sealed class ControlFillResources : ResourceProvider
             && theme != FluentAvaloniaTheme.HighContrastTheme
             && Application.Current is { } app)
         {
-            // The accent brush can be replaced without changing the theme variant.
-            if (name == "BeutlSelectionIndicatorBrush")
-                return app.TryGetResource("AccentFillColorDefaultBrush", theme, out value);
-
-            if (s_brushes.TryGetValue(name, out string? brush))
+            if (s_brushes.TryGetValue(name, out string? brush) || s_names.TryGetValue(name, out brush))
                 return app.TryGetResource(brush, theme, out value);
         }
 
@@ -45,50 +59,51 @@ internal sealed class ControlFillResources : ResourceProvider
         var brushes = new Dictionary<string, string>
         {
             // Only the box whose text is being edited has an outline.
-            ["TextControlBackgroundFocused"] = Field,
-            ["TextControlBorderBrushFocused"] = "AccentFillColorDefaultBrush",
-            ["ComboBoxBackgroundFocused"] = Field,
+            ["TextControlBackgroundFocused"] = Rest,
+            ["TextControlBorderBrushFocused"] = "AccentBrush",
+            ["ComboBoxBackgroundFocused"] = Rest,
             ["SplitButtonBorderBrushDivider"] = Off,
             // What opens has a fill behind its heading alone.
-            ["ExpanderHeaderBackground"] = Heading,
+            ["ExpanderHeaderBackground"] = Rest,
             ["ExpanderHeaderBorderBrush"] = NoBorder,
             ["ExpanderHeaderBorderPointerOverBrush"] = NoBorder,
             ["ExpanderHeaderBorderPressedBrush"] = NoBorder,
             ["ExpanderHeaderDisabledBorderBrush"] = NoBorder,
             ["ExpanderContentBackground"] = "ControlFillColorTransparentBrush",
             ["ExpanderContentBorderBrush"] = NoBorder,
-            ["SliderTrackFill"] = "SliderTrackBackground",
-            ["SliderTrackFillPointerOver"] = "SliderTrackBackground",
-            ["SliderTrackFillPressed"] = "SliderTrackBackground",
+            ["SliderTrackFill"] = "FillOffBrush",
+            ["SliderTrackFillPointerOver"] = "FillOffBrush",
+            ["SliderTrackFillPressed"] = "FillOffBrush",
         };
 
         foreach (string state in (string[])["", "PointerOver", "Pressed", "Disabled"])
         {
             bool isPressed = state == "Pressed";
+            string fill = state switch { "" => Rest, "PointerOver" => PointerOver, _ => Weak };
             foreach (string box in (string[])["TextControl", "ComboBox", "CalendarDatePicker", "DatePickerButton", "TimePickerButton"])
             {
                 // A text box has no pressed look.
                 if (isPressed && box == "TextControl") continue;
 
-                brushes[$"{box}Background{state}"] = isPressed ? Field : Field + state;
+                brushes[$"{box}Background{state}"] = isPressed ? Rest : fill;
                 brushes[$"{box}BorderBrush{state}"] = NoBorder;
             }
 
             foreach (string button in (string[])["Button", "RepeatButton", "ToggleButton", "SplitButton"])
             {
-                brushes[$"{button}Background{state}"] = Heading + state;
+                brushes[$"{button}Background{state}"] = fill;
                 brushes[$"{button}BorderBrush{state}"] = NoBorder;
             }
 
             brushes[$"ToggleButtonBorderBrushIndeterminate{state}"] = NoBorder;
-            foreach ((string fill, string stroke) in ((string, string)[])
+            foreach ((string off, string stroke) in ((string, string)[])
                      [
                          ("CheckBoxCheckBackgroundFillUnchecked", "CheckBoxCheckBackgroundStrokeUnchecked"),
                          ("RadioButtonOuterEllipseFill", "RadioButtonOuterEllipseStroke"),
                          ("ToggleSwitchFillOff", "ToggleSwitchStrokeOff"),
                      ])
             {
-                brushes[fill + state] = isPressed ? Off : Off + state;
+                brushes[off + state] = isPressed ? Off : Off + state;
                 brushes[stroke + state] = NoBorder;
             }
         }

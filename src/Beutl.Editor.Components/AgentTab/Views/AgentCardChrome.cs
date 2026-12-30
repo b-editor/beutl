@@ -28,7 +28,7 @@ internal static class AgentCardChrome
     public static Border Divider()
     {
         var divider = new Border { Height = 1 };
-        divider.Bind(Border.BackgroundProperty, divider.GetResourceObservable("DividerStrokeColorDefaultBrush"));
+        divider.Bind(Border.BackgroundProperty, divider.GetResourceObservable("LineDividerBrush"));
         return divider;
     }
 
@@ -83,7 +83,7 @@ internal static class AgentCardChrome
             Background = Brushes.Transparent,
             Children = { new FluentIcon { Icon = icon, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, text }
         };
-        note.Bind(TextElement.ForegroundProperty, note.GetResourceObservable("TextFillColorSecondaryBrush"));
+        note.Bind(TextElement.ForegroundProperty, note.GetResourceObservable("TextSecondaryBrush"));
         ToolTip.SetTip(note, explanation);
         AutomationProperties.SetHelpText(note, explanation);
         return note;
@@ -99,7 +99,7 @@ internal static class AgentCardChrome
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FluentIcon { Icon = Icon.Info, FontSize = 13 }
         };
-        glyph.Bind(TextElement.ForegroundProperty, glyph.GetResourceObservable("TextFillColorTertiaryBrush"));
+        glyph.Bind(TextElement.ForegroundProperty, glyph.GetResourceObservable("TextFaintBrush"));
         ToolTip.SetTip(glyph, help);
         AutomationProperties.SetHelpText(glyph, help);
         return glyph;

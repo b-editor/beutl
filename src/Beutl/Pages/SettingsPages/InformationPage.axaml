@@ -34,7 +34,7 @@
                     <Button VerticalAlignment="Bottom"
                             local:SettingsSyncRow.ThisEnvironmentOnly="True"
                             Click="CopyVersion_Click"
-                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Foreground="{DynamicResource TextSecondaryBrush}"
                             Theme="{StaticResource TransparentButton}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <icons:FluentIcon Icon="Copy" />
@@ -51,7 +51,7 @@
 
                     <TextBlock Text="{Binding CurrentVersion}" Theme="{StaticResource BodyTextBlockStyle}" />
 
-                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{Binding BuildMetadata}"
                                Theme="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>

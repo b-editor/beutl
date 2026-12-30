@@ -21,7 +21,7 @@
 
     <ControlTheme x:Key="VisibilityToggleButtonStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="{StaticResource ButtonPadding}" />
@@ -55,27 +55,27 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ icons|FluentIcon#PART_SymbolIcon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:disabled /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorDisabledBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^:disabled /template/ icons|FluentIcon#PART_SymbolIcon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="ExpandCollapseToggleButtonStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="{StaticResource ButtonPadding}" />
@@ -115,21 +115,21 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:disabled /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorDisabledBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^:disabled /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 

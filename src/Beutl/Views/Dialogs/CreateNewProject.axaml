@@ -23,16 +23,6 @@
                             mc:Ignorable="d">
     <controls:LargeContentDialog.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <!-- The well the templates sit in: sunk into the dark dialog, and only a shade off white in the light one. -->
-                <ResourceDictionary x:Key="Default">
-                    <StaticResource x:Key="TemplateWellBackground" ResourceKey="SolidBackgroundFillColorTertiaryBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <StaticResource x:Key="TemplateWellBackground" ResourceKey="SolidBackgroundFillColorSecondaryBrush" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-
             <!-- The frame carries the selection and the hover, so the item itself draws nothing. -->
             <ControlTheme x:Key="CardItemTheme" TargetType="ListBoxItem">
                 <Setter Property="Background" Value="Transparent" />
@@ -56,16 +46,16 @@
                 <StackPanel Spacing="6" ToolTip.Tip="{CompiledBinding Name}">
                     <Panel>
                         <views:WideFramePanel>
-                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            <Border Background="{DynamicResource BlockFillBrush}"
                                     ClipToBounds="True"
                                     CornerRadius="{DynamicResource ControlCornerRadius}">
                                 <Panel>
                                     <dialogs:AspectFrameView FrameHeight="{CompiledBinding Height}"
                                                              FrameWidth="{CompiledBinding Width}"
-                                                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                             Foreground="{DynamicResource TextSecondaryBrush}"
                                                              IsVisible="{CompiledBinding !HasThumbnail}"
                                                              Label="{CompiledBinding FrameLabel}"
-                                                             Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                                             Stroke="{DynamicResource LineStrongBrush}" />
                                     <Image RenderOptions.BitmapInterpolationMode="HighQuality"
                                            Source="{CompiledBinding Thumbnail}"
                                            Stretch="UniformToFill" />
@@ -126,10 +116,10 @@
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
         <Style Selector="ListBoxItem:pointerover Border.frame-ring">
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
         </Style>
         <Style Selector="ListBoxItem:selected Border.frame-ring">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="Border.badge">
             <Setter Property="Width" Value="22" />
@@ -157,7 +147,7 @@
             <Setter Property="Margin" Value="2,0,0,2" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </controls:LargeContentDialog.Styles>
 
@@ -183,7 +173,7 @@
                         <icons:FluentIcon Margin="10,0,0,0"
                                           VerticalAlignment="Center"
                                           FontSize="16"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="Search" />
                     </TextBox.InnerLeftContent>
                 </TextBox>
@@ -191,8 +181,8 @@
 
             <Border x:Name="TemplateWell"
                     Grid.Row="1"
-                    Background="{DynamicResource TemplateWellBackground}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource SurfaceSunkenBrush}"
+                    BorderBrush="{DynamicResource LineDividerBrush}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource ControlCornerRadius}">
                 <ScrollViewer x:Name="TemplateScroller"
@@ -205,7 +195,7 @@
                         <!-- A deleted template can be put back until the dialog closes. -->
                         <Border x:Name="TemplateDeletedBar"
                                 Padding="12,4,4,4"
-                                Background="{DynamicResource PropertyFieldBackground}"
+                                Background="{DynamicResource FillRestBrush}"
                                 BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
@@ -213,7 +203,7 @@
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                 <icons:FluentIcon VerticalAlignment="Center"
                                                   FontSize="16"
-                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Foreground="{DynamicResource TextFaintBrush}"
                                                   Icon="Delete" />
                                 <TextBlock Grid.Column="1"
                                            VerticalAlignment="Center"
@@ -233,7 +223,7 @@
                                  SelectedItem="{CompiledBinding SelectedUserTemplate.Value, Mode=TwoWay}" />
                         <Border Margin="0,0,0,6"
                                 Padding="12"
-                                Background="{DynamicResource PropertyFieldBackground}"
+                                Background="{DynamicResource FillRestBrush}"
                                 BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
@@ -241,7 +231,7 @@
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                 <icons:FluentIcon VerticalAlignment="Top"
                                                   FontSize="20"
-                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Foreground="{DynamicResource TextFaintBrush}"
                                                   Icon="DocumentAdd" />
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock FontWeight="SemiBold" Text="{x:Static lang:Strings.ProjectTemplates_NoUserTemplates}" />
@@ -285,7 +275,7 @@
 
                 <Separator Height="1"
                            Margin="0,14,0,6"
-                           Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                           Background="{DynamicResource LineDividerBrush}" />
 
                 <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.DockLayout}" />
                 <!-- The cards' frames end at the column's edges, where the scroller clips. -->
@@ -304,13 +294,13 @@
                         <DataTemplate x:DataType="vm:DockLayoutOption">
                             <StackPanel Spacing="4" ToolTip.Tip="{CompiledBinding Name}">
                                 <Panel Height="58">
-                                    <Border Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                    <Border Background="{DynamicResource SurfaceSunkenBrush}"
                                             ClipToBounds="True"
                                             CornerRadius="6">
-                                        <dialogs:DockLayoutSketchView AccentBrush="{DynamicResource AccentFillColorDefaultBrush}"
-                                                                      DetailBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
-                                                                      PaneBrush="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
-                                                                      PreviewBrush="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                        <dialogs:DockLayoutSketchView AccentBrush="{DynamicResource AccentBrush}"
+                                                                      DetailBrush="{DynamicResource LineStrongBrush}"
+                                                                      PaneBrush="{DynamicResource SurfacePopupBrush}"
+                                                                      PreviewBrush="{DynamicResource FillOffBrush}"
                                                                       Sketch="{CompiledBinding Sketch}" />
                                     </Border>
                                     <Border Classes="frame-ring"

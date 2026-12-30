@@ -54,7 +54,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="StepCounter"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
 
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"

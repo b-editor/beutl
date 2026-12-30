@@ -32,19 +32,19 @@
 
     <ControlTheme x:Key="PropertyFieldBorder" TargetType="Border">
         <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="PropertyFieldName" TargetType="TextBlock">
         <Setter Property="Margin" Value="{StaticResource PropertyFieldNameMargin}" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Foreground" Value="{DynamicResource PropertyFieldNameForeground}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFieldNameBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </ControlTheme>
 
@@ -71,21 +71,21 @@
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Right" />
         <!--  The box has no fill, so its text goes with the panel's; that of a text box is dark in high contrast.  -->
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
         <!--  The menu of the field opens over a value that is not being edited.  -->
         <Setter Property="ContextFlyout" Value="{x:Null}" />
         <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
         <Style Selector="^:focus">
             <Setter Property="ContextFlyout" Value="{StaticResource DefaultTextBoxContextFlyout}" />
         </Style>
         <Style Selector="^:error">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
     </ControlTheme>
 
@@ -98,7 +98,7 @@
                                   DataContext="{TemplateBinding Owner}"
                                   DockPanel.Dock="Bottom"
                                   FontSize="12"
-                                  Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                  Foreground="{DynamicResource ErrorBrush}"
                                   IsVisible="{Binding (DataValidationErrors.HasErrors)}"
                                   ItemsSource="{Binding (DataValidationErrors.Errors)}">
                         <ItemsControl.Styles>
@@ -121,7 +121,7 @@
                   BasedOn="{StaticResource PropertyFieldTextBox}"
                   TargetType="TextBox">
         <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
@@ -176,13 +176,13 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="^:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundDisabled}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
     </ControlTheme>
 
@@ -284,7 +284,7 @@
         <DockPanel>
             <local:VectorLetters Name="PART_Letters"
                                  DockPanel.Dock="Top"
-                                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                 Foreground="{DynamicResource TextFaintBrush}"
                                  IsHitTestVisible="False" />
             <Border Name="FieldBorder"
                     x:CompileBindings="False"
@@ -322,7 +322,7 @@
         <DockPanel>
             <local:VectorLetters Name="PART_Letters"
                                  DockPanel.Dock="Top"
-                                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                 Foreground="{DynamicResource TextFaintBrush}"
                                  IsHitTestVisible="False" />
             <Border Name="FieldBorder"
                     x:CompileBindings="False"
@@ -385,7 +385,7 @@
                                                   Margin="0,0,11,0"
                                                   DockPanel.Dock="Right"
                                                   FontSize="12"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                   Icon="ChevronDown"
                                                   IsHitTestVisible="False" />
                                 <local:PropertyFieldPanel Margin="0,0,10,0" StretchesValue="{TemplateBinding IsEditable}">
@@ -462,28 +462,28 @@
                   TargetType="ComboBox">
         <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
         <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundDisabled}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^ /template/ Border#FieldBorder:focus-within">
             <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
         </Style>
         <!--  The text itself is not bound, so what is wrong with it is known here.  -->
         <Style Selector="^:error /template/ TextBox#PART_EditableTextBox">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
     </ControlTheme>
 
     <!--  A field that opens a picker: the whole of it is the button. Its content lays out the name and the value.  -->
     <ControlTheme x:Key="PropertyFieldButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -502,14 +502,14 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
     <!--  A field that opens a picker which shows its value as text. The name comes in the Tag.  -->
     <ControlTheme x:Key="PropertyFieldDropDownButton" TargetType="DropDownButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -520,7 +520,7 @@
                         <icons:FluentIcon Margin="0,0,11,0"
                                           DockPanel.Dock="Right"
                                           FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="ChevronDown"
                                           IsHitTestVisible="False" />
                         <local:PropertyFieldPanel Margin="0,0,10,0">
@@ -537,7 +537,7 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
@@ -552,7 +552,7 @@
                         <icons:FluentIcon Margin="0,0,11,0"
                                           DockPanel.Dock="Right"
                                           FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="ChevronDown"
                                           IsHitTestVisible="False" />
                         <local:PropertyFieldPanel>
@@ -574,7 +574,7 @@
           Content.  -->
     <ControlTheme x:Key="PropertyFieldToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -590,14 +590,14 @@
                                 Height="16"
                                 Margin="0,0,-2,0"
                                 VerticalAlignment="Center"
-                                BorderBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource TextFaintBrush}"
                                 BorderThickness="1"
                                 CornerRadius="4">
                             <icons:FluentIcon Name="Check"
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
                                               FontSize="12"
-                                              Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                              Foreground="{DynamicResource OnAccentBrush}"
                                               Icon="Checkmark"
                                               Opacity="0" />
                         </Border>
@@ -606,14 +606,14 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:checked /template/ Border#Box">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="^:checked /template/ icons|FluentIcon#Check">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
             <Setter Property="Opacity" Value="0.5" />
         </Style>
     </ControlTheme>
@@ -622,10 +622,10 @@
           plain panel below. ObjectFieldsView gives it to them.  -->
     <ControlTheme x:Key="PropertyFieldExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -639,7 +639,7 @@
                                           Margin="{DynamicResource PropertyFieldExpanderArrowMargin}"
                                           VerticalAlignment="Center"
                                           FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="ChevronRight"
                                           RenderTransform="none">
                             <icons:FluentIcon.Transitions>
@@ -674,7 +674,7 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
             <Setter Property="RenderTransform" Value="rotate(90deg)" />
@@ -699,14 +699,14 @@
                                           HorizontalAlignment="Left"
                                           VerticalAlignment="Center"
                                           FontSize="14"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="ReOrderDotsVertical" />
                         <icons:FluentIcon Name="Chevron"
                                           Margin="24,0,0,0"
                                           HorizontalAlignment="Left"
                                           VerticalAlignment="Center"
                                           FontSize="12"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="ChevronRight"
                                           RenderTransform="none">
                             <icons:FluentIcon.Transitions>
@@ -734,7 +734,7 @@
     <ControlTheme x:Key="PropertyListToggleButton" TargetType="ToggleButton">
         <Setter Property="Height" Value="32" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -745,7 +745,7 @@
                         <Border Name="Box"
                                 Width="16"
                                 Height="16"
-                                BorderBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                BorderBrush="{DynamicResource TextFaintBrush}"
                                 BorderThickness="1"
                                 CornerRadius="4"
                                 IsVisible="False" />
@@ -768,13 +768,13 @@
                                           Margin="16,0,0,0"
                                           VerticalContentAlignment="Center"
                                           Content="{TemplateBinding Tag}"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                          Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover, ^:focus-visible">
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="^:checked /template/ icons|FluentIcon#Check">
             <Setter Property="Opacity" Value="1" />
@@ -783,15 +783,15 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
         <Style Selector="^.box:checked /template/ Border#Box">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="^.box /template/ icons|FluentIcon#Check">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
@@ -799,10 +799,10 @@
     <ControlTheme x:Key="PropertyFieldCardRadioButton" TargetType="RadioButton">
         <Setter Property="MinHeight" Value="60" />
         <Setter Property="Padding" Value="4,8" />
-        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -821,13 +821,13 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
@@ -846,7 +846,7 @@
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Template">
             <ControlTemplate>
@@ -860,13 +860,13 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="^:checked">
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 

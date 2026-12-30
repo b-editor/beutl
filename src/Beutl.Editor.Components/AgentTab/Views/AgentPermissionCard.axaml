@@ -32,11 +32,11 @@
                     </Button>
                 </StackPanel>
             </Grid>
-            <Border Background="{DynamicResource ControlAltFillColorSecondaryBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="8,6"
+            <Border Background="{DynamicResource BlockFillBrush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="8,6"
                     IsVisible="{Binding Description, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
                 <ScrollViewer MaxHeight="90" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <SelectableTextBlock Text="{Binding Description}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
-                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                         Foreground="{DynamicResource TextSecondaryBrush}" />
                 </ScrollViewer>
             </Border>
             <ListBox x:Name="PermissionOptions" ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"

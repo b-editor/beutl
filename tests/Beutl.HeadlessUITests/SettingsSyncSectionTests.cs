@@ -706,7 +706,7 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(host.StatusLine.Text, Is.EqualTo(LastSynced(_time.GetUtcNow())));
-            AssertStatusColor(host, "TextFillColorSecondaryBrush");
+            AssertStatusColor(host, "TextSecondaryBrush");
             Assert.That(host.Item.IsExpanded, Is.True);
             Assert.That(boxes.Select(box => (box.Content, box.IsChecked)),
                 Is.EqualTo(new (object?, bool?)[] { (Strings.Settings, true), (SettingsStrings.Keymap, true) }));
@@ -976,7 +976,7 @@ public sealed partial class SettingsSyncSectionTests
         _server.Offline = true;
         Click(host, host.Named("SyncNowButton"));
         await WaitUntilAsync(() => host.StatusLine.Text == SettingsStrings.SettingsSync_Status_Offline);
-        AssertStatusColor(host, "SystemFillColorCautionBrush");
+        AssertStatusColor(host, "WarningBrush");
         await CaptureAsync(host, "on-error-offline");
 
         _server.Offline = false;
@@ -1052,7 +1052,7 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(host.StatusLine.Text, Is.EqualTo(SettingsStrings.SettingsSync_Status_CloudDataDeleted));
-            AssertStatusColor(host, "SystemFillColorCautionBrush");
+            AssertStatusColor(host, "WarningBrush");
             Assert.That(host.Named("TurnOnButton").IsEffectivelyVisible, Is.True);
             Assert.That(host.Named("SyncNowButton").IsEffectivelyVisible, Is.False);
             Assert.That(host.Named("MoreButton").IsEffectivelyVisible, Is.True);
@@ -1175,7 +1175,7 @@ public sealed partial class SettingsSyncSectionTests
                 _server.Read(Account, SettingsSyncTemplatesDocument.DocumentName)![SettingsSyncTemplatesDocument.EntriesProperty]!
                     .AsObject().Select(entry => entry.Value!["name"]!.GetValue<string>()),
                 Is.EqualTo(new[] { "Title" }));
-            AssertStatusColor(host, "SystemFillColorCautionBrush");
+            AssertStatusColor(host, "WarningBrush");
         }
 
         await CaptureAsync(host, "on-templates-left-here");

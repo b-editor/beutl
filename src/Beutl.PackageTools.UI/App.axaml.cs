@@ -7,6 +7,7 @@ using Avalonia.Diagnostics;
 #endif
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Beutl.Configuration;
 using Beutl.Controls.Styling;
@@ -45,6 +46,7 @@ public partial class App : Application
         {
             case BuiltinThemeIds.Light:
                 RequestedThemeVariant = ThemeVariant.Light;
+                designAccent = AccentResolution.DesignAccent;
                 break;
             case BuiltinThemeIds.Dark:
                 RequestedThemeVariant = ThemeVariant.Dark;
@@ -54,6 +56,8 @@ public partial class App : Application
                 break;
             case BuiltinThemeIds.System:
                 theme.PreferSystemTheme = true;
+                if (PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light)
+                    designAccent = AccentResolution.DesignAccent;
                 break;
             case FirstPartyThemeIds.DarkBorder:
                 // The default theme. Its ThemeExtension is out of reach here (no extensions load), so

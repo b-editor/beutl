@@ -31,7 +31,7 @@
                 <Border Width="1"
                         Height="18"
                         Margin="3,0"
-                        Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                        Background="{DynamicResource LineDividerBrush}" />
                 <Button x:Name="smallerButton"
                         AutomationProperties.Name="{x:Static lang:Strings.TextStyle_Smaller}"
                         Click="OnSmallerClick"

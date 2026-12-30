@@ -71,7 +71,7 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 
 - Do not add sizes between these, such as 11, 13, or 15 px.
 - In the panels of the editor every text has the normal weight, titles too. A title stands out by its place, size, and color. Dialogs, pages, and Markdown keep the semibold titles of Fluent.
-- A text has the color of its [role](#colors). `TextFillColorTertiaryBrush` is only for marks that one can do without, such as the letters above the numbers of a vector.
+- A text has the color of its [token](#colors). `TextFaintBrush` is only for marks that one can do without, such as the letters above the numbers of a vector.
 - A number that changes while it is dragged or played has a fixed format and a fixed width. A layout follows the size of its tab, never the value.
 
 ## Fills and lines
@@ -80,43 +80,51 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 - The heading of a row that opens, such as an effect, has a fill as well, open or shut. What it opens lies on the bare panel below, at the same left edge, without a card around it.
 - Never put a filled box on another filled box.
 - A row that only names something is plain text. It has a fill while the pointer is over it or while it is selected.
-- Lines divide sections and nothing else: 1 px in `DividerStrokeColorDefaultBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
+- Lines divide sections and nothing else: 1 px in `LineDividerBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
 - Corners take `ControlCornerRadius` (8 px), or `OverlayCornerRadius` (12 px) on popups and dialogs. Write a number only for a circle, for some corners of a box, or inside a stroke, with a comment.
 
 ## Colors
 
-Take every color from a key of the theme, with `DynamicResource`. A literal color is only for what lies on a picture or a video, which does not follow the theme.
+Take every color from a color token of Beutl, with `DynamicResource`. A token is a brush that is named by what it is for, not by how it looks. A literal color is only for what lies on a picture or a video, which does not follow the theme.
 
-The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and every other key in it refers to one of these. Change a color there, and do not add one beside them: `BeutlDarkBorderThemeResourceTests` finds it.
+Each theme has a value for every token: `ColorTokens.axaml` holds those of the light theme, of Dark (Classic), and of high contrast, and `BeutlDarkBorder.axaml` those of the default dark theme. Change a color there. `ColorTokenTests` finds a token that a theme lacks, and a text that does not stand out from its surface.
 
-| Role | Key | Color |
-| --- | --- | --- |
-| Surface behind a list or the preview | `SolidBackgroundFillColorSecondary` | #09090A |
-| Surface of windows, panels, and dialogs | `SolidBackgroundFillColorBase` | #0E0E0F |
-| Surface of menus and popups | `SolidBackgroundFillColorTertiary` | #17181A |
-| Fill of a field, a button, the heading of a row that opens, and an item under the pointer | `ControlFillColorDefault`, `PropertyFieldBackground`, `PropertyHeadingBackground` | 5% white |
-| Fill of the first three under the pointer, and of a selected item | `ControlFillColorSecondary` | 8% white |
-| Fill of a button that is pressed, and of a disabled field or button | `ControlFillColorTertiary` | 3% white |
-| Fill of a switch that is off, and the track of a slider | `SwitchOffBackground`, `SliderTrackBackground` | 10% white |
-| Line between sections | `DividerStrokeColorDefault` | #222327 |
-| Line around a popup or a group of settings | `ControlStrokeColorDefault` | #333437 |
-| Values and headings | `TextFillColorPrimary` | #EAEBED |
-| Names in fields | `PropertyFieldNameForeground` | #D1D2D5 |
-| Descriptions and titles of sections | `TextFillColorSecondary` | #9FA0A4 |
-| Marks that one can do without | `TextFillColorTertiary` | #63656A |
-| Disabled texts, and strong lines | `TextFillColorDisabled` | #4F5054 |
-| The focus, what is switched on, and the main action of a screen | `SystemAccentColor`, with the brush `AccentFillColorDefaultBrush` | #2563EB, or the one chosen in the settings |
-| Text on the accent color | `TextOnAccentFillColorPrimary` | #FFFFFF, or black on a light accent color |
-| A value that changes over time, and a warning | `SystemFillColorCaution` | #E8A33D |
-| What succeeded | `SystemFillColorSuccess` | #3FB76B |
-| What failed or destroys something | `SystemFillColorCritical` | #F0555C |
-| What an agent has just changed, over pictures and elements of any color | `AgentEditMarks.Colors`, one for each agent that works at the same time | #B49CFF, then #5FD3BC, #F28FC0, #B5D95C |
+| Token | For | Dark | Light |
+| --- | --- | --- | --- |
+| `SurfaceWindowBrush` | The window, and what shows between the panels | #0E0E0E | #F4F4F6 |
+| `SurfacePanelBrush` | Panels and dialogs | #0E0E0E | #FFFFFF |
+| `SurfaceSunkenBrush` | What lies behind a list or the preview | #080808 | #F8F8F9 |
+| `SurfacePopupBrush` | Menus and popups | #1C1C1C | #FFFFFF |
+| `FillRestBrush` | A field, a button, and the heading of a row that opens | 5% white | 3.5% black |
+| `FillHoverBrush` | The same under the pointer | 8% white | 6% black |
+| `FillPressedBrush` | The same while it is pressed or disabled | 3% white | 2% black |
+| `FillOffBrush` | A switch that is off, and the track of a slider | 10% white | 10% black |
+| `ItemHoverBrush` | An item of a list or a menu, or an icon button, under the pointer | 5% white | 3% black |
+| `ItemSelectedBrush` | An item that is selected | 8% white | 6% black |
+| `BlockFillBrush` | The block around code, a note, or a badge | 5% white | 3% black |
+| `LineDividerBrush` | Between sections | #2C2C2C | #ECECEF |
+| `LineOutlineBrush` | Around a popup or a group of settings | #444444 | #DADADF |
+| `LineStrongBrush` | Marks such as those of a ruler | #6A6A6A | #9C9DA3 |
+| `TextPrimaryBrush` | Values and headings | #F2F2F2 | #18181B |
+| `TextFieldNameBrush` | Names in fields | #DADADA | #37383C |
+| `TextSecondaryBrush` | Descriptions and titles of sections | #B4B4B4 | #5B5D63 |
+| `TextFaintBrush` | Marks that one can do without | #8A8A8A | #83858B |
+| `TextDisabledBrush` | What is disabled | #5A5A5A | #ACAEB3 |
+| `AccentBrush` | What is switched on or selected, and the main action of a screen | #2563EB, or the color chosen in the settings | The same |
+| `AccentTextBrush` | A link, and an icon or a text that stands out | A light shade of the accent color | A dark shade of it |
+| `OnAccentBrush` | Text on the accent color | White, or black on a light accent color | The same |
+| `SuccessBrush`, `WarningBrush`, `ErrorBrush` | What succeeded, what needs care, and what failed or destroys something | #46C47F, #F5D04E, #FA6068 | #1B7F46, #8A6400, #C62F3B |
+| `SuccessBackgroundBrush`, `WarningBackgroundBrush`, `ErrorBackgroundBrush` | Behind a notice of that kind | #122B1C, #2D2910, #331719 | #E4F5EA, #FDF4D3, #FDE8EA |
+| `AnimatedBrush` | A keyframe, and a value that changes over time | #F2A93B | #C76A12 |
+| `ToolRazorBrush`, `ToolSlipBrush`, `ToolRollBrush`, `ToolSlideBrush` | The tools of the timeline | #FF7A59, #2BC4B6, #C58BFF, #5B9BFF | #C8431F, #0E7C73, #7C3AED, #2563EB |
 
-- In a view, use the brush of a role. The keys with `Color` in them are colors, and the brush has the same key with `Brush` at its end, as in `TextFillColorSecondaryBrush`. The others, such as `PropertyFieldBackground`, are brushes already.
-- Fills are white over the surface, so they look alike on a window and on a popup. Under the pointer a fill is 3 points stronger, and pressed 2 points weaker.
-- `ControlFills.axaml` holds the fills of fields, buttons, and switches, and `ControlFillResources` gives them to FluentAvalonia's controls, so a plain `TextBox`, `ComboBox`, or `Button` has them already.
-- The light theme has the same roles in FluentAvalonia's colors. A button is one step stronger than a field there.
-- High contrast has no fills: every box has a border there. The keys above take care of that, a literal color does not.
+- Take the token by its meaning, also where two of them look alike now. A warning is not a keyframe, and a tool that cuts is not a failure.
+- `ItemSelectedPointerOverBrush`, `ItemSelectedPressedBrush`, `AccentPointerOverBrush`, and `AccentPressedBrush` are the states of their tokens. `AccentMarkBrush` is the accent color for thin parts on a surface, such as a slider.
+- The dark theme has one ground, with lines between the panels. The light theme has white panels on a gray window, with a line below the title bar only. So give a panel `SurfacePanelBrush` and what lies between panels `SurfaceWindowBrush`, although they look alike in the dark theme.
+- A new color is a new token in all four themes. Add one only for a meaning that none of these has.
+- The controls of FluentAvalonia and Dock follow the tokens. `FluentColorResources` has a table of their keys and the token that each takes, and `ControlFillResources` one for boxes, buttons, and switches, so a plain `TextBox`, `ComboBox`, or `Button` has the right colors already. Do not use the keys of FluentAvalonia, such as `TextFillColorSecondaryBrush`, in a view. `ColorTokenTests` finds them. Only a part that needs a `Color`, such as a stop of a gradient, takes the key without `Brush` at its end, which has the color of its token.
+- Colors that an agent draws over pictures and elements of any color are in `AgentEditMarks.Colors`, one for each agent that works at the same time.
+- High contrast has the colors of the system, and no fills: every box has a border there. The tokens take care of that, a literal color does not.
 
 ## Shared parts
 
@@ -153,7 +161,7 @@ The default theme, `BeutlDarkBorder.axaml`, has one color for each role, and eve
 | A context menu with many items, a few of which are wanted most of the time | `NearestFirstMenuFlyout`, with the group of those items first |
 | A list or tab with nothing in it | `EmptyState` |
 | The state of something, in a word | `StatusLabel` |
-| Things of several computers in one list | A heading with the name of the computer above those of each (`ProjectListHeadingView`), with a dot while it is there. Without another computer there are no headings |
+| Things of several computers, or of the cloud, in one list | A heading with the name of the computer, or **Cloud**, above those of each (`ProjectListHeadingView`), with a dot while another computer is there. What the heading says is not said again on each of them. With only those of this computer there are no headings |
 | Whether a computer is there, in a word | A dot in the color of its state before the word, as in `OtherComputersSection` |
 | A project that stays on another computer | `OtherProjectView`, in the place of the editor and with its parts: the same tabs, Agent tab, timeline and export panel. What needs the project here is left out and not disabled. A bar above the picture says what can be done, and in the color of a warning when that computer is away. What was there last stays, dimmed, until it is back |
 
@@ -286,7 +294,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 
 - `UiMotion.Fast` (83 ms) is for feedback and small fades, `UiMotion.Normal` (167 ms) for what appears, and `UiMotion.Slow` (250 ms) for what an expander opens. A change of height takes `MotionSpring`, as in `RevealHost`, `SmoothHeight`, and `SwapPanel`.
 - What a change displaces moves in the same frames and on the same curve (`ImplicitMotion`, `RevealHost`). Where that is not possible, the change shows at once: one part that glides while its neighbors jump looks worse than no motion.
-- The mark of what is selected, such as the line under a tab of the dock or the fill in a `SegmentedTabStrip`, slides to what is selected next. What that shows is there at once.
+- The mark of what is selected, such as the line under a tab, in the dock or in a tool tab, or the fill in a `SegmentedTabStrip`, slides to what is selected next. What that shows is there at once.
 - With Reduce motion on (`UiMotion.IsReduced`), nothing travels or changes its size over time. What appears still fades in, in place.
 
 ## Before a pull request

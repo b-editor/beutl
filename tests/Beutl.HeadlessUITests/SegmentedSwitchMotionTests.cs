@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.NUnit;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
@@ -12,7 +13,7 @@ using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
 
-// The fill behind the choice that is taken in a segmented switch (SlidingFillPanel).
+// The fill behind the choice that is taken in a segmented switch, and the line under a tab inside a tool tab (SlidingFillPanel).
 [TestFixture]
 public sealed class SegmentedSwitchMotionTests
 {
@@ -99,6 +100,55 @@ public sealed class SegmentedSwitchMotionTests
             Assert.That(scene.PlaceOf(1).Left, Is.GreaterThan(before.Left + 5));
             Assert.That(scene.Fill, Is.EqualTo(scene.PlaceOf(1)));
         });
+    }
+
+    [AvaloniaTest]
+    public void The_line_under_a_tab_is_as_wide_as_its_name_and_slides_to_the_next([Values] bool isCompact)
+    {
+        var tabs = new TabStrip { Classes = { "toolTabNavigation" }, Height = 32, HorizontalAlignment = HorizontalAlignment.Left };
+        tabs.Classes.Set("compact", isCompact);
+        foreach (string name in (string[])["Elements", "Audio", "Transitions"])
+            tabs.Items.Add(new TabStripItem { Content = name });
+        tabs.SelectedIndex = 0;
+        var window = new Window { Content = tabs, Width = 400, Height = 100 };
+        window.Show();
+        HeadlessTestHelpers.Render(2);
+        using var clock = new FrameClock(window);
+        Border line = tabs.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "SelectionLine");
+        try
+        {
+            Assert.That(Line(), Is.EqualTo(NameOf(0)));
+
+            tabs.SelectedIndex = 2;
+            List<(double Left, double Right)> places = [];
+            for (TimeSpan at = TimeSpan.Zero; at < TimeSpan.FromMilliseconds(500); at += FrameClock.Frame)
+            {
+                clock.NextFrame();
+                places.Add(Line());
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(places.Select(place => place.Left), Is.Ordered.Ascending);
+                Assert.That(places.Distinct().Count(), Is.GreaterThan(6), string.Join('\n', places));
+                Assert.That(places[^1], Is.EqualTo(NameOf(2)));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        (double Left, double Right) Line() => Edges(line);
+
+        (double Left, double Right) NameOf(int tab)
+            => Edges(tabs.ContainerFromIndex(tab)!.GetVisualDescendants().OfType<TextBlock>().Single());
+
+        (double Left, double Right) Edges(Control part)
+        {
+            double left = part.TranslatePoint(default, tabs)!.Value.X;
+            return (Math.Round(left, 2), Math.Round(left + part.Bounds.Width, 2));
+        }
     }
 
     private sealed class Scene : IDisposable

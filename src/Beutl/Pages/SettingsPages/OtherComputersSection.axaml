@@ -17,31 +17,31 @@
         <!--  :is, because some of these are subclasses of TextBlock.  -->
         <Style Selector=":is(TextBlock).computer-secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector=":is(TextBlock).computer-secondary.caution">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="TextBlock.computer-error">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="Ellipse.computer-state">
             <Setter Property="Width" Value="7" />
             <Setter Property="Height" Value="7" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="Ellipse.computer-state.online">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
         </Style>
         <Style Selector="Ellipse.computer-state.waiting">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="Ellipse.computer-state.denied">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -125,7 +125,7 @@
                                             <TextBlock Classes="computer-secondary"
                                                        IsVisible="{Binding Code.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                        TextWrapping="NoWrap">
-                                                <Run Text="{Binding CodeLabel}" /><Run Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Code.Value}" />
+                                                <Run Text="{Binding CodeLabel}" /><Run Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding Code.Value}" />
                                             </TextBlock>
                                             <TextBlock Classes="computer-error"
                                                        IsVisible="{Binding Problem.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -210,7 +210,7 @@
                     <ctrls:OptionsDisplayItem x:Name="MessageRow" IsVisible="{Binding Message.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <ctrls:OptionsDisplayItem.Header>
                             <TextBlock Margin="8,4"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Text="{Binding Message.Value}"
                                        TextWrapping="Wrap" />
                         </ctrls:OptionsDisplayItem.Header>

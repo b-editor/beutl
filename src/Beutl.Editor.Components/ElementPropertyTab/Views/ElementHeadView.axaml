@@ -35,7 +35,7 @@
                        DoubleTapped="TitleDoubleTapped"
                        TextTrimming="CharacterEllipsis"
                        TextWrapping="NoWrap"
-                       ToolTip.Tip="{Binding Name.Value}"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Description.Value, Mode=OneWay}" /></TextBlock>
+                       ToolTip.Tip="{Binding Name.Value}"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding Description.Value, Mode=OneWay}" /></TextBlock>
             <TextBox x:Name="nameBox"
                      Grid.Column="1"
                      Margin="4,0"
@@ -121,13 +121,13 @@
                                ClipToBounds="False"
                                DataContext="{Binding TimeLine}"
                                Length="{Binding Length.Value}"
-                               MovementBrush="{DynamicResource SystemFillColorCautionBrush}"
-                               PlayheadBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                               MovementBrush="{DynamicResource AnimatedBrush}"
+                               PlayheadBrush="{DynamicResource ErrorBrush}"
                                PointedTimes="{Binding PointedTimes.Value}"
                                Position="{Binding Position.Value}"
-                               RestBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                               RestBrush="{DynamicResource TextFaintBrush}"
                                SeekRequested="TimeLineSeekRequested"
                                Times="{Binding Times.Value}"
-                               TrackBrush="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                               TrackBrush="{DynamicResource LineDividerBrush}" />
     </StackPanel>
 </UserControl>

@@ -626,8 +626,8 @@ public class SoundPannerEditorTests
             HeadlessCapture.SaveIfRequested(host.Window, nameof(SoundPannerEditorTests), $"theme-{theme}");
             Rect area = host.Panner.PanningBounds;
             ThemePixels.AssertBrushOverWindow(host.Panner,
-                new Point(area.X + area.Width / 4, area.Y + area.Height / 4), "ControlFillColorDefaultBrush");
-            ThemePixels.AssertBrushOverWindow(host.Panner, host.Panner.PuckCenter, "AccentFillColorDefaultBrush");
+                new Point(area.X + area.Width / 4, area.Y + area.Height / 4), "FillRestBrush");
+            ThemePixels.AssertBrushOverWindow(host.Panner, host.Panner.PuckCenter, "AccentBrush");
         }
     }
 

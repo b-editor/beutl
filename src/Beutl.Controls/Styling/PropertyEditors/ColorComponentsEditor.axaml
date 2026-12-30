@@ -77,7 +77,7 @@
         </Style>
 
         <Style Selector="^:error /template/ Border#PART_BackgroundBorder">
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
         </Style>
 
     </ControlTheme>

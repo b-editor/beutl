@@ -80,7 +80,9 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         return new EvaluationContext(sceneTime) { Substitution = CreateSubstitution(scene, time - sceneTime, null) };
     }
 
-    private ObjectSubstitution? CreateSubstitution(Scene scene, MediaTime timeOffset, ObjectSubstitution? outer)
+    // What stands in for the inputs of scene while this placement draws it. timeOffset leads from a time of scene to the one of the
+    // scene that the placement is in, for which outer stands in.
+    internal ObjectSubstitution? CreateSubstitution(Scene scene, MediaTime timeOffset, ObjectSubstitution? outer)
     {
         if (InputValues.Count == 0) return null;
 

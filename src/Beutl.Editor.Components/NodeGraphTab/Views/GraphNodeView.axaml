@@ -15,7 +15,7 @@
              Canvas.Top="{Binding Position.Value.Y}"
              x:CompileBindings="True"
              x:DataType="viewModels:GraphNodeViewModel"
-             Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+             Background="{DynamicResource SurfaceSunkenBrush}"
              BorderBrush="{DynamicResource ControlElevationBorderBrush}"
              BorderThickness="1"
              Classes.expanded="{Binding IsExpanded.Value}"
@@ -29,7 +29,7 @@
         <ControlTheme x:Key="PropertyEditorMiniExpanderToggleButton"
                       BasedOn="{StaticResource PropertyFieldExpanderToggleButton}"
                       TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource PropertyFieldNameForeground}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFieldNameBrush}" />
         </ControlTheme>
         <!-- The arrow lies before the name, in the room that the names of a node leave for it. -->
         <Thickness x:Key="PropertyFieldExpanderArrowMargin">1,0,1,0</Thickness>
@@ -52,7 +52,7 @@
         <!-- What says that nothing is there starts with the names of the fields around it. -->
         <Style Selector="TextBlock.unset, TextBlock#unsetText">
             <Setter Property="Margin" Value="15,0,0,0" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <!-- Consume wheel input at the text box's scroll limits so the graph keeps its current zoom. -->
@@ -68,7 +68,7 @@
             <Setter Property="MaxHeight" Value="Infinity" />
         </Style>
         <Style Selector="views|GraphNodeView.selected /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentMarkBrush}" />
         </Style>
         <!-- One pixel tighter than ControlCornerRadius, so the header and body sit flush inside the 1px node border. -->
         <Style Selector="Border#handle">
@@ -127,7 +127,7 @@
                 <icons:FluentIcon Grid.Column="1"
                                   Margin="-4,0,12,0"
                                   VerticalAlignment="Center"
-                                  Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                  Foreground="{DynamicResource WarningBrush}"
                                   Icon="Warning"
                                   IsVisible="{Binding IsFallback}"
                                   ToolTip.Tip="{Binding FallbackMessage}" />
@@ -167,7 +167,7 @@
         <Border x:Name="nodeContent"
                 Grid.Row="1"
                 Padding="0,0,0,8"
-                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                Background="{DynamicResource SurfacePanelBrush}"
                 ClipToBounds="False"
                 CornerRadius="0,0,7,7">
             <StackPanel x:Name="stackPanel">
@@ -202,7 +202,7 @@
               Data="M 0,7 L 7,0 M 4,7 L 7,4"
               IsHitTestVisible="False"
               IsVisible="{Binding CanEdit.Value}"
-              Stroke="{DynamicResource TextFillColorTertiaryBrush}"
+              Stroke="{DynamicResource TextFaintBrush}"
               StrokeThickness="1.25" />
     </Grid>
 </UserControl>

@@ -34,7 +34,7 @@
                                     <StackPanel Spacing="1">
                                         <TextBlock Text="{Binding ElementLabel}" TextWrapping="Wrap" />
                                         <TextBlock FontSize="12"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Text="{Binding PropertyPath}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
@@ -59,7 +59,7 @@
                 <TextBlock x:Name="emptyText"
                            Margin="6,0"
                            IsVisible="{Binding IsEmpty.Value}"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{x:Static lang:MessageStrings.SceneInput_NoConnections}"
                            TextWrapping="Wrap" />
             </Panel>

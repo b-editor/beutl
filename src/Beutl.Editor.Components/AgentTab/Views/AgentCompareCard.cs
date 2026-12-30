@@ -37,9 +37,9 @@ internal sealed class AgentCompareCard : Border
         _after = new Side(afterLabel);
 
         AutomationProperties.SetName(_slider, AgentStrings.SurfaceCompareDivider);
-        _slider.Bind(AgentCompareSlider.DividerBrushProperty, _slider.GetResourceObservable("TextFillColorPrimaryBrush"));
-        _slider.Bind(AgentCompareSlider.HandleBrushProperty, _slider.GetResourceObservable("AccentFillColorDefaultBrush"));
-        _slider.Bind(AgentCompareSlider.PlaceholderBrushProperty, _slider.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+        _slider.Bind(AgentCompareSlider.DividerBrushProperty, _slider.GetResourceObservable("TextPrimaryBrush"));
+        _slider.Bind(AgentCompareSlider.HandleBrushProperty, _slider.GetResourceObservable("AccentBrush"));
+        _slider.Bind(AgentCompareSlider.PlaceholderBrushProperty, _slider.GetResourceObservable("BlockFillBrush"));
         _splitPlaceholder.IsVisible = false;
         _splitPlaceholder.IsHitTestVisible = false;
         _splitView = new Panel
@@ -142,7 +142,7 @@ internal sealed class AgentCompareCard : Border
             Opacity = 0.9,
             Child = new TextBlock { Text = text, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 160 }
         };
-        label.Bind(BackgroundProperty, label.GetResourceObservable("SolidBackgroundFillColorBaseBrush"));
+        label.Bind(BackgroundProperty, label.GetResourceObservable("SurfacePanelBrush"));
         return label;
     }
 
@@ -162,7 +162,7 @@ internal sealed class AgentCompareCard : Border
                 ClipToBounds = true,
                 Child = new Panel { Children = { _image, _placeholder } }
             };
-            box.Bind(Border.BackgroundProperty, box.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            box.Bind(Border.BackgroundProperty, box.GetResourceObservable("BlockFillBrush"));
             Button = new Button
             {
                 Padding = new Thickness(0),

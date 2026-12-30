@@ -14,6 +14,8 @@ namespace Beutl.E2ETests;
 [TestFixture]
 public class BeutlDarkBorderThemeResourceTests
 {
+    private static readonly Uri s_colorTokenUri = new("avares://Beutl.Controls/Styling/ColorTokens.axaml");
+
     private static readonly Uri s_graphEditorResourceUri =
         new("avares://Beutl.Editor.Components/GraphEditorTab/Resources/GraphEditorResources.axaml");
 
@@ -34,7 +36,7 @@ public class BeutlDarkBorderThemeResourceTests
             Assert.Multiple(() =>
             {
                 Assert.That(found, Is.True, "the merged dictionary must supply the palette keys");
-                Assert.That(value, Is.EqualTo(Color.FromRgb(0xEA, 0xEB, 0xED)),
+                Assert.That(value, Is.EqualTo(Color.FromRgb(0xF2, 0xF2, 0xF2)),
                     "the design value, not FluentAvalonia's stock dark");
             });
         }
@@ -83,51 +85,27 @@ public class BeutlDarkBorderThemeResourceTests
         }
     }
 
-    // Each of these has one job in the whole theme, and docs/development/ui-design.md lists them. A gray beside them is one that
-    // nobody chose, and does not follow when a role changes.
-    private static readonly string[] s_roles =
+    // What the theme has beside its color tokens. A color that is added here instead of among the tokens is one that no view can take
+    // by what it is for, and that the light theme does not have.
+    private static readonly string[] s_ownKeys =
     [
-        "SolidBackgroundFillColorSecondary", "SolidBackgroundFillColorBase", "SolidBackgroundFillColorTertiary",
-        "ControlFillColorDefault", "ControlFillColorSecondary", "ControlFillColorTertiary",
-        "DividerStrokeColorDefault", "ControlStrokeColorDefault",
-        "TextFillColorPrimary", "PropertyFieldNameForeground", "TextFillColorSecondary", "TextFillColorTertiary", "TextFillColorDisabled",
         "TextOnAccentFillColorPrimary", "TextOnAccentFillColorSecondary",
-        "SystemFillColorSuccess", "SystemFillColorCaution", "SystemFillColorCritical",
-        "SystemFillColorSuccessBackground", "SystemFillColorCautionBackground", "SystemFillColorCriticalBackground",
-    ];
-
-    private static readonly string[] s_colorsOfTheirOwn =
-    [
-        // A selected item under the pointer and while it is pressed, 3 points above and 2 below the fill that it has.
-        "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed",
-        "ToggleButtonBackgroundIndeterminatePointerOver", "ToggleButtonBackgroundIndeterminatePressed",
-        "TreeViewItemBackgroundSelectedPointerOver", "TreeViewItemBackgroundSelectedPressed",
+        // The lines between the panels.
+        "DockSurfaceWorkbenchBrush", "DockBorderSubtleBrush", "DockSplitterIdleBrush", "DockSplitterHoverBrush", "TitleBarBottomBorderBrush",
+        // On a picture, around what has the focus, and behind a dialog.
+        "ControlOnImageFillColorDefault", "ControlOnImageFillColorDefaultBrush",
+        "FocusStrokeColorInner", "FocusStrokeColorInnerBrush", "ContentDialogSmokeFill",
         // FluentAvalonia draws these with an opacity of its own.
         "DataGridRowSelectedUnfocusedBackgroundBrush", "DataGridRowSelectedHoveredUnfocusedBackgroundBrush",
         "DataGridRowSelectedBackgroundBrush", "DataGridRowSelectedHoveredBackgroundBrush",
-        // On a picture, around what has the focus, and behind a dialog.
-        "ControlOnImageFillColorDefault", "ControlOnImageFillColorDefaultBrush",
-        "FocusStrokeColorOuter", "FocusStrokeColorInner", "FocusStrokeColorInnerBrush", "DataGridCellFocusVisualSecondaryBrush",
-        "ContentDialogSmokeFill",
     ];
 
     [AvaloniaTest]
-    public void Every_color_of_the_theme_is_that_of_a_role()
+    public void The_theme_is_its_color_tokens_and_a_few_colors_of_its_own()
     {
-        var resources = (IResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
-        Color[] roles = [.. s_roles.Select(key => Find(key) ?? throw new AssertionException($"{key} has no color."))];
-        string[] others = [.. resources.Keys.OfType<string>().Except(s_colorsOfTheirOwn)
-            .Where(key => Find(key) is { A: > 0 } color && !roles.Contains(color))
-            .Select(key => $"{key} {Find(key)}")];
-        Assert.Multiple(() =>
-        {
-            Assert.That(roles, Is.Unique, "Two roles with one color are one role.");
-            Assert.That(others, Is.Empty);
-        });
-
-        // Brushes that follow the accent color have none before they are in an app.
-        Color? Find(string key) => resources.TryGetResource(key, ThemeVariant.Dark, out object? value)
-            ? value switch { Color color => color, ISolidColorBrush brush => brush.Color, _ => null }
-            : null;
+        var theme = (IResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
+        var tokens = (ResourceDictionary)AvaloniaXamlLoader.Load(s_colorTokenUri, null)!;
+        IEnumerable<string> classic = ((ResourceDictionary)tokens.ThemeDictionaries[ThemeVariant.Dark]).Keys.OfType<string>();
+        Assert.That(theme.Keys, Is.EquivalentTo(classic.Concat(s_ownKeys)));
     }
 }

@@ -29,11 +29,11 @@
                                 <Panel Width="56"
                                        Height="56"
                                        VerticalAlignment="Top">
-                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    <Border Background="{DynamicResource BlockFillBrush}"
                                             CornerRadius="8"
                                             IsVisible="{Binding LogoUrl.Value, Converter={x:Static StringConverters.IsNullOrEmpty}}">
                                         <icons:FluentIcon FontSize="24"
-                                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                          Foreground="{DynamicResource TextFaintBrush}"
                                                           Icon="PuzzlePiece" />
                                     </Border>
                                     <asyncImageLoader:AdvancedImage ImageClipping.CornerRadius="8" Source="{Binding LogoUrl.Value}" />
@@ -50,7 +50,7 @@
                                                TextTrimming="CharacterEllipsis" />
 
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Text="{Binding Owner.Name}"
                                                    TextTrimming="CharacterEllipsis"
                                                    Theme="{StaticResource CaptionTextBlockStyle}" />
@@ -66,7 +66,7 @@
                                     </Grid>
 
                                     <TextBlock Margin="0,2,0,0"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                IsVisible="{Binding ShortDescription.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                MaxLines="2"
                                                Text="{Binding ShortDescription.Value}"

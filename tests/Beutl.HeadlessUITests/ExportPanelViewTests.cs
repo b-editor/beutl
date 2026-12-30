@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -52,6 +53,24 @@ public sealed class ExportPanelViewTests
             HeadlessTestHelpers.Render();
             return !setup.View.IsVisible;
         }, message: "The panel did not go.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_close_button_is_as_far_from_the_side_as_from_the_top_and_the_summary_starts_with_the_names()
+    {
+        using Setup setup = await Setup.StartAsync("view-lines");
+        await setup.OpenAsync();
+
+        Rect view = setup.BoundsOf(setup.View);
+        Rect close = setup.BoundsOf(setup.View.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == ExportStrings.Close));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(view.Right - close.Right, Is.EqualTo(close.Top - view.Top).Within(0.5));
+            Assert.That(StartOf(setup.Panel.Summary.Value), Is.EqualTo(StartOf(ExportStrings.Folder)).Within(0.5));
+        }
+
+        double StartOf(string text)
+            => setup.BoundsOf(setup.View.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == text)).X;
     }
 
     [AvaloniaTest]

@@ -51,7 +51,7 @@
                     </StackPanel>
                 </ToggleButton>
                 <Border IsVisible="{Binding IsDetailExpanded}" CornerRadius="{DynamicResource ControlCornerRadius}"
-                        Background="{DynamicResource ControlAltFillColorSecondaryBrush}" Padding="7,5">
+                        Background="{DynamicResource BlockFillBrush}" Padding="7,5">
                     <ScrollViewer MaxHeight="96" HorizontalScrollBarVisibility="Disabled">
                         <SelectableTextBlock x:Name="DiagnosticRawDetail" Text="{Binding Issue.RawMessage}"
                                              Classes="agent-secondary" TextWrapping="Wrap" />

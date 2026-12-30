@@ -25,7 +25,7 @@
 
     <ControlTheme x:Key="ListEditorMiniExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
@@ -100,7 +100,7 @@
     <!--  It fills the height of the content, so it meets the grip above it and the grip of the next item alike.  -->
     <ControlTheme x:Key="ListItemTreeLine" TargetType="controls:TreeLineDecorator">
         <Setter Property="Margin" Value="12,0,0,0" />
-        <Setter Property="LineBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="LineBrush" Value="{DynamicResource LineDividerBrush}" />
     </ControlTheme>
 
     <!--  A lightweight ScrollViewer without ScrollBars for single-line numeric/property TextBoxes.  -->
@@ -141,7 +141,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextControlForeground}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextControlForeground}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
-        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="MinHeight" Value="{DynamicResource TextControlThemeMinHeight}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -237,7 +237,7 @@
     <ControlTheme x:Key="PropertyEditorLeftRightButton" TargetType="Button">
         <Setter Property="Margin" Value="0,4" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -279,11 +279,11 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ ui|FAFontIcon#PART_Icon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ ui|FAFontIcon#PART_Icon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="RenderTransform" Value="scale(0.9)" />
         </Style>
 
@@ -315,7 +315,7 @@
 
     <ControlTheme x:Key="PropertyEditorMiniExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
@@ -427,28 +427,28 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:disabled /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorDisabledBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^:disabled /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="VectorComponentSeparator" TargetType="Separator">
         <Setter Property="Width" Value="1" />
         <Setter Property="Height" Value="18" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Background" Value="{DynamicResource MenuFlyoutSeparatorBackground}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />

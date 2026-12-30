@@ -40,7 +40,7 @@
                        Theme="{StaticResource BodyStrongTextBlockStyle}" />
         </StackPanel>
 
-        <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}"
+        <TextBlock Foreground="{DynamicResource WarningBrush}"
                    IsVisible="{CompiledBinding Warning.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                    Text="{CompiledBinding Warning.Value}"
                    TextWrapping="Wrap" />

@@ -36,9 +36,9 @@ public sealed partial class ConnectionLine : Line, ICustomHitTest
         base.OnAttachedToVisualTree(e);
         _strokeBinding = this.GetResourceObservable("TextControlForeground")
             .CombineLatest(
-                this.GetResourceObservable("SystemFillColorSuccessBrush"),
-                this.GetResourceObservable("SystemFillColorCautionBrush"),
-                this.GetResourceObservable("SystemFillColorCriticalBrush"),
+                this.GetResourceObservable("SuccessBrush"),
+                this.GetResourceObservable("WarningBrush"),
+                this.GetResourceObservable("ErrorBrush"),
                 this.GetObservable(ConnectionViewModelProperty)
                     .Select(o => o?.Status as IObservable<ConnectionStatus> ?? Observable.ReturnThenNever(ConnectionStatus.Disconnected))
                     .Switch())

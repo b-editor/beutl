@@ -53,15 +53,15 @@
                                         </DockPanel.IsVisible>
                                         <!-- Only while the key reaches the prompt. -->
                                         <Border Name="PART_PlaceholderKey" DockPanel.Dock="Right" VerticalAlignment="Top" Padding="5,0,5,1"
-                                                CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource LineOutlineBrush}"
+                                                Background="{DynamicResource BlockFillBrush}">
                                             <Border.IsVisible>
                                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="OffersPlaceholder" />
                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsFocused" />
                                                 </MultiBinding>
                                             </Border.IsVisible>
-                                            <TextBlock Text="Tab" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="Tab" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
                                         <TextBlock Name="PART_Placeholder"
                                                    Foreground="{TemplateBinding PlaceholderForeground}"
@@ -125,7 +125,7 @@
     </Styles.Resources>
 
     <Style Selector="Button#ModelButton views|AgentProviderIcon">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <Style Selector="Border.agent-wide-gutter">
         <Setter Property="Padding" Value="0" />
@@ -134,28 +134,33 @@
         <Setter Property="Padding" Value="18,0" />
     </Style>
     <Style Selector="Border.agent-card">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
         <Setter Property="Padding" Value="11,10" />
     </Style>
+    <!-- What the user said, which its fill tells from the replies. -->
+    <Style Selector="Border.agent-bubble">
+        <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+    </Style>
     <!-- Cards in the bottom deck float over the scrolling timeline; paint the dock surface
          behind their translucent card brush so timeline text cannot show through. -->
     <Style Selector="views|AgentCardSurface">
-        <Setter Property="BaseBrush" Value="{DynamicResource DockSurfaceWorkbenchBrush}" />
-        <Setter Property="SurfaceBrush" Value="{DynamicResource DockSurfacePanelBrush}" />
+        <Setter Property="BaseBrush" Value="{DynamicResource SurfaceWindowBrush}" />
+        <Setter Property="SurfaceBrush" Value="{DynamicResource SurfacePanelBrush}" />
     </Style>
     <!-- A box to type in, which looks like the other boxes. -->
     <Style Selector="Border.agent-composer">
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
     </Style>
     <Style Selector="Border.agent-composer:pointerover">
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
     </Style>
     <Style Selector="Border.agent-composer:focus-within">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="Border.agent-composer Border.agent-drop-indicator">
         <Setter Property="IsVisible" Value="False" />
@@ -219,15 +224,15 @@
     </Style>
     <Style Selector="TextBlock.agent-secondary, SelectableTextBlock.agent-secondary">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <Style Selector="TextBlock.agent-caption, SelectableTextBlock.agent-caption">
         <Setter Property="FontSize" Value="11" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <Style Selector="TextBlock.agent-message-time">
         <Setter Property="FontSize" Value="10.5" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,5,0" />
     </Style>
@@ -236,10 +241,10 @@
         <Setter Property="Width" Value="23" />
         <Setter Property="Height" Value="23" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
     </Style>
     <Style Selector=".agent-message:pointerover Button.agent-message-action, Button.agent-message-action:focus">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <!-- A message's time and actions show while the pointer is over the message or the keyboard is in them. They keep their
          room while hidden, so showing them never moves what is under the pointer, and they take no clicks until then. -->
@@ -257,28 +262,28 @@
         <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
     <Style Selector="views|AgentShimmerTextBlock">
-        <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-        <Setter Property="HighlightBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="MutedBrush" Value="{DynamicResource TextFaintBrush}" />
+        <Setter Property="HighlightBrush" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <!-- The name of a thread, but for the time in which it is given another. -->
     <Style Selector="views|AgentShimmerTextBlock.agent-thread-title:not(.naming)">
-        <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="MutedBrush" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="ToggleButton.agent-disclosure">
         <Setter Property="Theme" Value="{StaticResource AgentDisclosureToggleTheme}" />
     </Style>
     <Style Selector="ToggleButton.agent-disclosure views|AgentShimmerTextBlock">
-        <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="MutedBrush" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <Style Selector="views|AgentContextRing">
-        <Setter Property="TrackBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-        <Setter Property="IndicatorBrush" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TrackBrush" Value="{DynamicResource LineOutlineBrush}" />
+        <Setter Property="IndicatorBrush" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <Style Selector="views|AgentContextRing.warning">
-        <Setter Property="IndicatorBrush" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        <Setter Property="IndicatorBrush" Value="{DynamicResource WarningBrush}" />
     </Style>
     <Style Selector="views|AgentContextRing.critical">
-        <Setter Property="IndicatorBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        <Setter Property="IndicatorBrush" Value="{DynamicResource ErrorBrush}" />
     </Style>
     <Style Selector="Grid.agent-thread-row.archived">
         <Setter Property="Opacity" Value="0.72" />
@@ -286,31 +291,31 @@
     <Style Selector="TextBlock.agent-turn-time">
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="Border.agent-turn-divider">
         <Setter Property="Height" Value="1" />
-        <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource LineDividerBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-status">
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-status.success">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
     </Style>
     <Style Selector="ProgressBar.agent-usage.warning">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-status.warning">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-status.critical">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-status.active">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
     <Style Selector="icons|FluentIcon.agent-chevron">
         <Setter Property="Icon" Value="ChevronRight" />
@@ -326,18 +331,18 @@
         <Setter Property="RenderTransform" Value="rotate(90deg)" />
     </Style>
     <Style Selector="ToggleButton.agent-disclosure:pointerover TextBlock.agent-disclosure-label">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="ToggleButton.agent-disclosure:pointerover icons|FluentIcon.agent-disclosure-glyph">
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="ToggleButton.agent-disclosure:pointerover views|AgentShimmerTextBlock">
-        <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="MutedBrush" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button#ScrollToBottomButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorTertiaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePopupBrush}" />
     </Style>
     <Style Selector="Button#ScrollToBottomButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
     </Style>
 </Styles>

@@ -11,14 +11,14 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Border.assetItem">
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Border.assetItem:pointerover, Border.assetItem.selected">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -26,7 +26,7 @@
         <StackPanel Spacing="4">
             <TextBlock Text="{Binding Warning.Value}" FontSize="12" TextWrapping="Wrap"
                        IsVisible="{Binding Warning.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                       Foreground="{DynamicResource WarningBrush}" />
 
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="4,0">
                 <CheckBox Name="SelectAllAssets" IsThreeState="True" IsChecked="{Binding AllSelected.Value, Mode=OneWay}"
@@ -45,7 +45,7 @@
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProjectAssetRow">
                                 <Border Classes="assetItem" Classes.selected="{Binding IsSelected}" Tapped="OnAssetRowTapped"
-                                        BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                        BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineDividerBrush}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                         <CheckBox IsEnabled="{Binding CanSelect}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                                   VerticalAlignment="Top" AutomationProperties.Name="{Binding Name}" />
@@ -63,7 +63,7 @@
                                                        ToolTip.Tip="{Binding DestinationPaths}" />
                                             <TextBlock Text="{Binding Issue}" FontSize="12" TextWrapping="Wrap"
                                                        IsVisible="{Binding Issue, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                                       Foreground="{DynamicResource WarningBrush}" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -88,7 +88,7 @@
             </Grid>
             <TextBlock Name="AssetError" Text="{Binding Error.Value}" FontSize="12" TextWrapping="Wrap"
                        IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+                       Foreground="{DynamicResource ErrorBrush}">
                 <ToolTip.Tip>
                     <TextBlock Text="{Binding ErrorDetails.Value}" IsVisible="{Binding ErrorDetails.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                MaxWidth="420" TextWrapping="Wrap" />
@@ -96,7 +96,7 @@
             </TextBlock>
             <TextBlock Name="DeleteConfirmation" Text="{Binding DeleteConfirmation.Value}" FontSize="12" TextWrapping="Wrap"
                        IsVisible="{Binding DeleteConfirmation.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                       Foreground="{DynamicResource WarningBrush}" />
             <Button Click="OnCancel" IsVisible="{Binding IsBusy.Value}" Content="{x:Static lang:Strings.Cancel}" />
             <StackPanel Spacing="4" IsVisible="{Binding !IsBusy.Value}">
                 <Button Name="ApplyAssetsButton" Click="OnApply" Content="{Binding ApplyLabel.Value}" Classes="accent"

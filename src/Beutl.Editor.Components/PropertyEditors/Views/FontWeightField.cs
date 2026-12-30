@@ -82,7 +82,7 @@ internal sealed class FontWeightField : Decorator
             {
                 Icon = Icon.ChevronDown,
                 FontSize = 12,
-                [!ForegroundProperty()] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+                [!ForegroundProperty()] = new DynamicResourceExtension("TextSecondaryBrush"),
             },
             [!ThemeProperty] = new DynamicResourceExtension("TransparentButton"),
             [!IsEnabledProperty] = _viewModel.CanEdit.ToBinding(),

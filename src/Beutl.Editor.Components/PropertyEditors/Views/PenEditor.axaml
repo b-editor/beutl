@@ -21,7 +21,7 @@
         <DataTemplate x:Key="HeadingValueTemplate" x:DataType="vm:PenEditorViewModel">
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
                            Text="{Binding ThicknessText.Value, TargetNullValue={x:Static lang:StatusStrings.None}}" />
                 <Button x:Name="swatchButton"
                         Padding="0"
@@ -70,7 +70,7 @@
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
                                     IsVisible="False"
-                                    LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                    LineBrush="{DynamicResource LineDividerBrush}">
             <StackPanel x:Name="properties">
                 <TextBlock Classes="unset"
                            IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"

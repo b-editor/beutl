@@ -111,7 +111,7 @@ internal sealed partial class PathEditorInteraction
             IsVisible = false,
             ZIndex = 20
         };
-        _host.GetResourceObservable("AccentFillColorDefaultBrush").Subscribe(value =>
+        _host.GetResourceObservable("AccentBrush").Subscribe(value =>
         {
             if (value is IBrush brush)
             {
@@ -207,7 +207,7 @@ internal sealed partial class PathEditorInteraction
                 Margin = new Thickness(8),
                 ZIndex = 100
             };
-            bar.Bind(Border.BackgroundProperty, _host.GetResourceObservable("SolidBackgroundFillColorBaseBrush"));
+            bar.Bind(Border.BackgroundProperty, _host.GetResourceObservable("SurfacePanelBrush"));
             bar.Bind(Visual.IsVisibleProperty, _host.GetObservable(Visual.IsVisibleProperty));
             bar.Bind(InputElement.IsHitTestVisibleProperty, _host.GetObservable(InputElement.IsHitTestVisibleProperty));
             _floatingToolbar = bar;

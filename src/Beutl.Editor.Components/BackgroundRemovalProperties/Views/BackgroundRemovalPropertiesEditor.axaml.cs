@@ -121,7 +121,7 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         if (row.Detail is { } detail)
         {
             var rest = new Run($" {detail}");
-            rest.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("TextFillColorSecondaryBrush"));
+            rest.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("TextSecondaryBrush"));
             inlines.Add(rest);
         }
 

@@ -65,6 +65,6 @@
         <Setter Property="Margin" Value="0,0,0,2" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </ControlTheme>
 </ResourceDictionary>

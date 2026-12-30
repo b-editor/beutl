@@ -33,7 +33,7 @@ internal sealed class MovementButton : Button
         IsVisible = false;
         IsTabStop = false;
         Content = _graph;
-        _loop[!LoopKindIcon.StrokeProperty] = new DynamicResourceExtension("SystemFillColorCautionBrush");
+        _loop[!LoopKindIcon.StrokeProperty] = new DynamicResourceExtension("AnimatedBrush");
         HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center;
         this[!ThemeProperty] = new DynamicResourceExtension("TransparentButton");
@@ -59,7 +59,7 @@ internal sealed class MovementButton : Button
                 Show(state.loop);
                 _graph.Easing = shown.End.Easing.Value;
                 _graph[!BorderBrushProperty] = new DynamicResourceExtension(
-                    shown.HoldsPlayhead ? "SystemFillColorCautionBrush" : "TextFillColorTertiaryBrush");
+                    shown.HoldsPlayhead ? "AnimatedBrush" : "TextFaintBrush");
             });
     }
 

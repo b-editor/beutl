@@ -46,11 +46,11 @@ internal sealed class AgentComposerDecorationLayer : Control
             tops[i + 1] = tops[i] + lines[i].Height;
 
         double right = origin.X + Math.Max(Bounds.Width - origin.X, presenter.Bounds.Width);
-        IBrush cardFill = ResolveBrush("ControlAltFillColorSecondaryBrush", Color.FromArgb(20, 128, 128, 128));
-        IBrush divider = ResolveBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(48, 128, 128, 128));
-        IBrush quoteFill = ResolveBrush("ControlFillColorDefaultBrush", Color.FromArgb(16, 128, 128, 128));
-        IBrush quoteBar = ResolveBrush("ControlStrokeColorDefaultBrush", Color.FromArgb(64, 128, 128, 128));
-        IBrush chip = ResolveBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(24, 128, 128, 128));
+        IBrush cardFill = ResolveBrush("BlockFillBrush", Color.FromArgb(20, 128, 128, 128));
+        IBrush divider = ResolveBrush("LineDividerBrush", Color.FromArgb(48, 128, 128, 128));
+        IBrush quoteFill = ResolveBrush("BlockFillBrush", Color.FromArgb(16, 128, 128, 128));
+        IBrush quoteBar = ResolveBrush("LineOutlineBrush", Color.FromArgb(64, 128, 128, 128));
+        IBrush chip = ResolveBrush("BlockFillBrush", Color.FromArgb(24, 128, 128, 128));
         var dividerPen = new Pen(divider, 1);
 
         foreach (AgentComposerBlock block in display.Blocks)

@@ -109,13 +109,13 @@
                     <!--  In the frame-only view it lies over the bottom of the content, on a backdrop of its own.  -->
                     <Panel Name="PART_FooterHost" Grid.Row="1">
                         <Border Name="PART_FooterBackdrop"
-                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                Background="{DynamicResource SurfacePanelBrush}"
                                 IsVisible="False"
                                 Opacity="0.85" />
                         <Grid Name="PART_Footer" RowDefinitions="Auto,Auto">
                             <Grid.Styles>
                                 <Style Selector="TextBox.invalid">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                                     <Setter Property="BorderThickness" Value="2" />
                                 </Style>
                             </Grid.Styles>
@@ -155,7 +155,7 @@
                                                    Cursor="IBeam"
                                                    FontFeatures="+tnum"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   Foreground="{DynamicResource AccentBrush}"
                                                    Text="{TemplateBinding CurrentTime}"
                                                    ToolTip.Tip="{x:Static lang:Strings.GotoTimecode}">
                                             <TextBlock.Resources>
@@ -163,7 +163,7 @@
                                                     <ResourceDictionary.ThemeDictionaries>
                                                         <!--  FluentAvalonia's accent fill has the color of the window here.  -->
                                                         <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
-                                                            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+                                                            <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemColorHighlightColor}" />
                                                         </ResourceDictionary>
                                                     </ResourceDictionary.ThemeDictionaries>
                                                 </ResourceDictionary>
@@ -215,7 +215,7 @@
                                                                            Margin="12,0,0,0"
                                                                            FontSize="12"
                                                                            VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                                            Text="{Binding TimeText}" />
                                                             </Grid>
                                                         </DataTemplate>
@@ -229,17 +229,17 @@
                                                 VerticalAlignment="Center"
                                                 Orientation="Horizontal"
                                                 Spacing="4">
-                                        <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="/" />
+                                        <TextBlock Foreground="{DynamicResource TextFaintBrush}" Text="/" />
                                         <TextBlock Name="PART_DurationTextBlock"
                                                    FontFeatures="+tnum"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Text="{TemplateBinding Duration}" />
                                     </StackPanel>
 
                                     <Border Name="PART_PlaybackRateBadge"
                                             Padding="6,1"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             CornerRadius="{DynamicResource ControlCornerRadius}"
                                             IsVisible="False"
                                             controls:RevealMotion.Mode="Pop">

@@ -37,7 +37,12 @@ internal sealed partial class SoundBars : Control
 
         double? heard = Progress is { } progress ? width * progress : null;
         if (heard is { } played && HeardBrush is { } heardBrush)
-            context.FillRectangle(heardBrush, new Rect(0, 0, played, height));
+        {
+            // The bars are drawn over it, and have to stand out.
+            using (context.PushOpacity(0.35))
+                context.FillRectangle(heardBrush, new Rect(0, 0, played, height));
+        }
+
         if (Peaks is { Count: > 0 } peaks && BarBrush is { } barBrush)
             DrawBars(context, barBrush, peaks, width, height);
         if (heard is { } line && LineBrush is { } lineBrush)
